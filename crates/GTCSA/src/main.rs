@@ -42,16 +42,16 @@ use crate::bots::{Bot, BotProfile, SquadRole, Team};
 use crate::character_rig::{CharacterAnimState, RiggedCharacter};
 use crate::explosives::{ExplosivesSystem, GrenadeKind};
 use crate::gta_persist::FileGtaStash;
-use crate::map_de_snow::DeSnowMap;
+use crate::map_de_snow::{DeSnowMap, MapAssets};
 use crate::menu::{
     MenuAction, MenuNav, PauseAction, PauseMenu, SettingsValues, SplashMenu, SplashScreen,
 };
 use crate::modes::{
-    AlarmKind, FixerId, GangFaction, GtaEvent, GtaResponse, GtaStashStore,
+    AlarmKind, ArmoredTransport, FixerId, GangFaction, GtaEvent, GtaResponse, GtaStashStore,
     GtaState, HoldTimer, HUNT_STAGE_BREAK_SECS, HUNT_STARTING_BOUNTY, HuntEvent, HuntPhase,
     HuntState, HuntTargetKind, MemoryStash, MissionId, ModeState, RaidPhase, RaidState,
-    ResponseUnit, RobberyPropKind, StashStore, StreetEventKind, escape_zone_at,
-    gang_cohort_specs,
+    ResponseUnit, RobberyPropKind, StashStore, StreetEventKind, TransportLootKind,
+    TransportPhase, escape_zone_at, gang_cohort_specs,
 };
 use crate::net_client::{CharacterChoice, DEFAULT_SFU_URL, NetClient, NetInbound, PlayerNetState};
 use crate::player::{CameraMode, LocalPlayer};
@@ -70,6 +70,17 @@ enum ScreenshotPose {
     Run,
     Sprint,
     Crouch,
+}
+
+/// `--gta-transport-demo` phases used by the Phase 4b screenshot harness.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum GtaTransportDemo {
+    /// Van halted on the tramway en route (doors locked).
+    EnRoute,
+    /// Rear doors torn open with the cargo spilled.
+    Doors,
+    /// Ambush live with the escort detail out.
+    Escort,
 }
 
 struct GameApp {
@@ -192,6 +203,11 @@ struct GameApp {
     gta_alarm_demo: bool,
     /// `--gta-disable-demo` disables the focused CCTV/breaker on boot.
     gta_disable_demo: bool,
+    /// Events raised inside the renderer-borrowed fire block are queued here and
+    /// applied on the next fixed step.
+    pending_gta_events: Vec<GtaEvent>,
+    /// `--gta-transport-demo <enroute|doors|escort>` stages the armoured van.
+    gta_transport_demo: Option<GtaTransportDemo>,
     /// `--lobby` opens the multiplayer lobby on boot (screenshot runs).
     lobby_debug_open: bool,
 }
@@ -258,6 +274,7 @@ impl GameApp {
         let mut gta_hold_demo = false;
         let mut gta_alarm_demo = false;
         let mut gta_disable_demo = false;
+        let mut gta_transport_demo: Option<GtaTransportDemo> = None;
         let mut gta_view_debug: Option<String> = None;
         let mut gta_event_debug: Option<crate::modes::StreetEventKind> = None;
         let mut lobby_debug_open = false;
@@ -304,6 +321,21 @@ impl GameApp {
                     gta_disable_demo = true;
                     mode = GameMode::Gta;
                     ai += 1;
+                }
+                "--gta-transport-demo" if ai + 1 < args.len() => {
+                    gta_transport_demo = match args[ai + 1].as_str() {
+                        "enroute" | "route" => Some(GtaTransportDemo::EnRoute),
+                        "doors" | "loot" => Some(GtaTransportDemo::Doors),
+                        "escort" | "ambush" => Some(GtaTransportDemo::Escort),
+                        other => {
+                            eprintln!(
+                                "Unknown --gta-transport-demo '{other}'; expected enroute | doors | escort"
+                            );
+                            None
+                        }
+                    };
+                    mode = GameMode::Gta;
+                    ai += 2;
                 }
                 "--gta-view" if ai + 1 < args.len() => {
                     gta_view_debug = Some(args[ai + 1].clone());
@@ -615,6 +647,8 @@ impl GameApp {
             gta_hold_demo,
             gta_alarm_demo,
             gta_disable_demo,
+            gta_transport_demo,
+            pending_gta_events: Vec::new(),
             lobby_debug_open,
         }
     }
@@ -819,9 +853,24 @@ impl GameApp {
         self.register_gta_robbery_props();
         self.spawn_gta_fixers();
         self.spawn_gta_gang_patrols();
+        self.spawn_gta_transport();
         self.force_gta_event_debug();
         self.sync_gta_response();
         self.apply_gta_demo_setup();
+    }
+
+    /// Boots the Phase 4b armoured cash van at the first `cash_route()` beat.
+    fn spawn_gta_transport(&mut self) {
+        let spawned = self
+            .mode_state
+            .gta_mut()
+            .is_some_and(|gta| gta.spawn_transport());
+        if spawned {
+            println!(
+                "[gta] armored transport spawned at cash_route_tram_depot_gate ({} beats)",
+                crate::map_hk_cyberpunk::v022_gta_anchors::cash_route_waypoints().len()
+            );
+        }
     }
 
     /// Registers the Phase 3b register/safe/CCTV/box/breaker/bribe props from the
@@ -967,6 +1016,106 @@ impl GameApp {
                 }
             }
         }
+        if let Some(demo) = self.gta_transport_demo {
+            self.stage_gta_transport_demo(demo);
+        }
+    }
+
+    /// `--gta-transport-demo`: parks the van on a Des Voeux beat and optionally
+    /// springs the ambush / tears the doors open for the screenshot harness.
+    fn stage_gta_transport_demo(&mut self, demo: GtaTransportDemo) {
+        use crate::map_hk_cyberpunk::v022_gta_anchors::cash_route_waypoints;
+        let route = cash_route_waypoints();
+        let route_index = 2usize;
+        let Some(route_waypoint) = route.get(route_index).map(|w| w.anchor.pos) else {
+            return;
+        };
+        let waypoint = route_waypoint;
+        let next = route
+            .get(route_index + 1)
+            .map(|w| w.anchor.pos)
+            .unwrap_or(route_waypoint + Vec3::X * 8.0);
+        let delta = next - waypoint;
+        // The cargo captures face the van north so the open rear doors and the
+        // spill point south into the open plaza.
+        let yaw = match demo {
+            GtaTransportDemo::EnRoute => delta.x.atan2(delta.z),
+            _ => std::f32::consts::PI,
+        };
+        if let Some(gta) = self.mode_state.gta_mut() {
+            if let Some(transport) = gta.transport_mut() {
+                transport.pos = waypoint.to_array();
+                transport.yaw = yaw;
+                transport.beat = (route_index + 1).min(route.len().saturating_sub(1));
+                // Hold the van still for the capture frames.
+                transport.wait_secs = 120.0;
+                transport.demo_hold = true;
+            }
+            match demo {
+                GtaTransportDemo::EnRoute => {}
+                GtaTransportDemo::Escort => {
+                    gta.ambush_transport();
+                }
+                GtaTransportDemo::Doors => {
+                    gta.ambush_transport();
+                    gta.damage_transport_doors(9_999.0);
+                }
+            }
+        }
+        self.sync_gta_transport_escorts();
+        let forward = Vec3::new(yaw.sin(), 0.0, yaw.cos());
+        let right = Vec3::new(forward.z, 0.0, -forward.x);
+        // The doors capture needs a clear view of the cargo, so the escort
+        // detail is staged at the front of the cab instead of on the spill.
+        if demo == GtaTransportDemo::Doors {
+            let escort_ids: Vec<u32> = self
+                .mode_state
+                .gta()
+                .and_then(|gta| gta.transport().map(|t| t.escorts.clone()))
+                .unwrap_or_default();
+            let placements: Vec<(usize, Vec3)> = self
+                .gta_gang_bots
+                .iter()
+                .filter(|tracked| escort_ids.contains(&tracked.cohort_id))
+                .enumerate()
+                .map(|(n, tracked)| {
+                    (
+                        tracked.bot_index,
+                        waypoint + forward * 6.0 + right * (n as f32 * 1.5 - 2.0),
+                    )
+                })
+                .collect();
+            for (index, pos) in placements {
+                if let Some(bot) = self.bots.get_mut(index) {
+                    bot.pos = pos;
+                    bot.vel = Vec3::ZERO;
+                    bot.alive = true;
+                    bot.sync_colliders(&mut self.physics);
+                }
+            }
+        }
+        // Park the player out of frame; the capture uses the free camera.
+        let stand = waypoint + right * 26.0;
+        self.player.respawn(stand + Vec3::Y * 0.05);
+        let (camera, target) = match demo {
+            GtaTransportDemo::EnRoute => (
+                waypoint + forward * 6.5 + right * 4.5 + Vec3::Y * 3.2,
+                waypoint + Vec3::Y * 1.4,
+            ),
+            GtaTransportDemo::Doors => (
+                waypoint - forward * 4.5 - right * 6.0 + Vec3::Y * 3.4,
+                waypoint - forward * 0.5 + Vec3::Y * 1.0,
+            ),
+            GtaTransportDemo::Escort => (
+                waypoint - right * 8.5 + Vec3::Y * 3.2,
+                waypoint - forward * 3.8 - right * 1.5 + Vec3::Y * 1.1,
+            ),
+        };
+        let (cam_yaw, cam_pitch) = look_at_ypr(camera, target);
+        if self.cam_override.is_none() {
+            self.cam_override = Some((camera, cam_yaw, cam_pitch));
+        }
+        self.alert_gta_guards(waypoint, 30.0);
     }
 
     /// Silent-alarm response: nearby guards go to combat on the robbery site.
@@ -1226,6 +1375,48 @@ impl GameApp {
         }
     }
 
+    /// Spawns the Phase 4b escort detail around the halted van. Wave one is the
+    /// Kowloon Chrome ambush crew; the open doors call a Black-Lotus wave.
+    fn sync_gta_transport_escorts(&mut self) {
+        let mut requests: Vec<(u32, GangFaction, u8, Vec3, f32, Vec3)> = Vec::new();
+        if let Some(gta) = self.mode_state.gta() {
+            if let Some(transport) = gta.transport() {
+                let pos = Vec3::from(transport.pos);
+                let forward = Vec3::new(transport.yaw.sin(), 0.0, transport.yaw.cos());
+                let right = Vec3::new(forward.z, 0.0, -forward.x);
+                for id in &transport.escorts {
+                    if self.gta_spawned_cohorts.contains(id) {
+                        continue;
+                    }
+                    let Some(cohort) = gta.cohort(*id) else {
+                        continue;
+                    };
+                    let side = match cohort.faction {
+                        GangFaction::KowloonChrome => -1.0,
+                        GangFaction::BlackLotus => 1.0,
+                        _ => 0.0,
+                    };
+                    let base = pos + right * (side * 2.8) - forward * 4.6;
+                    requests.push((*id, cohort.faction, cohort.alive, base, side, pos));
+                }
+            }
+        }
+        for (id, faction, size, base, side, van) in requests {
+            let before = self.bots.len();
+            self.spawn_gta_cohort_bots(id, faction, size, 0, base, side * 1.4);
+            for bot in self.bots.iter_mut().skip(before) {
+                bot.hear_noise(van, 60.0);
+            }
+            self.gta_spawned_cohorts.push(id);
+            println!(
+                "[gta] transport escort {} {} {} bots at van",
+                id,
+                faction.as_wire(),
+                size
+            );
+        }
+    }
+
     /// Maps bodied gang bots that died since `before` back onto their cohort and
     /// advances the linked contract.
     fn step_gta_gang_casualties(&mut self, before: &[bool]) {
@@ -1451,6 +1642,59 @@ impl GameApp {
                         .killfeed
                         .push((format!("{} WIPED", faction.label()), 4.0));
                 }
+                GtaEvent::TransportAmbushed { stars, escorts } => {
+                    self.match_state.status_banner = format!(
+                        "TRANSPORT AMBUSH - ESCORTS {escorts} - WANTED +{stars}"
+                    );
+                    self.match_state.killfeed.push((
+                        format!("ARMORED TRANSPORT AMBUSHED - {escorts} ESCORTS - WANTED +{stars}"),
+                        7.0,
+                    ));
+                    self.audio.play_2d(SoundId::Tinnitus, -6.0);
+                    self.sync_gta_response();
+                }
+                GtaEvent::TransportDoorsOpened { loot } => {
+                    self.match_state.status_banner =
+                        format!("REAR DOORS TORN OPEN - {loot} CARGO PIECES ON THE ROAD");
+                    self.match_state.killfeed.push((
+                        format!("TRANSPORT DOORS OPEN - {loot} CARGO DROPS - WANTED +1"),
+                        6.0,
+                    ));
+                    self.audio.play_2d(SoundId::HitmarkerHead, -4.0);
+                    let events = self
+                        .mode_state
+                        .gta_mut()
+                        .map(|gta| gta.on_robbery_alarm())
+                        .unwrap_or_default();
+                    self.apply_gta_events(events);
+                }
+                GtaEvent::TransportLootSecured { kind, cash } => {
+                    self.match_state.killfeed.push((
+                        if cash > 0 {
+                            format!("{} SECURED +${cash}", kind.label())
+                        } else {
+                            format!("{} SECURED TO STASH", kind.label())
+                        },
+                        4.5,
+                    ));
+                    self.audio.play_2d(SoundId::HitmarkerHead, -6.0);
+                }
+                GtaEvent::TransportHaulSecured { cash, intel } => {
+                    self.match_state.status_banner =
+                        format!("HAUL SECURED - ${cash} CASH + {intel} INTEL CRATES");
+                    self.match_state.killfeed.push((
+                        format!("ARMORED HAUL SECURED - ${cash} + {intel} INTEL"),
+                        8.0,
+                    ));
+                    self.audio.play_2d(SoundId::HitmarkerHead, -2.0);
+                }
+                GtaEvent::TransportEscaped => {
+                    self.match_state.status_banner =
+                        String::from("TRANSPORT LOST - WANTED HEAT CLEARED");
+                    self.match_state
+                        .killfeed
+                        .push((String::from("ARMORED TRANSPORT ESCAPED"), 5.0));
+                }
             }
         }
     }
@@ -1462,6 +1706,10 @@ impl GameApp {
         if self.mode_state.gta().is_none() {
             return;
         }
+        let pending = std::mem::take(&mut self.pending_gta_events);
+        if !pending.is_empty() {
+            self.apply_gta_events(pending);
+        }
         let pos = self.player.controller.pos;
         let zone = escape_zone_at([pos.x, pos.y, pos.z]);
         let events = self
@@ -1470,6 +1718,15 @@ impl GameApp {
             .map(|gta| gta.tick(dt, zone))
             .unwrap_or_default();
         self.apply_gta_events(events);
+        // Phase 4b: drive the armoured van, arm the ambush on proximity and
+        // spawn/drop its escort detail.
+        let transport_events = self
+            .mode_state
+            .gta_mut()
+            .map(|gta| gta.tick_transport(dt, [pos.x, pos.y, pos.z]))
+            .unwrap_or_default();
+        self.apply_gta_events(transport_events);
+        self.sync_gta_transport_escorts();
         // Phase 4a: spawn bodied bots for cohorts the rules just registered and
         // drop bodies whose cohort was wiped or whose event expired.
         self.sync_gta_gang_spawns();
@@ -1493,6 +1750,48 @@ impl GameApp {
     /// objective > street event.
     fn update_gta_prompt(&mut self) {
         let pos = self.player.controller.pos;
+        // Phase 4b: spilled transport cargo owns `[E]` when the player is at the
+        // rear doors, and the shut doors advertise the shot-to-open route.
+        if let Some(gta) = self.mode_state.gta() {
+            if let Some(transport) = gta.transport() {
+                if matches!(
+                    transport.phase,
+                    TransportPhase::DoorsOpen
+                        | TransportPhase::Escaped
+                        | TransportPhase::HaulSecured
+                ) {
+                    let nearest = transport
+                        .loot
+                        .iter()
+                        .filter(|loot| !loot.taken)
+                        .map(|loot| (loot, pos.distance(Vec3::from(loot.pos))))
+                        .filter(|(_, dist)| *dist <= crate::modes::GTA_TRANSPORT_LOOT_RADIUS)
+                        .min_by(|a, b| a.1.total_cmp(&b.1));
+                    if let Some((loot, _)) = nearest {
+                        self.gta_prompt = Some(match loot.kind {
+                            TransportLootKind::CashBundle => format!(
+                                "[E] LOOT CASH BUNDLE +${}",
+                                crate::modes::GTA_TRANSPORT_BUNDLE_CASH
+                            ),
+                            TransportLootKind::IntelCrate => {
+                                String::from("[E] SECURE INTEL CRATE -> STASH")
+                            }
+                        });
+                        return;
+                    }
+                } else if transport.phase == TransportPhase::Ambushed {
+                    let rear = Vec3::from(transport.pos)
+                        - Vec3::new(transport.yaw.sin(), 0.0, transport.yaw.cos()) * 3.0;
+                    if pos.distance(rear) <= 4.0 {
+                        self.gta_prompt = Some(format!(
+                            "SHOOT REAR DOORS - ARMOR {:.0}%",
+                            transport.doors_fraction() * 100.0
+                        ));
+                        return;
+                    }
+                }
+            }
+        }
         // Phase 3b props take priority when in reach, so a register inside a
         // fixer's radius still shows "HOLD TO CRACK" instead of "TALK TO".
         let prompt = self
@@ -1697,10 +1996,41 @@ impl GameApp {
         }
     }
 
+    /// `[E]` on spilled transport cargo: wallet for cash, stash for intel, and a
+    /// haul-secured banner when nothing is left on the road.
+    fn collect_gta_transport_loot(&mut self) -> bool {
+        let pos = self.player.controller.pos;
+        let pickup = self
+            .mode_state
+            .gta_mut()
+            .and_then(|gta| gta.pickup_transport_loot([pos.x, pos.y, pos.z]));
+        let Some(pickup) = pickup else {
+            return false;
+        };
+        self.player.money = self.mode_state.gta().map_or(0, |gta| gta.cash);
+        let mut events = vec![GtaEvent::TransportLootSecured {
+            kind: pickup.kind,
+            cash: pickup.cash,
+        }];
+        if pickup.haul_secured {
+            events.push(GtaEvent::TransportHaulSecured {
+                cash: pickup.secured_cash,
+                intel: pickup.secured_intel,
+            });
+        }
+        self.apply_gta_events(events);
+        self.flush_gta_profile();
+        true
+    }
+
     /// `[E]` on a fixer opens (and accepts) their contract, at an objective
-    /// anchor advances it, and inside an event area claims the event.
+    /// anchor advances it, inside an event area claims the event, and at the
+    /// spilled transport cargo secures one piece.
     fn gta_interact(&mut self) {
         let pos = self.player.controller.pos;
+        if self.collect_gta_transport_loot() {
+            return;
+        }
         // A robbery/bribe prop in reach owns `[E]`; holding is handled by the
         // fixed step, so do not also open a fixer journal or advance a mission.
         if self.nearest_gta_site(pos).is_some() {
@@ -3229,6 +3559,7 @@ impl GameApp {
                 // full rules tick (and response spawn) runs at the end of the
                 // step, after the map/renderer borrows are released.
                 if self.mode_state.mode() == GameMode::Gta {
+                    let mut transport_events = Vec::new();
                     if let Some(gta) = self.mode_state.gta_mut() {
                         apply_gta_prop_shot(
                             gta,
@@ -3238,7 +3569,15 @@ impl GameApp {
                             muzzle,
                             dir,
                         );
+                        transport_events = apply_gta_transport_shot(
+                            gta,
+                            &mut self.bots,
+                            &mut self.match_state,
+                            muzzle,
+                            dir,
+                        );
                     }
+                    self.pending_gta_events.extend(transport_events);
                     let events = self
                         .mode_state
                         .gta_mut()
@@ -3693,6 +4032,10 @@ impl GameApp {
 
         let mut world_draws = Vec::with_capacity(512);
         map.append_world_draws(&self.destruction, &self.physics, &mut world_draws);
+        // Phase 4b armoured van actor: body, cab, wheels and rear doors.
+        if let Some(transport) = self.mode_state.gta().and_then(|gta| gta.transport()) {
+            append_transport_draws(&map.assets, transport, &mut world_draws);
+        }
         let mut raid_lights: Vec<LocalLightGpu> = Vec::new();
         if let Some(raid) = &self.raid {
             for container in &raid.containers {
@@ -4832,6 +5175,278 @@ fn apply_gta_prop_shot(
         .push((format!("{} - {}", site.label, detail), 6.0));
     match_state.status_banner = format!("{} DISABLED - {detail}", site.label);
     true
+}
+
+/// Phase 4b: player bullets that hit the van trip the ambush and, when they
+/// land on the rear half, chew through the door health.
+fn apply_gta_transport_shot(
+    gta: &mut GtaState,
+    bots: &mut [Bot],
+    match_state: &mut MatchState,
+    origin: Vec3,
+    dir: Vec3,
+) -> Vec<GtaEvent> {
+    let Some(transport) = gta.transport() else {
+        return Vec::new();
+    };
+    if matches!(
+        transport.phase,
+        TransportPhase::HaulSecured | TransportPhase::Escaped
+    ) {
+        return Vec::new();
+    }
+    let center = Vec3::from(transport.pos) + Vec3::Y * 1.35;
+    let Some(dist) = crate::modes::ray_sphere_hit(
+        origin.to_array(),
+        dir.to_array(),
+        center.to_array(),
+        2.6,
+    ) else {
+        return Vec::new();
+    };
+    if dist > 60.0 {
+        return Vec::new();
+    }
+    let forward = Vec3::new(transport.yaw.sin(), 0.0, transport.yaw.cos());
+    let hit = origin + dir * dist;
+    let local_forward = (hit - center).dot(forward);
+    let was_en_route = transport.phase == TransportPhase::EnRoute;
+    let van_pos = Vec3::from(transport.pos);
+    let mut events = Vec::new();
+    if local_forward <= 0.25 {
+        events.extend(gta.damage_transport_doors(
+            crate::modes::GTA_TRANSPORT_DOOR_SHOT_DAMAGE,
+        ));
+        if let Some(transport) = gta.transport() {
+            match transport.phase {
+                TransportPhase::DoorsOpen | TransportPhase::HaulSecured => {
+                    match_state.killfeed.push((
+                        String::from("REAR DOORS TORN OPEN - CARGO SPILLED"),
+                        6.0,
+                    ));
+                }
+                _ => {
+                    match_state.killfeed.push((
+                        format!(
+                            "REAR DOORS HIT - ARMOR {:.0}%",
+                            transport.doors_fraction() * 100.0
+                        ),
+                        3.0,
+                    ));
+                }
+            }
+        }
+    } else {
+        // Body/front hits only arm the ambush.
+        events.extend(gta.damage_transport_doors(0.1));
+    }
+    if was_en_route && gta.transport().is_some_and(|t| t.phase != TransportPhase::EnRoute) {
+        alert_bots(bots, van_pos, 40.0);
+        match_state.status_banner =
+            String::from("ARMORED VAN HIT - ESCORTS DEPLOYING - WANTED UP");
+    }
+    events
+}
+
+/// Phase 4b armoured van actor. Composed from the shared unit box/sphere meshes
+/// so it needs no new art: armoured cargo body, cab, four wheels, glass and two
+/// rear doors that swing open once the door health hits zero.
+fn append_transport_draws(
+    assets: &MapAssets,
+    transport: &ArmoredTransport,
+    out: &mut Vec<DrawCmd>,
+) {
+    let base = Mat4::from_translation(Vec3::from(transport.pos))
+        * Mat4::from_rotation_y(transport.yaw);
+    let mut push = |local: Vec3, size: Vec3, mesh: usize, mat: usize, tint: Vec3, shadow: bool| {
+        out.push(DrawCmd {
+            mesh_id: mesh,
+            material_id: mat,
+            model: base * Mat4::from_translation(local) * Mat4::from_scale(size),
+            tint,
+            snow_weight: 0.0,
+            cast_shadow: shadow,
+        });
+    };
+    let body = Vec3::new(0.50, 0.57, 0.66);
+    let cab = Vec3::new(0.38, 0.45, 0.56);
+    // Armoured cargo box + cab + roof lip + bumper.
+    push(
+        Vec3::new(0.0, 1.45, -0.55),
+        Vec3::new(2.20, 1.90, 3.50),
+        assets.box_mesh,
+        assets.mat_metal,
+        body,
+        true,
+    );
+    push(
+        Vec3::new(0.0, 1.25, 1.85),
+        Vec3::new(2.05, 1.35, 1.55),
+        assets.box_mesh,
+        assets.mat_metal,
+        cab,
+        true,
+    );
+    push(
+        Vec3::new(0.0, 2.38, 1.45),
+        Vec3::new(1.90, 0.18, 1.90),
+        assets.box_mesh,
+        assets.mat_metal,
+        body * 0.8,
+        true,
+    );
+    push(
+        Vec3::new(0.0, 0.62, 2.68),
+        Vec3::new(2.10, 0.36, 0.32),
+        assets.box_mesh,
+        assets.mat_gun_dark,
+        Vec3::new(0.10, 0.11, 0.12),
+        true,
+    );
+    // Windshield.
+    push(
+        Vec3::new(0.0, 1.78, 2.60),
+        Vec3::new(1.72, 0.52, 0.10),
+        assets.box_mesh,
+        assets.mat_glass,
+        Vec3::new(0.16, 0.30, 0.40),
+        false,
+    );
+    // Four wheels.
+    for &x in &[-1.02f32, 1.02] {
+        for &z in &[-1.55f32, 1.55] {
+            push(
+                Vec3::new(x, 0.36, z),
+                Vec3::new(0.20, 0.40, 0.40),
+                assets.sphere_mesh,
+                assets.mat_gun_dark,
+                Vec3::new(0.07, 0.07, 0.08),
+                true,
+            );
+        }
+    }
+    // Tail lights.
+    for &x in &[-0.78f32, 0.78] {
+        push(
+            Vec3::new(x, 2.10, -2.34),
+            Vec3::new(0.28, 0.18, 0.10),
+            assets.box_mesh,
+            assets.mat_spark_dot,
+            Vec3::new(1.8, 0.15, 0.10),
+            false,
+        );
+    }
+    // Amber hazard strobe while the ambush is live.
+    if matches!(
+        transport.phase,
+        TransportPhase::Ambushed | TransportPhase::DoorsOpen
+    ) {
+        push(
+            Vec3::new(0.0, 2.75, 0.55),
+            Vec3::new(0.22, 0.22, 0.22),
+            assets.sphere_mesh,
+            assets.mat_spark_dot,
+            Vec3::new(2.0, 0.75, 0.10),
+            false,
+        );
+    }
+    drop(push);
+    // Recessed cargo bay face: reads as the open hold once the doors swing.
+    out.push(DrawCmd {
+        mesh_id: assets.box_mesh,
+        material_id: assets.mat_spark_dot,
+        model: base
+            * Mat4::from_translation(Vec3::new(0.0, 1.42, -2.42))
+            * Mat4::from_scale(Vec3::new(1.90, 1.68, 0.08)),
+        tint: Vec3::new(0.85, 0.55, 0.20),
+        snow_weight: 0.0,
+        cast_shadow: false,
+    });
+    // Cash stacks visible inside the hold while it is open.
+    if matches!(
+        transport.phase,
+        TransportPhase::DoorsOpen | TransportPhase::HaulSecured
+    ) || (transport.phase == TransportPhase::Escaped && !transport.loot.is_empty())
+    {
+        for index in 0..4 {
+            out.push(DrawCmd {
+                mesh_id: assets.box_mesh,
+                material_id: assets.mat_spark_dot,
+                model: base
+                    * Mat4::from_translation(Vec3::new(
+                        index as f32 * 0.42 - 0.63,
+                        0.92,
+                        -2.40,
+                    ))
+                    * Mat4::from_scale(Vec3::new(0.30, 0.24, 0.18)),
+                tint: Vec3::new(2.0, 1.55, 0.45),
+                snow_weight: -1.0,
+                cast_shadow: false,
+            });
+        }
+    }
+    // Rear doors: two hinged panels, swung outward once the cargo spills.
+    let doors_open = matches!(
+        transport.phase,
+        TransportPhase::DoorsOpen | TransportPhase::HaulSecured
+    ) || (transport.phase == TransportPhase::Escaped && !transport.loot.is_empty());
+    for &hinge_x in &[-0.98f32, 0.98] {
+        let direction = if hinge_x < 0.0 { 1.0 } else { -1.0 };
+        let swing = if doors_open { direction * 2.35 } else { 0.0 };
+        let hinge = Mat4::from_translation(Vec3::new(hinge_x, 1.42, -2.34))
+            * Mat4::from_rotation_y(swing);
+        let panel = hinge
+            * Mat4::from_translation(Vec3::new(-hinge_x * 0.5, 0.0, 0.0))
+            * Mat4::from_scale(Vec3::new(0.94, 1.85, 0.14));
+        out.push(DrawCmd {
+            mesh_id: assets.box_mesh,
+            material_id: if doors_open {
+                assets.mat_spark_dot
+            } else {
+                assets.mat_metal
+            },
+            model: base * panel,
+            tint: if doors_open {
+                Vec3::new(1.15, 0.62, 0.24)
+            } else {
+                body * 0.9
+            },
+            snow_weight: 0.0,
+            cast_shadow: true,
+        });
+    }
+    // Spilled cargo: glowing cash bundles and intel crates on the road.
+    for loot in transport.loot.iter().filter(|loot| !loot.taken) {
+        let (size, tint) = match loot.kind {
+            TransportLootKind::CashBundle => (
+                Vec3::new(0.62, 0.30, 0.44),
+                Vec3::new(2.2, 1.75, 0.55),
+            ),
+            TransportLootKind::IntelCrate => (
+                Vec3::new(0.72, 0.56, 0.64),
+                Vec3::new(0.45, 1.7, 2.2),
+            ),
+        };
+        out.push(DrawCmd {
+            mesh_id: assets.box_mesh,
+            material_id: assets.mat_spark_dot,
+            model: Mat4::from_translation(Vec3::from(loot.pos))
+                * Mat4::from_rotation_y(transport.yaw)
+                * Mat4::from_scale(size),
+            tint,
+            snow_weight: -1.0,
+            cast_shadow: false,
+        });
+    }
+}
+
+/// Camera yaw/pitch that looks from `camera` at `target`, matching the
+/// `--cam-yaw` / `--cam-pitch` free-camera convention.
+fn look_at_ypr(camera: Vec3, target: Vec3) -> (f32, f32) {
+    let dir = (target - camera).normalize_or_zero();
+    let yaw = (-dir.x).atan2(-dir.z);
+    let pitch = dir.y.clamp(-1.0, 1.0).asin();
+    (yaw, pitch)
 }
 
 fn gta_event_area(

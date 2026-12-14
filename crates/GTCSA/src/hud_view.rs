@@ -1254,6 +1254,109 @@ pub fn build_hud(
             hud.push_text(sx - tw * 0.5 + 5.0, sy - 8.0, 1.2, label, col);
         }
 
+        // Phase 4b armoured transport marker + door/health state.
+        if let Some(transport) = gta.state.transport() {
+            let world = Vec3::from(transport.pos) + Vec3::Y * 3.15;
+            let clip = gta.view_proj * Vec4::from((world, 1.0));
+            if clip.w > 0.2 {
+                let ndc = clip.truncate() / clip.w;
+                if ndc.x.abs() <= 0.96 && ndc.y.abs() <= 0.96 && ndc.z > 0.0 && ndc.z < 1.0 {
+                    let sx = (ndc.x * 0.5 + 0.5) * w;
+                    let sy = (0.5 - ndc.y * 0.5) * h;
+                    let escorts = gta.state.transport_escorts_alive();
+                    let label = match transport.phase {
+                        crate::modes::TransportPhase::EnRoute => format!(
+                            "ARMORED TRANSPORT  DOORS {:.0}%  BEAT {} / {}",
+                            transport.doors_fraction() * 100.0,
+                            transport.beat.min(
+                                crate::map_hk_cyberpunk::v022_gta_anchors::cash_route_waypoints()
+                                    .len()
+                            ),
+                            crate::map_hk_cyberpunk::v022_gta_anchors::cash_route_waypoints()
+                                .len()
+                        ),
+                        crate::modes::TransportPhase::Ambushed => format!(
+                            "ARMORED TRANSPORT  AMBUSH  ESCORTS {}  DOORS {:.0}%",
+                            escorts,
+                            transport.doors_fraction() * 100.0
+                        ),
+                        crate::modes::TransportPhase::DoorsOpen => format!(
+                            "ARMORED TRANSPORT  CARGO {}  ESCORTS {}",
+                            transport.loot_remaining(),
+                            escorts
+                        ),
+                        crate::modes::TransportPhase::HaulSecured => {
+                            String::from("ARMORED TRANSPORT  HAUL SECURED")
+                        }
+                        crate::modes::TransportPhase::Escaped => {
+                            String::from("ARMORED TRANSPORT  ESCAPED")
+                        }
+                    };
+                    let tw = label.len() as f32 * 7.0 + 12.0;
+                    let col = match transport.phase {
+                        crate::modes::TransportPhase::EnRoute => NEON_AMBER,
+                        crate::modes::TransportPhase::Ambushed => [1.0, 0.30, 0.24, 0.98],
+                        crate::modes::TransportPhase::DoorsOpen => [1.0, 0.55, 0.22, 0.98],
+                        crate::modes::TransportPhase::HaulSecured => NEON_TEAL,
+                        crate::modes::TransportPhase::Escaped => MUTED_TEXT,
+                    };
+                    hud.push_rect(
+                        sx - tw * 0.5,
+                        sy - 12.0,
+                        tw,
+                        16.0,
+                        [0.08, 0.05, 0.04, 0.78],
+                    );
+                    hud.push_text(sx - tw * 0.5 + 6.0, sy - 9.0, 1.25, &label, col);
+                    // Door-health bar under the label.
+                    let bar_w = 132.0;
+                    hud.push_rect(
+                        sx - bar_w * 0.5,
+                        sy + 6.0,
+                        bar_w,
+                        5.0,
+                        [0.05, 0.06, 0.08, 0.86],
+                    );
+                    let fraction = transport.doors_fraction();
+                    hud.push_rect(
+                        sx - bar_w * 0.5,
+                        sy + 6.0,
+                        bar_w * fraction,
+                        5.0,
+                        if fraction > 0.5 {
+                            NEON_TEAL
+                        } else if fraction > 0.0 {
+                            NEON_AMBER
+                        } else {
+                            [1.0, 0.30, 0.24, 1.0]
+                        },
+                    );
+                }
+            }
+            // Ambush warning banner, centred under the wanted row.
+            if matches!(
+                transport.phase,
+                crate::modes::TransportPhase::Ambushed | crate::modes::TransportPhase::DoorsOpen
+            ) {
+                let escorts = gta.state.transport_escorts_alive();
+                let line = format!(
+                    "AMBUSH - ESCORT {} - WANTED +{} - DOORS {:.0}%",
+                    escorts,
+                    transport.stars_added,
+                    transport.doors_fraction() * 100.0
+                );
+                let tw = line.len() as f32 * 8.0 + 22.0;
+                hud.push_rect(cx - tw * 0.5, 94.0, tw, 26.0, [0.20, 0.03, 0.03, 0.88]);
+                hud.push_text(
+                    cx - tw * 0.5 + 11.0,
+                    101.0,
+                    1.55,
+                    &line,
+                    [1.0, 0.42, 0.30, 1.0],
+                );
+            }
+        }
+
         // Alarm banner: silent (no star) vs loud (lock shot).
         if let Some(alarm) = &gta.state.alarm {
             let (line, col) = match alarm.kind {

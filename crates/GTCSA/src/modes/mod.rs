@@ -23,19 +23,24 @@ mod raid;
 mod siege;
 
 pub use gta::{
-    AlarmBanner, AlarmKind, BribeError, BribeReceipt, EscapeZone, FixerId, GTA_BRIBE_COST_PER_STAR,
-    GTA_BRIBE_HOLD_SECS, GTA_BRIBE_SUPPRESS_SECS, GTA_BRIBE_TERMINAL_COOLDOWN_SECS,
-    GTA_HEAT_DECAY_PER_SEC, GTA_HEAT_GRACE_SECS, GTA_HEAT_STAR_THRESHOLDS, GTA_MAX_ACTIVE_EVENTS,
-    GTA_MAX_HEAT, GTA_MAX_HEAT_STARS, GTA_MIDLEVELS_MIN_Y, GTA_MTR_ZONE_CENTER,
-    GTA_MTR_ZONE_RADIUS, GTA_REGISTER_CASH, GTA_REGISTER_HOLD_SECS, GTA_SAFE_CASH,
-    GTA_SAFE_HOLD_SECS, GTA_STARTING_CASH, GTA_STARTING_REPUTATION, GTA_STASH_SPLIT_PERCENT,
+    AlarmBanner, AlarmKind, ArmoredTransport, BribeError, BribeReceipt, EscapeZone, FixerId,
+    GTA_BRIBE_COST_PER_STAR, GTA_BRIBE_HOLD_SECS, GTA_BRIBE_SUPPRESS_SECS,
+    GTA_BRIBE_TERMINAL_COOLDOWN_SECS, GTA_HEAT_DECAY_PER_SEC, GTA_HEAT_GRACE_SECS,
+    GTA_HEAT_STAR_THRESHOLDS, GTA_MAX_ACTIVE_EVENTS, GTA_MAX_HEAT, GTA_MAX_HEAT_STARS,
+    GTA_MIDLEVELS_MIN_Y, GTA_MTR_ZONE_CENTER, GTA_MTR_ZONE_RADIUS, GTA_REGISTER_CASH,
+    GTA_REGISTER_HOLD_SECS, GTA_SAFE_CASH, GTA_SAFE_HOLD_SECS, GTA_STARTING_CASH,
+    GTA_STARTING_REPUTATION, GTA_STASH_SPLIT_PERCENT, GTA_TRANSPORT_AMBUSH_RADIUS,
+    GTA_TRANSPORT_AMBUSH_STARS, GTA_TRANSPORT_BUNDLE_CASH, GTA_TRANSPORT_CASH_BUNDLES,
+    GTA_TRANSPORT_DOOR_HP, GTA_TRANSPORT_DOOR_SHOT_DAMAGE, GTA_TRANSPORT_ESCORT_SIZE,
+    GTA_TRANSPORT_INTEL_CRATES, GTA_TRANSPORT_INTEL_STASH, GTA_TRANSPORT_LOOT_RADIUS,
     GTA_EVENT_COHORT_SIZE, GTA_STREET_EVENT_DURATION_SECS, GTA_STREET_EVENT_INTERVAL_SECS,
     CohortSpec, GangCohort, GangFaction, GangProfile, GtaEvent, GtaMissionView, GtaPhase,
     GtaProfile, GtaResponse, GtaSnapshot, GtaStash, GtaStashStore, GtaState, HeatChange,
     HeatCrime, HeatTier, HoldTimer, MemoryGtaStash, Mission, MissionId, MissionPayout,
     MissionPhase, ResponseDirective, ResponseSpawn, ResponseUnit, RobberyOutcome, RobberyProp,
     RobberyPropKind, RobberySpec, StreetEvent, StreetEventKind, StreetEventReward,
-    StreetEventSchedule, StreetEventState, WantedHeat, escape_zone_at, gang_cohort_specs,
+    StreetEventSchedule, StreetEventState, TransportLoot, TransportLootKind, TransportPhase,
+    TransportPickup, TransportView, WantedHeat, escape_zone_at, gang_cohort_specs,
     hold_required_secs, ray_sphere_hit, robbery_specs,
 };
 pub use gunrace::{

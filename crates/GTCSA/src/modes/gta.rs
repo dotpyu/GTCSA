@@ -46,6 +46,36 @@ pub const GTA_SAFE_HOLD_SECS: f32 = 8.0;
 pub const GTA_BRIBE_HOLD_SECS: f32 = 1.5;
 /// How long the alarm banner stays on the HUD.
 pub const GTA_ALARM_BANNER_SECS: f32 = 8.0;
+
+// ---------------------------------------------------------------------------
+// Phase 4b armoured cash transport
+// ---------------------------------------------------------------------------
+
+/// Cruise speed of the armoured van in metres per second (~20 km/h, believable
+/// for a loaded van threading the tramway).
+pub const GTA_TRANSPORT_SPEED: f32 = 5.6;
+/// Rear-door health. Shots chip it; crossing zero tears the doors open.
+pub const GTA_TRANSPORT_DOOR_HP: f32 = 240.0;
+/// Damage one player bullet applies to the doors.
+pub const GTA_TRANSPORT_DOOR_SHOT_DAMAGE: f32 = 45.0;
+/// The ambush arms when the player is this close to the van (or damages it).
+pub const GTA_TRANSPORT_AMBUSH_RADIUS: f32 = 18.0;
+/// Pickup radius for spilled cash bundles / intel crates.
+pub const GTA_TRANSPORT_LOOT_RADIUS: f32 = 3.2;
+/// Cash bundles spilled by the open doors.
+pub const GTA_TRANSPORT_CASH_BUNDLES: u8 = 4;
+/// Cash inside one spilled bundle.
+pub const GTA_TRANSPORT_BUNDLE_CASH: i32 = 1_400;
+/// Intel crates spilled by the open doors.
+pub const GTA_TRANSPORT_INTEL_CRATES: u8 = 2;
+/// Stash credits one intel crate is worth.
+pub const GTA_TRANSPORT_INTEL_STASH: i32 = 750;
+/// Escort detail spawned by the ambush (wave one) and by the open doors.
+pub const GTA_TRANSPORT_ESCORT_SIZE: u8 = 3;
+/// Wanted stars added when the ambush trips.
+pub const GTA_TRANSPORT_AMBUSH_STARS: u8 = 2;
+/// Van pauses at the pickup and drop-off beats.
+pub const GTA_TRANSPORT_BEAT_WAIT_SECS: f32 = 2.0;
 /// Street events fire roughly every three minutes.
 pub const GTA_STREET_EVENT_INTERVAL_SECS: f32 = 180.0;
 /// A street event stays on the map for 90 seconds.
@@ -433,6 +463,19 @@ impl WantedHeat {
             s => GTA_HEAT_STAR_THRESHOLDS[(s - 1) as usize],
         };
         self.quiet_secs = 0.0;
+    }
+
+    /// Raises the meter by whole stars without banking heat over the next
+    /// threshold. Used by the Phase 4b transport ambush.
+    pub fn escalate_stars(&mut self, stars: u8) -> HeatChange {
+        let stars_before = self.stars();
+        let target = stars_before.saturating_add(stars).min(GTA_MAX_HEAT_STARS);
+        self.set_stars(target);
+        HeatChange {
+            stars_before,
+            stars_after: self.stars(),
+            escaped: false,
+        }
     }
 
     /// Records a crime. Suppression keeps the meter frozen but still refreshes
@@ -1218,6 +1261,130 @@ pub fn gang_cohort_specs() -> Vec<CohortSpec> {
 /// Number of bots a gang event spawns per side.
 pub const GTA_EVENT_COHORT_SIZE: u8 = 3;
 
+// ---------------------------------------------------------------------------
+// Phase 4b armoured cash transport
+// ---------------------------------------------------------------------------
+
+/// Where the van is in its run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TransportPhase {
+    /// Driving the six Des Voeux beats, doors locked.
+    EnRoute,
+    /// Player got close or hit the van: escorts out, heat up, van halted.
+    Ambushed,
+    /// Rear doors torn open; cash and intel are on the road.
+    DoorsOpen,
+    /// Every spilled bundle and crate picked up.
+    HaulSecured,
+    /// Route finished or the player shook the heat; escorts are gone.
+    Escaped,
+}
+
+impl TransportPhase {
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::EnRoute => "EN ROUTE",
+            Self::Ambushed => "AMBUSHED",
+            Self::DoorsOpen => "DOORS OPEN",
+            Self::HaulSecured => "HAUL SECURED",
+            Self::Escaped => "ESCAPED",
+        }
+    }
+}
+
+/// Spilled cargo kind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TransportLootKind {
+    CashBundle,
+    IntelCrate,
+}
+
+impl TransportLootKind {
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::CashBundle => "CASH BUNDLE",
+            Self::IntelCrate => "INTEL CRATE",
+        }
+    }
+}
+
+/// One piece of spilled cargo lying on the road.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TransportLoot {
+    pub id: u32,
+    pub kind: TransportLootKind,
+    pub pos: [f32; 3],
+    pub taken: bool,
+}
+
+/// Result of one `[E]` pickup at the van.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TransportPickup {
+    pub kind: TransportLootKind,
+    pub cash: i32,
+    pub stash: i32,
+    pub haul_secured: bool,
+    /// Totals secured so far, for the haul-secured banner.
+    pub secured_cash: i32,
+    pub secured_intel: u32,
+}
+
+/// The armoured cash van. Movement is a simple waypoint follow; the host owns
+/// the visual actor and reads this for the marker, doors and escort count.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ArmoredTransport {
+    pub pos: [f32; 3],
+    pub yaw: f32,
+    /// Next route waypoint index (`1..CASH_ROUTE_WAYPOINTS.len()`).
+    pub beat: usize,
+    pub wait_secs: f32,
+    pub doors_hp: f32,
+    pub phase: TransportPhase,
+    pub loot: Vec<TransportLoot>,
+    /// Cohort ids of the live escort detail.
+    pub escorts: Vec<u32>,
+    /// 1 = ambush detail, 2 = second wave when the doors open.
+    pub waves: u8,
+    pub stars_added: u8,
+    pub secured_cash: i32,
+    pub secured_intel: u32,
+    pub since_ambush: f32,
+    /// QA/screenshot hold: keeps the van parked without tripping the ambush.
+    pub demo_hold: bool,
+}
+
+impl ArmoredTransport {
+    pub fn doors_fraction(&self) -> f32 {
+        (self.doors_hp / GTA_TRANSPORT_DOOR_HP).clamp(0.0, 1.0)
+    }
+
+    pub fn loot_remaining(&self) -> u32 {
+        self.loot.iter().filter(|loot| !loot.taken).count() as u32
+    }
+
+    pub fn is_live(&self) -> bool {
+        matches!(
+            self.phase,
+            TransportPhase::EnRoute | TransportPhase::Ambushed | TransportPhase::DoorsOpen
+        )
+    }
+}
+
+/// HUD view of the transport, snapshotted with the rest of the GTA state.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TransportView {
+    pub pos: [f32; 3],
+    pub yaw: f32,
+    pub beat: usize,
+    pub beat_count: usize,
+    pub phase: TransportPhase,
+    pub doors_hp: f32,
+    pub doors_max: f32,
+    pub loot_remaining: u32,
+    pub escorts_alive: u32,
+    pub stars_added: u8,
+}
+
 /// How long `E` must be held for each interactive prop kind.
 pub const fn hold_required_secs(kind: RobberyPropKind) -> Option<f32> {
     match kind {
@@ -1672,6 +1839,7 @@ pub struct GtaSnapshot {
     pub events: Vec<StreetEvent>,
     pub cohorts_active: u32,
     pub props_remaining: u32,
+    pub transport: Option<TransportView>,
 }
 
 /// Rules-side notifications for the host (audio, HUD toasts, bot spawns).
@@ -1713,6 +1881,22 @@ pub enum GtaEvent {
         id: u32,
         faction: GangFaction,
     },
+    TransportAmbushed {
+        stars: u8,
+        escorts: u32,
+    },
+    TransportDoorsOpened {
+        loot: u32,
+    },
+    TransportLootSecured {
+        kind: TransportLootKind,
+        cash: i32,
+    },
+    TransportHaulSecured {
+        cash: i32,
+        intel: u32,
+    },
+    TransportEscaped,
 }
 
 /// The whole open-city rule state: wallet, reputation, stash, wanted heat, the
@@ -1728,6 +1912,8 @@ pub struct GtaState {
     pub schedule: StreetEventSchedule,
     pub props: Vec<RobberyProp>,
     pub cohorts: Vec<GangCohort>,
+    /// Phase 4b armoured cash transport, present while the sandbox is live.
+    pub transport: Option<ArmoredTransport>,
     /// Latest silent/loud alarm banner (Phase 3b).
     pub alarm: Option<AlarmBanner>,
     /// Per-terminal cooldown seconds (Phase 3b).
@@ -1737,6 +1923,7 @@ pub struct GtaState {
     pub bribes_paid: u32,
     next_prop_id: u32,
     next_cohort_id: u32,
+    next_loot_id: u32,
 }
 
 impl Default for GtaState {
@@ -1757,6 +1944,7 @@ impl GtaState {
             schedule: StreetEventSchedule::default(),
             props: Vec::new(),
             cohorts: Vec::new(),
+            transport: None,
             alarm: None,
             bribe_cooldowns: Vec::new(),
             missions_completed: 0,
@@ -1764,6 +1952,7 @@ impl GtaState {
             bribes_paid: 0,
             next_prop_id: 1,
             next_cohort_id: 1,
+            next_loot_id: 1,
         }
     }
 
@@ -2229,6 +2418,334 @@ impl GtaState {
             .sum()
     }
 
+    // -- Phase 4b armoured cash transport ---------------------------------
+
+    /// Spawns (or respawns) the van at the first `cash_route()` beat, rolling
+    /// towards the armoured pickup.
+    pub fn spawn_transport(&mut self) -> bool {
+        use crate::map_hk_cyberpunk::v022_gta_anchors::cash_route_waypoints;
+        let route = cash_route_waypoints();
+        let (Some(first), Some(second)) = (route.first(), route.get(1)) else {
+            return false;
+        };
+        let to = second.anchor.pos - first.anchor.pos;
+        self.transport = Some(ArmoredTransport {
+            pos: first.anchor.pos.to_array(),
+            yaw: to.x.atan2(to.z),
+            beat: 1,
+            wait_secs: 3.0,
+            doors_hp: GTA_TRANSPORT_DOOR_HP,
+            phase: TransportPhase::EnRoute,
+            loot: Vec::new(),
+            escorts: Vec::new(),
+            waves: 0,
+            stars_added: 0,
+            secured_cash: 0,
+            secured_intel: 0,
+            since_ambush: 0.0,
+            demo_hold: false,
+        });
+        self.next_loot_id = 1;
+        true
+    }
+
+    pub fn transport(&self) -> Option<&ArmoredTransport> {
+        self.transport.as_ref()
+    }
+
+    pub fn transport_mut(&mut self) -> Option<&mut ArmoredTransport> {
+        self.transport.as_mut()
+    }
+
+    /// Live escorts still tracked by both the transport and the cohort registry.
+    pub fn transport_escorts_alive(&self) -> u32 {
+        self.transport.as_ref().map_or(0, |transport| {
+            transport
+                .escorts
+                .iter()
+                .filter_map(|id| self.cohort(*id))
+                .map(|cohort| u32::from(cohort.alive))
+                .sum()
+        })
+    }
+
+    pub fn transport_view(&self) -> Option<TransportView> {
+        self.transport.as_ref().map(|transport| TransportView {
+            pos: transport.pos,
+            yaw: transport.yaw,
+            beat: transport.beat,
+            beat_count: crate::map_hk_cyberpunk::v022_gta_anchors::cash_route_waypoints().len(),
+            phase: transport.phase,
+            doors_hp: transport.doors_hp,
+            doors_max: GTA_TRANSPORT_DOOR_HP,
+            loot_remaining: transport.loot_remaining(),
+            escorts_alive: self.transport_escorts_alive(),
+            stars_added: transport.stars_added,
+        })
+    }
+
+    /// Trips the ambush: +2 stars, wave one of escorts, van halted.
+    pub fn ambush_transport(&mut self) -> Vec<GtaEvent> {
+        let Some(transport) = self.transport.as_ref() else {
+            return Vec::new();
+        };
+        if transport.phase != TransportPhase::EnRoute {
+            return Vec::new();
+        }
+        let change = self.wanted.escalate_stars(GTA_TRANSPORT_AMBUSH_STARS);
+        let mut events = Vec::new();
+        if change.escalated() {
+            events.push(GtaEvent::HeatEscalated {
+                tier: self.wanted.tier(),
+                stars: change.stars_after,
+            });
+        }
+        let escort =
+            self.register_event_cohort(GangFaction::KowloonChrome, 0, GTA_TRANSPORT_ESCORT_SIZE);
+        let stars_added = change.stars_after.saturating_sub(change.stars_before);
+        if let Some(transport) = self.transport.as_mut() {
+            transport.phase = TransportPhase::Ambushed;
+            transport.since_ambush = 0.0;
+            transport.waves = 1;
+            transport.stars_added = stars_added;
+            transport.escorts.push(escort);
+        }
+        events.push(GtaEvent::TransportAmbushed {
+            stars: stars_added,
+            escorts: u32::from(GTA_TRANSPORT_ESCORT_SIZE),
+        });
+        events
+    }
+
+    /// Applies bullet damage to the rear doors. Any hit also trips the ambush;
+    /// crossing zero spills the cargo and calls wave two.
+    pub fn damage_transport_doors(&mut self, amount: f32) -> Vec<GtaEvent> {
+        if amount <= 0.0 {
+            return Vec::new();
+        }
+        let Some(transport) = self.transport.as_ref() else {
+            return Vec::new();
+        };
+        if matches!(
+            transport.phase,
+            TransportPhase::HaulSecured | TransportPhase::Escaped
+        ) {
+            return Vec::new();
+        }
+        let mut events = Vec::new();
+        if transport.phase == TransportPhase::EnRoute {
+            events.extend(self.ambush_transport());
+        }
+        let Some(transport) = self.transport.as_mut() else {
+            return events;
+        };
+        transport.doors_hp = (transport.doors_hp - amount).max(0.0);
+        if transport.doors_hp <= 0.0 && transport.phase == TransportPhase::Ambushed {
+            events.extend(self.open_transport_doors());
+        }
+        events
+    }
+
+    /// Forces the doors open: spills cash bundles + intel crates behind the van
+    /// and spawns the Black-Lotus second wave.
+    pub fn open_transport_doors(&mut self) -> Vec<GtaEvent> {
+        let Some(transport) = self.transport.as_ref() else {
+            return Vec::new();
+        };
+        if matches!(
+            transport.phase,
+            TransportPhase::DoorsOpen | TransportPhase::HaulSecured | TransportPhase::Escaped
+        ) {
+            return Vec::new();
+        }
+        let pos = Vec3::from(transport.pos);
+        let yaw = transport.yaw;
+        let forward = Vec3::new(yaw.sin(), 0.0, yaw.cos());
+        let right = Vec3::new(forward.z, 0.0, -forward.x);
+        let rear = pos - forward * 3.0;
+        let ground = |p: Vec3| [p.x, rear.y.max(0.1) + 0.14, p.z];
+        let mut loot = Vec::new();
+        let bundle_count = GTA_TRANSPORT_CASH_BUNDLES;
+        for index in 0..bundle_count {
+            let spread = (index as f32 - (bundle_count as f32 - 1.0) * 0.5) * 0.95;
+            let depth = if index % 2 == 0 { -0.7 } else { 0.5 };
+            let p = rear + right * spread + forward * depth;
+            loot.push(TransportLoot {
+                id: self.next_loot_id,
+                kind: TransportLootKind::CashBundle,
+                pos: ground(p),
+                taken: false,
+            });
+            self.next_loot_id = self.next_loot_id.saturating_add(1);
+        }
+        for index in 0..GTA_TRANSPORT_INTEL_CRATES {
+            let p = rear - forward * 1.7 + right * (index as f32 * 1.15 - 0.55);
+            loot.push(TransportLoot {
+                id: self.next_loot_id,
+                kind: TransportLootKind::IntelCrate,
+                pos: ground(p),
+                taken: false,
+            });
+            self.next_loot_id = self.next_loot_id.saturating_add(1);
+        }
+        let loot_count = loot.len() as u32;
+        let escort =
+            self.register_event_cohort(GangFaction::BlackLotus, 0, GTA_TRANSPORT_ESCORT_SIZE);
+        if let Some(transport) = self.transport.as_mut() {
+            transport.doors_hp = 0.0;
+            transport.phase = TransportPhase::DoorsOpen;
+            transport.loot = loot;
+            transport.waves = 2;
+            transport.escorts.push(escort);
+        }
+        vec![GtaEvent::TransportDoorsOpened { loot: loot_count }]
+    }
+
+    /// Picks up the nearest spilled bundle/crate. Cash goes to the wallet, intel
+    /// to the safehouse stash; clearing every piece marks the haul secured.
+    pub fn pickup_transport_loot(&mut self, player_pos: [f32; 3]) -> Option<TransportPickup> {
+        let player = Vec3::from(player_pos);
+        let (index, id, kind) = {
+            let transport = self.transport.as_ref()?;
+            if !matches!(
+                transport.phase,
+                TransportPhase::DoorsOpen | TransportPhase::Escaped | TransportPhase::HaulSecured
+            ) {
+                return None;
+            }
+            let mut best: Option<(usize, f32)> = None;
+            for (index, loot) in transport.loot.iter().enumerate() {
+                if loot.taken {
+                    continue;
+                }
+                let dist = player.distance(Vec3::from(loot.pos));
+                if dist <= GTA_TRANSPORT_LOOT_RADIUS && best.is_none_or(|(_, bd)| dist < bd) {
+                    best = Some((index, dist));
+                }
+            }
+            let (index, _) = best?;
+            let loot = &transport.loot[index];
+            (index, loot.id, loot.kind)
+        };
+        let (cash, stash) = match kind {
+            TransportLootKind::CashBundle => (GTA_TRANSPORT_BUNDLE_CASH, 0),
+            TransportLootKind::IntelCrate => (0, GTA_TRANSPORT_INTEL_STASH),
+        };
+        self.cash += cash;
+        self.stash.credits += stash;
+        if kind == TransportLootKind::IntelCrate {
+            self.stash
+                .items
+                .push(format!("ARMORED TRANSPORT INTEL #{id}"));
+        }
+        let transport = self.transport.as_mut()?;
+        if let Some(loot) = transport.loot.get_mut(index) {
+            loot.taken = true;
+        }
+        transport.secured_cash += cash;
+        if kind == TransportLootKind::IntelCrate {
+            transport.secured_intel += 1;
+        }
+        let haul_secured = transport.loot_remaining() == 0 && !transport.loot.is_empty();
+        if haul_secured {
+            transport.phase = TransportPhase::HaulSecured;
+        }
+        Some(TransportPickup {
+            kind,
+            cash,
+            stash,
+            haul_secured,
+            secured_cash: transport.secured_cash,
+            secured_intel: transport.secured_intel,
+        })
+    }
+
+    /// Ends the chase: escorts leave the registry so the host can despawn them.
+    fn escape_transport(&mut self) -> Vec<GtaEvent> {
+        let escorts = {
+            let Some(transport) = self.transport.as_mut() else {
+                return Vec::new();
+            };
+            if transport.phase == TransportPhase::Escaped {
+                return Vec::new();
+            }
+            transport.phase = TransportPhase::Escaped;
+            std::mem::take(&mut transport.escorts)
+        };
+        self.cohorts
+            .retain(|cohort| !escorts.contains(&cohort.id));
+        vec![GtaEvent::TransportEscaped]
+    }
+
+    /// One fixed step of the van: waypoint follow, paused beats, proximity
+    /// ambush, heat-clear escape and escort pruning.
+    pub fn tick_transport(&mut self, dt: f32, player_pos: [f32; 3]) -> Vec<GtaEvent> {
+        use crate::map_hk_cyberpunk::v022_gta_anchors::{CashRouteAction, cash_route_waypoints};
+        let mut events = Vec::new();
+        if dt <= 0.0 {
+            return events;
+        }
+        // Cohorts the host removed (wiped) drop out of the escort roster.
+        let live_cohorts: Vec<u32> = self.cohorts.iter().map(|cohort| cohort.id).collect();
+        if let Some(transport) = self.transport.as_mut() {
+            transport.escorts.retain(|id| live_cohorts.contains(id));
+        }
+        let Some(transport) = self.transport.as_ref() else {
+            return events;
+        };
+        if transport.phase == TransportPhase::EnRoute && !transport.demo_hold {
+            let player = Vec3::from(player_pos);
+            if player.distance(Vec3::from(transport.pos)) <= GTA_TRANSPORT_AMBUSH_RADIUS {
+                events.extend(self.ambush_transport());
+            }
+        }
+        let stars = self.wanted.stars();
+        let route = cash_route_waypoints();
+        let mut reached_drop = false;
+        let mut want_escape = false;
+        if let Some(transport) = self.transport.as_mut() {
+            match transport.phase {
+                TransportPhase::EnRoute => {
+                    if transport.wait_secs > 0.0 {
+                        transport.wait_secs = (transport.wait_secs - dt).max(0.0);
+                    } else if let Some(target) = route.get(transport.beat).map(|w| w.anchor.pos) {
+                        let pos = Vec3::from(transport.pos);
+                        let delta = target - pos;
+                        let dist = delta.length();
+                        let step = GTA_TRANSPORT_SPEED * dt;
+                        if dist <= step.max(0.05) {
+                            let arrived = transport.beat;
+                            transport.pos = target.to_array();
+                            transport.beat += 1;
+                            transport.wait_secs = match route.get(arrived).map(|w| w.action) {
+                                Some(CashRouteAction::Checkpoint) => 0.7,
+                                _ => GTA_TRANSPORT_BEAT_WAIT_SECS,
+                            };
+                            if transport.beat >= route.len() {
+                                reached_drop = true;
+                            }
+                        } else {
+                            let dir = delta / dist;
+                            transport.pos = (pos + dir * step).to_array();
+                            transport.yaw = dir.x.atan2(dir.z);
+                        }
+                    }
+                }
+                TransportPhase::Ambushed | TransportPhase::DoorsOpen => {
+                    transport.since_ambush += dt;
+                    if stars == 0 && transport.since_ambush > 1.0 {
+                        want_escape = true;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if reached_drop || want_escape {
+            events.extend(self.escape_transport());
+        }
+        events
+    }
+
     // -- loop --------------------------------------------------------------
 
     /// Advances the wanted meter, the street-event clock and event lifetimes.
@@ -2378,6 +2895,7 @@ impl GtaState {
                 .iter()
                 .filter(|prop| prop.kind.is_lootable() && !prop.robbed)
                 .count() as u32,
+            transport: self.transport_view(),
         }
     }
 
@@ -3612,5 +4130,194 @@ mod tests {
         assert_eq!(restored.cash, GTA_STARTING_CASH + GTA_REGISTER_CASH);
         assert_eq!(restored.reputation, 42);
         assert!(restored.props.is_empty(), "props are session-local");
+    }
+
+    // -- Phase 4b armoured cash transport --------------------------------
+
+    #[test]
+    fn transport_route_advances_through_the_six_cash_beats() {
+        use crate::map_hk_cyberpunk::v022_gta_anchors::cash_route_waypoints;
+
+        let mut city = GtaState::new();
+        assert!(city.spawn_transport());
+        let route = cash_route_waypoints();
+        assert_eq!(route.len(), 6);
+        let start = city.transport().expect("transport").pos;
+        assert_eq!(start, route[0].anchor.pos.to_array());
+        assert_eq!(
+            city.transport().expect("transport").beat,
+            1,
+            "the van starts driving to the armoured pickup"
+        );
+
+        let far = [400.0, 0.0, 400.0];
+        let mut last_beat = 0;
+        let mut saw_drop_off = false;
+        for _ in 0..2_000 {
+            city.tick_transport(0.05, far);
+            let transport = city.transport().expect("transport");
+            assert!(transport.beat >= last_beat, "beat order is monotonic");
+            last_beat = transport.beat;
+            saw_drop_off |= transport.beat == route.len();
+            if transport.phase == TransportPhase::Escaped {
+                break;
+            }
+        }
+        let transport = city.transport().expect("transport");
+        assert!(saw_drop_off, "the van reached the final drop-off beat");
+        assert_eq!(transport.phase, TransportPhase::Escaped);
+        assert_eq!(transport.beat, route.len());
+        assert_eq!(transport.pos, route[5].anchor.pos.to_array());
+    }
+
+    #[test]
+    fn transport_ambush_spawns_escorts_and_raises_wanted_heat() {
+        let mut city = GtaState::new();
+        assert!(city.spawn_transport());
+        let pos = city.transport().expect("transport").pos;
+        let events = city.tick_transport(0.016, [pos[0] + 2.0, pos[1], pos[2]]);
+        assert!(events.iter().any(|event| matches!(
+            event,
+            GtaEvent::TransportAmbushed { stars: 2, escorts: 3 }
+        )));
+        let transport = city.transport().expect("transport");
+        assert_eq!(transport.phase, TransportPhase::Ambushed);
+        assert_eq!(city.wanted.stars(), 2);
+        assert_eq!(transport.escorts.len(), 1);
+        assert_eq!(transport.waves, 1);
+        let escort = city.cohort(transport.escorts[0]).expect("escort cohort");
+        assert_eq!(escort.faction, GangFaction::KowloonChrome);
+        assert_eq!(u32::from(escort.alive), u32::from(GTA_TRANSPORT_ESCORT_SIZE));
+        assert_eq!(city.transport_escorts_alive(), u32::from(GTA_TRANSPORT_ESCORT_SIZE));
+    }
+
+    #[test]
+    fn transport_doors_open_only_after_the_health_threshold() {
+        let mut city = GtaState::new();
+        assert!(city.spawn_transport());
+        city.ambush_transport();
+        assert_eq!(city.transport().expect("transport").doors_hp, GTA_TRANSPORT_DOOR_HP);
+
+        city.damage_transport_doors(GTA_TRANSPORT_DOOR_HP - 40.0);
+        let transport = city.transport().expect("transport");
+        assert_eq!(transport.phase, TransportPhase::Ambushed);
+        assert_eq!(transport.doors_hp, 40.0);
+        assert!(transport.loot.is_empty());
+
+        let events = city.damage_transport_doors(45.0);
+        assert!(events.iter().any(|event| matches!(
+            event,
+            GtaEvent::TransportDoorsOpened { loot: 6 }
+        )));
+        let transport = city.transport().expect("transport");
+        assert_eq!(transport.phase, TransportPhase::DoorsOpen);
+        assert_eq!(transport.doors_hp, 0.0);
+        assert_eq!(
+            transport.loot.len(),
+            usize::from(GTA_TRANSPORT_CASH_BUNDLES + GTA_TRANSPORT_INTEL_CRATES)
+        );
+        assert_eq!(transport.loot_remaining(), 6);
+        assert_eq!(transport.escorts.len(), 2, "wave two joins on the open doors");
+        let last = city
+            .cohort(*transport.escorts.last().expect("wave two"))
+            .expect("wave two cohort");
+        assert_eq!(last.faction, GangFaction::BlackLotus);
+    }
+
+    #[test]
+    fn transport_loot_pays_wallet_and_stash_until_haul_secured() {
+        let mut city = GtaState::new();
+        assert!(city.spawn_transport());
+        city.ambush_transport();
+        city.open_transport_doors();
+        let positions: Vec<[f32; 3]> = city
+            .transport()
+            .expect("transport")
+            .loot
+            .iter()
+            .map(|loot| loot.pos)
+            .collect();
+        let cash_before = city.cash;
+        let stash_before = city.stash.credits;
+        for (index, pos) in positions.iter().enumerate() {
+            let pickup = city.pickup_transport_loot(*pos).expect("pickup");
+            assert_eq!(
+                pickup.haul_secured,
+                index == positions.len() - 1,
+                "only the last piece secures the haul"
+            );
+        }
+        let transport = city.transport().expect("transport");
+        assert_eq!(transport.phase, TransportPhase::HaulSecured);
+        assert_eq!(transport.loot_remaining(), 0);
+        assert_eq!(
+            city.cash - cash_before,
+            GTA_TRANSPORT_BUNDLE_CASH * i32::from(GTA_TRANSPORT_CASH_BUNDLES)
+        );
+        assert_eq!(
+            city.stash.credits - stash_before,
+            GTA_TRANSPORT_INTEL_STASH * i32::from(GTA_TRANSPORT_INTEL_CRATES)
+        );
+        assert_eq!(
+            city.stash.items.len(),
+            usize::from(GTA_TRANSPORT_INTEL_CRATES)
+        );
+        assert!(city.pickup_transport_loot(positions[0]).is_none());
+    }
+
+    #[test]
+    fn transport_escape_drops_escorts_when_the_wanted_heat_clears() {
+        let mut city = GtaState::new();
+        assert!(city.spawn_transport());
+        city.ambush_transport();
+        let escort = *city
+            .transport()
+            .expect("transport")
+            .escorts
+            .first()
+            .expect("escort");
+        assert!(city.cohort(escort).is_some());
+        city.wanted.set_stars(0);
+        let events = city.tick_transport(2.0, [400.0, 0.0, 400.0]);
+        assert!(events.contains(&GtaEvent::TransportEscaped));
+        let transport = city.transport().expect("transport");
+        assert_eq!(transport.phase, TransportPhase::Escaped);
+        assert!(transport.escorts.is_empty());
+        assert!(city.cohort(escort).is_none(), "escorts leave the registry");
+    }
+
+    #[test]
+    fn transport_snapshot_and_wire_round_trip() {
+        let mut city = GtaState::new();
+        assert!(city.spawn_transport());
+        city.ambush_transport();
+        city.open_transport_doors();
+        let bundle = city
+            .transport()
+            .expect("transport")
+            .loot
+            .iter()
+            .find(|loot| loot.kind == TransportLootKind::CashBundle)
+            .expect("bundle")
+            .pos;
+        city.pickup_transport_loot(bundle).expect("pickup");
+
+        let snapshot = city.snapshot();
+        let transport = snapshot.transport.expect("transport view");
+        assert_eq!(transport.beat_count, 6);
+        assert_eq!(transport.doors_max, GTA_TRANSPORT_DOOR_HP);
+        assert_eq!(transport.phase, TransportPhase::DoorsOpen);
+        assert_eq!(transport.loot_remaining, 5);
+        let json = serde_json::to_string(&snapshot).expect("snapshot json");
+        let restored: GtaSnapshot = serde_json::from_str(&json).expect("snapshot back");
+        assert_eq!(restored, snapshot);
+
+        let net = city.net_state();
+        assert_eq!(net.cash, city.cash);
+        assert_eq!(net.heat_stars, city.wanted.stars());
+        let mut remote = GtaState::new();
+        assert!(remote.apply_remote(&net));
+        assert_eq!(remote.cash, city.cash);
+        assert_eq!(remote.wanted.stars(), city.wanted.stars());
     }
 }
