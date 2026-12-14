@@ -56,7 +56,7 @@
 ## Build & Run
 
 ```bash
-cargo run --release -p game_cs
+cargo run --release -p GTCSA
 ```
 
 Run tests across the workspace:
@@ -79,7 +79,7 @@ Source2Viewer-CLI -i "/path/to/csgo/maps/de_dust2.vpk" -f "maps/de_dust2.vmap_c"
 Load it directly (`0.0254` Source 2 inch-to-meter scaling is auto-detected, or override with `--map-scale`):
 
 ```bash
-cargo run --release -p game_cs -- --map assets/maps/de_dust2.glb
+cargo run --release -p GTCSA -- --map assets/maps/de_dust2.glb
 ```
 
 ---
@@ -90,4 +90,4 @@ cargo run --release -p game_cs -- --map assets/maps/de_dust2.glb
 - `crates/engine_audio`: `kira` spatial audio manager and procedural/PCM sound bank.
 - `crates/engine_physics`: Hybrid `rapier3d` world, CS-style kinematic controller, swept raycasting, and procedural mesh/voxel destruction.
 - `crates/engine_render`: `wgpu` HDR PBR renderer, CSM shadows, dynamic SH GI grid, froxel volumetrics, weather, and post-processing.
-- `crates/game_cs`: `GTCSA` gameplay, HK Cyberpunk & `de_snow` maps, rigged characters, ballistics, explosives, bots, and HUD.
+- `crates/GTCSA`: `GTCSA` gameplay, HK Cyberpunk & `de_snow` maps, rigged characters, ballistics, explosives, bots, and HUD.

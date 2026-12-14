@@ -951,7 +951,7 @@ impl ApplicationHandler for GameApp {
             return;
         }
         let attrs = Window::default_attributes()
-            .with_title("CS3 — Tactical FPS (Rust + wgpu | de_snow)")
+            .with_title("GTCSA — Cyberpunk Third-Person Tactical Shooter (Rust + wgpu)")
             .with_inner_size(winit::dpi::LogicalSize::new(1280, 720));
         let win = Arc::new(event_loop.create_window(attrs).expect("create window"));
         let ctx = RenderContext::new(win.clone());
@@ -976,7 +976,7 @@ impl ApplicationHandler for GameApp {
         if self.match_state.map_name == "HK CYBERPUNK" {
             self.audio.play_2d(SoundId::CityAmbience, -26.0);
         }
-        win.set_title(&format!("CS3 — Tactical FPS (Rust + wgpu | {})", self.match_state.map_name));
+        win.set_title(&format!("GTCSA — Cyberpunk Third-Person Tactical Shooter (Rust + wgpu | {})", self.match_state.map_name));
         self.player.respawn(map.spawn_ct);
         let dir_to_t = map.spawn_t - map.spawn_ct;
         self.player.yaw = (-dir_to_t.x).atan2(-dir_to_t.z);

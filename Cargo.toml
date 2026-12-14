@@ -5,7 +5,7 @@ members = [
     "crates/engine_audio",
     "crates/engine_physics",
     "crates/engine_render",
-    "crates/game_cs",
+    "crates/GTCSA",
 ]
 
 [workspace.package]

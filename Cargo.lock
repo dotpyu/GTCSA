@@ -718,7 +718,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "game_cs"
+name = "GTCSA"
 version = "0.1.0"
 dependencies = [
  "engine_audio",
