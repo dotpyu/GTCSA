@@ -7,7 +7,7 @@ pub mod time;
 pub use input::InputState;
 pub use math::{Aabb, MaterialKind, Ray, SurfaceDamageStyle, SurfaceProps};
 pub use net_protocol::{
-    CoopSiegeState, DownedPlayer, GameMode, GunRacePlayerProgress, GunRaceState, ModeConfig,
+    CoopSiegeNetState, DownedPlayer, GameMode, GunRacePlayerNet, GunRaceNetState, ModeConfig,
     ModeStateData, ModeStateSnapshot, PROTOCOL_VERSION,
 };
 pub use net_types::{PlayerInputCmd, SimEvent, TickId};

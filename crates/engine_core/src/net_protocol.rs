@@ -12,11 +12,17 @@ use serde::{Deserialize, Serialize};
 /// Protocol version spoken by this client build.
 pub const PROTOCOL_VERSION: u16 = 2;
 
-/// Multiplayer mode carried by a lobby room.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+/// Single mode enum shared by the gameplay rules, the local HUD and the SFU
+/// wire protocol. The gameplay crate owns the rules; this crate owns the
+/// identity so no crate has to redefine it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum GameMode {
-    /// Legacy free-for-all state-sync lobby (v1 compatible).
-    Deathmatch,
+    /// Classic single-player bomb defusal.
+    BombDefusal,
+    /// Free-for-all deathmatch (the legacy v1 room mode, wire id `DEATHMATCH`).
+    FreeForAll,
+    /// Single-player PvE bounty contract.
+    Hunt,
     /// Free-for-all gun progression race, 2-8 players.
     GunRace,
     /// Two-to-four player PvE siege with a shared core.
@@ -24,12 +30,64 @@ pub enum GameMode {
 }
 
 impl GameMode {
-    pub const ALL: [GameMode; 3] = [GameMode::Deathmatch, GameMode::GunRace, GameMode::CoopSiege];
+    pub const ALL: [GameMode; 5] = [
+        GameMode::BombDefusal,
+        GameMode::FreeForAll,
+        GameMode::Hunt,
+        GameMode::GunRace,
+        GameMode::CoopSiege,
+    ];
+
+    /// Lowercase CLI id (`--mode`).
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::BombDefusal => "bomb",
+            Self::FreeForAll => "ffa",
+            Self::Hunt => "hunt",
+            Self::GunRace => "gunrace",
+            Self::CoopSiege => "siege",
+        }
+    }
+
+    /// Long uppercase name for menus and the status banner.
+    pub const fn display_name(self) -> &'static str {
+        match self {
+            Self::BombDefusal => "BOMB DEFUSAL",
+            Self::FreeForAll => "FREE FOR ALL",
+            Self::Hunt => "HUNT",
+            Self::GunRace => "GUNRACE",
+            Self::CoopSiege => "COOP SIEGE",
+        }
+    }
+
+    /// Short uppercase label used by the HUD.
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::BombDefusal => "BOMB DEFUSAL",
+            Self::FreeForAll => "DEATHMATCH",
+            Self::Hunt => "HUNT",
+            Self::GunRace => "GUN RACE",
+            Self::CoopSiege => "COOP SIEGE",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        match id.trim().to_ascii_lowercase().replace('-', "_").as_str() {
+            "bomb" | "bomb_defusal" | "defusal" | "classic" => Some(Self::BombDefusal),
+            "ffa" | "free_for_all" | "dm" | "deathmatch" => Some(Self::FreeForAll),
+            "hunt" | "pve" => Some(Self::Hunt),
+            "gunrace" | "gun_race" | "gg" | "gungame" => Some(Self::GunRace),
+            "siege" | "coop_siege" | "coop" => Some(Self::CoopSiege),
+            _ => None,
+        }
+    }
 
     /// Uppercase room mode id used on the wire (`mode` query param / `mode.id`).
     pub fn as_wire(self) -> &'static str {
         match self {
-            Self::Deathmatch => "DEATHMATCH",
+            Self::BombDefusal => "BOMB_DEFUSAL",
+            Self::FreeForAll => "DEATHMATCH",
+            Self::Hunt => "HUNT",
             Self::GunRace => "GUNRACE",
             Self::CoopSiege => "COOP_SIEGE",
         }
@@ -37,39 +95,44 @@ impl GameMode {
 
     pub fn from_wire(raw: &str) -> Option<Self> {
         match raw.trim().to_ascii_uppercase().as_str() {
-            "DEATHMATCH" => Some(Self::Deathmatch),
-            "GUNRACE" => Some(Self::GunRace),
-            "COOP_SIEGE" => Some(Self::CoopSiege),
+            "DEATHMATCH" | "FFA" | "FREE_FOR_ALL" => Some(Self::FreeForAll),
+            "GUNRACE" | "GUN_RACE" => Some(Self::GunRace),
+            "COOP_SIEGE" | "SIEGE" => Some(Self::CoopSiege),
+            "HUNT" => Some(Self::Hunt),
+            "BOMB_DEFUSAL" | "BOMB" => Some(Self::BombDefusal),
             _ => None,
         }
     }
 
-    pub fn label(self) -> &'static str {
+    pub const fn is_single_player(self) -> bool {
+        matches!(self, Self::BombDefusal | Self::Hunt)
+    }
+
+    pub const fn is_pve(self) -> bool {
+        matches!(self, Self::Hunt | Self::CoopSiege)
+    }
+
+    pub const fn min_players(self) -> usize {
         match self {
-            Self::Deathmatch => "DEATHMATCH",
-            Self::GunRace => "GUN RACE",
-            Self::CoopSiege => "COOP SIEGE",
+            Self::BombDefusal | Self::Hunt => 1,
+            Self::FreeForAll | Self::GunRace | Self::CoopSiege => 2,
         }
     }
 
-    pub fn min_players(self) -> u32 {
+    pub const fn max_players(self) -> usize {
         match self {
-            Self::Deathmatch => 1,
-            Self::GunRace | Self::CoopSiege => 2,
-        }
-    }
-
-    pub fn max_players(self) -> u32 {
-        match self {
-            Self::Deathmatch | Self::GunRace => 8,
+            Self::BombDefusal | Self::FreeForAll => 16,
+            Self::Hunt => 1,
+            Self::GunRace => 8,
             Self::CoopSiege => 4,
         }
     }
 
-    pub fn is_pve(self) -> bool {
-        matches!(self, Self::CoopSiege)
+    pub fn supports_player_count(self, players: usize) -> bool {
+        (self.min_players()..=self.max_players()).contains(&players)
     }
 }
+
 
 /// Room mode descriptor broadcast in `welcome.mode` (protocol >= 2).
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -92,7 +155,7 @@ impl ModeConfig {
 
 /// Per-player GUNRACE progression carried inside `mode_state.data.gunrace`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct GunRacePlayerProgress {
+pub struct GunRacePlayerNet {
     /// Current weapon tier index (0-based; rules live in the gameplay crate).
     pub tier: u32,
     #[serde(default)]
@@ -104,9 +167,9 @@ pub struct GunRacePlayerProgress {
 
 /// GUNRACE mode snapshot: weapon tier + kill progress keyed by network id.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct GunRaceState {
+pub struct GunRaceNetState {
     #[serde(default)]
-    pub players: BTreeMap<u32, GunRacePlayerProgress>,
+    pub players: BTreeMap<u32, GunRacePlayerNet>,
 }
 
 /// A player waiting for a revive inside `mode_state.data.coop_siege`.
@@ -121,7 +184,7 @@ pub struct DownedPlayer {
 
 /// COOP_SIEGE mode snapshot: shared core, wave progress and downed players.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct CoopSiegeState {
+pub struct CoopSiegeNetState {
     pub core_hp: f32,
     #[serde(default)]
     pub core_hp_max: f32,
@@ -140,8 +203,8 @@ pub struct CoopSiegeState {
 /// so newer gameplay payloads do not break older clients.
 #[derive(Clone, Debug)]
 pub enum ModeStateData {
-    GunRace(GunRaceState),
-    CoopSiege(CoopSiegeState),
+    GunRace(GunRaceNetState),
+    CoopSiege(CoopSiegeNetState),
     Raw(serde_json::Value),
 }
 
@@ -158,26 +221,26 @@ impl ModeStateData {
     /// Parse a `mode_state.data` object, keeping unknown payloads as [`Self::Raw`].
     pub fn from_wire(value: &serde_json::Value) -> Self {
         if let Some(gunrace) = value.get("gunrace") {
-            if let Ok(state) = serde_json::from_value::<GunRaceState>(gunrace.clone()) {
+            if let Ok(state) = serde_json::from_value::<GunRaceNetState>(gunrace.clone()) {
                 return Self::GunRace(state);
             }
         }
         if let Some(siege) = value.get("coop_siege") {
-            if let Ok(state) = serde_json::from_value::<CoopSiegeState>(siege.clone()) {
+            if let Ok(state) = serde_json::from_value::<CoopSiegeNetState>(siege.clone()) {
                 return Self::CoopSiege(state);
             }
         }
         Self::Raw(value.clone())
     }
 
-    pub fn gunrace(&self) -> Option<&GunRaceState> {
+    pub fn gunrace(&self) -> Option<&GunRaceNetState> {
         match self {
             Self::GunRace(state) => Some(state),
             _ => None,
         }
     }
 
-    pub fn coop_siege(&self) -> Option<&CoopSiegeState> {
+    pub fn coop_siege(&self) -> Option<&CoopSiegeNetState> {
         match self {
             Self::CoopSiege(state) => Some(state),
             _ => None,

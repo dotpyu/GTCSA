@@ -1,0 +1,449 @@
+//! v0.2 game-mode framework.
+//!
+//! The three new modes are implemented as deterministic, UI-free rule engines:
+//!
+//! * [`HuntState`] — single-player PvE contract, driven by `GameApp` directly.
+//! * [`GunRaceState`] — 2-8 player FFA ladder.
+//! * [`CoopSiegeState`] — 2-4 player PvE wave defense.
+//!
+//! The multiplayer maintainer owns SFU room lifecycle and the wire protocol.
+//! [`ModeRoomConfig`], [`ModeState`] and [`ModeSnapshot`] are the shared contract:
+//! feed authoritative events into the state, call [`ModeState::tick`], and publish
+//! [`ModeState::snapshot`] to clients.
+#![allow(dead_code)]
+#![allow(unused_imports)]
+
+mod gunrace;
+mod hunt;
+mod siege;
+
+pub use gunrace::{
+    GUNRACE_DURATION_SECS, GUNRACE_KNIFE_TIER, GUNRACE_LADDER, GUNRACE_MAX_PLAYERS,
+    GUNRACE_MIN_PLAYERS, GUNRACE_TIER_COUNT, GunRaceEvent, GunRaceFinishReason, GunRacePhase,
+    GunRacePlayer, GunRaceState,
+};
+pub use hunt::{
+    HUNT_DURATION_SECS, HUNT_KILL_HEAL, HUNT_STAGE_BREAK_SECS, HUNT_STARTING_BOUNTY,
+    HUNT_TARGET_COUNT, HuntDefeatReason, HuntEvent, HuntPhase, HuntState, HuntTargetKind,
+    HuntTargetSpec,
+};
+pub use siege::{
+    CoopSiegeState, SIEGE_BASE_BOTS, SIEGE_BLEEDOUT_SECS, SIEGE_BOTS_PER_WAVE, SIEGE_CORE_MAX_HP,
+    SIEGE_MAX_PLAYERS, SIEGE_MIN_PLAYERS, SIEGE_PLAYER_BOT_SCALE, SIEGE_PLAYER_HP_SCALE,
+    SIEGE_PREP_SECS, SIEGE_REPAIR_COST, SIEGE_REPAIR_HP, SIEGE_REVIVE_HP, SIEGE_REVIVE_SECS,
+    SIEGE_WAVE_HP_SCALE, SIEGE_WAVES, SiegeDefeatReason, SiegeEvent, SiegePhase, SiegePlayer,
+    bot_hp_multiplier, wave_bot_count,
+};
+
+use serde::{Deserialize, Serialize};
+
+/// The mode identity lives in `engine_core` so the gameplay rules, the local
+/// HUD and the SFU wire protocol all share one definition.
+pub use engine_core::GameMode;
+
+/// Wire state bridge: gameplay states produce the `engine_core` payloads that
+/// `NetClient::send_mode_state` broadcasts, and inbound `mode_state` frames are
+/// folded back into the local rule state.
+impl From<&GunRaceState> for engine_core::GunRaceNetState {
+    fn from(state: &GunRaceState) -> Self {
+        let mut players = std::collections::BTreeMap::new();
+        for player in &state.players {
+            players.insert(
+                player.id,
+                engine_core::GunRacePlayerNet {
+                    tier: player.tier as u32,
+                    kills: player.kills,
+                    finished: state.phase == GunRacePhase::Finished && state.winner == Some(player.id),
+                },
+            );
+        }
+        Self { players }
+    }
+}
+
+impl From<&CoopSiegeState> for engine_core::CoopSiegeNetState {
+    fn from(state: &CoopSiegeState) -> Self {
+        Self {
+            core_hp: state.core_hp,
+            core_hp_max: SIEGE_CORE_MAX_HP,
+            wave: state.wave as u32,
+            wave_total: SIEGE_WAVES as u32,
+            phase: match state.phase {
+                SiegePhase::Preparing => "preparing".to_string(),
+                SiegePhase::Active => "active".to_string(),
+                SiegePhase::Victory => "victory".to_string(),
+                SiegePhase::Defeat => "defeat".to_string(),
+            },
+            downed: state
+                .players
+                .iter()
+                .filter(|p| p.downed)
+                .map(|p| engine_core::DownedPlayer {
+                    id: p.id,
+                    bleed_out: p.bleedout,
+                    rescue_progress: p.revive_progress,
+                })
+                .collect(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModeRoomConfig {
+    pub mode: GameMode,
+    pub player_count: u8,
+    pub map_name: String,
+}
+
+impl ModeRoomConfig {
+    pub fn new(mode: GameMode, player_count: u8, map_name: impl Into<String>) -> Self {
+        Self {
+            mode,
+            player_count,
+            map_name: map_name.into(),
+        }
+    }
+
+    pub fn validate(&self) -> Result<(), ModeConfigError> {
+        if self.map_name.trim().is_empty() {
+            return Err(ModeConfigError::EmptyMap);
+        }
+        let count = self.player_count as usize;
+        if !self.mode.supports_player_count(count) {
+            return Err(ModeConfigError::PlayerCount {
+                mode: self.mode,
+                min: self.mode.min_players(),
+                max: self.mode.max_players(),
+                got: count,
+            });
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ModeConfigError {
+    PlayerCount {
+        mode: GameMode,
+        min: usize,
+        max: usize,
+        got: usize,
+    },
+    EmptyMap,
+}
+
+impl std::fmt::Display for ModeConfigError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::PlayerCount {
+                mode,
+                min,
+                max,
+                got,
+            } => write!(
+                f,
+                "{} requires {min}-{max} players, got {got}",
+                mode.display_name()
+            ),
+            Self::EmptyMap => write!(f, "room map name must not be empty"),
+        }
+    }
+}
+
+impl std::error::Error for ModeConfigError {}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ModePhase {
+    Waiting,
+    Live,
+    Intermission,
+    Finished,
+}
+
+/// Serializable, client-facing state contract for the SFU room.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ModeSnapshot {
+    pub mode: GameMode,
+    pub phase: ModePhase,
+    pub time_left: f32,
+    pub player_count: u8,
+    pub hunt_stage: Option<u8>,
+    pub hunt_target: Option<HuntTargetKind>,
+    pub hunt_target_hp: Option<f32>,
+    pub gunrace_leader: Option<u32>,
+    pub siege_wave: Option<u32>,
+    pub siege_core_hp: Option<f32>,
+    pub siege_bots_remaining: Option<u32>,
+}
+
+/// Host-side runtime state for any mode. HUNT uses the same enum in the
+/// single-player loop so rules are identical if it is later hosted by the SFU.
+#[derive(Clone, Debug)]
+pub enum ModeState {
+    BombDefusal,
+    FreeForAll { time_left: f32 },
+    Hunt(HuntState),
+    GunRace(GunRaceState),
+    CoopSiege(CoopSiegeState),
+}
+
+impl ModeState {
+    pub fn new(mode: GameMode, player_ids: &[u32]) -> Self {
+        match mode {
+            GameMode::BombDefusal => Self::BombDefusal,
+            GameMode::FreeForAll => Self::FreeForAll { time_left: 600.0 },
+            GameMode::Hunt => Self::Hunt(HuntState::new()),
+            GameMode::GunRace => Self::GunRace(GunRaceState::new(player_ids)),
+            GameMode::CoopSiege => Self::CoopSiege(CoopSiegeState::new(player_ids)),
+        }
+    }
+
+    pub fn mode(&self) -> GameMode {
+        match self {
+            Self::BombDefusal => GameMode::BombDefusal,
+            Self::FreeForAll { .. } => GameMode::FreeForAll,
+            Self::Hunt(_) => GameMode::Hunt,
+            Self::GunRace(_) => GameMode::GunRace,
+            Self::CoopSiege(_) => GameMode::CoopSiege,
+        }
+    }
+
+    pub fn hunt(&self) -> Option<&HuntState> {
+        match self {
+            Self::Hunt(state) => Some(state),
+            _ => None,
+        }
+    }
+
+    pub fn hunt_mut(&mut self) -> Option<&mut HuntState> {
+        match self {
+            Self::Hunt(state) => Some(state),
+            _ => None,
+        }
+    }
+
+    pub fn gunrace(&self) -> Option<&GunRaceState> {
+        match self {
+            Self::GunRace(state) => Some(state),
+            _ => None,
+        }
+    }
+
+    pub fn gunrace_mut(&mut self) -> Option<&mut GunRaceState> {
+        match self {
+            Self::GunRace(state) => Some(state),
+            _ => None,
+        }
+    }
+
+    pub fn siege(&self) -> Option<&CoopSiegeState> {
+        match self {
+            Self::CoopSiege(state) => Some(state),
+            _ => None,
+        }
+    }
+
+    pub fn siege_mut(&mut self) -> Option<&mut CoopSiegeState> {
+        match self {
+            Self::CoopSiege(state) => Some(state),
+            _ => None,
+        }
+    }
+
+    /// Drives timers/intermissions for all modes. Authoritative combat events
+    /// (kills, deaths, core damage, revives) are applied directly to the concrete
+    /// state before calling this.
+    pub fn tick(&mut self, dt: f32) -> Vec<ModeEvent> {
+        match self {
+            Self::BombDefusal => Vec::new(),
+            Self::FreeForAll { time_left } => {
+                *time_left = (*time_left - dt).max(0.0);
+                Vec::new()
+            }
+            Self::Hunt(state) => state.tick(dt).map(ModeEvent::Hunt).into_iter().collect(),
+            Self::GunRace(state) => state.tick(dt).map(ModeEvent::GunRace).into_iter().collect(),
+            Self::CoopSiege(state) => state.tick(dt).into_iter().map(ModeEvent::Siege).collect(),
+        }
+    }
+
+    pub fn snapshot(&self) -> ModeSnapshot {
+        let mut snapshot = ModeSnapshot {
+            mode: self.mode(),
+            phase: ModePhase::Live,
+            time_left: 0.0,
+            player_count: 1,
+            hunt_stage: None,
+            hunt_target: None,
+            hunt_target_hp: None,
+            gunrace_leader: None,
+            siege_wave: None,
+            siege_core_hp: None,
+            siege_bots_remaining: None,
+        };
+        match self {
+            Self::BombDefusal => {}
+            Self::FreeForAll { time_left } => snapshot.time_left = *time_left,
+            Self::Hunt(state) => {
+                snapshot.phase = match state.phase {
+                    HuntPhase::Hunting => ModePhase::Live,
+                    HuntPhase::TargetDown => ModePhase::Intermission,
+                    HuntPhase::Victory | HuntPhase::Defeat => ModePhase::Finished,
+                };
+                snapshot.time_left = state.time_left;
+                snapshot.hunt_stage = Some(state.stage_number() as u8);
+                snapshot.hunt_target = state.current_target();
+                snapshot.hunt_target_hp = Some(state.target_hp);
+            }
+            Self::GunRace(state) => {
+                snapshot.phase = match state.phase {
+                    GunRacePhase::Racing => ModePhase::Live,
+                    GunRacePhase::Finished => ModePhase::Finished,
+                };
+                snapshot.time_left = state.time_left;
+                snapshot.player_count = state.player_count().min(u8::MAX as usize) as u8;
+                snapshot.gunrace_leader = state.leader();
+            }
+            Self::CoopSiege(state) => {
+                snapshot.phase = match state.phase {
+                    SiegePhase::Preparing => ModePhase::Intermission,
+                    SiegePhase::Active => ModePhase::Live,
+                    SiegePhase::Victory | SiegePhase::Defeat => ModePhase::Finished,
+                };
+                snapshot.time_left = if state.phase == SiegePhase::Preparing {
+                    state.phase_timer
+                } else {
+                    0.0
+                };
+                snapshot.player_count = state.player_count().min(u8::MAX as usize) as u8;
+                snapshot.siege_wave = Some(state.wave);
+                snapshot.siege_core_hp = Some(state.core_hp);
+                snapshot.siege_bots_remaining = Some(state.bots_remaining);
+            }
+        }
+        snapshot
+    }
+
+    /// Payload broadcast through `NetClient::send_mode_state` for room modes.
+    /// `None` for local-only modes (bomb defusal, HUNT, deathmatch clock).
+    pub fn wire_state(&self) -> Option<engine_core::ModeStateData> {
+        match self {
+            Self::GunRace(state) => Some(engine_core::ModeStateData::GunRace(state.into())),
+            Self::CoopSiege(state) => Some(engine_core::ModeStateData::CoopSiege(state.into())),
+            _ => None,
+        }
+    }
+
+    /// Folds an inbound `mode_state` frame into the local rules. Unknown or
+    /// mismatched payloads are ignored so newer peers cannot break an old build.
+    pub fn apply_remote(&mut self, snapshot: &engine_core::ModeStateSnapshot) {
+        match GameMode::from_wire(&snapshot.mode) {
+            Some(GameMode::GunRace) => {
+                if let engine_core::ModeStateData::GunRace(net) = &snapshot.data {
+                    if !matches!(self, Self::GunRace(_)) {
+                        *self = Self::GunRace(GunRaceState::new(&[]));
+                    }
+                    if let Self::GunRace(state) = self {
+                        state.apply_net_state(net);
+                    }
+                }
+            }
+            Some(GameMode::CoopSiege) => {
+                if let engine_core::ModeStateData::CoopSiege(net) = &snapshot.data {
+                    if !matches!(self, Self::CoopSiege(_)) {
+                        *self = Self::CoopSiege(CoopSiegeState::new(&[]));
+                    }
+                    if let Self::CoopSiege(state) = self {
+                        state.apply_net_state(net);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum ModeEvent {
+    Hunt(HuntEvent),
+    GunRace(GunRaceEvent),
+    Siege(SiegeEvent),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mode_ids_round_trip() {
+        for mode in GameMode::ALL {
+            assert_eq!(GameMode::from_id(mode.id()), Some(mode));
+        }
+        assert_eq!(GameMode::from_id("GUN-RACE"), Some(GameMode::GunRace));
+        assert_eq!(GameMode::from_id("unknown"), None);
+    }
+
+    #[test]
+    fn room_config_enforces_player_bounds() {
+        assert!(
+            ModeRoomConfig::new(GameMode::Hunt, 1, "HK CYBERPUNK")
+                .validate()
+                .is_ok()
+        );
+        assert!(
+            ModeRoomConfig::new(GameMode::GunRace, 8, "HK CYBERPUNK")
+                .validate()
+                .is_ok()
+        );
+        assert!(
+            ModeRoomConfig::new(GameMode::GunRace, 9, "HK CYBERPUNK")
+                .validate()
+                .is_err()
+        );
+        assert!(
+            ModeRoomConfig::new(GameMode::CoopSiege, 1, "HK CYBERPUNK")
+                .validate()
+                .is_err()
+        );
+        assert!(
+            ModeRoomConfig::new(GameMode::CoopSiege, 5, "HK CYBERPUNK")
+                .validate()
+                .is_err()
+        );
+        assert!(
+            ModeRoomConfig::new(GameMode::Hunt, 1, " ")
+                .validate()
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn mode_state_builds_and_snapshots_each_mode() {
+        let hunt = ModeState::new(GameMode::Hunt, &[0]);
+        assert_eq!(hunt.snapshot().mode, GameMode::Hunt);
+        assert_eq!(hunt.snapshot().hunt_stage, Some(1));
+
+        let race = ModeState::new(GameMode::GunRace, &[1, 2, 3, 4]);
+        let snap = race.snapshot();
+        assert_eq!(snap.player_count, 4);
+        assert_eq!(snap.gunrace_leader, Some(1));
+
+        let siege = ModeState::new(GameMode::CoopSiege, &[1, 2]);
+        let snap = siege.snapshot();
+        assert_eq!(snap.siege_wave, Some(1));
+        assert_eq!(snap.siege_core_hp, Some(SIEGE_CORE_MAX_HP));
+        assert_eq!(snap.phase, ModePhase::Intermission);
+    }
+
+    #[test]
+    fn hunt_events_surface_through_mode_state() {
+        let mut state = ModeState::new(GameMode::Hunt, &[0]);
+        let events = state.tick(HUNT_DURATION_SECS + 1.0);
+        assert_eq!(
+            events,
+            vec![ModeEvent::Hunt(HuntEvent::Defeat {
+                reason: HuntDefeatReason::TimeExpired
+            })]
+        );
+        assert_eq!(state.snapshot().phase, ModePhase::Finished);
+    }
+}
