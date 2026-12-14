@@ -13,6 +13,7 @@ use engine_render::{CpuMesh, LocalLightGpu, Renderer};
 
 use super::v021_anchors as anchors;
 use super::v021_wedges;
+use super::v022_gta_anchors as gta;
 use super::{
     add_cyber_streetlamp, add_steel_guardrail, add_stair_flight, push_box,
     push_destructible_box, HkMats, StaticBatcher,
@@ -1652,10 +1653,14 @@ pub(super) fn build_queens_road_lkf(ctx: &mut DistrictCtx) {
         [4, 1, 2],
         false,
     );
-    // North retaining wall of the lane with neon shopfronts.
+    // North retaining wall of the lane with neon shopfronts.  The Neon Dragon
+    // frontage occupies x = 9..15, so its two backing signs are skipped.
     wall_with_gaps(ctx, true, -78.0, 8.0, 34.0, 0.0, 3.4, &[], 0.8, ctx.mats.concrete, Vec3::new(0.52, 0.52, 0.50));
     for i in 0..6 {
         let x = 10.0 + i as f32 * 4.0;
+        if (9.0..15.0).contains(&x) {
+            continue;
+        }
         let sign = Mat4::from_translation(Vec3::new(x, 3.1, -78.5)) * Mat4::from_scale(Vec3::new(2.6, 1.4, 0.16));
         ctx.prim_d(ctx.sign_cpu, MaterialKind::Glass, ctx.mats.neon_market, sign, Vec3::new(2.6, 1.8, 1.4));
     }
@@ -1896,6 +1901,132 @@ pub(super) fn build_queens_road_lkf(ctx: &mut DistrictCtx) {
     }
     ctx.lamp(Vec3::new(26.0, 3.6, -91.0), 12.0, Vec3::new(1.0, 0.42, 0.20), 4.0);
     ctx.lamp(Vec3::new(24.0, 8.2, -102.0), 15.0, Vec3::new(1.0, 0.30, 0.52), 4.2);
+}
+
+/// Lightweight Phase 3a GTA venue dressing: marker / placeholder props only.
+///
+/// The interaction rules stay in gameplay code; this function just makes the
+/// anchor-backed venues readable in the world (relay shack, garage bay, Neon
+/// Dragon frontage and warehouse contraband crates).
+pub(super) fn build_gta_venue_dressing(ctx: &mut DistrictCtx) {
+    // Rooftop relay shack on the east mall roof strip (Zero-Nine's venue).
+    let relay = Vec3::new(68.0, 18.10, -34.0);
+    ctx.solid(
+        Vec3::new(relay.x, relay.y + 0.85, relay.z),
+        Vec3::new(1.1, 0.85, 1.1),
+        MaterialKind::Metal,
+        ctx.mats.dark_steel,
+        Vec3::splat(0.40),
+        false,
+    );
+    let relay_door = Mat4::from_translation(Vec3::new(relay.x, relay.y + 0.75, -32.88))
+        * Mat4::from_scale(Vec3::new(1.25, 1.45, 0.06));
+    ctx.prim_d(ctx.sign_cpu, MaterialKind::Glass, ctx.mats.warm_glow, relay_door, Vec3::new(2.4, 1.7, 0.8));
+    let mast = Mat4::from_translation(Vec3::new(relay.x, relay.y + 2.50, relay.z))
+        * Mat4::from_scale(Vec3::new(0.07, 1.70, 0.07));
+    ctx.prim_d(ctx.cyl_cpu, MaterialKind::Metal, ctx.mats.dark_steel, mast, Vec3::splat(0.45));
+    let dish = Mat4::from_translation(Vec3::new(relay.x + 0.95, relay.y + 2.05, relay.z))
+        * Mat4::from_rotation_z(FRAC_PI_2)
+        * Mat4::from_scale(Vec3::new(0.55, 0.14, 0.55));
+    ctx.prim_d(ctx.cyl_cpu, MaterialKind::Metal, ctx.mats.corrugated, dish, Vec3::new(0.62, 0.64, 0.68));
+    let beacon = Mat4::from_translation(Vec3::new(relay.x, relay.y + 1.78, -32.92))
+        * Mat4::from_scale(Vec3::new(0.20, 0.20, 0.10));
+    ctx.prim_d(ctx.sign_cpu, MaterialKind::Glass, ctx.mats.red_led, beacon, Vec3::new(4.2, 0.6, 0.4));
+    ctx.lamp(Vec3::new(relay.x, relay.y + 1.4, relay.z + 1.0), 8.0, Vec3::new(0.35, 0.80, 1.0), 2.4);
+
+    // Black-market garage bay under the East Market warehouse south wall.
+    let garage = Vec3::new(41.0, 0.0, -35.90);
+    let shutter = Mat4::from_translation(Vec3::new(garage.x, 1.95, -33.22))
+        * Mat4::from_scale(Vec3::new(6.4, 3.80, 0.18));
+    ctx.prim_d(ctx.box_cpu, MaterialKind::Metal, ctx.mats.corrugated, shutter, Vec3::new(0.34, 0.36, 0.39));
+    let canopy = Mat4::from_translation(Vec3::new(garage.x, 4.15, -35.10))
+        * Mat4::from_scale(Vec3::new(7.2, 0.20, 3.70));
+    ctx.prim_d(ctx.bevel_cpu, MaterialKind::Metal, ctx.mats.dark_steel, canopy, Vec3::splat(0.45));
+    for &px in &[37.6f32, 44.4] {
+        let post = Mat4::from_translation(Vec3::new(px, 2.0, -36.80))
+            * Mat4::from_scale(Vec3::new(0.16, 4.0, 0.16));
+        ctx.prim_d(ctx.cyl_cpu, MaterialKind::Metal, ctx.mats.dark_steel, post, Vec3::splat(0.42));
+    }
+    let garage_sign = Mat4::from_translation(Vec3::new(garage.x, 4.45, -33.12))
+        * Mat4::from_scale(Vec3::new(5.2, 0.80, 0.14));
+    ctx.prim_d(ctx.sign_cpu, MaterialKind::Glass, ctx.mats.neon_pawn, garage_sign, Vec3::new(2.6, 1.9, 1.5));
+    for &(cx, cy, s) in &[(38.2f32, 0.75f32, 0.55f32), (43.8, 0.75, 0.55), (43.3, 1.45, 0.35)] {
+        let crate_box = Mat4::from_translation(Vec3::new(cx, cy, -36.10))
+            * Mat4::from_rotation_y(cx * 0.3)
+            * Mat4::from_scale(Vec3::splat(s));
+        ctx.prim_d(ctx.bevel_cpu, MaterialKind::Wood, ctx.mats.planks, crate_box, Vec3::new(0.64, 0.52, 0.36));
+    }
+    ctx.lamp(Vec3::new(garage.x, 3.9, -35.0), 9.0, Vec3::new(1.0, 0.35, 0.72), 3.0);
+
+    // Neon Dragon two-storey frontage on the LKF lane's north wall.
+    let den = Vec3::new(12.0, 0.20, -78.62);
+    let den_front = Mat4::from_translation(Vec3::new(den.x, 3.55, den.z))
+        * Mat4::from_scale(Vec3::new(6.0, 6.70, 0.18));
+    ctx.prim_d(ctx.box_cpu, MaterialKind::Concrete, ctx.mats.brick, den_front, Vec3::new(0.42, 0.24, 0.30));
+    for &(y, mat_id, tint) in &[
+        (2.10f32, ctx.mats.neon_tea, Vec3::new(2.6, 1.8, 1.1)),
+        (5.15, ctx.mats.neon_cyber, Vec3::new(2.2, 2.4, 2.8)),
+    ] {
+        let band = Mat4::from_translation(Vec3::new(den.x, y, den.z - 0.10))
+            * Mat4::from_scale(Vec3::new(5.2, 0.55, 0.06));
+        ctx.prim_d(ctx.sign_cpu, MaterialKind::Glass, mat_id, band, tint);
+    }
+    let door = Mat4::from_translation(Vec3::new(den.x, 1.45, den.z - 0.12))
+        * Mat4::from_scale(Vec3::new(1.5, 2.50, 0.06));
+    ctx.prim_d(ctx.box_cpu, MaterialKind::Glass, ctx.mats.warm_glow, door, Vec3::new(1.8, 1.3, 0.7));
+    let den_sign = Mat4::from_translation(Vec3::new(den.x, 3.75, den.z - 0.14))
+        * Mat4::from_scale(Vec3::new(5.2, 0.90, 0.08));
+    ctx.prim_d(ctx.sign_cpu, MaterialKind::Glass, ctx.mats.neon_market, den_sign, Vec3::new(2.8, 2.1, 1.5));
+    let blade = Mat4::from_translation(Vec3::new(15.25, 4.60, den.z - 0.05))
+        * Mat4::from_scale(Vec3::new(0.12, 3.20, 0.55));
+    ctx.prim_d(ctx.sign_cpu, MaterialKind::Glass, ctx.mats.neon_cyber, blade, Vec3::new(2.2, 2.8, 3.0));
+    let awning = Mat4::from_translation(Vec3::new(den.x, 2.85, -79.10))
+        * Mat4::from_scale(Vec3::new(2.4, 0.12, 1.0));
+    ctx.prim_d(ctx.bevel_cpu, MaterialKind::Metal, ctx.mats.dark_steel, awning, Vec3::splat(0.48));
+    ctx.lamp(Vec3::new(den.x, 3.0, -79.6), 10.0, Vec3::new(1.0, 0.30, 0.45), 3.2);
+
+    // Des Voeux warehouse contraband crates at the market arcade.
+    for &(cx, cy, s, yaw) in &[
+        (-45.6f32, 0.75f32, 0.55f32, 0.20f32),
+        (-42.6, 0.75, 0.55, -0.15),
+        (-45.1, 1.45, 0.35, 0.55),
+    ] {
+        let crate_box = Mat4::from_translation(Vec3::new(cx, cy, -17.75))
+            * Mat4::from_rotation_y(yaw)
+            * Mat4::from_scale(Vec3::splat(s));
+        ctx.prim_d(ctx.bevel_cpu, MaterialKind::Wood, ctx.mats.planks, crate_box, Vec3::new(0.66, 0.54, 0.38));
+    }
+}
+
+/// Prints the Phase 3a GTA anchor summary once while the map builds.
+pub(super) fn log_gta_anchor_catalogue() {
+    let counts = gta::anchor_counts();
+    eprintln!(
+        "[HK v0.2.2 GTA] anchors={} storefronts={} registers={} safes={} fixers={} cctv={} boxes={} breakers={} terminals={} cash_waypoints={} missions={} events={}",
+        counts.total(),
+        counts.storefronts,
+        counts.store_registers,
+        counts.store_safes,
+        counts.fixers,
+        counts.cctv,
+        counts.neon_security_boxes,
+        counts.breaker_boxes,
+        counts.bribe_terminals,
+        counts.cash_route_waypoints,
+        counts.mission_anchors,
+        counts.event_areas,
+    );
+    for fixer in gta::fixers() {
+        eprintln!(
+            "[HK v0.2.2 GTA] FIXER '{}' role={} venue='{}' pos=({:.1},{:.2},{:.1})",
+            fixer.anchor.name,
+            fixer.role.label(),
+            fixer.venue,
+            fixer.anchor.pos.x,
+            fixer.anchor.pos.y,
+            fixer.anchor.pos.z,
+        );
+    }
 }
 
 /// Prints the exposed raid anchors once while the map builds (data stays in `v021_anchors`).

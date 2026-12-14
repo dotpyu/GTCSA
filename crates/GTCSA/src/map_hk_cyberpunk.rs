@@ -21,12 +21,28 @@ pub(crate) mod v021_anchors;
 pub(crate) mod v021_wedges;
 #[path = "map_hk_v021.rs"]
 mod v021;
+#[path = "map_hk_v022_gta_anchors.rs"]
+#[allow(dead_code)]
+pub(crate) mod v022_gta_anchors;
 
 /// Named extraction anchors (Mid-Levels Helipad / Star Ferry Pier Tunnel / MTR Emergency Exit).
 #[allow(unused_imports)]
 pub use v021_anchors::{
     AnchorKind, EXTRACTION_ANCHORS, HIGH_VALUE_LOOT_ANCHORS, MapAnchor, PLAYABLE_BOUNDS_MAX,
     PLAYABLE_BOUNDS_MIN, extraction_anchor, extraction_anchors, high_value_loot_anchors, loot_anchor,
+};
+
+/// Typed GTA-mode anchor catalogue (Phase 3a): shops, fixers, security devices,
+/// cash-transport beats, mission beats and event areas.
+#[allow(unused_imports)]
+pub use v022_gta_anchors::{
+    ARMORED_CASH_ROUTE, AnchorCounts, CASH_ROUTE_WAYPOINTS, CashRouteAction, EVENT_AREAS, EventArea,
+    EventKind, FIXERS, FixerAnchor, FixerRole, GTA_ANCHOR_COUNT, MISSION_ANCHORS, MissionAnchor,
+    MissionId, RouteWaypoint, SECURITY_DEVICES, STORES, SecurityDeviceAnchor, SecurityDeviceKind,
+    StoreAnchor, StoreBrand, all_anchors, anchor_by_id, anchor_counts, cash_route_waypoint,
+    cash_route_waypoints, event_area, event_areas, fixer, fixers, inside_playable_bounds,
+    mission_anchor, mission_anchors, mission_anchors_for, security_device, security_devices, store,
+    store_by_anchor, stores,
 };
 
 struct PrefabPart {
@@ -2316,7 +2332,9 @@ pub fn build_hk_cyberpunk_map(
         v021::build_des_voeux(&mut ctx);
         v021::build_midlevels(&mut ctx);
         v021::build_queens_road_lkf(&mut ctx);
+        v021::build_gta_venue_dressing(&mut ctx);
         v021::log_anchor_catalogue();
+        v021::log_gta_anchor_catalogue();
     }
 
     // Invisible 15°–38° curb-cut wedges at every designated crossing (visible kerbs stay square).
