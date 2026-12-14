@@ -1,0 +1,187 @@
+{
+  "version": "v0.2.2",
+  "generated_by": "tools/gen_fixer_characters.py",
+  "license": "CC0-1.0",
+  "author": "GTCSA team (procedural)",
+  "rig": {
+    "bones": [
+      "Hips",
+      "Spine",
+      "Chest",
+      "Neck",
+      "Head",
+      "UpperArmL",
+      "ForeArmL",
+      "HandL",
+      "UpperArmR",
+      "ForeArmR",
+      "HandR",
+      "ThighL",
+      "ShinL",
+      "ThighR",
+      "ShinR",
+      "FootL",
+      "FootR"
+    ],
+    "bone_count": 17,
+    "height_m": 1.8,
+    "feet_y": 0.0,
+    "bind_pose": "identity rest rotations, inverse bind = translate(-joint)",
+    "weights": "JOINTS_0 u8 + WEIGHTS_0 f32, max 4 influences, normalised"
+  },
+  "atlas": {
+    "size": [
+      256,
+      256
+    ],
+    "tile_size": 64,
+    "tiles": {
+      "0": "skin",
+      "1": "stubble",
+      "2": "hair",
+      "3": "eye",
+      "4": "garment_main",
+      "5": "garment_secondary",
+      "6": "garment_accent",
+      "7": "leather",
+      "8": "chrome",
+      "9": "dark_metal",
+      "10": "neon_cyan",
+      "11": "neon_magenta",
+      "12": "canvas_fabric",
+      "13": "trouser_denim",
+      "14": "rubber",
+      "15": "detail_trim"
+    },
+    "albedo": "albedo.png (sRGB)",
+    "orm": "rough.png (linear, R=AO G=roughness B=metallic)"
+  },
+  "pipeline": {
+    "geometry": "assets/characters/<id>/<id>.glb (1 mesh / 1 primitive / 1 material)",
+    "material_dir": "assets/characters/<id>/ (albedo.png + rough.png for PbrMaterial::from_dir_or_solid)",
+    "engine_load": "RiggedCharacter::load -> gltf::import",
+    "units": "metres, +Y up, front +Z, +X character-left, pivot bottom-centre"
+  },
+  "items": [
+    {
+      "vertices": 6122,
+      "triangles": 2832,
+      "bbox": [
+        0.8402,
+        1.8,
+        0.302
+      ],
+      "feet_y": 0.0,
+      "height": 1.8,
+      "id": "auntie_mei",
+      "label": "Auntie Mei",
+      "role": "Street vendor fixer (Hong Kong market)",
+      "glb": "assets/characters/auntie_mei/auntie_mei.glb",
+      "glb_bytes": 377776,
+      "draw_calls": 1,
+      "bones": 17,
+      "materials": 1,
+      "textures": {
+        "albedo": "assets/characters/auntie_mei/albedo.png",
+        "orm": "assets/characters/auntie_mei/rough.png",
+        "size": [
+          256,
+          256
+        ]
+      },
+      "license": "CC0-1.0",
+      "source": "procedural (tools/gen_fixer_characters.py)",
+      "notes": "Padded jacket with quilting, canvas apron, short grey hair and a nape bun."
+    },
+    {
+      "vertices": 6490,
+      "triangles": 3000,
+      "bbox": [
+        0.8947,
+        1.8,
+        0.3403
+      ],
+      "feet_y": 0.0,
+      "height": 1.8,
+      "id": "kieran_vance",
+      "label": "Kieran Vance",
+      "role": "Ex-SecOps corporate security fixer",
+      "glb": "assets/characters/kieran_vance/kieran_vance.glb",
+      "glb_bytes": 399560,
+      "draw_calls": 1,
+      "bones": 17,
+      "materials": 1,
+      "textures": {
+        "albedo": "assets/characters/kieran_vance/albedo.png",
+        "orm": "assets/characters/kieran_vance/rough.png",
+        "size": [
+          256,
+          256
+        ]
+      },
+      "license": "CC0-1.0",
+      "source": "procedural (tools/gen_fixer_characters.py)",
+      "notes": "Long tactical coat with skirt panels, ballistic vest and mag pouches, short beard."
+    },
+    {
+      "vertices": 7438,
+      "triangles": 3464,
+      "bbox": [
+        0.8501,
+        1.8,
+        0.4188
+      ],
+      "feet_y": 0.0,
+      "height": 1.8,
+      "id": "zero_nine",
+      "label": "Zero-Nine",
+      "role": "Netrunner fixer (icebreaker / data broker)",
+      "glb": "assets/characters/zero_nine/zero_nine.glb",
+      "glb_bytes": 455388,
+      "draw_calls": 1,
+      "bones": 17,
+      "materials": 1,
+      "textures": {
+        "albedo": "assets/characters/zero_nine/albedo.png",
+        "orm": "assets/characters/zero_nine/rough.png",
+        "size": [
+          256,
+          256
+        ]
+      },
+      "license": "CC0-1.0",
+      "source": "procedural (tools/gen_fixer_characters.py)",
+      "notes": "Oversized hoodie with hood shell, tech visor with cyan strip, face wrap, neon trims."
+    },
+    {
+      "vertices": 6210,
+      "triangles": 2860,
+      "bbox": [
+        0.9307,
+        1.8,
+        0.4219
+      ],
+      "feet_y": 0.0,
+      "height": 1.8,
+      "id": "big_fai",
+      "label": "Big Fai",
+      "role": "Black-market weapons modder fixer",
+      "glb": "assets/characters/big_fai/big_fai.glb",
+      "glb_bytes": 384016,
+      "draw_calls": 1,
+      "bones": 17,
+      "materials": 1,
+      "textures": {
+        "albedo": "assets/characters/big_fai/albedo.png",
+        "orm": "assets/characters/big_fai/rough.png",
+        "size": [
+          256,
+          256
+        ]
+      },
+      "license": "CC0-1.0",
+      "source": "procedural (tools/gen_fixer_characters.py)",
+      "notes": "Heavy silhouette, tank top over coveralls, chrome prosthetic right forearm, buzz cut."
+    }
+  ]
+}
