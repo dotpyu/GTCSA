@@ -53,7 +53,8 @@ impl From<&GunRaceState> for engine_core::GunRaceNetState {
                 engine_core::GunRacePlayerNet {
                     tier: player.tier as u32,
                     kills: player.kills,
-                    finished: state.phase == GunRacePhase::Finished && state.winner == Some(player.id),
+                    finished: state.phase == GunRacePhase::Finished
+                        && state.winner == Some(player.id),
                 },
             );
         }
@@ -445,5 +446,73 @@ mod tests {
             })]
         );
         assert_eq!(state.snapshot().phase, ModePhase::Finished);
+    }
+
+    #[test]
+    fn wire_state_publishes_only_room_modes() {
+        let race = ModeState::new(GameMode::GunRace, &[1, 2]);
+        let data = race.wire_state().expect("gunrace wire data");
+        assert_eq!(
+            data.gunrace().map(|s| s.players.len()),
+            Some(GUNRACE_MIN_PLAYERS)
+        );
+
+        let siege = ModeState::new(GameMode::CoopSiege, &[1, 2]);
+        let data = siege.wire_state().expect("siege wire data");
+        assert_eq!(data.coop_siege().map(|s| s.wave), Some(1));
+
+        assert!(ModeState::new(GameMode::Hunt, &[0]).wire_state().is_none());
+        assert!(
+            ModeState::new(GameMode::BombDefusal, &[0])
+                .wire_state()
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn inbound_mode_state_folds_into_gameplay_rules() {
+        let mut race = ModeState::new(GameMode::GunRace, &[1, 2]);
+        let mut wire = engine_core::GunRaceNetState::default();
+        wire.players.insert(
+            1,
+            engine_core::GunRacePlayerNet {
+                tier: 5,
+                kills: 9,
+                finished: false,
+            },
+        );
+        let snapshot = engine_core::ModeStateSnapshot {
+            seq: 7,
+            mode: "GUNRACE".to_string(),
+            source_id: 1,
+            source_name: "P1".to_string(),
+            data: engine_core::ModeStateData::GunRace(wire),
+        };
+        race.apply_remote(&snapshot);
+        let player = race.gunrace().unwrap().player(1).unwrap();
+        assert_eq!(player.tier, 5);
+        assert_eq!(player.kills, 9);
+        assert_eq!(player.weapon, GUNRACE_LADDER[5]);
+
+        let mut siege = ModeState::new(GameMode::CoopSiege, &[1, 2]);
+        let snapshot = engine_core::ModeStateSnapshot {
+            seq: 8,
+            mode: "COOP_SIEGE".to_string(),
+            source_id: 2,
+            source_name: "P2".to_string(),
+            data: engine_core::ModeStateData::CoopSiege(engine_core::CoopSiegeNetState {
+                core_hp: 512.0,
+                core_hp_max: SIEGE_CORE_MAX_HP,
+                wave: 3,
+                wave_total: SIEGE_WAVES,
+                phase: "active".to_string(),
+                downed: vec![],
+            }),
+        };
+        siege.apply_remote(&snapshot);
+        let state = siege.siege().unwrap();
+        assert_eq!(state.core_hp, 512.0);
+        assert_eq!(state.wave, 3);
+        assert_eq!(state.phase, SiegePhase::Active);
     }
 }

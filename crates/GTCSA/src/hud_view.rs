@@ -4,7 +4,9 @@ use engine_core::{GameMode, ModeConfig, ModeStateSnapshot};
 use engine_render::Hud2d;
 use crate::bots::Bot;
 use crate::explosives::ExplosivesSystem;
-use crate::menu::{SettingsItem, SettingsValues, SplashItem, SplashMenu, SplashScreen};
+use crate::menu::{
+    SettingsItem, SettingsValues, SplashItem, SplashMenu, SplashScreen, SINGLE_PLAYER_MODES,
+};
 use crate::modes::{
     CoopSiegeState, GunRaceState, HUNT_TARGET_COUNT, HuntPhase, HuntState,
     SIEGE_CORE_MAX_HP, SIEGE_WAVES, SiegePhase,
@@ -45,16 +47,18 @@ pub fn build_splash_menu(
 
     match menu.screen() {
         SplashScreen::Main => draw_splash_main(hud, size, menu, x),
+        SplashScreen::ModeSelect => draw_mode_select_page(hud, size, menu, x),
         SplashScreen::Settings => draw_settings_page(hud, size, menu, settings, x),
     }
 
     hud.push_rect(0.0, h - 42.0, w, 42.0, [0.03, 0.05, 0.08, 0.92]);
     let footer = match menu.screen() {
         SplashScreen::Main => "UP/DOWN SELECT   ENTER CONFIRM   ESC QUIT",
+        SplashScreen::ModeSelect => "UP/DOWN SELECT MODE   ENTER START   ESC BACK",
         SplashScreen::Settings => "UP/DOWN SELECT   LEFT/RIGHT ADJUST   [R] RESET   ENTER/ESC BACK",
     };
     hud.push_text(x, h - 27.0, 1.6, footer, [0.55, 0.66, 0.78, 1.0]);
-    let ver = "GTCSA 0.1.0 - CS3";
+    let ver = "GTCSA 0.2.0 - CS3";
     hud.push_text(w - x - text_width(ver, 1.4), h - 25.0, 1.4, ver, [0.45, 0.55, 0.66, 1.0]);
 }
 
@@ -111,6 +115,131 @@ fn draw_splash_main(hud: &mut Hud2d, size: (u32, u32), menu: &SplashMenu, x: f32
         }
         hud.push_rect(panel_x + 20.0, list_y + 180.0, 260.0, 2.0, [0.10, 0.18, 0.24, 1.0]);
         hud.push_text(panel_x + 20.0, list_y + 200.0, 1.5, "SELECT A MODE TO BEGIN", [0.55, 0.95, 0.72, 1.0]);
+    }
+}
+
+fn draw_mode_select_page(hud: &mut Hud2d, size: (u32, u32), menu: &SplashMenu, x: f32) {
+    let w = size.0 as f32;
+    let h = size.1 as f32;
+    let row_w = 560.0_f32.min(w - x * 2.0).max(340.0);
+    let row_h = 58.0;
+    let gap = 16.0;
+    let list_y = (h * 0.34).max(210.0);
+
+    hud.push_text(x, list_y - 42.0, 2.3, "SINGLE PLAYER", NEON_AMBER);
+    hud.push_text(
+        x + text_width("SINGLE PLAYER", 2.3) + 18.0,
+        list_y - 38.0,
+        1.5,
+        "OFFLINE MATCH AGAINST TACTICAL BOTS",
+        MUTED_TEXT,
+    );
+
+    let descriptions = [
+        "CLASSIC BOMB DEFUSAL VS BOTS",
+        "ONE LIFE PVE BOUNTY - THREE TARGETS",
+    ];
+    for (idx, mode) in SINGLE_PLAYER_MODES.iter().enumerate() {
+        let y = list_y + idx as f32 * (row_h + gap);
+        let selected = idx == menu.mode_index();
+        let bg = if selected {
+            [0.06, 0.20, 0.17, 0.96]
+        } else {
+            [0.035, 0.055, 0.085, 0.86]
+        };
+        hud.push_rect(x, y, row_w, row_h, bg);
+        hud.push_rect(
+            x,
+            y,
+            row_w,
+            2.0,
+            if selected {
+                NEON_TEAL
+            } else {
+                [0.10, 0.16, 0.22, 0.9]
+            },
+        );
+        if selected {
+            hud.push_rect(x, y, 6.0, row_h, NEON_TEAL);
+        }
+        let label_col = if selected {
+            [0.85, 1.0, 0.92, 1.0]
+        } else {
+            [0.80, 0.86, 0.94, 1.0]
+        };
+        hud.push_text(x + 26.0, y + 14.0, 2.6, mode.display_name(), label_col);
+        hud.push_text(
+            x + 26.0,
+            y + 40.0,
+            1.5,
+            descriptions[idx],
+            [0.62, 0.72, 0.82, 1.0],
+        );
+        let num = format!("[{}]", idx + 1);
+        hud.push_text(
+            x + row_w - 20.0 - text_width(&num, 1.9),
+            y + 22.0,
+            1.9,
+            &num,
+            if selected { NEON_AMBER } else { MUTED_TEXT },
+        );
+    }
+
+    // Right-hand panel: the selected mode's rule summary.
+    let panel_x = x + row_w + 48.0;
+    if panel_x + 220.0 < w {
+        let mode = menu.selected_single_mode();
+        hud.push_rect(
+            panel_x,
+            list_y,
+            300.0,
+            2.0 * (row_h + gap) - gap,
+            [0.03, 0.05, 0.08, 0.80],
+        );
+        hud.push_text(
+            panel_x + 20.0,
+            list_y + 18.0,
+            2.0,
+            mode.label(),
+            NEON_MAGENTA,
+        );
+        let lines: [&str; 4] = match mode {
+            GameMode::Hunt => [
+                "TARGETS 3 HIGH VALUE BOTS",
+                "LIVES    ONE - NO RESPAWN",
+                "CLOCK    8 MINUTES",
+                "PRESS F5 TO RESTART",
+            ],
+            _ => [
+                "FORMAT   5 V 5 BOMB",
+                "SITES    A / B PLANT",
+                "ROUNDS   90 SECOND TIMER",
+                "BUY MENU [B] IN SPAWN",
+            ],
+        };
+        for (i, line) in lines.iter().enumerate() {
+            hud.push_text(
+                panel_x + 20.0,
+                list_y + 54.0 + i as f32 * 26.0,
+                1.5,
+                line,
+                MUTED_TEXT,
+            );
+        }
+        hud.push_rect(
+            panel_x + 20.0,
+            list_y + 176.0,
+            260.0,
+            2.0,
+            [0.10, 0.18, 0.24, 1.0],
+        );
+        hud.push_text(
+            panel_x + 20.0,
+            list_y + 196.0,
+            1.5,
+            "PRESS ENTER TO DEPLOY",
+            [0.55, 0.95, 0.72, 1.0],
+        );
     }
 }
 

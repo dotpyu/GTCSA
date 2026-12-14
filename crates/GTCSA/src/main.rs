@@ -29,7 +29,10 @@ use winit::window::{CursorGrabMode, Window, WindowId};
 use engine_audio::{AudioSystem, SoundId};
 use engine_core::{FixedTimestep, GameMode, InputState, ModeConfig, ModeStateSnapshot};
 use engine_physics::{CsMovementInput, DestructionSystem, HybridPhysicsWorld};
-use engine_render::{CameraParams, ContextOptions, DrawCmd, FrameParams, LocalLightGpu, PresentModePreference, RenderContext, Renderer};
+use engine_render::{
+    CameraParams, ContextOptions, DrawCmd, FrameParams, LocalLightGpu, PresentModePreference,
+    RenderContext, Renderer,
+};
 
 use crate::ballistics::BallisticsSystem;
 use crate::bots::{Bot, BotProfile, Team};
@@ -38,8 +41,8 @@ use crate::explosives::{ExplosivesSystem, GrenadeKind};
 use crate::map_de_snow::DeSnowMap;
 use crate::menu::{MenuAction, MenuNav, SettingsValues, SplashMenu, SplashScreen};
 use crate::modes::{
-    HUNT_STAGE_BREAK_SECS, HUNT_STARTING_BOUNTY, HuntEvent, HuntPhase, HuntState,
-    HuntTargetKind, ModeState,
+    HUNT_STAGE_BREAK_SECS, HUNT_STARTING_BOUNTY, HuntEvent, HuntPhase, HuntState, HuntTargetKind,
+    ModeState,
 };
 use crate::net_client::{CharacterChoice, DEFAULT_SFU_URL, NetClient, NetInbound, PlayerNetState};
 use crate::player::{CameraMode, LocalPlayer};
@@ -403,10 +406,14 @@ impl GameApp {
         self.match_state.auto_daylight = self.settings.auto_daylight;
     }
 
-    fn start_single_player(&mut self) {
+    fn start_single_player(&mut self, mode: GameMode) {
         self.menu.close();
         self.lobby_open = false;
         self.match_state.buy_menu_open = false;
+        if self.mode() != mode {
+            self.mode_state = ModeState::new(mode, &[0]);
+            self.setup_mode_world();
+        }
         self.toggle_cursor_lock(true);
     }
 
@@ -435,7 +442,7 @@ impl GameApp {
         };
         let action = self.menu.handle(nav, &mut self.settings);
         match action {
-            MenuAction::StartSinglePlayer => self.start_single_player(),
+            MenuAction::StartSinglePlayer(mode) => self.start_single_player(mode),
             MenuAction::OpenMultiplayer => self.open_multiplayer_lobby(),
             MenuAction::OpenSettings => self.sync_settings_from_scene(),
             MenuAction::Quit => event_loop.exit(),
@@ -856,7 +863,14 @@ impl GameApp {
             let events = nc.poll();
             for ev in events {
                 match ev {
-                    NetInbound::Connected { my_id, lobby, peers, protocol, mode, mode_state } => {
+                    NetInbound::Connected {
+                        my_id,
+                        lobby,
+                        peers,
+                        protocol,
+                        mode,
+                        mode_state,
+                    } => {
                         self.net_mode = mode;
                         self.net_mode_state = mode_state;
                         self.lobby_status = match &self.net_mode {
@@ -1293,8 +1307,8 @@ impl GameApp {
                 let min_dist = (eye - cam_pos).length() + 0.5;
                 let hit_dist =
                     engine_physics::cast_ray(&self.physics, cam_pos, cam_dir, 140.0, true)
-                    .map(|h| h.distance.max(min_dist))
-                    .unwrap_or(140.0);
+                        .map(|h| h.distance.max(min_dist))
+                        .unwrap_or(140.0);
                 let aim_point = cam_pos + cam_dir * hit_dist;
                 let to_aim = (aim_point - self.player.last_hand_pos).normalize_or_zero();
                 if to_aim.length_squared() > 0.1 {
@@ -1837,7 +1851,12 @@ impl GameApp {
         if self.no_hud || self.screenshot_path.is_some() {
             renderer.hud.clear();
         } else if self.menu.is_open() {
-            hud_view::build_splash_menu(&mut renderer.hud, renderer.ctx.size, &self.menu, &self.settings);
+            hud_view::build_splash_menu(
+                &mut renderer.hud,
+                renderer.ctx.size,
+                &self.menu,
+                &self.settings,
+            );
         } else {
             hud_view::build_hud(
                 &mut renderer.hud,
@@ -2032,17 +2051,38 @@ impl ApplicationHandler for GameApp {
             renderer.post.streak_strength = 0.0;
             renderer.post.grain_strength = 0.0;
         }
-        let map = load_initial_map(&mut renderer, &mut self.physics, &mut self.destruction, &mut self.match_state);
+        let map = load_initial_map(
+            &mut renderer,
+            &mut self.physics,
+            &mut self.destruction,
+            &mut self.match_state,
+        );
         // Map load picks its own hour (19:05 blue hour); the debug override wins after it.
         if let Some(tod) = self.tod_override {
             renderer.weather.time_of_day = tod;
         }
-        let sul_tpl = RiggedCharacter::load(&mut renderer, Path::new("assets/characters/sul_rigged.glb"));
-        let bot_robot = RiggedCharacter::load(&mut renderer, Path::new("assets/characters/ai_robot_rigged.glb"));
-        let bot_ninja = RiggedCharacter::load(&mut renderer, Path::new("assets/characters/cyber_ninja_rigged.glb"));
-        let bot_swat = RiggedCharacter::load(&mut renderer, Path::new("assets/characters/swat_rigged.glb"));
-        let bot_scifi = RiggedCharacter::load(&mut renderer, Path::new("assets/characters/scifi_rigged.glb"));
-        let bot_punk = RiggedCharacter::load(&mut renderer, Path::new("assets/characters/punk_rigged.glb"));
+        let sul_tpl =
+            RiggedCharacter::load(&mut renderer, Path::new("assets/characters/sul_rigged.glb"));
+        let bot_robot = RiggedCharacter::load(
+            &mut renderer,
+            Path::new("assets/characters/ai_robot_rigged.glb"),
+        );
+        let bot_ninja = RiggedCharacter::load(
+            &mut renderer,
+            Path::new("assets/characters/cyber_ninja_rigged.glb"),
+        );
+        let bot_swat = RiggedCharacter::load(
+            &mut renderer,
+            Path::new("assets/characters/swat_rigged.glb"),
+        );
+        let bot_scifi = RiggedCharacter::load(
+            &mut renderer,
+            Path::new("assets/characters/scifi_rigged.glb"),
+        );
+        let bot_punk = RiggedCharacter::load(
+            &mut renderer,
+            Path::new("assets/characters/punk_rigged.glb"),
+        );
         let mut rng = rand::rng();
         let flip = rng.random_range(0..5usize);
         let bot_pool: Vec<&RiggedCharacter> = [
@@ -2144,15 +2184,21 @@ impl ApplicationHandler for GameApp {
                                 self.select_local_character(CharacterChoice::Ninja);
                                 return;
                             }
-                            KeyCode::Digit4 if !self.lobby_focus_code || self.lobby_code.len() == 4 => {
+                            KeyCode::Digit4
+                                if !self.lobby_focus_code || self.lobby_code.len() == 4 =>
+                            {
                                 self.select_local_character(CharacterChoice::Swat);
                                 return;
                             }
-                            KeyCode::Digit5 if !self.lobby_focus_code || self.lobby_code.len() == 4 => {
+                            KeyCode::Digit5
+                                if !self.lobby_focus_code || self.lobby_code.len() == 4 =>
+                            {
                                 self.select_local_character(CharacterChoice::SciFi);
                                 return;
                             }
-                            KeyCode::Digit6 if !self.lobby_focus_code || self.lobby_code.len() == 4 => {
+                            KeyCode::Digit6
+                                if !self.lobby_focus_code || self.lobby_code.len() == 4 =>
+                            {
                                 self.select_local_character(CharacterChoice::Punk);
                                 return;
                             }
@@ -2248,7 +2294,9 @@ impl ApplicationHandler for GameApp {
                     }
                 }
                 let frame_start = Instant::now();
-                let frame_dt = frame_start.duration_since(self.last_frame_start).as_secs_f32();
+                let frame_dt = frame_start
+                    .duration_since(self.last_frame_start)
+                    .as_secs_f32();
                 self.last_frame_start = frame_start;
                 if self.print_stats && self.screenshot_path.is_none() {
                     self.stats_time += frame_dt;

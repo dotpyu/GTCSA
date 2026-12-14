@@ -28,7 +28,10 @@ pub struct Hud2d {
 
 impl Hud2d {
     pub fn new(ctx: &RenderContext) -> Self {
-        let max_verts = 24_576;
+        // The splash menu, the six-card multiplayer lobby and the mode HUD are
+        // all drawn from this shared vertex arena; the old 24k budget clipped
+        // the last character cards once the v0.2 menu rows were added.
+        let max_verts = 65_536;
         let uniform_buf = ctx.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("hud_u"),
             contents: bytemuck::bytes_of(&HudUniform {

@@ -133,7 +133,6 @@ impl GameMode {
     }
 }
 
-
 /// Room mode descriptor broadcast in `welcome.mode` (protocol >= 2).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ModeConfig {
@@ -257,4 +256,74 @@ pub struct ModeStateSnapshot {
     pub source_id: u32,
     pub source_name: String,
     pub data: ModeStateData,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_mode_round_trips_through_the_wire_id() {
+        for mode in GameMode::ALL {
+            assert_eq!(GameMode::from_wire(mode.as_wire()), Some(mode));
+            assert_eq!(GameMode::from_id(mode.id()), Some(mode));
+        }
+        assert_eq!(
+            GameMode::from_wire("DEATHMATCH"),
+            Some(GameMode::FreeForAll)
+        );
+        assert_eq!(GameMode::from_wire("coop_siege"), Some(GameMode::CoopSiege));
+        assert_eq!(GameMode::from_wire("nope"), None);
+    }
+
+    #[test]
+    fn room_mode_bounds_match_the_gameplay_rules() {
+        assert_eq!(GameMode::GunRace.min_players(), 2);
+        assert_eq!(GameMode::GunRace.max_players(), 8);
+        assert_eq!(GameMode::CoopSiege.min_players(), 2);
+        assert_eq!(GameMode::CoopSiege.max_players(), 4);
+        assert!(GameMode::CoopSiege.is_pve());
+        assert!(!GameMode::GunRace.is_pve());
+    }
+
+    #[test]
+    fn mode_config_resolves_the_game_mode() {
+        let cfg = ModeConfig {
+            id: "COOP_SIEGE".into(),
+            label: "COOP SIEGE".into(),
+            team_mode: "coop".into(),
+            pve: true,
+            min_players: 2,
+            max_players: 4,
+            player_count: 3,
+        };
+        assert_eq!(cfg.game_mode(), Some(GameMode::CoopSiege));
+    }
+
+    #[test]
+    fn unknown_mode_payloads_survive_as_raw() {
+        let raw = serde_json::json!({ "future_mode": { "score": 7 } });
+        let data = ModeStateData::from_wire(&raw);
+        assert!(data.gunrace().is_none());
+        assert!(data.coop_siege().is_none());
+        assert_eq!(data.to_wire(), raw);
+    }
+
+    #[test]
+    fn gunrace_payload_round_trips() {
+        let mut state = GunRaceNetState::default();
+        state.players.insert(
+            3,
+            GunRacePlayerNet {
+                tier: 4,
+                kills: 6,
+                finished: false,
+            },
+        );
+        let wire = ModeStateData::GunRace(state).to_wire();
+        let parsed = ModeStateData::from_wire(&wire);
+        let back = parsed.gunrace().expect("gunrace payload");
+        assert_eq!(back.players.get(&3).map(|p| p.tier), Some(4));
+        assert_eq!(back.players.get(&3).map(|p| p.kills), Some(6));
+    }
 }

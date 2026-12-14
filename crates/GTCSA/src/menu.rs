@@ -3,6 +3,8 @@
 //! All navigation and settings behaviour is kept in pure, deterministic
 //! functions so it can be unit-tested without a window, GPU, or network.
 
+use engine_core::GameMode;
+
 /// Top-level entries offered by the splash menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SplashItem {
@@ -35,14 +37,18 @@ impl SplashItem {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SplashScreen {
     Main,
+    ModeSelect,
     Settings,
 }
+
+/// Single-player modes offered after choosing "Single Player".
+pub const SINGLE_PLAYER_MODES: [GameMode; 2] = [GameMode::BombDefusal, GameMode::Hunt];
 
 /// What the application should do after a menu key press.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MenuAction {
     None,
-    StartSinglePlayer,
+    StartSinglePlayer(GameMode),
     OpenMultiplayer,
     OpenSettings,
     CloseSettings,
@@ -202,6 +208,7 @@ pub struct SplashMenu {
     open: bool,
     screen: SplashScreen,
     splash_index: usize,
+    mode_index: usize,
     settings_index: usize,
 }
 
@@ -211,6 +218,7 @@ impl Default for SplashMenu {
             open: true,
             screen: SplashScreen::Main,
             splash_index: 0,
+            mode_index: 0,
             settings_index: 0,
         }
     }
@@ -242,6 +250,14 @@ impl SplashMenu {
         self.settings_index
     }
 
+    pub fn mode_index(&self) -> usize {
+        self.mode_index
+    }
+
+    pub fn selected_single_mode(&self) -> GameMode {
+        SINGLE_PLAYER_MODES[self.mode_index]
+    }
+
     pub fn selected_item(&self) -> SplashItem {
         SplashItem::ALL[self.splash_index]
     }
@@ -256,6 +272,7 @@ impl SplashMenu {
         }
         match self.screen {
             SplashScreen::Main => self.handle_main(nav),
+            SplashScreen::ModeSelect => self.handle_mode_select(nav),
             SplashScreen::Settings => self.handle_settings(nav, settings),
         }
     }
@@ -283,13 +300,41 @@ impl SplashMenu {
 
     fn activate(&mut self) -> MenuAction {
         match self.selected_item() {
-            SplashItem::SinglePlayer => MenuAction::StartSinglePlayer,
+            SplashItem::SinglePlayer => {
+                self.screen = SplashScreen::ModeSelect;
+                self.mode_index = 0;
+                MenuAction::None
+            }
             SplashItem::Multiplayer => MenuAction::OpenMultiplayer,
             SplashItem::Settings => {
                 self.screen = SplashScreen::Settings;
                 self.settings_index = 0;
                 MenuAction::OpenSettings
             }
+        }
+    }
+
+    fn handle_mode_select(&mut self, nav: MenuNav) -> MenuAction {
+        let len = SINGLE_PLAYER_MODES.len();
+        match nav {
+            MenuNav::Up => {
+                self.mode_index = (self.mode_index + len - 1) % len;
+                MenuAction::None
+            }
+            MenuNav::Down => {
+                self.mode_index = (self.mode_index + 1) % len;
+                MenuAction::None
+            }
+            MenuNav::Digit(n) if (1..=len as u8).contains(&n) => {
+                self.mode_index = n as usize - 1;
+                MenuAction::StartSinglePlayer(self.selected_single_mode())
+            }
+            MenuNav::Confirm => MenuAction::StartSinglePlayer(self.selected_single_mode()),
+            MenuNav::Back => {
+                self.screen = SplashScreen::Main;
+                MenuAction::None
+            }
+            _ => MenuAction::None,
         }
     }
 
@@ -348,13 +393,31 @@ mod tests {
     }
 
     #[test]
-    fn confirm_single_player_returns_start_action() {
+    fn confirm_single_player_opens_mode_select() {
         let mut menu = SplashMenu::new();
         let mut settings = SettingsValues::default();
 
         let action = menu.handle(MenuNav::Confirm, &mut settings);
-        assert_eq!(action, MenuAction::StartSinglePlayer);
-        assert_eq!(menu.screen(), SplashScreen::Main);
+        assert_eq!(action, MenuAction::None);
+        assert_eq!(menu.screen(), SplashScreen::ModeSelect);
+        assert_eq!(menu.selected_single_mode(), GameMode::BombDefusal);
+
+        let action = menu.handle(MenuNav::Confirm, &mut settings);
+        assert_eq!(action, MenuAction::StartSinglePlayer(GameMode::BombDefusal));
+    }
+
+    #[test]
+    fn single_player_mode_select_offers_hunt() {
+        let mut menu = SplashMenu::new();
+        let mut settings = SettingsValues::default();
+
+        menu.handle(MenuNav::Confirm, &mut settings);
+        menu.handle(MenuNav::Down, &mut settings);
+        assert_eq!(menu.selected_single_mode(), GameMode::Hunt);
+        assert_eq!(
+            menu.handle(MenuNav::Confirm, &mut settings),
+            MenuAction::StartSinglePlayer(GameMode::Hunt)
+        );
     }
 
     #[test]
