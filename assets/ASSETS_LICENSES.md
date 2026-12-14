@@ -62,6 +62,38 @@ skeleton contract: one skinned mesh, one primitive, one material (one draw call)
 1.80 m tall with feet at y=0 in bind pose. Per-character triangle/vertex counts,
 bone order and atlas layout live in `assets/characters/characters_manifest.json`.
 
+## Police Characters (v0.2.2) — procedural, CC0 1.0
+Both police rigs are authored in-repo by `tools/gen_police_character.py`
+(pure Python geometry, palette painting and GLB writer; no external meshes,
+textures or fonts) and are released as **CC0 1.0 Universal** with the rest of
+the project's art.
+
+- `assets/characters/police/` — `police.glb`, `albedo.png`, `rough.png`
+  GTA/HK-style patrol officer: navy short-sleeve uniform shirt, dark navy
+  trousers, peaked cap with a gold cap badge, shoulder patches, duty belt with
+  pouches, radio and a grip-up holstered sidearm, black boots.
+- `assets/characters/police_tactical/` — `police_tactical.glb`, `albedo.png`, `rough.png`
+  Tactical variant on the same rig: black BDU shirt, plate carrier with mag
+  pouches, ballistic helmet with side rails and an NVG mount.
+
+Both follow the CS3 character contract: 1 mesh / 1 primitive / 1 material
+(1 draw call), exactly 17 joints (`Hips`…`FootR`) with identity rest rotations,
+1.80 m tall with the feet on y=0, bind pose, and a 256×256 palette PBR pair
+(albedo sRGB + ORM `R=AO G=roughness B=metallic`) embedded in the GLB and also
+written beside it. The sidearm is holstered on the belt with the grip up so both
+hands stay free for the existing weapon IK; neither GLB models a gun in hand.
+Per-asset geometry and texture statistics live in
+`assets/characters/character_manifest.json`.
+
+Regenerate (writes the GLBs, the palette PNGs and the manifest):
+```
+python3 tools/gen_police_character.py --preview /tmp/police-preview
+```
+
+The two characters are **not** wired into the lobby roster yet (`CharacterChoice`
+in `crates/GTCSA/src/net_client.rs`); they load through the same
+`RiggedCharacter::load` path as `swat_rigged.glb`.
+
 ## Loot Props (v0.2.1) — procedural, CC0 1.0
 All nine extraction-loot props under `assets/models/loot/` are authored in-repo by
 `tools/gen_loot_props.py` (pure Python, no third-party geometry, textures or fonts).
