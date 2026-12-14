@@ -9,7 +9,7 @@ shared types in `crates/engine_core/src/net_protocol.rs`) and this Worker.
 | --- | --- | --- |
 | 1 | supported (legacy) | 4-digit lobby, `state` / `fire` / `hit` / `respawn`, character select |
 | 2 | supported | `protocol`, room `mode`, `mode_state` channel, per-mode capacity |
-| 3 | current | `RAID` room (1-4 co-op), server-anchored 25 min raid clock, `raid_state` channel, extraction points / signal smoke / drops, durable stash vault |
+| 3 | current | `RAID` room (1-4 co-op), server-anchored 25 min raid clock, `raid_state` channel, extraction points / signal smoke / drops, durable stash vault, `GTA` room with the `gta_state` channel |
 
 The Worker speaks v1..v3. Clients send `v=3`; omitting `v` means v1.
 
@@ -22,8 +22,12 @@ Compatibility rules:
 - `mode=RAID` requires `v=3`; a v2 client asking for it gets HTTP 400, and a
   v2 client joining an existing RAID room gets HTTP 409. Nothing changes for
   the v0.2 `GUNRACE` / `COOP_SIEGE` rooms.
-- v3 clients talking to a v2 Worker simply get no `raid_session`, `raid_state`
-  or `stash`; the client treats them as `None` and stays in v2 mode.
+- `mode=GTA` follows the same rule: v2 asking for it gets HTTP 400, v2 joining a
+  live GTA room gets HTTP 409. RAID / GUNRACE / COOP_SIEGE / DEATHMATCH are
+  untouched.
+- v3 clients talking to a v2 Worker simply get no `raid_session`, `raid_state`,
+  `stash` or `gta_state`; the client treats them as `None` and stays in v2 mode
+  (degrade gracefully, do not fail the join).
 
 ## Connection
 
@@ -35,9 +39,9 @@ GET /ws?lobby=1234&name=Player&char=sul&v=3&mode=RAID&pid=Player
 - `name`: 1..20 chars (client-side sanitised to `[A-Za-z0-9_-]`).
 - `char`: `sul` | `botty` | `ninja` | `swat` | `scifi` | `punk`.
 - `v`: `1`, `2` or `3`; anything else is HTTP 400.
-- `mode`: `DEATHMATCH` | `GUNRACE` | `COOP_SIEGE` | `RAID`.
+- `mode`: `DEATHMATCH` | `GUNRACE` | `COOP_SIEGE` | `RAID` | `GTA`.
   The first member creates the room mode; it is immutable until the room is
-  empty. `RAID` is protocol-3 only.
+  empty. `RAID` and `GTA` are protocol-3 only.
 - `pid` (v3 only): 1..32 chars of `[A-Za-z0-9_-]`, defaults to `name`. It is
   the durable stash key, so rejoining with the same value loads the same
   credits, items and equipped loadout.
@@ -48,6 +52,7 @@ GET /ws?lobby=1234&name=Player&char=sul&v=3&mode=RAID&pid=Player
 | `GUNRACE` | FFA | 2-8 | 2+ | v0.2, weapon tier / kill progress |
 | `COOP_SIEGE` | PvE coop | 2-4 | 2+ | v0.2, shared core HP / waves / downed rescue |
 | `RAID` | PvE coop | 1-4 | 3 | v0.2.1 extraction raid: 25 min clock, 3 extraction points, death drops, stash payout |
+| `GTA` | coop free-roam | 1-4 | 3 | v0.2.2 city free-roam: shared heat / cash / reputation, mission and event sync via `gta_state` |
 
 Rejections happen before the WebSocket upgrade: HTTP 400 for invalid
 parameters, HTTP 409 for a mode conflict, a protocol mismatch or a full room.
@@ -125,6 +130,22 @@ are never cleared with the room.
     "equipped": ["rifle_ak"],
     "updated_at": 1767000000000
   },
+  "gta_state": {
+    "seq": 4,
+    "source": 1,
+    "source_name": "Alpha",
+    "pid": "Alpha",
+    "sent_at": 1767000000000,
+    "data": {
+      "heat": 2.0,
+      "cash": 14500,
+      "reputation": 320,
+      "mission_id": "KOWLOON_COURIER",
+      "mission_phase": "active",
+      "active_event": { "id": "POLICE_SWEEP", "kind": "heat" },
+      "players": [{ "id": 1, "name": "Alpha", "pid": "Alpha", "pos": [12.5, 2.0, -8.0] }]
+    }
+  },
   "mode_state": {
     "seq": 7,
     "mode": "RAID",
@@ -140,6 +161,9 @@ are never cleared with the room.
 - `raid_session` / `raid_state` / `stash`: v3 only, `null` when not applicable.
   `raid_state` is the latest persisted snapshot; late joiners use it plus
   `raid_session.ends_at - server_time` to line up the shared countdown.
+- `gta_state`: v3 only, the latest persisted GTA snapshot or `null` when the
+  room has none (always `null` outside a `GTA` room). Late joiners hydrate the
+  GTA HUD from it and then follow `gta_state` broadcasts.
 - `server_time` is unix milliseconds and may be used to correct client clock
   skew for the raid timer.
 
@@ -216,6 +240,76 @@ The Worker assigns a monotonic per-room `seq`, stamps `source`, `source_name`
 and `ts`, persists the snapshot (so late joiners get it in `welcome`) and
 broadcasts it to every protocol-3 peer including the sender. Clients keep the
 newest `seq`. Snapshots are cleared when the room empties.
+
+## `gta_state` (client -> server -> all v3 peers)
+
+GTA rooms (1-4 players, protocol 3 only) sync the city HUD with one full
+snapshot per update. The payload is opaque JSON to the Worker: it validates the
+documented shape, stamps routing metadata and stores it - it never simulates
+heat decay, payouts, missions or police response.
+
+```json
+{
+  "type": "gta_state",
+  "data": {
+    "heat": 2.0,
+    "cash": 14500,
+    "reputation": 320,
+    "mission_id": "KOWLOON_COURIER",
+    "mission_phase": "active",
+    "active_event": { "id": "POLICE_SWEEP", "kind": "heat", "timer": 42.0 },
+    "players": [
+      { "id": 1, "name": "Alpha", "pid": "Alpha", "pos": [12.5, 2.0, -8.0] },
+      { "id": 2, "name": "Bravo", "pid": "Bravo", "pos": [-3.0, 1.5, 20.0] }
+    ]
+  }
+}
+```
+
+Validation performed by the Worker:
+
+- Only accepted in a `GTA` room from a protocol-3 socket.
+- `data` must be a JSON object whose serialised size is at most 8192 bytes.
+- `heat`: number `0..100` (`0..5` wanted-star scales pass through unchanged).
+- `cash`, `reputation`: numbers `0..1e9`.
+- `mission_id`: string, trimmed to 64 chars.
+- `mission_phase`: `idle` | `preparing` | `active` | `completed` | `failed`
+  (lowercased).
+- `active_event`: `null`, a string of at most 64 chars, or an object. Object
+  contents are preserved as-is so gameplay can shape events freely.
+- `players`: at most 4 entries, each an object with a numeric network `id`.
+  Optional `name` (20 chars) and `pid` (32 chars) strings are trimmed, an
+  optional `pos: [x, y, z]` must be three finite numbers and is clamped to
+  `-1e5..1e5`. Unknown per-player fields are preserved.
+- Every field is optional, and unknown top-level keys are preserved, so
+  gameplay can extend the snapshot without a protocol bump.
+- An invalid field yields `gta_state_invalid`; a payload above the byte cap
+  yields `gta_state_too_large`. Neither frame is broadcast or stored.
+
+The broadcast frame is the persisted snapshot plus a `type` discriminator:
+
+```json
+{
+  "type": "gta_state",
+  "seq": 4,
+  "source": 1,
+  "source_name": "Alpha",
+  "pid": "Alpha",
+  "sent_at": 1767000000123,
+  "data": { "heat": 2.0, "cash": 14500 }
+}
+```
+
+- `seq` is a monotonic per-room counter; clients drop snapshots with a lower
+  `seq`. `source` / `source_name` are the sender's network id and name, `pid`
+  is the sender's profile id (the stable key of the player entry it owns), and
+  `sent_at` is the Worker receive time in unix ms.
+- The Worker persists only the latest snapshot per room and replays it as
+  `welcome.gta_state` for late joiners. Snapshots are cleared when the room
+  empties, so a reused 4-digit code starts with `gta_state: null`.
+- The frame goes to every protocol-3 peer in the room, including the sender.
+  `raid_state`, `mode_state` and the stash frames are unaffected inside a GTA
+  room.
 
 ## Stash vault (v3)
 
@@ -296,11 +390,13 @@ WebSocket `error` frames are non-fatal and only sent to the offending socket:
 | --- | --- |
 | `protocol_too_old` | v1 socket sent `mode_state`, or a v<3 socket sent a raid/stash frame |
 | `mode_unset` | `mode_state` before the room has a mode |
-| `mode_mismatch` | `mode_state` payload `mode` differs from the room mode, or a raid frame outside a `RAID` room |
+| `mode_mismatch` | `mode_state` payload `mode` differs from the room mode, or a raid/gta frame outside its room |
 | `mode_state_invalid` | `data` is not a JSON object |
 | `mode_state_too_large` | serialised `data` exceeds 4096 bytes |
 | `raid_state_invalid` | raid payload failed validation (unknown extraction id/state, malformed drop, ...) |
 | `raid_state_too_large` | serialised raid `data` exceeds 8192 bytes |
+| `gta_state_invalid` | GTA payload failed validation (bad heat/cash/reputation, unknown mission phase, malformed player list, ...) |
+| `gta_state_too_large` | serialised GTA `data` exceeds 8192 bytes |
 | `no_profile` | stash/raid frame from a socket without a bound `pid` |
 | `stash_invalid` | `stash_save.revision` is not a non-negative integer |
 | `extract_invalid` | unknown `raid_extract.extraction` |
@@ -310,7 +406,7 @@ WebSocket `error` frames are non-fatal and only sent to the offending socket:
 
 - `GET /health` -> `{ ok, service, protocol: 3 }`
 - `GET /lobby/:code` -> mode descriptor, `mode_state`, `raid_session`,
-  `raid_state`, roster size
+  `raid_state`, `gta_state`, roster size
 - `GET /vault/:pid` -> durable stash record for that profile (debug helper)
 - `GET /ws?...` -> WebSocket upgrade
 
@@ -331,6 +427,11 @@ WebSocket `error` frames are non-fatal and only sent to the offending socket:
 Gameplay rules (which point opens when, smoke color, drop contents, raid
 success/failure) are implemented in `crates/GTCSA`, not in this Worker.
 
+GTA client wiring (`RoomMode::Gta`, a `gta_state` serializer / inbound variant)
+is the separate client-side Phase 2a task; this Worker only defines and
+enforces the wire contract above. Until that lands, a GTA room can be driven
+with any protocol-3 WebSocket client.
+
 ## Local verification
 
 ```bash
@@ -346,4 +447,13 @@ npx wrangler deploy --dry-run
 
 `npm run deploy` publishes to the `gtcsa-sfu` Worker. v0.2.1 adds the
 `PlayerVault` SQLite Durable Object with migration tag `v2`; the existing `v1`
-`LobbyRoom` migration is unchanged and both are additive.
+`LobbyRoom` migration is unchanged and both are additive. GTA needs no new
+binding or migration: `gta_state` reuses the `LobbyRoom` Durable Object storage.
+
+Manual GTA smoke against `wrangler dev` (Node 22+ has a global `WebSocket`):
+
+```js
+const ws = new WebSocket("ws://127.0.0.1:8787/ws?lobby=4321&name=Alpha&char=sul&v=3&mode=GTA&pid=Alpha");
+ws.onmessage = (e) => console.log(e.data);
+ws.onopen = () => ws.send(JSON.stringify({ type: "gta_state", data: { heat: 2, cash: 500, mission_phase: "active" } }));
+```
