@@ -259,6 +259,10 @@ fn any_to_tcp<T: 'static>(val: &T) -> Option<&std::net::TcpStream> {
 }
 
 fn run_ws_loop(url: &str, rx_out: Receiver<NetOutbound>, tx_in: Sender<NetInbound>) {
+    static INIT_TLS: std::sync::Once = std::sync::Once::new();
+    INIT_TLS.call_once(|| {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    });
     let (mut ws, _) = match tungstenite::connect(url) {
         Ok(ok) => ok,
         Err(err) => {
