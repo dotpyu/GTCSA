@@ -1,9 +1,9 @@
 //! Shared glTF mesh helpers.
 //!
 //! The v0.2.2 branch ships the HK cyberpunk map only, so the generic Source 2
-//! map importer (and the engine-test `aim_course` / `de_dust2_night` maps) have
-//! been removed.  The map builder and the character rig still decode GLB props,
-//! so the mesh/transform/image helpers live here.
+//! map importer and the legacy engine-test maps have been removed.  The map
+//! builder and the character rig still decode GLB props, so the mesh/transform/
+//! image helpers live here.
 
 use glam::{Mat4, Vec3};
 use std::collections::HashMap;
@@ -161,4 +161,3 @@ pub(crate) fn decode_gltf_image(
     };
     Some((img.width, img.height, rgba))
 }
-

@@ -27,6 +27,9 @@ pub struct PropMeshInstance {
     pub snow_weight: f32,
 }
 
+// The snow-compound-only materials/lamp mesh are unused now that the HK map is
+// the sole playable map; they stay on the shared asset bundle for the builder.
+#[allow(dead_code)]
 pub struct MapAssets {
     pub box_mesh: usize,
     pub sphere_mesh: usize,
@@ -90,6 +93,10 @@ pub struct DeSnowMap {
 }
 
 impl DeSnowMap {
+    /// Legacy procedural snow compound. The v0.2.2 branch ships the HK map
+    /// only, so this builder is retained as the shared map-construction
+    /// reference but is no longer reachable from the CLI.
+    #[allow(dead_code)]
     pub fn build(
         renderer: &mut Renderer,
         physics: &mut HybridPhysicsWorld,
@@ -936,6 +943,7 @@ fn raw_to_verts(raw: RawVoxelMesh) -> (Vec<Vertex>, Vec<u32>) {
     (verts, raw.indices)
 }
 
+#[allow(dead_code)]
 fn upload_slices(
     renderer: &mut Renderer,
     slices: &[(CpuMesh, Vec3, Vec3)],

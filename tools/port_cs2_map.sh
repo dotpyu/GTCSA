@@ -8,8 +8,8 @@ set -euo pipefail
 # Usage:
 #   ./tools/port_cs2_map.sh <map_name> <input_vpk_or_workshop_bin_or_bsp> [vmap_filter]
 # Examples:
-#   ./tools/port_cs2_map.sh de_dust2 "steam:730/game/csgo/maps/de_dust2.vpk" "maps/de_dust2.vmap_c"
-#   ./tools/port_cs2_map.sh aim_course "/Users/susul/Library/Application Support/Steam/steamapps/workshop/content/730/330746573/39731539377829360_legacy.bin"
+#   ./tools/port_cs2_map.sh my_map "/path/to/my_map.vpk" "maps/my_map.vmap_c"
+#   ./tools/port_cs2_map.sh my_map "/path/to/workshop/content/730/<id>/<file>.bin"
 
 if [[ $# -lt 2 ]]; then
   echo "Usage: $0 <map_name> <input_vpk_or_bin_or_bsp> [vmap_filter]"
