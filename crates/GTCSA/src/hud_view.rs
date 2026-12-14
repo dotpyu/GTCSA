@@ -1,9 +1,24 @@
-use glam::Vec3;
+use std::collections::HashMap;
+use glam::{Mat4, Vec3, Vec4};
 use engine_render::Hud2d;
 use crate::bots::Bot;
 use crate::explosives::ExplosivesSystem;
+use crate::net_client::CharacterChoice;
 use crate::player::LocalPlayer;
+use crate::remote_players::RemotePlayer;
 use crate::state::{MatchState, RoundPhase};
+
+pub struct LobbyHudState<'a> {
+    pub open: bool,
+    pub focus_code: bool,
+    pub username: &'a str,
+    pub lobby_code: &'a str,
+    pub selected_char: Option<CharacterChoice>,
+    pub connected: bool,
+    pub status: &'a str,
+    pub remotes: &'a HashMap<u32, RemotePlayer>,
+    pub view_proj: Mat4,
+}
 
 #[allow(clippy::too_many_arguments)]
 pub fn build_hud(
@@ -17,6 +32,7 @@ pub fn build_hud(
     snow_intensity: f32,
     fxaa_on: bool,
     cursor_locked: bool,
+    lobby: &LobbyHudState<'_>,
 ) {
     hud.clear();
     let w = size.0 as f32;
@@ -165,7 +181,7 @@ pub fn build_hud(
         for (i, line) in items.iter().enumerate() {
             hud.push_text(cx - 180.0, cy - 106.0 + i as f32 * 28.0, 2.0, line, [0.9, 0.95, 1.0, 1.0]);
         }
-    } else if !cursor_locked {
+    } else if !cursor_locked && !lobby.open {
         hud.push_rect(cx - 170.0, cy + 48.0, 340.0, 34.0, [0.05, 0.07, 0.10, 0.85]);
         hud.push_text(cx - 150.0, cy + 56.0, 2.0, "CLICK WINDOW TO LOCK MOUSE", [1.0, 0.9, 0.4, 1.0]);
     }
@@ -173,5 +189,99 @@ pub fn build_hud(
         let a = player.bullet_time_blend.clamp(0.0, 1.0);
         hud.push_rect(cx - 118.0, 44.0, 236.0, 22.0, [0.18, 0.04, 0.03, 0.82 * a]);
         hud.push_text(cx - 102.0, 49.0, 1.7, "BULLET TIME  0.1x [TAB]", [1.0, 0.55, 0.25, a]);
+    }
+
+    // 10. Multiplayer HUD Badge & Remote Player Nametags
+    if lobby.connected {
+        let char_lbl = lobby.selected_char.map(|c| c.display_name()).unwrap_or("Sul");
+        let badge = format!(
+            "LOBBY #{} | {} ({}) | {} ONLINE [M]",
+            lobby.lobby_code,
+            lobby.username,
+            char_lbl,
+            lobby.remotes.len() + 1
+        );
+        hud.push_rect(14.0, 166.0, (badge.len() as f32 * 8.4 + 16.0).max(210.0), 22.0, [0.05, 0.11, 0.16, 0.82]);
+        hud.push_text(22.0, 171.0, 1.6, &badge, [0.45, 0.95, 0.72, 1.0]);
+
+        for rp in lobby.remotes.values() {
+            if rp.hp <= 0.0 {
+                continue;
+            }
+            let clip = lobby.view_proj * Vec4::from((rp.pos + Vec3::Y * 1.98, 1.0));
+            if clip.w > 0.2 {
+                let ndc = clip.truncate() / clip.w;
+                if ndc.x.abs() < 0.96 && ndc.y.abs() < 0.96 && ndc.z > 0.0 && ndc.z < 1.0 {
+                    let sx = (ndc.x * 0.5 + 0.5) * w;
+                    let sy = (0.5 - ndc.y * 0.5) * h;
+                    let tag = format!("{} [{}]", rp.name, rp.character.display_name());
+                    let tw = tag.len() as f32 * 7.8 + 12.0;
+                    hud.push_rect(sx - tw * 0.5, sy - 18.0, tw, 18.0, [0.04, 0.06, 0.10, 0.78]);
+                    hud.push_text(sx - tw * 0.5 + 6.0, sy - 14.0, 1.5, &tag, [0.85, 0.95, 1.0, 1.0]);
+                }
+            }
+        }
+    } else {
+        hud.push_rect(14.0, 166.0, 210.0, 22.0, [0.05, 0.07, 0.11, 0.72]);
+        hud.push_text(22.0, 171.0, 1.6, "[M] MULTIPLAYER LOBBY", [0.75, 0.85, 0.98, 0.95]);
+    }
+
+    // 11. Multiplayer Lobby & Character Select Overlay [M]
+    if lobby.open {
+        let bw = 520.0;
+        let bh = 370.0;
+        let bx = cx - bw * 0.5;
+        let by = cy - bh * 0.5;
+        hud.push_rect(bx, by, bw, bh, [0.04, 0.06, 0.10, 0.94]);
+        hud.push_text(bx + 24.0, by + 20.0, 2.3, "GTCSA MULTIPLAYER LOBBY [M TO CLOSE]", [1.0, 0.85, 0.3, 1.0]);
+
+        // Username field
+        let u_bg = if !lobby.focus_code { [0.12, 0.20, 0.30, 0.95] } else { [0.08, 0.11, 0.16, 0.90] };
+        hud.push_text(bx + 24.0, by + 64.0, 1.8, "USERNAME (REQUIRED):", [0.80, 0.88, 0.96, 1.0]);
+        hud.push_rect(bx + 24.0, by + 88.0, 240.0, 32.0, u_bg);
+        let u_disp = if !lobby.focus_code { format!("{}_", lobby.username) } else { lobby.username.to_string() };
+        hud.push_text(bx + 34.0, by + 96.0, 2.0, &u_disp, [1.0, 1.0, 1.0, 1.0]);
+
+        // 4-Digit Lobby ID field
+        let c_bg = if lobby.focus_code { [0.12, 0.20, 0.30, 0.95] } else { [0.08, 0.11, 0.16, 0.90] };
+        hud.push_text(bx + 290.0, by + 64.0, 1.8, "4-DIGIT LOBBY ID:", [0.80, 0.88, 0.96, 1.0]);
+        hud.push_rect(bx + 290.0, by + 88.0, 190.0, 32.0, c_bg);
+        let c_disp = if lobby.focus_code { format!("{}_", lobby.lobby_code) } else { lobby.lobby_code.to_string() };
+        hud.push_text(bx + 300.0, by + 96.0, 2.0, &c_disp, [0.45, 0.95, 0.72, 1.0]);
+        hud.push_text(bx + 24.0, by + 130.0, 1.5, "[TAB] SWITCH FIELD   [BACKSPACE] DELETE", [0.60, 0.70, 0.82, 1.0]);
+
+        // Character Select (Required)
+        hud.push_text(bx + 24.0, by + 168.0, 1.9, "CHOOSE CHARACTER (REQUIRED):", [1.0, 0.85, 0.3, 1.0]);
+        let chars = [
+            ("[1] SUL", CharacterChoice::Sul),
+            ("[2] BOTTY", CharacterChoice::Botty),
+            ("[3] NINJA", CharacterChoice::Ninja),
+        ];
+        for (idx, (label, ch)) in chars.iter().enumerate() {
+            let selected = lobby.selected_char == Some(*ch);
+            let card_x = bx + 24.0 + idx as f32 * 160.0;
+            let card_col = if selected { [0.16, 0.42, 0.28, 0.96] } else { [0.09, 0.12, 0.18, 0.90] };
+            let txt_col = if selected { [0.55, 1.0, 0.72, 1.0] } else { [0.88, 0.92, 0.98, 1.0] };
+            hud.push_rect(card_x, by + 198.0, 148.0, 44.0, card_col);
+            hud.push_text(card_x + 14.0, by + 212.0, 2.0, label, txt_col);
+        }
+
+        // Action prompt & status
+        let ready = !lobby.username.trim().is_empty()
+            && lobby.lobby_code.len() == 4
+            && lobby.lobby_code.chars().all(|c| c.is_ascii_digit())
+            && lobby.selected_char.is_some();
+        let action_line = if lobby.connected {
+            format!("CONNECTED TO LOBBY #{}   [ENTER] REJOIN   [D] DISCONNECT", lobby.lobby_code)
+        } else if ready {
+            format!("PRESS [ENTER] TO JOIN LOBBY #{}", lobby.lobby_code)
+        } else {
+            "ENTER USERNAME, 4-DIGIT ID, AND PICK [1/2/3] CHARACTER".to_string()
+        };
+        let act_col = if ready || lobby.connected { [0.45, 0.95, 0.65, 1.0] } else { [1.0, 0.65, 0.35, 1.0] };
+        hud.push_text(bx + 24.0, by + 266.0, 1.8, &action_line, act_col);
+        if !lobby.status.is_empty() {
+            hud.push_text(bx + 24.0, by + 300.0, 1.6, lobby.status, [0.85, 0.90, 0.98, 1.0]);
+        }
     }
 }

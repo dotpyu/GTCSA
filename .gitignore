@@ -1,6 +1,8 @@
 /target/
 .DS_Store
 /tmp/
+workers/gtcsa-sfu/node_modules/
+workers/gtcsa-sfu/.wrangler/
 
 # Ignore raw weapon archive & unpacked FBX sources (converted GLBs live in assets/models/weapons/)
 Guns&Explosives.rar

@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use glam::{Mat4, Quat, Vec3};
 use engine_audio::{AudioSystem, SoundId};
 use engine_core::MaterialKind;
@@ -8,7 +9,9 @@ use engine_render::gi::DynamicGiSystem;
 use engine_render::volumetrics::VolumetricSystem;
 use crate::bots::Bot;
 use crate::map_de_snow::MapAssets;
+use crate::net_client::NetClient;
 use crate::player::{HitmarkerState, LocalPlayer};
+use crate::remote_players::{REMOTE_COLLIDER_ID_OFFSET, RemotePlayer};
 use crate::weapons::WeaponKind;
 
 pub struct ActiveBullet {
@@ -131,6 +134,8 @@ impl BallisticsSystem {
         audio: &mut AudioSystem,
         player: &mut LocalPlayer,
         bots: &mut [Bot],
+        remotes: &mut HashMap<u32, RemotePlayer>,
+        net: Option<&NetClient>,
         killfeed: &mut Vec<(String, f32)>,
         dt: f32,
     ) {
@@ -196,6 +201,39 @@ impl BallisticsSystem {
                 match hit.tag.kind {
                     ColliderKind::BotHead | ColliderKind::BotBody if b.shooter_is_player => {
                         let headshot = hit.tag.kind == ColliderKind::BotHead;
+                        if hit.tag.id >= REMOTE_COLLIDER_ID_OFFSET {
+                            let remote_id = hit.tag.id - REMOTE_COLLIDER_ID_OFFSET;
+                            if let Some(rp) = remotes.get_mut(&remote_id) {
+                                if rp.hp > 0.0 {
+                                    let mult = if headshot { 3.8 } else { 1.0 };
+                                    let armor_red = if headshot { 0.30 } else { 0.50 };
+                                    let dmg = b.damage * mult * (1.0 - armor_red * (1.0 - b.armor_pen * 0.5));
+                                    rp.hp = (rp.hp - dmg).max(0.0);
+                                    let killed = rp.hp <= 0.0;
+                                    if killed {
+                                        player.kills += 1;
+                                        player.money = (player.money + 300).min(16000);
+                                        killfeed.push((
+                                            format!("YOU [{}] {}{}", b.weapon_name, rp.name, if headshot { " HS!" } else { "" }),
+                                            5.0,
+                                        ));
+                                    }
+                                    if let Some(nc) = net {
+                                        nc.send_hit(remote_id, dmg, headshot, killed);
+                                    }
+                                    player.hitmarker = Some(HitmarkerState {
+                                        timer: 0.24,
+                                        headshot,
+                                        armored: true,
+                                        killed,
+                                    });
+                                    audio.play_2d(if headshot { SoundId::HitmarkerHead } else { SoundId::HitmarkerBody }, -3.0);
+                                    self.spawn_sparks_hit(&hit.pos, Vec3::new(0.95, 0.12, 0.12), 10);
+                                }
+                            }
+                            self.bullets.swap_remove(i);
+                            continue;
+                        }
                         if let Some(bot) = bots.get_mut(hit.tag.id as usize) {
                             if bot.alive {
                                 let armored = if headshot { bot.has_helmet } else { bot.armor > 0.0 };

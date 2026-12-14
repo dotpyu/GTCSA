@@ -6,10 +6,13 @@ mod explosives;
 mod hud_view;
 mod map_de_snow;
 mod map_hk_cyberpunk;
+mod net_client;
 mod player;
+mod remote_players;
 mod state;
 mod weapons;
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 use glam::{Mat4, Vec3};
@@ -30,7 +33,9 @@ use crate::bots::{Bot, Team};
 use crate::character_rig::{CharacterAnimState, RiggedCharacter};
 use crate::explosives::{ExplosivesSystem, GrenadeKind};
 use crate::map_de_snow::DeSnowMap;
+use crate::net_client::{CharacterChoice, DEFAULT_SFU_URL, NetClient, NetInbound, PlayerNetState};
 use crate::player::{CameraMode, LocalPlayer};
+use crate::remote_players::{CharacterTemplates, RemotePlayer, remove_remote_player, weapon_from_idx, weapon_to_idx};
 use crate::state::{MatchState, RoundPhase};
 use crate::weapons::{WeaponInstance, WeaponKind, viewmodel_matrix};
 
@@ -56,6 +61,17 @@ struct GameApp {
     body_yaw_vel: f32,
     sim_anim_time: f32,
     character_rig: Option<RiggedCharacter>,
+    char_templates: Option<CharacterTemplates>,
+    selected_char: Option<CharacterChoice>,
+    net: Option<NetClient>,
+    remotes: HashMap<u32, RemotePlayer>,
+    net_send_accum: f32,
+    sfu_url: String,
+    lobby_open: bool,
+    lobby_focus_code: bool,
+    lobby_username: String,
+    lobby_code: String,
+    lobby_status: String,
     bots: Vec<Bot>,
     ballistics: BallisticsSystem,
     explosives: ExplosivesSystem,
@@ -167,6 +183,14 @@ impl GameApp {
             None
         };
 
+        let sfu_url = std::env::var("GTCSA_SFU_URL").unwrap_or_else(|_| DEFAULT_SFU_URL.to_string());
+        let default_user = std::env::var("USER")
+            .unwrap_or_else(|_| "Player".to_string())
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
+            .take(16)
+            .collect::<String>();
+
         Self {
             window: None,
             renderer: None,
@@ -180,6 +204,17 @@ impl GameApp {
             body_yaw_vel: 0.0,
             sim_anim_time: 0.0,
             character_rig: None,
+            char_templates: None,
+            selected_char: None,
+            net: None,
+            remotes: HashMap::new(),
+            net_send_accum: 0.0,
+            sfu_url,
+            lobby_open: false,
+            lobby_focus_code: true,
+            lobby_username: if default_user.is_empty() { "Player".into() } else { default_user },
+            lobby_code: "1234".into(),
+            lobby_status: String::new(),
             bots,
             ballistics: BallisticsSystem::new(),
             explosives: ExplosivesSystem::new(),
@@ -215,7 +250,55 @@ impl GameApp {
         }
     }
 
+    fn select_local_character(&mut self, ch: CharacterChoice) {
+        self.selected_char = Some(ch);
+        if let (Some(r), Some(tpls)) = (&mut self.renderer, &self.char_templates) {
+            if let Some(rig) = tpls.instantiate(r, ch) {
+                self.character_rig = Some(rig);
+            }
+        }
+        if let Some(nc) = &mut self.net {
+            nc.send_char_select(ch);
+        }
+    }
+
+    fn connect_to_lobby(&mut self) {
+        let name = self.lobby_username.trim().to_string();
+        let code = self.lobby_code.trim().to_string();
+        if name.is_empty() {
+            self.lobby_status = "ERROR: USERNAME IS REQUIRED".into();
+            return;
+        }
+        if code.len() != 4 || !code.chars().all(|c| c.is_ascii_digit()) {
+            self.lobby_status = "ERROR: LOBBY ID MUST BE 4 DIGITS".into();
+            return;
+        }
+        let Some(ch) = self.selected_char else {
+            self.lobby_status = "ERROR: CHOOSE A CHARACTER [1] SUL, [2] BOTTY, OR [3] NINJA".into();
+            return;
+        };
+        if let Some(mut old) = self.net.take() {
+            old.disconnect();
+        }
+        let ids: Vec<u32> = self.remotes.keys().copied().collect();
+        for id in ids {
+            remove_remote_player(&mut self.physics, &mut self.remotes, id);
+        }
+        self.lobby_status = format!("CONNECTING TO LOBBY #{code}...");
+        self.net = Some(NetClient::connect(&self.sfu_url, &code, &name, ch));
+    }
+
     fn handle_hotkeys(&mut self) {
+        if self.input.was_key_pressed(KeyCode::KeyM) {
+            self.lobby_open = !self.lobby_open;
+            if self.lobby_open {
+                self.match_state.buy_menu_open = false;
+            }
+            self.toggle_cursor_lock(!self.lobby_open);
+        }
+        if self.lobby_open {
+            return;
+        }
         if self.input.was_key_pressed(KeyCode::Escape) {
             self.toggle_cursor_lock(!self.input.cursor_locked);
         }
@@ -572,6 +655,7 @@ impl GameApp {
                     spread *= 0.55;
                 }
                 let pellets = if kind == WeaponKind::Shotgun { 6 } else { 1 };
+                let w_idx = weapon_to_idx(kind);
                 for _ in 0..pellets {
                     let jitter = Vec3::new(
                         rng.random_range(-spread..spread),
@@ -580,6 +664,11 @@ impl GameApp {
                     );
                     let shot_dir = (dir + jitter).normalize();
                     self.ballistics.spawn_bullet(muzzle, shot_dir, kind, true);
+                    if let Some(nc) = &self.net {
+                        if nc.connected {
+                            nc.send_fire(muzzle.to_array(), shot_dir.to_array(), w_idx);
+                        }
+                    }
                 }
                 self.player.recoil_pitch = (self.player.recoil_pitch + s.recoil_pitch).min(0.24);
                 self.player.recoil_yaw += rng.random_range(-s.recoil_yaw..s.recoil_yaw);
@@ -623,6 +712,121 @@ impl GameApp {
             bot.step_animation(renderer, self.timestep.total_sim_time, sim_dt);
         }
 
+        // Multiplayer SFU network poll + 30Hz state broadcast
+        let mut lock_cursor_on_join = false;
+        if let Some(nc) = &mut self.net {
+            let events = nc.poll();
+            for ev in events {
+                match ev {
+                    NetInbound::Connected { my_id, lobby, peers } => {
+                        self.lobby_status = format!("JOINED LOBBY #{lobby} (ID {my_id})");
+                        self.lobby_open = false;
+                        lock_cursor_on_join = true;
+                        if let Some(tpls) = &self.char_templates {
+                            for p in peers {
+                                let ch = CharacterChoice::from_str(&p.character);
+                                let rp = RemotePlayer::spawn(
+                                    &mut self.physics,
+                                    renderer,
+                                    tpls,
+                                    p.id,
+                                    p.name,
+                                    ch,
+                                    p.state,
+                                );
+                                self.remotes.insert(p.id, rp);
+                            }
+                        }
+                    }
+                    NetInbound::PeerJoin { id, name, character } => {
+                        self.match_state.killfeed.push((format!("{} JOINED ({})", name, character.display_name()), 4.0));
+                        if let Some(tpls) = &self.char_templates {
+                            let rp = RemotePlayer::spawn(&mut self.physics, renderer, tpls, id, name, character, None);
+                            self.remotes.insert(id, rp);
+                        }
+                    }
+                    NetInbound::PeerLeave { id } => {
+                        if let Some(rp) = self.remotes.get(&id) {
+                            self.match_state.killfeed.push((format!("{} LEFT", rp.name), 4.0));
+                        }
+                        remove_remote_player(&mut self.physics, &mut self.remotes, id);
+                    }
+                    NetInbound::CharSelect { id, character } => {
+                        if let (Some(rp), Some(tpls)) = (self.remotes.get_mut(&id), &self.char_templates) {
+                            rp.set_character(renderer, tpls, character);
+                        }
+                    }
+                    NetInbound::State { id, name, character, state } => {
+                        if let Some(rp) = self.remotes.get_mut(&id) {
+                            rp.apply_state(&state);
+                            if let Some(tpls) = &self.char_templates {
+                                rp.set_character(renderer, tpls, character);
+                            }
+                        } else if let Some(tpls) = &self.char_templates {
+                            let rp = RemotePlayer::spawn(&mut self.physics, renderer, tpls, id, name, character, Some(state));
+                            self.remotes.insert(id, rp);
+                        }
+                    }
+                    NetInbound::Fire { id, origin, dir, weapon_idx } => {
+                        let o = Vec3::from(origin);
+                        let d = Vec3::from(dir).normalize_or_zero();
+                        let wk = weapon_from_idx(weapon_idx);
+                        self.ballistics.spawn_bullet(o, d, wk, false);
+                        self.audio.play_3d(SoundId::RifleShot, o, -4.0);
+                        if let Some(rp) = self.remotes.get_mut(&id) {
+                            rp.recoil_kick = 1.0;
+                        }
+                    }
+                    NetInbound::Hit { from_id, from_name, target_id, damage, headshot, killed } => {
+                        if target_id == nc.my_id && self.player.hp > 0.0 {
+                            let src = self.remotes.get(&from_id).map(|r| r.pos).unwrap_or(self.player.controller.pos);
+                            self.player.take_damage_hit(damage, src, headshot);
+                            if self.player.hp <= 0.0 || killed {
+                                self.player.deaths += 1;
+                                self.match_state.killfeed.push((format!("{from_name} KILLED YOU"), 5.0));
+                            }
+                        } else if let Some(rp) = self.remotes.get_mut(&target_id) {
+                            rp.hp = (rp.hp - damage).max(0.0);
+                            if killed {
+                                self.match_state.killfeed.push((format!("{from_name} KILLED {}", rp.name), 5.0));
+                            }
+                        }
+                    }
+                    NetInbound::Respawn { id } => {
+                        if let Some(rp) = self.remotes.get_mut(&id) {
+                            rp.hp = 100.0;
+                        }
+                    }
+                    NetInbound::Error(e) | NetInbound::Disconnected(e) => {
+                        self.lobby_status = e;
+                    }
+                }
+            }
+            if nc.connected {
+                self.net_send_accum += dt;
+                if self.net_send_accum >= (1.0 / 30.0) {
+                    self.net_send_accum = 0.0;
+                    let w_idx = self.player.active_weapon().map(|w| weapon_to_idx(w.kind)).unwrap_or(0);
+                    nc.send_state(PlayerNetState {
+                        pos: self.player.controller.pos.to_array(),
+                        vel: self.player.controller.vel.to_array(),
+                        yaw: self.player.yaw,
+                        pitch: self.player.pitch,
+                        body_yaw: self.player.body_yaw,
+                        crouch_t: self.player.controller.crouch_t,
+                        pre_jump_t: self.player.controller.pre_jump_t,
+                        grounded: self.player.controller.grounded,
+                        aim_blend: self.player.aim_blend,
+                        weapon_idx: w_idx,
+                        hp: self.player.hp,
+                    });
+                }
+            }
+        }
+        for rp in self.remotes.values_mut() {
+            rp.step(&mut self.physics, renderer, self.sim_anim_time, sim_dt);
+        }
+
         // Physics, Destruction, Ballistics, Explosives (scaled by 10x bullet-time slowdown)
         self.physics.step();
         self.destruction.step_debris(&mut self.physics, sim_dt);
@@ -638,6 +842,8 @@ impl GameApp {
             &mut self.audio,
             &mut self.player,
             &mut self.bots,
+            &mut self.remotes,
+            self.net.as_ref(),
             &mut self.match_state.killfeed,
             sim_dt,
         );
@@ -693,6 +899,11 @@ impl GameApp {
             self.match_state.phase = RoundPhase::Live;
             self.match_state.timer = 115.0;
             self.player.respawn(map.spawn_ct);
+            if let Some(nc) = &self.net {
+                if nc.connected {
+                    nc.send_respawn();
+                }
+            }
             let dir_to_t = map.spawn_t - map.spawn_ct;
             self.player.yaw = (-dir_to_t.x).atan2(-dir_to_t.z);
             self.player.body_yaw = dir_to_t.x.atan2(dir_to_t.z);
@@ -701,6 +912,9 @@ impl GameApp {
                 let wp = map.bot_waypoints[i % map.bot_waypoints.len()];
                 bot.respawn(&mut self.physics, wp);
             }
+        }
+        if lock_cursor_on_join {
+            self.toggle_cursor_lock(true);
         }
     }
 
@@ -735,6 +949,9 @@ impl GameApp {
             if self.screenshot_path.is_none() || self.test_bullet_time {
                 bot.append_draws(&map.assets, self.player.bullet_time_blend, &mut world_draws);
             }
+        }
+        for rp in self.remotes.values() {
+            rp.append_draws(&map.assets, self.player.bullet_time_blend, &mut world_draws);
         }
         self.ballistics.append_draws(&map.assets, cam_pos, &mut world_draws);
         self.explosives.append_draws(&map.assets, &self.physics, &mut world_draws);
@@ -870,6 +1087,17 @@ impl GameApp {
                 renderer.weather.snow_intensity,
                 renderer.post.fxaa_enabled,
                 self.input.cursor_locked,
+                &hud_view::LobbyHudState {
+                    open: self.lobby_open,
+                    focus_code: self.lobby_focus_code,
+                    username: &self.lobby_username,
+                    lobby_code: &self.lobby_code,
+                    selected_char: self.selected_char,
+                    connected: self.net.as_ref().is_some_and(|n| n.connected),
+                    status: &self.lobby_status,
+                    remotes: &self.remotes,
+                    view_proj: proj * cam_view,
+                },
             );
         }
 
@@ -957,9 +1185,10 @@ impl ApplicationHandler for GameApp {
         let ctx = RenderContext::new(win.clone());
         let mut renderer = Renderer::new(ctx);
         let map = load_initial_map(&mut renderer, &mut self.physics, &mut self.destruction, &mut self.match_state);
-        self.character_rig = RiggedCharacter::load(&mut renderer, Path::new("assets/characters/sul_rigged.glb"));
+        let sul_tpl = RiggedCharacter::load(&mut renderer, Path::new("assets/characters/sul_rigged.glb"));
         let bot_robot = RiggedCharacter::load(&mut renderer, Path::new("assets/characters/ai_robot_rigged.glb"));
         let bot_ninja = RiggedCharacter::load(&mut renderer, Path::new("assets/characters/cyber_ninja_rigged.glb"));
+        self.character_rig = sul_tpl.as_ref().map(|r| r.instantiate(&mut renderer));
         let mut rng = rand::rng();
         let flip = rng.random_range(0..2usize);
         for (i, bot) in self.bots.iter_mut().enumerate() {
@@ -973,6 +1202,11 @@ impl ApplicationHandler for GameApp {
                 bot.set_rig(tpl.instantiate(&mut renderer));
             }
         }
+        self.char_templates = Some(CharacterTemplates {
+            sul: sul_tpl,
+            botty: bot_robot,
+            ninja: bot_ninja,
+        });
         if self.match_state.map_name == "HK CYBERPUNK" {
             self.audio.play_2d(SoundId::CityAmbience, -26.0);
         }
@@ -1002,6 +1236,68 @@ impl ApplicationHandler for GameApp {
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(code) = event.physical_key {
+                    if self.lobby_open && event.state == ElementState::Pressed {
+                        match code {
+                            KeyCode::KeyM | KeyCode::Escape => {
+                                self.lobby_open = false;
+                                self.toggle_cursor_lock(true);
+                                return;
+                            }
+                            KeyCode::Tab => {
+                                self.lobby_focus_code = !self.lobby_focus_code;
+                                return;
+                            }
+                            KeyCode::Digit1 if !self.lobby_focus_code || self.lobby_code.len() == 4 => {
+                                self.select_local_character(CharacterChoice::Sul);
+                                return;
+                            }
+                            KeyCode::Digit2 if !self.lobby_focus_code || self.lobby_code.len() == 4 => {
+                                self.select_local_character(CharacterChoice::Botty);
+                                return;
+                            }
+                            KeyCode::Digit3 if !self.lobby_focus_code || self.lobby_code.len() == 4 => {
+                                self.select_local_character(CharacterChoice::Ninja);
+                                return;
+                            }
+                            KeyCode::Enter => {
+                                self.connect_to_lobby();
+                                return;
+                            }
+                            KeyCode::KeyD if self.net.as_ref().is_some_and(|n| n.connected) => {
+                                if let Some(mut nc) = self.net.take() {
+                                    nc.disconnect();
+                                }
+                                let ids: Vec<u32> = self.remotes.keys().copied().collect();
+                                for id in ids {
+                                    remove_remote_player(&mut self.physics, &mut self.remotes, id);
+                                }
+                                self.lobby_status = "DISCONNECTED".into();
+                                return;
+                            }
+                            KeyCode::Backspace => {
+                                if self.lobby_focus_code {
+                                    self.lobby_code.pop();
+                                } else {
+                                    self.lobby_username.pop();
+                                }
+                                return;
+                            }
+                            _ => {
+                                if let Some(txt) = event.text.as_deref() {
+                                    for ch in txt.chars() {
+                                        if self.lobby_focus_code {
+                                            if ch.is_ascii_digit() && self.lobby_code.len() < 4 {
+                                                self.lobby_code.push(ch);
+                                            }
+                                        } else if (ch.is_ascii_alphanumeric() || ch == '_' || ch == '-') && self.lobby_username.len() < 16 {
+                                            self.lobby_username.push(ch);
+                                        }
+                                    }
+                                    return;
+                                }
+                            }
+                        }
+                    }
                     self.input.on_key(code, event.state);
                 }
             }
