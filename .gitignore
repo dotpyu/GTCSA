@@ -2,6 +2,10 @@
 .DS_Store
 /tmp/
 
+# Ignore raw weapon archive & unpacked FBX sources (converted GLBs live in assets/models/weapons/)
+Guns&Explosives.rar
+Guns&Explosives/
+
 # Ignore non-rigged character GLBs while keeping rigged GLBs
 assets/characters/*.glb
 !assets/characters/*_rigged.glb

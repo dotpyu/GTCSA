@@ -565,6 +565,22 @@ impl GpuMesh {
         let cpu = Self::load_gltf_cpu(path, target_extent)?;
         Some(Self::from_cpu(device, &path.to_string_lossy(), &cpu))
     }
+
+    pub fn load_gltf_normalized_rot(
+        device: &wgpu::Device,
+        path: &Path,
+        target_extent: f32,
+        rot: glam::Quat,
+    ) -> Option<Self> {
+        let mut cpu = Self::load_gltf_cpu(path, target_extent)?;
+        for v in &mut cpu.verts {
+            v.pos = (rot * Vec3::from(v.pos)).to_array();
+            v.normal = (rot * Vec3::from(v.normal)).normalize_or_zero().to_array();
+            let t = rot * Vec3::new(v.tangent[0], v.tangent[1], v.tangent[2]);
+            v.tangent = [t.x, t.y, t.z, v.tangent[3]];
+        }
+        Some(Self::from_cpu(device, &path.to_string_lossy(), &cpu))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -30,10 +30,17 @@ pub struct PropMeshInstance {
 pub struct MapAssets {
     pub box_mesh: usize,
     pub sphere_mesh: usize,
-    pub rifle_mesh: usize,
+    pub ak47_mesh: usize,
+    pub m4a1_mesh: usize,
+    pub sniper_mesh: usize,
+    pub smg_mesh: usize,
+    pub shotgun_mesh: usize,
     pub pistol_mesh: usize,
     pub knife_mesh: usize,
-    pub grenade_mesh: usize,
+    pub frag_mesh: usize,
+    pub smoke_mesh: usize,
+    pub flash_mesh: usize,
+    pub c4_mesh: usize,
     pub lamp_mesh: usize,
     pub decal_quad_mesh: usize,
     pub spark_quad_mesh: usize,
@@ -47,6 +54,16 @@ pub struct MapAssets {
     pub mat_metal: usize,
     pub mat_glass: usize,
     pub mat_gun_dark: usize,
+    pub mat_ak47: usize,
+    pub mat_m4a1: usize,
+    pub mat_sniper: usize,
+    pub mat_smg: usize,
+    pub mat_shotgun: usize,
+    pub mat_pistol: usize,
+    pub mat_frag: usize,
+    pub mat_smoke: usize,
+    pub mat_flash: usize,
+    pub mat_c4: usize,
     pub mat_tracer: usize,
     pub mat_spark_dot: usize,
     pub mat_hole_concrete: usize,
@@ -431,11 +448,30 @@ fn load_map_assets(r: &mut Renderer) -> MapAssets {
     let spark_quad_mesh = GpuMesh::unit_quad_xy(dev, true);
     let fallback_box = || GpuMesh::unit_box(dev, Vec2::ONE);
 
-    let rifle_mesh = GpuMesh::load_gltf_normalized(dev, Path::new("assets/models/bolt_action_rifle_7_62/bolt_action_rifle_7_62.gltf"), 0.85).unwrap_or_else(fallback_box);
-    let pistol_mesh = GpuMesh::load_gltf_normalized(dev, Path::new("assets/models/service_pistol/service_pistol.gltf"), 0.32).unwrap_or_else(fallback_box);
+    let gun_rot = glam::Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2);
+    let ak47_mesh = GpuMesh::load_gltf_normalized_rot(dev, Path::new("assets/models/weapons/ak47/ak47.glb"), 0.88, gun_rot).unwrap_or_else(fallback_box);
+    let m4a1_mesh = GpuMesh::load_gltf_normalized_rot(dev, Path::new("assets/models/weapons/m4a1/m4a1.glb"), 0.84, gun_rot).unwrap_or_else(fallback_box);
+    let sniper_mesh = GpuMesh::load_gltf_normalized_rot(dev, Path::new("assets/models/weapons/sniper/sniper.glb"), 1.08, gun_rot).unwrap_or_else(fallback_box);
+    let smg_mesh = GpuMesh::load_gltf_normalized_rot(dev, Path::new("assets/models/weapons/smg/smg.glb"), 0.72, gun_rot).unwrap_or_else(fallback_box);
+    let shotgun_mesh = GpuMesh::load_gltf_normalized_rot(dev, Path::new("assets/models/weapons/shotgun/shotgun.glb"), 0.86, gun_rot).unwrap_or_else(fallback_box);
+    let pistol_mesh = GpuMesh::load_gltf_normalized_rot(dev, Path::new("assets/models/weapons/pistol/pistol.glb"), 0.28, gun_rot).unwrap_or_else(fallback_box);
     let knife_mesh = GpuMesh::load_gltf_normalized(dev, Path::new("assets/models/fish_knife/fish_knife.gltf"), 0.32).unwrap_or_else(fallback_box);
-    let grenade_mesh = GpuMesh::load_gltf_normalized(dev, Path::new("assets/models/stick_grenade/stick_grenade.gltf"), 0.26).unwrap_or_else(fallback_box);
+    let frag_mesh = GpuMesh::load_gltf_normalized(dev, Path::new("assets/models/weapons/frag/frag.glb"), 0.16).unwrap_or_else(fallback_box);
+    let smoke_mesh = GpuMesh::load_gltf_normalized(dev, Path::new("assets/models/weapons/smoke/smoke.glb"), 0.18).unwrap_or_else(fallback_box);
+    let flash_mesh = GpuMesh::load_gltf_normalized(dev, Path::new("assets/models/weapons/flash/flash.glb"), 0.16).unwrap_or_else(fallback_box);
+    let c4_mesh = GpuMesh::load_gltf_normalized(dev, Path::new("assets/models/weapons/c4/c4.glb"), 0.36).unwrap_or_else(fallback_box);
     let lamp_mesh = GpuMesh::load_gltf_normalized(dev, Path::new("assets/models/caged_hanging_light/caged_hanging_light.gltf"), 0.55).unwrap_or_else(fallback_box);
+
+    let mat_ak47 = PbrMaterial::from_dir_or_solid(dev, queue, layout, Some(Path::new("assets/models/weapons/ak47")), Vec3::splat(0.18), 0.42, 0.65);
+    let mat_m4a1 = PbrMaterial::from_dir_or_solid(dev, queue, layout, Some(Path::new("assets/models/weapons/m4a1")), Vec3::splat(0.18), 0.40, 0.70);
+    let mat_sniper = PbrMaterial::from_dir_or_solid(dev, queue, layout, Some(Path::new("assets/models/weapons/sniper")), Vec3::splat(0.18), 0.38, 0.72);
+    let mat_smg = PbrMaterial::from_dir_or_solid(dev, queue, layout, Some(Path::new("assets/models/weapons/smg")), Vec3::splat(0.18), 0.42, 0.65);
+    let mat_shotgun = PbrMaterial::from_dir_or_solid(dev, queue, layout, Some(Path::new("assets/models/weapons/shotgun")), Vec3::splat(0.18), 0.42, 0.65);
+    let mat_pistol = PbrMaterial::from_dir_or_solid(dev, queue, layout, Some(Path::new("assets/models/weapons/pistol")), Vec3::splat(0.18), 0.35, 0.78);
+    let mat_frag = PbrMaterial::from_dir_or_solid(dev, queue, layout, Some(Path::new("assets/models/weapons/frag")), Vec3::splat(0.25), 0.50, 0.50);
+    let mat_smoke = PbrMaterial::from_dir_or_solid(dev, queue, layout, Some(Path::new("assets/models/weapons/smoke")), Vec3::splat(0.35), 0.48, 0.55);
+    let mat_flash = PbrMaterial::from_dir_or_solid(dev, queue, layout, Some(Path::new("assets/models/weapons/flash")), Vec3::splat(0.30), 0.42, 0.65);
+    let mat_c4 = PbrMaterial::from_dir_or_solid(dev, queue, layout, Some(Path::new("assets/models/weapons/c4")), Vec3::splat(0.35), 0.50, 0.45);
 
     let shard_cpus: [CpuMesh; 18] = std::array::from_fn(|i| {
         let kind = if i < 6 {
@@ -449,13 +485,23 @@ fn load_map_assets(r: &mut Renderer) -> MapAssets {
     });
     let shard_meshes = shard_cpus.map(|c| r.add_mesh(GpuMesh::from_cpu(&r.ctx.device, "shard", &c)));
 
+    let ak47_mesh_id = r.add_mesh(ak47_mesh);
+    let frag_mesh_id = r.add_mesh(frag_mesh);
+
     MapAssets {
         box_mesh: r.add_mesh(box_mesh),
         sphere_mesh: r.add_mesh(sphere_mesh),
-        rifle_mesh: r.add_mesh(rifle_mesh),
+        ak47_mesh: ak47_mesh_id,
+        m4a1_mesh: r.add_mesh(m4a1_mesh),
+        sniper_mesh: r.add_mesh(sniper_mesh),
+        smg_mesh: r.add_mesh(smg_mesh),
+        shotgun_mesh: r.add_mesh(shotgun_mesh),
         pistol_mesh: r.add_mesh(pistol_mesh),
         knife_mesh: r.add_mesh(knife_mesh),
-        grenade_mesh: r.add_mesh(grenade_mesh),
+        frag_mesh: frag_mesh_id,
+        smoke_mesh: r.add_mesh(smoke_mesh),
+        flash_mesh: r.add_mesh(flash_mesh),
+        c4_mesh: r.add_mesh(c4_mesh),
         lamp_mesh: r.add_mesh(lamp_mesh),
         decal_quad_mesh: r.add_mesh(decal_quad_mesh),
         spark_quad_mesh: r.add_mesh(spark_quad_mesh),
@@ -468,6 +514,16 @@ fn load_map_assets(r: &mut Renderer) -> MapAssets {
         mat_metal: r.add_material(mat_metal),
         mat_glass: r.add_material(mat_glass),
         mat_gun_dark: r.add_material(mat_gun_dark),
+        mat_ak47: r.add_material(mat_ak47),
+        mat_m4a1: r.add_material(mat_m4a1),
+        mat_sniper: r.add_material(mat_sniper),
+        mat_smg: r.add_material(mat_smg),
+        mat_shotgun: r.add_material(mat_shotgun),
+        mat_pistol: r.add_material(mat_pistol),
+        mat_frag: r.add_material(mat_frag),
+        mat_smoke: r.add_material(mat_smoke),
+        mat_flash: r.add_material(mat_flash),
+        mat_c4: r.add_material(mat_c4),
         mat_tracer: r.add_material(mat_tracer),
         mat_spark_dot: r.add_material(mat_spark_dot),
         mat_hole_concrete: r.add_material(mat_hole_concrete),

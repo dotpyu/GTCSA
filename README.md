@@ -1,41 +1,91 @@
-# CS3 — Counter-Strike-Inspired Tactical FPS Engine (Rust + wgpu)
+# GTCSA — Cyberpunk Hong Kong Third-Person Tactical Shooter (Rust + wgpu)
 
-A modular tactical FPS engine and `de_snow` vertical-slice game built from scratch in Rust + `wgpu` (with `rapier3d` hybrid physics and `kira` spatial audio).
+**GTCSA** is a third-person tactical action shooter built from scratch in **Rust** and **wgpu** on the modular **CS3** engine (`rapier3d` hybrid physics, `kira` spatial audio, procedural mesh destruction, rigged GLB characters, and Bullet Time).
 
-## Architecture
-- `crates/engine_core`: Fixed-timestep (`128 Hz`) clock, raw input state, material penetration properties, and multiplayer-ready `PlayerInputCmd` / `SimEvent` types.
-- `crates/engine_audio`: `kira` audio manager + synthesized PCM sound bank (gunshots, hitmarkers, helmet dink, supersonic bullet whiz, footsteps on snow/concrete, explosions, glass/wood shatter, flashbang ring).
-- `crates/engine_physics`: Hybrid `rapier3d` rigid-body/collider world, CS-style kinematic movement controller (ground accel/friction, air strafing, crouch), swept raycasting, and procedural destructible walls & props.
-- `crates/engine_render`:
-  - HDR Cook-Torrance PBR renderer (`Rgba16Float`) + ACES Filmic tonemapping + auto-exposure eye adaptation.
-  - Fast AA (**FXAA** post-process toggleable with `F3`).
-  - 4-cascade texel-snapped **Cascaded Shadow Maps (CSM)** with PCF filtering.
-  - **Dynamic GI Light Probe Grid** (`16x4x16` L1 Spherical Harmonics) reacting to shifting daylight, indoor lamps, muzzle flashes, explosions, and breached walls.
-  - **Froxel Volumetric Lighting & 3D Voxel Smoke** (flood-fills around walls/rooms and is dynamically carved by bullets & HE blasts).
-  - **Shifting Daylight & Snow Weather** (continuous time-of-day sky, GPU compute snow particles occluded by roof heightmap, dynamic snow accumulation shader).
-- `crates/game_cs`: `de_snow` compound map using CC0 Poly Haven glTF weapons/props & 1K PBR textures, physical bullet fly-time ballistics with penetration & ricochet, hitmarkers/damage feedback, HE/Smoke/Flash/C4 explosives, tactical AI bots, and 2D HUD.
+---
+
+## Key Features
+
+- **Cyberpunk Hong Kong Downtown (`HK CYBERPUNK`)**
+  - Multi-street Z/H-shaped urban layout with neon signage, skybridges, elevated rail tracks, cyberpunk vehicles, street props (food carts, bollards, trash bins, umbrellas, barriers), steaming manholes, and wet-asphalt reflections.
+  - Switchable maps (`de_snow` and Source 2 `.glb` / `.vpk` map import support).
+
+- **Third-Person Character & Tactical AI Bots**
+  - 1.8m rigged GLB player character (`sul_rigged.glb`) with procedural 17-bone AnimGraph2-inspired locomotion: 3-tier gait (`Alt` Walk / Run / `Shift` Sprint), pre-jump anticipation & velocity-driven aerial poses, crouch IK, upper-body aim/eye-line gun alignment, and live contact/directional shadows.
+  - Randomly spawned rigged enemy bots (`ai_robot_rigged.glb`, `cyber_ninja_rigged.glb`) with tactical pathing, cover/combat behavior, and armor/headshot hitboxes.
+
+- **Bullet Time (`Tab`)**
+  - Hold `Tab` to slow simulation time by **10×** (`0.1×` speed), tighten third-person camera zoom, desaturate non-target scenery while highlighting enemy silhouettes, boost aim accuracy to crouch precision, and track physical bullet tracers in flight.
+
+- **Weapons, Ballistics & Armor**
+  - Full arsenal powered by PBR-textured GLB models (`AK-47`, `M4A1/M4A4`, `AWP` sniper, `Suomi KP / MP9` SMG, `Shotgun`, `Makarov / Deagle` pistol, `Knife`, `Frag HE`, `Smoke`, `Flashbang`, and planted `C4`).
+  - Physical projectile ballistics with gravity, drag, material penetration, glow-dot impacts, and fake-3D bullet-hole decals.
+  - Spawn with full **Armor + Helmet** (**50%** body damage reduction, **30%** head damage reduction).
+
+- **Procedural Environmental Destruction**
+  - Dynamic shattering and cratering of walls, glass, wood, concrete, props, and vehicles with pooled debris physics and automatic GI probe updates.
+
+- **HDR Rendering & Audio (`crates/engine_render`, `crates/engine_audio`)**
+  - Cook-Torrance PBR (`Rgba16Float`) + ACES Filmic tonemapping + auto-exposure + toggleable FXAA (`F3`).
+  - 4-cascade texel-snapped Cascaded Shadow Maps (CSM), `16×4×16` L1 SH Dynamic GI probe grid, froxel volumetric lighting & 3D voxel smoke carved by bullets/explosions.
+  - `kira` 3D spatial audio (gunshots, supersonic bullet whiz, footsteps, shattering debris, explosions, and subtle HK street ambience).
+
+---
 
 ## Controls
-- **Move**: `W A S D` | **Jump**: `Space` | **Crouch**: `Left Ctrl` | **Walk (Silent)**: `Left Shift`
-- **Fire / Throw**: `Left Mouse` | **Scope (AWP)**: `Right Mouse` | **Reload**: `R`
-- **Weapons**: `1` Primary, `2` Pistol, `3` Knife, `4` Grenade (`G` cycles HE / Smoke / Flash)
-- **Plant C4**: `E` (when near Bombsite A or B)
-- **Buy Menu**: `B` (`1`-`7` to buy weapons & utility)
-- **Environment Toggles**: `F1` Cycle Time-of-Day | `F2` Cycle Snow Intensity | `F3` Toggle FXAA
-- **Mouse Lock**: `ESC` or Click Window
 
-## Run
+| Action | Key / Input |
+|---|---|
+| Move | `W` `A` `S` `D` |
+| Sprint / Walk | `Left Shift` (Sprint) · `Left Alt` (Walk) |
+| Jump / Crouch | `Space` (Jump) · `Left Ctrl` (Crouch) |
+| Fire / Throw | `Left Mouse` |
+| Aim / Scope | `Right Mouse` |
+| **Bullet Time (0.1×)** | Hold `Tab` |
+| Reload | `R` |
+| Switch Weapons | `1` Primary · `2` Pistol · `3` Knife · `4` Grenade (`G` cycles HE / Smoke / Flash) |
+| Plant C4 | `E` (near Bombsite A or B) |
+| Buy Menu | `B` (`1`–`9` to purchase weapons & utility) |
+| Environment Toggles | `F1` Time-of-Day · `F2` Snow Intensity · `F3` FXAA |
+| Lock / Unlock Mouse | Click Window / `Esc` |
+
+---
+
+## Build & Run
+
 ```bash
 cargo run --release -p game_cs
 ```
 
-## Importing CS2 Maps (VPK -> Source2Viewer-CLI -> CS3)
-Export any CS2 `.vpk` map (`de_dust2`, `de_mirage`, `cs_office`, etc.) to glTF/GLB using [Source2Viewer-CLI](https://valveresourceformat.github.io/):
+Run tests across the workspace:
+
+```bash
+cargo test --workspace
+```
+
+---
+
+## Importing CS2 Maps (VPK → Source2Viewer-CLI → GTCSA)
+
+Export any CS2 `.vpk` map (`de_dust2`, `de_mirage`, `cs_office`, etc.) to GLB using [Source2Viewer-CLI](https://valveresourceformat.github.io/):
+
 ```bash
 Source2Viewer-CLI -i "/path/to/csgo/maps/de_dust2.vpk" -f "maps/de_dust2.vmap_c" -o "assets/maps/de_dust2.glb" \
   --gltf_export_format glb --gltf_export_materials --gltf_textures_adapt --gltf_export_extras
 ```
-Then load it directly into CS3 (Source 2 inch-to-meter `0.0254` scaling is auto-detected, or override with `--map-scale`):
+
+Load it directly (`0.0254` Source 2 inch-to-meter scaling is auto-detected, or override with `--map-scale`):
+
 ```bash
 cargo run --release -p game_cs -- --map assets/maps/de_dust2.glb
 ```
+
+---
+
+## Workspace Crates
+
+- `crates/engine_core`: Fixed-timestep (`128 Hz`) simulation clock, input state, material penetration properties, and multiplayer-ready command/event types.
+- `crates/engine_audio`: `kira` spatial audio manager and procedural/PCM sound bank.
+- `crates/engine_physics`: Hybrid `rapier3d` world, CS-style kinematic controller, swept raycasting, and procedural mesh/voxel destruction.
+- `crates/engine_render`: `wgpu` HDR PBR renderer, CSM shadows, dynamic SH GI grid, froxel volumetrics, weather, and post-processing.
+- `crates/game_cs`: `GTCSA` gameplay, HK Cyberpunk & `de_snow` maps, rigged characters, ballistics, explosives, bots, and HUD.

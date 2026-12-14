@@ -262,8 +262,8 @@ impl Bot {
             });
             let w_mat = rig.weapon_hand_matrix(char_world, false, false);
             out.push(DrawCmd {
-                mesh_id: assets.rifle_mesh,
-                material_id: assets.mat_gun_dark,
+                mesh_id: assets.ak47_mesh,
+                material_id: assets.mat_ak47,
                 model: w_mat,
                 tint: Vec3::ONE,
                 snow_weight: target_snow,
@@ -302,8 +302,8 @@ impl Bot {
         // Held Rifle
         let gun_pos = self.pos + Vec3::Y * 1.15 + rot.transform_vector3(Vec3::new(0.28, 0.0, -0.35));
         out.push(DrawCmd {
-            mesh_id: assets.rifle_mesh,
-            material_id: assets.mat_gun_dark,
+            mesh_id: assets.ak47_mesh,
+            material_id: assets.mat_ak47,
             model: Mat4::from_translation(gun_pos) * rot * Mat4::from_rotation_y(std::f32::consts::FRAC_PI_2),
             tint: Vec3::ONE,
             snow_weight: 0.0,

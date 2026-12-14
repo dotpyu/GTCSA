@@ -149,7 +149,7 @@ pub fn build_hud(
 
     // 9. Buy Menu Overlay [B]
     if match_state.buy_menu_open {
-        hud.push_rect(cx - 210.0, cy - 165.0, 420.0, 300.0, [0.05, 0.08, 0.12, 0.90]);
+        hud.push_rect(cx - 210.0, cy - 165.0, 420.0, 325.0, [0.05, 0.08, 0.12, 0.90]);
         hud.push_text(cx - 190.0, cy - 148.0, 2.4, "BUY MENU [B TO CLOSE]", [1.0, 0.85, 0.3, 1.0]);
         let items = [
             "[1] AK-47        $2700",
@@ -160,6 +160,7 @@ pub fn build_hud(
             "[6] SMOKE        $300",
             "[7] FLASHBANG    $200",
             "[8] MP9 SMG      $1250",
+            "[9] SHOTGUN      $1850",
         ];
         for (i, line) in items.iter().enumerate() {
             hud.push_text(cx - 180.0, cy - 106.0 + i as f32 * 28.0, 2.0, line, [0.9, 0.95, 1.0, 1.0]);

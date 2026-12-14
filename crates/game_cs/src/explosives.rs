@@ -191,16 +191,16 @@ impl ExplosivesSystem {
     pub fn append_draws(&self, assets: &MapAssets, world: &HybridPhysicsWorld, out: &mut Vec<DrawCmd>) {
         for g in &self.grenades {
             if let Some((_, mat)) = world.body_transform(g.body) {
-                let tint = match g.kind {
-                    GrenadeKind::He => Vec3::new(0.85, 0.35, 0.25),
-                    GrenadeKind::Smoke => Vec3::new(0.65, 0.78, 0.85),
-                    GrenadeKind::Flash => Vec3::new(0.95, 0.92, 0.65),
+                let (mesh_id, material_id) = match g.kind {
+                    GrenadeKind::He => (assets.frag_mesh, assets.mat_frag),
+                    GrenadeKind::Smoke => (assets.smoke_mesh, assets.mat_smoke),
+                    GrenadeKind::Flash => (assets.flash_mesh, assets.mat_flash),
                 };
                 out.push(DrawCmd {
-                    mesh_id: assets.grenade_mesh,
-                    material_id: assets.mat_gun_dark,
+                    mesh_id,
+                    material_id,
                     model: mat,
-                    tint,
+                    tint: Vec3::ONE,
                     snow_weight: 0.0,
                     cast_shadow: true,
                 });
@@ -208,10 +208,10 @@ impl ExplosivesSystem {
         }
         if let Some(c4) = &self.planted_c4 {
             out.push(DrawCmd {
-                mesh_id: assets.box_mesh,
-                material_id: assets.mat_metal,
-                model: Mat4::from_translation(c4.pos + Vec3::Y * 0.12) * Mat4::from_scale(Vec3::new(0.32, 0.16, 0.22)),
-                tint: Vec3::new(0.9, 0.25, 0.15),
+                mesh_id: assets.c4_mesh,
+                material_id: assets.mat_c4,
+                model: Mat4::from_translation(c4.pos + Vec3::Y * 0.12),
+                tint: Vec3::ONE,
                 snow_weight: 0.0,
                 cast_shadow: true,
             });

@@ -252,6 +252,7 @@ impl GameApp {
                 (KeyCode::Digit6, WeaponKind::SmokeGrenade, 3),
                 (KeyCode::Digit7, WeaponKind::Flashbang, 3),
                 (KeyCode::Digit8, WeaponKind::Mp9, 0),
+                (KeyCode::Digit9, WeaponKind::Shotgun, 0),
             ];
             for (key, kind, slot) in purchases {
                 if self.input.was_key_pressed(key) {
@@ -570,13 +571,16 @@ impl GameApp {
                 } else if self.player.aiming {
                     spread *= 0.55;
                 }
-                let jitter = Vec3::new(
-                    rng.random_range(-spread..spread),
-                    rng.random_range(-spread..spread),
-                    rng.random_range(-spread..spread),
-                );
-                let shot_dir = (dir + jitter).normalize();
-                self.ballistics.spawn_bullet(muzzle, shot_dir, kind, true);
+                let pellets = if kind == WeaponKind::Shotgun { 6 } else { 1 };
+                for _ in 0..pellets {
+                    let jitter = Vec3::new(
+                        rng.random_range(-spread..spread),
+                        rng.random_range(-spread..spread),
+                        rng.random_range(-spread..spread),
+                    );
+                    let shot_dir = (dir + jitter).normalize();
+                    self.ballistics.spawn_bullet(muzzle, shot_dir, kind, true);
+                }
                 self.player.recoil_pitch = (self.player.recoil_pitch + s.recoil_pitch).min(0.24);
                 self.player.recoil_yaw += rng.random_range(-s.recoil_yaw..s.recoil_yaw);
                 self.player.viewmodel_kick = 1.0;
@@ -789,12 +793,7 @@ impl GameApp {
                 });
 
                 if let Some(kind) = w_kind {
-                    let mesh_id = match kind {
-                        WeaponKind::Deagle => map.assets.pistol_mesh,
-                        WeaponKind::Knife => map.assets.knife_mesh,
-                        k if k.is_grenade() => map.assets.grenade_mesh,
-                        _ => map.assets.rifle_mesh,
-                    };
+                    let (mesh_id, material_id) = weapon_mesh_and_mat(&map.assets, kind);
                     let w_mat = rig.weapon_hand_matrix(
                         char_world,
                         kind == WeaponKind::Knife,
@@ -803,7 +802,7 @@ impl GameApp {
                     self.player.last_hand_pos = (w_mat * glam::Vec4::new(0.42, 0.0, 0.0, 1.0)).truncate();
                     world_draws.push(DrawCmd {
                         mesh_id,
-                        material_id: map.assets.mat_gun_dark,
+                        material_id,
                         model: w_mat,
                         tint: Vec3::ONE,
                         snow_weight: 0.0,
@@ -817,12 +816,7 @@ impl GameApp {
         if !third_person && !self.no_hud && self.screenshot_path.is_none() {
             if let Some(w) = self.player.active_weapon() {
                 if !self.player.scoped {
-                    let mesh_id = match w.kind {
-                        WeaponKind::Deagle => map.assets.pistol_mesh,
-                        WeaponKind::Knife => map.assets.knife_mesh,
-                        k if k.is_grenade() => map.assets.grenade_mesh,
-                        _ => map.assets.rifle_mesh,
-                    };
+                    let (mesh_id, material_id) = weapon_mesh_and_mat(&map.assets, w.kind);
                     let model = viewmodel_matrix(
                         self.player.controller.eye_pos(),
                         self.player.yaw + self.player.recoil_yaw,
@@ -833,7 +827,7 @@ impl GameApp {
                     );
                     vm_draws.push(DrawCmd {
                         mesh_id,
-                        material_id: map.assets.mat_gun_dark,
+                        material_id,
                         model,
                         tint: Vec3::ONE,
                         snow_weight: 0.0,
@@ -1115,6 +1109,21 @@ fn load_initial_map(
         }
     }
     DeSnowMap::build(renderer, physics, destruction)
+}
+
+fn weapon_mesh_and_mat(assets: &crate::map_de_snow::MapAssets, kind: WeaponKind) -> (usize, usize) {
+    match kind {
+        WeaponKind::Ak47 => (assets.ak47_mesh, assets.mat_ak47),
+        WeaponKind::M4A4 => (assets.m4a1_mesh, assets.mat_m4a1),
+        WeaponKind::Awp => (assets.sniper_mesh, assets.mat_sniper),
+        WeaponKind::Mp9 => (assets.smg_mesh, assets.mat_smg),
+        WeaponKind::Shotgun => (assets.shotgun_mesh, assets.mat_shotgun),
+        WeaponKind::Deagle => (assets.pistol_mesh, assets.mat_pistol),
+        WeaponKind::Knife => (assets.knife_mesh, assets.mat_gun_dark),
+        WeaponKind::HeGrenade => (assets.frag_mesh, assets.mat_frag),
+        WeaponKind::SmokeGrenade => (assets.smoke_mesh, assets.mat_smoke),
+        WeaponKind::Flashbang => (assets.flash_mesh, assets.mat_flash),
+    }
 }
 
 fn main() {
