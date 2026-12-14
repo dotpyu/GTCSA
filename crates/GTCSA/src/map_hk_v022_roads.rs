@@ -1249,6 +1249,11 @@ pub(crate) fn log_road_graph() {
     for (id, note) in MISSING_SEGMENTS {
         eprintln!("[HK v0.2.2 roads] FOLLOW-UP {id}: {note}");
     }
+    for (from, to, reason) in OBSTRUCTED_SEGMENTS {
+        eprintln!(
+            "[HK v0.2.2 roads] BLOCKED {from}->{to}: {reason} (pruned from the drivable graph)"
+        );
+    }
 }
 
 #[cfg(test)]
