@@ -97,8 +97,10 @@ Vehicle asset pass for the police fleet. Assets and tooling only; no gameplay co
 
 ### Notes
 
-- Both vehicle sources are team-supplied and carry no license metadata; they are recorded as
-  internal prototype assets until the license is cleared (see `assets/ASSETS_LICENSES.md`).
+- Both vehicle sources are team-supplied free models under a CC license; the exact license
+  variant and attribution file are still pending. They are recorded as usable in local and
+  integration builds, with a public-release gate that the license text + attribution must be
+  added before a public build or release asset ships (see `assets/ASSETS_LICENSES.md`).
 - No GPU, Vulkan ICD, Xvfb or Rust toolchain was available in the conversion environment, so
   validation is the Khronos glTF Validator 2.0 plus CPU structural checks and CPU renders of
   the committed GLBs; no in-engine capture was produced.

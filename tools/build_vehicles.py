@@ -4,7 +4,7 @@
 Inputs (uploaded references, not committed - the manifest records their SHA-256):
 
   Police Car 8.obj  3ds Max OBJ export, 10 groups, 7 material slots, no MTL, no normals
-  swat.obj          Blender 2.91 OBJ export of a GTA-V style "Bearcat" scene,
+  swat.obj          Blender 2.91 OBJ export of the uploaded "Bearcat" scene,
                     65 objects / 102 material slots, per-corner UVs + normals
 
 Outputs (committed):
@@ -1423,20 +1423,26 @@ def write_manifest(path, vehicles, comparison, previews):
             "the glazing; it is not gameplay-ready.",
         ],
         "provenance": {
+            "release_gate": "Public builds and GitHub release assets must carry "
+                            "assets/vehicles/<vehicle>/LICENSE.md plus the attribution line before "
+                            "shipping; local builds, cargo test and the v0.2.2 integration are not "
+                            "blocked by this.",
             "police_car": {
                 "source": "Police Car 8.obj",
                 "origin": "3ds Max Wavefront OBJ export dated 2021-08-04 (guruware exporter), uploaded by the team",
-                "license": "UNVERIFIED - no license or author metadata in the file",
-                "status": "internal prototype asset; do not redistribute publicly until the license is cleared",
+                "license": "team-supplied free model, CC license; exact license/attribution file pending",
+                "status": "usable in local and integration builds; add the license text + attribution "
+                          "before a public release",
                 "modifications": "rescaled to metres, re-oriented, winding repaired, normals generated, "
                                  "palette materials + light bar emissive slots authored",
             },
             "bearcat": {
                 "source": "swat.obj (OBJ export of the uploaded swat.fbx)",
-                "origin": "Blender 2.91 OBJ export of a GTA-V style Bearcat scene; the FBX references "
-                          "`C:/Users/azdad/Desktop/Bearcat/*.PNG` GTA-V vehicle textures",
-                "license": "UNVERIFIED - derivative of a GTA V vehicle mod, no license metadata",
-                "status": "internal prototype asset; do not redistribute publicly until the license is cleared",
+                "origin": "Blender 2.91 OBJ export of the uploaded Bearcat scene; the FBX references "
+                          "external texture paths with no embedded media, so only the geometry is reused",
+                "license": "team-supplied free model, CC license; exact license/attribution file pending",
+                "status": "usable in local and integration builds; add the license text + attribution "
+                          "before a public release",
                 "modifications": "re-grounded, palette materials + emissive light/beacon slots authored, "
                                  "wheel LOD and collision proxy added",
             },

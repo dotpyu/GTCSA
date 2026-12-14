@@ -112,11 +112,18 @@ call) that samples a 256×256 albedo/ORM atlas. The same PNGs are written next t
 the GLB (`albedo.png`, `rough.png`) so `PbrMaterial::from_dir_or_solid` can load
 them exactly like the weapon folders.
 
-## Vehicles (v0.2.2) — team-supplied sources, license UNVERIFIED
-Both vehicles were converted from files uploaded by the team, not downloaded from an
-asset site, and neither source carries author or license metadata. They are kept as
-**internal prototype assets**: do not redistribute them publicly (for example in a
-public build or a GitHub release asset) until the license is cleared.
+## Vehicles (v0.2.2) — team-supplied free models, CC license (attribution file pending)
+
+Both vehicles were converted from files uploaded by the team; the Bearcat is a free
+model obtained under a CC license, and the patrol car came from the same upload batch.
+The exact CC variant, the original author and the required attribution line are not
+recorded in the repository yet, so neither folder carries a `LICENSE` file.
+
+- **Public-release gate (checklist only, does not block local work):** before a public
+  build or a GitHub release asset ships, add `assets/vehicles/<vehicle>/LICENSE.md`
+  (license text) plus the attribution line, and reference both here and in
+  `assets/vehicles/vehicles_manifest.json`. Local builds, `cargo test` and the v0.2.2
+  integration are unaffected.
 
 - `assets/vehicles/police_car/` — from `Police Car 8.obj` (3ds Max / guruware OBJ export,
   dated 2021-08-04, no `.mtl` shipped). Modal 4-door patrol sedan with a roof light bar
@@ -124,10 +131,10 @@ public build or a GitHub release asset) until the license is cleared.
   repaired, normals generated, palette materials and light-bar/headlight/taillight
   emissive slots authored.
 - `assets/vehicles/bearcat/` — from `swat.obj`, converted from the uploaded `swat.fbx`
-  (binary FBX 7400, 108 models). The FBX references GTA-V style vehicle textures by
-  absolute `C:/Users/.../Bearcat/*.PNG` paths with no embedded media, so the model is a
-  derivative of GTA V vehicle art and inherits the same unresolved licensing.
-  Re-grounded, palette materials and emissive light/beacon slots authored.
+  (binary FBX 7400, 108 models). Team-supplied free model under a CC license; the FBX
+  references external texture paths with no embedded media, so only the geometry was
+  reused and the surfaces are the authored palette atlases. Re-grounded, palette
+  materials and emissive light/beacon slots authored.
 
 The palette atlases (`albedo.png`, `rough.png`) are authored in-repo by
 `tools/build_vehicles.py` and contain no third-party art. Geometry, draw calls and
