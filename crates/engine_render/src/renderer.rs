@@ -940,7 +940,10 @@ impl Renderer {
             }
         }
 
-        // 6. Post-Process (Exposure + Volumetrics Composite + ACES Tonemap + FXAA) + 2D HUD
+        // 5.5. Half-Res GTAO + Contact Shadows + 5-Mip Dual-Kawase HDR Bloom
+        self.post.render_pre_passes(&mut encoder);
+
+        // 6. Post-Process (GTAO + Bloom + Volumetrics + ACES + FXAA + RCAS) + 2D HUD
         {
             let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("post_hud_pass"),

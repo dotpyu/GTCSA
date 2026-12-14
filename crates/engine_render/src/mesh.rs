@@ -500,7 +500,10 @@ impl GpuMesh {
 
     /// Loads and normalizes a CC0 glTF/GLB asset into CPU vertices/indices for rendering or fracturing.
     pub fn load_gltf_cpu(path: &Path, target_extent: f32) -> Option<CpuMesh> {
-        let (doc, buffers, _) = gltf::import(path).ok()?;
+        let gltf = gltf::Gltf::open(path).ok()?;
+        let base = path.parent();
+        let buffers = gltf::import_buffers(&gltf.document, base, gltf.blob).ok()?;
+        let doc = gltf.document;
         let mut verts = Vec::new();
         let mut indices = Vec::new();
         let mut min_p = Vec3::splat(f32::MAX);

@@ -1,9 +1,13 @@
 use glam::{Mat4, Vec3};
 use engine_core::MaterialKind;
-use engine_physics::{ColliderHandle, ColliderTag, HybridPhysicsWorld, cast_ray_world};
+use engine_physics::{ColliderHandle, ColliderTag, DestructionSystem, HybridPhysicsWorld, cast_ray_world};
 use engine_physics::world::ColliderKind;
 use engine_render::{DrawCmd, Renderer};
-use crate::character_rig::{CharacterAnimState, RiggedCharacter};
+use crate::character_rig::{
+    BONE_CHEST, BONE_FOOT_L, BONE_FOOT_R, BONE_FORE_ARM_L, BONE_FORE_ARM_R, BONE_HEAD, BONE_HIPS,
+    BONE_SHIN_L, BONE_SHIN_R, BONE_SPINE, BONE_THIGH_L, BONE_THIGH_R, BONE_UPPER_ARM_L,
+    BONE_UPPER_ARM_R, CharacterAnimState, RiggedCharacter,
+};
 use crate::map_de_snow::MapAssets;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -102,7 +106,125 @@ impl Bot {
         self.has_helmet = true;
         self.alive = true;
         self.flinch_timer = 0.0;
+        if let Some(rig) = &mut self.rig {
+            rig.reset_dismemberment();
+        }
         self.sync_colliders(world);
+    }
+
+    pub fn has_lost_leg(&self) -> bool {
+        self.rig.as_ref().is_some_and(|r| {
+            r.severed_bones[BONE_THIGH_L]
+                || r.severed_bones[BONE_SHIN_L]
+                || r.severed_bones[BONE_THIGH_R]
+                || r.severed_bones[BONE_SHIN_R]
+        })
+    }
+
+    /// Dismembers a hit limb on non-lethal hits, or completely shatters the robot into 10s-fading debris on death.
+    pub fn apply_hit_dismemberment(
+        &mut self,
+        world: &mut HybridPhysicsWorld,
+        destruction: &mut DestructionSystem,
+        hit_pos: Vec3,
+        shot_dir: Vec3,
+        headshot: bool,
+        killed: bool,
+    ) {
+        let Some(rig) = &mut self.rig else { return };
+        let body_yaw = self.yaw + std::f32::consts::PI;
+        let char_world = Mat4::from_translation(self.pos) * Mat4::from_rotation_y(body_yaw);
+        let mat_id = rig.material_id;
+        let tint = Vec3::new(0.88, 0.90, 0.94);
+        let impact_dir = shot_dir.normalize_or_zero();
+
+        if killed {
+            let parts = [
+                (BONE_HEAD, Vec3::splat(0.11)),
+                (BONE_CHEST, Vec3::new(0.18, 0.16, 0.13)),
+                (BONE_SPINE, Vec3::new(0.15, 0.13, 0.12)),
+                (BONE_HIPS, Vec3::new(0.16, 0.12, 0.13)),
+                (BONE_UPPER_ARM_L, Vec3::new(0.07, 0.12, 0.07)),
+                (BONE_FORE_ARM_L, Vec3::new(0.06, 0.11, 0.06)),
+                (BONE_UPPER_ARM_R, Vec3::new(0.07, 0.12, 0.07)),
+                (BONE_FORE_ARM_R, Vec3::new(0.06, 0.11, 0.06)),
+                (BONE_THIGH_L, Vec3::new(0.08, 0.15, 0.08)),
+                (BONE_SHIN_L, Vec3::new(0.06, 0.15, 0.06)),
+                (BONE_FOOT_L, Vec3::new(0.06, 0.05, 0.10)),
+                (BONE_THIGH_R, Vec3::new(0.08, 0.15, 0.08)),
+                (BONE_SHIN_R, Vec3::new(0.06, 0.15, 0.06)),
+                (BONE_FOOT_R, Vec3::new(0.06, 0.05, 0.10)),
+            ];
+            let center = self.pos + Vec3::Y * 0.95;
+            for (idx, (bone, half)) in parts.iter().enumerate() {
+                if rig.severed_bones[*bone] {
+                    continue;
+                }
+                let p = rig.bone_world_pos(char_world, *bone);
+                let out = (p - center).normalize_or_zero();
+                let jitter = Vec3::new(
+                    ((idx as f32 * 1.73).sin()) * 1.6,
+                    1.8 + ((idx as f32 * 2.41).cos().abs()) * 2.8,
+                    ((idx as f32 * 3.17).cos()) * 1.6,
+                );
+                let vel = impact_dir * 4.5 + out * 3.4 + jitter;
+                destruction.spawn_robot_debris(world, p, *half, vel, mat_id, tint, 10.0);
+                // Extra smaller armor/chassis fragments for torso & head
+                if matches!(*bone, BONE_CHEST | BONE_HIPS | BONE_HEAD) {
+                    let vel2 = impact_dir * 5.8 - out * 2.2 + Vec3::new(-jitter.z, jitter.y + 1.2, jitter.x);
+                    destruction.spawn_robot_debris(world, p + Vec3::Y * 0.05, *half * 0.65, vel2, mat_id, tint * 0.85, 10.0);
+                }
+            }
+            for (bone, _) in parts {
+                rig.sever_bone(bone);
+            }
+        } else {
+            let candidates = [
+                BONE_FORE_ARM_L,
+                BONE_FORE_ARM_R,
+                BONE_SHIN_L,
+                BONE_SHIN_R,
+                BONE_UPPER_ARM_L,
+                BONE_UPPER_ARM_R,
+                BONE_THIGH_L,
+                BONE_THIGH_R,
+            ];
+            let chosen = if headshot && !rig.severed_bones[BONE_HEAD] {
+                Some(BONE_HEAD)
+            } else {
+                candidates
+                    .iter()
+                    .copied()
+                    .filter(|b| !rig.severed_bones[*b])
+                    .min_by(|a, b| {
+                        let da = rig.bone_world_pos(char_world, *a).distance_squared(hit_pos);
+                        let db = rig.bone_world_pos(char_world, *b).distance_squared(hit_pos);
+                        da.total_cmp(&db)
+                    })
+            };
+            if let Some(bone) = chosen {
+                let p = rig.bone_world_pos(char_world, bone);
+                rig.sever_bone(bone);
+                let half = if bone == BONE_HEAD {
+                    Vec3::splat(0.11)
+                } else {
+                    Vec3::new(0.07, 0.14, 0.07)
+                };
+                for k in 0..3 {
+                    let s = (k as f32 - 1.0) * 1.4;
+                    let vel = impact_dir * (4.2 + k as f32 * 1.1) + Vec3::new(s, 2.4 + k as f32 * 0.6, -s * 0.8);
+                    destruction.spawn_robot_debris(
+                        world,
+                        p + Vec3::Y * (k as f32 * 0.04),
+                        half * (1.0 - k as f32 * 0.2),
+                        vel,
+                        mat_id,
+                        tint,
+                        10.0,
+                    );
+                }
+            }
+        }
     }
 
     pub fn sync_colliders(&self, world: &mut HybridPhysicsWorld) {
@@ -192,7 +314,8 @@ impl Bot {
                     let target_yaw = (-md.x).atan2(-md.z);
                     let dy = (target_yaw - self.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
                     self.yaw += dy * (dt * 9.0).min(1.0);
-                    self.pos += md * (3.2 * dt);
+                    let speed = if self.has_lost_leg() { 1.35 } else { 3.2 };
+                    self.pos += md * (speed * dt);
                 } else {
                     self.blocked_timer += dt;
                     if self.blocked_timer > 0.35 {

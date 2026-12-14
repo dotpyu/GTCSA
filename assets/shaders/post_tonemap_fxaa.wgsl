@@ -1,7 +1,10 @@
 @group(0) @binding(0) var<uniform> u_frame: FrameUniforms;
 @group(0) @binding(1) var t_hdr: texture_2d<f32>;
 @group(0) @binding(2) var t_vol: texture_2d<f32>;
-@group(0) @binding(3) var s_linear: sampler;
+@group(0) @binding(3) var t_bloom: texture_2d<f32>;
+@group(0) @binding(4) var t_ao: texture_2d<f32>;
+@group(0) @binding(5) var t_depth: texture_depth_2d;
+@group(0) @binding(6) var s_linear: sampler;
 
 struct VsOut {
     @builtin(position) clip_pos: vec4<f32>,
@@ -30,31 +33,21 @@ fn aces_filmic(x: vec3<f32>) -> vec3<f32> {
     return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
-fn sample_bloom(uv: vec2<f32>, texel: vec2<f32>) -> vec3<f32> {
-    var acc = vec3<f32>(0.0);
-    let r1 = texel * 3.5;
-    let r2 = texel * 9.5;
-    let dirs = array<vec2<f32>, 8>(
-        vec2<f32>( 1.0,  0.0), vec2<f32>(-1.0,  0.0),
-        vec2<f32>( 0.0,  1.0), vec2<f32>( 0.0, -1.0),
-        vec2<f32>( 0.707,  0.707), vec2<f32>(-0.707,  0.707),
-        vec2<f32>( 0.707, -0.707), vec2<f32>(-0.707, -0.707)
-    );
-    for (var i = 0u; i < 8u; i++) {
-        let c1 = textureSampleLevel(t_hdr, s_linear, clamp(uv + dirs[i] * r1, vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb;
-        let c2 = textureSampleLevel(t_hdr, s_linear, clamp(uv + dirs[i] * r2, vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb;
-        acc += max(c1 - vec3<f32>(1.05), vec3<f32>(0.0)) * 0.65;
-        acc += max(c2 - vec3<f32>(1.05), vec3<f32>(0.0)) * 0.35;
-    }
-    return acc / 8.0;
-}
+fn sample_ldr(uv: vec2<f32>) -> vec3<f32> {
+    let suv = clamp(uv, vec2<f32>(0.001), vec2<f32>(0.999));
+    var hdr = textureSampleLevel(t_hdr, s_linear, suv, 0.0).rgb;
 
-fn sample_ldr(uv: vec2<f32>, texel: vec2<f32>) -> vec3<f32> {
-    let hdr = textureSampleLevel(t_hdr, s_linear, uv, 0.0).rgb;
-    let bloom = sample_bloom(uv, texel);
-    let vol = textureSampleLevel(t_vol, s_linear, uv, 0.0);
-    // Composite volumetric scatter & transmittance + HDR neon bloom
-    var col = (hdr + bloom * 0.48) * (1.0 - vol.a) + vol.rgb;
+    let depth_dims = textureDimensions(t_depth);
+    let px = clamp(vec2<i32>(suv * vec2<f32>(depth_dims)), vec2<i32>(0), vec2<i32>(depth_dims) - 1);
+    let d = textureLoad(t_depth, px, 0);
+    if (d < 0.99985) {
+        let ao_contact = textureSampleLevel(t_ao, s_linear, suv, 0.0).rg;
+        hdr *= mix(1.0, ao_contact.r, 0.68) * mix(1.0, ao_contact.g, 0.52);
+    }
+
+    let bloom = textureSampleLevel(t_bloom, s_linear, suv, 0.0).rgb;
+    let vol = textureSampleLevel(t_vol, s_linear, suv, 0.0);
+    var col = (hdr + bloom * 0.52) * (1.0 - vol.a) + vol.rgb;
     col *= u_frame.sky_horizon.w; // auto-exposure
     var ldr = aces_filmic(col);
     // Flashbang whiteout
@@ -70,14 +63,14 @@ fn luma(c: vec3<f32>) -> f32 {
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let dims = vec2<f32>(textureDimensions(t_hdr));
     let texel = 1.0 / dims;
-    var rgb = sample_ldr(in.uv, texel);
+    var rgb = sample_ldr(in.uv);
 
     // Fast AA (FXAA) when enabled
     if (u_frame.flash_params.w > 0.5) {
-        let rgb_nw = sample_ldr(in.uv + vec2<f32>(-1.0, -1.0) * texel, texel);
-        let rgb_ne = sample_ldr(in.uv + vec2<f32>( 1.0, -1.0) * texel, texel);
-        let rgb_sw = sample_ldr(in.uv + vec2<f32>(-1.0,  1.0) * texel, texel);
-        let rgb_se = sample_ldr(in.uv + vec2<f32>( 1.0,  1.0) * texel, texel);
+        let rgb_nw = sample_ldr(in.uv + vec2<f32>(-1.0, -1.0) * texel);
+        let rgb_ne = sample_ldr(in.uv + vec2<f32>( 1.0, -1.0) * texel);
+        let rgb_sw = sample_ldr(in.uv + vec2<f32>(-1.0,  1.0) * texel);
+        let rgb_se = sample_ldr(in.uv + vec2<f32>( 1.0,  1.0) * texel);
 
         let l_nw = luma(rgb_nw);
         let l_ne = luma(rgb_ne);
@@ -98,15 +91,27 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
             let rcp_min = 1.0 / (min(abs(dir.x), abs(dir.y)) + dir_reduce);
             dir = clamp(dir * rcp_min, vec2<f32>(-8.0), vec2<f32>(8.0)) * texel;
 
-            let a = 0.5 * (sample_ldr(in.uv + dir * (1.0 / 3.0 - 0.5), texel) + sample_ldr(in.uv + dir * (2.0 / 3.0 - 0.5), texel));
-            let b = a * 0.5 + 0.25 * (sample_ldr(in.uv + dir * -0.5, texel) + sample_ldr(in.uv + dir * 0.5, texel));
+            let a = 0.5 * (sample_ldr(in.uv + dir * (1.0 / 3.0 - 0.5)) + sample_ldr(in.uv + dir * (2.0 / 3.0 - 0.5)));
+            let b = a * 0.5 + 0.25 * (sample_ldr(in.uv + dir * -0.5) + sample_ldr(in.uv + dir * 0.5));
             let lb = luma(b);
             rgb = select(b, a, lb < l_min || lb > l_max);
         }
     }
 
-    // Damage & bullet-time focus vignette
+    // RCAS-style Contrast-Adaptive Sharpening
+    let n = sample_ldr(in.uv + vec2<f32>( 0.0, -1.0) * texel);
+    let s = sample_ldr(in.uv + vec2<f32>( 0.0,  1.0) * texel);
+    let w = sample_ldr(in.uv + vec2<f32>(-1.0,  0.0) * texel);
+    let e = sample_ldr(in.uv + vec2<f32>( 1.0,  0.0) * texel);
+    let mn = min(rgb, min(min(n, s), min(w, e)));
+    let mx = max(rgb, max(max(n, s), max(w, e)));
+    let amp = clamp(min(mn, 1.0 - mx) / max(mx, vec3<f32>(0.001)), vec3<f32>(0.0), vec3<f32>(1.0));
+    let sharp_w = -0.14 * amp;
+    rgb = clamp((rgb + (n + s + w + e) * sharp_w) / (1.0 + 4.0 * sharp_w), mn, mx);
+
+    // Subtle filmic edge vignette + damage & bullet-time focus vignette
     let d_center = length(in.uv - vec2<f32>(0.5));
+    rgb *= 1.0 - smoothstep(0.45, 0.92, d_center) * 0.14;
     let vig = smoothstep(0.25, 0.78, d_center) * clamp(u_frame.flash_params.y, 0.0, 1.0);
     rgb = mix(rgb, vec3<f32>(0.85, 0.05, 0.05), vig * 0.65);
     let bt = clamp(u_frame.player_foot_r.w, 0.0, 1.0);

@@ -257,6 +257,8 @@ fn detonate_blast(
                 bot.hp -= dmg;
                 bot.flinch_timer = 0.25;
                 let killed = bot.hp <= 0.0;
+                let blast_dir = (bot.pos + Vec3::Y * 0.9 - center).normalize_or_zero();
+                bot.apply_hit_dismemberment(world, destruction, bot.pos + Vec3::Y * 0.9, blast_dir, false, killed);
                 if killed {
                     bot.alive = false;
                     bot.sync_colliders(world);

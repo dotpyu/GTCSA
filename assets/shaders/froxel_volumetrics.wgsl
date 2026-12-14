@@ -64,11 +64,11 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let ray_len = min(length(ray), 64.0);
     let dir = ray / max(length(ray), 0.0001);
 
-    let steps = 24u;
+    let steps = 32u;
     let step_len = ray_len / f32(steps);
     let jitter = hash12(in.clip_pos.xy + vec2<f32>(u_frame.cam_pos.w * 13.7));
     let sun_dir = normalize(u_frame.sun_dir.xyz);
-    let phase_g = 0.55;
+    let phase_g = 0.66;
     let cos_theta = dot(dir, sun_dir);
     let hg = (1.0 - phase_g * phase_g) / (4.0 * 3.14159 * pow(1.0 + phase_g * phase_g - 2.0 * phase_g * cos_theta, 1.5));
 
@@ -79,14 +79,15 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
         let t = (f32(i) + jitter) * step_len;
         let wp = u_frame.cam_pos.xyz + dir * t;
 
-        let fog_density = 0.0045 + u_frame.sky_zenith.w * 0.012;
+        let height_falloff = exp(-max(wp.y - 0.5, 0.0) * 0.055);
+        let fog_density = (0.0048 + u_frame.sky_zenith.w * 0.012) * height_falloff;
         let smoke_d = sample_smoke(wp);
         let density = fog_density + smoke_d * 0.48;
 
         if (density > 0.0005) {
             let sun_vis = sample_csm_vol(wp);
-            var light_in = u_frame.sun_color.rgb * u_frame.sun_dir.w * sun_vis * (0.25 + hg * 1.4);
-            light_in += u_frame.sky_horizon.rgb * 0.45;
+            var light_in = u_frame.sun_color.rgb * u_frame.sun_dir.w * sun_vis * (0.22 + hg * 2.2);
+            light_in += u_frame.sky_horizon.rgb * 0.42;
 
             // Muzzle flashes & explosions illuminate volumetric smoke
             let n_l = min(u_frame.probe_grid_dims.w, 8u);

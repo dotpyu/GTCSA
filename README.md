@@ -12,7 +12,7 @@
 
 - **Third-Person Character & Tactical AI Bots**
   - 1.8m rigged GLB player character (`sul_rigged.glb`) with procedural 17-bone AnimGraph2-inspired locomotion: 3-tier gait (`Alt` Walk / Run / `Shift` Sprint), pre-jump anticipation & velocity-driven aerial poses, crouch IK, upper-body aim/eye-line gun alignment, and live contact/directional shadows.
-  - Randomly spawned rigged enemy bots (`ai_robot_rigged.glb`, `cyber_ninja_rigged.glb`) with tactical pathing, cover/combat behavior, and armor/headshot hitboxes.
+  - Randomly spawned rigged enemy bots (`ai_robot_rigged.glb`, `cyber_ninja_rigged.glb`) with tactical pathing, cover/combat behavior, armor/headshot hitboxes, **limb dismemberment on hit**, and **full-body physics shattering on death** (debris fades after 10s).
 
 - **Bullet Time (`Tab`)**
   - Hold `Tab` to slow simulation time by **10×** (`0.1×` speed), tighten third-person camera zoom, desaturate non-target scenery while highlighting enemy silhouettes, boost aim accuracy to crouch precision, and track physical bullet tracers in flight.
@@ -26,8 +26,10 @@
   - Dynamic shattering and cratering of walls, glass, wood, concrete, props, and vehicles with pooled debris physics and automatic GI probe updates.
 
 - **HDR Rendering & Audio (`crates/engine_render`, `crates/engine_audio`)**
-  - Cook-Torrance PBR (`Rgba16Float`) + ACES Filmic tonemapping + auto-exposure + toggleable FXAA (`F3`).
-  - 4-cascade texel-snapped Cascaded Shadow Maps (CSM), `16×4×16` L1 SH Dynamic GI probe grid, froxel volumetric lighting & 3D voxel smoke carved by bullets/explosions.
+  - Cook-Torrance PBR (`Rgba16Float`) + **5-Mip Dual-Kawase HDR Bloom** (Karis-averaged soft-knee downsample + additive tent upsample).
+  - **Half-Res GTAO** (Ground-Truth Ambient Occlusion with depth-bilateral blur) + **Screen-Space Contact Shadows**.
+  - ACES Filmic tonemapping, auto-exposure, toggleable **FXAA** (`F3`), and **RCAS** contrast-adaptive sharpening.
+  - 4-cascade texel-snapped Cascaded Shadow Maps (CSM), `16×4×16` L1 SH Dynamic GI probe grid, and **CSM-shadowed Exponential Height Fog** god-rays & 3D voxel smoke carved by bullets/explosions.
   - `kira` 3D spatial audio (gunshots, supersonic bullet whiz, footsteps, shattering debris, explosions, and subtle HK street ambience).
 
 ---

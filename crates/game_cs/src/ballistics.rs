@@ -205,6 +205,7 @@ impl BallisticsSystem {
                                 bot.hp -= dmg;
                                 bot.flinch_timer = 0.18;
                                 let killed = bot.hp <= 0.0;
+                                bot.apply_hit_dismemberment(physics, destruction, hit.pos, dir, headshot, killed);
                                 if killed {
                                     bot.alive = false;
                                     bot.sync_colliders(physics);

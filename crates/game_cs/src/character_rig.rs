@@ -92,6 +92,7 @@ pub struct RiggedCharacter {
     inv_bind_mats: [Mat4; BONE_COUNT],
     global_mats: [Mat4; BONE_COUNT],
     skin_mats: [Mat4; BONE_COUNT],
+    pub severed_bones: [bool; BONE_COUNT],
     weapon_char_mat: Mat4,
     graph: AnimGraphState,
 }
@@ -381,6 +382,7 @@ impl RiggedCharacter {
             inv_bind_mats,
             global_mats: [Mat4::IDENTITY; BONE_COUNT],
             skin_mats: [Mat4::IDENTITY; BONE_COUNT],
+            severed_bones: [false; BONE_COUNT],
             weapon_char_mat: Mat4::IDENTITY,
             graph: AnimGraphState::default(),
         })
@@ -409,6 +411,7 @@ impl RiggedCharacter {
             inv_bind_mats: self.inv_bind_mats,
             global_mats: [Mat4::IDENTITY; BONE_COUNT],
             skin_mats: [Mat4::IDENTITY; BONE_COUNT],
+            severed_bones: [false; BONE_COUNT],
             weapon_char_mat: Mat4::IDENTITY,
             graph: AnimGraphState::default(),
         }
@@ -722,7 +725,13 @@ impl RiggedCharacter {
             self.global_mats[bi] = self.global_mats[p] * local;
         }
         for bi in 0..BONE_COUNT {
-            self.skin_mats[bi] = self.global_mats[bi] * self.inv_bind_mats[bi];
+            if self.severed_bones[bi] {
+                let stump_bone = self.parent_idx[bi].unwrap_or(BONE_HIPS);
+                let stump_pos = self.global_mats[stump_bone].w_axis.truncate();
+                self.skin_mats[bi] = Mat4::from_translation(stump_pos) * Mat4::from_scale(Vec3::ZERO);
+            } else {
+                self.skin_mats[bi] = self.global_mats[bi] * self.inv_bind_mats[bi];
+            }
         }
         self.weapon_char_mat = self.global_mats[BONE_CHEST] * weapon_chest_mat;
 
@@ -770,6 +779,32 @@ impl RiggedCharacter {
     /// World-space transform placing the active weapon cleanly in both IK-solved hands.
     pub fn weapon_hand_matrix(&self, char_world: Mat4, _knife: bool, _pistol: bool) -> Mat4 {
         char_world * self.weapon_char_mat
+    }
+
+    pub fn reset_dismemberment(&mut self) {
+        self.severed_bones = [false; BONE_COUNT];
+    }
+
+    /// Severs `bone` and all child bones below it in the skeleton hierarchy.
+    pub fn sever_bone(&mut self, bone: usize) {
+        if bone >= BONE_COUNT || bone == BONE_HIPS {
+            return;
+        }
+        self.severed_bones[bone] = true;
+        // Propagate down hierarchy (children always have indices >= parent, run 2 passes to be order-agnostic)
+        for _ in 0..4 {
+            for bi in 0..BONE_COUNT {
+                if let Some(p) = self.parent_idx[bi] {
+                    if self.severed_bones[p] {
+                        self.severed_bones[bi] = true;
+                    }
+                }
+            }
+        }
+    }
+
+    pub fn bone_world_pos(&self, char_world: Mat4, bone: usize) -> Vec3 {
+        (char_world * self.global_mats[bone.min(BONE_COUNT - 1)]).w_axis.truncate()
     }
 
     /// World-space proxies `(hips, head, foot_l, foot_r, ground_y)` for analytical local-light & foot contact shadows.

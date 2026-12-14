@@ -109,6 +109,8 @@ mod tests {
             ("froxel_volumetrics.wgsl", include_str!("../../../assets/shaders/froxel_volumetrics.wgsl")),
             ("snow_particles.wgsl", include_str!("../../../assets/shaders/snow_particles.wgsl")),
             ("steam_plumes.wgsl", include_str!("../../../assets/shaders/steam_plumes.wgsl")),
+            ("bloom.wgsl", include_str!("../../../assets/shaders/bloom.wgsl")),
+            ("gtao.wgsl", include_str!("../../../assets/shaders/gtao.wgsl")),
             ("post_tonemap_fxaa.wgsl", include_str!("../../../assets/shaders/post_tonemap_fxaa.wgsl")),
         ];
         for (name, body) in with_common {

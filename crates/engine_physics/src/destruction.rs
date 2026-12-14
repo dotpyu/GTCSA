@@ -34,7 +34,7 @@ pub struct DestructibleProp {
     pub collider: Option<ColliderHandle>,
 }
 
-const MAX_DEBRIS_CHUNKS: usize = 84;
+const MAX_DEBRIS_CHUNKS: usize = 180;
 
 pub struct DebrisChunk {
     pub body: RigidBodyHandle,
@@ -647,6 +647,48 @@ impl DestructionSystem {
                 },
             );
         }
+    }
+
+    /// Spawns a single robotic/body debris chunk (e.g. severed limb or shattered robot part)
+    /// that simulates with rigid-body physics and fades out after `ttl` seconds.
+    #[allow(clippy::too_many_arguments)]
+    pub fn spawn_robot_debris(
+        &mut self,
+        world: &mut HybridPhysicsWorld,
+        pos: Vec3,
+        half: Vec3,
+        vel: Vec3,
+        material_id: usize,
+        tint: Vec3,
+        ttl: f32,
+    ) {
+        let (body, _) = world.add_dynamic_box(
+            pos,
+            half,
+            vel,
+            0.35,
+            ColliderTag {
+                kind: ColliderKind::DynamicDebris,
+                id: 0,
+                material: MaterialKind::Metal,
+            },
+        );
+        self.rng_state ^= self.rng_state << 13;
+        self.rng_state ^= self.rng_state >> 7;
+        self.rng_state ^= self.rng_state << 17;
+        let variant = (self.rng_state as usize) % 18;
+        self.push_debris(
+            world,
+            DebrisChunk {
+                body,
+                half,
+                material: MaterialKind::Metal,
+                material_id,
+                shard_variant: variant,
+                tint,
+                ttl,
+            },
+        );
     }
 
     fn push_debris(&mut self, world: &mut HybridPhysicsWorld, chunk: DebrisChunk) {
