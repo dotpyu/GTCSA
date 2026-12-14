@@ -47,10 +47,11 @@ use crate::menu::{
     MenuAction, MenuNav, PauseAction, PauseMenu, SettingsValues, SplashMenu, SplashScreen,
 };
 use crate::modes::{
-    AlarmKind, FixerId, GtaEvent, GtaResponse, GtaStashStore, GtaState, HoldTimer,
-    HUNT_STAGE_BREAK_SECS, HUNT_STARTING_BOUNTY, HuntEvent, HuntPhase, HuntState, HuntTargetKind,
-    MemoryStash, MissionId, ModeState, RaidPhase, RaidState, ResponseUnit, RobberyPropKind,
-    StashStore, escape_zone_at,
+    AlarmKind, FixerId, GangFaction, GtaEvent, GtaResponse, GtaStashStore,
+    GtaState, HoldTimer, HUNT_STAGE_BREAK_SECS, HUNT_STARTING_BOUNTY, HuntEvent, HuntPhase,
+    HuntState, HuntTargetKind, MemoryStash, MissionId, ModeState, RaidPhase, RaidState,
+    ResponseUnit, RobberyPropKind, StashStore, StreetEventKind, escape_zone_at,
+    gang_cohort_specs,
 };
 use crate::net_client::{CharacterChoice, DEFAULT_SFU_URL, NetClient, NetInbound, PlayerNetState};
 use crate::player::{CameraMode, LocalPlayer};
@@ -173,6 +174,14 @@ struct GameApp {
     gta_journal_debug: bool,
     /// Phase 3b robbery props registered from the anchor catalogue.
     gta_prop_sites: Vec<GtaPropSite>,
+    /// Phase 4a gang bots mapped back to their rules cohort.
+    gta_gang_bots: Vec<GtaGangBot>,
+    /// Cohort ids already spawned as bodied bots (patrols + event guards).
+    gta_spawned_cohorts: Vec<u32>,
+    /// `--gta-view <anchor_id>` teleports the player to any Phase 3a anchor.
+    gta_view_debug: Option<String>,
+    /// `--gta-event <turf_war|vip_cash_drop>` forces a street event on boot.
+    gta_event_debug: Option<crate::modes::StreetEventKind>,
     /// Active hold-to-crack/bribe progress.
     gta_hold: Option<HoldTimer>,
     /// `--gta-prop <anchor_id>` teleports the player to a prop (QA/screenshots).
@@ -249,6 +258,8 @@ impl GameApp {
         let mut gta_hold_demo = false;
         let mut gta_alarm_demo = false;
         let mut gta_disable_demo = false;
+        let mut gta_view_debug: Option<String> = None;
+        let mut gta_event_debug: Option<crate::modes::StreetEventKind> = None;
         let mut lobby_debug_open = false;
         let mut ai = 1;
         while ai < args.len() {
@@ -293,6 +304,22 @@ impl GameApp {
                     gta_disable_demo = true;
                     mode = GameMode::Gta;
                     ai += 1;
+                }
+                "--gta-view" if ai + 1 < args.len() => {
+                    gta_view_debug = Some(args[ai + 1].clone());
+                    mode = GameMode::Gta;
+                    ai += 2;
+                }
+                "--gta-event" if ai + 1 < args.len() => {
+                    gta_event_debug = StreetEventKind::from_wire(&args[ai + 1]);
+                    if gta_event_debug.is_none() {
+                        eprintln!(
+                            "Unknown --gta-event '{}'; expected turf_war | vip_cash_drop",
+                            args[ai + 1]
+                        );
+                    }
+                    mode = GameMode::Gta;
+                    ai += 2;
                 }
                 "--lobby" => {
                     lobby_debug_open = true;
@@ -579,6 +606,10 @@ impl GameApp {
             gta_heat_debug,
             gta_journal_debug,
             gta_prop_sites: Vec::new(),
+            gta_gang_bots: Vec::new(),
+            gta_spawned_cohorts: Vec::new(),
+            gta_view_debug,
+            gta_event_debug,
             gta_hold: None,
             gta_prop_debug,
             gta_hold_demo,
@@ -768,11 +799,16 @@ impl GameApp {
             bot.alive = false;
             bot.sync_colliders(&mut self.physics);
         }
+        // Re-entering GTA must not accumulate the previous run's gang bodies:
+        // keep the four base slots, drop the extra cohort slots.
+        self.bots.truncate(4);
         self.gta_response.clear();
         self.gta_journal_open = self.gta_journal_debug;
         self.gta_journal_index = 0;
         self.gta_prompt = None;
         self.gta_hold = None;
+        self.gta_gang_bots.clear();
+        self.gta_spawned_cohorts.clear();
         self.gta_save_accum = 0.0;
         self.match_state.phase = RoundPhase::Live;
         self.match_state.timer = 0.0;
@@ -782,6 +818,8 @@ impl GameApp {
         println!("[gta] profile store {}", self.gta_stash.path().display());
         self.register_gta_robbery_props();
         self.spawn_gta_fixers();
+        self.spawn_gta_gang_patrols();
+        self.force_gta_event_debug();
         self.sync_gta_response();
         self.apply_gta_demo_setup();
     }
@@ -838,6 +876,18 @@ impl GameApp {
 
     /// Applies the Phase 3b screenshot/QA hooks after registration.
     fn apply_gta_demo_setup(&mut self) {
+        // `--gta-view` teleports to any Phase 3a anchor (gang/event captures).
+        if let Some(anchor_id) = self.gta_view_debug.clone() {
+            if let Some(anchor) =
+                crate::map_hk_cyberpunk::v022_gta_anchors::anchor_by_id(&anchor_id)
+            {
+                let stand = anchor.pos + gta_view_offset(&anchor_id);
+                self.player.respawn(stand);
+                let to = anchor.pos - stand;
+                self.player.yaw = (-to.x).atan2(-to.z);
+                self.player.body_yaw = to.x.atan2(to.z);
+            }
+        }
         if let Some(anchor_id) = self.gta_prop_debug.clone() {
             if let Some(site) = self
                 .gta_prop_sites
@@ -991,6 +1041,253 @@ impl GameApp {
         for (id, remote) in spawned {
             self.remotes.insert(id, remote);
         }
+    }
+
+    /// Registers and spawns the five Phase 4a patrol cohorts at their catalogue
+    /// anchors (Neon Dragon den, Des Voeux contraband, L2 skybridge, rooftop
+    /// relay and the tramway turf-war patch).
+    fn spawn_gta_gang_patrols(&mut self) {
+        let specs = gang_cohort_specs();
+        let mut ids = Vec::new();
+        if let Some(gta) = self.mode_state.gta_mut() {
+            for spec in &specs {
+                ids.push(gta.register_cohort_spec(spec));
+            }
+        }
+        let mut bots = 0usize;
+        for (spec, id) in specs.iter().zip(ids) {
+            // Stand the patrol on the street side of the facade so the den and
+            // warehouse cohorts are visible instead of embedded in the wall.
+            bots += self.spawn_gta_cohort_bots(
+                id,
+                spec.faction,
+                spec.size,
+                spec.lieutenants,
+                Vec3::from(spec.pos) + Vec3::new(0.0, 0.0, 1.8),
+                0.0,
+            );
+            self.gta_spawned_cohorts.push(id);
+        }
+        if !specs.is_empty() {
+            println!(
+                "[gta] gang patrols {} cohorts / {} bots (dragons={} chrome={} lotus={})",
+                specs.len(),
+                bots,
+                specs
+                    .iter()
+                    .filter(|spec| spec.faction == GangFaction::NeonDragons)
+                    .count(),
+                specs
+                    .iter()
+                    .filter(|spec| spec.faction == GangFaction::KowloonChrome)
+                    .count(),
+                specs
+                    .iter()
+                    .filter(|spec| spec.faction == GangFaction::BlackLotus)
+                    .count(),
+            );
+        }
+    }
+
+    /// `--gta-event` forces the next scheduled event to the requested kind on
+    /// the first fixed step, using the real schedule path.
+    fn force_gta_event_debug(&mut self) {
+        let Some(kind) = self.gta_event_debug else {
+            return;
+        };
+        if let Some(gta) = self.mode_state.gta_mut() {
+            gta.schedule.next_in = 0.0;
+            gta.schedule.spawned = match kind {
+                StreetEventKind::TurfWar => 0,
+                StreetEventKind::VipCashDrop => 1,
+            };
+        }
+    }
+
+    /// Spawns bodied bots for one rules cohort. Returns the number spawned.
+    fn spawn_gta_cohort_bots(
+        &mut self,
+        cohort_id: u32,
+        faction: GangFaction,
+        size: u8,
+        lieutenants: u8,
+        base: Vec3,
+        side: f32,
+    ) -> usize {
+        let (profile, choice, tint, scale) = gang_bot_setup(faction);
+        let role = match faction {
+            GangFaction::NeonDragons => SquadRole::Flanker,
+            GangFaction::KowloonChrome => SquadRole::Suppressor,
+            GangFaction::BlackLotus => SquadRole::Leader,
+        };
+        let short = match faction {
+            GangFaction::NeonDragons => "DRAGON",
+            GangFaction::KowloonChrome => "CHROME",
+            GangFaction::BlackLotus => "LOTUS",
+        };
+        let mut indices = Vec::new();
+        for n in 0..size {
+            let index = self.bots.len();
+            let offset = cohort_offset(n, side);
+            let name = if n < lieutenants {
+                format!("{short} LT")
+            } else {
+                format!("{short} {}", index)
+            };
+            let mut bot = Bot::spawn(
+                &mut self.physics,
+                index as u32,
+                name,
+                Team::T,
+                base + offset,
+                0,
+            );
+            bot.profile = profile;
+            bot.weapon = profile.default_weapon();
+            bot.hp = profile.max_hp();
+            bot.max_hp = profile.max_hp();
+            bot.armor = profile.armor();
+            bot.has_helmet = n < lieutenants || faction == GangFaction::BlackLotus;
+            bot.body_scale = scale;
+            bot.tint = tint;
+            bot.role = if n == 0 {
+                SquadRole::Leader
+            } else {
+                role
+            };
+            bot.suppressed = faction.profile().suppressed;
+            bot.fire_cooldown = 1.1 + index as f32 * 0.15;
+            bot.sync_colliders(&mut self.physics);
+            self.bots.push(bot);
+            indices.push(index);
+            self.gta_gang_bots.push(GtaGangBot {
+                cohort_id,
+                bot_index: index,
+                faction,
+                lieutenant: n < lieutenants,
+                reported: false,
+            });
+        }
+        if let (Some(renderer), Some(templates)) =
+            (self.renderer.as_mut(), self.char_templates.as_ref())
+        {
+            for index in &indices {
+                if let Some(rig) = templates.instantiate(renderer, choice) {
+                    self.bots[*index].set_rig(rig);
+                }
+            }
+        }
+        indices.len()
+    }
+
+    /// Spawns bodied bots for cohort ids that the rules registered on the last
+    /// tick (street-event sides and guard details).
+    fn sync_gta_gang_spawns(&mut self) {
+        use crate::map_hk_cyberpunk::v022_gta_anchors as anchors;
+        let mut requests: Vec<(u32, GangFaction, u8, usize, f32)> = Vec::new();
+        if let Some(gta) = self.mode_state.gta() {
+            for event in gta.active_events() {
+                for id in &event.cohorts {
+                    if self.gta_spawned_cohorts.contains(id) {
+                        continue;
+                    }
+                    if let Some(cohort) = gta.cohort(*id) {
+                        // Turf-war sides start on opposite pavements; VIP guards
+                        // ring the drop.
+                        let side = match cohort.faction {
+                            GangFaction::NeonDragons => 5.0,
+                            GangFaction::KowloonChrome => -5.0,
+                            GangFaction::BlackLotus => 0.0,
+                        };
+                        requests.push((
+                            cohort.id,
+                            cohort.faction,
+                            cohort.alive,
+                            cohort.anchor,
+                            side,
+                        ));
+                    }
+                }
+            }
+        }
+        for (id, faction, size, anchor, side) in requests {
+            let Some(area) = anchors::event_areas().get(anchor) else {
+                continue;
+            };
+            self.spawn_gta_cohort_bots(id, faction, size, 0, area.anchor.pos, side);
+            self.gta_spawned_cohorts.push(id);
+            println!(
+                "[gta] event cohort {} {} {} bots anchored {}",
+                id,
+                faction.as_wire(),
+                size,
+                area.anchor.id
+            );
+        }
+    }
+
+    /// Maps bodied gang bots that died since `before` back onto their cohort and
+    /// advances the linked contract.
+    fn step_gta_gang_casualties(&mut self, before: &[bool]) {
+        let mut killed = Vec::new();
+        for tracked in &mut self.gta_gang_bots {
+            if tracked.reported {
+                continue;
+            }
+            let was = before.get(tracked.bot_index).copied().unwrap_or(false);
+            let now = self
+                .bots
+                .get(tracked.bot_index)
+                .is_some_and(|bot| bot.alive);
+            if was && !now {
+                tracked.reported = true;
+                killed.push((tracked.cohort_id, tracked.lieutenant, tracked.faction));
+            }
+        }
+        for (cohort, lieutenant, faction) in killed {
+            let events = self
+                .mode_state
+                .gta_mut()
+                .map(|gta| gta.on_cohort_kills(cohort, 1, u8::from(lieutenant)))
+                .unwrap_or_default();
+            self.apply_gta_events(events);
+            self.match_state.killfeed.push((
+                format!(
+                    "{} {} DOWN",
+                    faction.label(),
+                    if lieutenant { "LT" } else { "MEMBER" }
+                ),
+                4.0,
+            ));
+        }
+    }
+
+    /// Drops bodies and tracking for cohorts that were wiped or whose event
+    /// expired, so guards do not linger after the rules forget them.
+    fn despawn_expired_gta_gangs(&mut self) {
+        let live: Vec<u32> = self
+            .mode_state
+            .gta()
+            .map(|gta| gta.cohorts.iter().map(|cohort| cohort.id).collect())
+            .unwrap_or_default();
+        let stale: Vec<usize> = self
+            .gta_gang_bots
+            .iter()
+            .filter(|tracked| !live.contains(&tracked.cohort_id))
+            .map(|tracked| tracked.bot_index)
+            .collect();
+        for index in stale {
+            if let Some(bot) = self.bots.get_mut(index) {
+                if bot.alive {
+                    bot.alive = false;
+                    bot.sync_colliders(&mut self.physics);
+                }
+            }
+        }
+        self.gta_gang_bots
+            .retain(|tracked| live.contains(&tracked.cohort_id));
+        self.gta_spawned_cohorts
+            .retain(|cohort| live.contains(cohort));
     }
 
     /// Street anchors the wanted response force can spawn on.
@@ -1173,6 +1470,10 @@ impl GameApp {
             .map(|gta| gta.tick(dt, zone))
             .unwrap_or_default();
         self.apply_gta_events(events);
+        // Phase 4a: spawn bodied bots for cohorts the rules just registered and
+        // drop bodies whose cohort was wiped or whose event expired.
+        self.sync_gta_gang_spawns();
+        self.despawn_expired_gta_gangs();
         // Heat decay despawns bodies without an explicit event, so reconcile
         // every step; `sync` is a no-op while the tier is unchanged.
         self.sync_gta_response();
@@ -1218,7 +1519,16 @@ impl GameApp {
                     for event in gta.active_events() {
                         if let Some(area) = gta_event_area(event.anchor) {
                             if pos.distance(area.anchor.pos) <= area.anchor.radius.max(4.0) {
-                                prompt = Some(format!("[E] CLAIM {}", event.kind.label()));
+                                let guards = gta.event_guards_alive(event.anchor);
+                                prompt = Some(if guards > 0 {
+                                    format!(
+                                        "{} - ELIMINATE GUARDS ({} LEFT)",
+                                        event.kind.label(),
+                                        guards
+                                    )
+                                } else {
+                                    format!("[E] CLAIM {}", event.kind.label())
+                                });
                                 break;
                             }
                         }
@@ -1439,6 +1749,16 @@ impl GameApp {
                 })
                 .map(|event| event.anchor)
         }) {
+            let guard_count = self
+                .mode_state
+                .gta()
+                .map(|gta| gta.event_guards_alive(anchor))
+                .unwrap_or(0);
+            if guard_count > 0 {
+                self.match_state.status_banner =
+                    format!("LOOT LOCKED - ELIMINATE {guard_count} GANG GUARDS");
+                return;
+            }
             let claimed = self.mode_state.gta_mut().and_then(|gta| {
                 let kind = gta
                     .active_events()
@@ -2965,6 +3285,7 @@ impl GameApp {
             let listener = self.player.controller.eye_pos();
             let mut reports: Vec<(String, Vec3)> = Vec::new();
             let mut flashes: Vec<(Vec3, Vec3)> = Vec::new();
+            let mut frags: Vec<(Vec3, Vec3)> = Vec::new();
             for bot in &mut self.bots {
                 if let Some((origin, dir)) = bot.update(
                     &mut self.physics,
@@ -3001,6 +3322,11 @@ impl GameApp {
                     let dir = (p_pos + Vec3::Y * 1.2 - origin).normalize_or_zero();
                     flashes.push((origin, dir));
                 }
+                if bot.take_frag() {
+                    let origin = bot.pos + Vec3::Y * 1.5;
+                    let dir = (p_pos + Vec3::Y * 1.0 - origin).normalize_or_zero();
+                    frags.push((origin, dir));
+                }
                 bot.step_animation(renderer, self.timestep.total_sim_time, sim_dt);
             }
             for (report, alert_pos) in reports {
@@ -3014,6 +3340,10 @@ impl GameApp {
             for (origin, dir) in flashes {
                 self.explosives
                     .throw(&mut self.physics, GrenadeKind::Flash, origin, dir);
+            }
+            for (origin, dir) in frags {
+                self.explosives
+                    .throw(&mut self.physics, GrenadeKind::He, origin, dir);
             }
         }
 
@@ -3313,6 +3643,7 @@ impl GameApp {
         // `ModeState::tick` skips GTA so heat, events and the response force
         // never advance twice per frame.
         if self.mode_state.mode() == GameMode::Gta {
+            self.step_gta_gang_casualties(&bots_alive_before);
             self.step_gta_rules(dt);
         }
     }
@@ -3633,6 +3964,40 @@ impl GameApp {
                     .collect()
             })
             .unwrap_or_default();
+        let gang_markers: Vec<(Vec3, String, bool)> = self
+            .mode_state
+            .gta()
+            .map(|gta| {
+                let mut seen = Vec::new();
+                let mut markers = Vec::new();
+                for tracked in &self.gta_gang_bots {
+                    if seen.contains(&tracked.cohort_id) {
+                        continue;
+                    }
+                    let Some(cohort) = gta.cohort(tracked.cohort_id) else {
+                        continue;
+                    };
+                    let Some(bot) = self.bots.get(tracked.bot_index) else {
+                        continue;
+                    };
+                    if !bot.alive || self.player.controller.pos.distance(bot.pos) > 20.0 {
+                        continue;
+                    }
+                    seen.push(tracked.cohort_id);
+                    markers.push((
+                        bot.pos + Vec3::Y * 2.15,
+                        format!(
+                            "{}  {}/{}",
+                            tracked.faction.label(),
+                            cohort.alive,
+                            cohort.size
+                        ),
+                        cohort.aggro,
+                    ));
+                }
+                markers
+            })
+            .unwrap_or_default();
         let hold_progress = self.gta_hold.as_ref().map(HoldTimer::progress);
         let gta_hud = self.mode_state.gta().map(|gta| hud_view::GtaHudState {
             state: gta,
@@ -3641,6 +4006,7 @@ impl GameApp {
             prompt: self.gta_prompt.clone(),
             hold_progress,
             prop_markers: &prop_markers,
+            gang_markers: &gang_markers,
             view_proj: proj * cam_view,
             player_pos: self.player.controller.pos,
         });
@@ -4318,6 +4684,15 @@ struct GtaPropSite {
     cash: i32,
 }
 
+/// One bodied Phase 4a bot and the rules cohort it belongs to.
+struct GtaGangBot {
+    cohort_id: u32,
+    bot_index: usize,
+    faction: crate::modes::GangFaction,
+    lieutenant: bool,
+    reported: bool,
+}
+
 impl GtaPropSite {
     /// Shot target: floor anchor raised to the physical mount.
     fn shot_center(&self) -> Vec3 {
@@ -4328,6 +4703,57 @@ impl GtaPropSite {
         match self.kind {
             RobberyPropKind::Register | RobberyPropKind::Safe => 2.4,
             _ => 2.2,
+        }
+    }
+}
+
+/// Faction -> bot profile, rig and tint used by the Phase 4a cohort spawner.
+fn gang_bot_setup(faction: GangFaction) -> (BotProfile, CharacterChoice, Vec3, f32) {
+    match faction {
+        GangFaction::NeonDragons => (
+            BotProfile::NeonDragon,
+            CharacterChoice::Punk,
+            Vec3::new(1.0, 0.30, 0.55),
+            1.0,
+        ),
+        GangFaction::KowloonChrome => (
+            BotProfile::KowloonChrome,
+            CharacterChoice::SciFi,
+            Vec3::new(0.45, 0.72, 1.0),
+            1.06,
+        ),
+        GangFaction::BlackLotus => (
+            BotProfile::BlackLotus,
+            CharacterChoice::Swat,
+            Vec3::new(0.55, 0.35, 0.95),
+            1.0,
+        ),
+    }
+}
+
+/// Deterministic per-member offset inside a cohort formation.
+fn cohort_offset(index: u8, side: f32) -> Vec3 {
+    const RING: [[f32; 2]; 4] = [[1.6, 0.4], [-1.4, 1.2], [0.4, -1.6], [-0.8, -1.2]];
+    let [x, z] = RING[index as usize % RING.len()];
+    Vec3::new(x + side, 0.05, z)
+}
+
+/// Stand-off used by `--gta-view` for the gang/event screenshot anchors.
+fn gta_view_offset(anchor_id: &str) -> Vec3 {
+    use crate::map_hk_cyberpunk::v022_gta_anchors as anchors;
+    match anchor_id {
+        "mission_inspection_l2_skybridge" | "event_vip_cash_drop_midlevels_plaza" => {
+            Vec3::new(-7.0, 0.05, 0.0)
+        }
+        "mission_inspection_rooftop" => Vec3::new(-6.0, 0.05, 0.0),
+        "event_turf_war_des_voeux_tramway" => Vec3::new(0.0, 0.05, 6.0),
+        _ => {
+            // Ground anchors: stand on the pavement behind the player-facing side.
+            if anchors::anchor_by_id(anchor_id).is_some() {
+                Vec3::new(0.0, 0.05, 5.0)
+            } else {
+                Vec3::ZERO
+            }
         }
     }
 }

@@ -31,6 +31,12 @@ pub enum BotProfile {
     CyberSwat,
     /// Triad Enforcer boss: heavy suppression and sustained fire.
     TriadEnforcer,
+    /// Phase 4a Neon Dragons: fast SMG/shotgun flanker, frags, breaks early.
+    NeonDragon,
+    /// Phase 4a Kowloon Chrome: armoured AK-47 suppressor that holds mid-range.
+    KowloonChrome,
+    /// Phase 4a Black-Lotus: suppressed M4/AWP marksman with laser and flashes.
+    BlackLotus,
 }
 
 /// Squad job assigned by the spawner. Flankers swing wide, suppressors hold
@@ -59,6 +65,9 @@ impl BotProfile {
             Self::Runner => WeaponKind::Mp9,
             Self::Sniper => WeaponKind::Awp,
             Self::TriadEnforcer => WeaponKind::M4A4,
+            Self::NeonDragon => WeaponKind::Mp9,
+            Self::KowloonChrome => WeaponKind::Ak47,
+            Self::BlackLotus => WeaponKind::M4A4,
         }
     }
 
@@ -70,6 +79,9 @@ impl BotProfile {
             Self::Sniper => 90.0,
             Self::CyberSwat => 52.0,
             Self::TriadEnforcer => 44.0,
+            Self::NeonDragon => 34.0,
+            Self::KowloonChrome => 46.0,
+            Self::BlackLotus => 58.0,
         }
     }
 
@@ -81,6 +93,9 @@ impl BotProfile {
             Self::Sniper => 48.0,
             Self::CyberSwat => 14.0,
             Self::TriadEnforcer => 18.0,
+            Self::NeonDragon => 9.0,
+            Self::KowloonChrome => 24.0,
+            Self::BlackLotus => 38.0,
         }
     }
 
@@ -92,6 +107,9 @@ impl BotProfile {
             Self::Sniper => 2.4,
             Self::CyberSwat => 3.0,
             Self::TriadEnforcer => 2.7,
+            Self::NeonDragon => 4.4,
+            Self::KowloonChrome => 2.9,
+            Self::BlackLotus => 3.1,
         }
     }
 
@@ -103,6 +121,9 @@ impl BotProfile {
             Self::Sniper => 2.4,
             Self::CyberSwat => 0.30,
             Self::TriadEnforcer => 0.22,
+            Self::NeonDragon => 0.38,
+            Self::KowloonChrome => 0.28,
+            Self::BlackLotus => 0.42,
         }
     }
 
@@ -114,6 +135,9 @@ impl BotProfile {
             Self::Sniper => 0.4,
             Self::CyberSwat => 0.9,
             Self::TriadEnforcer => 0.8,
+            Self::NeonDragon => 1.15,
+            Self::KowloonChrome => 0.85,
+            Self::BlackLotus => 0.45,
         }
     }
 
@@ -125,6 +149,9 @@ impl BotProfile {
             Self::CyberSwat => 260.0,
             Self::TriadEnforcer => 300.0,
             Self::Assault => 100.0,
+            Self::NeonDragon => 95.0,
+            Self::KowloonChrome => 135.0,
+            Self::BlackLotus => 115.0,
         }
     }
 
@@ -134,6 +161,9 @@ impl BotProfile {
             Self::Sniper => 40.0,
             Self::CyberSwat => 140.0,
             Self::TriadEnforcer => 120.0,
+            Self::NeonDragon => 50.0,
+            Self::KowloonChrome => 140.0,
+            Self::BlackLotus => 100.0,
             _ => 80.0,
         }
     }
@@ -142,11 +172,55 @@ impl BotProfile {
         matches!(self, Self::CyberSwat | Self::TriadEnforcer)
     }
 
+    /// Gang archetypes the Phase 4a cohorts spawn.
+    #[allow(dead_code)]
+    pub const fn is_gang(self) -> bool {
+        matches!(
+            self,
+            Self::NeonDragon | Self::KowloonChrome | Self::BlackLotus
+        )
+    }
+
+    /// Retreat below this fraction of max HP (0 = never breaks).
+    pub const fn retreat_at(self) -> f32 {
+        match self {
+            Self::NeonDragon => 0.45,
+            Self::KowloonChrome => 0.15,
+            Self::BlackLotus => 0.30,
+            _ => 0.40,
+        }
+    }
+
+    /// Seconds between callouts while holding contact.
+    pub const fn callout_secs(self) -> f32 {
+        match self {
+            Self::BlackLotus => 10.0,
+            Self::KowloonChrome => 8.0,
+            Self::NeonDragon => 6.0,
+            _ => 8.0,
+        }
+    }
+
+    pub const fn uses_laser(self) -> bool {
+        matches!(self, Self::CyberSwat | Self::TriadEnforcer | Self::BlackLotus)
+    }
+
+    pub const fn throws_flash(self) -> bool {
+        matches!(self, Self::CyberSwat | Self::BlackLotus)
+    }
+
+    pub const fn throws_frag(self) -> bool {
+        matches!(self, Self::NeonDragon | Self::KowloonChrome)
+    }
+
     /// Damage multiplier applied to the bot's physical bullets.
     pub const fn damage_scale(self) -> f32 {
         match self {
             Self::CyberSwat => 1.15,
             Self::TriadEnforcer => 1.05,
+            Self::BlackLotus => 1.10,
+            Self::KowloonChrome => 1.05,
+            Self::NeonDragon => 0.90,
             _ => 1.0,
         }
     }
@@ -208,6 +282,9 @@ pub struct Bot {
     pub report_timer: f32,
     pub flash_pending: bool,
     pub flash_cooldown: f32,
+    /// Gang frag throw queued for the host's explosives system.
+    pub frag_pending: bool,
+    pub frag_cooldown: f32,
     pub suppression_timer: f32,
     pub laser_on: bool,
     pub suppressed: bool,
@@ -297,6 +374,8 @@ impl Bot {
             report_timer: 0.0,
             flash_pending: false,
             flash_cooldown: 0.0,
+            frag_pending: false,
+            frag_cooldown: 0.0,
             suppression_timer: 0.0,
             laser_on: false,
             suppressed: false,
@@ -331,6 +410,8 @@ impl Bot {
         self.report_timer = 0.0;
         self.flash_pending = false;
         self.flash_cooldown = 0.0;
+        self.frag_pending = false;
+        self.frag_cooldown = 0.0;
         self.suppression_timer = 0.0;
         self.laser_on = false;
         if let Some(rig) = &mut self.rig {
@@ -492,6 +573,7 @@ impl Bot {
         self.flinch_timer = (self.flinch_timer - dt).max(0.0);
         self.fire_cooldown = (self.fire_cooldown - dt).max(0.0);
         self.flash_cooldown = (self.flash_cooldown - dt).max(0.0);
+        self.frag_cooldown = (self.frag_cooldown - dt).max(0.0);
         self.report_timer = (self.report_timer - dt).max(0.0);
         self.recoil_kick = (self.recoil_kick - dt * 6.5).max(0.0);
 
@@ -520,7 +602,7 @@ impl Bot {
                 self.report_timer = 0.0;
             } else if self.report_timer <= 0.0 {
                 self.report_pending = Some(format!("{}: HOLDING CONTACT", self.name));
-                self.report_timer = 8.0;
+                self.report_timer = profile.callout_secs();
             }
             self.alert = AlertState::Combat;
             self.last_seen = Some(target_pos);
@@ -541,7 +623,7 @@ impl Bot {
             0.0
         };
         self.aim_blend += (target_aim - self.aim_blend) * (dt * 8.0).min(1.0);
-        self.laser_on = profile.is_boss() && can_see && self.aim_blend > 0.45;
+        self.laser_on = profile.uses_laser() && can_see && self.aim_blend > 0.45;
 
         let flat_to_target = Vec3::new(to_target.x, 0.0, to_target.z).normalize_or_zero();
         let flat_to_memory = Vec3::new(memory_pos.x - self.pos.x, 0.0, memory_pos.z - self.pos.z)
@@ -603,9 +685,34 @@ impl Bot {
                         right * strafe_sign * 0.6
                     }
                 }
+                // Neon Dragons close hard while swinging wide.
+                (_, BotProfile::NeonDragon) => {
+                    (flat_to_target + right * strafe_sign * 1.15).normalize_or_zero()
+                }
+                // Kowloon Chrome holds the lane and suppresses at mid-range.
+                (_, BotProfile::KowloonChrome) => {
+                    if dist > profile.preferred_range() + 6.0 {
+                        flat_to_target
+                    } else if dist < profile.preferred_range() - 5.0 {
+                        -flat_to_target
+                    } else {
+                        right * strafe_sign * 0.45
+                    }
+                }
+                // Black-Lotus keeps the walkway/rooftop lane at marksman range.
+                (_, BotProfile::BlackLotus) => {
+                    if dist < profile.preferred_range() - 8.0 {
+                        -flat_to_target
+                    } else if dist > profile.preferred_range() + 16.0 {
+                        flat_to_target
+                    } else {
+                        right * strafe_sign * 0.4
+                    }
+                }
             };
-            // Wounded bots break line of sight and look for cover.
-            if self.hp < profile.max_hp() * 0.4 {
+            // Wounded bots break line of sight and look for cover. Faction
+            // retreat thresholds differ (Chrome barely breaks, Dragons flee early).
+            if profile.retreat_at() > 0.0 && self.hp < profile.max_hp() * profile.retreat_at() {
                 desired = -flat_to_target;
             }
             let step = if role == SquadRole::Flanker {
@@ -620,13 +727,15 @@ impl Bot {
             }
             self.sync_colliders(world);
 
-            // Cyber-SWAT pushes a flashbang before closing the angle.
-            if profile == BotProfile::CyberSwat
-                && self.flash_cooldown <= 0.0
-                && (6.0..26.0).contains(&dist)
-            {
+            // Cyber-SWAT and Black-Lotus push a flashbang before closing.
+            if profile.throws_flash() && self.flash_cooldown <= 0.0 && (6.0..26.0).contains(&dist) {
                 self.flash_cooldown = 14.0;
                 self.flash_pending = true;
+            }
+            // Dragons and Chrome lob a frag when the player holds cover.
+            if profile.throws_frag() && self.frag_cooldown <= 0.0 && (8.0..30.0).contains(&dist) {
+                self.frag_cooldown = 16.0;
+                self.frag_pending = true;
             }
 
             if self.fire_cooldown <= 0.0 {
@@ -768,6 +877,13 @@ impl Bot {
     pub fn take_flash(&mut self) -> bool {
         let pending = self.flash_pending;
         self.flash_pending = false;
+        pending
+    }
+
+    /// Consumes a queued gang frag throw (Neon Dragons / Kowloon Chrome).
+    pub fn take_frag(&mut self) -> bool {
+        let pending = self.frag_pending;
+        self.frag_pending = false;
         pending
     }
 
@@ -990,6 +1106,36 @@ mod tests {
         assert!(BotProfile::CyberSwat.max_hp() > BotProfile::Assault.max_hp());
         assert!(BotProfile::TriadEnforcer.armor() > BotProfile::Assault.armor());
         assert!(BotProfile::CyberSwat.detect_range() > BotProfile::Assault.detect_range());
+    }
+
+    #[test]
+    fn phase4a_gang_profiles_cover_their_loadouts_and_quirks() {
+        let dragons = BotProfile::NeonDragon;
+        let chrome = BotProfile::KowloonChrome;
+        let lotus = BotProfile::BlackLotus;
+        assert!(dragons.is_gang() && chrome.is_gang() && lotus.is_gang());
+        assert!(!BotProfile::Assault.is_gang());
+        assert_eq!(dragons.default_weapon(), WeaponKind::Mp9);
+        assert_eq!(chrome.default_weapon(), WeaponKind::Ak47);
+        assert_eq!(lotus.default_weapon(), WeaponKind::M4A4);
+
+        assert!(chrome.armor() > lotus.armor() && lotus.armor() > dragons.armor());
+        assert!(lotus.detect_range() > chrome.detect_range());
+        assert!(dragons.move_speed() > lotus.move_speed());
+        assert!(dragons.retreat_at() > chrome.retreat_at());
+        assert!(dragons.throws_frag() && !dragons.throws_flash());
+        assert!(lotus.throws_flash() && !lotus.throws_frag());
+        assert!(lotus.uses_laser() && !chrome.uses_laser());
+    }
+
+    #[test]
+    fn gang_frag_throw_is_queued_once() {
+        let mut w = world();
+        let mut bot = Bot::spawn(&mut w, 0, "DRAGON".to_string(), Team::T, Vec3::ZERO, 0);
+        bot.profile = BotProfile::NeonDragon;
+        bot.frag_pending = true;
+        assert!(bot.take_frag());
+        assert!(!bot.take_frag());
     }
 
     #[test]

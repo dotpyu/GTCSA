@@ -901,6 +901,10 @@ pub struct StreetEvent {
     pub anchor: usize,
     pub time_left: f32,
     pub reward: StreetEventReward,
+    /// Gang cohorts guarding the event. Loot is claimable only once every
+    /// linked cohort is wiped (turf war: both sides; VIP drop: the guards).
+    #[serde(default)]
+    pub cohorts: Vec<u32>,
 }
 
 impl StreetEvent {
@@ -1132,6 +1136,88 @@ pub fn robbery_specs() -> Vec<RobberySpec> {
     specs
 }
 
+/// Index of a Phase 3a anchor id inside the shared `all_anchors()` order.
+fn catalogue_anchor_index(id: &str) -> usize {
+    use crate::map_hk_cyberpunk::v022_gta_anchors as anchors;
+    anchors::all_anchors()
+        .position(|anchor| anchor.id == id)
+        .unwrap_or(0)
+}
+
+/// Static Phase 4a patrols built from the Phase 3a gang/mission anchors:
+/// Neon Dragon den, Des Voeux contraband crates, Mid-Levels L2 skybridge,
+/// rooftop relay and the tramway turf-war patch.
+pub fn gang_cohort_specs() -> Vec<CohortSpec> {
+    use crate::map_hk_cyberpunk::v022_gta_anchors as anchors;
+
+    let spec = |faction: GangFaction,
+                id: &'static str,
+                label: &'static str,
+                size: u8,
+                lieutenants: u8,
+                mission: Option<MissionId>| {
+        let anchor = anchors::anchor_by_id(id).unwrap_or_else(|| {
+            unreachable!("Phase 3a anchor {id} must exist for gang cohort specs")
+        });
+        CohortSpec {
+            faction,
+            anchor: catalogue_anchor_index(id),
+            anchor_id: id,
+            label,
+            pos: anchor.pos.to_array(),
+            size,
+            lieutenants,
+            mission,
+        }
+    };
+
+    vec![
+        spec(
+            GangFaction::NeonDragons,
+            "mission_neon_dragon_entry",
+            "NEON DRAGON DEN",
+            3,
+            1,
+            Some(MissionId::NeonShakedown),
+        ),
+        spec(
+            GangFaction::KowloonChrome,
+            "mission_warehouse_contraband_crates",
+            "DES VOEUX CONTRABAND",
+            3,
+            1,
+            Some(MissionId::HarbourHaul),
+        ),
+        spec(
+            GangFaction::BlackLotus,
+            "mission_inspection_l2_skybridge",
+            "L2 SKYBRIDGE WATCH",
+            2,
+            1,
+            Some(MissionId::CanalCourier),
+        ),
+        spec(
+            GangFaction::BlackLotus,
+            "mission_inspection_rooftop",
+            "ROOFTOP RELAY WATCH",
+            2,
+            1,
+            Some(MissionId::CanalCourier),
+        ),
+        spec(
+            GangFaction::NeonDragons,
+            "event_turf_war_des_voeux_tramway",
+            "TRAMWAY PATROL",
+            2,
+            0,
+            None,
+        ),
+    ]
+}
+
+/// Number of bots a gang event spawns per side.
+pub const GTA_EVENT_COHORT_SIZE: u8 = 3;
+
 /// How long `E` must be held for each interactive prop kind.
 pub const fn hold_required_secs(kind: RobberyPropKind) -> Option<f32> {
     match kind {
@@ -1237,54 +1323,136 @@ pub fn ray_sphere_hit(
     }
 }
 
-/// Gang factions the Phase 4 cohorts belong to.
+/// Gang factions the Phase 4a cohorts belong to. They reuse the existing
+/// punk/ninja, botty/scifi and swat/ninja rigs respectively.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum GangFaction {
-    JadeSerpents,
-    KowloonReds,
-    WiredSaints,
-    HarbourTongs,
+    /// LKF alley flankers: SMG/shotgun, molotovs, fast and aggressive.
+    NeonDragons,
+    /// Des Voeux depot guards: AK-47, armour plates, suppressive mid-range.
+    KowloonChrome,
+    /// Mid-Levels walkway/rooftop marksmen: suppressed M4/sniper, flashbangs.
+    BlackLotus,
 }
 
 impl GangFaction {
-    pub const ALL: [GangFaction; 4] = [
-        GangFaction::JadeSerpents,
-        GangFaction::KowloonReds,
-        GangFaction::WiredSaints,
-        GangFaction::HarbourTongs,
+    pub const ALL: [GangFaction; 3] = [
+        GangFaction::NeonDragons,
+        GangFaction::KowloonChrome,
+        GangFaction::BlackLotus,
     ];
 
     pub const fn as_wire(self) -> &'static str {
         match self {
-            Self::JadeSerpents => "jade_serpents",
-            Self::KowloonReds => "kowloon_reds",
-            Self::WiredSaints => "wired_saints",
-            Self::HarbourTongs => "harbour_tongs",
+            Self::NeonDragons => "neon_dragons",
+            Self::KowloonChrome => "kowloon_chrome",
+            Self::BlackLotus => "black_lotus",
         }
     }
 
     pub fn from_wire(raw: &str) -> Option<Self> {
         match raw.trim().to_ascii_lowercase().replace('-', "_").as_str() {
-            "jade_serpents" | "jade" => Some(Self::JadeSerpents),
-            "kowloon_reds" | "reds" => Some(Self::KowloonReds),
-            "wired_saints" | "saints" => Some(Self::WiredSaints),
-            "harbour_tongs" | "harbor_tongs" | "tongs" => Some(Self::HarbourTongs),
+            "neon_dragons" | "dragons" => Some(Self::NeonDragons),
+            "kowloon_chrome" | "chrome" => Some(Self::KowloonChrome),
+            "black_lotus" | "black_lotus_triad" | "lotus" => Some(Self::BlackLotus),
             _ => None,
         }
     }
 
     pub const fn label(self) -> &'static str {
         match self {
-            Self::JadeSerpents => "JADE SERPENTS",
-            Self::KowloonReds => "KOWLOON REDS",
-            Self::WiredSaints => "WIRED SAINTS",
-            Self::HarbourTongs => "HARBOUR TONGS",
+            Self::NeonDragons => "NEON DRAGONS",
+            Self::KowloonChrome => "KOWLOON CHROME",
+            Self::BlackLotus => "BLACK-LOTUS",
+        }
+    }
+
+    /// Faction combat profile shared by the bot spawner and the rules tests.
+    pub const fn profile(self) -> GangProfile {
+        match self {
+            Self::NeonDragons => GangProfile {
+                primary_weapon: "MP9",
+                secondary_weapon: "SHOTGUN",
+                grenade: "MOLOTOV",
+                armor: 60.0,
+                accuracy: 0.72,
+                aggression: 1.20,
+                preferred_range: 10.0,
+                flank_bias: 1.0,
+                callout_secs: 6.0,
+                retreat_at: 0.45,
+                laser_sight: false,
+                suppressed: false,
+                throws_flash: false,
+                throws_frag: true,
+            },
+            Self::KowloonChrome => GangProfile {
+                primary_weapon: "AK-47",
+                secondary_weapon: "ARMOR PLATE",
+                grenade: "FRAG",
+                armor: 140.0,
+                accuracy: 0.82,
+                aggression: 0.95,
+                preferred_range: 24.0,
+                flank_bias: 0.35,
+                callout_secs: 8.0,
+                retreat_at: 0.15,
+                laser_sight: false,
+                suppressed: false,
+                throws_flash: false,
+                throws_frag: true,
+            },
+            Self::BlackLotus => GangProfile {
+                primary_weapon: "M4A1-S",
+                secondary_weapon: "AWP",
+                grenade: "FLASHBANG",
+                armor: 100.0,
+                accuracy: 0.93,
+                aggression: 0.80,
+                preferred_range: 38.0,
+                flank_bias: 0.60,
+                callout_secs: 10.0,
+                retreat_at: 0.30,
+                laser_sight: true,
+                suppressed: true,
+                throws_flash: true,
+                throws_frag: false,
+            },
         }
     }
 }
 
-/// A Phase 4 gang cohort: the host spawns `size` bots at `anchor` and reports
-/// casualties back through [`GtaState::apply_cohort_casualties`].
+/// Faction-specific AI knobs. The bot layer mirrors these numbers into
+/// [`crate::bots::BotProfile`]; keeping them as data makes them testable without
+/// a physics world.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GangProfile {
+    pub primary_weapon: &'static str,
+    pub secondary_weapon: &'static str,
+    /// Grenade family label (`MOLOTOV`, `FRAG`, `FLASHBANG`).
+    pub grenade: &'static str,
+    pub armor: f32,
+    /// 0..1 hit accuracy / damage scalar.
+    pub accuracy: f32,
+    /// 0..~1.2 aggression multiplier for chase and flanking.
+    pub aggression: f32,
+    /// Preferred engagement distance in metres.
+    pub preferred_range: f32,
+    /// 0..1 tendency to swing wide instead of holding the lane.
+    pub flank_bias: f32,
+    /// Seconds between contact callouts.
+    pub callout_secs: f32,
+    /// Retreat below this fraction of max HP (0 = never).
+    pub retreat_at: f32,
+    pub laser_sight: bool,
+    pub suppressed: bool,
+    pub throws_flash: bool,
+    pub throws_frag: bool,
+}
+
+/// A Phase 4a gang cohort: the host spawns `size` bots at `anchor` and reports
+/// casualties back through [`GtaState::apply_cohort_casualties`] /
+/// [`GtaState::on_cohort_kills`].
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GangCohort {
     pub id: u32,
@@ -1292,6 +1460,12 @@ pub struct GangCohort {
     pub anchor: usize,
     pub size: u8,
     pub alive: u8,
+    /// Lieutenants inside the cohort; their kills weigh double.
+    #[serde(default)]
+    pub lieutenants: u8,
+    /// Fixer contract this cohort feeds when its members die.
+    #[serde(default)]
+    pub mission: Option<MissionId>,
     /// Set when the cohort joins a street event or the player's heat chase.
     pub aggro: bool,
 }
@@ -1300,6 +1474,25 @@ impl GangCohort {
     pub const fn is_wiped(&self) -> bool {
         self.alive == 0
     }
+
+    /// Fraction of the current mission objective one casualty is worth.
+    pub fn kill_progress(&self, lieutenant: bool) -> f32 {
+        let unit = 1.0 / (self.size.max(1) as f32 * 2.0);
+        if lieutenant { unit * 2.0 } else { unit }
+    }
+}
+
+/// Static spawn definition derived from the Phase 3a gang/mission anchors.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CohortSpec {
+    pub faction: GangFaction,
+    pub anchor: usize,
+    pub anchor_id: &'static str,
+    pub label: &'static str,
+    pub pos: [f32; 3],
+    pub size: u8,
+    pub lieutenants: u8,
+    pub mission: Option<MissionId>,
 }
 
 /// Safehouse stash contents. Phase 3 replaces the item ids with the Worker's
@@ -1700,12 +1893,16 @@ impl GtaState {
         self.events.iter().filter(|event| event.is_active())
     }
 
-    /// Claims a live event at `anchor`, paying its cash and reputation.
+    /// Claims a live event at `anchor`, paying its cash and reputation once its
+    /// linked gang cohorts are wiped.
     pub fn claim_event(&mut self, anchor: usize) -> Option<StreetEventReward> {
         let index = self
             .events
             .iter()
             .position(|event| event.is_active() && event.anchor == anchor)?;
+        if self.event_guards_alive(anchor) > 0 {
+            return None;
+        }
         let mut event = self.events.remove(index);
         event.state = StreetEventState::Claimed;
         self.cash += event.reward.cash;
@@ -1917,6 +2114,35 @@ impl GtaState {
     // -- Phase 4 gang cohorts ---------------------------------------------
 
     pub fn register_cohort(&mut self, faction: GangFaction, anchor: usize, size: u8) -> u32 {
+        self.register_cohort_entry(faction, anchor, size, 0, None, false)
+    }
+
+    /// Registers a Phase 4a patrol spec (anchor, size, lieutenants, contract).
+    pub fn register_cohort_spec(&mut self, spec: &CohortSpec) -> u32 {
+        self.register_cohort_entry(
+            spec.faction,
+            spec.anchor,
+            spec.size,
+            spec.lieutenants,
+            spec.mission,
+            false,
+        )
+    }
+
+    /// Registers a street-event cohort (turret war side or VIP guard detail).
+    pub fn register_event_cohort(&mut self, faction: GangFaction, anchor: usize, size: u8) -> u32 {
+        self.register_cohort_entry(faction, anchor, size, 0, None, true)
+    }
+
+    fn register_cohort_entry(
+        &mut self,
+        faction: GangFaction,
+        anchor: usize,
+        size: u8,
+        lieutenants: u8,
+        mission: Option<MissionId>,
+        aggro: bool,
+    ) -> u32 {
         let id = self.next_cohort_id;
         self.next_cohort_id = self.next_cohort_id.saturating_add(1);
         let size = size.max(1);
@@ -1926,7 +2152,9 @@ impl GtaState {
             anchor,
             size,
             alive: size,
-            aggro: false,
+            lieutenants: lieutenants.min(size),
+            mission,
+            aggro,
         });
         id
     }
@@ -1942,14 +2170,63 @@ impl GtaState {
             .count()
     }
 
-    /// Reports bots downed by the player. Wiped cohorts leave the registry on
-    /// the next [`Self::tick`].
+    /// Reports bots downed by the player without mission progress. Wiped
+    /// cohorts leave the registry on the next [`Self::tick`].
     pub fn apply_cohort_casualties(&mut self, id: u32, casualties: u8) -> bool {
         let Some(cohort) = self.cohorts.iter_mut().find(|cohort| cohort.id == id) else {
             return false;
         };
         cohort.alive = cohort.alive.saturating_sub(casualties);
         cohort.is_wiped()
+    }
+
+    /// Player-kill hook: counts the casualties, advances the linked contract
+    /// objective and marks the cohort aggro. Wipe payout happens in [`Self::tick`].
+    pub fn on_cohort_kills(
+        &mut self,
+        id: u32,
+        casualties: u8,
+        lieutenants: u8,
+    ) -> Vec<GtaEvent> {
+        let Some(cohort) = self.cohorts.iter_mut().find(|cohort| cohort.id == id) else {
+            return Vec::new();
+        };
+        if casualties == 0 || cohort.is_wiped() {
+            return Vec::new();
+        }
+        let progress = cohort.kill_progress(false) * casualties as f32
+            + cohort.kill_progress(true) * lieutenants.min(casualties) as f32;
+        cohort.alive = cohort.alive.saturating_sub(casualties);
+        cohort.aggro = true;
+        let mission = cohort.mission;
+        if mission.is_none() {
+            return Vec::new();
+        }
+        let active = self
+            .active_mission()
+            .is_some_and(|active| Some(active.id) == mission);
+        if active {
+            self.advance_mission(progress)
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Live guards attached to a street event at `anchor`.
+    pub fn event_guards_alive(&self, anchor: usize) -> u32 {
+        let Some(event) = self
+            .events
+            .iter()
+            .find(|event| event.is_active() && event.anchor == anchor)
+        else {
+            return 0;
+        };
+        event
+            .cohorts
+            .iter()
+            .filter_map(|id| self.cohorts.iter().find(|cohort| cohort.id == *id))
+            .map(|cohort| u32::from(cohort.alive))
+            .sum()
     }
 
     // -- loop --------------------------------------------------------------
@@ -1982,6 +2259,7 @@ impl GtaState {
         self.bribe_cooldowns.retain(|(_, secs)| *secs > 0.0);
         // Age the live events before spawning, so an event created on this tick
         // starts with its full 90 second window.
+        let mut expired_cohorts = Vec::new();
         for event in &mut self.events {
             if !event.is_active() {
                 continue;
@@ -1990,9 +2268,14 @@ impl GtaState {
             if event.time_left <= 0.0 {
                 event.state = StreetEventState::Expired;
                 events.push(GtaEvent::StreetEventExpired { kind: event.kind });
+                expired_cohorts.extend(event.cohorts.iter().copied());
             }
         }
         self.events.retain(StreetEvent::is_active);
+        // Expired events take their guards with them instead of leaving a
+        // standing gang patrol behind.
+        self.cohorts
+            .retain(|cohort| !expired_cohorts.contains(&cohort.id));
         self.schedule.next_in -= dt;
         while self.schedule.next_in <= 0.0 {
             self.schedule.next_in += GTA_STREET_EVENT_INTERVAL_SECS;
@@ -2001,25 +2284,68 @@ impl GtaState {
                 continue;
             }
             let kind = self.schedule.kind_for(self.schedule.spawned);
-            let anchor = self.schedule.spawned as usize;
+            let anchor = crate::map_hk_cyberpunk::v022_gta_anchors::event_area_index(
+                match kind {
+                    StreetEventKind::TurfWar => {
+                        crate::map_hk_cyberpunk::v022_gta_anchors::EventKind::TurfWar
+                    }
+                    StreetEventKind::VipCashDrop => {
+                        crate::map_hk_cyberpunk::v022_gta_anchors::EventKind::VipCashDrop
+                    }
+                },
+            )
+            .unwrap_or(0);
             self.schedule.spawned = self.schedule.spawned.saturating_add(1);
+            // Phase 4a: the event owns its gang cohorts, so claiming is gated
+            // on wiping them (turf war: both sides, VIP drop: the guards).
+            let mut cohorts = Vec::new();
+            match kind {
+                StreetEventKind::TurfWar => {
+                    cohorts.push(self.register_event_cohort(
+                        GangFaction::NeonDragons,
+                        anchor,
+                        GTA_EVENT_COHORT_SIZE,
+                    ));
+                    cohorts.push(self.register_event_cohort(
+                        GangFaction::KowloonChrome,
+                        anchor,
+                        GTA_EVENT_COHORT_SIZE,
+                    ));
+                }
+                StreetEventKind::VipCashDrop => {
+                    cohorts.push(self.register_event_cohort(
+                        GangFaction::BlackLotus,
+                        anchor,
+                        GTA_EVENT_COHORT_SIZE,
+                    ));
+                }
+            }
             self.events.push(StreetEvent {
                 kind,
                 state: StreetEventState::Active,
                 anchor,
                 time_left: GTA_STREET_EVENT_DURATION_SECS,
                 reward: kind.reward(),
+                cohorts,
             });
             events.push(GtaEvent::StreetEventStarted { kind, anchor });
         }
-        let wiped: Vec<(u32, GangFaction)> = self
+        let wiped: Vec<(u32, GangFaction, Option<MissionId>)> = self
             .cohorts
             .iter()
             .filter(|cohort| cohort.is_wiped())
-            .map(|cohort| (cohort.id, cohort.faction))
+            .map(|cohort| (cohort.id, cohort.faction, cohort.mission))
             .collect();
-        for (id, faction) in wiped {
+        for (id, faction, mission) in wiped {
             events.push(GtaEvent::CohortWiped { id, faction });
+            // A wiped contract cohort pays the current mission stage.
+            let pays_stage = mission.is_some_and(|mission| {
+                self.active_mission()
+                    .is_some_and(|active| active.id == mission)
+            });
+            if pays_stage {
+                events.extend(self.advance_mission(1.0));
+            }
         }
         self.cohorts.retain(|cohort| !cohort.is_wiped());
         events
@@ -2183,6 +2509,7 @@ impl GtaState {
                     } else {
                         kind.reward()
                     },
+                    cohorts: Vec::new(),
                 })
             })
             .collect();
@@ -2541,6 +2868,14 @@ mod tests {
         assert_eq!(event.anchor, 0);
         assert_eq!(event.time_left, GTA_STREET_EVENT_DURATION_SECS);
         assert_eq!(event.reward, StreetEventKind::TurfWar.reward());
+        // Both turf-war sides are registered as guards, so the loot is locked.
+        assert_eq!(event.cohorts.len(), 2);
+        assert_eq!(city.active_cohorts(), 2);
+        assert_eq!(
+            city.event_guards_alive(0),
+            2 * u32::from(GTA_EVENT_COHORT_SIZE)
+        );
+        assert!(city.claim_event(0).is_none());
 
         let events = city.tick(GTA_STREET_EVENT_DURATION_SECS, EscapeZone::Street);
         assert_eq!(
@@ -2550,6 +2885,8 @@ mod tests {
             }]
         );
         assert_eq!(city.active_events().count(), 0);
+        // Expiry despawns the event guards with it.
+        assert_eq!(city.active_cohorts(), 0);
         assert_eq!(
             city.schedule.next_in,
             GTA_STREET_EVENT_INTERVAL_SECS - GTA_STREET_EVENT_DURATION_SECS
@@ -2567,6 +2904,21 @@ mod tests {
                 anchor: 1,
             }]
         );
+
+        let (guard, vip_cohorts) = {
+            let vip = city.active_events().next().expect("cash drop live");
+            (vip.cohorts[0], vip.cohorts.len())
+        };
+        assert_eq!(vip_cohorts, 1);
+        assert_eq!(city.event_guards_alive(1), u32::from(GTA_EVENT_COHORT_SIZE));
+        assert!(city.claim_event(1).is_none(), "guards still hold the drop");
+        assert!(city.apply_cohort_casualties(guard, GTA_EVENT_COHORT_SIZE));
+        let events = city.tick(0.05, EscapeZone::Street);
+        assert!(events.iter().any(|event| matches!(
+            event,
+            GtaEvent::CohortWiped { id, faction: GangFaction::BlackLotus } if *id == guard
+        )));
+        assert_eq!(city.event_guards_alive(1), 0);
 
         let cash = city.cash;
         let reputation = city.reputation;
@@ -2603,7 +2955,7 @@ mod tests {
         assert_eq!(city.rob_prop(safe), Some(2_400));
         assert_eq!(city.snapshot().props_remaining, 0);
 
-        let cohort = city.register_cohort(GangFaction::JadeSerpents, 2, 3);
+        let cohort = city.register_cohort(GangFaction::NeonDragons, 2, 3);
         assert_eq!(city.active_cohorts(), 1);
         assert_eq!(city.cohort(cohort).map(|c| c.alive), Some(3));
         assert!(!city.apply_cohort_casualties(cohort, 2));
@@ -2618,10 +2970,150 @@ mod tests {
         let events = city.tick(0.1, EscapeZone::Street);
         assert!(events.contains(&GtaEvent::CohortWiped {
             id: cohort,
-            faction: GangFaction::JadeSerpents,
+            faction: GangFaction::NeonDragons,
         }));
         assert_eq!(city.active_cohorts(), 0);
         assert_eq!(city.snapshot().cohorts_active, 0);
+    }
+
+    #[test]
+    fn phase4a_cohort_specs_cover_every_gang_anchor() {
+        let specs = gang_cohort_specs();
+        assert_eq!(specs.len(), 5);
+        let mut anchors = Vec::new();
+        for spec in &specs {
+            assert!(GangFaction::ALL.contains(&spec.faction));
+            assert!(spec.size > 0);
+            assert!(spec.lieutenants <= spec.size);
+            assert!(
+                crate::map_hk_cyberpunk::v022_gta_anchors::anchor_by_id(spec.anchor_id).is_some(),
+                "{} must resolve in the Phase 3a catalogue",
+                spec.anchor_id
+            );
+            anchors.push(spec.anchor_id);
+        }
+        anchors.sort_unstable();
+        anchors.dedup();
+        assert_eq!(anchors.len(), specs.len(), "cohort anchors must be unique");
+
+        let mut city = GtaState::new();
+        let ids: Vec<u32> = specs
+            .iter()
+            .map(|spec| city.register_cohort_spec(spec))
+            .collect();
+        assert_eq!(city.active_cohorts(), specs.len());
+        assert_eq!(city.snapshot().cohorts_active, specs.len() as u32);
+        for (id, spec) in ids.iter().zip(specs.iter()) {
+            let cohort = city.cohort(*id).expect("registered cohort");
+            assert_eq!(cohort.faction, spec.faction);
+            assert_eq!(cohort.alive, spec.size);
+            assert_eq!(cohort.mission, spec.mission);
+        }
+        assert_eq!(
+            city.cohort(ids[0]).map(|cohort| cohort.faction),
+            Some(GangFaction::NeonDragons)
+        );
+    }
+
+    #[test]
+    fn gang_faction_profiles_differ_by_role() {
+        assert_eq!(GangFaction::ALL.len(), 3);
+        let dragons = GangFaction::NeonDragons.profile();
+        let chrome = GangFaction::KowloonChrome.profile();
+        let lotus = GangFaction::BlackLotus.profile();
+
+        assert_eq!(dragons.primary_weapon, "MP9");
+        assert_eq!(chrome.primary_weapon, "AK-47");
+        assert_eq!(lotus.primary_weapon, "M4A1-S");
+        assert_ne!(dragons.primary_weapon, chrome.primary_weapon);
+        assert_ne!(chrome.primary_weapon, lotus.primary_weapon);
+
+        // Armour plates on the depot guards, marksman accuracy on Black-Lotus.
+        assert!(chrome.armor > lotus.armor && lotus.armor > dragons.armor);
+        assert!(lotus.accuracy > chrome.accuracy && chrome.accuracy > dragons.accuracy);
+        assert!(dragons.flank_bias > lotus.flank_bias);
+        assert!(dragons.aggression > chrome.aggression);
+        assert!(dragons.retreat_at > chrome.retreat_at);
+        assert!(chrome.preferred_range > dragons.preferred_range);
+        assert!(lotus.preferred_range > chrome.preferred_range);
+
+        assert!(lotus.laser_sight && lotus.suppressed && lotus.throws_flash);
+        assert!(dragons.throws_frag && !dragons.suppressed);
+        assert_eq!(dragons.grenade, "MOLOTOV");
+        assert_eq!(lotus.grenade, "FLASHBANG");
+
+        for faction in GangFaction::ALL {
+            assert_eq!(GangFaction::from_wire(faction.as_wire()), Some(faction));
+            assert!(!faction.label().is_empty());
+        }
+    }
+
+    #[test]
+    fn gang_kills_advance_the_linked_contract_and_a_wipe_pays_the_stage() {
+        let mut city = GtaState::new();
+        city.accept_mission(MissionId::NeonShakedown);
+        let spec = gang_cohort_specs()
+            .into_iter()
+            .find(|spec| spec.mission == Some(MissionId::NeonShakedown))
+            .expect("Neon Dragons feed Neon Shakedown");
+        let cohort = city.register_cohort_spec(&spec);
+        let before = city.active_mission().map(|mission| mission.progress).unwrap();
+        let events = city.on_cohort_kills(cohort, 1, 0);
+        assert!(events.is_empty(), "one kill does not complete an objective");
+        let after = city.active_mission().map(|mission| mission.progress).unwrap();
+        assert!(after > before, "a kill advances the linked objective");
+
+        // Wiping the cohort emits CohortWiped and pays the mission stage.
+        assert!(city.apply_cohort_casualties(cohort, spec.size));
+        let events = city.tick(0.05, EscapeZone::Street);
+        assert!(events.contains(&GtaEvent::CohortWiped {
+            id: cohort,
+            faction: GangFaction::NeonDragons,
+        }));
+        let objective = city
+            .active_mission()
+            .map(|mission| mission.objective)
+            .unwrap_or(u32::MAX);
+        assert!(
+            objective >= 1 || city.active_mission().is_none(),
+            "the wipe pays the current stage"
+        );
+        assert_eq!(city.cohort(cohort), None);
+    }
+
+    #[test]
+    fn phase4a_events_spawn_faction_cohorts_and_snapshot_round_trips() {
+        let mut city = GtaState::new();
+        city.tick(GTA_STREET_EVENT_INTERVAL_SECS, EscapeZone::Street);
+        let turf = city.active_events().next().expect("turf war live");
+        let factions: Vec<GangFaction> = turf
+            .cohorts
+            .iter()
+            .filter_map(|id| city.cohort(*id).map(|cohort| cohort.faction))
+            .collect();
+        assert_eq!(
+            factions,
+            vec![GangFaction::NeonDragons, GangFaction::KowloonChrome]
+        );
+
+        let snapshot = city.snapshot();
+        assert_eq!(snapshot.events, city.events);
+        assert_eq!(snapshot.cohorts_active, 2);
+        assert_eq!(snapshot, city.snapshot(), "snapshot is deterministic");
+
+        // The wire snapshot carries cash/heat/mission/events across a reload.
+        city.cash = 4_200;
+        city.wanted.set_stars(2);
+        city.accept_mission(MissionId::CanalCourier);
+        let wire = city.net_state();
+        let mut remote = GtaState::new();
+        assert!(remote.apply_remote(&wire));
+        assert_eq!(remote.cash, 4_200);
+        assert_eq!(remote.wanted.stars(), wire.heat_stars);
+        assert_eq!(remote.wanted.stars(), city.wanted.stars());
+        assert_eq!(remote.active_mission().map(|mission| mission.id), Some(MissionId::CanalCourier));
+        assert_eq!(remote.events.len(), city.events.len());
+        assert_eq!(remote.events[0].kind, StreetEventKind::TurfWar);
     }
 
     #[test]

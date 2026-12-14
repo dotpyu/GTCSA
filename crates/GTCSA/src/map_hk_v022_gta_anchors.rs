@@ -928,8 +928,9 @@ pub const MISSION_ANCHORS: [MissionAnchor; 11] = [
     },
 ];
 
-/// Turf War and VIP Cash Drop volumes.
-pub const EVENT_AREAS: [EventArea; 2] = [
+/// Turf War and VIP Cash Drop volumes. The Mid-Levels plaza is the Phase 4a
+/// drone-drop stage; the LKF terrace stays as a second drop venue.
+pub const EVENT_AREAS: [EventArea; 3] = [
     EventArea {
         anchor: MapAnchor {
             id: "event_turf_war_des_voeux_tramway",
@@ -941,6 +942,18 @@ pub const EVENT_AREAS: [EventArea; 2] = [
         },
         event: EventKind::TurfWar,
         half_extents: Vec3::new(21.0, 3.0, 8.0),
+    },
+    EventArea {
+        anchor: MapAnchor {
+            id: "event_vip_cash_drop_midlevels_plaza",
+            name: "Mid-Levels Plaza VIP Cash Drop",
+            kind: AnchorKind::EventArea,
+            pos: Vec3::new(49.0, 10.95, -12.0),
+            radius: 9.0,
+            layer: 2,
+        },
+        event: EventKind::VipCashDrop,
+        half_extents: Vec3::new(9.0, 3.0, 3.0),
     },
     EventArea {
         anchor: MapAnchor {
@@ -1087,6 +1100,14 @@ pub fn event_areas() -> &'static [EventArea] {
 
 pub fn event_area(event: EventKind) -> Option<&'static EventArea> {
     EVENT_AREAS.iter().find(|area| area.event == event)
+}
+
+/// Index of the canonical event volume for a kind (the first matching row).
+///
+/// The rules store a plain `usize` anchor, so hosts and rules share this map
+/// instead of assuming a fixed row order.
+pub fn event_area_index(event: EventKind) -> Option<usize> {
+    EVENT_AREAS.iter().position(|area| area.event == event)
 }
 
 /// Every anchor row, including shop registers/safes and event centres.
@@ -1272,6 +1293,14 @@ mod tests {
             event_area(EventKind::TurfWar).unwrap().event,
             EventKind::TurfWar
         );
+        assert_eq!(
+            event_area(EventKind::VipCashDrop).unwrap().anchor.id,
+            "event_vip_cash_drop_midlevels_plaza"
+        );
+        for kind in [EventKind::TurfWar, EventKind::VipCashDrop] {
+            let index = event_area_index(kind).expect("event kind has a volume");
+            assert_eq!(event_areas()[index].event, kind);
+        }
 
         let counts = anchor_counts();
         assert_eq!(counts.total(), GTA_ANCHOR_COUNT);
@@ -1281,7 +1310,7 @@ mod tests {
         assert_eq!(counts.breaker_boxes, 4);
         assert_eq!(counts.bribe_terminals, 3);
         assert_eq!(counts.mission_anchors, 11);
-        assert_eq!(counts.event_areas, 2);
+        assert_eq!(counts.event_areas, 3);
         assert_eq!(
             anchor_by_id("fixer_big_fai").unwrap().kind,
             AnchorKind::Fixer

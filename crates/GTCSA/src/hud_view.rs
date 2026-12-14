@@ -516,6 +516,8 @@ pub struct GtaHudState<'a> {
     pub hold_progress: Option<f32>,
     /// Nearby Phase 3b props: world position, label, disabled.
     pub prop_markers: &'a [(Vec3, String, bool)],
+    /// Nearby Phase 4a gang cohorts: world position, label, aggro.
+    pub gang_markers: &'a [(Vec3, String, bool)],
     pub view_proj: Mat4,
     pub player_pos: Vec3,
 }
@@ -1148,7 +1150,17 @@ pub fn build_hud(
             let sx = (ndc.x * 0.5 + 0.5) * w;
             let sy = (0.5 - ndc.y * 0.5) * h;
             let dist = gta.player_pos.distance(area.anchor.pos);
-            let label = format!("{}  {:.0}m", event.kind.label(), dist);
+            let guards = gta.state.event_guards_alive(event.anchor);
+            let label = if guards > 0 {
+                format!(
+                    "{}  GUARDS {}  {:.0}m",
+                    event.kind.label(),
+                    guards,
+                    dist
+                )
+            } else {
+                format!("{}  LOOT READY  {:.0}m", event.kind.label(), dist)
+            };
             let tw = label.len() as f32 * 7.4 + 10.0;
             let col = if event.kind == crate::modes::StreetEventKind::TurfWar {
                 [1.0, 0.45, 0.30, 0.95]
@@ -1217,6 +1229,28 @@ pub fn build_hud(
                 [1.0, 0.78, 0.35, 0.95]
             };
             hud.push_rect(sx - tw * 0.5, sy - 11.0, tw, 15.0, [0.04, 0.06, 0.09, 0.72]);
+            hud.push_text(sx - tw * 0.5 + 5.0, sy - 8.0, 1.2, label, col);
+        }
+
+        // Phase 4a gang markers: faction label + live strength, red when aggro.
+        for (world, label, aggro) in gta.gang_markers {
+            let clip = gta.view_proj * Vec4::from((*world, 1.0));
+            if clip.w <= 0.2 {
+                continue;
+            }
+            let ndc = clip.truncate() / clip.w;
+            if ndc.x.abs() > 0.96 || ndc.y.abs() > 0.96 || ndc.z <= 0.0 || ndc.z >= 1.0 {
+                continue;
+            }
+            let sx = (ndc.x * 0.5 + 0.5) * w;
+            let sy = (0.5 - ndc.y * 0.5) * h;
+            let tw = label.len() as f32 * 7.0 + 10.0;
+            let col = if *aggro {
+                [1.0, 0.32, 0.28, 0.96]
+            } else {
+                [1.0, 0.62, 0.30, 0.95]
+            };
+            hud.push_rect(sx - tw * 0.5, sy - 11.0, tw, 15.0, [0.10, 0.04, 0.05, 0.74]);
             hud.push_text(sx - tw * 0.5 + 5.0, sy - 8.0, 1.2, label, col);
         }
 
