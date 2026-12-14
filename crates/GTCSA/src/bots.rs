@@ -202,7 +202,10 @@ impl BotProfile {
     }
 
     pub const fn uses_laser(self) -> bool {
-        matches!(self, Self::CyberSwat | Self::TriadEnforcer | Self::BlackLotus)
+        matches!(
+            self,
+            Self::CyberSwat | Self::TriadEnforcer | Self::BlackLotus
+        )
     }
 
     pub const fn throws_flash(self) -> bool {

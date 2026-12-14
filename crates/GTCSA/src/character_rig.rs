@@ -1,8 +1,8 @@
+use crate::cs2_map_import::decode_gltf_image;
+use engine_render::{GpuMesh, PbrMaterial, Renderer, Vertex};
+use glam::{Mat3, Mat4, Quat, Vec2, Vec3};
 use std::f32::consts::TAU;
 use std::path::Path;
-use glam::{Mat3, Mat4, Quat, Vec2, Vec3};
-use engine_render::{GpuMesh, PbrMaterial, Renderer, Vertex};
-use crate::cs2_map_import::decode_gltf_image;
 
 pub const BONE_COUNT: usize = 17;
 
@@ -181,7 +181,12 @@ fn eval_leg_gait(
 
     let idle_spread = if is_left { 0.03 } else { -0.03 };
     let strafe_z = strafe_x * speed_t * 0.24 * lat_swing;
-    (final_thigh_x, final_knee_x, final_foot_x, idle_spread + strafe_z)
+    (
+        final_thigh_x,
+        final_knee_x,
+        final_foot_x,
+        idle_spread + strafe_z,
+    )
 }
 
 /// Builds a Chest-local orthonormal basis matrix for a weapon (`+X = barrel`, `+Y = sights up`, `+Z = right`).
@@ -244,7 +249,8 @@ fn solve_arm_ik(
     let b1 = (bend_dir - ax1 * ax1.dot(bend_dir)).normalize();
     let c1 = ax1.cross(b1);
 
-    let q_upper = Quat::from_mat3(&(Mat3::from_cols(ax1, b1, c1) * Mat3::from_cols(ax0, b0, c0).transpose()));
+    let q_upper =
+        Quat::from_mat3(&(Mat3::from_cols(ax1, b1, c1) * Mat3::from_cols(ax0, b0, c0).transpose()));
     let fore_local_dir = q_upper.conjugate() * fore_dir;
     let q_fore = Quat::from_rotation_arc(v_fore.normalize(), fore_local_dir.normalize());
     (q_upper, q_fore)
@@ -288,9 +294,19 @@ impl RiggedCharacter {
         let prim = mesh.primitives().next()?;
         let reader = prim.reader(|b| Some(&buffers[b.index()]));
         let pos: Vec<[f32; 3]> = reader.read_positions()?.collect();
-        let nrm: Vec<[f32; 3]> = reader.read_normals().map(|n| n.collect()).unwrap_or_else(|| vec![[0.0, 1.0, 0.0]; pos.len()]);
-        let uv: Vec<[f32; 2]> = reader.read_tex_coords(0).map(|t| t.into_f32().collect()).unwrap_or_else(|| vec![[0.0, 0.0]; pos.len()]);
-        let jnts: Vec<[u8; 4]> = reader.read_joints(0)?.into_u16().map(|j| [j[0] as u8, j[1] as u8, j[2] as u8, j[3] as u8]).collect();
+        let nrm: Vec<[f32; 3]> = reader
+            .read_normals()
+            .map(|n| n.collect())
+            .unwrap_or_else(|| vec![[0.0, 1.0, 0.0]; pos.len()]);
+        let uv: Vec<[f32; 2]> = reader
+            .read_tex_coords(0)
+            .map(|t| t.into_f32().collect())
+            .unwrap_or_else(|| vec![[0.0, 0.0]; pos.len()]);
+        let jnts: Vec<[u8; 4]> = reader
+            .read_joints(0)?
+            .into_u16()
+            .map(|j| [j[0] as u8, j[1] as u8, j[2] as u8, j[3] as u8])
+            .collect();
         let wgts: Vec<[f32; 4]> = reader.read_weights(0)?.into_f32().collect();
         let indices: Vec<u32> = reader.read_indices()?.into_u32().collect();
 
@@ -299,7 +315,11 @@ impl RiggedCharacter {
         let mut tan2 = vec![Vec3::ZERO; pos.len()];
         for tri in indices.chunks_exact(3) {
             let (i0, i1, i2) = (tri[0] as usize, tri[1] as usize, tri[2] as usize);
-            let (v0, v1, v2) = (Vec3::from(pos[i0]), Vec3::from(pos[i1]), Vec3::from(pos[i2]));
+            let (v0, v1, v2) = (
+                Vec3::from(pos[i0]),
+                Vec3::from(pos[i1]),
+                Vec3::from(pos[i2]),
+            );
             let (w0, w1, w2) = (uv[i0], uv[i1], uv[i2]);
             let e1 = v1 - v0;
             let e2 = v2 - v0;
@@ -327,7 +347,11 @@ impl RiggedCharacter {
             let t_ortho = tan1[i] - n * n.dot(tan1[i]);
             let tangent = if t_ortho.length_squared() > 1e-8 {
                 let t = t_ortho.normalize();
-                let w = if n.cross(t).dot(tan2[i]) < 0.0 { -1.0 } else { 1.0 };
+                let w = if n.cross(t).dot(tan2[i]) < 0.0 {
+                    -1.0
+                } else {
+                    1.0
+                };
                 [t.x, t.y, t.z, w]
             } else {
                 let up = if n.y.abs() < 0.9 { Vec3::Y } else { Vec3::X };
@@ -342,14 +366,25 @@ impl RiggedCharacter {
             });
         }
         let skinned_verts = base_verts.clone();
-        let mesh_id = renderer.add_mesh(GpuMesh::from_raw_dynamic(&renderer.ctx.device, "sul_player", &skinned_verts, &indices));
+        let mesh_id = renderer.add_mesh(GpuMesh::from_raw_dynamic(
+            &renderer.ctx.device,
+            "sul_player",
+            &skinned_verts,
+            &indices,
+        ));
         renderer.meshes[mesh_id].double_sided = true;
 
         let mat = prim.material();
         let pbr = mat.pbr_metallic_roughness();
-        let alb = pbr.base_color_texture().and_then(|t| decode_gltf_image(&images, t.texture().source().index()));
-        let nrm_img = mat.normal_texture().and_then(|t| decode_gltf_image(&images, t.texture().source().index()));
-        let mut arm = pbr.metallic_roughness_texture().and_then(|t| decode_gltf_image(&images, t.texture().source().index()));
+        let alb = pbr
+            .base_color_texture()
+            .and_then(|t| decode_gltf_image(&images, t.texture().source().index()));
+        let nrm_img = mat
+            .normal_texture()
+            .and_then(|t| decode_gltf_image(&images, t.texture().source().index()));
+        let mut arm = pbr
+            .metallic_roughness_texture()
+            .and_then(|t| decode_gltf_image(&images, t.texture().source().index()));
         // glTF metallicRoughnessTexture encodes G=Roughness, B=Metallic, R=0; pbr.wgsl samples arm.r as AO.
         if let Some((_, _, ref mut data)) = arm {
             for px in data.chunks_exact_mut(4) {
@@ -437,9 +472,15 @@ impl RiggedCharacter {
         self.graph.smooth_local_accel += (raw_accel - self.graph.smooth_local_accel) * damp_acc;
 
         let target_move = (horiz_speed / 1.1).clamp(0.0, 1.0);
-        let move_rate = if target_move > self.graph.move_weight { 14.0 } else { 9.5 };
-        self.graph.move_weight += (target_move - self.graph.move_weight) * (1.0 - (-dt * move_rate).exp());
-        self.graph.smooth_crouch += (anim.crouch_t - self.graph.smooth_crouch) * (1.0 - (-dt * 11.0).exp());
+        let move_rate = if target_move > self.graph.move_weight {
+            14.0
+        } else {
+            9.5
+        };
+        self.graph.move_weight +=
+            (target_move - self.graph.move_weight) * (1.0 - (-dt * move_rate).exp());
+        self.graph.smooth_crouch +=
+            (anim.crouch_t - self.graph.smooth_crouch) * (1.0 - (-dt * 11.0).exp());
 
         if !self.graph.was_grounded && anim.grounded {
             self.graph.land_impact = 1.0;
@@ -455,16 +496,24 @@ impl RiggedCharacter {
         let walk_only = 1.0 - run_t;
         let run_mid = run_t * (1.0 - sprint_t);
         let raw_cycle_dist = 2.64 * walk_only + 4.30 * run_mid + 5.44 * sprint_t;
-        let cycle_dist = raw_cycle_dist * (1.0 - self.graph.smooth_crouch) + 2.30 * self.graph.smooth_crouch;
+        let cycle_dist =
+            raw_cycle_dist * (1.0 - self.graph.smooth_crouch) + 2.30 * self.graph.smooth_crouch;
         if anim.grounded && horiz_speed > 0.15 {
-            let dir_sign = if self.graph.smooth_local_vel.y < -0.25 { -1.0 } else { 1.0 };
-            self.graph.gait_cycle = (self.graph.gait_cycle + dir_sign * (horiz_speed * dt / cycle_dist)).rem_euclid(1.0);
+            let dir_sign = if self.graph.smooth_local_vel.y < -0.25 {
+                -1.0
+            } else {
+                1.0
+            };
+            self.graph.gait_cycle = (self.graph.gait_cycle
+                + dir_sign * (horiz_speed * dt / cycle_dist))
+                .rem_euclid(1.0);
         }
 
         // Turn-in-place shuffle when stationary and rotating pelvis
         let turn_active = horiz_speed < 0.6 && anim.grounded && anim.body_yaw_vel.abs() > 0.55;
         let turn_target = if turn_active { 1.0 } else { 0.0 };
-        self.graph.turn_step_weight += (turn_target - self.graph.turn_step_weight) * (1.0 - (-dt * 10.0).exp());
+        self.graph.turn_step_weight +=
+            (turn_target - self.graph.turn_step_weight) * (1.0 - (-dt * 10.0).exp());
         if self.graph.turn_step_weight > 0.02 {
             self.graph.turn_step_phase = (self.graph.turn_step_phase + dt * 2.1).rem_euclid(1.0);
         }
@@ -477,14 +526,18 @@ impl RiggedCharacter {
 
         // Pelvis motion: gentle walk dip vs elastic running flight bounce
         let walk_dip = -((cycle_rad * 2.0).cos() * 0.5 + 0.5) * 0.028 * walk_only * mw;
-        let run_bounce = ((cycle_rad * 2.0).sin() * 0.5 + 0.25) * (0.045 * run_t + 0.03 * sprint_t) * mw;
+        let run_bounce =
+            ((cycle_rad * 2.0).sin() * 0.5 + 0.25) * (0.045 * run_t + 0.03 * sprint_t) * mw;
         let crouch_drop = -0.255 * self.graph.smooth_crouch;
         let pre_jump_drop = -0.17 * anim.pre_jump_t;
         let land_drop = -0.14 * (self.graph.land_impact * std::f32::consts::PI).sin();
         hip_offset.y = crouch_drop + pre_jump_drop + walk_dip + run_bounce + land_drop;
         hip_offset.x = (cycle_rad.cos() * (0.032 - 0.012 * run_t)) * mw;
 
-        let hip_twist = cycle_rad.cos() * (0.07 + 0.05 * run_t + 0.05 * sprint_t) * mw * (1.0 - anim.aim_blend * 0.55);
+        let hip_twist = cycle_rad.cos()
+            * (0.07 + 0.05 * run_t + 0.05 * sprint_t)
+            * mw
+            * (1.0 - anim.aim_blend * 0.55);
         let hip_roll = cycle_rad.sin() * (0.04 + 0.03 * run_t + 0.02 * sprint_t) * mw;
         rots[BONE_HIPS] = Quat::from_rotation_y(hip_twist) * Quat::from_rotation_z(hip_roll);
 
@@ -497,7 +550,8 @@ impl RiggedCharacter {
             + anim.pre_jump_t * 0.20
             + (-anim.vel_y * 0.018).clamp(-0.10, 0.14) * self.graph.air_blend)
             .clamp(-0.20, 0.55);
-        let bank_roll = (self.graph.smooth_local_accel.x * 0.015 + anim.body_yaw_vel * 0.035).clamp(-0.16, 0.16);
+        let bank_roll = (self.graph.smooth_local_accel.x * 0.015 + anim.body_yaw_vel * 0.035)
+            .clamp(-0.16, 0.16);
         let lby_yaw = anim.aim_yaw_delta.clamp(-0.78, 0.78);
         let rifle_blade = if !anim.holding_knife && !anim.holding_grenade && !anim.holding_pistol {
             -0.22 * anim.aim_blend
@@ -509,13 +563,18 @@ impl RiggedCharacter {
         rots[BONE_SPINE] = Quat::from_rotation_y(spine_counter * 0.5 + lby_yaw * 0.40)
             * Quat::from_rotation_x(fwd_lean * 0.55)
             * Quat::from_rotation_z(bank_roll * 0.55 - hip_roll * 0.5);
-        rots[BONE_CHEST] = Quat::from_rotation_y(spine_counter * 0.5 + lby_yaw * 0.52 + rifle_blade)
-            * Quat::from_rotation_x(fwd_lean * 0.45 + breath * 0.016)
-            * Quat::from_rotation_z(bank_roll * 0.45);
+        rots[BONE_CHEST] =
+            Quat::from_rotation_y(spine_counter * 0.5 + lby_yaw * 0.52 + rifle_blade)
+                * Quat::from_rotation_x(fwd_lean * 0.45 + breath * 0.016)
+                * Quat::from_rotation_z(bank_roll * 0.45);
 
         let head_yaw = lby_yaw * 0.08 - rifle_blade * 0.85;
         let head_pitch = (-anim.aim_pitch).clamp(-0.45, 0.45) * (0.40 + anim.aim_blend * 0.55);
-        let cheek_weld = if !anim.holding_knife && !anim.holding_grenade { anim.aim_blend } else { 0.0 };
+        let cheek_weld = if !anim.holding_knife && !anim.holding_grenade {
+            anim.aim_blend
+        } else {
+            0.0
+        };
         rots[BONE_NECK] = Quat::from_rotation_y(head_yaw * 0.45)
             * Quat::from_rotation_x(head_pitch * 0.35 + cheek_weld * 0.07);
         rots[BONE_HEAD] = Quat::from_rotation_y(head_yaw * 0.55)
@@ -526,10 +585,30 @@ impl RiggedCharacter {
         let strafe_norm = (self.graph.smooth_local_vel.x / horiz_speed.max(1.0)).clamp(-1.0, 1.0);
         let t_l = (self.graph.turn_step_phase * TAU).sin() * self.graph.turn_step_weight;
         let t_r = ((self.graph.turn_step_phase + 0.5) * TAU).sin() * self.graph.turn_step_weight;
-        let crouch_eff = (self.graph.smooth_crouch + self.graph.land_impact * 0.38 + anim.pre_jump_t * 0.58).min(1.0);
+        let crouch_eff =
+            (self.graph.smooth_crouch + self.graph.land_impact * 0.38 + anim.pre_jump_t * 0.58)
+                .min(1.0);
 
-        let (mut tl_x, mut kl_x, mut fl_x, mut tl_z) = eval_leg_gait(phase_l, mw, run_t, sprint_t, strafe_norm, crouch_eff, t_l, true);
-        let (mut tr_x, mut kr_x, mut fr_x, mut tr_z) = eval_leg_gait(phase_r, mw, run_t, sprint_t, strafe_norm, crouch_eff, t_r, false);
+        let (mut tl_x, mut kl_x, mut fl_x, mut tl_z) = eval_leg_gait(
+            phase_l,
+            mw,
+            run_t,
+            sprint_t,
+            strafe_norm,
+            crouch_eff,
+            t_l,
+            true,
+        );
+        let (mut tr_x, mut kr_x, mut fr_x, mut tr_z) = eval_leg_gait(
+            phase_r,
+            mw,
+            run_t,
+            sprint_t,
+            strafe_norm,
+            crouch_eff,
+            t_r,
+            false,
+        );
 
         if self.graph.air_blend > 0.005 {
             let ab = self.graph.air_blend;
@@ -630,7 +709,9 @@ impl RiggedCharacter {
 
         let arm_phase_s = cycle_rad.sin() * (0.48 + 0.36 * sprint_t) * mw;
         let swing_s_l = Quat::from_rotation_z(-0.22) * Quat::from_rotation_x(arm_phase_s);
-        let swing_f_l = Quat::from_rotation_x(-0.25 - (-cycle_rad.sin()).max(0.0) * (0.45 + 0.30 * sprint_t) * mw);
+        let swing_f_l = Quat::from_rotation_x(
+            -0.25 - (-cycle_rad.sin()).max(0.0) * (0.45 + 0.30 * sprint_t) * mw,
+        );
 
         let weapon_chest_mat = if anim.holding_knife || anim.holding_grenade {
             let idle_pos = Vec3::new(-0.22, -0.16 + breath_y, 0.24);
@@ -641,7 +722,12 @@ impl RiggedCharacter {
             let carry_pos = idle_pos.lerp(run_pos, run_t * mw);
             let w_pos = carry_pos.lerp(act_pos, anim.aim_blend);
             let w_dir = idle_dir.lerp(act_dir, anim.aim_blend).normalize();
-            let w_mat = weapon_basis(w_pos, w_dir, Vec3::Y, if anim.holding_knife { 1.05 } else { 0.92 });
+            let w_mat = weapon_basis(
+                w_pos,
+                w_dir,
+                Vec3::Y,
+                if anim.holding_knife { 1.05 } else { 0.92 },
+            );
             let tgt_r = w_mat.transform_point3(Vec3::new(-0.04, -0.04, 0.0));
             let (q_sr, q_fr) = solve_arm_ik(sh_r_chest, v_upper_r, v_fore_r, tgt_r, pole_r, false);
             rots[BONE_UPPER_ARM_R] = q_sr;
@@ -720,7 +806,8 @@ impl RiggedCharacter {
             BONE_FORE_ARM_R,
             BONE_HAND_R,
         ] {
-            let local = Mat4::from_translation(self.rest_translations[bi]) * Mat4::from_quat(rots[bi]);
+            let local =
+                Mat4::from_translation(self.rest_translations[bi]) * Mat4::from_quat(rots[bi]);
             let p = self.parent_idx[bi].expect("arm bone has parent");
             self.global_mats[bi] = self.global_mats[p] * local;
         }
@@ -728,7 +815,8 @@ impl RiggedCharacter {
             if self.severed_bones[bi] {
                 let stump_bone = self.parent_idx[bi].unwrap_or(BONE_HIPS);
                 let stump_pos = self.global_mats[stump_bone].w_axis.truncate();
-                self.skin_mats[bi] = Mat4::from_translation(stump_pos) * Mat4::from_scale(Vec3::ZERO);
+                self.skin_mats[bi] =
+                    Mat4::from_translation(stump_pos) * Mat4::from_scale(Vec3::ZERO);
             } else {
                 self.skin_mats[bi] = self.global_mats[bi] * self.inv_bind_mats[bi];
             }
@@ -804,15 +892,21 @@ impl RiggedCharacter {
     }
 
     pub fn bone_world_pos(&self, char_world: Mat4, bone: usize) -> Vec3 {
-        (char_world * self.global_mats[bone.min(BONE_COUNT - 1)]).w_axis.truncate()
+        (char_world * self.global_mats[bone.min(BONE_COUNT - 1)])
+            .w_axis
+            .truncate()
     }
 
     /// World-space proxies `(hips, head, foot_l, foot_r, ground_y)` for analytical local-light & foot contact shadows.
     pub fn shadow_proxies(&self, char_world: Mat4, ground_y: f32) -> (Vec3, Vec3, Vec3, Vec3, f32) {
         let hips = (char_world * self.global_mats[BONE_HIPS]).w_axis.truncate();
         let head = (char_world * self.global_mats[BONE_HEAD]).w_axis.truncate();
-        let foot_l = (char_world * self.global_mats[BONE_FOOT_L]).w_axis.truncate();
-        let foot_r = (char_world * self.global_mats[BONE_FOOT_R]).w_axis.truncate();
+        let foot_l = (char_world * self.global_mats[BONE_FOOT_L])
+            .w_axis
+            .truncate();
+        let foot_r = (char_world * self.global_mats[BONE_FOOT_R])
+            .w_axis
+            .truncate();
         (hips, head, foot_l, foot_r, ground_y)
     }
 }
@@ -823,7 +917,8 @@ mod tests {
 
     #[test]
     fn rigged_character_glb_is_valid_and_1_8m_tall() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/characters/sul_rigged.glb");
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/characters/sul_rigged.glb");
         let (doc, buffers, imgs) = gltf::import(&path).expect("load sul_rigged.glb");
         assert_eq!(doc.skins().count(), 1);
         assert_eq!(doc.skins().next().unwrap().joints().count(), BONE_COUNT);
@@ -838,26 +933,46 @@ mod tests {
             max_y = max_y.max(p[1]);
         }
         assert!(min_y.abs() < 0.02, "feet should rest near y=0, got {min_y}");
-        assert!((max_y - 1.80).abs() < 0.03, "height should be ~1.80m, got {max_y}");
+        assert!(
+            (max_y - 1.80).abs() < 0.03,
+            "height should be ~1.80m, got {max_y}"
+        );
 
         for w in reader.read_weights(0).unwrap().into_f32() {
             let sum = w[0] + w[1] + w[2] + w[3];
-            assert!((sum - 1.0).abs() < 1e-3, "weights must sum to 1.0, got {sum}");
+            assert!(
+                (sum - 1.0).abs() < 1e-3,
+                "weights must sum to 1.0, got {sum}"
+            );
         }
     }
 
     #[test]
     fn converted_cc0_characters_match_cs3_17_bone_contract() {
         let expected = [
-            "Hips", "Spine", "Chest", "Neck", "Head",
-            "UpperArmL", "ForeArmL", "HandL", "UpperArmR", "ForeArmR", "HandR",
-            "ThighL", "ShinL", "ThighR", "ShinR", "FootL", "FootR",
+            "Hips",
+            "Spine",
+            "Chest",
+            "Neck",
+            "Head",
+            "UpperArmL",
+            "ForeArmL",
+            "HandL",
+            "UpperArmR",
+            "ForeArmR",
+            "HandR",
+            "ThighL",
+            "ShinL",
+            "ThighR",
+            "ShinR",
+            "FootL",
+            "FootR",
         ];
         for name in ["swat", "scifi", "punk"] {
             let path = Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join(format!("../../assets/characters/{name}_rigged.glb"));
-            let (doc, buffers, imgs) = gltf::import(&path)
-                .unwrap_or_else(|e| panic!("load {name}_rigged.glb: {e}"));
+            let (doc, buffers, imgs) =
+                gltf::import(&path).unwrap_or_else(|e| panic!("load {name}_rigged.glb: {e}"));
             assert_eq!(doc.skins().count(), 1, "{name}: one skin");
             let skin = doc.skins().next().unwrap();
             let joints: Vec<&str> = skin.joints().map(|j| j.name().unwrap_or("")).collect();
@@ -874,13 +989,22 @@ mod tests {
                 max_y = max_y.max(p[1]);
             }
             assert!(min_y.abs() < 0.01, "{name}: feet near y=0, got {min_y}");
-            assert!((max_y - 1.80).abs() < 0.02, "{name}: 1.80m tall, got {max_y}");
+            assert!(
+                (max_y - 1.80).abs() < 0.02,
+                "{name}: 1.80m tall, got {max_y}"
+            );
             for w in reader.read_weights(0).unwrap().into_f32() {
                 let sum = w[0] + w[1] + w[2] + w[3];
-                assert!((sum - 1.0).abs() < 1e-3, "{name}: weights sum to 1, got {sum}");
+                assert!(
+                    (sum - 1.0).abs() < 1e-3,
+                    "{name}: weights sum to 1, got {sum}"
+                );
             }
             for j in reader.read_joints(0).unwrap().into_u16() {
-                assert!(j.iter().all(|&b| (b as usize) < BONE_COUNT), "{name}: joint index in range");
+                assert!(
+                    j.iter().all(|&b| (b as usize) < BONE_COUNT),
+                    "{name}: joint index in range"
+                );
             }
         }
     }
@@ -890,16 +1014,30 @@ mod tests {
     #[test]
     fn fixer_npcs_match_cs3_character_contract() {
         let expected = [
-            "Hips", "Spine", "Chest", "Neck", "Head",
-            "UpperArmL", "ForeArmL", "HandL", "UpperArmR", "ForeArmR", "HandR",
-            "ThighL", "ShinL", "ThighR", "ShinR", "FootL", "FootR",
+            "Hips",
+            "Spine",
+            "Chest",
+            "Neck",
+            "Head",
+            "UpperArmL",
+            "ForeArmL",
+            "HandL",
+            "UpperArmR",
+            "ForeArmR",
+            "HandR",
+            "ThighL",
+            "ShinL",
+            "ThighR",
+            "ShinR",
+            "FootL",
+            "FootR",
         ];
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/characters");
         for name in ["auntie_mei", "kieran_vance", "zero_nine", "big_fai"] {
             let dir = root.join(name);
             let path = dir.join(format!("{name}.glb"));
-            let (doc, buffers, imgs) = gltf::import(&path)
-                .unwrap_or_else(|e| panic!("load {name}/{name}.glb: {e}"));
+            let (doc, buffers, imgs) =
+                gltf::import(&path).unwrap_or_else(|e| panic!("load {name}/{name}.glb: {e}"));
 
             assert_eq!(doc.skins().count(), 1, "{name}: one skin");
             let skin = doc.skins().next().unwrap();
@@ -907,12 +1045,19 @@ mod tests {
             assert_eq!(joints, expected, "{name}: canonical joint order");
             assert_eq!(doc.meshes().count(), 1, "{name}: one mesh");
             let mesh = doc.meshes().next().unwrap();
-            assert_eq!(mesh.primitives().count(), 1, "{name}: one primitive / one draw call");
+            assert_eq!(
+                mesh.primitives().count(),
+                1,
+                "{name}: one primitive / one draw call"
+            );
             assert_eq!(imgs.len(), 2, "{name}: embedded albedo + ORM palette atlas");
 
             let prim = mesh.primitives().next().unwrap();
             let pbr = prim.material().pbr_metallic_roughness();
-            assert!(pbr.base_color_texture().is_some(), "{name}: palette albedo texture");
+            assert!(
+                pbr.base_color_texture().is_some(),
+                "{name}: palette albedo texture"
+            );
             assert!(
                 pbr.metallic_roughness_texture().is_some(),
                 "{name}: palette ORM texture"
@@ -932,13 +1077,22 @@ mod tests {
                 max_y = max_y.max(p[1]);
             }
             assert!(min_y.abs() < 0.01, "{name}: feet at y=0, got {min_y}");
-            assert!((max_y - 1.80).abs() < 0.02, "{name}: 1.80m tall, got {max_y}");
+            assert!(
+                (max_y - 1.80).abs() < 0.02,
+                "{name}: 1.80m tall, got {max_y}"
+            );
             for w in reader.read_weights(0).unwrap().into_f32() {
                 let sum = w[0] + w[1] + w[2] + w[3];
-                assert!((sum - 1.0).abs() < 1e-3, "{name}: weights sum to 1, got {sum}");
+                assert!(
+                    (sum - 1.0).abs() < 1e-3,
+                    "{name}: weights sum to 1, got {sum}"
+                );
             }
             for j in reader.read_joints(0).unwrap().into_u16() {
-                assert!(j.iter().all(|&b| (b as usize) < BONE_COUNT), "{name}: joint index in range");
+                assert!(
+                    j.iter().all(|&b| (b as usize) < BONE_COUNT),
+                    "{name}: joint index in range"
+                );
             }
         }
     }

@@ -1,5 +1,5 @@
-use std::path::Path;
 use glam::Vec3;
+use std::path::Path;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProceduralSurface {
@@ -25,11 +25,7 @@ impl PbrMaterial {
     pub fn bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
         device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("pbr_mat_layout"),
-            entries: &[
-                tex_entry(0),
-                tex_entry(1),
-                tex_entry(2),
-            ],
+            entries: &[tex_entry(0), tex_entry(1), tex_entry(2)],
         })
     }
 
@@ -43,18 +39,45 @@ impl PbrMaterial {
         metallic: f32,
     ) -> Self {
         let albedo_tex = dir
-            .and_then(|d| load_tex_from_candidates(device, queue, &[d.join("albedo.jpg"), d.join("albedo.png")], true))
+            .and_then(|d| {
+                load_tex_from_candidates(
+                    device,
+                    queue,
+                    &[d.join("albedo.jpg"), d.join("albedo.png")],
+                    true,
+                )
+            })
             .unwrap_or_else(|| {
                 let c = (fallback_rgb * 255.0).clamp(Vec3::ZERO, Vec3::splat(255.0));
-                solid_tex(device, queue, "solid_alb", [c.x as u8, c.y as u8, c.z as u8, 255], true)
+                solid_tex(
+                    device,
+                    queue,
+                    "solid_alb",
+                    [c.x as u8, c.y as u8, c.z as u8, 255],
+                    true,
+                )
             });
 
         let normal_tex = dir
-            .and_then(|d| load_tex_from_candidates(device, queue, &[d.join("normal.jpg"), d.join("normal.png")], false))
+            .and_then(|d| {
+                load_tex_from_candidates(
+                    device,
+                    queue,
+                    &[d.join("normal.jpg"), d.join("normal.png")],
+                    false,
+                )
+            })
             .unwrap_or_else(|| solid_tex(device, queue, "flat_nrm", [128, 128, 255, 255], false));
 
         let arm_tex = dir
-            .and_then(|d| load_tex_from_candidates(device, queue, &[d.join("rough.jpg"), d.join("rough.png")], false))
+            .and_then(|d| {
+                load_tex_from_candidates(
+                    device,
+                    queue,
+                    &[d.join("rough.jpg"), d.join("rough.png")],
+                    false,
+                )
+            })
             .unwrap_or_else(|| {
                 let r = (rough * 255.0).clamp(10.0, 255.0) as u8;
                 let m = (metallic * 255.0).clamp(0.0, 255.0) as u8;
@@ -69,9 +92,18 @@ impl PbrMaterial {
             label: Some("pbr_mat_bg"),
             layout,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&av) },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&nv) },
-                wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&rv) },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&av),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&nv),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(&rv),
+                },
             ],
         });
 
@@ -105,13 +137,26 @@ impl PbrMaterial {
                     let grain = ((h ^ (h >> 13)).wrapping_mul(1274126177) & 0xFF) as f32 / 255.0;
                     let fx = x as f32 * 0.028;
                     let fy = y as f32 * 0.028;
-                    let slab_mottle = ((fx * 1.7 + fy * 0.9).sin() * (fy * 2.1 - fx * 1.2).cos()) * 0.5 + 0.5;
+                    let slab_mottle =
+                        ((fx * 1.7 + fy * 0.9).sin() * (fy * 2.1 - fx * 1.2).cos()) * 0.5 + 0.5;
                     let r = (28.0 + slab_mottle * 14.0 + grain * 8.0).min(255.0) as u8;
                     let g = (62.0 + slab_mottle * 24.0 + grain * 10.0).min(255.0) as u8;
                     let b = (52.0 + slab_mottle * 20.0 + grain * 9.0).min(255.0) as u8;
                     alb[i..i + 4].copy_from_slice(&[r, g, b, 255]);
-                    let nx = if tx == 2 { 104 } else if tx == 127 { 152 } else { 128 };
-                    let ny = if ty == 2 { 104 } else if ty == 63 { 152 } else { 128 };
+                    let nx = if tx == 2 {
+                        104
+                    } else if tx == 127 {
+                        152
+                    } else {
+                        128
+                    };
+                    let ny = if ty == 2 {
+                        104
+                    } else if ty == 63 {
+                        152
+                    } else {
+                        128
+                    };
                     nrm[i..i + 4].copy_from_slice(&[nx, ny, 250, 255]);
                     arm[i..i + 4].copy_from_slice(&[255, 48, 14, 255]);
                 }
@@ -129,9 +174,18 @@ impl PbrMaterial {
             label: Some("ceramic_mat_bg"),
             layout,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&av) },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&nv) },
-                wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&rv) },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&av),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&nv),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(&rv),
+                },
             ],
         });
         Self { bind_group }
@@ -204,7 +258,13 @@ impl PbrMaterial {
                     ProceduralSurface::CleanConcrete => {
                         let h = n_coarse * 0.55 + n_fine * 0.35 + grit * 0.10;
                         let shade = 0.48 + h * 0.14;
-                        (Vec3::new(shade, shade * 0.99, shade * 0.96), h * 0.35, 0.85 + h * 0.15, 0.84 + n_fine * 0.10, 0.0)
+                        (
+                            Vec3::new(shade, shade * 0.99, shade * 0.96),
+                            h * 0.35,
+                            0.85 + h * 0.15,
+                            0.84 + n_fine * 0.10,
+                            0.0,
+                        )
                     }
                     ProceduralSurface::AncientStone => {
                         let row = (v * 4.0).floor() as i32;
@@ -214,8 +274,16 @@ impl PbrMaterial {
                         let seam = ((0.49 - bx.max(by)) * 45.0).clamp(0.0, 1.0);
                         let block_var = hash2(row, (u * 4.0 + stagger).floor() as i32, 43) * 0.10;
                         let h = (n_coarse * 0.6 + n_fine * 0.4) * (0.35 + 0.65 * seam);
-                        let c = Vec3::new(0.49, 0.45, 0.39) * (0.82 + h * 0.28 + block_var) * (0.72 + 0.28 * seam);
-                        (c, h * 0.7, 0.65 + 0.35 * seam, 0.84 + (1.0 - n_fine) * 0.10, 0.0)
+                        let c = Vec3::new(0.49, 0.45, 0.39)
+                            * (0.82 + h * 0.28 + block_var)
+                            * (0.72 + 0.28 * seam);
+                        (
+                            c,
+                            h * 0.7,
+                            0.65 + 0.35 * seam,
+                            0.84 + (1.0 - n_fine) * 0.10,
+                            0.0,
+                        )
                     }
                     ProceduralSurface::Plaster => {
                         let h = n_coarse * 0.72 + n_fine * 0.22 + grit * 0.06;
@@ -233,19 +301,37 @@ impl PbrMaterial {
                     ProceduralSurface::Asphalt => {
                         let h = n_fine * 0.55 + grit * 0.45;
                         let shade = 0.18 + n_coarse * 0.05 + grit * 0.05;
-                        (Vec3::new(shade, shade * 1.01, shade * 1.04), h * 0.30, 0.88 + n_fine * 0.12, 0.86 + grit * 0.08, 0.0)
+                        (
+                            Vec3::new(shade, shade * 1.01, shade * 1.04),
+                            h * 0.30,
+                            0.88 + n_fine * 0.12,
+                            0.86 + grit * 0.08,
+                            0.0,
+                        )
                     }
                     ProceduralSurface::Foliage => {
                         let vein = ((u * 24.0 + v * 12.0).sin() * 0.5 + 0.5) * 0.18;
                         let h = n_coarse * 0.45 + n_fine * 0.40 + vein;
                         let c = Vec3::new(0.14, 0.31, 0.11) * (0.76 + h * 0.48);
-                        (c, h * 0.45, 0.72 + h * 0.28, 0.76 + (1.0 - n_fine) * 0.14, 0.0)
+                        (
+                            c,
+                            h * 0.45,
+                            0.72 + h * 0.28,
+                            0.76 + (1.0 - n_fine) * 0.14,
+                            0.0,
+                        )
                     }
                     ProceduralSurface::Bark => {
                         let ridge = fbm(u * 2.5, v * 0.45, 16, 123);
                         let h = ridge * 0.75 + n_fine * 0.25;
                         let c = Vec3::new(0.32, 0.24, 0.17) * (0.70 + h * 0.52);
-                        (c, h * 0.85, 0.68 + h * 0.32, 0.90 + (1.0 - ridge) * 0.08, 0.0)
+                        (
+                            c,
+                            h * 0.85,
+                            0.68 + h * 0.32,
+                            0.90 + (1.0 - ridge) * 0.08,
+                            0.0,
+                        )
                     }
                     ProceduralSurface::Thatch => {
                         let reed = smooth_noise(u * 64.0, v * 8.0, 64, 55) * 0.7 + n_fine * 0.3;
@@ -256,14 +342,26 @@ impl PbrMaterial {
                         let wave = (u * std::f32::consts::TAU * 8.0).sin() * 0.5 + 0.5;
                         let wear = n_coarse * 0.6 + n_fine * 0.4;
                         let c = Vec3::new(0.22, 0.34, 0.38) * (0.82 + wave * 0.16 + wear * 0.12);
-                        (c, wave * 0.70 + n_fine * 0.15, 0.82 + wave * 0.18, 0.46 + wear * 0.18, 0.64)
+                        (
+                            c,
+                            wave * 0.70 + n_fine * 0.15,
+                            0.82 + wave * 0.18,
+                            0.46 + wear * 0.18,
+                            0.64,
+                        )
                     }
                     ProceduralSurface::RustMetal => {
                         let rust_patch = ((n_coarse - 0.52) * 4.0).clamp(0.0, 1.0);
                         let steel = Vec3::new(0.30, 0.31, 0.33);
                         let rust = Vec3::new(0.38, 0.22, 0.14);
                         let c = steel.lerp(rust, rust_patch) * (0.85 + n_fine * 0.25);
-                        (c, n_fine * 0.45, 0.80 + n_fine * 0.20, 0.52 + rust_patch * 0.32, 0.72 * (1.0 - rust_patch * 0.5))
+                        (
+                            c,
+                            n_fine * 0.45,
+                            0.80 + n_fine * 0.20,
+                            0.52 + rust_patch * 0.32,
+                            0.72 * (1.0 - rust_patch * 0.5),
+                        )
                     }
                     ProceduralSurface::Water => {
                         let rip = fbm(u, v, 12, 211) * 0.5 + fbm(u * 1.5, v * 1.5, 24, 307) * 0.5;
@@ -297,7 +395,8 @@ impl PbrMaterial {
         for y in 0..sz as i32 {
             for x in 0..sz as i32 {
                 let sample_h = |sx: i32, sy: i32| -> f32 {
-                    hmap[(sy.rem_euclid(sz as i32) as usize) * sz as usize + (sx.rem_euclid(sz as i32) as usize)]
+                    hmap[(sy.rem_euclid(sz as i32) as usize) * sz as usize
+                        + (sx.rem_euclid(sz as i32) as usize)]
                 };
                 let dx = (sample_h(x + 1, y) - sample_h(x - 1, y)) * strength;
                 let dy = (sample_h(x, y + 1) - sample_h(x, y - 1)) * strength;
@@ -324,9 +423,18 @@ impl PbrMaterial {
             label: Some(&tag),
             layout,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&av) },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&nv) },
-                wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&rv) },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&av),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&nv),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(&rv),
+                },
             ],
         });
         Self { bind_group }
@@ -348,12 +456,20 @@ impl PbrMaterial {
             .map(|(w, h, d)| upload_rgba(device, queue, "cs2_alb", w, h, d, true))
             .unwrap_or_else(|| {
                 let c = (fallback_rgb * 255.0).clamp(Vec3::ZERO, Vec3::splat(255.0));
-                solid_tex(device, queue, "cs2_solid_alb", [c.x as u8, c.y as u8, c.z as u8, 255], true)
+                solid_tex(
+                    device,
+                    queue,
+                    "cs2_solid_alb",
+                    [c.x as u8, c.y as u8, c.z as u8, 255],
+                    true,
+                )
             })
             .create_view(&wgpu::TextureViewDescriptor::default());
         let nv = normal
             .map(|(w, h, d)| upload_rgba(device, queue, "cs2_nrm", w, h, d, false))
-            .unwrap_or_else(|| solid_tex(device, queue, "cs2_flat_nrm", [128, 128, 255, 255], false))
+            .unwrap_or_else(|| {
+                solid_tex(device, queue, "cs2_flat_nrm", [128, 128, 255, 255], false)
+            })
             .create_view(&wgpu::TextureViewDescriptor::default());
         let rv = arm
             .map(|(w, h, d)| upload_rgba(device, queue, "cs2_arm", w, h, d, false))
@@ -368,9 +484,18 @@ impl PbrMaterial {
             label: Some("cs2_mat_bg"),
             layout,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&av) },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&nv) },
-                wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&rv) },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&av),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&nv),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(&rv),
+                },
             ],
         });
         Self { bind_group }
@@ -420,7 +545,13 @@ impl PbrMaterial {
                 let v = (y as f32 + 0.5) / sz as f32 - 0.5;
                 let r = (u * u + v * v).sqrt() * 2.0; // 0 center .. 1 edge
                 let glow = (1.0 - r).max(0.0).powf(1.35);
-                let alpha = if r < 0.72 { 255 } else if r < 0.96 { ((1.0 - (r - 0.72) / 0.24) * 255.0) as u8 } else { 0 };
+                let alpha = if r < 0.72 {
+                    255
+                } else if r < 0.96 {
+                    ((1.0 - (r - 0.72) / 0.24) * 255.0) as u8
+                } else {
+                    0
+                };
                 let c = (glow * 255.0).clamp(0.0, 255.0) as u8;
                 let idx = ((y * sz + x) * 4) as usize;
                 alb[idx] = c;
@@ -473,11 +604,25 @@ impl PbrMaterial {
                     0.0
                 };
 
-                let (dir_x, dir_y) = if r > 1e-4 { (dx / r, dy / r) } else { (0.0, 0.0) };
+                let (dir_x, dir_y) = if r > 1e-4 {
+                    (dx / r, dy / r)
+                } else {
+                    (0.0, 0.0)
+                };
 
                 let (rgb, alpha, depth_01, ao, rough, metal, nx, ny, nz) = if rn < 0.26 {
                     // Deep dark bullet cavity core
-                    ([10u8, 10, 12], 255u8, 1.0f32, 16u8, 220u8, 0u8, -dir_x * 0.45, -dir_y * 0.45, 0.89f32)
+                    (
+                        [10u8, 10, 12],
+                        255u8,
+                        1.0f32,
+                        16u8,
+                        220u8,
+                        0u8,
+                        -dir_x * 0.45,
+                        -dir_y * 0.45,
+                        0.89f32,
+                    )
                 } else if rn < 0.52 {
                     // Steep bevel wall with material-specific chipped/sheared lip
                     let t = (rn - 0.26) / 0.26;
@@ -499,9 +644,23 @@ impl PbrMaterial {
                             (65.0 + t * 78.0) as u8,
                         ],
                     };
-                    let (rm, mt) = if kind == 1 { (80u8, 220u8) } else { (215u8, 0u8) };
+                    let (rm, mt) = if kind == 1 {
+                        (80u8, 220u8)
+                    } else {
+                        (215u8, 0u8)
+                    };
                     let slope = 0.78 * (1.0 - t * 0.35);
-                    (col, 255u8, d, (40.0 + t * 140.0) as u8, rm, mt, -dir_x * slope, -dir_y * slope, (1.0 - slope * slope).max(0.1).sqrt())
+                    (
+                        col,
+                        255u8,
+                        d,
+                        (40.0 + t * 140.0) as u8,
+                        rm,
+                        mt,
+                        -dir_x * slope,
+                        -dir_y * slope,
+                        (1.0 - slope * slope).max(0.1).sqrt(),
+                    )
                 } else if rn < 0.88 {
                     // Outer scorch ring + jagged radial hairline cracks
                     let t = (rn - 0.52) / 0.36;
@@ -525,7 +684,17 @@ impl PbrMaterial {
                         1.0f32,
                     )
                 } else {
-                    ([0, 0, 0], 0u8, 0.0f32, 255u8, 220u8, 0u8, 0.0f32, 0.0f32, 1.0f32)
+                    (
+                        [0, 0, 0],
+                        0u8,
+                        0.0f32,
+                        255u8,
+                        220u8,
+                        0u8,
+                        0.0f32,
+                        0.0f32,
+                        1.0f32,
+                    )
                 };
 
                 let nlen = (nx * nx + ny * ny + nz * nz).sqrt().max(1e-4);
@@ -583,13 +752,27 @@ fn load_tex_from_candidates(
         if let Ok(img) = image::open(p) {
             let rgba = img.to_rgba8();
             let (w, h) = rgba.dimensions();
-            return Some(upload_rgba(device, queue, &p.to_string_lossy(), w, h, &rgba, srgb));
+            return Some(upload_rgba(
+                device,
+                queue,
+                &p.to_string_lossy(),
+                w,
+                h,
+                &rgba,
+                srgb,
+            ));
         }
     }
     None
 }
 
-fn solid_tex(device: &wgpu::Device, queue: &wgpu::Queue, label: &str, rgba: [u8; 4], srgb: bool) -> wgpu::Texture {
+fn solid_tex(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    label: &str,
+    rgba: [u8; 4],
+    srgb: bool,
+) -> wgpu::Texture {
     upload_rgba(device, queue, label, 1, 1, &rgba, srgb)
 }
 
@@ -608,7 +791,11 @@ fn upload_rgba(
         wgpu::TextureFormat::Rgba8Unorm
     };
     let levels = mip_level_count(w, h);
-    let size = wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 };
+    let size = wgpu::Extent3d {
+        width: w,
+        height: h,
+        depth_or_array_layers: 1,
+    };
     let tex = device.create_texture(&wgpu::TextureDescriptor {
         label: Some(label),
         size,
@@ -662,7 +849,11 @@ fn upload_rgba(
                     bytes_per_row: Some(4 * dst_w),
                     rows_per_image: Some(dst_h),
                 },
-                wgpu::Extent3d { width: dst_w, height: dst_h, depth_or_array_layers: 1 },
+                wgpu::Extent3d {
+                    width: dst_w,
+                    height: dst_h,
+                    depth_or_array_layers: 1,
+                },
             );
             src = dst;
             src_w = dst_w;
@@ -694,7 +885,10 @@ impl GammaTables {
             let lin = i as f32 / 4095.0;
             *slot = (lin.powf(1.0 / 2.2) * 255.0 + 0.5).clamp(0.0, 255.0) as u8;
         }
-        Self { to_linear, to_encoded }
+        Self {
+            to_linear,
+            to_encoded,
+        }
     }
 
     #[inline]
@@ -724,7 +918,12 @@ fn downsample_wrapped(
             let idx = |ix: i32, iy: i32| -> usize {
                 (((iy.rem_euclid(sh_i)) * sw_i + ix.rem_euclid(sw_i)) * 4) as usize
             };
-            let p = [idx(sx, sy), idx(sx + 1, sy), idx(sx, sy + 1), idx(sx + 1, sy + 1)];
+            let p = [
+                idx(sx, sy),
+                idx(sx + 1, sy),
+                idx(sx, sy + 1),
+                idx(sx + 1, sy + 1),
+            ];
             let out = ((y * dw + x) * 4) as usize;
             match gamma {
                 Some(g) => {

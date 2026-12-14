@@ -1,6 +1,6 @@
+use engine_core::MaterialKind;
 use glam::{Mat4, Quat, Vec3};
 use rapier3d::prelude::*;
-use engine_core::MaterialKind;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ColliderKind {
@@ -72,16 +72,27 @@ impl HybridPhysicsWorld {
         self.inner.step();
     }
 
-    pub fn add_static_trimesh(&mut self, vertices: Vec<Vec3>, indices: Vec<[u32; 3]>, tag: ColliderTag) -> Option<ColliderHandle> {
+    pub fn add_static_trimesh(
+        &mut self,
+        vertices: Vec<Vec3>,
+        indices: Vec<[u32; 3]>,
+        tag: ColliderTag,
+    ) -> Option<ColliderHandle> {
         let r_verts: Vec<Vector> = vertices.into_iter().map(to_rapier).collect();
-        let col = ColliderBuilder::trimesh(r_verts, indices).ok()?.user_data(tag.pack());
+        let col = ColliderBuilder::trimesh(r_verts, indices)
+            .ok()?
+            .user_data(tag.pack());
         let rb = RigidBodyBuilder::fixed();
         let (_, ch) = self.inner.insert(rb, col);
         Some(ch)
     }
 
     /// Inserts a fixed compound collider composed of tight oriented-free axis-aligned cuboids.
-    pub fn add_static_compound(&mut self, boxes: &[(Vec3, Vec3)], tag: ColliderTag) -> Option<ColliderHandle> {
+    pub fn add_static_compound(
+        &mut self,
+        boxes: &[(Vec3, Vec3)],
+        tag: ColliderTag,
+    ) -> Option<ColliderHandle> {
         if boxes.is_empty() {
             return None;
         }
@@ -115,7 +126,15 @@ impl HybridPhysicsWorld {
         restitution: f32,
         tag: ColliderTag,
     ) -> (RigidBodyHandle, ColliderHandle) {
-        self.add_dynamic_box_oriented(center, half, vel, Vec3::ZERO, Vec3::new(vel.z * 1.3, vel.x * 0.9, vel.y * 1.1), restitution, tag)
+        self.add_dynamic_box_oriented(
+            center,
+            half,
+            vel,
+            Vec3::ZERO,
+            Vec3::new(vel.z * 1.3, vel.x * 0.9, vel.y * 1.1),
+            restitution,
+            tag,
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -191,7 +210,12 @@ impl HybridPhysicsWorld {
         let rb = self.inner.bodies.get(handle)?;
         let pos = rb.position();
         let t = Vec3::new(pos.translation.x, pos.translation.y, pos.translation.z);
-        let q = Quat::from_xyzw(pos.rotation.x, pos.rotation.y, pos.rotation.z, pos.rotation.w);
+        let q = Quat::from_xyzw(
+            pos.rotation.x,
+            pos.rotation.y,
+            pos.rotation.z,
+            pos.rotation.w,
+        );
         Some((t, Mat4::from_translation(t) * Mat4::from_quat(q)))
     }
 

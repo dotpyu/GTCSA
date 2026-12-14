@@ -1,7 +1,7 @@
+use crate::world::{ColliderKind, ColliderTag, HybridPhysicsWorld};
+use engine_core::MaterialKind;
 use glam::{Mat4, Vec3};
 use rapier3d::prelude::{ColliderHandle, RigidBodyHandle};
-use engine_core::MaterialKind;
-use crate::world::{ColliderKind, ColliderTag, HybridPhysicsWorld};
 
 pub struct FracturePiece {
     pub local_center: Vec3,
@@ -176,11 +176,17 @@ impl FractureProp {
                 return false;
             }
             let first = self.activate_fracture(world, self.world_pos);
-            let target = if piece_idx < self.pieces.len() { piece_idx } else { first };
+            let target = if piece_idx < self.pieces.len() {
+                piece_idx
+            } else {
+                first
+            };
             self.detach_piece(world, target, impulse_dir);
             return true;
         }
-        let Some(p) = self.pieces.get_mut(piece_idx) else { return false };
+        let Some(p) = self.pieces.get_mut(piece_idx) else {
+            return false;
+        };
         if p.static_col.is_none() {
             return false;
         }
@@ -217,8 +223,15 @@ impl FractureProp {
         false
     }
 
-    fn detach_piece(&mut self, world: &mut HybridPhysicsWorld, piece_idx: usize, impulse_dir: Vec3) {
-        let Some(p) = self.pieces.get_mut(piece_idx) else { return };
+    fn detach_piece(
+        &mut self,
+        world: &mut HybridPhysicsWorld,
+        piece_idx: usize,
+        impulse_dir: Vec3,
+    ) {
+        let Some(p) = self.pieces.get_mut(piece_idx) else {
+            return;
+        };
         if let Some(ch) = p.static_col.take() {
             world.remove_collider(ch);
         }
@@ -270,7 +283,13 @@ impl FractureProp {
             } else if let Some(rb) = p.dynamic_body {
                 if let Some((_, m)) = world.body_transform(rb) {
                     let fade = (p.ttl / 1.2).clamp(0.0, 1.0);
-                    out.push((p.mesh_id, self.material_id, m * Mat4::from_scale(Vec3::splat(fade)), self.tint, 0.0));
+                    out.push((
+                        p.mesh_id,
+                        self.material_id,
+                        m * Mat4::from_scale(Vec3::splat(fade)),
+                        self.tint,
+                        0.0,
+                    ));
                 }
             }
         }

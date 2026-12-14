@@ -7,10 +7,10 @@
 //! 46° climb limit and above the 30° slide threshold, so there is no stair-stutter and
 //! no sliding back down.
 
-use glam::Vec3;
 use engine_core::MaterialKind;
 use engine_physics::world::ColliderKind;
 use engine_physics::{ColliderTag, HybridPhysicsWorld};
+use glam::Vec3;
 
 pub const WEDGE_MIN_ANGLE_DEG: f32 = 15.0;
 pub const WEDGE_MAX_ANGLE_DEG: f32 = 38.0;

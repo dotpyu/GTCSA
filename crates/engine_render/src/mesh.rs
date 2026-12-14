@@ -1,6 +1,6 @@
-use std::path::Path;
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec2, Vec3, Vec4};
+use std::path::Path;
 use wgpu::util::DeviceExt;
 
 #[repr(C)]
@@ -106,7 +106,12 @@ impl GpuMesh {
         Self::from_raw_usage(device, label, verts, indices, wgpu::BufferUsages::VERTEX)
     }
 
-    pub fn from_raw_dynamic(device: &wgpu::Device, label: &str, verts: &[Vertex], indices: &[u32]) -> Self {
+    pub fn from_raw_dynamic(
+        device: &wgpu::Device,
+        label: &str,
+        verts: &[Vertex],
+        indices: &[u32],
+    ) -> Self {
         Self::from_raw_usage(
             device,
             label,
@@ -160,14 +165,79 @@ impl GpuMesh {
     /// Creates a UV-tiled unit box centered at origin with half-extents (0.5, 0.5, 0.5).
     pub fn unit_box_cpu(uv_scale: Vec2) -> CpuMesh {
         let faces: [([f32; 3], [f32; 3], [f32; 4], [[f32; 3]; 4]); 6] = [
-            ([0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0, 1.0], [[-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [0.5, 0.5, 0.5], [-0.5, 0.5, 0.5]]),
-            ([0.0, 0.0, -1.0], [-1.0, 0.0, 0.0], [-1.0, 0.0, 0.0, 1.0], [[0.5, -0.5, -0.5], [-0.5, -0.5, -0.5], [-0.5, 0.5, -0.5], [0.5, 0.5, -0.5]]),
-            ([1.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, 0.0, -1.0, 1.0], [[0.5, -0.5, 0.5], [0.5, -0.5, -0.5], [0.5, 0.5, -0.5], [0.5, 0.5, 0.5]]),
-            ([-1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0, 1.0], [[-0.5, -0.5, -0.5], [-0.5, -0.5, 0.5], [-0.5, 0.5, 0.5], [-0.5, 0.5, -0.5]]),
-            ([0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0, 1.0], [[-0.5, 0.5, 0.5], [0.5, 0.5, 0.5], [0.5, 0.5, -0.5], [-0.5, 0.5, -0.5]]),
-            ([0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0, 1.0], [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0.5, -0.5, 0.5], [-0.5, -0.5, 0.5]]),
+            (
+                [0.0, 0.0, 1.0],
+                [1.0, 0.0, 0.0],
+                [1.0, 0.0, 0.0, 1.0],
+                [
+                    [-0.5, -0.5, 0.5],
+                    [0.5, -0.5, 0.5],
+                    [0.5, 0.5, 0.5],
+                    [-0.5, 0.5, 0.5],
+                ],
+            ),
+            (
+                [0.0, 0.0, -1.0],
+                [-1.0, 0.0, 0.0],
+                [-1.0, 0.0, 0.0, 1.0],
+                [
+                    [0.5, -0.5, -0.5],
+                    [-0.5, -0.5, -0.5],
+                    [-0.5, 0.5, -0.5],
+                    [0.5, 0.5, -0.5],
+                ],
+            ),
+            (
+                [1.0, 0.0, 0.0],
+                [0.0, 0.0, -1.0],
+                [0.0, 0.0, -1.0, 1.0],
+                [
+                    [0.5, -0.5, 0.5],
+                    [0.5, -0.5, -0.5],
+                    [0.5, 0.5, -0.5],
+                    [0.5, 0.5, 0.5],
+                ],
+            ),
+            (
+                [-1.0, 0.0, 0.0],
+                [0.0, 0.0, 1.0],
+                [0.0, 0.0, 1.0, 1.0],
+                [
+                    [-0.5, -0.5, -0.5],
+                    [-0.5, -0.5, 0.5],
+                    [-0.5, 0.5, 0.5],
+                    [-0.5, 0.5, -0.5],
+                ],
+            ),
+            (
+                [0.0, 1.0, 0.0],
+                [1.0, 0.0, 0.0],
+                [1.0, 0.0, 0.0, 1.0],
+                [
+                    [-0.5, 0.5, 0.5],
+                    [0.5, 0.5, 0.5],
+                    [0.5, 0.5, -0.5],
+                    [-0.5, 0.5, -0.5],
+                ],
+            ),
+            (
+                [0.0, -1.0, 0.0],
+                [1.0, 0.0, 0.0],
+                [1.0, 0.0, 0.0, 1.0],
+                [
+                    [-0.5, -0.5, -0.5],
+                    [0.5, -0.5, -0.5],
+                    [0.5, -0.5, 0.5],
+                    [-0.5, -0.5, 0.5],
+                ],
+            ),
         ];
-        let uvs = [[0.0, 1.0], [uv_scale.x, 1.0], [uv_scale.x, 1.0 - uv_scale.y], [0.0, 1.0 - uv_scale.y]];
+        let uvs = [
+            [0.0, 1.0],
+            [uv_scale.x, 1.0],
+            [uv_scale.x, 1.0 - uv_scale.y],
+            [0.0, 1.0 - uv_scale.y],
+        ];
         let mut verts = Vec::with_capacity(24);
         let mut idx = Vec::with_capacity(36);
         for (fi, (n, _t, tan, pts)) in faces.iter().enumerate() {
@@ -182,7 +252,10 @@ impl GpuMesh {
             }
             idx.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
         }
-        CpuMesh { verts, indices: idx }
+        CpuMesh {
+            verts,
+            indices: idx,
+        }
     }
 
     /// Creates a UV-tiled gridded unit box (`segs = [nx, ny, nz]`) so large architectural walls refine locally.
@@ -197,12 +270,12 @@ impl GpuMesh {
     pub fn subdivided_box_cpu_beveled(uv_scale: Vec2, segs: [usize; 3], bevel: f32) -> CpuMesh {
         let [nx, ny, nz] = [segs[0].max(1), segs[1].max(1), segs[2].max(1)];
         let faces: [(Vec3, Vec3, Vec3, usize, usize); 6] = [
-            (Vec3::Z,  Vec3::X,  Vec3::Y,  nx, ny),
-            (-Vec3::Z, -Vec3::X, Vec3::Y,  nx, ny),
-            (Vec3::X,  -Vec3::Z, Vec3::Y,  nz, ny),
-            (-Vec3::X, Vec3::Z,  Vec3::Y,  nz, ny),
-            (Vec3::Y,  Vec3::X,  -Vec3::Z, nx, nz),
-            (-Vec3::Y, Vec3::X,  Vec3::Z,  nx, nz),
+            (Vec3::Z, Vec3::X, Vec3::Y, nx, ny),
+            (-Vec3::Z, -Vec3::X, Vec3::Y, nx, ny),
+            (Vec3::X, -Vec3::Z, Vec3::Y, nz, ny),
+            (-Vec3::X, Vec3::Z, Vec3::Y, nz, ny),
+            (Vec3::Y, Vec3::X, -Vec3::Z, nx, nz),
+            (-Vec3::Y, Vec3::X, Vec3::Z, nx, nz),
         ];
         let mut verts = Vec::new();
         let mut idx = Vec::new();
@@ -233,7 +306,10 @@ impl GpuMesh {
                 }
             }
         }
-        CpuMesh { verts, indices: idx }
+        CpuMesh {
+            verts,
+            indices: idx,
+        }
     }
 
     /// Generates a watertight chamfered/beveled unit box (`[-0.5, 0.5]^3`) for smooth rounded building pods & curbs.
@@ -242,12 +318,12 @@ impl GpuMesh {
         let h = 0.5 - b;
         // 6 faces * 4 inset corners = 24 outer corners; plus 12 edge bevel quads + 8 corner triangles
         let face_defs: [(Vec3, Vec3, Vec3); 6] = [
-            (Vec3::Z,  Vec3::X,  Vec3::Y),
+            (Vec3::Z, Vec3::X, Vec3::Y),
             (-Vec3::Z, -Vec3::X, Vec3::Y),
-            (Vec3::X,  -Vec3::Z, Vec3::Y),
-            (-Vec3::X, Vec3::Z,  Vec3::Y),
-            (Vec3::Y,  Vec3::X,  -Vec3::Z),
-            (-Vec3::Y, Vec3::X,  Vec3::Z),
+            (Vec3::X, -Vec3::Z, Vec3::Y),
+            (-Vec3::X, Vec3::Z, Vec3::Y),
+            (Vec3::Y, Vec3::X, -Vec3::Z),
+            (-Vec3::Y, Vec3::X, Vec3::Z),
         ];
         let mut verts = Vec::with_capacity(96);
         let mut idx = Vec::with_capacity(144);
@@ -261,7 +337,12 @@ impl GpuMesh {
                 n * 0.5 + rx * h + ry * h,
                 n * 0.5 - rx * h + ry * h,
             ];
-            let uvs = [[0.0, uv_scale.y], [uv_scale.x, uv_scale.y], [uv_scale.x, 0.0], [0.0, 0.0]];
+            let uvs = [
+                [0.0, uv_scale.y],
+                [uv_scale.x, uv_scale.y],
+                [uv_scale.x, 0.0],
+                [0.0, 0.0],
+            ];
             for (k, p) in pts.iter().enumerate() {
                 verts.push(Vertex {
                     pos: p.to_array(),
@@ -279,7 +360,11 @@ impl GpuMesh {
                 let u = (p.x + p.z + 1.0) * 0.5 * uv_scale.x;
                 let v = (0.5 - p.y) * uv_scale.y;
                 let t = Vec3::Y.cross(n);
-                let tan = if t.length_squared() > 1e-4 { t.normalize() } else { Vec3::X };
+                let tan = if t.length_squared() > 1e-4 {
+                    t.normalize()
+                } else {
+                    Vec3::X
+                };
                 verts.push(Vertex {
                     pos: p.to_array(),
                     normal: n.normalize_or_zero().to_array(),
@@ -297,19 +382,19 @@ impl GpuMesh {
         };
         let edges: [(Vec3, Vec3, Vec3); 12] = [
             // 4 vertical edges
-            (Vec3::new(0.5, 0.0, h),   Vec3::new(h, 0.0, 0.5),   Vec3::Y),
-            (Vec3::new(-h, 0.0, 0.5),  Vec3::new(-0.5, 0.0, h),  Vec3::Y),
+            (Vec3::new(0.5, 0.0, h), Vec3::new(h, 0.0, 0.5), Vec3::Y),
+            (Vec3::new(-h, 0.0, 0.5), Vec3::new(-0.5, 0.0, h), Vec3::Y),
             (Vec3::new(-0.5, 0.0, -h), Vec3::new(-h, 0.0, -0.5), Vec3::Y),
-            (Vec3::new(h, 0.0, -0.5),  Vec3::new(0.5, 0.0, -h),  Vec3::Y),
+            (Vec3::new(h, 0.0, -0.5), Vec3::new(0.5, 0.0, -h), Vec3::Y),
             // 4 top horizontal edges
-            (Vec3::new(0.0, 0.5, h),   Vec3::new(0.0, h, 0.5),   Vec3::X),
-            (Vec3::new(0.0, h, -0.5),  Vec3::new(0.0, 0.5, -h),  Vec3::X),
-            (Vec3::new(0.5, h, 0.0),   Vec3::new(h, 0.5, 0.0),   Vec3::Z),
-            (Vec3::new(-h, 0.5, 0.0),  Vec3::new(-0.5, h, 0.0),  Vec3::Z),
+            (Vec3::new(0.0, 0.5, h), Vec3::new(0.0, h, 0.5), Vec3::X),
+            (Vec3::new(0.0, h, -0.5), Vec3::new(0.0, 0.5, -h), Vec3::X),
+            (Vec3::new(0.5, h, 0.0), Vec3::new(h, 0.5, 0.0), Vec3::Z),
+            (Vec3::new(-h, 0.5, 0.0), Vec3::new(-0.5, h, 0.0), Vec3::Z),
             // 4 bottom horizontal edges
-            (Vec3::new(0.0, -h, 0.5),  Vec3::new(0.0, -0.5, h),  Vec3::X),
+            (Vec3::new(0.0, -h, 0.5), Vec3::new(0.0, -0.5, h), Vec3::X),
             (Vec3::new(0.0, -0.5, -h), Vec3::new(0.0, -h, -0.5), Vec3::X),
-            (Vec3::new(h, -0.5, 0.0),  Vec3::new(0.5, -h, 0.0),  Vec3::Z),
+            (Vec3::new(h, -0.5, 0.0), Vec3::new(0.5, -h, 0.0), Vec3::Z),
             (Vec3::new(-0.5, -h, 0.0), Vec3::new(-h, -0.5, 0.0), Vec3::Z),
         ];
         for (a, b_pt, axis) in edges {
@@ -347,7 +432,10 @@ impl GpuMesh {
                 }
             }
         }
-        CpuMesh { verts, indices: idx }
+        CpuMesh {
+            verts,
+            indices: idx,
+        }
     }
 
     /// Generates a smooth closed unit cylinder (`radius = 0.5, height = 1.0` along Y) for tubular rails, pipes & manholes.
@@ -369,10 +457,30 @@ impl GpuMesh {
             let t1 = Vec3::new(-n1.z, 0.0, n1.x).extend(1.0).to_array();
             let u0 = i as f32 / s as f32;
             let u1 = (i + 1) as f32 / s as f32;
-            verts.push(Vertex { pos: p0_b.to_array(), normal: n0.to_array(), uv: [u0, 1.0], tangent: t0 });
-            verts.push(Vertex { pos: p1_b.to_array(), normal: n1.to_array(), uv: [u1, 1.0], tangent: t1 });
-            verts.push(Vertex { pos: p1_t.to_array(), normal: n1.to_array(), uv: [u1, 0.0], tangent: t1 });
-            verts.push(Vertex { pos: p0_t.to_array(), normal: n0.to_array(), uv: [u0, 0.0], tangent: t0 });
+            verts.push(Vertex {
+                pos: p0_b.to_array(),
+                normal: n0.to_array(),
+                uv: [u0, 1.0],
+                tangent: t0,
+            });
+            verts.push(Vertex {
+                pos: p1_b.to_array(),
+                normal: n1.to_array(),
+                uv: [u1, 1.0],
+                tangent: t1,
+            });
+            verts.push(Vertex {
+                pos: p1_t.to_array(),
+                normal: n1.to_array(),
+                uv: [u1, 0.0],
+                tangent: t1,
+            });
+            verts.push(Vertex {
+                pos: p0_t.to_array(),
+                normal: n0.to_array(),
+                uv: [u0, 0.0],
+                tangent: t0,
+            });
             idx.extend_from_slice(&[b, b + 2, b + 1, b, b + 3, b + 2]);
 
             // Top & bottom caps (disk UV mapped 0..1 for manhole grates)
@@ -398,7 +506,10 @@ impl GpuMesh {
             }
             idx.extend_from_slice(&[bb, bb + 1, bb + 2]);
         }
-        CpuMesh { verts, indices: idx }
+        CpuMesh {
+            verts,
+            indices: idx,
+        }
     }
 
     /// Generates a refined 16-sided domed cafe umbrella canopy with scalloped valance skirt, top finial & underside ribs (`radius = 0.5`).
@@ -415,21 +526,32 @@ impl GpuMesh {
             (0.50, -0.24, 1.0),
         ];
 
-        let mut push_tri_ds = |a: Vec3, b: Vec3, c: Vec3, uva: [f32; 2], uvb: [f32; 2], uvc: [f32; 2]| {
-            let n = (b - a).cross(c - a).normalize_or_zero();
-            let tan = (b - a).normalize_or_zero().extend(1.0).to_array();
-            let b0 = verts.len() as u32;
-            for (pt, uv) in [(a, uva), (b, uvb), (c, uvc)] {
-                verts.push(Vertex { pos: pt.to_array(), normal: n.to_array(), uv, tangent: tan });
-            }
-            idx.extend_from_slice(&[b0, b0 + 1, b0 + 2]);
-            let n_bot = -n;
-            let b1 = verts.len() as u32;
-            for (pt, uv) in [(a, uva), (c, uvc), (b, uvb)] {
-                verts.push(Vertex { pos: pt.to_array(), normal: n_bot.to_array(), uv, tangent: tan });
-            }
-            idx.extend_from_slice(&[b1, b1 + 1, b1 + 2]);
-        };
+        let mut push_tri_ds =
+            |a: Vec3, b: Vec3, c: Vec3, uva: [f32; 2], uvb: [f32; 2], uvc: [f32; 2]| {
+                let n = (b - a).cross(c - a).normalize_or_zero();
+                let tan = (b - a).normalize_or_zero().extend(1.0).to_array();
+                let b0 = verts.len() as u32;
+                for (pt, uv) in [(a, uva), (b, uvb), (c, uvc)] {
+                    verts.push(Vertex {
+                        pos: pt.to_array(),
+                        normal: n.to_array(),
+                        uv,
+                        tangent: tan,
+                    });
+                }
+                idx.extend_from_slice(&[b0, b0 + 1, b0 + 2]);
+                let n_bot = -n;
+                let b1 = verts.len() as u32;
+                for (pt, uv) in [(a, uva), (c, uvc), (b, uvb)] {
+                    verts.push(Vertex {
+                        pos: pt.to_array(),
+                        normal: n_bot.to_array(),
+                        uv,
+                        tangent: tan,
+                    });
+                }
+                idx.extend_from_slice(&[b1, b1 + 1, b1 + 2]);
+            };
 
         let apex = Vec3::new(0.0, 0.50, 0.0);
         for i in 0..s {
@@ -443,7 +565,14 @@ impl GpuMesh {
             // Top finial cap
             let r0p0 = Vec3::new(dir0.x * rings[0].0, rings[0].1, dir0.z * rings[0].0);
             let r0p1 = Vec3::new(dir1.x * rings[0].0, rings[0].1, dir1.z * rings[0].0);
-            push_tri_ds(apex, r0p1, r0p0, [0.5, 0.0], [u1, rings[0].2], [u0, rings[0].2]);
+            push_tri_ds(
+                apex,
+                r0p1,
+                r0p0,
+                [0.5, 0.0],
+                [u1, rings[0].2],
+                [u0, rings[0].2],
+            );
 
             // Curved dome panels
             for w in 0..3 {
@@ -467,7 +596,10 @@ impl GpuMesh {
             push_tri_ds(ev0, ev1, sk1, [u0, 0.85], [u1, 0.85], [u1, 1.0]);
             push_tri_ds(ev0, sk1, sk0, [u0, 0.85], [u1, 1.0], [u0, 1.0]);
         }
-        CpuMesh { verts, indices: idx }
+        CpuMesh {
+            verts,
+            indices: idx,
+        }
     }
 
     /// Generates a unit 1x1 quad on the XY plane (`z = 0`, facing `+Z`).
@@ -475,12 +607,35 @@ impl GpuMesh {
         let n = [0.0, 0.0, 1.0];
         let tan = [1.0, 0.0, 0.0, 1.0];
         let verts = vec![
-            Vertex { pos: [-0.5, -0.5, 0.0], normal: n, uv: [0.0, 1.0], tangent: tan },
-            Vertex { pos: [0.5, -0.5, 0.0], normal: n, uv: [1.0, 1.0], tangent: tan },
-            Vertex { pos: [0.5, 0.5, 0.0], normal: n, uv: [1.0, 0.0], tangent: tan },
-            Vertex { pos: [-0.5, 0.5, 0.0], normal: n, uv: [0.0, 0.0], tangent: tan },
+            Vertex {
+                pos: [-0.5, -0.5, 0.0],
+                normal: n,
+                uv: [0.0, 1.0],
+                tangent: tan,
+            },
+            Vertex {
+                pos: [0.5, -0.5, 0.0],
+                normal: n,
+                uv: [1.0, 1.0],
+                tangent: tan,
+            },
+            Vertex {
+                pos: [0.5, 0.5, 0.0],
+                normal: n,
+                uv: [1.0, 0.0],
+                tangent: tan,
+            },
+            Vertex {
+                pos: [-0.5, 0.5, 0.0],
+                normal: n,
+                uv: [0.0, 0.0],
+                tangent: tan,
+            },
         ];
-        CpuMesh { verts, indices: vec![0, 1, 2, 0, 2, 3] }
+        CpuMesh {
+            verts,
+            indices: vec![0, 1, 2, 0, 2, 3],
+        }
     }
 
     pub fn unit_quad_xy(device: &wgpu::Device, double_sided: bool) -> Self {
@@ -539,7 +694,9 @@ impl GpuMesh {
         for mesh in doc.meshes() {
             for prim in mesh.primitives() {
                 let reader = prim.reader(|b| Some(&buffers[b.index()]));
-                let Some(pos_iter) = reader.read_positions() else { continue };
+                let Some(pos_iter) = reader.read_positions() else {
+                    continue;
+                };
                 let base_v = verts.len() as u32;
                 let positions: Vec<[f32; 3]> = pos_iter.collect();
                 let normals: Vec<[f32; 3]> = reader
@@ -591,7 +748,11 @@ impl GpuMesh {
         Some(CpuMesh { verts, indices })
     }
 
-    pub fn load_gltf_normalized(device: &wgpu::Device, path: &Path, target_extent: f32) -> Option<Self> {
+    pub fn load_gltf_normalized(
+        device: &wgpu::Device,
+        path: &Path,
+        target_extent: f32,
+    ) -> Option<Self> {
         let cpu = Self::load_gltf_cpu(path, target_extent)?;
         Some(Self::from_cpu(device, &path.to_string_lossy(), &cpu))
     }
@@ -662,10 +823,26 @@ pub fn procedural_debris_cpu(seed: u32, kind: DebrisShapeKind) -> CpuMesh {
     match kind {
         DebrisShapeKind::FlatSlab | DebrisShapeKind::WoodSplinter => {
             let is_splinter = kind == DebrisShapeKind::WoodSplinter;
-            let n_sides = if is_splinter { 5 } else { 5 + (seed as usize % 2) };
-            let aspect_x = if is_splinter { 2.2 + next_f() * 1.1 } else { 0.8 + next_f() * 0.7 };
-            let aspect_z = if is_splinter { 0.35 + next_f() * 0.2 } else { 0.7 + next_f() * 0.6 };
-            let half_h = if is_splinter { 0.10 + next_f() * 0.06 } else { 0.09 + next_f() * 0.04 };
+            let n_sides = if is_splinter {
+                5
+            } else {
+                5 + (seed as usize % 2)
+            };
+            let aspect_x = if is_splinter {
+                2.2 + next_f() * 1.1
+            } else {
+                0.8 + next_f() * 0.7
+            };
+            let aspect_z = if is_splinter {
+                0.35 + next_f() * 0.2
+            } else {
+                0.7 + next_f() * 0.6
+            };
+            let half_h = if is_splinter {
+                0.10 + next_f() * 0.06
+            } else {
+                0.09 + next_f() * 0.04
+            };
 
             let mut top_ring = Vec::with_capacity(n_sides);
             let mut bot_ring = Vec::with_capacity(n_sides);
@@ -673,7 +850,11 @@ pub fn procedural_debris_cpu(seed: u32, kind: DebrisShapeKind) -> CpuMesh {
                 let base_a = (i as f32 / n_sides as f32) * std::f32::consts::TAU;
                 let angle = base_a + (next_f() - 0.5) * 0.32;
                 // Notch one or two vertices inward for realistic broken tile corners
-                let notch = if next_f() < 0.25 { 0.58 } else { 0.85 + next_f() * 0.32 };
+                let notch = if next_f() < 0.25 {
+                    0.58
+                } else {
+                    0.85 + next_f() * 0.32
+                };
                 let x = angle.cos() * 0.45 * notch * aspect_x;
                 let z = angle.sin() * 0.45 * notch * aspect_z;
                 top_ring.push(Vec3::new(x, half_h * (0.9 + next_f() * 0.2), z));
@@ -700,10 +881,15 @@ pub fn procedural_debris_cpu(seed: u32, kind: DebrisShapeKind) -> CpuMesh {
             let cut_d1 = 0.24 + next_f() * 0.14;
             let cut_n2 = Vec3::new(next_f() - 0.5, -0.4, next_f() - 0.5).normalize();
             let cut_d2 = 0.22 + next_f() * 0.14;
-            let squash = Vec3::new(0.75 + next_f() * 0.55, 0.55 + next_f() * 0.45, 0.75 + next_f() * 0.55);
+            let squash = Vec3::new(
+                0.75 + next_f() * 0.55,
+                0.55 + next_f() * 0.45,
+                0.75 + next_f() * 0.55,
+            );
 
             let perturb = |p: Vec3| -> Vec3 {
-                let h = ((p.x * 13.7 + p.y * 27.1 + p.z * 41.3 + seed as f32).sin() * 0.5 + 0.5) * 0.22;
+                let h =
+                    ((p.x * 13.7 + p.y * 27.1 + p.z * 41.3 + seed as f32).sin() * 0.5 + 0.5) * 0.22;
                 let mut v = p * squash * (0.82 + h);
                 let p1 = v.dot(cut_n1);
                 if p1 > cut_d1 {
@@ -759,7 +945,14 @@ pub fn fracture_cpu_mesh(src: &CpuMesh, grid: [usize; 3]) -> Vec<(CpuMesh, Vec3,
     }
 
     let mut buckets: Vec<(Vec<Vertex>, Vec<u32>, Vec3, Vec3)> = (0..seeds.len())
-        .map(|_| (Vec::new(), Vec::new(), Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)))
+        .map(|_| {
+            (
+                Vec::new(),
+                Vec::new(),
+                Vec3::splat(f32::MAX),
+                Vec3::splat(f32::MIN),
+            )
+        })
         .collect();
 
     for tri in src.indices.chunks_exact(3) {
@@ -891,7 +1084,10 @@ mod tests {
             let p = Vec3::from(v.pos);
             // Face centres have exactly one axis at ±0.5 and the other two at 0.
             if p.x.abs() < 1e-6 && p.y.abs() < 1e-6 && (p.z.abs() - 0.5).abs() < 1e-6 {
-                assert!((n.z.abs() - 1.0).abs() < 1e-3, "face centre normal tilted: {n:?}");
+                assert!(
+                    (n.z.abs() - 1.0).abs() < 1e-3,
+                    "face centre normal tilted: {n:?}"
+                );
             }
         }
     }

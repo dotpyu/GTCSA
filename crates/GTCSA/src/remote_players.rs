@@ -1,13 +1,13 @@
-use std::collections::HashMap;
-use glam::{Mat4, Vec3};
-use engine_core::MaterialKind;
-use engine_physics::{ColliderHandle, ColliderTag, HybridPhysicsWorld};
-use engine_physics::world::ColliderKind;
-use engine_render::{DrawCmd, Renderer};
 use crate::character_rig::{CharacterAnimState, RiggedCharacter};
 use crate::map_de_snow::MapAssets;
 use crate::net_client::{CharacterChoice, PlayerNetState};
 use crate::weapons::WeaponKind;
+use engine_core::MaterialKind;
+use engine_physics::world::ColliderKind;
+use engine_physics::{ColliderHandle, ColliderTag, HybridPhysicsWorld};
+use engine_render::{DrawCmd, Renderer};
+use glam::{Mat4, Vec3};
+use std::collections::HashMap;
 
 pub const REMOTE_COLLIDER_ID_OFFSET: u32 = 10_000;
 
@@ -25,7 +25,11 @@ pub struct CharacterTemplates {
 }
 
 impl CharacterTemplates {
-    pub fn instantiate(&self, renderer: &mut Renderer, ch: CharacterChoice) -> Option<RiggedCharacter> {
+    pub fn instantiate(
+        &self,
+        renderer: &mut Renderer,
+        ch: CharacterChoice,
+    ) -> Option<RiggedCharacter> {
         let src = match ch {
             CharacterChoice::Sul => self.sul.as_ref(),
             CharacterChoice::Botty => self.botty.as_ref(),
@@ -173,7 +177,12 @@ impl RemotePlayer {
         self.hp = st.hp;
     }
 
-    pub fn set_character(&mut self, renderer: &mut Renderer, templates: &CharacterTemplates, ch: CharacterChoice) {
+    pub fn set_character(
+        &mut self,
+        renderer: &mut Renderer,
+        templates: &CharacterTemplates,
+        ch: CharacterChoice,
+    ) {
         if self.character != ch || self.rig.is_none() {
             self.character = ch;
             self.rig = templates.instantiate(renderer, ch);
@@ -184,14 +193,30 @@ impl RemotePlayer {
         weapon_from_idx(self.weapon_idx)
     }
 
-    pub fn step(&mut self, world: &mut HybridPhysicsWorld, renderer: &Renderer, time: f32, dt: f32) {
+    pub fn step(
+        &mut self,
+        world: &mut HybridPhysicsWorld,
+        renderer: &Renderer,
+        time: f32,
+        dt: f32,
+    ) {
         self.pos = self.pos.lerp(self.target_pos, (dt * 16.0).min(1.0));
         self.recoil_kick = (self.recoil_kick - dt * 7.0).max(0.0);
 
         let alive = self.hp > 0.0;
-        let off = if alive { Vec3::ZERO } else { Vec3::new(0.0, -50.0, 0.0) };
-        world.set_collider_position(self.body_col, self.pos + Vec3::Y * (0.72 - self.crouch_t * 0.18) + off);
-        world.set_collider_position(self.head_col, self.pos + Vec3::Y * (1.56 - self.crouch_t * 0.40) + off);
+        let off = if alive {
+            Vec3::ZERO
+        } else {
+            Vec3::new(0.0, -50.0, 0.0)
+        };
+        world.set_collider_position(
+            self.body_col,
+            self.pos + Vec3::Y * (0.72 - self.crouch_t * 0.18) + off,
+        );
+        world.set_collider_position(
+            self.head_col,
+            self.pos + Vec3::Y * (1.56 - self.crouch_t * 0.40) + off,
+        );
 
         if dt > 1e-4 {
             let dyaw = (self.body_yaw - self.prev_body_yaw + std::f32::consts::PI)
@@ -237,7 +262,8 @@ impl RemotePlayer {
         }
         let target_snow = if bullet_time > 0.01 { -2.0 } else { 0.0 };
         if let Some(rig) = &self.rig {
-            let char_world = Mat4::from_translation(self.pos) * Mat4::from_rotation_y(self.body_yaw);
+            let char_world =
+                Mat4::from_translation(self.pos) * Mat4::from_rotation_y(self.body_yaw);
             out.push(DrawCmd {
                 mesh_id: rig.mesh_id,
                 material_id: rig.material_id,
@@ -262,7 +288,11 @@ impl RemotePlayer {
                 WeaponKind::SmokeGrenade => (assets.smoke_mesh, assets.mat_smoke),
                 WeaponKind::Flashbang => (assets.flash_mesh, assets.mat_flash),
             };
-            let w_mat = rig.weapon_hand_matrix(char_world, kind == WeaponKind::Knife, kind == WeaponKind::Deagle);
+            let w_mat = rig.weapon_hand_matrix(
+                char_world,
+                kind == WeaponKind::Knife,
+                kind == WeaponKind::Deagle,
+            );
             out.push(DrawCmd {
                 mesh_id,
                 material_id,
@@ -305,7 +335,11 @@ pub fn weapon_from_idx(idx: u8) -> WeaponKind {
     }
 }
 
-pub fn remove_remote_player(world: &mut HybridPhysicsWorld, map: &mut HashMap<u32, RemotePlayer>, id: u32) {
+pub fn remove_remote_player(
+    world: &mut HybridPhysicsWorld,
+    map: &mut HashMap<u32, RemotePlayer>,
+    id: u32,
+) {
     if let Some(rp) = map.remove(&id) {
         world.set_collider_position(rp.body_col, Vec3::new(0.0, -200.0, 0.0));
         world.set_collider_position(rp.head_col, Vec3::new(0.0, -200.0, 0.0));

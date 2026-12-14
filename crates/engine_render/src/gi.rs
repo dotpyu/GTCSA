@@ -1,6 +1,6 @@
 use bytemuck::{Pod, Zeroable};
-use glam::Vec3;
 use engine_core::Aabb;
+use glam::Vec3;
 
 pub const PROBE_DIMS: [u32; 3] = [16, 4, 16];
 pub const PROBE_CELL_SIZE: f32 = 6.0;
@@ -90,7 +90,16 @@ impl DynamicGiSystem {
         // Priority pass for dirty probes (e.g. wall destroyed)
         for idx in 0..PROBE_COUNT {
             if self.dirty[idx] {
-                self.recompute_probe(idx, sun_dir, sun_color, sun_int, sky_zenith, sky_horizon, occluders, lights);
+                self.recompute_probe(
+                    idx,
+                    sun_dir,
+                    sun_color,
+                    sun_int,
+                    sky_zenith,
+                    sky_horizon,
+                    occluders,
+                    lights,
+                );
                 self.dirty[idx] = false;
                 updated += 1;
                 if updated >= budget * 2 {
@@ -103,7 +112,16 @@ impl DynamicGiSystem {
         for _ in 0..budget {
             let idx = self.cursor;
             self.cursor = (self.cursor + 1) % PROBE_COUNT;
-            self.recompute_probe(idx, sun_dir, sun_color, sun_int, sky_zenith, sky_horizon, occluders, lights);
+            self.recompute_probe(
+                idx,
+                sun_dir,
+                sun_color,
+                sun_int,
+                sky_zenith,
+                sky_horizon,
+                occluders,
+                lights,
+            );
         }
 
         queue.write_buffer(&self.probe_buf, 0, bytemuck::cast_slice(&self.probes));
@@ -160,12 +178,14 @@ impl DynamicGiSystem {
                 sky_zenith * (0.65 * sky_vis)
             } else if d.y < -0.1 {
                 // Upward snow bounce when outdoors, warm concrete bounce indoors
-                let snow_bounce = Vec3::new(0.62, 0.68, 0.78) * (sun_int * 0.22 * sun_vis + 0.18 * sky_vis);
+                let snow_bounce =
+                    Vec3::new(0.62, 0.68, 0.78) * (sun_int * 0.22 * sun_vis + 0.18 * sky_vis);
                 let indoor_bounce = Vec3::new(0.18, 0.16, 0.14);
                 indoor_bounce.lerp(snow_bounce, sky_vis)
             } else {
                 let side_sky = sky_horizon * (0.45 * sky_vis);
-                let sun_bounce = sun_color * (sun_int * 0.18 * sun_vis * (d.dot(sun_dir).max(0.0) * 0.5 + 0.5));
+                let sun_bounce =
+                    sun_color * (sun_int * 0.18 * sun_vis * (d.dot(sun_dir).max(0.0) * 0.5 + 0.5));
                 side_sky + sun_bounce
             };
 
@@ -181,7 +201,8 @@ impl DynamicGiSystem {
                 let dist = to_l.length();
                 if dist < rad_l * 1.35 && dist > 0.1 {
                     let ldir = to_l / dist;
-                    let w = (1.0 - dist / (rad_l * 1.35)).powi(2) * (d.dot(ldir).max(0.0) * 0.7 + 0.3);
+                    let w =
+                        (1.0 - dist / (rad_l * 1.35)).powi(2) * (d.dot(ldir).max(0.0) * 0.7 + 0.3);
                     if !is_ray_occluded(p, ldir, dist - 0.2, occluders) {
                         let col = Vec3::from_slice(&lt.color_int[..3]) * lt.color_int[3];
                         rad += col * (w * 0.18);

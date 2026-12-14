@@ -1,10 +1,10 @@
-use glam::{Mat4, Vec3};
-use rapier3d::prelude::{ColliderHandle, RigidBodyHandle};
-use engine_core::{Aabb, MaterialKind};
 use crate::fracture_prop::FractureProp;
 use crate::mesh_destruction::{BatchImpactResult, DestructibleBatch};
 use crate::voxel_wall::VoxelWall;
 use crate::world::{ColliderKind, ColliderTag, HybridPhysicsWorld};
+use engine_core::{Aabb, MaterialKind};
+use glam::{Mat4, Vec3};
+use rapier3d::prelude::{ColliderHandle, RigidBodyHandle};
 
 pub struct WallCell {
     pub center: Vec3,
@@ -39,7 +39,8 @@ const MAX_DEBRIS_CHUNKS: usize = 220;
 /// Historical default before quality presets existed.
 const DEFAULT_DEBRIS_CHUNKS: usize = 180;
 
-pub struct DebrisChunk {    pub body: RigidBodyHandle,
+pub struct DebrisChunk {
+    pub body: RigidBodyHandle,
     pub half: Vec3,
     pub material: MaterialKind,
     pub material_id: usize,
@@ -85,7 +86,8 @@ impl DestructionSystem {
         self.debris_cap = cap.clamp(1, MAX_DEBRIS_CHUNKS);
     }
 
-    fn next_f32(&mut self) -> f32 {        let mut x = self.rng_state;
+    fn next_f32(&mut self) -> f32 {
+        let mut x = self.rng_state;
         x ^= x << 13;
         x ^= x >> 7;
         x ^= x << 17;
@@ -246,7 +248,13 @@ impl DestructionSystem {
     }
 
     /// Applies radial explosive destruction across all destructible wall cells and props.
-    pub fn apply_explosion(&mut self, world: &mut HybridPhysicsWorld, center: Vec3, radius: f32, max_dmg: f32) {
+    pub fn apply_explosion(
+        &mut self,
+        world: &mut HybridPhysicsWorld,
+        center: Vec3,
+        radius: f32,
+        max_dmg: f32,
+    ) {
         let mut destroyed = Vec::new();
         for wall in &self.walls {
             for (ci, cell) in wall.cells.iter().enumerate() {
@@ -295,7 +303,16 @@ impl DestructionSystem {
         // Blast holes directly into fine-grained voxel walls & corners
         for vw_idx in 0..self.voxel_walls.len() {
             let dir = (center - self.voxel_walls[vw_idx].origin).normalize_or_zero();
-            self.damage_voxel_wall(world, vw_idx as u32, center, -dir, radius * 0.65, max_dmg * 1.4, true, dir);
+            self.damage_voxel_wall(
+                world,
+                vw_idx as u32,
+                center,
+                -dir,
+                radius * 0.65,
+                max_dmg * 1.4,
+                true,
+                dir,
+            );
         }
 
         // Break struck pieces off original fracture props
@@ -330,7 +347,11 @@ impl DestructionSystem {
         hit_batches.sort_by(|a, b| a.2.total_cmp(&b.2));
         for (bid, sample_pt, dist) in hit_batches.into_iter().take(18) {
             let dir = (sample_pt - center).normalize_or_zero();
-            let push = if dir.length_squared() < 0.1 { Vec3::Y } else { dir };
+            let push = if dir.length_squared() < 0.1 {
+                Vec3::Y
+            } else {
+                dir
+            };
             let eff_radius = (radius - dist * 0.45).clamp(0.45, radius * 0.85);
             let eff_dmg = max_dmg * 1.6 * (1.0 - dist / r_pad).max(0.25);
             self.damage_mesh_batch(world, bid, sample_pt, -push, eff_radius, eff_dmg, 4.5, push);
@@ -353,12 +374,22 @@ impl DestructionSystem {
         let idx = batch_id as usize;
         let res = {
             let batch = self.mesh_batches.get_mut(idx)?;
-            batch.apply_impact(world, hit_pos, hit_normal, impulse_dir, radius, damage, pen_energy)
+            batch.apply_impact(
+                world,
+                hit_pos,
+                hit_normal,
+                impulse_dir,
+                radius,
+                damage,
+                pen_energy,
+            )
         };
         if let Some(batch) = self.mesh_batches.get_mut(idx) {
             // Rebuild collider immediately on a through-breach or glass shatter so bullets pass through right away;
             // defer surface-only crater collider rebuilds to step_debris's per-frame budget.
-            if batch.dirty_collider && (res.breached || (res.smashed && res.material == MaterialKind::Glass)) {
+            if batch.dirty_collider
+                && (res.breached || (res.smashed && res.material == MaterialKind::Glass))
+            {
                 batch.rebuild_collider(world);
             }
         }
@@ -368,7 +399,8 @@ impl DestructionSystem {
         }
         let power_scale = (damage / 34.0).clamp(0.45, 1.85);
         if !res.debris_shards.is_empty() {
-            let is_thin_or_plate = res.material == MaterialKind::Glass || res.material == MaterialKind::Metal;
+            let is_thin_or_plate =
+                res.material == MaterialKind::Glass || res.material == MaterialKind::Metal;
             let vel_boost = if res.breached { 1.35 } else { 0.85 } * power_scale.clamp(0.6, 1.6);
             let max_shards = match res.material {
                 MaterialKind::Metal if !res.breached => 2,
@@ -377,14 +409,36 @@ impl DestructionSystem {
             };
             for &(shard_pos, shard_ext) in res.debris_shards.iter().take(max_shards) {
                 let half = if is_thin_or_plate {
-                    Vec3::new(shard_ext, (shard_ext * 0.22).max(0.015), shard_ext * (0.65 + self.next_f32() * 0.5))
+                    Vec3::new(
+                        shard_ext,
+                        (shard_ext * 0.22).max(0.015),
+                        shard_ext * (0.65 + self.next_f32() * 0.5),
+                    )
                 } else {
-                    Vec3::splat(shard_ext) * Vec3::new(0.8 + self.next_f32() * 0.4, 0.55 + self.next_f32() * 0.4, 0.8 + self.next_f32() * 0.4)
+                    Vec3::splat(shard_ext)
+                        * Vec3::new(
+                            0.8 + self.next_f32() * 0.4,
+                            0.55 + self.next_f32() * 0.4,
+                            0.8 + self.next_f32() * 0.4,
+                        )
                 };
-                let spread = Vec3::new((self.next_f32() - 0.5) * 4.8, 0.9 + self.next_f32() * 2.4, (self.next_f32() - 0.5) * 4.8);
-                let vel = (hit_normal * (2.5 + self.next_f32() * 2.0) + impulse_dir * 2.5 + spread) * vel_boost;
-                let rot = Vec3::new(self.next_f32() * 6.28, self.next_f32() * 6.28, self.next_f32() * 6.28);
-                let angvel = Vec3::new((self.next_f32() - 0.5) * 16.0, (self.next_f32() - 0.5) * 16.0, (self.next_f32() - 0.5) * 16.0);
+                let spread = Vec3::new(
+                    (self.next_f32() - 0.5) * 4.8,
+                    0.9 + self.next_f32() * 2.4,
+                    (self.next_f32() - 0.5) * 4.8,
+                );
+                let vel = (hit_normal * (2.5 + self.next_f32() * 2.0) + impulse_dir * 2.5 + spread)
+                    * vel_boost;
+                let rot = Vec3::new(
+                    self.next_f32() * 6.28,
+                    self.next_f32() * 6.28,
+                    self.next_f32() * 6.28,
+                );
+                let angvel = Vec3::new(
+                    (self.next_f32() - 0.5) * 16.0,
+                    (self.next_f32() - 0.5) * 16.0,
+                    (self.next_f32() - 0.5) * 16.0,
+                );
                 let (body, _) = world.add_dynamic_box_oriented(
                     shard_pos + hit_normal * 0.08,
                     half,
@@ -415,10 +469,28 @@ impl DestructionSystem {
         } else {
             let chip_count = match res.material {
                 MaterialKind::Metal => 1,
-                MaterialKind::Glass => if res.breached { 8 } else { 3 },
+                MaterialKind::Glass => {
+                    if res.breached {
+                        8
+                    } else {
+                        3
+                    }
+                }
                 MaterialKind::Sand => 5,
-                MaterialKind::Wood => if res.breached { 6 } else { 3 },
-                _ => if res.breached { 7 } else { 3 },
+                MaterialKind::Wood => {
+                    if res.breached {
+                        6
+                    } else {
+                        3
+                    }
+                }
+                _ => {
+                    if res.breached {
+                        7
+                    } else {
+                        3
+                    }
+                }
             };
             self.spawn_surface_chips(
                 world,
@@ -458,7 +530,16 @@ impl DestructionSystem {
         let power_scale = (damage / 32.0).clamp(0.45, 1.85);
         if removed.is_empty() {
             // Even when a weak weapon hasn't breached the voxel yet, shatter tiny surface debris chips!
-            self.spawn_surface_chips(world, hit_pos, hit_normal, outer_mat, outer_mat_id, tint, 2, power_scale * 0.7);
+            self.spawn_surface_chips(
+                world,
+                hit_pos,
+                hit_normal,
+                outer_mat,
+                outer_mat_id,
+                tint,
+                2,
+                power_scale * 0.7,
+            );
             return None;
         }
         if vw.dirty_collider {
@@ -468,7 +549,13 @@ impl DestructionSystem {
         self.gi_dirty_points.push(hit_pos);
 
         let first_mat = removed[0].1;
-        let max_spawn = if is_thin && removed.len() > 8 { 14 } else if damage > 80.0 { 10 } else { 5 };
+        let max_spawn = if is_thin && removed.len() > 8 {
+            14
+        } else if damage > 80.0 {
+            10
+        } else {
+            5
+        };
         let stride = (removed.len() / max_spawn).max(1);
         for (pos, mat, is_outer) in removed.into_iter().step_by(stride).take(max_spawn) {
             let is_tile = is_outer && (mat == MaterialKind::Stone || mat == MaterialKind::Concrete);
@@ -492,13 +579,25 @@ impl DestructionSystem {
                 (self.next_f32() - 0.5) * 5.2,
             );
             let vel = if is_tile {
-                hit_normal * (1.4 + self.next_f32() * 1.8) + spread * 0.55 + Vec3::Y * (0.4 + self.next_f32() * 1.2)
+                hit_normal * (1.4 + self.next_f32() * 1.8)
+                    + spread * 0.55
+                    + Vec3::Y * (0.4 + self.next_f32() * 1.2)
             } else {
-                (hit_normal * (2.6 + self.next_f32() * 2.4 + power_scale) + impulse_dir * 2.0 + spread)
+                (hit_normal * (2.6 + self.next_f32() * 2.4 + power_scale)
+                    + impulse_dir * 2.0
+                    + spread)
                     .clamp_length_max(14.0)
             };
-            let rot = Vec3::new(self.next_f32() * 6.28, self.next_f32() * 6.28, self.next_f32() * 6.28);
-            let angvel = Vec3::new((self.next_f32() - 0.5) * 14.0, (self.next_f32() - 0.5) * 14.0, (self.next_f32() - 0.5) * 14.0);
+            let rot = Vec3::new(
+                self.next_f32() * 6.28,
+                self.next_f32() * 6.28,
+                self.next_f32() * 6.28,
+            );
+            let angvel = Vec3::new(
+                (self.next_f32() - 0.5) * 14.0,
+                (self.next_f32() - 0.5) * 14.0,
+                (self.next_f32() - 0.5) * 14.0,
+            );
             let (body, _) = world.add_dynamic_box_oriented(
                 pos + hit_normal * 0.10,
                 half,
@@ -561,11 +660,29 @@ impl DestructionSystem {
             if let Some(p) = fp.pieces.get(target_idx) {
                 self.gi_dirty_points.push(fp.world_pos + p.local_center);
             }
-            self.spawn_surface_chips(world, hit_pos, hit_normal, mat, mat_id, tint, 3, power_scale);
+            self.spawn_surface_chips(
+                world,
+                hit_pos,
+                hit_normal,
+                mat,
+                mat_id,
+                tint,
+                3,
+                power_scale,
+            );
             return true;
         }
         // Weak/first shot only shatters surface and drops small debris instead of breaking the whole piece!
-        self.spawn_surface_chips(world, hit_pos, hit_normal, mat, mat_id, tint, 2, power_scale * 0.65);
+        self.spawn_surface_chips(
+            world,
+            hit_pos,
+            hit_normal,
+            mat,
+            mat_id,
+            tint,
+            2,
+            power_scale * 0.65,
+        );
         false
     }
 
@@ -585,10 +702,22 @@ impl DestructionSystem {
             let rx = 0.65 + self.next_f32() * 0.7;
             let rz = 0.65 + self.next_f32() * 0.7;
             let half = Vec3::new(0.052 * rx, 0.022, 0.042 * rz) * scale.clamp(0.4, 1.8);
-            let spread = Vec3::new((self.next_f32() - 0.5) * 4.4, 0.8 + self.next_f32() * 2.2, (self.next_f32() - 0.5) * 4.4);
+            let spread = Vec3::new(
+                (self.next_f32() - 0.5) * 4.4,
+                0.8 + self.next_f32() * 2.2,
+                (self.next_f32() - 0.5) * 4.4,
+            );
             let vel = (hit_normal * (2.4 + self.next_f32() * 2.0) + spread).clamp_length_max(9.0);
-            let rot = Vec3::new(self.next_f32() * 6.28, self.next_f32() * 6.28, self.next_f32() * 6.28);
-            let angvel = Vec3::new((self.next_f32() - 0.5) * 16.0, (self.next_f32() - 0.5) * 16.0, (self.next_f32() - 0.5) * 16.0);
+            let rot = Vec3::new(
+                self.next_f32() * 6.28,
+                self.next_f32() * 6.28,
+                self.next_f32() * 6.28,
+            );
+            let angvel = Vec3::new(
+                (self.next_f32() - 0.5) * 16.0,
+                (self.next_f32() - 0.5) * 16.0,
+                (self.next_f32() - 0.5) * 16.0,
+            );
             let (body, _) = world.add_dynamic_box_oriented(
                 hit_pos + hit_normal * 0.09,
                 half,
@@ -770,7 +899,12 @@ impl DestructionSystem {
             .filter_map(|d| {
                 let (_, mat) = world.body_transform(d.body)?;
                 let fade = (d.ttl / 1.2).clamp(0.0, 1.0);
-                Some((mat * Mat4::from_scale(d.half * 3.0 * fade), d.tint, d.material_id, d.shard_variant))
+                Some((
+                    mat * Mat4::from_scale(d.half * 3.0 * fade),
+                    d.tint,
+                    d.material_id,
+                    d.shard_variant,
+                ))
             })
             .collect()
     }
@@ -805,6 +939,9 @@ mod tests {
 
         world.step();
         let after = cast_ray(&world, Vec3::new(0.0, 0.5, -5.0), Vec3::Z, 10.0, true);
-        assert!(after.is_none(), "breached wall cell collider should be removed");
+        assert!(
+            after.is_none(),
+            "breached wall cell collider should be removed"
+        );
     }
 }

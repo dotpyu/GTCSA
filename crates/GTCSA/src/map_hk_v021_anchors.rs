@@ -167,7 +167,11 @@ mod tests {
 
     #[test]
     fn extraction_anchor_names_are_stable() {
-        for name in ["Mid-Levels Helipad", "Star Ferry Pier Tunnel", "MTR Emergency Exit"] {
+        for name in [
+            "Mid-Levels Helipad",
+            "Star Ferry Pier Tunnel",
+            "MTR Emergency Exit",
+        ] {
             let a = extraction_anchor(name).expect("named extraction anchor must exist");
             assert_eq!(a.kind, AnchorKind::Extraction);
             assert!(a.radius > 0.0);
@@ -176,10 +180,25 @@ mod tests {
 
     #[test]
     fn all_anchors_are_inside_playable_bounds() {
-        for a in EXTRACTION_ANCHORS.iter().chain(HIGH_VALUE_LOOT_ANCHORS.iter()) {
-            assert!(a.pos.x >= PLAYABLE_BOUNDS_MIN.x && a.pos.x <= PLAYABLE_BOUNDS_MAX.x, "{} x", a.id);
-            assert!(a.pos.y >= PLAYABLE_BOUNDS_MIN.y && a.pos.y <= PLAYABLE_BOUNDS_MAX.y, "{} y", a.id);
-            assert!(a.pos.z >= PLAYABLE_BOUNDS_MIN.z && a.pos.z <= PLAYABLE_BOUNDS_MAX.z, "{} z", a.id);
+        for a in EXTRACTION_ANCHORS
+            .iter()
+            .chain(HIGH_VALUE_LOOT_ANCHORS.iter())
+        {
+            assert!(
+                a.pos.x >= PLAYABLE_BOUNDS_MIN.x && a.pos.x <= PLAYABLE_BOUNDS_MAX.x,
+                "{} x",
+                a.id
+            );
+            assert!(
+                a.pos.y >= PLAYABLE_BOUNDS_MIN.y && a.pos.y <= PLAYABLE_BOUNDS_MAX.y,
+                "{} y",
+                a.id
+            );
+            assert!(
+                a.pos.z >= PLAYABLE_BOUNDS_MIN.z && a.pos.z <= PLAYABLE_BOUNDS_MAX.z,
+                "{} z",
+                a.id
+            );
         }
     }
 

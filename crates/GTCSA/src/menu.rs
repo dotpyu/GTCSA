@@ -666,8 +666,7 @@ mod tests {
 
     #[test]
     fn reset_restores_defaults() {
-        let mut settings =
-            SettingsValues::from_scene(3.0, 0.0, false, true, QualityPreset::Ultra);
+        let mut settings = SettingsValues::from_scene(3.0, 0.0, false, true, QualityPreset::Ultra);
         settings.reset();
         assert_eq!(settings, SettingsValues::default());
     }
@@ -694,11 +693,9 @@ mod tests {
 
     #[test]
     fn time_of_day_text_is_formatted() {
-        let settings =
-            SettingsValues::from_scene(13.5, 0.75, true, false, QualityPreset::Standard);
+        let settings = SettingsValues::from_scene(13.5, 0.75, true, false, QualityPreset::Standard);
         assert_eq!(settings.value_text(SettingsItem::TimeOfDay), "13:30");
-        let settings =
-            SettingsValues::from_scene(9.25, 0.75, true, false, QualityPreset::Standard);
+        let settings = SettingsValues::from_scene(9.25, 0.75, true, false, QualityPreset::Standard);
         assert_eq!(settings.value_text(SettingsItem::TimeOfDay), "09:15");
     }
 
@@ -736,8 +733,14 @@ mod tests {
 
         pause.handle(MenuNav::Down, &mut settings);
         assert_eq!(pause.selected_item(), PauseItem::Resume);
-        assert_eq!(pause.handle(MenuNav::Confirm, &mut settings), PauseAction::Resume);
-        assert_eq!(pause.handle(MenuNav::Back, &mut settings), PauseAction::Resume);
+        assert_eq!(
+            pause.handle(MenuNav::Confirm, &mut settings),
+            PauseAction::Resume
+        );
+        assert_eq!(
+            pause.handle(MenuNav::Back, &mut settings),
+            PauseAction::Resume
+        );
 
         pause.reset();
         assert_eq!(pause.selected_item(), PauseItem::Quality);

@@ -6,6 +6,7 @@ mod cs2_map_import;
 mod explosives;
 mod gta_persist;
 mod hud_view;
+mod lane_graph;
 mod map_de_snow;
 mod map_hk_cyberpunk;
 mod menu;
@@ -48,10 +49,10 @@ use crate::menu::{
 };
 use crate::modes::{
     AlarmKind, ArmoredTransport, FixerId, GangFaction, GtaEvent, GtaResponse, GtaStashStore,
-    GtaState, HoldTimer, HUNT_STAGE_BREAK_SECS, HUNT_STARTING_BOUNTY, HuntEvent, HuntPhase,
+    GtaState, HUNT_STAGE_BREAK_SECS, HUNT_STARTING_BOUNTY, HoldTimer, HuntEvent, HuntPhase,
     HuntState, HuntTargetKind, MemoryStash, MissionId, ModeState, RaidPhase, RaidState,
-    ResponseUnit, RobberyPropKind, StashStore, StreetEventKind, TransportLootKind,
-    TransportPhase, escape_zone_at, gang_cohort_specs,
+    ResponseUnit, RobberyPropKind, StashStore, StreetEventKind, TransportLootKind, TransportPhase,
+    escape_zone_at, gang_cohort_specs,
 };
 use crate::net_client::{CharacterChoice, DEFAULT_SFU_URL, NetClient, NetInbound, PlayerNetState};
 use crate::player::{CameraMode, LocalPlayer};
@@ -854,9 +855,51 @@ impl GameApp {
         self.spawn_gta_fixers();
         self.spawn_gta_gang_patrols();
         self.spawn_gta_transport();
+        self.validate_gta_transport_route();
         self.force_gta_event_debug();
         self.sync_gta_response();
         self.apply_gta_demo_setup();
+    }
+
+    /// Samples the generated lane route against the live map and logs the
+    /// route-validation report (drivable surface, building clearance, slope,
+    /// turn radius, all six cash-route anchors).
+    fn validate_gta_transport_route(&self) {
+        let Some(route) = self
+            .mode_state
+            .gta()
+            .and_then(|gta| gta.transport())
+            .map(|transport| transport.route.clone())
+        else {
+            return;
+        };
+        let corridors = lane_graph::map_road_corridors();
+        let empty = Vec::new();
+        let aabbs = self
+            .map
+            .as_ref()
+            .map(|map| &map.static_aabbs)
+            .unwrap_or(&empty);
+        let validation = lane_graph::validate_route(&route, &corridors, &self.physics, aabbs);
+        println!("[route] {}", validation.summary());
+        if let Some(report) = &validation.report {
+            println!(
+                "[route] samples={} length={:.1}m max_slope={:.1}deg min_turn_radius={:.1}m stops={}/{} corridors={}",
+                report.samples,
+                report.length,
+                report.max_slope_deg,
+                report.min_turn_radius,
+                report.stops_reached,
+                route.stop_ids.len(),
+                report.corridors_used
+            );
+        }
+        for violation in validation.violations.iter().take(6) {
+            eprintln!(
+                "[route] segment {} sample {} at {:?}: {}",
+                violation.segment, violation.sample, violation.pos, violation.reason
+            );
+        }
     }
 
     /// Boots the Phase 4b armoured cash van at the first `cash_route()` beat.
@@ -903,7 +946,10 @@ impl GameApp {
                 .iter()
                 .filter(|s| s.kind == RobberyPropKind::Register)
                 .count(),
-            specs.iter().filter(|s| s.kind == RobberyPropKind::Safe).count(),
+            specs
+                .iter()
+                .filter(|s| s.kind == RobberyPropKind::Safe)
+                .count(),
             specs
                 .iter()
                 .filter(|s| s.kind == RobberyPropKind::Camera)
@@ -955,9 +1001,7 @@ impl GameApp {
             let target = self
                 .gta_prop_sites
                 .iter()
-                .find(|site| {
-                    site.anchor_id == self.gta_prop_debug.clone().unwrap_or_default()
-                })
+                .find(|site| site.anchor_id == self.gta_prop_debug.clone().unwrap_or_default())
                 .or_else(|| {
                     self.gta_prop_sites
                         .iter()
@@ -971,10 +1015,9 @@ impl GameApp {
                     .map(|gta| gta.disable_prop(site.id))
                     .unwrap_or(false);
                 if disabled {
-                    self.match_state.killfeed.push((
-                        format!("{} DISABLED - ALARM LINK CUT", site.label),
-                        6.0,
-                    ));
+                    self.match_state
+                        .killfeed
+                        .push((format!("{} DISABLED - ALARM LINK CUT", site.label), 6.0));
                 }
             }
         }
@@ -982,9 +1025,7 @@ impl GameApp {
             let target = self
                 .gta_prop_sites
                 .iter()
-                .find(|site| {
-                    site.anchor_id == self.gta_prop_debug.clone().unwrap_or_default()
-                })
+                .find(|site| site.anchor_id == self.gta_prop_debug.clone().unwrap_or_default())
                 .or_else(|| {
                     self.gta_prop_sites
                         .iter()
@@ -1030,23 +1071,36 @@ impl GameApp {
         let Some(route_waypoint) = route.get(route_index).map(|w| w.anchor.pos) else {
             return;
         };
-        let waypoint = route_waypoint;
-        let next = route
-            .get(route_index + 1)
-            .map(|w| w.anchor.pos)
-            .unwrap_or(route_waypoint + Vec3::X * 8.0);
-        let delta = next - waypoint;
-        // The cargo captures face the van north so the open rear doors and the
-        // spill point south into the open plaza.
-        let yaw = match demo {
-            GtaTransportDemo::EnRoute => delta.x.atan2(delta.z),
-            _ => std::f32::consts::PI,
+        // `enroute` poses the van part-way down the planned lane route so the
+        // capture shows it on a real road surface, not on a scripted anchor.
+        let (waypoint, yaw, beat) = match demo {
+            GtaTransportDemo::EnRoute => {
+                let transport = self.mode_state.gta().and_then(|gta| gta.transport());
+                let points = transport
+                    .map(|t| t.route.points.clone())
+                    .unwrap_or_default();
+                let index = (points.len() * 45 / 100).min(points.len().saturating_sub(2));
+                let a = points
+                    .get(index)
+                    .map(|p| Vec3::from(*p))
+                    .unwrap_or(route_waypoint);
+                let b = points
+                    .get(index + 1)
+                    .map(|p| Vec3::from(*p))
+                    .unwrap_or(a + Vec3::X * 4.0);
+                let delta = b - a;
+                let beat = transport
+                    .map(|t| t.route.stops.iter().filter(|stop| **stop <= index).count())
+                    .unwrap_or(0);
+                (a, delta.x.atan2(delta.z), beat)
+            }
+            _ => (route_waypoint, std::f32::consts::PI, route_index + 1),
         };
         if let Some(gta) = self.mode_state.gta_mut() {
             if let Some(transport) = gta.transport_mut() {
                 transport.pos = waypoint.to_array();
                 transport.yaw = yaw;
-                transport.beat = (route_index + 1).min(route.len().saturating_sub(1));
+                transport.beat = beat.min(route.len().saturating_sub(1));
                 // Hold the van still for the capture frames.
                 transport.wait_secs = 120.0;
                 transport.demo_hold = true;
@@ -1165,7 +1219,11 @@ impl GameApp {
             return;
         };
         let mut spawned = Vec::new();
-        for (index, fixer) in anchors::fixers().iter().take(FixerId::ALL.len()).enumerate() {
+        for (index, fixer) in anchors::fixers()
+            .iter()
+            .take(FixerId::ALL.len())
+            .enumerate()
+        {
             let pos = fixer.anchor.pos;
             let facing = street - pos;
             let body_yaw = facing.x.atan2(facing.z);
@@ -1299,11 +1357,7 @@ impl GameApp {
             bot.has_helmet = n < lieutenants || faction == GangFaction::BlackLotus;
             bot.body_scale = scale;
             bot.tint = tint;
-            bot.role = if n == 0 {
-                SquadRole::Leader
-            } else {
-                role
-            };
+            bot.role = if n == 0 { SquadRole::Leader } else { role };
             bot.suppressed = faction.profile().suppressed;
             bot.fire_cooldown = 1.1 + index as f32 * 0.15;
             bot.sync_colliders(&mut self.physics);
@@ -1373,6 +1427,20 @@ impl GameApp {
                 area.anchor.id
             );
         }
+    }
+
+    /// Forward probe used by the pure-pursuit controller to slow for obstacles.
+    fn gta_transport_obstacle(&self) -> Option<f32> {
+        let transport = self.mode_state.gta()?.transport()?;
+        let forward = Vec3::new(transport.yaw.sin(), 0.0, transport.yaw.cos());
+        engine_physics::cast_ray(
+            &self.physics,
+            Vec3::from(transport.pos) + Vec3::Y * 1.1,
+            forward,
+            10.0,
+            true,
+        )
+        .map(|hit| hit.distance)
     }
 
     /// Spawns the Phase 4b escort detail around the halted van. Wave one is the
@@ -1643,9 +1711,8 @@ impl GameApp {
                         .push((format!("{} WIPED", faction.label()), 4.0));
                 }
                 GtaEvent::TransportAmbushed { stars, escorts } => {
-                    self.match_state.status_banner = format!(
-                        "TRANSPORT AMBUSH - ESCORTS {escorts} - WANTED +{stars}"
-                    );
+                    self.match_state.status_banner =
+                        format!("TRANSPORT AMBUSH - ESCORTS {escorts} - WANTED +{stars}");
                     self.match_state.killfeed.push((
                         format!("ARMORED TRANSPORT AMBUSHED - {escorts} ESCORTS - WANTED +{stars}"),
                         7.0,
@@ -1718,12 +1785,13 @@ impl GameApp {
             .map(|gta| gta.tick(dt, zone))
             .unwrap_or_default();
         self.apply_gta_events(events);
-        // Phase 4b: drive the armoured van, arm the ambush on proximity and
-        // spawn/drop its escort detail.
+        // Phase 4b: drive the armoured van along its lane route with pure
+        // pursuit, arming the ambush on proximity and spawning escorts.
+        let obstacle = self.gta_transport_obstacle();
         let transport_events = self
             .mode_state
             .gta_mut()
-            .map(|gta| gta.tick_transport(dt, [pos.x, pos.y, pos.z]))
+            .map(|gta| gta.tick_transport(dt, [pos.x, pos.y, pos.z], obstacle))
             .unwrap_or_default();
         self.apply_gta_events(transport_events);
         self.sync_gta_transport_escorts();
@@ -1851,11 +1919,7 @@ impl GameApp {
                 RobberyPropKind::BribeTerminal => true,
                 _ => gta.prop(site.id).is_some_and(|prop| !prop.disabled),
             })
-            .min_by(|a, b| {
-                a.pos
-                    .distance(pos)
-                    .total_cmp(&b.pos.distance(pos))
-            })
+            .min_by(|a, b| a.pos.distance(pos).total_cmp(&b.pos.distance(pos)))
             .cloned()
     }
 
@@ -1875,7 +1939,11 @@ impl GameApp {
                 if cooldown > 0.0 {
                     format!("BRIBE TERMINAL COOLING {:.0}s", cooldown)
                 } else {
-                    format!("[E] HOLD TO BRIBE ${}  (CASH ${})", gta.bribe_cost(), gta.cash)
+                    format!(
+                        "[E] HOLD TO BRIBE ${}  (CASH ${})",
+                        gta.bribe_cost(),
+                        gta.cash
+                    )
                 }
             }
             RobberyPropKind::Camera | RobberyPropKind::SecurityBox | RobberyPropKind::Breaker => {
@@ -1931,10 +1999,7 @@ impl GameApp {
 
     fn complete_gta_hold(&mut self, site: &GtaPropSite) {
         self.gta_hold = None;
-        if matches!(
-            site.kind,
-            RobberyPropKind::Register | RobberyPropKind::Safe
-        ) {
+        if matches!(site.kind, RobberyPropKind::Register | RobberyPropKind::Safe) {
             let outcome = self
                 .mode_state
                 .gta_mut()
@@ -1943,10 +2008,9 @@ impl GameApp {
                 return;
             };
             self.player.money = self.mode_state.gta().map_or(0, |gta| gta.cash);
-            self.match_state.killfeed.push((
-                format!("{} CRACKED +${}", site.label, outcome.cash),
-                5.0,
-            ));
+            self.match_state
+                .killfeed
+                .push((format!("{} CRACKED +${}", site.label, outcome.cash), 5.0));
             if outcome.alarm == Some(AlarmKind::Silent) {
                 self.match_state
                     .killfeed
@@ -1956,8 +2020,7 @@ impl GameApp {
                 self.alert_gta_guards(site.pos, 24.0);
                 self.audio.play_2d(SoundId::Tinnitus, -12.0);
             } else {
-                self.match_state.status_banner =
-                    format!("QUIET JOB - {} CRACKED", site.label);
+                self.match_state.status_banner = format!("QUIET JOB - {} CRACKED", site.label);
             }
             self.flush_gta_profile();
             return;
@@ -1985,12 +2048,10 @@ impl GameApp {
                 }
                 Err(err) => {
                     let cash = self.mode_state.gta().map_or(0, |gta| gta.cash);
-                    self.match_state.killfeed.push((
-                        format!("BRIBE FAILED - {err} (CASH ${cash})"),
-                        7.0,
-                    ));
-                    self.match_state.status_banner =
-                        format!("BRIBE FAILED - {err} (CASH ${cash})");
+                    self.match_state
+                        .killfeed
+                        .push((format!("BRIBE FAILED - {err} (CASH ${cash})"), 7.0));
+                    self.match_state.status_banner = format!("BRIBE FAILED - {err} (CASH ${cash})");
                 }
             }
         }
@@ -4286,9 +4347,7 @@ impl GameApp {
             .map(|gta| {
                 self.gta_prop_sites
                     .iter()
-                    .filter(|site| {
-                        self.player.controller.pos.distance(site.pos) <= 22.0
-                    })
+                    .filter(|site| self.player.controller.pos.distance(site.pos) <= 22.0)
                     .map(|site| {
                         let prop = gta.prop(site.id);
                         let status = match prop {
@@ -4930,71 +4989,40 @@ impl ApplicationHandler for GameApp {
     }
 }
 
+/// Map id requested on the command line / environment.
+///
+/// The v0.2.2 branch ships the HK cyberpunk map only; any other id is reported
+/// and the HK map is loaded instead of falling back to a deleted asset.
+fn requested_map() -> Option<String> {
+    let mut map = std::env::var("CS3_MAP").ok();
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        if arg == "--map" {
+            map = args.next();
+        } else if !arg.starts_with('-') && (arg.ends_with(".glb") || arg.ends_with(".gltf")) {
+            map = Some(arg);
+        }
+    }
+    map
+}
+
 fn load_initial_map(
     renderer: &mut Renderer,
     physics: &mut HybridPhysicsWorld,
     destruction: &mut DestructionSystem,
     match_state: &mut MatchState,
 ) -> DeSnowMap {
-    let args: Vec<String> = std::env::args().collect();
-    let mut map_path = std::env::var("CS3_MAP").ok();
-    let mut explicit_scale = None;
-    let mut i = 1;
-    while i < args.len() {
-        if args[i] == "--map" && i + 1 < args.len() {
-            map_path = Some(args[i + 1].clone());
-            i += 2;
-        } else if args[i] == "--map-scale" && i + 1 < args.len() {
-            explicit_scale = args[i + 1].parse::<f32>().ok();
-            i += 2;
-        } else if !args[i].starts_with('-')
-            && (args[i].ends_with(".gltf") || args[i].ends_with(".glb"))
-        {
-            map_path = Some(args[i].clone());
-            i += 1;
-        } else {
-            i += 1;
+    if let Some(requested) = requested_map() {
+        let id = requested.trim().to_ascii_lowercase();
+        if !matches!(id.as_str(), "hk_cyberpunk" | "hk") {
+            eprintln!(
+                "[map] unknown map '{requested}': this build ships only the HK cyberpunk map - loading hk_cyberpunk"
+            );
         }
     }
-
-    let target = match map_path.as_deref() {
-        Some("hk_cyberpunk") | None => {
-            match_state.map_name = "HK CYBERPUNK".to_string();
-            match_state.auto_daylight = false;
-            return map_hk_cyberpunk::build_hk_cyberpunk_map(renderer, physics, destruction);
-        }
-        Some("de_snow") => None,
-        Some("cenote") => Some("assets/maps/cenote/cenote.glb".to_string()),
-        Some(p) => Some(p.to_string()),
-    };
-
-    if let Some(p) = target {
-        match cs2_map_import::import_cs2_gltf_map(
-            std::path::Path::new(&p),
-            explicit_scale,
-            renderer,
-            physics,
-            destruction,
-        ) {
-            Ok(m) => {
-                if p.to_lowercase().contains("night") {
-                    match_state.auto_daylight = false;
-                }
-                if let Some(stem) = std::path::Path::new(&p)
-                    .file_stem()
-                    .and_then(|s| s.to_str())
-                {
-                    match_state.map_name = stem.replace('_', " ").to_ascii_uppercase();
-                }
-                println!("Loaded CS2 map from {p}");
-                return m;
-            }
-            Err(err) => {
-                eprintln!("Failed to import map '{p}': {err}; falling back to de_snow.");
-            }
-        }
-    }
-    DeSnowMap::build(renderer, physics, destruction)
+    match_state.map_name = "HK CYBERPUNK".to_string();
+    match_state.auto_daylight = false;
+    map_hk_cyberpunk::build_hk_cyberpunk_map(renderer, physics, destruction)
 }
 
 fn weapon_mesh_and_mat(assets: &crate::map_de_snow::MapAssets, kind: WeaponKind) -> (usize, usize) {
@@ -5196,12 +5224,9 @@ fn apply_gta_transport_shot(
         return Vec::new();
     }
     let center = Vec3::from(transport.pos) + Vec3::Y * 1.35;
-    let Some(dist) = crate::modes::ray_sphere_hit(
-        origin.to_array(),
-        dir.to_array(),
-        center.to_array(),
-        2.6,
-    ) else {
+    let Some(dist) =
+        crate::modes::ray_sphere_hit(origin.to_array(), dir.to_array(), center.to_array(), 2.6)
+    else {
         return Vec::new();
     };
     if dist > 60.0 {
@@ -5214,16 +5239,13 @@ fn apply_gta_transport_shot(
     let van_pos = Vec3::from(transport.pos);
     let mut events = Vec::new();
     if local_forward <= 0.25 {
-        events.extend(gta.damage_transport_doors(
-            crate::modes::GTA_TRANSPORT_DOOR_SHOT_DAMAGE,
-        ));
+        events.extend(gta.damage_transport_doors(crate::modes::GTA_TRANSPORT_DOOR_SHOT_DAMAGE));
         if let Some(transport) = gta.transport() {
             match transport.phase {
                 TransportPhase::DoorsOpen | TransportPhase::HaulSecured => {
-                    match_state.killfeed.push((
-                        String::from("REAR DOORS TORN OPEN - CARGO SPILLED"),
-                        6.0,
-                    ));
+                    match_state
+                        .killfeed
+                        .push((String::from("REAR DOORS TORN OPEN - CARGO SPILLED"), 6.0));
                 }
                 _ => {
                     match_state.killfeed.push((
@@ -5240,10 +5262,13 @@ fn apply_gta_transport_shot(
         // Body/front hits only arm the ambush.
         events.extend(gta.damage_transport_doors(0.1));
     }
-    if was_en_route && gta.transport().is_some_and(|t| t.phase != TransportPhase::EnRoute) {
+    if was_en_route
+        && gta
+            .transport()
+            .is_some_and(|t| t.phase != TransportPhase::EnRoute)
+    {
         alert_bots(bots, van_pos, 40.0);
-        match_state.status_banner =
-            String::from("ARMORED VAN HIT - ESCORTS DEPLOYING - WANTED UP");
+        match_state.status_banner = String::from("ARMORED VAN HIT - ESCORTS DEPLOYING - WANTED UP");
     }
     events
 }
@@ -5256,8 +5281,8 @@ fn append_transport_draws(
     transport: &ArmoredTransport,
     out: &mut Vec<DrawCmd>,
 ) {
-    let base = Mat4::from_translation(Vec3::from(transport.pos))
-        * Mat4::from_rotation_y(transport.yaw);
+    let base =
+        Mat4::from_translation(Vec3::from(transport.pos)) * Mat4::from_rotation_y(transport.yaw);
     let mut push = |local: Vec3, size: Vec3, mesh: usize, mat: usize, tint: Vec3, shadow: bool| {
         out.push(DrawCmd {
             mesh_id: mesh,
@@ -5373,11 +5398,7 @@ fn append_transport_draws(
                 mesh_id: assets.box_mesh,
                 material_id: assets.mat_spark_dot,
                 model: base
-                    * Mat4::from_translation(Vec3::new(
-                        index as f32 * 0.42 - 0.63,
-                        0.92,
-                        -2.40,
-                    ))
+                    * Mat4::from_translation(Vec3::new(index as f32 * 0.42 - 0.63, 0.92, -2.40))
                     * Mat4::from_scale(Vec3::new(0.30, 0.24, 0.18)),
                 tint: Vec3::new(2.0, 1.55, 0.45),
                 snow_weight: -1.0,
@@ -5389,12 +5410,13 @@ fn append_transport_draws(
     let doors_open = matches!(
         transport.phase,
         TransportPhase::DoorsOpen | TransportPhase::HaulSecured
-    ) || (transport.phase == TransportPhase::Escaped && !transport.loot.is_empty());
+    ) || (transport.phase == TransportPhase::Escaped
+        && !transport.loot.is_empty());
     for &hinge_x in &[-0.98f32, 0.98] {
         let direction = if hinge_x < 0.0 { 1.0 } else { -1.0 };
         let swing = if doors_open { direction * 2.35 } else { 0.0 };
-        let hinge = Mat4::from_translation(Vec3::new(hinge_x, 1.42, -2.34))
-            * Mat4::from_rotation_y(swing);
+        let hinge =
+            Mat4::from_translation(Vec3::new(hinge_x, 1.42, -2.34)) * Mat4::from_rotation_y(swing);
         let panel = hinge
             * Mat4::from_translation(Vec3::new(-hinge_x * 0.5, 0.0, 0.0))
             * Mat4::from_scale(Vec3::new(0.94, 1.85, 0.14));
@@ -5418,14 +5440,12 @@ fn append_transport_draws(
     // Spilled cargo: glowing cash bundles and intel crates on the road.
     for loot in transport.loot.iter().filter(|loot| !loot.taken) {
         let (size, tint) = match loot.kind {
-            TransportLootKind::CashBundle => (
-                Vec3::new(0.62, 0.30, 0.44),
-                Vec3::new(2.2, 1.75, 0.55),
-            ),
-            TransportLootKind::IntelCrate => (
-                Vec3::new(0.72, 0.56, 0.64),
-                Vec3::new(0.45, 1.7, 2.2),
-            ),
+            TransportLootKind::CashBundle => {
+                (Vec3::new(0.62, 0.30, 0.44), Vec3::new(2.2, 1.75, 0.55))
+            }
+            TransportLootKind::IntelCrate => {
+                (Vec3::new(0.72, 0.56, 0.64), Vec3::new(0.45, 1.7, 2.2))
+            }
         };
         out.push(DrawCmd {
             mesh_id: assets.box_mesh,

@@ -870,17 +870,16 @@ mod tests {
             ]
         );
         assert!(points.iter().all(|point| !point.label.is_empty()));
-        assert!(points
-            .iter()
-            .all(|point| point.state_kind() == ExtractionState::Locked));
+        assert!(
+            points
+                .iter()
+                .all(|point| point.state_kind() == ExtractionState::Locked)
+        );
     }
 
     #[test]
     fn extraction_states_parse_open_and_closing_as_usable() {
-        assert_eq!(
-            ExtractionState::from_wire("OPEN"),
-            ExtractionState::Open
-        );
+        assert_eq!(ExtractionState::from_wire("OPEN"), ExtractionState::Open);
         assert_eq!(
             ExtractionState::from_wire("closing"),
             ExtractionState::Closing

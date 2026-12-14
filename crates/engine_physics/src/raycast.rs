@@ -1,6 +1,6 @@
+use crate::world::{ColliderTag, HybridPhysicsWorld, to_rapier};
 use glam::Vec3;
 use rapier3d::prelude::*;
-use crate::world::{ColliderTag, HybridPhysicsWorld, to_rapier};
 
 #[derive(Clone, Copy, Debug)]
 pub struct RayHit {
@@ -54,7 +54,12 @@ pub fn cast_ray(
 }
 
 /// Casts a ray against world geometry only (ignoring debris and bot hitboxes).
-pub fn cast_ray_world(world: &HybridPhysicsWorld, origin: Vec3, dir: Vec3, max_dist: f32) -> Option<RayHit> {
+pub fn cast_ray_world(
+    world: &HybridPhysicsWorld,
+    origin: Vec3,
+    dir: Vec3,
+    max_dist: f32,
+) -> Option<RayHit> {
     let d = dir.normalize_or_zero();
     if d.length_squared() < 0.5 {
         return None;

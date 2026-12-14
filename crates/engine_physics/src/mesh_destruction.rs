@@ -1,10 +1,10 @@
-use std::collections::{HashMap, HashSet};
-use std::f32::consts::TAU;
-use glam::Vec3;
-use rapier3d::prelude::ColliderHandle;
-use engine_core::{MaterialKind, SurfaceDamageStyle};
 use crate::raycast::cast_ray;
 use crate::world::{ColliderKind, ColliderTag, HybridPhysicsWorld};
+use engine_core::{MaterialKind, SurfaceDamageStyle};
+use glam::Vec3;
+use rapier3d::prelude::ColliderHandle;
+use std::collections::{HashMap, HashSet};
+use std::f32::consts::TAU;
 
 #[derive(Clone, Copy, Debug)]
 pub struct BatchVert {
@@ -111,7 +111,11 @@ impl DestructibleBatch {
             };
             if tri_count <= COMPOUND_TRI_THRESH && !self.use_compound_collider {
                 let pv: Vec<Vec3> = self.verts.iter().map(|v| Vec3::from(v.pos)).collect();
-                let pt: Vec<[u32; 3]> = self.indices.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect();
+                let pt: Vec<[u32; 3]> = self
+                    .indices
+                    .chunks_exact(3)
+                    .map(|c| [c[0], c[1], c[2]])
+                    .collect();
                 self.collider = world.add_static_trimesh(pv, pt, tag);
             } else {
                 let max_ext = (self.bmax - self.bmin).max_element().max(0.5);
@@ -149,7 +153,8 @@ impl DestructibleBatch {
                     .take(MAX_COMPOUND_CELLS)
                     .map(|(cmin, cmax)| {
                         let center = (cmin + cmax) * 0.5;
-                        let half = ((cmax - cmin) * 0.5 + Vec3::splat(0.015)).max(Vec3::splat(0.025));
+                        let half =
+                            ((cmax - cmin) * 0.5 + Vec3::splat(0.015)).max(Vec3::splat(0.025));
                         (center, half)
                     })
                     .collect();
@@ -223,9 +228,17 @@ impl DestructibleBatch {
         let can_breach = (is_clean_thin_wall && strong_enough) || shatter_open;
         let eff_r = match props.style {
             SurfaceDamageStyle::Shatter => (radius * 1.65).clamp(0.28, 0.85),
-            SurfaceDamageStyle::Splinter => if can_breach { radius * 1.25 } else { radius * 0.82 },
+            SurfaceDamageStyle::Splinter => {
+                if can_breach {
+                    radius * 1.25
+                } else {
+                    radius * 0.82
+                }
+            }
             SurfaceDamageStyle::Crumble => (radius * 1.35).clamp(0.22, 0.75),
-            SurfaceDamageStyle::ChipAndBreach => (radius * (1.02 / props.strength.max(0.8))).clamp(0.20, 0.72),
+            SurfaceDamageStyle::ChipAndBreach => {
+                (radius * (1.02 / props.strength.max(0.8))).clamp(0.20, 0.72)
+            }
             SurfaceDamageStyle::DentAndSpark => (radius * 0.88).clamp(0.18, 0.52),
             SurfaceDamageStyle::Organic => 0.12,
         };
@@ -268,10 +281,16 @@ impl DestructibleBatch {
                 let rel = center - hit_pos;
                 let along = rel.dot(shot_dir);
                 let perp = (rel - shot_dir * along).length();
-                let closest_p = closest_point_on_tri(hit_pos + shot_dir * along.clamp(-0.1, carve_depth), p0, p1, p2);
+                let closest_p = closest_point_on_tri(
+                    hit_pos + shot_dir * along.clamp(-0.1, carve_depth),
+                    p0,
+                    p1,
+                    p2,
+                );
                 let c_rel = closest_p - hit_pos;
                 let c_perp = (c_rel - shot_dir * c_rel.dot(shot_dir)).length();
-                let (lobe_scale, _) = radial_shatter_pattern(hit_pos, hit_normal, center, eff_r, seed, props.style);
+                let (lobe_scale, _) =
+                    radial_shatter_pattern(hit_pos, hit_normal, center, eff_r, seed, props.style);
                 let hole_r = if can_breach { eff_r } else { eff_r * 0.88 };
                 let hit_core = along >= -0.28
                     && along <= carve_depth
@@ -280,7 +299,9 @@ impl DestructibleBatch {
                     modified = true;
                     removed_tris.push([tri[0], tri[1], tri[2]]);
                     if debris_shards.len() < 8 {
-                        let tri_ext = (p0.distance(p1).max(p1.distance(p2)).max(p2.distance(p0)) * 0.45).clamp(0.05, 0.24);
+                        let tri_ext = (p0.distance(p1).max(p1.distance(p2)).max(p2.distance(p0))
+                            * 0.45)
+                            .clamp(0.05, 0.24);
                         debris_points.push(center);
                         debris_shards.push((center, tri_ext));
                     }
@@ -296,16 +317,35 @@ impl DestructibleBatch {
                 } else {
                     wall_thickness.unwrap_or(0.24).clamp(0.14, 0.42)
                 };
-                self.cap_fracture_boundary(&removed_tris, hit_pos, -hit_normal, shot_dir, depth, !can_breach);
+                self.cap_fracture_boundary(
+                    &removed_tris,
+                    hit_pos,
+                    -hit_normal,
+                    shot_dir,
+                    depth,
+                    !can_breach,
+                );
                 self.deform_shatter_rim(hit_pos, -hit_normal, eff_r, seed, props.style);
             }
         } else {
             // Procedural surface crater / crumpled metal dent / spall
             let max_depth = match props.style {
-                SurfaceDamageStyle::Crumble => if is_floor_or_roof { 0.14 } else { 0.24 },
+                SurfaceDamageStyle::Crumble => {
+                    if is_floor_or_roof {
+                        0.14
+                    } else {
+                        0.24
+                    }
+                }
                 SurfaceDamageStyle::Splinter => 0.14,
                 SurfaceDamageStyle::Shatter => 0.16,
-                SurfaceDamageStyle::ChipAndBreach => if is_floor_or_roof { 0.11 } else { 0.22 },
+                SurfaceDamageStyle::ChipAndBreach => {
+                    if is_floor_or_roof {
+                        0.11
+                    } else {
+                        0.22
+                    }
+                }
                 SurfaceDamageStyle::DentAndSpark => 0.095,
                 SurfaceDamageStyle::Organic => 0.0,
             };
@@ -323,7 +363,8 @@ impl DestructibleBatch {
                 let ring = ((eff_r * 0.55).max(0.12)).min(0.45);
                 for k in 0..4 {
                     let ang = k as f32 * 1.57 + (self.hit_seq as f32 * 0.7);
-                    let pt = hit_pos + hit_normal * 0.08 + Vec3::new(ang.cos(), 0.35, ang.sin()) * ring;
+                    let pt =
+                        hit_pos + hit_normal * 0.08 + Vec3::new(ang.cos(), 0.35, ang.sin()) * ring;
                     debris_points.push(pt);
                     debris_shards.push((pt, 0.075));
                 }
@@ -361,9 +402,7 @@ impl DestructibleBatch {
     }
 
     fn subdivide_near_impact(&mut self, center: Vec3, radius: f32, min_edge: f32, passes: usize) {
-        let canon = |a: u32, b: u32| -> (u32, u32) {
-            if a < b { (a, b) } else { (b, a) }
-        };
+        let canon = |a: u32, b: u32| -> (u32, u32) { if a < b { (a, b) } else { (b, a) } };
         for pass in 0..passes {
             if self.indices.len() / 3 >= MAX_BATCH_LIVE_TRIS {
                 break;
@@ -387,7 +426,8 @@ impl DestructibleBatch {
                 let p2 = Vec3::from(self.verts[t2 as usize].pos);
                 let tri_center = (p0 + p1 + p2) * (1.0 / 3.0);
                 let max_edge = p0.distance(p1).max(p1.distance(p2)).max(p2.distance(p0));
-                let closest_dist2 = closest_point_on_tri(center, p0, p1, p2).distance_squared(center);
+                let closest_dist2 =
+                    closest_point_on_tri(center, p0, p1, p2).distance_squared(center);
                 let near = closest_dist2 <= r2
                     || tri_center.distance_squared(center) < (pass_r + max_edge * 0.25).powi(2);
 
@@ -396,7 +436,9 @@ impl DestructibleBatch {
                     added_hot += 1;
                     for (ea, eb) in [(t0, t1), (t1, t2), (t2, t0)] {
                         let key = canon(ea, eb);
-                        edge_mid.entry(key).or_insert_with(|| self.push_midpoint(ea as usize, eb as usize));
+                        edge_mid
+                            .entry(key)
+                            .or_insert_with(|| self.push_midpoint(ea as usize, eb as usize));
                     }
                 }
             }
@@ -494,9 +536,12 @@ impl DestructibleBatch {
             if d2 < r2 {
                 let d = d2.sqrt();
                 let t = 1.0 - (d / radius);
-                let (lobe, crack_w) = radial_shatter_pattern(center, hit_normal, p, radius * 0.65, seed, style);
+                let (lobe, crack_w) =
+                    radial_shatter_pattern(center, hit_normal, p, radius * 0.65, seed, style);
                 let jag = match style {
-                    SurfaceDamageStyle::ChipAndBreach | SurfaceDamageStyle::Splinter => 0.42 + lobe * 0.65 + crack_w * 0.45,
+                    SurfaceDamageStyle::ChipAndBreach | SurfaceDamageStyle::Splinter => {
+                        0.42 + lobe * 0.65 + crack_w * 0.45
+                    }
                     SurfaceDamageStyle::DentAndSpark => 0.58 + lobe * 0.42 + crack_w * 0.55,
                     _ => 0.60 + lobe * 0.48 + crack_w * 0.35,
                 };
@@ -568,9 +613,15 @@ impl DestructibleBatch {
                 let p1 = Vec3::from(self.verts[i1].pos);
                 let p2 = Vec3::from(self.verts[i2].pos);
                 let fnrm = (p1 - p0).cross(p2 - p0);
-                if touched[i0] { n_acc[i0] += fnrm; }
-                if touched[i1] { n_acc[i1] += fnrm; }
-                if touched[i2] { n_acc[i2] += fnrm; }
+                if touched[i0] {
+                    n_acc[i0] += fnrm;
+                }
+                if touched[i1] {
+                    n_acc[i1] += fnrm;
+                }
+                if touched[i2] {
+                    n_acc[i2] += fnrm;
+                }
             }
         }
         for (vi, acc) in n_acc.into_iter().enumerate() {
@@ -603,7 +654,8 @@ impl DestructibleBatch {
         };
 
         // Record all directed edges remaining on surviving triangles
-        let mut kept_edges: HashMap<([i32; 3], [i32; 3]), (Vec3, Vec3)> = HashMap::with_capacity(self.indices.len() / 2);
+        let mut kept_edges: HashMap<([i32; 3], [i32; 3]), (Vec3, Vec3)> =
+            HashMap::with_capacity(self.indices.len() / 2);
         let kept_count = self.indices.len() / 3;
         for ti in 0..kept_count {
             let tri = [
@@ -624,35 +676,40 @@ impl DestructibleBatch {
 
         let pocket_center = hit_pos + inward_n.normalize_or_zero() * depth;
         let mut seen_boundary: HashSet<([i32; 3], [i32; 3])> = HashSet::new();
-        let push_tri_flat = |verts: &mut Vec<BatchVert>, indices: &mut Vec<u32>, a: Vec3, b: Vec3, c: Vec3| {
-            let n = (b - a).cross(c - a);
-            let len = n.length();
-            if len < 1e-6 {
-                return;
-            }
-            let nrm = (n / len).to_array();
-            let tan = (b - a).normalize_or_zero().extend(1.0).to_array();
-            let base = verts.len() as u32;
-            for pt in [a, b, c] {
-                let uv = if nrm[1].abs() > 0.7 {
-                    [pt.x * 1.1, pt.z * 1.1]
-                } else if nrm[0].abs() > nrm[2].abs() {
-                    [pt.z * 1.1, pt.y * 1.1]
-                } else {
-                    [pt.x * 1.1, pt.y * 1.1]
-                };
-                verts.push(BatchVert {
-                    pos: pt.to_array(),
-                    normal: nrm,
-                    uv,
-                    tangent: tan,
-                });
-            }
-            indices.extend_from_slice(&[base, base + 1, base + 2]);
-        };
+        let push_tri_flat =
+            |verts: &mut Vec<BatchVert>, indices: &mut Vec<u32>, a: Vec3, b: Vec3, c: Vec3| {
+                let n = (b - a).cross(c - a);
+                let len = n.length();
+                if len < 1e-6 {
+                    return;
+                }
+                let nrm = (n / len).to_array();
+                let tan = (b - a).normalize_or_zero().extend(1.0).to_array();
+                let base = verts.len() as u32;
+                for pt in [a, b, c] {
+                    let uv = if nrm[1].abs() > 0.7 {
+                        [pt.x * 1.1, pt.z * 1.1]
+                    } else if nrm[0].abs() > nrm[2].abs() {
+                        [pt.z * 1.1, pt.y * 1.1]
+                    } else {
+                        [pt.x * 1.1, pt.y * 1.1]
+                    };
+                    verts.push(BatchVert {
+                        pos: pt.to_array(),
+                        normal: nrm,
+                        uv,
+                        tangent: tan,
+                    });
+                }
+                indices.extend_from_slice(&[base, base + 1, base + 2]);
+            };
 
         let inset = if seal_back { 0.80 } else { 0.96 };
-        let recess_dir = if seal_back { inward_n.normalize_or_zero() } else { shot_dir.normalize_or_zero() };
+        let recess_dir = if seal_back {
+            inward_n.normalize_or_zero()
+        } else {
+            shot_dir.normalize_or_zero()
+        };
 
         for rtri in removed_tris {
             let rp = rtri.map(|idx| Vec3::from(self.verts[idx as usize].pos));
@@ -660,7 +717,8 @@ impl DestructibleBatch {
             for e in 0..3 {
                 let n = (e + 1) % 3;
                 // Removed edge rq[e]->rq[n] bordering kept edge rq[n]->rq[e]
-                if kept_edges.contains_key(&(rq[n], rq[e])) && seen_boundary.insert((rq[e], rq[n])) {
+                if kept_edges.contains_key(&(rq[n], rq[e])) && seen_boundary.insert((rq[e], rq[n]))
+                {
                     let va = rp[n]; // kept edge start -> vb
                     let vb = rp[e];
                     if va.distance_squared(vb) > 2.25 {
@@ -679,9 +737,21 @@ impl DestructibleBatch {
                         // Solid recessed fracture pocket back wall facing out toward the shooter
                         let test_n = (va_in - vb_in).cross(pocket_center - vb_in);
                         if test_n.dot(-recess_dir) >= 0.0 {
-                            push_tri_flat(&mut self.verts, &mut self.indices, vb_in, va_in, pocket_center);
+                            push_tri_flat(
+                                &mut self.verts,
+                                &mut self.indices,
+                                vb_in,
+                                va_in,
+                                pocket_center,
+                            );
                         } else {
-                            push_tri_flat(&mut self.verts, &mut self.indices, va_in, vb_in, pocket_center);
+                            push_tri_flat(
+                                &mut self.verts,
+                                &mut self.indices,
+                                va_in,
+                                vb_in,
+                                pocket_center,
+                            );
                         }
                     }
                 }
@@ -729,7 +799,12 @@ fn closest_point_on_tri(p: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Vec3 {
     a + ab * v + ac * w
 }
 
-fn probe_wall_thickness(world: &HybridPhysicsWorld, hit_pos: Vec3, dir: Vec3, max_thickness: f32) -> Option<f32> {
+fn probe_wall_thickness(
+    world: &HybridPhysicsWorld,
+    hit_pos: Vec3,
+    dir: Vec3,
+    max_thickness: f32,
+) -> Option<f32> {
     let d = dir.normalize_or_zero();
     if d.length_squared() < 0.5 {
         return None;
@@ -748,7 +823,9 @@ fn probe_wall_thickness(world: &HybridPhysicsWorld, hit_pos: Vec3, dir: Vec3, ma
 
 fn seed_hash01(seed: usize, k: usize) -> f32 {
     let mut x = (seed as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
-        ^ (k as u64).wrapping_add(1).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        ^ (k as u64)
+            .wrapping_add(1)
+            .wrapping_mul(0xBF58_476D_1CE4_E5B9);
     x ^= x >> 30;
     x = x.wrapping_mul(0xBF58_476D_1CE4_E5B9);
     x ^= x >> 27;
@@ -766,21 +843,31 @@ fn radial_shatter_pattern(
     seed: usize,
     style: SurfaceDamageStyle,
 ) -> (f32, f32) {
-    let n = if normal.length_squared() > 0.1 { normal.normalize() } else { Vec3::Y };
+    let n = if normal.length_squared() > 0.1 {
+        normal.normalize()
+    } else {
+        Vec3::Y
+    };
     let up = if n.y.abs() < 0.92 { Vec3::Y } else { Vec3::Z };
     let t_u = up.cross(n).normalize();
     let t_v = n.cross(t_u);
     let rel = pt - center;
     let x = rel.dot(t_u);
     let y = rel.dot(t_v);
-    let stretch_y = if matches!(style, SurfaceDamageStyle::Splinter) { 0.62 } else { 1.0 };
+    let stretch_y = if matches!(style, SurfaceDamageStyle::Splinter) {
+        0.62
+    } else {
+        1.0
+    };
     let ang = (y * stretch_y).atan2(x).rem_euclid(TAU);
 
     let mut min_da = f32::MAX;
     let mut best_k = 0usize;
     let spoke_count = 6usize;
     for k in 0..spoke_count {
-        let spoke_ang = ((k as f32 + 0.5 + (seed_hash01(seed, k) - 0.5) * 0.45) * (TAU / spoke_count as f32)).rem_euclid(TAU);
+        let spoke_ang = ((k as f32 + 0.5 + (seed_hash01(seed, k) - 0.5) * 0.45)
+            * (TAU / spoke_count as f32))
+            .rem_euclid(TAU);
         let mut da = (ang - spoke_ang).abs();
         if da > std::f32::consts::PI {
             da = TAU - da;
@@ -827,8 +914,14 @@ mod tests {
         let min = center - half;
         let max = center + half;
         let corners = [
-            Vec3::new(min.x, min.y, max.z), Vec3::new(max.x, min.y, max.z), Vec3::new(max.x, max.y, max.z), Vec3::new(min.x, max.y, max.z),
-            Vec3::new(max.x, min.y, min.z), Vec3::new(min.x, min.y, min.z), Vec3::new(min.x, max.y, min.z), Vec3::new(max.x, max.y, min.z),
+            Vec3::new(min.x, min.y, max.z),
+            Vec3::new(max.x, min.y, max.z),
+            Vec3::new(max.x, max.y, max.z),
+            Vec3::new(min.x, max.y, max.z),
+            Vec3::new(max.x, min.y, min.z),
+            Vec3::new(min.x, min.y, min.z),
+            Vec3::new(min.x, max.y, min.z),
+            Vec3::new(max.x, max.y, min.z),
         ];
         let faces = [
             ([0, 1, 2, 3], [0.0, 0.0, 1.0]),
@@ -859,41 +952,116 @@ mod tests {
     fn thin_wall_breaches_while_thick_wall_surface_craters() {
         let mut world = HybridPhysicsWorld::new(1.0 / 128.0);
         let (tv, ti) = box_mesh(Vec3::new(0.0, 1.5, 0.0), Vec3::new(2.0, 1.5, 0.12));
-        let mut thin = DestructibleBatch::new(&mut world, 0, MaterialKind::Wood, 0, 0, Vec3::ONE, 0.0, tv, ti);
+        let mut thin = DestructibleBatch::new(
+            &mut world,
+            0,
+            MaterialKind::Wood,
+            0,
+            0,
+            Vec3::ONE,
+            0.0,
+            tv,
+            ti,
+        );
         let (kv, ki) = box_mesh(Vec3::new(8.0, 1.5, 0.0), Vec3::new(2.0, 1.5, 1.1));
-        let mut thick = DestructibleBatch::new(&mut world, 1, MaterialKind::Stone, 0, 0, Vec3::ONE, 0.0, kv, ki);
+        let mut thick = DestructibleBatch::new(
+            &mut world,
+            1,
+            MaterialKind::Stone,
+            0,
+            0,
+            Vec3::ONE,
+            0.0,
+            kv,
+            ki,
+        );
         world.step();
 
         let hit_thin = cast_ray(&world, Vec3::new(0.0, 1.5, -3.0), Vec3::Z, 6.0, true).unwrap();
-        let res_thin = thin.apply_impact(&world, hit_thin.pos, hit_thin.normal, Vec3::Z, 0.45, 95.0, 4.0);
+        let res_thin = thin.apply_impact(
+            &world,
+            hit_thin.pos,
+            hit_thin.normal,
+            Vec3::Z,
+            0.45,
+            95.0,
+            4.0,
+        );
         thin.rebuild_collider(&mut world);
-        assert!(res_thin.breached, "thin wood wall should punch an irregular hole");
+        assert!(
+            res_thin.breached,
+            "thin wood wall should punch an irregular hole"
+        );
         world.step();
         let after_thin = cast_ray(&world, Vec3::new(0.0, 1.5, -3.0), Vec3::Z, 6.0, true);
-        assert!(after_thin.is_none(), "ray should pass cleanly through breached hole");
+        assert!(
+            after_thin.is_none(),
+            "ray should pass cleanly through breached hole"
+        );
 
         let hit_thick = cast_ray(&world, Vec3::new(8.0, 1.5, -3.0), Vec3::Z, 6.0, true).unwrap();
-        let res_thick = thick.apply_impact(&world, hit_thick.pos, hit_thick.normal, Vec3::Z, 0.40, 65.0, 2.5);
+        let res_thick = thick.apply_impact(
+            &world,
+            hit_thick.pos,
+            hit_thick.normal,
+            Vec3::Z,
+            0.40,
+            65.0,
+            2.5,
+        );
         thick.rebuild_collider(&mut world);
-        assert!(!res_thick.breached, "2.2m thick stone block must not punch all the way through");
-        assert!(res_thick.smashed, "thick stone block should deform/cap recessed stone pocket");
+        assert!(
+            !res_thick.breached,
+            "2.2m thick stone block must not punch all the way through"
+        );
+        assert!(
+            res_thick.smashed,
+            "thick stone block should deform/cap recessed stone pocket"
+        );
         world.step();
-        let after_thick = cast_ray(&world, Vec3::new(8.0, 1.5, -3.0), Vec3::Z, 6.0, true).expect("recessed pocket back cap must block rays cleanly");
-        assert!(after_thick.pos.z < 0.0, "ray should stop at the solid inner fracture pocket wall, not pass through back face");
+        let after_thick = cast_ray(&world, Vec3::new(8.0, 1.5, -3.0), Vec3::Z, 6.0, true)
+            .expect("recessed pocket back cap must block rays cleanly");
+        assert!(
+            after_thick.pos.z < 0.0,
+            "ray should stop at the solid inner fracture pocket wall, not pass through back face"
+        );
     }
 
     #[test]
     fn procedural_glass_shatters_and_metal_dents_then_tears_open() {
         let mut world = HybridPhysicsWorld::new(1.0 / 128.0);
         let (gv, gi) = box_mesh(Vec3::new(0.0, 1.5, 0.0), Vec3::new(1.5, 1.2, 0.03));
-        let mut glass = DestructibleBatch::new(&mut world, 0, MaterialKind::Glass, 0, 0, Vec3::ONE, 0.0, gv, gi);
+        let mut glass = DestructibleBatch::new(
+            &mut world,
+            0,
+            MaterialKind::Glass,
+            0,
+            0,
+            Vec3::ONE,
+            0.0,
+            gv,
+            gi,
+        );
         let (mv, mi) = box_mesh(Vec3::new(6.0, 1.5, 0.0), Vec3::new(1.5, 1.2, 0.14));
-        let mut metal = DestructibleBatch::new(&mut world, 1, MaterialKind::Metal, 0, 0, Vec3::ONE, 0.0, mv, mi);
+        let mut metal = DestructibleBatch::new(
+            &mut world,
+            1,
+            MaterialKind::Metal,
+            0,
+            0,
+            Vec3::ONE,
+            0.0,
+            mv,
+            mi,
+        );
         world.step();
 
         let gh = cast_ray(&world, Vec3::new(0.0, 1.5, -2.5), Vec3::Z, 5.0, true).unwrap();
         let gres = glass.apply_impact(&world, gh.pos, gh.normal, Vec3::Z, 0.35, 34.0, 1.8);
-        assert!(gres.breached && gres.smashed && glass.has_hole, "single shot must procedurally shatter glass");
+        assert!(
+            gres.breached && gres.smashed && glass.has_hole,
+            "single shot must procedurally shatter glass"
+        );
         glass.rebuild_collider(&mut world);
         world.step();
         assert!(
@@ -903,7 +1071,10 @@ mod tests {
 
         let mh = cast_ray(&world, Vec3::new(6.0, 1.5, -2.5), Vec3::Z, 5.0, true).unwrap();
         let dent_res = metal.apply_impact(&world, mh.pos, mh.normal, Vec3::Z, 0.30, 32.0, 1.0);
-        assert!(dent_res.smashed && !dent_res.breached, "first metal hit should dent without breaching");
+        assert!(
+            dent_res.smashed && !dent_res.breached,
+            "first metal hit should dent without breaching"
+        );
         let mut torn = false;
         for _ in 0..4 {
             let r = metal.apply_impact(&world, mh.pos, mh.normal, Vec3::Z, 0.30, 32.0, 1.0);
@@ -912,7 +1083,10 @@ mod tests {
                 break;
             }
         }
-        assert!(torn && metal.has_hole, "sustained fire on metal should tear open a jagged hole");
+        assert!(
+            torn && metal.has_hole,
+            "sustained fire on metal should tear open a jagged hole"
+        );
     }
 
     #[test]
@@ -958,15 +1132,29 @@ mod tests {
             }
         }
         assert!(indices.len() / 3 > COMPOUND_TRI_THRESH);
-        let mut batch = DestructibleBatch::new(&mut world, 7, MaterialKind::Concrete, 0, 0, Vec3::ONE, 0.0, verts, indices);
+        let mut batch = DestructibleBatch::new(
+            &mut world,
+            7,
+            MaterialKind::Concrete,
+            0,
+            0,
+            Vec3::ONE,
+            0.0,
+            verts,
+            indices,
+        );
         assert!(batch.use_compound_collider);
         world.step();
 
-        let hit = cast_ray(&world, Vec3::new(0.0, 1.0, -2.5), Vec3::Z, 5.0, true).expect("compound collider should register ray hit");
+        let hit = cast_ray(&world, Vec3::new(0.0, 1.0, -2.5), Vec3::Z, 5.0, true)
+            .expect("compound collider should register ray hit");
         let res = batch.apply_impact(&world, hit.pos, hit.normal, Vec3::Z, 0.45, 95.0, 4.0);
         assert!(res.breached && res.smashed && !res.debris_shards.is_empty());
         batch.rebuild_collider(&mut world);
         world.step();
-        assert!(cast_ray(&world, Vec3::new(0.0, 1.0, -2.5), Vec3::Z, 5.0, true).is_none(), "compound cells should open after breach");
+        assert!(
+            cast_ray(&world, Vec3::new(0.0, 1.0, -2.5), Vec3::Z, 5.0, true).is_none(),
+            "compound cells should open after breach"
+        );
     }
 }

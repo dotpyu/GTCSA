@@ -455,12 +455,7 @@ impl NetClient {
     /// Extract: credits and loot go to the durable stash. Returns the request id
     /// used for idempotent retries (the Worker drops duplicates).
     #[allow(dead_code)]
-    pub fn send_extract(
-        &self,
-        extraction: &str,
-        credits: u64,
-        items: &[StashItemNet],
-    ) -> String {
+    pub fn send_extract(&self, extraction: &str, credits: u64, items: &[StashItemNet]) -> String {
         static NEXT_REQUEST: AtomicU64 = AtomicU64::new(1);
         let request_id = format!(
             "{}-{}-{}",
@@ -578,14 +573,23 @@ fn run_ws_loop(url: &str, rx_out: Receiver<NetOutbound>, tx_in: Sender<NetInboun
                     "character": ch.as_str(),
                 })
                 .to_string(),
-                NetOutbound::Fire { origin, dir, weapon_idx } => serde_json::json!({
+                NetOutbound::Fire {
+                    origin,
+                    dir,
+                    weapon_idx,
+                } => serde_json::json!({
                     "type": "fire",
                     "origin": origin,
                     "dir": dir,
                     "weapon_idx": weapon_idx,
                 })
                 .to_string(),
-                NetOutbound::Hit { target_id, damage, headshot, killed } => serde_json::json!({
+                NetOutbound::Hit {
+                    target_id,
+                    damage,
+                    headshot,
+                    killed,
+                } => serde_json::json!({
                     "type": "hit",
                     "target_id": target_id,
                     "damage": damage,
@@ -716,21 +720,41 @@ fn parse_inbound(txt: &str) -> Option<NetInbound> {
         }),
         "state" => {
             let id = v.get("id")?.as_u64()? as u32;
-            let name = v.get("name").and_then(|s| s.as_str()).unwrap_or("Player").to_string();
-            let ch = CharacterChoice::from_str(v.get("character").and_then(|s| s.as_str()).unwrap_or("sul"));
+            let name = v
+                .get("name")
+                .and_then(|s| s.as_str())
+                .unwrap_or("Player")
+                .to_string();
+            let ch = CharacterChoice::from_str(
+                v.get("character").and_then(|s| s.as_str()).unwrap_or("sul"),
+            );
             let state: PlayerNetState = serde_json::from_value(v).ok()?;
-            Some(NetInbound::State { id, name, character: ch, state })
+            Some(NetInbound::State {
+                id,
+                name,
+                character: ch,
+                state,
+            })
         }
         "fire" => {
             let id = v.get("id")?.as_u64()? as u32;
             let origin: [f32; 3] = serde_json::from_value(v.get("origin")?.clone()).ok()?;
             let dir: [f32; 3] = serde_json::from_value(v.get("dir")?.clone()).ok()?;
             let weapon_idx = v.get("weapon_idx")?.as_u64()? as u8;
-            Some(NetInbound::Fire { id, origin, dir, weapon_idx })
+            Some(NetInbound::Fire {
+                id,
+                origin,
+                dir,
+                weapon_idx,
+            })
         }
         "hit" => Some(NetInbound::Hit {
             from_id: v.get("id")?.as_u64()? as u32,
-            from_name: v.get("name").and_then(|s| s.as_str()).unwrap_or("Player").to_string(),
+            from_name: v
+                .get("name")
+                .and_then(|s| s.as_str())
+                .unwrap_or("Player")
+                .to_string(),
             target_id: v.get("target_id")?.as_u64()? as u32,
             damage: v.get("damage")?.as_f64()? as f32,
             headshot: v.get("headshot").and_then(|b| b.as_bool()).unwrap_or(false),
@@ -767,7 +791,10 @@ fn parse_inbound(txt: &str) -> Option<NetInbound> {
                 .unwrap_or_default()
                 .to_string(),
             credits: v.get("credits").and_then(|c| c.as_u64()).unwrap_or(0),
-            duplicate: v.get("duplicate").and_then(|d| d.as_bool()).unwrap_or(false),
+            duplicate: v
+                .get("duplicate")
+                .and_then(|d| d.as_bool())
+                .unwrap_or(false),
         }),
         "error" => Some(NetInbound::Rejected {
             code: v

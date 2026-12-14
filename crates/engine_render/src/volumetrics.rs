@@ -1,6 +1,6 @@
-use glam::Vec3;
-use engine_core::Aabb;
 use crate::context::RenderContext;
+use engine_core::Aabb;
+use glam::Vec3;
 
 pub const SMOKE_DIMS: [u32; 3] = [32, 16, 32];
 pub const SMOKE_WORLD_SIZE: Vec3 = Vec3::new(16.0, 8.0, 16.0);
@@ -51,108 +51,114 @@ impl VolumetricSystem {
 
         let (target_tex, target_view) = create_vol_target(&ctx.device, ctx.size.0, ctx.size.1);
 
-        let bind_group_layout = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("vol_bgl"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Storage { read_only: true },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Depth,
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 3,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Depth,
-                        view_dimension: wgpu::TextureViewDimension::D2Array,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 4,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 5,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D3,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 6,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-            ],
-        });
+        let bind_group_layout =
+            ctx.device
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("vol_bgl"),
+                    entries: &[
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 0,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Uniform,
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 1,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Storage { read_only: true },
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 2,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                sample_type: wgpu::TextureSampleType::Depth,
+                                view_dimension: wgpu::TextureViewDimension::D2,
+                                multisampled: false,
+                            },
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 3,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                sample_type: wgpu::TextureSampleType::Depth,
+                                view_dimension: wgpu::TextureViewDimension::D2Array,
+                                multisampled: false,
+                            },
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 4,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 5,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                                view_dimension: wgpu::TextureViewDimension::D3,
+                                multisampled: false,
+                            },
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 6,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                            count: None,
+                        },
+                    ],
+                });
 
         let shader = ctx.load_shader_with_common(
             "froxel_vol",
             include_str!("../../../assets/shaders/froxel_volumetrics.wgsl"),
         );
-        let pl = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("vol_pl"),
-            bind_group_layouts: &[Some(&bind_group_layout)],
-            immediate_size: 0,
-        });
-        let pipeline = ctx.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("vol_pipeline"),
-            layout: Some(&pl),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: Default::default(),
-            },
-            primitive: Default::default(),
-            depth_stencil: None,
-            multisample: Default::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: wgpu::TextureFormat::Rgba16Float,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
+        let pl = ctx
+            .device
+            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("vol_pl"),
+                bind_group_layouts: &[Some(&bind_group_layout)],
+                immediate_size: 0,
+            });
+        let pipeline = ctx
+            .device
+            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("vol_pipeline"),
+                layout: Some(&pl),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some("vs_main"),
+                    buffers: &[],
+                    compilation_options: Default::default(),
+                },
+                primitive: Default::default(),
+                depth_stencil: None,
+                multisample: Default::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some("fs_main"),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: wgpu::TextureFormat::Rgba16Float,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                multiview_mask: None,
+                cache: None,
+            });
 
         let mut sys = Self {
             smoke_tex,
@@ -168,7 +174,15 @@ impl VolumetricSystem {
             target_tex,
             target_view,
         };
-        sys.rebuild_bind_group(&ctx.device, frame_buf, lights_buf, depth_view, csm_view, csm_sampler, linear_sampler);
+        sys.rebuild_bind_group(
+            &ctx.device,
+            frame_buf,
+            lights_buf,
+            depth_view,
+            csm_view,
+            csm_sampler,
+            linear_sampler,
+        );
         sys
     }
 
@@ -187,7 +201,15 @@ impl VolumetricSystem {
         let (tex, view) = create_vol_target(device, w, h);
         self.target_tex = tex;
         self.target_view = view;
-        self.rebuild_bind_group(device, frame_buf, lights_buf, depth_view, csm_view, csm_sampler, linear_sampler);
+        self.rebuild_bind_group(
+            device,
+            frame_buf,
+            lights_buf,
+            depth_view,
+            csm_view,
+            csm_sampler,
+            linear_sampler,
+        );
     }
 
     fn rebuild_bind_group(
@@ -204,13 +226,34 @@ impl VolumetricSystem {
             label: Some("vol_bg"),
             layout: &self.bind_group_layout,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: frame_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: lights_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(depth_view) },
-                wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(csm_view) },
-                wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::Sampler(csm_sampler) },
-                wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::TextureView(&self.smoke_view) },
-                wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::Sampler(linear_sampler) },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: frame_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: lights_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(depth_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(csm_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::Sampler(csm_sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: wgpu::BindingResource::TextureView(&self.smoke_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: wgpu::BindingResource::Sampler(linear_sampler),
+                },
             ],
         }));
     }
@@ -218,7 +261,8 @@ impl VolumetricSystem {
     pub fn deploy_smoke(&mut self, center: Vec3, duration: f32, occluders: &[Aabb]) {
         self.active_center = Some(center);
         self.active_timer = duration;
-        self.bounds_min = center - Vec3::new(SMOKE_WORLD_SIZE.x * 0.5, 1.0, SMOKE_WORLD_SIZE.z * 0.5);
+        self.bounds_min =
+            center - Vec3::new(SMOKE_WORLD_SIZE.x * 0.5, 1.0, SMOKE_WORLD_SIZE.z * 0.5);
         self.smoke_voxels.fill(0.0);
         self.refresh_solid_mask(occluders);
         let seed_idx = self.voxel_index(SMOKE_DIMS[0] / 2, 2, SMOKE_DIMS[2] / 2);
@@ -231,11 +275,17 @@ impl VolumetricSystem {
         if self.active_center.is_none() {
             return;
         }
-        let cell = SMOKE_WORLD_SIZE / Vec3::new(SMOKE_DIMS[0] as f32, SMOKE_DIMS[1] as f32, SMOKE_DIMS[2] as f32);
+        let cell = SMOKE_WORLD_SIZE
+            / Vec3::new(
+                SMOKE_DIMS[0] as f32,
+                SMOKE_DIMS[1] as f32,
+                SMOKE_DIMS[2] as f32,
+            );
         for z in 0..SMOKE_DIMS[2] {
             for y in 0..SMOKE_DIMS[1] {
                 for x in 0..SMOKE_DIMS[0] {
-                    let wp = self.bounds_min + (Vec3::new(x as f32, y as f32, z as f32) + 0.5) * cell;
+                    let wp =
+                        self.bounds_min + (Vec3::new(x as f32, y as f32, z as f32) + 0.5) * cell;
                     let idx = self.voxel_index(x, y, z);
                     self.solid_mask[idx] = occluders.iter().any(|b| b.contains_point(wp));
                     if self.solid_mask[idx] {
@@ -251,7 +301,12 @@ impl VolumetricSystem {
         if self.active_center.is_none() {
             return;
         }
-        let cell = SMOKE_WORLD_SIZE / Vec3::new(SMOKE_DIMS[0] as f32, SMOKE_DIMS[1] as f32, SMOKE_DIMS[2] as f32);
+        let cell = SMOKE_WORLD_SIZE
+            / Vec3::new(
+                SMOKE_DIMS[0] as f32,
+                SMOKE_DIMS[1] as f32,
+                SMOKE_DIMS[2] as f32,
+            );
         let ab = b - a;
         let len2 = ab.length_squared().max(1e-5);
         let r2 = radius * radius;
@@ -262,7 +317,8 @@ impl VolumetricSystem {
                     if self.smoke_voxels[idx] <= 0.01 {
                         continue;
                     }
-                    let wp = self.bounds_min + (Vec3::new(x as f32, y as f32, z as f32) + 0.5) * cell;
+                    let wp =
+                        self.bounds_min + (Vec3::new(x as f32, y as f32, z as f32) + 0.5) * cell;
                     let t = ((wp - a).dot(ab) / len2).clamp(0.0, 1.0);
                     let closest = a + ab * t;
                     if wp.distance_squared(closest) <= r2 {
@@ -274,7 +330,9 @@ impl VolumetricSystem {
     }
 
     pub fn step_and_upload(&mut self, queue: &wgpu::Queue, dt: f32) {
-        let Some(center) = self.active_center else { return };
+        let Some(center) = self.active_center else {
+            return;
+        };
         self.active_timer -= dt;
         if self.active_timer <= 0.0 {
             self.active_center = None;
@@ -296,7 +354,8 @@ impl VolumetricSystem {
                         next[idx] = 0.0;
                         continue;
                     }
-                    let wp = self.bounds_min + (Vec3::new(x as f32, y as f32, z as f32) + 0.5) * cell;
+                    let wp =
+                        self.bounds_min + (Vec3::new(x as f32, y as f32, z as f32) + 0.5) * cell;
                     let dist = wp.distance(center + Vec3::Y * 1.1);
                     let max_r = 4.6;
                     if dist > max_r {
@@ -322,14 +381,19 @@ impl VolumetricSystem {
                     let avg = sum / open_n;
                     let source = if dist < 1.3 { 0.95 } else { 0.0 };
                     let target = (avg * 1.06 + source * 0.25).min(1.0) * fade;
-                    next[idx] = self.smoke_voxels[idx] + (target - self.smoke_voxels[idx]) * (dt * 5.0).min(1.0);
+                    next[idx] = self.smoke_voxels[idx]
+                        + (target - self.smoke_voxels[idx]) * (dt * 5.0).min(1.0);
                 }
             }
         }
         self.smoke_voxels = next;
 
         // Pack f32 -> f16 bits (u16) for R16Float upload
-        let f16_bytes: Vec<u16> = self.smoke_voxels.iter().map(|&v| f32_to_f16_bits(v)).collect();
+        let f16_bytes: Vec<u16> = self
+            .smoke_voxels
+            .iter()
+            .map(|&v| f32_to_f16_bits(v))
+            .collect();
         queue.write_texture(
             wgpu::TexelCopyTextureInfo {
                 texture: &self.smoke_tex,

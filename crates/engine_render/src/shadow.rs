@@ -1,7 +1,7 @@
-use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec3};
 use crate::context::RenderContext;
 use crate::mesh::Vertex;
+use bytemuck::{Pod, Zeroable};
+use glam::{Mat4, Vec3};
 
 pub const CSM_RES: u32 = 2048;
 pub const CSM_COUNT: usize = 4;
@@ -78,19 +78,24 @@ impl ShadowCascadeSystem {
             ..Default::default()
         });
 
-        let bind_group_layout = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("csm_bgl"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: true,
-                    min_binding_size: wgpu::BufferSize::new(std::mem::size_of::<ShadowDrawUniform>() as u64),
-                },
-                count: None,
-            }],
-        });
+        let bind_group_layout =
+            ctx.device
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("csm_bgl"),
+                    entries: &[wgpu::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: wgpu::ShaderStages::VERTEX,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Uniform,
+                            has_dynamic_offset: true,
+                            min_binding_size: wgpu::BufferSize::new(std::mem::size_of::<
+                                ShadowDrawUniform,
+                            >()
+                                as u64),
+                        },
+                        count: None,
+                    }],
+                });
 
         let min_align = ctx.device.limits().min_uniform_buffer_offset_alignment as usize;
         let align = std::mem::size_of::<ShadowDrawUniform>().next_multiple_of(min_align);
@@ -115,42 +120,49 @@ impl ShadowCascadeSystem {
             }],
         });
 
-        let shader = ctx.load_shader_standalone("shadow_shader", include_str!("../../../assets/shaders/shadow.wgsl"));
-        let pl_layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("csm_pl_layout"),
-            bind_group_layouts: &[Some(&bind_group_layout)],
-            immediate_size: 0,
-        });
+        let shader = ctx.load_shader_standalone(
+            "shadow_shader",
+            include_str!("../../../assets/shaders/shadow.wgsl"),
+        );
+        let pl_layout = ctx
+            .device
+            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("csm_pl_layout"),
+                bind_group_layouts: &[Some(&bind_group_layout)],
+                immediate_size: 0,
+            });
 
-        let pipeline = ctx.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("csm_pipeline"),
-            layout: Some(&pl_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(Vertex::layout())],
-                compilation_options: Default::default(),
-            },
-            primitive: wgpu::PrimitiveState {
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: wgpu::TextureFormat::Depth32Float,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                stencil: Default::default(),
-                bias: wgpu::DepthBiasState {
-                    constant: 1,
-                    slope_scale: 1.0,
-                    clamp: 0.0,
+        let pipeline = ctx
+            .device
+            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("csm_pipeline"),
+                layout: Some(&pl_layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some("vs_main"),
+                    buffers: &[Some(Vertex::layout())],
+                    compilation_options: Default::default(),
                 },
-            }),
-            multisample: Default::default(),
-            fragment: None,
-            multiview_mask: None,
-            cache: None,
-        });
+                primitive: wgpu::PrimitiveState {
+                    cull_mode: None,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: wgpu::TextureFormat::Depth32Float,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                    stencil: Default::default(),
+                    bias: wgpu::DepthBiasState {
+                        constant: 1,
+                        slope_scale: 1.0,
+                        clamp: 0.0,
+                    },
+                }),
+                multisample: Default::default(),
+                fragment: None,
+                multiview_mask: None,
+                cache: None,
+            });
 
         Self {
             texture,
@@ -229,7 +241,11 @@ impl ShadowCascadeSystem {
             center_ls.y = (center_ls.y / texel_size).floor() * texel_size;
             let snapped_center = (light_view_rot.inverse() * center_ls.extend(1.0)).truncate();
 
-            let view = glam::camera::rh::view::look_at_mat4(snapped_center + dir * 75.0, snapped_center, up);
+            let view = glam::camera::rh::view::look_at_mat4(
+                snapped_center + dir * 75.0,
+                snapped_center,
+                up,
+            );
             let proj = glam::camera::rh::proj::directx::orthographic(-r, r, -r, r, 1.0, 160.0);
             mats[i] = proj * view;
         }

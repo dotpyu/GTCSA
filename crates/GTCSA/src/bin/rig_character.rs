@@ -1,7 +1,7 @@
+use glam::{Mat4, Vec2, Vec3};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
-use glam::{Mat4, Vec2, Vec3};
 
 struct BoneDef {
     name: &'static str,
@@ -12,23 +12,108 @@ struct BoneDef {
 
 fn skeleton_defs() -> [BoneDef; 17] {
     [
-        BoneDef { name: "Hips",      parent: None,     pos: Vec3::new(0.0, 0.92, 0.0),    end_pos: Vec3::new(0.0, 1.10, 0.0) },
-        BoneDef { name: "Spine",     parent: Some(0),  pos: Vec3::new(0.0, 1.10, 0.0),    end_pos: Vec3::new(0.0, 1.30, 0.0) },
-        BoneDef { name: "Chest",     parent: Some(1),  pos: Vec3::new(0.0, 1.30, 0.0),    end_pos: Vec3::new(0.0, 1.49, 0.0) },
-        BoneDef { name: "Neck",      parent: Some(2),  pos: Vec3::new(0.0, 1.49, 0.0),    end_pos: Vec3::new(0.0, 1.62, 0.01) },
-        BoneDef { name: "Head",      parent: Some(3),  pos: Vec3::new(0.0, 1.62, 0.01),   end_pos: Vec3::new(0.0, 1.80, 0.01) },
-        BoneDef { name: "UpperArmL", parent: Some(2),  pos: Vec3::new(0.20, 1.40, -0.01), end_pos: Vec3::new(0.31, 1.12, -0.01) },
-        BoneDef { name: "ForeArmL",  parent: Some(5),  pos: Vec3::new(0.31, 1.12, -0.01), end_pos: Vec3::new(0.39, 0.85, 0.01) },
-        BoneDef { name: "HandL",     parent: Some(6),  pos: Vec3::new(0.39, 0.85, 0.01),  end_pos: Vec3::new(0.43, 0.72, 0.01) },
-        BoneDef { name: "UpperArmR", parent: Some(2),  pos: Vec3::new(-0.20, 1.40, -0.01),end_pos: Vec3::new(-0.31, 1.12, -0.01) },
-        BoneDef { name: "ForeArmR",  parent: Some(8),  pos: Vec3::new(-0.31, 1.12, -0.01),end_pos: Vec3::new(-0.39, 0.85, 0.01) },
-        BoneDef { name: "HandR",     parent: Some(9),  pos: Vec3::new(-0.39, 0.85, 0.01), end_pos: Vec3::new(-0.43, 0.72, 0.01) },
-        BoneDef { name: "ThighL",    parent: Some(0),  pos: Vec3::new(0.11, 0.88, 0.0),   end_pos: Vec3::new(0.11, 0.47, 0.0) },
-        BoneDef { name: "ShinL",     parent: Some(11), pos: Vec3::new(0.11, 0.47, 0.0),   end_pos: Vec3::new(0.11, 0.095, 0.0) },
-        BoneDef { name: "ThighR",    parent: Some(0),  pos: Vec3::new(-0.11, 0.88, 0.0),  end_pos: Vec3::new(-0.11, 0.47, 0.0) },
-        BoneDef { name: "ShinR",     parent: Some(13), pos: Vec3::new(-0.11, 0.47, 0.0),  end_pos: Vec3::new(-0.11, 0.095, 0.0) },
-        BoneDef { name: "FootL",     parent: Some(12), pos: Vec3::new(0.11, 0.095, 0.0),  end_pos: Vec3::new(0.11, 0.015, 0.14) },
-        BoneDef { name: "FootR",     parent: Some(14), pos: Vec3::new(-0.11, 0.095, 0.0), end_pos: Vec3::new(-0.11, 0.015, 0.14) },
+        BoneDef {
+            name: "Hips",
+            parent: None,
+            pos: Vec3::new(0.0, 0.92, 0.0),
+            end_pos: Vec3::new(0.0, 1.10, 0.0),
+        },
+        BoneDef {
+            name: "Spine",
+            parent: Some(0),
+            pos: Vec3::new(0.0, 1.10, 0.0),
+            end_pos: Vec3::new(0.0, 1.30, 0.0),
+        },
+        BoneDef {
+            name: "Chest",
+            parent: Some(1),
+            pos: Vec3::new(0.0, 1.30, 0.0),
+            end_pos: Vec3::new(0.0, 1.49, 0.0),
+        },
+        BoneDef {
+            name: "Neck",
+            parent: Some(2),
+            pos: Vec3::new(0.0, 1.49, 0.0),
+            end_pos: Vec3::new(0.0, 1.62, 0.01),
+        },
+        BoneDef {
+            name: "Head",
+            parent: Some(3),
+            pos: Vec3::new(0.0, 1.62, 0.01),
+            end_pos: Vec3::new(0.0, 1.80, 0.01),
+        },
+        BoneDef {
+            name: "UpperArmL",
+            parent: Some(2),
+            pos: Vec3::new(0.20, 1.40, -0.01),
+            end_pos: Vec3::new(0.31, 1.12, -0.01),
+        },
+        BoneDef {
+            name: "ForeArmL",
+            parent: Some(5),
+            pos: Vec3::new(0.31, 1.12, -0.01),
+            end_pos: Vec3::new(0.39, 0.85, 0.01),
+        },
+        BoneDef {
+            name: "HandL",
+            parent: Some(6),
+            pos: Vec3::new(0.39, 0.85, 0.01),
+            end_pos: Vec3::new(0.43, 0.72, 0.01),
+        },
+        BoneDef {
+            name: "UpperArmR",
+            parent: Some(2),
+            pos: Vec3::new(-0.20, 1.40, -0.01),
+            end_pos: Vec3::new(-0.31, 1.12, -0.01),
+        },
+        BoneDef {
+            name: "ForeArmR",
+            parent: Some(8),
+            pos: Vec3::new(-0.31, 1.12, -0.01),
+            end_pos: Vec3::new(-0.39, 0.85, 0.01),
+        },
+        BoneDef {
+            name: "HandR",
+            parent: Some(9),
+            pos: Vec3::new(-0.39, 0.85, 0.01),
+            end_pos: Vec3::new(-0.43, 0.72, 0.01),
+        },
+        BoneDef {
+            name: "ThighL",
+            parent: Some(0),
+            pos: Vec3::new(0.11, 0.88, 0.0),
+            end_pos: Vec3::new(0.11, 0.47, 0.0),
+        },
+        BoneDef {
+            name: "ShinL",
+            parent: Some(11),
+            pos: Vec3::new(0.11, 0.47, 0.0),
+            end_pos: Vec3::new(0.11, 0.095, 0.0),
+        },
+        BoneDef {
+            name: "ThighR",
+            parent: Some(0),
+            pos: Vec3::new(-0.11, 0.88, 0.0),
+            end_pos: Vec3::new(-0.11, 0.47, 0.0),
+        },
+        BoneDef {
+            name: "ShinR",
+            parent: Some(13),
+            pos: Vec3::new(-0.11, 0.47, 0.0),
+            end_pos: Vec3::new(-0.11, 0.095, 0.0),
+        },
+        BoneDef {
+            name: "FootL",
+            parent: Some(12),
+            pos: Vec3::new(0.11, 0.095, 0.0),
+            end_pos: Vec3::new(0.11, 0.015, 0.14),
+        },
+        BoneDef {
+            name: "FootR",
+            parent: Some(14),
+            pos: Vec3::new(-0.11, 0.095, 0.0),
+            end_pos: Vec3::new(-0.11, 0.015, 0.14),
+        },
     ]
 }
 
@@ -107,8 +192,14 @@ fn align4(buf: &mut Vec<u8>, pad: u8) -> usize {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let in_str = args.get(1).map(String::as_str).unwrap_or("assets/characters/sul_highpoly_model.glb");
-    let out_str = args.get(2).map(String::as_str).unwrap_or("assets/characters/sul_rigged.glb");
+    let in_str = args
+        .get(1)
+        .map(String::as_str)
+        .unwrap_or("assets/characters/sul_highpoly_model.glb");
+    let out_str = args
+        .get(2)
+        .map(String::as_str)
+        .unwrap_or("assets/characters/sul_rigged.glb");
     let in_path = Path::new(in_str);
     let out_path = Path::new(out_str);
 
@@ -135,7 +226,11 @@ fn main() {
     let reader = prim.reader(|b| Some(&buffers[b.index()]));
     let src_pos: Vec<[f32; 3]> = reader.read_positions().expect("POSITION").collect();
     let src_nrm: Vec<[f32; 3]> = reader.read_normals().expect("NORMAL").collect();
-    let src_uv: Vec<[f32; 2]> = reader.read_tex_coords(0).expect("TEXCOORD_0").into_f32().collect();
+    let src_uv: Vec<[f32; 2]> = reader
+        .read_tex_coords(0)
+        .expect("TEXCOORD_0")
+        .into_f32()
+        .collect();
     let src_idx: Vec<u32> = reader.read_indices().expect("INDICES").into_u32().collect();
 
     let mut raw_min = Vec3::splat(f32::MAX);
@@ -147,8 +242,18 @@ fn main() {
     }
     let raw_h = (raw_max.y - raw_min.y).max(0.001);
     let scale = 1.80 / raw_h;
-    let center_xz = Vec3::new((raw_min.x + raw_max.x) * 0.5, raw_min.y, (raw_min.z + raw_max.z) * 0.5);
-    println!("Source: {} verts, {} tris | raw height={:.4}m -> scale={:.5}", src_pos.len(), src_idx.len() / 3, raw_h, scale);
+    let center_xz = Vec3::new(
+        (raw_min.x + raw_max.x) * 0.5,
+        raw_min.y,
+        (raw_min.z + raw_max.z) * 0.5,
+    );
+    println!(
+        "Source: {} verts, {} tris | raw height={:.4}m -> scale={:.5}",
+        src_pos.len(),
+        src_idx.len() / 3,
+        raw_h,
+        scale
+    );
 
     // Build connected UV charts via iterative Union-Find across source triangles
     // (vertices across a UV seam share 3D pos but have distinct vertex indices & UVs).
@@ -181,7 +286,11 @@ fn main() {
     // Two-pass watertight decimation:
     // Pass 1: spatial cells only -> single shared canonical 3D position & normal per cell (zero cracks).
     // Pass 2: group by (qx, qy, qz, chart_id) and pick the real UV closest to cell_pos (zero chart-gutter bleeding).
-    let pos_grid = if src_idx.len() / 3 <= 30_000 { 0.0045f32 } else { 0.0115f32 };
+    let pos_grid = if src_idx.len() / 3 <= 30_000 {
+        0.0045f32
+    } else {
+        0.0115f32
+    };
     let scaled_pos: Vec<Vec3> = src_pos
         .iter()
         .map(|&p| (Vec3::from(p) - center_xz) * scale)
@@ -368,7 +477,12 @@ fn main() {
         out_pos.len(),
         out_indices.len() / 3,
         flipped_against_nrm,
-        bmin.x, bmin.y, bmin.z, bmax.x, bmax.y, bmax.z
+        bmin.x,
+        bmin.y,
+        bmin.z,
+        bmax.x,
+        bmax.y,
+        bmax.z
     );
 
     // Pack binary chunk
@@ -380,33 +494,55 @@ fn main() {
     };
 
     let mut pos_bytes = Vec::with_capacity(out_pos.len() * 12);
-    for p in &out_pos { for f in p { pos_bytes.extend_from_slice(&f.to_le_bytes()); } }
+    for p in &out_pos {
+        for f in p {
+            pos_bytes.extend_from_slice(&f.to_le_bytes());
+        }
+    }
     let (pos_off, pos_len) = add_slice(&mut bin, &pos_bytes);
 
     let mut nrm_bytes = Vec::with_capacity(out_nrm.len() * 12);
-    for n in &out_nrm { for f in n { nrm_bytes.extend_from_slice(&f.to_le_bytes()); } }
+    for n in &out_nrm {
+        for f in n {
+            nrm_bytes.extend_from_slice(&f.to_le_bytes());
+        }
+    }
     let (nrm_off, nrm_len) = add_slice(&mut bin, &nrm_bytes);
 
     let mut uv_bytes = Vec::with_capacity(out_uv.len() * 8);
-    for u in &out_uv { for f in u { uv_bytes.extend_from_slice(&f.to_le_bytes()); } }
+    for u in &out_uv {
+        for f in u {
+            uv_bytes.extend_from_slice(&f.to_le_bytes());
+        }
+    }
     let (uv_off, uv_len) = add_slice(&mut bin, &uv_bytes);
 
     let mut jnt_bytes = Vec::with_capacity(out_joints.len() * 4);
-    for j in &out_joints { jnt_bytes.extend_from_slice(j); }
+    for j in &out_joints {
+        jnt_bytes.extend_from_slice(j);
+    }
     let (jnt_off, jnt_len) = add_slice(&mut bin, &jnt_bytes);
 
     let mut wgt_bytes = Vec::with_capacity(out_weights.len() * 16);
-    for w in &out_weights { for f in w { wgt_bytes.extend_from_slice(&f.to_le_bytes()); } }
+    for w in &out_weights {
+        for f in w {
+            wgt_bytes.extend_from_slice(&f.to_le_bytes());
+        }
+    }
     let (wgt_off, wgt_len) = add_slice(&mut bin, &wgt_bytes);
 
     let mut idx_bytes = Vec::with_capacity(out_indices.len() * 4);
-    for i in &out_indices { idx_bytes.extend_from_slice(&i.to_le_bytes()); }
+    for i in &out_indices {
+        idx_bytes.extend_from_slice(&i.to_le_bytes());
+    }
     let (idx_off, idx_len) = add_slice(&mut bin, &idx_bytes);
 
     let mut ibm_bytes = Vec::with_capacity(17 * 64);
     for b in &bones {
         let m = Mat4::from_translation(-b.pos).to_cols_array();
-        for f in m { ibm_bytes.extend_from_slice(&f.to_le_bytes()); }
+        for f in m {
+            ibm_bytes.extend_from_slice(&f.to_le_bytes());
+        }
     }
     let (ibm_off, ibm_len) = add_slice(&mut bin, &ibm_bytes);
 
@@ -415,7 +551,9 @@ fn main() {
     let mut bv_idx = 7usize;
     for (mime, data) in &embedded_images {
         let (off, len) = add_slice(&mut bin, data);
-        img_bv_json.push(format!(r#"{{"buffer":0,"byteOffset":{off},"byteLength":{len}}}"#));
+        img_bv_json.push(format!(
+            r#"{{"buffer":0,"byteOffset":{off},"byteLength":{len}}}"#
+        ));
         img_json.push(format!(r#"{{"bufferView":{bv_idx},"mimeType":"{mime}"}}"#));
         bv_idx += 1;
     }
@@ -430,7 +568,11 @@ fn main() {
     }
     let mut nodes_json = vec![r#"{"name":"sul_character","mesh":0,"skin":0}"#.to_string()];
     for (i, b) in bones.iter().enumerate() {
-        let rel = if let Some(p) = b.parent { b.pos - bones[p].pos } else { b.pos };
+        let rel = if let Some(p) = b.parent {
+            b.pos - bones[p].pos
+        } else {
+            b.pos
+        };
         let ch_str = if children_of[i].is_empty() {
             String::new()
         } else {
@@ -459,14 +601,23 @@ fn main() {
     let icount = out_indices.len();
     let json_str = format!(
         r#"{{"asset":{{"version":"2.0","generator":"CS3_AutoRigger"}},"scene":0,"scenes":[{{"nodes":[0,1]}}],"nodes":[{nodes}],"skins":[{{"inverseBindMatrices":6,"skeleton":1,"joints":[{joints}]}}],"meshes":[{{"name":"sul_rigged_mesh","primitives":[{{"attributes":{{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2,"JOINTS_0":3,"WEIGHTS_0":4}},"indices":5,"material":0}}]}}],"materials":[{mat}],"images":[{imgs}]{texs},"buffers":[{{"byteLength":{bin_len}}}],"bufferViews":[{{"buffer":0,"byteOffset":{pos_off},"byteLength":{pos_len},"target":34962}},{{"buffer":0,"byteOffset":{nrm_off},"byteLength":{nrm_len},"target":34962}},{{"buffer":0,"byteOffset":{uv_off},"byteLength":{uv_len},"target":34962}},{{"buffer":0,"byteOffset":{jnt_off},"byteLength":{jnt_len},"target":34962}},{{"buffer":0,"byteOffset":{wgt_off},"byteLength":{wgt_len},"target":34962}},{{"buffer":0,"byteOffset":{idx_off},"byteLength":{idx_len},"target":34963}},{{"buffer":0,"byteOffset":{ibm_off},"byteLength":{ibm_len}}}{extra_bvs}],"accessors":[{{"bufferView":0,"componentType":5126,"count":{vcount},"type":"VEC3","min":[{:.6},{:.6},{:.6}],"max":[{:.6},{:.6},{:.6}]}},{{"bufferView":1,"componentType":5126,"count":{vcount},"type":"VEC3"}},{{"bufferView":2,"componentType":5126,"count":{vcount},"type":"VEC2"}},{{"bufferView":3,"componentType":5121,"count":{vcount},"type":"VEC4"}},{{"bufferView":4,"componentType":5126,"count":{vcount},"type":"VEC4"}},{{"bufferView":5,"componentType":5125,"count":{icount},"type":"SCALAR"}},{{"bufferView":6,"componentType":5126,"count":17,"type":"MAT4"}}]}}"#,
-        bmin.x, bmin.y, bmin.z, bmax.x, bmax.y, bmax.z,
+        bmin.x,
+        bmin.y,
+        bmin.z,
+        bmax.x,
+        bmax.y,
+        bmax.z,
         nodes = nodes_json.join(","),
         joints = joint_nodes_list.join(","),
         mat = mat_block,
         imgs = img_json.join(","),
         texs = textures_block,
         bin_len = bin.len(),
-        extra_bvs = if img_bv_json.is_empty() { String::new() } else { format!(",{}", img_bv_json.join(",")) },
+        extra_bvs = if img_bv_json.is_empty() {
+            String::new()
+        } else {
+            format!(",{}", img_bv_json.join(","))
+        },
     );
 
     let mut json_bytes = json_str.into_bytes();
@@ -485,7 +636,11 @@ fn main() {
     out_glb.extend_from_slice(&bin);
 
     fs::write(out_path, &out_glb).expect("write sul_rigged.glb");
-    println!("Wrote {} ({:.2} MB)", out_path.display(), out_glb.len() as f64 / 1e6);
+    println!(
+        "Wrote {} ({:.2} MB)",
+        out_path.display(),
+        out_glb.len() as f64 / 1e6
+    );
 
     // Self-verify written GLB via gltf::import
     let (vdoc, vbufs, vimgs) = gltf::import(out_path).expect("verify sul_rigged.glb import");
@@ -498,5 +653,7 @@ fn main() {
     let vr = vp.reader(|b| Some(&vbufs[b.index()]));
     assert!(vr.read_joints(0).is_some(), "JOINTS_0 missing");
     assert!(vr.read_weights(0).is_some(), "WEIGHTS_0 missing");
-    println!("Verified sul_rigged.glb OK (1 skin, 17 joints, 3 textures, JOINTS_0 + WEIGHTS_0 valid)");
+    println!(
+        "Verified sul_rigged.glb OK (1 skin, 17 joints, 3 textures, JOINTS_0 + WEIGHTS_0 valid)"
+    );
 }

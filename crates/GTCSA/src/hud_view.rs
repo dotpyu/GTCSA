@@ -788,158 +788,158 @@ pub fn build_hud(
     let secs = match_state.timer.max(0.0) as u32;
     if vis.top_bar {
         if let Some(raid) = raid {
-        let secs = raid.time_left.max(0.0) as u32;
-        hud.push_rect(cx - 170.0, 12.0, 340.0, 38.0, [0.05, 0.07, 0.10, 0.80]);
-        hud.push_text(
-            cx - 156.0,
-            22.0,
-            2.2,
-            &format!("RAID {:02}:{:02}", secs / 60, secs % 60),
-            [1.0, 0.82, 0.30, 1.0],
-        );
-        hud.push_text(
-            cx + 18.0,
-            22.0,
-            1.9,
-            &format!("LOOT ${}", raid.carried_value()),
-            [0.45, 1.0, 0.70, 1.0],
-        );
-    } else if let Some(hunt) = mode.hunt {
-        let secs = hunt.time_left.max(0.0) as u32;
-        hud.push_rect(cx - 150.0, 12.0, 300.0, 38.0, [0.05, 0.07, 0.10, 0.78]);
-        hud.push_text(
-            cx - 136.0,
-            22.0,
-            2.3,
-            &format!("HUNT {:02}:{:02}", secs / 60, secs % 60),
-            [1.0, 0.82, 0.30, 1.0],
-        );
-        hud.push_text(
-            cx + 22.0,
-            22.0,
-            2.1,
-            &format!("TARGET {}/{}", hunt.stage_number(), HUNT_TARGET_COUNT),
-            [1.0, 1.0, 1.0, 1.0],
-        );
-    } else if let Some(race) = mode.gunrace {
-        let secs = race.time_left.max(0.0) as u32;
-        hud.push_rect(cx - 170.0, 12.0, 340.0, 38.0, [0.05, 0.07, 0.10, 0.78]);
-        hud.push_text(
-            cx - 156.0,
-            22.0,
-            2.2,
-            &format!("GUNRACE {:02}:{:02}", secs / 60, secs % 60),
-            [0.55, 0.90, 1.0, 1.0],
-        );
-        let leader = race
-            .leader()
-            .map(|id| format!("LEAD P{id}"))
-            .unwrap_or_else(|| String::from("NO PLAYERS"));
-        hud.push_text(cx + 28.0, 22.0, 2.0, &leader, [1.0, 1.0, 1.0, 1.0]);
-    } else if let Some(siege) = mode.siege {
-        hud.push_rect(cx - 180.0, 12.0, 360.0, 38.0, [0.05, 0.07, 0.10, 0.78]);
-        hud.push_text(
-            cx - 166.0,
-            22.0,
-            2.2,
-            &format!("SIEGE W{}/{}", siege.wave, SIEGE_WAVES),
-            [1.0, 0.65, 0.35, 1.0],
-        );
-        let status = if siege.phase == SiegePhase::Preparing {
-            format!("BUY/REPAIR {:.0}s", siege.phase_timer)
-        } else {
-            format!("{} BOTS LEFT", siege.bots_remaining)
-        };
-        hud.push_text(cx + 22.0, 22.0, 1.9, &status, [1.0, 1.0, 1.0, 1.0]);
-    } else if let Some(gta) = &mode.gta {
-        let snap = gta.state.snapshot();
-        hud.push_rect(cx - 230.0, 12.0, 460.0, 38.0, [0.05, 0.07, 0.10, 0.80]);
-        hud.push_text(
-            cx - 218.0,
-            20.0,
-            1.8,
-            &format!("{}  ${}", snap.phase.label(), snap.cash),
-            [1.0, 0.82, 0.30, 1.0],
-        );
-        let stars: String = (0..GTA_MAX_HEAT_STARS)
-            .map(|i| if i < snap.stars { '*' } else { '-' })
-            .collect();
-        hud.push_text(
-            cx - 38.0,
-            19.0,
-            2.1,
-            &stars,
-            if snap.stars > 0 {
-                [1.0, 0.35, 0.28, 1.0]
+            let secs = raid.time_left.max(0.0) as u32;
+            hud.push_rect(cx - 170.0, 12.0, 340.0, 38.0, [0.05, 0.07, 0.10, 0.80]);
+            hud.push_text(
+                cx - 156.0,
+                22.0,
+                2.2,
+                &format!("RAID {:02}:{:02}", secs / 60, secs % 60),
+                [1.0, 0.82, 0.30, 1.0],
+            );
+            hud.push_text(
+                cx + 18.0,
+                22.0,
+                1.9,
+                &format!("LOOT ${}", raid.carried_value()),
+                [0.45, 1.0, 0.70, 1.0],
+            );
+        } else if let Some(hunt) = mode.hunt {
+            let secs = hunt.time_left.max(0.0) as u32;
+            hud.push_rect(cx - 150.0, 12.0, 300.0, 38.0, [0.05, 0.07, 0.10, 0.78]);
+            hud.push_text(
+                cx - 136.0,
+                22.0,
+                2.3,
+                &format!("HUNT {:02}:{:02}", secs / 60, secs % 60),
+                [1.0, 0.82, 0.30, 1.0],
+            );
+            hud.push_text(
+                cx + 22.0,
+                22.0,
+                2.1,
+                &format!("TARGET {}/{}", hunt.stage_number(), HUNT_TARGET_COUNT),
+                [1.0, 1.0, 1.0, 1.0],
+            );
+        } else if let Some(race) = mode.gunrace {
+            let secs = race.time_left.max(0.0) as u32;
+            hud.push_rect(cx - 170.0, 12.0, 340.0, 38.0, [0.05, 0.07, 0.10, 0.78]);
+            hud.push_text(
+                cx - 156.0,
+                22.0,
+                2.2,
+                &format!("GUNRACE {:02}:{:02}", secs / 60, secs % 60),
+                [0.55, 0.90, 1.0, 1.0],
+            );
+            let leader = race
+                .leader()
+                .map(|id| format!("LEAD P{id}"))
+                .unwrap_or_else(|| String::from("NO PLAYERS"));
+            hud.push_text(cx + 28.0, 22.0, 2.0, &leader, [1.0, 1.0, 1.0, 1.0]);
+        } else if let Some(siege) = mode.siege {
+            hud.push_rect(cx - 180.0, 12.0, 360.0, 38.0, [0.05, 0.07, 0.10, 0.78]);
+            hud.push_text(
+                cx - 166.0,
+                22.0,
+                2.2,
+                &format!("SIEGE W{}/{}", siege.wave, SIEGE_WAVES),
+                [1.0, 0.65, 0.35, 1.0],
+            );
+            let status = if siege.phase == SiegePhase::Preparing {
+                format!("BUY/REPAIR {:.0}s", siege.phase_timer)
             } else {
-                [0.55, 0.62, 0.72, 1.0]
-            },
-        );
-        hud.push_text(
-            cx - 218.0,
-            36.0,
-            1.3,
-            &format!(
-                "REP {}  STASH ${}  {}",
-                snap.reputation,
-                snap.stash_credits,
-                snap.tier.label()
-            ),
-            [0.55, 0.95, 0.72, 1.0],
-        );
-        // Right-align the countdown so long wanted tiers on the left row
-        // ("PATROL INVESTIGATING") cannot run into it.
-        let event_txt = format!("NEXT EVENT {:.0}s", snap.next_event_in);
-        let event_w = text_width(&event_txt, 1.3);
-        hud.push_text(
-            cx + 218.0 - event_w,
-            36.0,
-            1.3,
-            &event_txt,
-            [0.75, 0.88, 1.0, 1.0],
-        );
-    } else if lobby.connected {
-        let mode_label = lobby.mode.map(|m| m.label.as_str()).unwrap_or("DEATHMATCH");
-        hud.push_rect(cx - 150.0, 12.0, 300.0, 38.0, [0.05, 0.07, 0.10, 0.78]);
-        hud.push_text(cx - 136.0, 22.0, 1.8, mode_label, [0.45, 0.95, 0.72, 1.0]);
-        hud.push_text(
-            cx - 18.0,
-            22.0,
-            2.2,
-            &format!("{:02}:{:02}", secs / 60, secs % 60),
-            [1.0, 1.0, 1.0, 1.0],
-        );
-        hud.push_text(
-            cx + 48.0,
-            23.0,
-            1.8,
-            &format!("K:{} D:{}", player.kills, player.deaths),
-            [1.0, 1.0, 1.0, 1.0],
-        );
-    } else {
-        hud.push_rect(cx - 110.0, 12.0, 220.0, 38.0, [0.05, 0.07, 0.10, 0.72]);
-        hud.push_text(
-            cx - 96.0,
-            22.0,
-            2.5,
-            &format!("CT {}", match_state.ct_score),
-            [0.4, 0.75, 1.0, 1.0],
-        );
-        hud.push_text(
-            cx - 26.0,
-            22.0,
-            2.5,
-            &format!("{:02}:{:02}", secs / 60, secs % 60),
-            [1.0, 1.0, 1.0, 1.0],
-        );
-        hud.push_text(
-            cx + 46.0,
-            22.0,
-            2.5,
-            &format!("T {}", match_state.t_score),
-            [1.0, 0.45, 0.3, 1.0],
-        );
-    }
+                format!("{} BOTS LEFT", siege.bots_remaining)
+            };
+            hud.push_text(cx + 22.0, 22.0, 1.9, &status, [1.0, 1.0, 1.0, 1.0]);
+        } else if let Some(gta) = &mode.gta {
+            let snap = gta.state.snapshot();
+            hud.push_rect(cx - 230.0, 12.0, 460.0, 38.0, [0.05, 0.07, 0.10, 0.80]);
+            hud.push_text(
+                cx - 218.0,
+                20.0,
+                1.8,
+                &format!("{}  ${}", snap.phase.label(), snap.cash),
+                [1.0, 0.82, 0.30, 1.0],
+            );
+            let stars: String = (0..GTA_MAX_HEAT_STARS)
+                .map(|i| if i < snap.stars { '*' } else { '-' })
+                .collect();
+            hud.push_text(
+                cx - 38.0,
+                19.0,
+                2.1,
+                &stars,
+                if snap.stars > 0 {
+                    [1.0, 0.35, 0.28, 1.0]
+                } else {
+                    [0.55, 0.62, 0.72, 1.0]
+                },
+            );
+            hud.push_text(
+                cx - 218.0,
+                36.0,
+                1.3,
+                &format!(
+                    "REP {}  STASH ${}  {}",
+                    snap.reputation,
+                    snap.stash_credits,
+                    snap.tier.label()
+                ),
+                [0.55, 0.95, 0.72, 1.0],
+            );
+            // Right-align the countdown so long wanted tiers on the left row
+            // ("PATROL INVESTIGATING") cannot run into it.
+            let event_txt = format!("NEXT EVENT {:.0}s", snap.next_event_in);
+            let event_w = text_width(&event_txt, 1.3);
+            hud.push_text(
+                cx + 218.0 - event_w,
+                36.0,
+                1.3,
+                &event_txt,
+                [0.75, 0.88, 1.0, 1.0],
+            );
+        } else if lobby.connected {
+            let mode_label = lobby.mode.map(|m| m.label.as_str()).unwrap_or("DEATHMATCH");
+            hud.push_rect(cx - 150.0, 12.0, 300.0, 38.0, [0.05, 0.07, 0.10, 0.78]);
+            hud.push_text(cx - 136.0, 22.0, 1.8, mode_label, [0.45, 0.95, 0.72, 1.0]);
+            hud.push_text(
+                cx - 18.0,
+                22.0,
+                2.2,
+                &format!("{:02}:{:02}", secs / 60, secs % 60),
+                [1.0, 1.0, 1.0, 1.0],
+            );
+            hud.push_text(
+                cx + 48.0,
+                23.0,
+                1.8,
+                &format!("K:{} D:{}", player.kills, player.deaths),
+                [1.0, 1.0, 1.0, 1.0],
+            );
+        } else {
+            hud.push_rect(cx - 110.0, 12.0, 220.0, 38.0, [0.05, 0.07, 0.10, 0.72]);
+            hud.push_text(
+                cx - 96.0,
+                22.0,
+                2.5,
+                &format!("CT {}", match_state.ct_score),
+                [0.4, 0.75, 1.0, 1.0],
+            );
+            hud.push_text(
+                cx - 26.0,
+                22.0,
+                2.5,
+                &format!("{:02}:{:02}", secs / 60, secs % 60),
+                [1.0, 1.0, 1.0, 1.0],
+            );
+            hud.push_text(
+                cx + 46.0,
+                22.0,
+                2.5,
+                &format!("T {}", match_state.t_score),
+                [1.0, 0.45, 0.3, 1.0],
+            );
+        }
     }
 
     // Mode state relay panel (GUNRACE progress / COOP_SIEGE core + waves)
@@ -1003,269 +1003,259 @@ pub fn build_hud(
     // HUNT target health / intermission bar, or COOP SIEGE shared core bar.
     if vis.target_bars {
         if let Some(hunt) = mode.hunt {
-        if let Some(kind) = hunt.current_target() {
-            let frac = (hunt.target_hp / hunt.target_max_hp.max(1.0)).clamp(0.0, 1.0);
-            hud.push_rect(cx - 150.0, 56.0, 300.0, 34.0, [0.07, 0.05, 0.05, 0.80]);
+            if let Some(kind) = hunt.current_target() {
+                let frac = (hunt.target_hp / hunt.target_max_hp.max(1.0)).clamp(0.0, 1.0);
+                hud.push_rect(cx - 150.0, 56.0, 300.0, 34.0, [0.07, 0.05, 0.05, 0.80]);
+                hud.push_text(
+                    cx - 140.0,
+                    61.0,
+                    1.7,
+                    &format!(
+                        "{}  {:.0}/{:.0}",
+                        kind.display_name(),
+                        hunt.target_hp,
+                        hunt.target_max_hp
+                    ),
+                    [1.0, 0.72, 0.42, 1.0],
+                );
+                hud.push_rect(cx - 140.0, 80.0, 280.0, 5.0, [0.16, 0.10, 0.10, 0.95]);
+                hud.push_rect(cx - 140.0, 80.0, 280.0 * frac, 5.0, [0.95, 0.24, 0.18, 1.0]);
+            } else if hunt.phase == HuntPhase::TargetDown {
+                hud.push_rect(cx - 150.0, 56.0, 300.0, 28.0, [0.07, 0.08, 0.10, 0.82]);
+                hud.push_text(
+                    cx - 138.0,
+                    62.0,
+                    1.8,
+                    &format!("NEXT TARGET IN {:.1}s", hunt.stage_break),
+                    [1.0, 0.88, 0.40, 1.0],
+                );
+            }
+        } else if let Some(siege) = mode.siege {
+            let frac = (siege.core_hp / SIEGE_CORE_MAX_HP).clamp(0.0, 1.0);
+            hud.push_rect(cx - 170.0, 56.0, 340.0, 34.0, [0.05, 0.07, 0.10, 0.80]);
             hud.push_text(
-                cx - 140.0,
+                cx - 160.0,
                 61.0,
                 1.7,
                 &format!(
-                    "{}  {:.0}/{:.0}",
-                    kind.display_name(),
-                    hunt.target_hp,
-                    hunt.target_max_hp
+                    "CORE {:.0}/{:.0}  DOWNED {}",
+                    siege.core_hp,
+                    SIEGE_CORE_MAX_HP,
+                    siege.downed_count()
                 ),
-                [1.0, 0.72, 0.42, 1.0],
+                [0.55, 0.90, 1.0, 1.0],
             );
-            hud.push_rect(cx - 140.0, 80.0, 280.0, 5.0, [0.16, 0.10, 0.10, 0.95]);
-            hud.push_rect(cx - 140.0, 80.0, 280.0 * frac, 5.0, [0.95, 0.24, 0.18, 1.0]);
-        } else if hunt.phase == HuntPhase::TargetDown {
-            hud.push_rect(cx - 150.0, 56.0, 300.0, 28.0, [0.07, 0.08, 0.10, 0.82]);
-            hud.push_text(
-                cx - 138.0,
-                62.0,
-                1.8,
-                &format!("NEXT TARGET IN {:.1}s", hunt.stage_break),
-                [1.0, 0.88, 0.40, 1.0],
-            );
+            hud.push_rect(cx - 160.0, 80.0, 320.0, 5.0, [0.10, 0.12, 0.16, 0.95]);
+            hud.push_rect(cx - 160.0, 80.0, 320.0 * frac, 5.0, [0.25, 0.75, 1.0, 1.0]);
         }
-    } else if let Some(siege) = mode.siege {
-        let frac = (siege.core_hp / SIEGE_CORE_MAX_HP).clamp(0.0, 1.0);
-        hud.push_rect(cx - 170.0, 56.0, 340.0, 34.0, [0.05, 0.07, 0.10, 0.80]);
-        hud.push_text(
-            cx - 160.0,
-            61.0,
-            1.7,
-            &format!(
-                "CORE {:.0}/{:.0}  DOWNED {}",
-                siege.core_hp,
-                SIEGE_CORE_MAX_HP,
-                siege.downed_count()
-            ),
-            [0.55, 0.90, 1.0, 1.0],
-        );
-        hud.push_rect(cx - 160.0, 80.0, 320.0, 5.0, [0.10, 0.12, 0.16, 0.95]);
-        hud.push_rect(cx - 160.0, 80.0, 320.0 * frac, 5.0, [0.25, 0.75, 1.0, 1.0]);
-    }
     }
 
     // v0.2.2 open city: active contract, objective progress and event markers.
     if vis.gta_panels {
         if let Some(gta) = &mode.gta {
-        let px = 14.0;
-        let py = 186.0;
-        hud.push_rect(px, py, 330.0, 96.0, [0.05, 0.06, 0.09, 0.82]);
-        let mission = gta.state.active_mission();
-        match mission {
-            Some(mission) => {
-                hud.push_text(
-                    px + 10.0,
-                    py + 7.0,
-                    1.5,
-                    &format!(
-                        "{}  -  {}",
-                        mission.fixer.display_name(),
-                        mission.id.title()
-                    ),
-                    NEON_AMBER,
-                );
-                hud.push_text(
-                    px + 10.0,
-                    py + 27.0,
-                    1.35,
-                    &format!(
-                        "OBJ {}/{}  {}",
-                        mission.objective + 1,
-                        mission.objective_count(),
-                        mission.objective_label()
-                    ),
-                    [1.0, 0.9, 0.65, 1.0],
-                );
-                hud.push_rect(px + 10.0, py + 48.0, 300.0, 7.0, [0.12, 0.12, 0.15, 1.0]);
-                hud.push_rect(
-                    px + 10.0,
-                    py + 48.0,
-                    300.0 * mission.progress.clamp(0.0, 1.0),
-                    7.0,
-                    NEON_TEAL,
-                );
-                hud.push_text(
-                    px + 10.0,
-                    py + 63.0,
-                    1.25,
-                    &format!(
-                        "PAYOUT ${}  REP {}  STASH ${}   [E] OBJECTIVE  [X] ABANDON",
-                        mission.payout.cash, mission.payout.reputation, mission.payout.stash
-                    ),
-                    [0.55, 0.95, 0.72, 1.0],
-                );
+            let px = 14.0;
+            let py = 186.0;
+            hud.push_rect(px, py, 330.0, 96.0, [0.05, 0.06, 0.09, 0.82]);
+            let mission = gta.state.active_mission();
+            match mission {
+                Some(mission) => {
+                    hud.push_text(
+                        px + 10.0,
+                        py + 7.0,
+                        1.5,
+                        &format!(
+                            "{}  -  {}",
+                            mission.fixer.display_name(),
+                            mission.id.title()
+                        ),
+                        NEON_AMBER,
+                    );
+                    hud.push_text(
+                        px + 10.0,
+                        py + 27.0,
+                        1.35,
+                        &format!(
+                            "OBJ {}/{}  {}",
+                            mission.objective + 1,
+                            mission.objective_count(),
+                            mission.objective_label()
+                        ),
+                        [1.0, 0.9, 0.65, 1.0],
+                    );
+                    hud.push_rect(px + 10.0, py + 48.0, 300.0, 7.0, [0.12, 0.12, 0.15, 1.0]);
+                    hud.push_rect(
+                        px + 10.0,
+                        py + 48.0,
+                        300.0 * mission.progress.clamp(0.0, 1.0),
+                        7.0,
+                        NEON_TEAL,
+                    );
+                    hud.push_text(
+                        px + 10.0,
+                        py + 63.0,
+                        1.25,
+                        &format!(
+                            "PAYOUT ${}  REP {}  STASH ${}   [E] OBJECTIVE  [X] ABANDON",
+                            mission.payout.cash, mission.payout.reputation, mission.payout.stash
+                        ),
+                        [0.55, 0.95, 0.72, 1.0],
+                    );
+                }
+                None => {
+                    hud.push_text(px + 10.0, py + 7.0, 1.5, "FREE ROAM", NEON_AMBER);
+                    hud.push_text(
+                        px + 10.0,
+                        py + 27.0,
+                        1.35,
+                        "NO ACTIVE CONTRACT - FIND A FIXER OR OPEN THE JOURNAL",
+                        [0.80, 0.86, 0.95, 1.0],
+                    );
+                    hud.push_text(
+                        px + 10.0,
+                        py + 47.0,
+                        1.25,
+                        "FIXERS: AUNTIE MEI / KIERAN VANCE / ZERO-NINE / BIG FAI",
+                        [0.55, 0.95, 0.72, 1.0],
+                    );
+                }
             }
-            None => {
-                hud.push_text(px + 10.0, py + 7.0, 1.5, "FREE ROAM", NEON_AMBER);
-                hud.push_text(
-                    px + 10.0,
-                    py + 27.0,
-                    1.35,
-                    "NO ACTIVE CONTRACT - FIND A FIXER OR OPEN THE JOURNAL",
-                    [0.80, 0.86, 0.95, 1.0],
-                );
-                hud.push_text(
-                    px + 10.0,
-                    py + 47.0,
-                    1.25,
-                    "FIXERS: AUNTIE MEI / KIERAN VANCE / ZERO-NINE / BIG FAI",
-                    [0.55, 0.95, 0.72, 1.0],
-                );
-            }
-        }
-        hud.push_text(
-            px + 10.0,
-            py + 81.0,
-            1.2,
-            &format!(
-                "WANTED {}  HEAT {:.0}%  COHORTS {}  [J] JOURNAL",
-                gta.state.wanted.tier().label(),
-                gta.state.wanted.heat,
-                gta.state.snapshot().cohorts_active
-            ),
-            [0.78, 0.84, 0.94, 1.0],
-        );
-
-        // Street-event markers projected from the anchor catalogue.
-        for event in gta.state.active_events() {
-            let areas = crate::map_hk_cyberpunk::v022_gta_anchors::event_areas();
-            let Some(area) = (!areas.is_empty()).then(|| &areas[event.anchor % areas.len()]) else {
-                continue;
-            };
-            let world = area.anchor.pos + Vec3::Y * 2.4;
-            let clip = gta.view_proj * Vec4::from((world, 1.0));
-            if clip.w <= 0.2 {
-                continue;
-            }
-            let ndc = clip.truncate() / clip.w;
-            if ndc.x.abs() > 0.96 || ndc.y.abs() > 0.96 || ndc.z <= 0.0 || ndc.z >= 1.0 {
-                continue;
-            }
-            let sx = (ndc.x * 0.5 + 0.5) * w;
-            let sy = (0.5 - ndc.y * 0.5) * h;
-            let dist = gta.player_pos.distance(area.anchor.pos);
-            let guards = gta.state.event_guards_alive(event.anchor);
-            let label = if guards > 0 {
-                format!(
-                    "{}  GUARDS {}  {:.0}m",
-                    event.kind.label(),
-                    guards,
-                    dist
-                )
-            } else {
-                format!("{}  LOOT READY  {:.0}m", event.kind.label(), dist)
-            };
-            let tw = label.len() as f32 * 7.4 + 10.0;
-            let col = if event.kind == crate::modes::StreetEventKind::TurfWar {
-                [1.0, 0.45, 0.30, 0.95]
-            } else {
-                [1.0, 0.85, 0.30, 0.95]
-            };
-            hud.push_rect(sx - tw * 0.5, sy - 12.0, tw, 16.0, [0.04, 0.06, 0.10, 0.72]);
-            hud.push_text(sx - tw * 0.5 + 5.0, sy - 9.0, 1.3, &label, col);
-        }
-
-        // Fixer nameplates at the four catalogue anchors (v0.2.2 GLB NPCs).
-        for (index, fixer) in crate::map_hk_cyberpunk::v022_gta_anchors::fixers()
-            .iter()
-            .enumerate()
-        {
-            let clip = gta.view_proj
-                * Vec4::from((fixer.anchor.pos + Vec3::Y * 2.02, 1.0));
-            if clip.w <= 0.2 {
-                continue;
-            }
-            let ndc = clip.truncate() / clip.w;
-            if ndc.x.abs() > 0.96 || ndc.y.abs() > 0.96 || ndc.z <= 0.0 || ndc.z >= 1.0 {
-                continue;
-            }
-            let id = crate::modes::FixerId::ALL[index.min(crate::modes::FixerId::ALL.len() - 1)];
-            let active = gta
-                .state
-                .active_mission()
-                .is_some_and(|mission| mission.fixer == id);
-            let label = format!("[E] {}", id.display_name());
-            let tw = label.len() as f32 * 7.6 + 12.0;
-            let sx = (ndc.x * 0.5 + 0.5) * w;
-            let sy = (0.5 - ndc.y * 0.5) * h;
-            hud.push_rect(
-                sx - tw * 0.5,
-                sy - 11.0,
-                tw,
-                16.0,
-                [0.04, 0.06, 0.09, 0.78],
-            );
             hud.push_text(
-                sx - tw * 0.5 + 6.0,
-                sy - 8.0,
-                1.3,
-                &label,
-                if active { NEON_AMBER } else { NEON_TEAL },
+                px + 10.0,
+                py + 81.0,
+                1.2,
+                &format!(
+                    "WANTED {}  HEAT {:.0}%  COHORTS {}  [J] JOURNAL",
+                    gta.state.wanted.tier().label(),
+                    gta.state.wanted.heat,
+                    gta.state.snapshot().cohorts_active
+                ),
+                [0.78, 0.84, 0.94, 1.0],
             );
-        }
 
-        // Phase 3b prop markers: register/safe/CCTV/box/breaker/bribe state.
-        for (world, label, disabled) in gta.prop_markers {
-            let clip = gta.view_proj * Vec4::from((*world, 1.0));
-            if clip.w <= 0.2 {
-                continue;
-            }
-            let ndc = clip.truncate() / clip.w;
-            if ndc.x.abs() > 0.96 || ndc.y.abs() > 0.96 || ndc.z <= 0.0 || ndc.z >= 1.0 {
-                continue;
-            }
-            let sx = (ndc.x * 0.5 + 0.5) * w;
-            let sy = (0.5 - ndc.y * 0.5) * h;
-            let tw = label.len() as f32 * 7.0 + 10.0;
-            let col = if *disabled {
-                [0.42, 0.95, 0.68, 0.95]
-            } else {
-                [1.0, 0.78, 0.35, 0.95]
-            };
-            hud.push_rect(sx - tw * 0.5, sy - 11.0, tw, 15.0, [0.04, 0.06, 0.09, 0.72]);
-            hud.push_text(sx - tw * 0.5 + 5.0, sy - 8.0, 1.2, label, col);
-        }
-
-        // Phase 4a gang markers: faction label + live strength, red when aggro.
-        for (world, label, aggro) in gta.gang_markers {
-            let clip = gta.view_proj * Vec4::from((*world, 1.0));
-            if clip.w <= 0.2 {
-                continue;
-            }
-            let ndc = clip.truncate() / clip.w;
-            if ndc.x.abs() > 0.96 || ndc.y.abs() > 0.96 || ndc.z <= 0.0 || ndc.z >= 1.0 {
-                continue;
-            }
-            let sx = (ndc.x * 0.5 + 0.5) * w;
-            let sy = (0.5 - ndc.y * 0.5) * h;
-            let tw = label.len() as f32 * 7.0 + 10.0;
-            let col = if *aggro {
-                [1.0, 0.32, 0.28, 0.96]
-            } else {
-                [1.0, 0.62, 0.30, 0.95]
-            };
-            hud.push_rect(sx - tw * 0.5, sy - 11.0, tw, 15.0, [0.10, 0.04, 0.05, 0.74]);
-            hud.push_text(sx - tw * 0.5 + 5.0, sy - 8.0, 1.2, label, col);
-        }
-
-        // Phase 4b armoured transport marker + door/health state.
-        if let Some(transport) = gta.state.transport() {
-            let world = Vec3::from(transport.pos) + Vec3::Y * 3.15;
-            let clip = gta.view_proj * Vec4::from((world, 1.0));
-            if clip.w > 0.2 {
+            // Street-event markers projected from the anchor catalogue.
+            for event in gta.state.active_events() {
+                let areas = crate::map_hk_cyberpunk::v022_gta_anchors::event_areas();
+                let Some(area) = (!areas.is_empty()).then(|| &areas[event.anchor % areas.len()])
+                else {
+                    continue;
+                };
+                let world = area.anchor.pos + Vec3::Y * 2.4;
+                let clip = gta.view_proj * Vec4::from((world, 1.0));
+                if clip.w <= 0.2 {
+                    continue;
+                }
                 let ndc = clip.truncate() / clip.w;
-                if ndc.x.abs() <= 0.96 && ndc.y.abs() <= 0.96 && ndc.z > 0.0 && ndc.z < 1.0 {
-                    let sx = (ndc.x * 0.5 + 0.5) * w;
-                    let sy = (0.5 - ndc.y * 0.5) * h;
-                    let escorts = gta.state.transport_escorts_alive();
-                    let label = match transport.phase {
-                        crate::modes::TransportPhase::EnRoute => format!(
+                if ndc.x.abs() > 0.96 || ndc.y.abs() > 0.96 || ndc.z <= 0.0 || ndc.z >= 1.0 {
+                    continue;
+                }
+                let sx = (ndc.x * 0.5 + 0.5) * w;
+                let sy = (0.5 - ndc.y * 0.5) * h;
+                let dist = gta.player_pos.distance(area.anchor.pos);
+                let guards = gta.state.event_guards_alive(event.anchor);
+                let label = if guards > 0 {
+                    format!("{}  GUARDS {}  {:.0}m", event.kind.label(), guards, dist)
+                } else {
+                    format!("{}  LOOT READY  {:.0}m", event.kind.label(), dist)
+                };
+                let tw = label.len() as f32 * 7.4 + 10.0;
+                let col = if event.kind == crate::modes::StreetEventKind::TurfWar {
+                    [1.0, 0.45, 0.30, 0.95]
+                } else {
+                    [1.0, 0.85, 0.30, 0.95]
+                };
+                hud.push_rect(sx - tw * 0.5, sy - 12.0, tw, 16.0, [0.04, 0.06, 0.10, 0.72]);
+                hud.push_text(sx - tw * 0.5 + 5.0, sy - 9.0, 1.3, &label, col);
+            }
+
+            // Fixer nameplates at the four catalogue anchors (v0.2.2 GLB NPCs).
+            for (index, fixer) in crate::map_hk_cyberpunk::v022_gta_anchors::fixers()
+                .iter()
+                .enumerate()
+            {
+                let clip = gta.view_proj * Vec4::from((fixer.anchor.pos + Vec3::Y * 2.02, 1.0));
+                if clip.w <= 0.2 {
+                    continue;
+                }
+                let ndc = clip.truncate() / clip.w;
+                if ndc.x.abs() > 0.96 || ndc.y.abs() > 0.96 || ndc.z <= 0.0 || ndc.z >= 1.0 {
+                    continue;
+                }
+                let id =
+                    crate::modes::FixerId::ALL[index.min(crate::modes::FixerId::ALL.len() - 1)];
+                let active = gta
+                    .state
+                    .active_mission()
+                    .is_some_and(|mission| mission.fixer == id);
+                let label = format!("[E] {}", id.display_name());
+                let tw = label.len() as f32 * 7.6 + 12.0;
+                let sx = (ndc.x * 0.5 + 0.5) * w;
+                let sy = (0.5 - ndc.y * 0.5) * h;
+                hud.push_rect(sx - tw * 0.5, sy - 11.0, tw, 16.0, [0.04, 0.06, 0.09, 0.78]);
+                hud.push_text(
+                    sx - tw * 0.5 + 6.0,
+                    sy - 8.0,
+                    1.3,
+                    &label,
+                    if active { NEON_AMBER } else { NEON_TEAL },
+                );
+            }
+
+            // Phase 3b prop markers: register/safe/CCTV/box/breaker/bribe state.
+            for (world, label, disabled) in gta.prop_markers {
+                let clip = gta.view_proj * Vec4::from((*world, 1.0));
+                if clip.w <= 0.2 {
+                    continue;
+                }
+                let ndc = clip.truncate() / clip.w;
+                if ndc.x.abs() > 0.96 || ndc.y.abs() > 0.96 || ndc.z <= 0.0 || ndc.z >= 1.0 {
+                    continue;
+                }
+                let sx = (ndc.x * 0.5 + 0.5) * w;
+                let sy = (0.5 - ndc.y * 0.5) * h;
+                let tw = label.len() as f32 * 7.0 + 10.0;
+                let col = if *disabled {
+                    [0.42, 0.95, 0.68, 0.95]
+                } else {
+                    [1.0, 0.78, 0.35, 0.95]
+                };
+                hud.push_rect(sx - tw * 0.5, sy - 11.0, tw, 15.0, [0.04, 0.06, 0.09, 0.72]);
+                hud.push_text(sx - tw * 0.5 + 5.0, sy - 8.0, 1.2, label, col);
+            }
+
+            // Phase 4a gang markers: faction label + live strength, red when aggro.
+            for (world, label, aggro) in gta.gang_markers {
+                let clip = gta.view_proj * Vec4::from((*world, 1.0));
+                if clip.w <= 0.2 {
+                    continue;
+                }
+                let ndc = clip.truncate() / clip.w;
+                if ndc.x.abs() > 0.96 || ndc.y.abs() > 0.96 || ndc.z <= 0.0 || ndc.z >= 1.0 {
+                    continue;
+                }
+                let sx = (ndc.x * 0.5 + 0.5) * w;
+                let sy = (0.5 - ndc.y * 0.5) * h;
+                let tw = label.len() as f32 * 7.0 + 10.0;
+                let col = if *aggro {
+                    [1.0, 0.32, 0.28, 0.96]
+                } else {
+                    [1.0, 0.62, 0.30, 0.95]
+                };
+                hud.push_rect(sx - tw * 0.5, sy - 11.0, tw, 15.0, [0.10, 0.04, 0.05, 0.74]);
+                hud.push_text(sx - tw * 0.5 + 5.0, sy - 8.0, 1.2, label, col);
+            }
+
+            // Phase 4b armoured transport marker + door/health state.
+            if let Some(transport) = gta.state.transport() {
+                let world = Vec3::from(transport.pos) + Vec3::Y * 3.15;
+                let clip = gta.view_proj * Vec4::from((world, 1.0));
+                if clip.w > 0.2 {
+                    let ndc = clip.truncate() / clip.w;
+                    if ndc.x.abs() <= 0.96 && ndc.y.abs() <= 0.96 && ndc.z > 0.0 && ndc.z < 1.0 {
+                        let sx = (ndc.x * 0.5 + 0.5) * w;
+                        let sy = (0.5 - ndc.y * 0.5) * h;
+                        let escorts = gta.state.transport_escorts_alive();
+                        let label = match transport.phase {
+                            crate::modes::TransportPhase::EnRoute => format!(
                             "ARMORED TRANSPORT  DOORS {:.0}%  BEAT {} / {}",
                             transport.doors_fraction() * 100.0,
                             transport.beat.min(
@@ -1275,132 +1265,127 @@ pub fn build_hud(
                             crate::map_hk_cyberpunk::v022_gta_anchors::cash_route_waypoints()
                                 .len()
                         ),
-                        crate::modes::TransportPhase::Ambushed => format!(
-                            "ARMORED TRANSPORT  AMBUSH  ESCORTS {}  DOORS {:.0}%",
-                            escorts,
-                            transport.doors_fraction() * 100.0
-                        ),
-                        crate::modes::TransportPhase::DoorsOpen => format!(
-                            "ARMORED TRANSPORT  CARGO {}  ESCORTS {}",
-                            transport.loot_remaining(),
-                            escorts
-                        ),
-                        crate::modes::TransportPhase::HaulSecured => {
-                            String::from("ARMORED TRANSPORT  HAUL SECURED")
-                        }
-                        crate::modes::TransportPhase::Escaped => {
-                            String::from("ARMORED TRANSPORT  ESCAPED")
-                        }
-                    };
-                    let tw = label.len() as f32 * 7.0 + 12.0;
-                    let col = match transport.phase {
-                        crate::modes::TransportPhase::EnRoute => NEON_AMBER,
-                        crate::modes::TransportPhase::Ambushed => [1.0, 0.30, 0.24, 0.98],
-                        crate::modes::TransportPhase::DoorsOpen => [1.0, 0.55, 0.22, 0.98],
-                        crate::modes::TransportPhase::HaulSecured => NEON_TEAL,
-                        crate::modes::TransportPhase::Escaped => MUTED_TEXT,
-                    };
-                    hud.push_rect(
-                        sx - tw * 0.5,
-                        sy - 12.0,
-                        tw,
-                        16.0,
-                        [0.08, 0.05, 0.04, 0.78],
+                            crate::modes::TransportPhase::Ambushed => format!(
+                                "ARMORED TRANSPORT  AMBUSH  ESCORTS {}  DOORS {:.0}%",
+                                escorts,
+                                transport.doors_fraction() * 100.0
+                            ),
+                            crate::modes::TransportPhase::DoorsOpen => format!(
+                                "ARMORED TRANSPORT  CARGO {}  ESCORTS {}",
+                                transport.loot_remaining(),
+                                escorts
+                            ),
+                            crate::modes::TransportPhase::HaulSecured => {
+                                String::from("ARMORED TRANSPORT  HAUL SECURED")
+                            }
+                            crate::modes::TransportPhase::Escaped => {
+                                String::from("ARMORED TRANSPORT  ESCAPED")
+                            }
+                        };
+                        let tw = label.len() as f32 * 7.0 + 12.0;
+                        let col = match transport.phase {
+                            crate::modes::TransportPhase::EnRoute => NEON_AMBER,
+                            crate::modes::TransportPhase::Ambushed => [1.0, 0.30, 0.24, 0.98],
+                            crate::modes::TransportPhase::DoorsOpen => [1.0, 0.55, 0.22, 0.98],
+                            crate::modes::TransportPhase::HaulSecured => NEON_TEAL,
+                            crate::modes::TransportPhase::Escaped => MUTED_TEXT,
+                        };
+                        hud.push_rect(sx - tw * 0.5, sy - 12.0, tw, 16.0, [0.08, 0.05, 0.04, 0.78]);
+                        hud.push_text(sx - tw * 0.5 + 6.0, sy - 9.0, 1.25, &label, col);
+                        // Door-health bar under the label.
+                        let bar_w = 132.0;
+                        hud.push_rect(
+                            sx - bar_w * 0.5,
+                            sy + 6.0,
+                            bar_w,
+                            5.0,
+                            [0.05, 0.06, 0.08, 0.86],
+                        );
+                        let fraction = transport.doors_fraction();
+                        hud.push_rect(
+                            sx - bar_w * 0.5,
+                            sy + 6.0,
+                            bar_w * fraction,
+                            5.0,
+                            if fraction > 0.5 {
+                                NEON_TEAL
+                            } else if fraction > 0.0 {
+                                NEON_AMBER
+                            } else {
+                                [1.0, 0.30, 0.24, 1.0]
+                            },
+                        );
+                    }
+                }
+                // Ambush warning banner, centred under the wanted row.
+                if matches!(
+                    transport.phase,
+                    crate::modes::TransportPhase::Ambushed
+                        | crate::modes::TransportPhase::DoorsOpen
+                ) {
+                    let escorts = gta.state.transport_escorts_alive();
+                    let line = format!(
+                        "AMBUSH - ESCORT {} - WANTED +{} - DOORS {:.0}%",
+                        escorts,
+                        transport.stars_added,
+                        transport.doors_fraction() * 100.0
                     );
-                    hud.push_text(sx - tw * 0.5 + 6.0, sy - 9.0, 1.25, &label, col);
-                    // Door-health bar under the label.
-                    let bar_w = 132.0;
-                    hud.push_rect(
-                        sx - bar_w * 0.5,
-                        sy + 6.0,
-                        bar_w,
-                        5.0,
-                        [0.05, 0.06, 0.08, 0.86],
-                    );
-                    let fraction = transport.doors_fraction();
-                    hud.push_rect(
-                        sx - bar_w * 0.5,
-                        sy + 6.0,
-                        bar_w * fraction,
-                        5.0,
-                        if fraction > 0.5 {
-                            NEON_TEAL
-                        } else if fraction > 0.0 {
-                            NEON_AMBER
-                        } else {
-                            [1.0, 0.30, 0.24, 1.0]
-                        },
+                    let tw = line.len() as f32 * 8.0 + 22.0;
+                    hud.push_rect(cx - tw * 0.5, 94.0, tw, 26.0, [0.20, 0.03, 0.03, 0.88]);
+                    hud.push_text(
+                        cx - tw * 0.5 + 11.0,
+                        101.0,
+                        1.55,
+                        &line,
+                        [1.0, 0.42, 0.30, 1.0],
                     );
                 }
             }
-            // Ambush warning banner, centred under the wanted row.
-            if matches!(
-                transport.phase,
-                crate::modes::TransportPhase::Ambushed | crate::modes::TransportPhase::DoorsOpen
-            ) {
-                let escorts = gta.state.transport_escorts_alive();
-                let line = format!(
-                    "AMBUSH - ESCORT {} - WANTED +{} - DOORS {:.0}%",
-                    escorts,
-                    transport.stars_added,
-                    transport.doors_fraction() * 100.0
+
+            // Alarm banner: silent (no star) vs loud (lock shot).
+            if let Some(alarm) = &gta.state.alarm {
+                let (line, col) = match alarm.kind {
+                    crate::modes::AlarmKind::Silent => (
+                        format!("{}  {:.0}s", alarm.kind.label(), alarm.secs_left),
+                        [1.0, 0.75, 0.30, 1.0],
+                    ),
+                    crate::modes::AlarmKind::Loud => (
+                        format!("{}  {:.0}s", alarm.kind.label(), alarm.secs_left),
+                        [1.0, 0.35, 0.25, 1.0],
+                    ),
+                };
+                let tw = line.len() as f32 * 8.0 + 20.0;
+                hud.push_rect(cx - tw * 0.5, 64.0, tw, 24.0, [0.10, 0.04, 0.05, 0.86]);
+                hud.push_text(cx - tw * 0.5 + 10.0, 70.0, 1.6, &line, col);
+            }
+
+            // Fixer / objective interaction prompt.
+            if let Some(prompt) = &gta.prompt {
+                let tw = prompt.len() as f32 * 7.8 + 22.0;
+                hud.push_rect(cx - tw * 0.5, h - 214.0, tw, 24.0, [0.05, 0.09, 0.07, 0.88]);
+                hud.push_text(cx - tw * 0.5 + 11.0, h - 207.0, 1.5, prompt, NEON_TEAL);
+            }
+
+            // Hold-to-crack / bribe progress bar.
+            if let Some(progress) = gta.hold_progress {
+                let bw = 300.0;
+                hud.push_rect(cx - bw * 0.5, h - 184.0, bw, 12.0, [0.04, 0.07, 0.06, 0.90]);
+                hud.push_rect(
+                    cx - bw * 0.5 + 2.0,
+                    h - 182.0,
+                    (bw - 4.0) * progress.clamp(0.0, 1.0),
+                    8.0,
+                    NEON_TEAL,
                 );
-                let tw = line.len() as f32 * 8.0 + 22.0;
-                hud.push_rect(cx - tw * 0.5, 94.0, tw, 26.0, [0.20, 0.03, 0.03, 0.88]);
                 hud.push_text(
-                    cx - tw * 0.5 + 11.0,
-                    101.0,
-                    1.55,
-                    &line,
-                    [1.0, 0.42, 0.30, 1.0],
+                    cx + bw * 0.5 + 8.0,
+                    h - 184.0,
+                    1.4,
+                    &format!("{:.0}%", progress * 100.0),
+                    [0.55, 1.0, 0.72, 1.0],
                 );
             }
         }
-
-        // Alarm banner: silent (no star) vs loud (lock shot).
-        if let Some(alarm) = &gta.state.alarm {
-            let (line, col) = match alarm.kind {
-                crate::modes::AlarmKind::Silent => (
-                    format!("{}  {:.0}s", alarm.kind.label(), alarm.secs_left),
-                    [1.0, 0.75, 0.30, 1.0],
-                ),
-                crate::modes::AlarmKind::Loud => (
-                    format!("{}  {:.0}s", alarm.kind.label(), alarm.secs_left),
-                    [1.0, 0.35, 0.25, 1.0],
-                ),
-            };
-            let tw = line.len() as f32 * 8.0 + 20.0;
-            hud.push_rect(cx - tw * 0.5, 64.0, tw, 24.0, [0.10, 0.04, 0.05, 0.86]);
-            hud.push_text(cx - tw * 0.5 + 10.0, 70.0, 1.6, &line, col);
-        }
-
-        // Fixer / objective interaction prompt.
-        if let Some(prompt) = &gta.prompt {
-            let tw = prompt.len() as f32 * 7.8 + 22.0;
-            hud.push_rect(cx - tw * 0.5, h - 214.0, tw, 24.0, [0.05, 0.09, 0.07, 0.88]);
-            hud.push_text(cx - tw * 0.5 + 11.0, h - 207.0, 1.5, prompt, NEON_TEAL);
-        }
-
-        // Hold-to-crack / bribe progress bar.
-        if let Some(progress) = gta.hold_progress {
-            let bw = 300.0;
-            hud.push_rect(cx - bw * 0.5, h - 184.0, bw, 12.0, [0.04, 0.07, 0.06, 0.90]);
-            hud.push_rect(
-                cx - bw * 0.5 + 2.0,
-                h - 182.0,
-                (bw - 4.0) * progress.clamp(0.0, 1.0),
-                8.0,
-                NEON_TEAL,
-            );
-            hud.push_text(
-                cx + bw * 0.5 + 8.0,
-                h - 184.0,
-                1.4,
-                &format!("{:.0}%", progress * 100.0),
-                [0.55, 1.0, 0.72, 1.0],
-            );
-        }
-    }
     }
 
     // 5. Mini-Radar (Top-Left)
@@ -1408,140 +1393,140 @@ pub fn build_hud(
         let r_size = 136.0;
         let rx = 18.0;
         let ry = 18.0;
-    hud.push_rect(rx, ry, r_size, r_size, [0.04, 0.06, 0.09, 0.75]);
-    hud.push_rect(
-        rx + r_size * 0.5 - 3.0,
-        ry + r_size * 0.5 - 3.0,
-        6.0,
-        6.0,
-        [0.2, 1.0, 0.4, 1.0],
-    );
-    if lobby.connected {
-        for rp in lobby.remotes.values() {
-            if rp.hp <= 0.0 {
-                continue;
+        hud.push_rect(rx, ry, r_size, r_size, [0.04, 0.06, 0.09, 0.75]);
+        hud.push_rect(
+            rx + r_size * 0.5 - 3.0,
+            ry + r_size * 0.5 - 3.0,
+            6.0,
+            6.0,
+            [0.2, 1.0, 0.4, 1.0],
+        );
+        if lobby.connected {
+            for rp in lobby.remotes.values() {
+                if rp.hp <= 0.0 {
+                    continue;
+                }
+                let rel = (rp.pos - player.controller.pos) * 2.1;
+                let bx = (rx + r_size * 0.5 + rel.x).clamp(rx + 4.0, rx + r_size - 6.0);
+                let by = (ry + r_size * 0.5 + rel.z).clamp(ry + 4.0, ry + r_size - 6.0);
+                hud.push_rect(bx - 2.5, by - 2.5, 5.0, 5.0, [1.0, 0.35, 0.25, 0.95]);
             }
-            let rel = (rp.pos - player.controller.pos) * 2.1;
-            let bx = (rx + r_size * 0.5 + rel.x).clamp(rx + 4.0, rx + r_size - 6.0);
-            let by = (ry + r_size * 0.5 + rel.z).clamp(ry + 4.0, ry + r_size - 6.0);
-            hud.push_rect(bx - 2.5, by - 2.5, 5.0, 5.0, [1.0, 0.35, 0.25, 0.95]);
-        }
-    } else {
-        for bot in bots {
-            if !bot.alive {
-                continue;
+        } else {
+            for bot in bots {
+                if !bot.alive {
+                    continue;
+                }
+                let rel = (bot.pos - player.controller.pos) * 2.1;
+                let bx = (rx + r_size * 0.5 + rel.x).clamp(rx + 4.0, rx + r_size - 6.0);
+                let by = (ry + r_size * 0.5 + rel.z).clamp(ry + 4.0, ry + r_size - 6.0);
+                hud.push_rect(bx - 2.5, by - 2.5, 5.0, 5.0, [1.0, 0.25, 0.2, 0.95]);
             }
-            let rel = (bot.pos - player.controller.pos) * 2.1;
-            let bx = (rx + r_size * 0.5 + rel.x).clamp(rx + 4.0, rx + r_size - 6.0);
-            let by = (ry + r_size * 0.5 + rel.z).clamp(ry + 4.0, ry + r_size - 6.0);
-            hud.push_rect(bx - 2.5, by - 2.5, 5.0, 5.0, [1.0, 0.25, 0.2, 0.95]);
         }
-    }
-    hud.push_text(
-        rx + 6.0,
-        ry + r_size + 6.0,
-        1.8,
-        &match_state.map_name,
-        [0.8, 0.9, 1.0, 0.9],
-    );
+        hud.push_text(
+            rx + 6.0,
+            ry + r_size + 6.0,
+            1.8,
+            &match_state.map_name,
+            [0.8, 0.9, 1.0, 0.9],
+        );
     }
 
     // v0.2.1 raid: clock, carried loot, stash and rotating extraction state.
     if vis.raid_panels {
         if let Some(raid) = raid {
-        let px = 14.0;
-        let py = 186.0;
-        hud.push_rect(px, py, 304.0, 108.0, [0.05, 0.06, 0.09, 0.80]);
-        hud.push_text(px + 10.0, py + 7.0, 1.6, "RAID", NEON_AMBER);
-        hud.push_text(
-            px + 10.0,
-            py + 26.0,
-            1.4,
-            &raid.status_line(),
-            [1.0, 0.88, 0.55, 1.0],
-        );
-        hud.push_text(
-            px + 10.0,
-            py + 44.0,
-            1.3,
-            &format!(
-                "LOOT ${}   STASH ${}   KILLS {}",
-                raid.carried_value(),
-                stash_credits,
-                raid.kills
-            ),
-            [0.55, 1.0, 0.72, 1.0],
-        );
-        let ex = &raid.extraction;
-        let ex_line = if ex.is_open() {
-            format!(
-                "EXTRACT {} OPEN - SIGNAL SMOKE - HOLD {:.1}s",
-                ex.active + 1,
-                (1.0 - ex.progress) * RAID_EXTRACT_SECS
-            )
-        } else {
-            format!("EXTRACT {} OPENS IN {:.0}s", ex.active + 1, ex.opens_in())
-        };
-        hud.push_text(
-            px + 10.0,
-            py + 62.0,
-            1.3,
-            &ex_line,
-            if ex.is_open() {
-                [0.35, 1.0, 0.65, 1.0]
+            let px = 14.0;
+            let py = 186.0;
+            hud.push_rect(px, py, 304.0, 108.0, [0.05, 0.06, 0.09, 0.80]);
+            hud.push_text(px + 10.0, py + 7.0, 1.6, "RAID", NEON_AMBER);
+            hud.push_text(
+                px + 10.0,
+                py + 26.0,
+                1.4,
+                &raid.status_line(),
+                [1.0, 0.88, 0.55, 1.0],
+            );
+            hud.push_text(
+                px + 10.0,
+                py + 44.0,
+                1.3,
+                &format!(
+                    "LOOT ${}   STASH ${}   KILLS {}",
+                    raid.carried_value(),
+                    stash_credits,
+                    raid.kills
+                ),
+                [0.55, 1.0, 0.72, 1.0],
+            );
+            let ex = &raid.extraction;
+            let ex_line = if ex.is_open() {
+                format!(
+                    "EXTRACT {} OPEN - SIGNAL SMOKE - HOLD {:.1}s",
+                    ex.active + 1,
+                    (1.0 - ex.progress) * RAID_EXTRACT_SECS
+                )
             } else {
-                MUTED_TEXT
-            },
-        );
-        let searched = raid.containers.iter().filter(|c| c.searched).count();
-        hud.push_text(
-            px + 10.0,
-            py + 80.0,
-            1.2,
-            &format!(
-                "SQUAD {}/{}  LOOTED {}/{}  [E]SEARCH [F6]NEW RAID",
-                raid.alive_teammates() + 1,
-                raid.squad_size(),
-                searched,
-                raid.containers.len()
-            ),
-            [0.72, 0.82, 0.95, 1.0],
-        );
-        hud.push_text(
-            px + 10.0,
-            py + 94.0,
-            1.2,
-            &format!("ACOUSTICS: {acoustic_label}"),
-            [0.55, 0.85, 1.0, 1.0],
-        );
-    } else {
-        hud.push_text(
-            20.0,
-            156.0,
-            1.3,
-            &format!("ACOUSTICS: {acoustic_label}"),
-            [0.55, 0.85, 1.0, 0.9],
-        );
-    }
+                format!("EXTRACT {} OPENS IN {:.0}s", ex.active + 1, ex.opens_in())
+            };
+            hud.push_text(
+                px + 10.0,
+                py + 62.0,
+                1.3,
+                &ex_line,
+                if ex.is_open() {
+                    [0.35, 1.0, 0.65, 1.0]
+                } else {
+                    MUTED_TEXT
+                },
+            );
+            let searched = raid.containers.iter().filter(|c| c.searched).count();
+            hud.push_text(
+                px + 10.0,
+                py + 80.0,
+                1.2,
+                &format!(
+                    "SQUAD {}/{}  LOOTED {}/{}  [E]SEARCH [F6]NEW RAID",
+                    raid.alive_teammates() + 1,
+                    raid.squad_size(),
+                    searched,
+                    raid.containers.len()
+                ),
+                [0.72, 0.82, 0.95, 1.0],
+            );
+            hud.push_text(
+                px + 10.0,
+                py + 94.0,
+                1.2,
+                &format!("ACOUSTICS: {acoustic_label}"),
+                [0.55, 0.85, 1.0, 1.0],
+            );
+        } else {
+            hud.push_text(
+                20.0,
+                156.0,
+                1.3,
+                &format!("ACOUSTICS: {acoustic_label}"),
+                [0.55, 0.85, 1.0, 0.9],
+            );
+        }
     }
 
     // Extraction hold progress.
     if vis.raid_extraction {
         if let Some(raid) = raid {
-        if raid.phase == RaidPhase::Infil && raid.extraction.progress > 0.01 {
-            let frac = raid.extraction.progress.clamp(0.0, 1.0);
-            hud.push_rect(cx - 130.0, h - 148.0, 260.0, 26.0, [0.04, 0.08, 0.06, 0.85]);
-            hud.push_rect(cx - 120.0, h - 136.0, 240.0, 6.0, [0.10, 0.16, 0.12, 1.0]);
-            hud.push_rect(cx - 120.0, h - 136.0, 240.0 * frac, 6.0, NEON_TEAL);
-            hud.push_text(
-                cx - 118.0,
-                h - 128.0,
-                1.4,
-                "EXTRACTING",
-                [0.55, 1.0, 0.72, 1.0],
-            );
+            if raid.phase == RaidPhase::Infil && raid.extraction.progress > 0.01 {
+                let frac = raid.extraction.progress.clamp(0.0, 1.0);
+                hud.push_rect(cx - 130.0, h - 148.0, 260.0, 26.0, [0.04, 0.08, 0.06, 0.85]);
+                hud.push_rect(cx - 120.0, h - 136.0, 240.0, 6.0, [0.10, 0.16, 0.12, 1.0]);
+                hud.push_rect(cx - 120.0, h - 136.0, 240.0 * frac, 6.0, NEON_TEAL);
+                hud.push_text(
+                    cx - 118.0,
+                    h - 128.0,
+                    1.4,
+                    "EXTRACTING",
+                    [0.55, 1.0, 0.72, 1.0],
+                );
+            }
         }
-    }
     }
 
     // 6. Engine Telemetry & Controls (Top-Right)
@@ -1580,22 +1565,22 @@ pub fn build_hud(
     // Killfeed below telemetry
     if vis.killfeed {
         for (idx, (msg, ttl)) in match_state.killfeed.iter().enumerate() {
-        let a = (*ttl).min(1.0);
-        hud.push_rect(
-            w - 280.0,
-            70.0 + idx as f32 * 24.0,
-            264.0,
-            20.0,
-            [0.05, 0.05, 0.08, a * 0.65],
-        );
-        hud.push_text(
-            w - 272.0,
-            74.0 + idx as f32 * 24.0,
-            1.6,
-            msg,
-            [1.0, 0.88, 0.6, a],
-        );
-    }
+            let a = (*ttl).min(1.0);
+            hud.push_rect(
+                w - 280.0,
+                70.0 + idx as f32 * 24.0,
+                264.0,
+                20.0,
+                [0.05, 0.05, 0.08, a * 0.65],
+            );
+            hud.push_text(
+                w - 272.0,
+                74.0 + idx as f32 * 24.0,
+                1.6,
+                msg,
+                [1.0, 0.88, 0.6, a],
+            );
+        }
     }
 
     // 7. Bottom-Left HP, Armor, Money
@@ -1709,90 +1694,90 @@ pub fn build_hud(
     if vis.weapon {
         hud.push_rect(w - 262.0, h - 118.0, 244.0, 100.0, [0.04, 0.06, 0.09, 0.78]);
         if let Some(weap) = player.active_weapon() {
-        let spec = weap.kind.spec();
-        hud.push_text(w - 248.0, h - 108.0, 2.0, spec.name, [0.95, 0.9, 0.65, 1.0]);
-        hud.push_text(
-            w - 120.0,
-            h - 106.0,
-            1.6,
-            weap.fire_mode.label(),
-            [0.55, 0.9, 1.0, 1.0],
-        );
-        if weap.jammed {
+            let spec = weap.kind.spec();
+            hud.push_text(w - 248.0, h - 108.0, 2.0, spec.name, [0.95, 0.9, 0.65, 1.0]);
             hud.push_text(
-                w - 248.0,
-                h - 84.0,
-                2.2,
-                if weap.jam_timer > 0.0 {
-                    "CLEARING JAM..."
-                } else {
-                    "JAMMED - PRESS [R]"
-                },
-                [1.0, 0.35, 0.25, 1.0],
+                w - 120.0,
+                h - 106.0,
+                1.6,
+                weap.fire_mode.label(),
+                [0.55, 0.9, 1.0, 1.0],
             );
-        } else if weap.is_reloading() {
-            hud.push_text(
-                w - 248.0,
-                h - 84.0,
-                1.9,
-                &format!("RELOAD {}", weap.reload_stage_label()),
-                [1.0, 0.6, 0.25, 1.0],
-            );
-            hud.push_rect(w - 248.0, h - 68.0, 200.0, 5.0, [0.14, 0.11, 0.08, 1.0]);
+            if weap.jammed {
+                hud.push_text(
+                    w - 248.0,
+                    h - 84.0,
+                    2.2,
+                    if weap.jam_timer > 0.0 {
+                        "CLEARING JAM..."
+                    } else {
+                        "JAMMED - PRESS [R]"
+                    },
+                    [1.0, 0.35, 0.25, 1.0],
+                );
+            } else if weap.is_reloading() {
+                hud.push_text(
+                    w - 248.0,
+                    h - 84.0,
+                    1.9,
+                    &format!("RELOAD {}", weap.reload_stage_label()),
+                    [1.0, 0.6, 0.25, 1.0],
+                );
+                hud.push_rect(w - 248.0, h - 68.0, 200.0, 5.0, [0.14, 0.11, 0.08, 1.0]);
+                hud.push_rect(
+                    w - 248.0,
+                    h - 68.0,
+                    200.0 * weap.reload_progress(),
+                    5.0,
+                    [1.0, 0.6, 0.25, 1.0],
+                );
+            } else if spec.mag_size > 0 {
+                hud.push_text(
+                    w - 248.0,
+                    h - 86.0,
+                    2.5,
+                    &format!("{}/{}", weap.ammo_in_mag, weap.reserve),
+                    [1.0, 1.0, 1.0, 1.0],
+                );
+            }
+            let heat = weap.heat_ratio();
+            hud.push_rect(w - 248.0, h - 58.0, 200.0, 5.0, [0.12, 0.13, 0.17, 1.0]);
             hud.push_rect(
                 w - 248.0,
-                h - 68.0,
-                200.0 * weap.reload_progress(),
+                h - 58.0,
+                200.0 * heat,
                 5.0,
-                [1.0, 0.6, 0.25, 1.0],
+                if heat > 0.75 {
+                    [1.0, 0.25, 0.2, 1.0]
+                } else if heat > 0.4 {
+                    NEON_AMBER
+                } else {
+                    [0.45, 0.85, 1.0, 1.0]
+                },
             );
-        } else if spec.mag_size > 0 {
+            let mods = if weap.mods.suppressor { "SUP " } else { "" };
+            let ap = if weap.mods.ap_rounds { "AP " } else { "" };
             hud.push_text(
                 w - 248.0,
-                h - 86.0,
-                2.5,
-                &format!("{}/{}", weap.ammo_in_mag, weap.reserve),
-                [1.0, 1.0, 1.0, 1.0],
+                h - 46.0,
+                1.2,
+                &format!("HEAT {:.0}%  {mods}{ap}[B]MODE", heat * 100.0),
+                [0.78, 0.84, 0.94, 1.0],
             );
+            if weap.mag_inspect > 0.0 {
+                hud.push_text(
+                    w - 248.0,
+                    h - 30.0,
+                    1.5,
+                    &format!(
+                        "MAG CHECK: {} ROUNDS ({} MAG)",
+                        weap.ammo_in_mag,
+                        weap.effective_mag_size()
+                    ),
+                    [0.55, 1.0, 0.72, 1.0],
+                );
+            }
         }
-        let heat = weap.heat_ratio();
-        hud.push_rect(w - 248.0, h - 58.0, 200.0, 5.0, [0.12, 0.13, 0.17, 1.0]);
-        hud.push_rect(
-            w - 248.0,
-            h - 58.0,
-            200.0 * heat,
-            5.0,
-            if heat > 0.75 {
-                [1.0, 0.25, 0.2, 1.0]
-            } else if heat > 0.4 {
-                NEON_AMBER
-            } else {
-                [0.45, 0.85, 1.0, 1.0]
-            },
-        );
-        let mods = if weap.mods.suppressor { "SUP " } else { "" };
-        let ap = if weap.mods.ap_rounds { "AP " } else { "" };
-        hud.push_text(
-            w - 248.0,
-            h - 46.0,
-            1.2,
-            &format!("HEAT {:.0}%  {mods}{ap}[B]MODE", heat * 100.0),
-            [0.78, 0.84, 0.94, 1.0],
-        );
-        if weap.mag_inspect > 0.0 {
-            hud.push_text(
-                w - 248.0,
-                h - 30.0,
-                1.5,
-                &format!(
-                    "MAG CHECK: {} ROUNDS ({} MAG)",
-                    weap.ammo_in_mag,
-                    weap.effective_mag_size()
-                ),
-                [0.55, 1.0, 0.72, 1.0],
-            );
-        }
-    }
     }
 
     // 9. Buy Menu Overlay [B]

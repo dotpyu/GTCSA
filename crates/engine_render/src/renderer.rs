@@ -1,7 +1,7 @@
-use std::path::Path;
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec3, Vec4};
 use engine_core::Aabb;
+use glam::{Mat4, Vec3, Vec4};
+use std::path::Path;
 
 use crate::context::RenderContext;
 use crate::fx::FrameFx;
@@ -180,65 +180,92 @@ impl Renderer {
         let weather = WeatherSystem::new(&ctx, &frame_buf, &linear_sampler);
         let mat_layout = PbrMaterial::bind_group_layout(&ctx.device);
 
-        let global_bgl = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("pbr_global_bgl"),
-            entries: &[
-                bgl_uniform(0, wgpu::ShaderStages::VERTEX_FRAGMENT),
-                bgl_ssbo(1, wgpu::ShaderStages::FRAGMENT),
-                bgl_ssbo(2, wgpu::ShaderStages::FRAGMENT),
-                bgl_depth_array(3),
-                wgpu::BindGroupLayoutEntry {
-                    binding: 4,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 5,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
+        let global_bgl = ctx
+            .device
+            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("pbr_global_bgl"),
+                entries: &[
+                    bgl_uniform(0, wgpu::ShaderStages::VERTEX_FRAGMENT),
+                    bgl_ssbo(1, wgpu::ShaderStages::FRAGMENT),
+                    bgl_ssbo(2, wgpu::ShaderStages::FRAGMENT),
+                    bgl_depth_array(3),
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 4,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                        count: None,
                     },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 6,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-            ],
-        });
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 5,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 6,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        count: None,
+                    },
+                ],
+            });
 
         let global_bg = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("pbr_global_bg"),
             layout: &global_bgl,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: frame_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: gi.lights_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 2, resource: gi.probe_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(&shadows.array_view) },
-                wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::Sampler(&shadows.sampler) },
-                wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::TextureView(&weather.roof_view) },
-                wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::Sampler(&linear_sampler) },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: frame_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: gi.lights_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: gi.probe_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(&shadows.array_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::Sampler(&shadows.sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: wgpu::BindingResource::TextureView(&weather.roof_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: wgpu::BindingResource::Sampler(&linear_sampler),
+                },
             ],
         });
 
-        let model_bgl = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("model_bgl"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: true,
-                    min_binding_size: wgpu::BufferSize::new(std::mem::size_of::<ModelUniform>() as u64),
-                },
-                count: None,
-            }],
-        });
+        let model_bgl = ctx
+            .device
+            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("model_bgl"),
+                entries: &[wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: true,
+                        min_binding_size: wgpu::BufferSize::new(
+                            std::mem::size_of::<ModelUniform>() as u64,
+                        ),
+                    },
+                    count: None,
+                }],
+            });
         let model_bg = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("model_bg"),
             layout: &model_bgl,
@@ -252,163 +279,128 @@ impl Renderer {
             }],
         });
 
-        let pbr_shader = ctx.load_shader_with_common("pbr_shader", include_str!("../../../assets/shaders/pbr.wgsl"));
-        let pbr_pl = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("pbr_pl"),
-            bind_group_layouts: &[Some(&global_bgl), Some(&mat_layout), Some(&model_bgl)],
-            immediate_size: 0,
-        });
-        let pbr_pipeline = ctx.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("pbr_pipeline"),
-            layout: Some(&pbr_pl),
-            vertex: wgpu::VertexState {
-                module: &pbr_shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(Vertex::layout())],
-                compilation_options: Default::default(),
-            },
-            primitive: wgpu::PrimitiveState {
-                cull_mode: Some(wgpu::Face::Back),
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: wgpu::TextureFormat::Depth32Float,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: Default::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &pbr_shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: wgpu::TextureFormat::Rgba16Float,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
-
-        let pbr_pipeline_double_sided = ctx.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("pbr_pipeline_double_sided"),
-            layout: Some(&pbr_pl),
-            vertex: wgpu::VertexState {
-                module: &pbr_shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(Vertex::layout())],
-                compilation_options: Default::default(),
-            },
-            primitive: wgpu::PrimitiveState {
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: wgpu::TextureFormat::Depth32Float,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: Default::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &pbr_shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: wgpu::TextureFormat::Rgba16Float,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
-
-        let sky_bgl = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("sky_bgl"),
-            entries: &[bgl_uniform(0, wgpu::ShaderStages::FRAGMENT)],
-        });
-        let sky_bg = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("sky_bg"),
-            layout: &sky_bgl,
-            entries: &[wgpu::BindGroupEntry { binding: 0, resource: frame_buf.as_entire_binding() }],
-        });
-        let sky_shader = ctx.load_shader_with_common("sky_shader", include_str!("../../../assets/shaders/sky.wgsl"));
-        let sky_pl = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("sky_pl"),
-            bind_group_layouts: &[Some(&sky_bgl)],
-            immediate_size: 0,
-        });
-        let sky_pipeline = ctx.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("sky_pipeline"),
-            layout: Some(&sky_pl),
-            vertex: wgpu::VertexState {
-                module: &sky_shader,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: Default::default(),
-            },
-            primitive: Default::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: wgpu::TextureFormat::Depth32Float,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: Default::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &sky_shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: wgpu::TextureFormat::Rgba16Float,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
-
-        // Tactical laser: additive billboard beam + impact dot, depth-tested against the
-        // opaque world so the sight terminates on the first surface.
-        let laser_bgl = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("laser_bgl"),
-            entries: &[bgl_uniform(0, wgpu::ShaderStages::VERTEX_FRAGMENT)],
-        });
-        let fx_bg = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("fx_bg"),
-            layout: &laser_bgl,
-            entries: &[wgpu::BindGroupEntry { binding: 0, resource: frame_buf.as_entire_binding() }],
-        });
-        let laser_shader = ctx.load_shader_with_common(
-            "laser_beam",
-            include_str!("../../../assets/shaders/laser_beam.wgsl"),
+        let pbr_shader = ctx.load_shader_with_common(
+            "pbr_shader",
+            include_str!("../../../assets/shaders/pbr.wgsl"),
         );
-        let laser_pl = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("laser_pl"),
-            bind_group_layouts: &[Some(&laser_bgl)],
-            immediate_size: 0,
-        });
-        let make_laser_pipeline = |label: &str, vs: &str, fs: &str| {
-            ctx.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(label),
-                layout: Some(&laser_pl),
+        let pbr_pl = ctx
+            .device
+            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("pbr_pl"),
+                bind_group_layouts: &[Some(&global_bgl), Some(&mat_layout), Some(&model_bgl)],
+                immediate_size: 0,
+            });
+        let pbr_pipeline = ctx
+            .device
+            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("pbr_pipeline"),
+                layout: Some(&pbr_pl),
                 vertex: wgpu::VertexState {
-                    module: &laser_shader,
-                    entry_point: Some(vs),
-                    buffers: &[],
+                    module: &pbr_shader,
+                    entry_point: Some("vs_main"),
+                    buffers: &[Some(Vertex::layout())],
                     compilation_options: Default::default(),
                 },
                 primitive: wgpu::PrimitiveState {
-                    cull_mode: None,
+                    cull_mode: Some(wgpu::Face::Back),
                     ..Default::default()
                 },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: wgpu::TextureFormat::Depth32Float,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: Default::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &pbr_shader,
+                    entry_point: Some("fs_main"),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: wgpu::TextureFormat::Rgba16Float,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                multiview_mask: None,
+                cache: None,
+            });
+
+        let pbr_pipeline_double_sided =
+            ctx.device
+                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("pbr_pipeline_double_sided"),
+                    layout: Some(&pbr_pl),
+                    vertex: wgpu::VertexState {
+                        module: &pbr_shader,
+                        entry_point: Some("vs_main"),
+                        buffers: &[Some(Vertex::layout())],
+                        compilation_options: Default::default(),
+                    },
+                    primitive: wgpu::PrimitiveState {
+                        cull_mode: None,
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(wgpu::DepthStencilState {
+                        format: wgpu::TextureFormat::Depth32Float,
+                        depth_write_enabled: Some(true),
+                        depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                        stencil: Default::default(),
+                        bias: Default::default(),
+                    }),
+                    multisample: Default::default(),
+                    fragment: Some(wgpu::FragmentState {
+                        module: &pbr_shader,
+                        entry_point: Some("fs_main"),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: wgpu::TextureFormat::Rgba16Float,
+                            blend: None,
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                        compilation_options: Default::default(),
+                    }),
+                    multiview_mask: None,
+                    cache: None,
+                });
+
+        let sky_bgl = ctx
+            .device
+            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("sky_bgl"),
+                entries: &[bgl_uniform(0, wgpu::ShaderStages::FRAGMENT)],
+            });
+        let sky_bg = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("sky_bg"),
+            layout: &sky_bgl,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: frame_buf.as_entire_binding(),
+            }],
+        });
+        let sky_shader = ctx.load_shader_with_common(
+            "sky_shader",
+            include_str!("../../../assets/shaders/sky.wgsl"),
+        );
+        let sky_pl = ctx
+            .device
+            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("sky_pl"),
+                bind_group_layouts: &[Some(&sky_bgl)],
+                immediate_size: 0,
+            });
+        let sky_pipeline = ctx
+            .device
+            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("sky_pipeline"),
+                layout: Some(&sky_pl),
+                vertex: wgpu::VertexState {
+                    module: &sky_shader,
+                    entry_point: Some("vs_main"),
+                    buffers: &[],
+                    compilation_options: Default::default(),
+                },
+                primitive: Default::default(),
                 depth_stencil: Some(wgpu::DepthStencilState {
                     format: wgpu::TextureFormat::Depth32Float,
                     depth_write_enabled: Some(false),
@@ -418,25 +410,89 @@ impl Renderer {
                 }),
                 multisample: Default::default(),
                 fragment: Some(wgpu::FragmentState {
-                    module: &laser_shader,
-                    entry_point: Some(fs),
+                    module: &sky_shader,
+                    entry_point: Some("fs_main"),
                     targets: &[Some(wgpu::ColorTargetState {
                         format: wgpu::TextureFormat::Rgba16Float,
-                        blend: Some(wgpu::BlendState {
-                            color: wgpu::BlendComponent {
-                                src_factor: wgpu::BlendFactor::One,
-                                dst_factor: wgpu::BlendFactor::One,
-                                operation: wgpu::BlendOperation::Add,
-                            },
-                            alpha: wgpu::BlendComponent::REPLACE,
-                        }),
+                        blend: None,
                         write_mask: wgpu::ColorWrites::ALL,
                     })],
                     compilation_options: Default::default(),
                 }),
                 multiview_mask: None,
                 cache: None,
-            })
+            });
+
+        // Tactical laser: additive billboard beam + impact dot, depth-tested against the
+        // opaque world so the sight terminates on the first surface.
+        let laser_bgl = ctx
+            .device
+            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("laser_bgl"),
+                entries: &[bgl_uniform(0, wgpu::ShaderStages::VERTEX_FRAGMENT)],
+            });
+        let fx_bg = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("fx_bg"),
+            layout: &laser_bgl,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: frame_buf.as_entire_binding(),
+            }],
+        });
+        let laser_shader = ctx.load_shader_with_common(
+            "laser_beam",
+            include_str!("../../../assets/shaders/laser_beam.wgsl"),
+        );
+        let laser_pl = ctx
+            .device
+            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("laser_pl"),
+                bind_group_layouts: &[Some(&laser_bgl)],
+                immediate_size: 0,
+            });
+        let make_laser_pipeline = |label: &str, vs: &str, fs: &str| {
+            ctx.device
+                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some(label),
+                    layout: Some(&laser_pl),
+                    vertex: wgpu::VertexState {
+                        module: &laser_shader,
+                        entry_point: Some(vs),
+                        buffers: &[],
+                        compilation_options: Default::default(),
+                    },
+                    primitive: wgpu::PrimitiveState {
+                        cull_mode: None,
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(wgpu::DepthStencilState {
+                        format: wgpu::TextureFormat::Depth32Float,
+                        depth_write_enabled: Some(false),
+                        depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                        stencil: Default::default(),
+                        bias: Default::default(),
+                    }),
+                    multisample: Default::default(),
+                    fragment: Some(wgpu::FragmentState {
+                        module: &laser_shader,
+                        entry_point: Some(fs),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: wgpu::TextureFormat::Rgba16Float,
+                            blend: Some(wgpu::BlendState {
+                                color: wgpu::BlendComponent {
+                                    src_factor: wgpu::BlendFactor::One,
+                                    dst_factor: wgpu::BlendFactor::One,
+                                    operation: wgpu::BlendOperation::Add,
+                                },
+                                alpha: wgpu::BlendComponent::REPLACE,
+                            }),
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                        compilation_options: Default::default(),
+                    }),
+                    multiview_mask: None,
+                    cache: None,
+                })
         };
         let laser_beam_pipeline = make_laser_pipeline("laser_beam", "vs_main", "fs_main");
         let laser_impact_pipeline = make_laser_pipeline("laser_impact", "vs_impact", "fs_impact");
@@ -447,63 +503,82 @@ impl Renderer {
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let steam_bgl = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("steam_bgl"),
-            entries: &[
-                bgl_uniform(0, wgpu::ShaderStages::VERTEX_FRAGMENT),
-                bgl_ssbo(1, wgpu::ShaderStages::VERTEX),
-            ],
-        });
+        let steam_bgl = ctx
+            .device
+            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("steam_bgl"),
+                entries: &[
+                    bgl_uniform(0, wgpu::ShaderStages::VERTEX_FRAGMENT),
+                    bgl_ssbo(1, wgpu::ShaderStages::VERTEX),
+                ],
+            });
         let steam_bg = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("steam_bg"),
             layout: &steam_bgl,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: frame_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: steam_buf.as_entire_binding() },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: frame_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: steam_buf.as_entire_binding(),
+                },
             ],
         });
-        let steam_shader = ctx.load_shader_with_common("steam_plumes", include_str!("../../../assets/shaders/steam_plumes.wgsl"));
-        let steam_pl = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("steam_pl"),
-            bind_group_layouts: &[Some(&steam_bgl)],
-            immediate_size: 0,
-        });
-        let steam_pipeline = ctx.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("steam_pipeline"),
-            layout: Some(&steam_pl),
-            vertex: wgpu::VertexState {
-                module: &steam_shader,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: Default::default(),
-            },
-            primitive: Default::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: wgpu::TextureFormat::Depth32Float,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: Default::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &steam_shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: wgpu::TextureFormat::Rgba16Float,
-                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
+        let steam_shader = ctx.load_shader_with_common(
+            "steam_plumes",
+            include_str!("../../../assets/shaders/steam_plumes.wgsl"),
+        );
+        let steam_pl = ctx
+            .device
+            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("steam_pl"),
+                bind_group_layouts: &[Some(&steam_bgl)],
+                immediate_size: 0,
+            });
+        let steam_pipeline = ctx
+            .device
+            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("steam_pipeline"),
+                layout: Some(&steam_pl),
+                vertex: wgpu::VertexState {
+                    module: &steam_shader,
+                    entry_point: Some("vs_main"),
+                    buffers: &[],
+                    compilation_options: Default::default(),
+                },
+                primitive: Default::default(),
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: wgpu::TextureFormat::Depth32Float,
+                    depth_write_enabled: Some(false),
+                    depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: Default::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &steam_shader,
+                    entry_point: Some("fs_main"),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: wgpu::TextureFormat::Rgba16Float,
+                        blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                multiview_mask: None,
+                cache: None,
+            });
 
         // Temporary dummy post/volumetrics ordering: create post first to get depth_view
         let dummy_vol_tex = ctx.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("dummy_vol"),
-            size: wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
+            size: wgpu::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
@@ -543,7 +618,12 @@ impl Renderer {
                 &linear_sampler,
             );
         }
-        post.rebuild_bind_group(&ctx.device, &frame_buf, &volumetrics.target_view, &linear_sampler);
+        post.rebuild_bind_group(
+            &ctx.device,
+            &frame_buf,
+            &volumetrics.target_view,
+            &linear_sampler,
+        );
         let hud = Hud2d::new(&ctx);
         let shadow_align = shadows.align;
         let mut weather = weather;
@@ -593,7 +673,14 @@ impl Renderer {
         self.ctx.resize(width, height);
         self.render_size = self.quality.render_size(self.ctx.size.0, self.ctx.size.1);
         let (w, h) = self.render_size;
-        self.post.resize(&self.ctx.device, w, h, &self.frame_buf, &self.volumetrics.target_view, &self.linear_sampler);
+        self.post.resize(
+            &self.ctx.device,
+            w,
+            h,
+            &self.frame_buf,
+            &self.volumetrics.target_view,
+            &self.linear_sampler,
+        );
         self.volumetrics.resize(
             &self.ctx.device,
             w,
@@ -605,7 +692,12 @@ impl Renderer {
             &self.shadows.sampler,
             &self.linear_sampler,
         );
-        self.post.rebuild_bind_group(&self.ctx.device, &self.frame_buf, &self.volumetrics.target_view, &self.linear_sampler);
+        self.post.rebuild_bind_group(
+            &self.ctx.device,
+            &self.frame_buf,
+            &self.volumetrics.target_view,
+            &self.linear_sampler,
+        );
     }
 
     /// Applies a quality preset without restarting: rebuilds only the GPU
@@ -618,7 +710,8 @@ impl Renderer {
         let change: QualityChange = self.quality.change_to(&next);
         let old_render_size = self.render_size;
         let shadows_changed = if change.shadows {
-            self.shadows.apply_quality(&self.ctx.device, next.csm_resolution)
+            self.shadows
+                .apply_quality(&self.ctx.device, next.csm_resolution)
         } else {
             false
         };
@@ -679,19 +772,43 @@ impl Renderer {
 
     /// Rebuilds the PBR global bind group after the shadow texture views changed.
     fn rebuild_global_bind_group(&mut self) {
-        self.global_bg = self.ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("pbr_global_bg"),
-            layout: &self.global_bgl,
-            entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: self.frame_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: self.gi.lights_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 2, resource: self.gi.probe_buf.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(&self.shadows.array_view) },
-                wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::Sampler(&self.shadows.sampler) },
-                wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::TextureView(&self.weather.roof_view) },
-                wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::Sampler(&self.linear_sampler) },
-            ],
-        });
+        self.global_bg = self
+            .ctx
+            .device
+            .create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("pbr_global_bg"),
+                layout: &self.global_bgl,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: self.frame_buf.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: self.gi.lights_buf.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: self.gi.probe_buf.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: wgpu::BindingResource::TextureView(&self.shadows.array_view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 4,
+                        resource: wgpu::BindingResource::Sampler(&self.shadows.sampler),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 5,
+                        resource: wgpu::BindingResource::TextureView(&self.weather.roof_view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 6,
+                        resource: wgpu::BindingResource::Sampler(&self.linear_sampler),
+                    },
+                ],
+            });
     }
 
     pub fn render_size(&self) -> (u32, u32) {
@@ -737,7 +854,9 @@ impl Renderer {
 
     pub fn update_mesh_vertices(&self, id: usize, verts: &[Vertex]) {
         if let Some(mesh) = self.meshes.get(id) {
-            self.ctx.queue.write_buffer(&mesh.vertex_buf, 0, bytemuck::cast_slice(verts));
+            self.ctx
+                .queue
+                .write_buffer(&mesh.vertex_buf, 0, bytemuck::cast_slice(verts));
         }
     }
 
@@ -754,7 +873,9 @@ impl Renderer {
             for (i, v) in vents.iter().take(count).enumerate() {
                 data[i] = [v.x, v.y, v.z, 0.55];
             }
-            self.ctx.queue.write_buffer(&self.steam_buf, 0, bytemuck::cast_slice(&data));
+            self.ctx
+                .queue
+                .write_buffer(&self.steam_buf, 0, bytemuck::cast_slice(&data));
         }
     }
 
@@ -767,7 +888,15 @@ impl Renderer {
         world_draws: &[DrawCmd],
         viewmodel_draws: &[DrawCmd],
     ) {
-        self.render_frame_inner(cam, frame, occluders, lights, world_draws, viewmodel_draws, None);
+        self.render_frame_inner(
+            cam,
+            frame,
+            occluders,
+            lights,
+            world_draws,
+            viewmodel_draws,
+            None,
+        );
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -781,7 +910,15 @@ impl Renderer {
         viewmodel_draws: &[DrawCmd],
         path: &Path,
     ) {
-        self.render_frame_inner(cam, frame, occluders, lights, world_draws, viewmodel_draws, Some(path));
+        self.render_frame_inner(
+            cam,
+            frame,
+            occluders,
+            lights,
+            world_draws,
+            viewmodel_draws,
+            Some(path),
+        );
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -795,8 +932,10 @@ impl Renderer {
         viewmodel_draws: &[DrawCmd],
         capture_path: Option<&Path>,
     ) {
-        let (sun_dir, sun_color, sun_int, sky_zenith, sky_horizon) = self.weather.evaluate_daylight();
-        self.post.update_exposure(frame.indoor_factor, sun_int, frame.dt);
+        let (sun_dir, sun_color, sun_int, sky_zenith, sky_horizon) =
+            self.weather.evaluate_daylight();
+        self.post
+            .update_exposure(frame.indoor_factor, sun_int, frame.dt);
         self.gi.update_and_upload(
             &self.ctx.queue,
             sun_dir,
@@ -829,7 +968,9 @@ impl Renderer {
         let max_shadow_slots = active_cascades * MAX_DRAWS;
 
         for (di, cmd) in world_draws.iter().enumerate() {
-            let Some(mesh) = self.meshes.get(cmd.mesh_id) else { continue };
+            let Some(mesh) = self.meshes.get(cmd.mesh_id) else {
+                continue;
+            };
             if mesh.index_count == 0 || mesh.bound_radius <= 0.0 {
                 continue;
             }
@@ -859,16 +1000,22 @@ impl Renderer {
             (ds, cmd.material_id, cmd.mesh_id)
         });
 
-        let (ps_a, ps_b, pf_l, pf_r) = if let Some((hips, head, fl, fr, ground_y)) = frame.player_shadow {
-            (
-                [hips.x, hips.y, hips.z, 1.0],
-                [head.x, head.y, head.z, 0.24],
-                [fl.x, fl.y, fl.z, ground_y],
-                [fr.x, fr.y, fr.z, frame.bullet_time],
-            )
-        } else {
-            ([0.0; 4], [0.0; 4], [0.0; 4], [0.0, 0.0, 0.0, frame.bullet_time])
-        };
+        let (ps_a, ps_b, pf_l, pf_r) =
+            if let Some((hips, head, fl, fr, ground_y)) = frame.player_shadow {
+                (
+                    [hips.x, hips.y, hips.z, 1.0],
+                    [head.x, head.y, head.z, 0.24],
+                    [fl.x, fl.y, fl.z, ground_y],
+                    [fr.x, fr.y, fr.z, frame.bullet_time],
+                )
+            } else {
+                (
+                    [0.0; 4],
+                    [0.0; 4],
+                    [0.0; 4],
+                    [0.0, 0.0, 0.0, frame.bullet_time],
+                )
+            };
 
         let (laser_a, laser_b) = match frame.fx.laser {
             Some(l) => (
@@ -898,9 +1045,24 @@ impl Renderer {
             view: cam.view.to_cols_array_2d(),
             cam_pos: [cam.pos.x, cam.pos.y, cam.pos.z, frame.time],
             sun_dir: [sun_dir.x, sun_dir.y, sun_dir.z, sun_int],
-            sun_color: [sun_color.x, sun_color.y, sun_color.z, self.weather.time_of_day],
-            sky_zenith: [sky_zenith.x, sky_zenith.y, sky_zenith.z, self.weather.precipitation()],
-            sky_horizon: [sky_horizon.x, sky_horizon.y, sky_horizon.z, self.post.current_exposure],
+            sun_color: [
+                sun_color.x,
+                sun_color.y,
+                sun_color.z,
+                self.weather.time_of_day,
+            ],
+            sky_zenith: [
+                sky_zenith.x,
+                sky_zenith.y,
+                sky_zenith.z,
+                self.weather.precipitation(),
+            ],
+            sky_horizon: [
+                sky_horizon.x,
+                sky_horizon.y,
+                sky_horizon.z,
+                self.post.current_exposure,
+            ],
             flash_params: [
                 frame.flash_alpha,
                 frame.damage_vignette,
@@ -915,15 +1077,34 @@ impl Renderer {
             ],
             cascade_splits: csm_splits,
             cascade_mats: csm_mats.map(|m| m.to_cols_array_2d()),
-            probe_grid_min: [PROBE_GRID_MIN.x, PROBE_GRID_MIN.y, PROBE_GRID_MIN.z, PROBE_CELL_SIZE],
-            probe_grid_dims: [PROBE_DIMS[0], PROBE_DIMS[1], PROBE_DIMS[2], lights.len().min(64) as u32],
+            probe_grid_min: [
+                PROBE_GRID_MIN.x,
+                PROBE_GRID_MIN.y,
+                PROBE_GRID_MIN.z,
+                PROBE_CELL_SIZE,
+            ],
+            probe_grid_dims: [
+                PROBE_DIMS[0],
+                PROBE_DIMS[1],
+                PROBE_DIMS[2],
+                lights.len().min(64) as u32,
+            ],
             smoke_bounds_min: [
                 self.volumetrics.bounds_min.x,
                 self.volumetrics.bounds_min.y,
                 self.volumetrics.bounds_min.z,
-                if self.volumetrics.active_center.is_some() { 1.0 } else { 0.0 },
+                if self.volumetrics.active_center.is_some() {
+                    1.0
+                } else {
+                    0.0
+                },
             ],
-            smoke_bounds_size: [SMOKE_WORLD_SIZE.x, SMOKE_WORLD_SIZE.y, SMOKE_WORLD_SIZE.z, 1.4],
+            smoke_bounds_size: [
+                SMOKE_WORLD_SIZE.x,
+                SMOKE_WORLD_SIZE.y,
+                SMOKE_WORLD_SIZE.z,
+                1.4,
+            ],
             player_shadow_a: ps_a,
             player_shadow_b: ps_b,
             player_foot_l: pf_l,
@@ -938,7 +1119,11 @@ impl Renderer {
                 self.quality.gtao_directions as f32,
                 self.quality.gtao_steps as f32,
                 self.quality.contact_shadow_steps as f32,
-                if self.quality.gtao_bilateral { 1.0 } else { 0.0 },
+                if self.quality.gtao_bilateral {
+                    1.0
+                } else {
+                    0.0
+                },
             ],
             quality1: [
                 self.quality.bloom_scatter,
@@ -953,7 +1138,9 @@ impl Renderer {
                 0.0,
             ],
         };
-        self.ctx.queue.write_buffer(&self.frame_buf, 0, bytemuck::bytes_of(&frame_u));
+        self.ctx
+            .queue
+            .write_buffer(&self.frame_buf, 0, bytemuck::bytes_of(&frame_u));
 
         let visible_world_count = self.visible_world_indices.len();
         self.stats = FrameStats {
@@ -988,11 +1175,16 @@ impl Renderer {
                 .copy_from_slice(bytemuck::bytes_of(&mu));
         }
         if total_draws > 0 {
-            self.ctx.queue.write_buffer(&self.model_buf, 0, &self.model_scratch[..total_draws * self.model_align]);
+            self.ctx.queue.write_buffer(
+                &self.model_buf,
+                0,
+                &self.model_scratch[..total_draws * self.model_align],
+            );
         }
 
         // Upload culled CSM shadow uniforms into reusable scratch buffer
-        self.shadow_scratch.resize(total_shadow_draws * self.shadows.align, 0);
+        self.shadow_scratch
+            .resize(total_shadow_draws * self.shadows.align, 0);
         let mut shadow_cursor = 0usize;
         for (ci, cmat) in csm_mats.iter().enumerate() {
             for &di in &self.cascade_draw_indices[ci] {
@@ -1019,7 +1211,11 @@ impl Renderer {
         let capture_tex = capture_path.map(|_| {
             self.ctx.device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("capture_tex"),
-                size: wgpu::Extent3d { width: w.max(1), height: h.max(1), depth_or_array_layers: 1 },
+                size: wgpu::Extent3d {
+                    width: w.max(1),
+                    height: h.max(1),
+                    depth_or_array_layers: 1,
+                },
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
@@ -1032,7 +1228,8 @@ impl Renderer {
 
         let surface_output = if capture_tex.is_none() {
             match self.ctx.surface.get_current_texture() {
-                wgpu::CurrentSurfaceTexture::Success(t) | wgpu::CurrentSurfaceTexture::Suboptimal(t) => Some(t),
+                wgpu::CurrentSurfaceTexture::Success(t)
+                | wgpu::CurrentSurfaceTexture::Suboptimal(t) => Some(t),
                 _ => {
                     self.ctx.resize(self.ctx.size.0, self.ctx.size.1);
                     return;
@@ -1044,11 +1241,18 @@ impl Renderer {
         let swap_view = if let Some(ref ctex) = capture_tex {
             ctex.create_view(&wgpu::TextureViewDescriptor::default())
         } else {
-            surface_output.as_ref().unwrap().texture.create_view(&wgpu::TextureViewDescriptor::default())
+            surface_output
+                .as_ref()
+                .unwrap()
+                .texture
+                .create_view(&wgpu::TextureViewDescriptor::default())
         };
-        let mut encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("frame_enc"),
-        });
+        let mut encoder = self
+            .ctx
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("frame_enc"),
+            });
 
         // 1. Snow compute update (skip when snow is disabled on dry maps)
         if self.weather.precipitation() > 0.001 {
@@ -1302,7 +1506,11 @@ impl Renderer {
                         rows_per_image: Some(ch),
                     },
                 },
-                wgpu::Extent3d { width: cw, height: ch, depth_or_array_layers: 1 },
+                wgpu::Extent3d {
+                    width: cw,
+                    height: ch,
+                    depth_or_array_layers: 1,
+                },
             );
             self.ctx.queue.submit(std::iter::once(encoder.finish()));
             let slice = staging.slice(..);
@@ -1322,8 +1530,10 @@ impl Renderer {
                     );
                     let mut rgba = vec![0u8; (cw * ch * 4) as usize];
                     for row in 0..ch as usize {
-                        let src = &mapped[row * padded_bpr as usize..row * padded_bpr as usize + unpadded_bpr as usize];
-                        let dst = &mut rgba[row * unpadded_bpr as usize..(row + 1) * unpadded_bpr as usize];
+                        let src = &mapped[row * padded_bpr as usize
+                            ..row * padded_bpr as usize + unpadded_bpr as usize];
+                        let dst = &mut rgba
+                            [row * unpadded_bpr as usize..(row + 1) * unpadded_bpr as usize];
                         dst.copy_from_slice(src);
                         if is_bgra {
                             for px in dst.chunks_exact_mut(4) {
@@ -1332,7 +1542,9 @@ impl Renderer {
                         }
                     }
                     drop(mapped);
-                    if let Err(e) = image::save_buffer(out_path, &rgba, cw, ch, image::ColorType::Rgba8) {
+                    if let Err(e) =
+                        image::save_buffer(out_path, &rgba, cw, ch, image::ColorType::Rgba8)
+                    {
                         eprintln!("Failed to save screenshot {}: {e}", out_path.display());
                     } else {
                         println!("Saved screenshot to {}", out_path.display());

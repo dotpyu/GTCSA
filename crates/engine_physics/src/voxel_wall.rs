@@ -1,8 +1,8 @@
-use std::collections::VecDeque;
+use crate::world::{ColliderKind, ColliderTag, HybridPhysicsWorld, to_rapier};
+use engine_core::{Aabb, MaterialKind};
 use glam::Vec3;
 use rapier3d::prelude::*;
-use engine_core::{Aabb, MaterialKind};
-use crate::world::{ColliderKind, ColliderTag, HybridPhysicsWorld, to_rapier};
+use std::collections::VecDeque;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AnchorMode {
@@ -78,8 +78,13 @@ impl VoxelWall {
                     let is_outer = (x == 0 || x + 1 == dims[0])
                         || (z == 0 || z + 1 == dims[2])
                         || (y + 1 == dims[1]);
-                    let n = (((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) & 0xFF) as f32 / 255.0;
-                    let hp_var = if thin_integrity_max.is_some() { 1.0 } else { 0.72 + n * 0.56 };
+                    let n =
+                        (((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) & 0xFF) as f32 / 255.0;
+                    let hp_var = if thin_integrity_max.is_some() {
+                        1.0
+                    } else {
+                        0.72 + n * 0.56
+                    };
                     cells.push(VoxelCell {
                         alive: true,
                         is_outer,
@@ -141,7 +146,9 @@ impl VoxelWall {
                             let i = self.idx(x, y, z);
                             if self.cells[i].alive {
                                 self.cells[i].alive = false;
-                                let wp = self.origin + (Vec3::new(x as f32, y as f32, z as f32) + 0.5) * self.cell_size;
+                                let wp = self.origin
+                                    + (Vec3::new(x as f32, y as f32, z as f32) + 0.5)
+                                        * self.cell_size;
                                 removed.push((wp, self.outer_mat, true));
                             }
                         }
@@ -158,7 +165,12 @@ impl VoxelWall {
         };
 
         let rel = (hit_world_pos - self.origin) / self.cell_size;
-        let max_r = eff_r * if self.thin_integrity.is_some() { 1.0 } else { 1.45 };
+        let max_r = eff_r
+            * if self.thin_integrity.is_some() {
+                1.0
+            } else {
+                1.45
+            };
         let rx = (max_r / self.cell_size.x).ceil() as isize + 1;
         let ry = (max_r / self.cell_size.y).ceil() as isize + 1;
         let rz = (max_r / self.cell_size.z).ceil() as isize + 1;
@@ -185,16 +197,24 @@ impl VoxelWall {
                     if !self.cells[i].alive {
                         continue;
                     }
-                    let wp = self.origin + (Vec3::new(x as f32, y as f32, z as f32) + 0.5) * self.cell_size;
-                    let noise = spatial_noise(x + (shot_phase & 31), y + ((shot_phase >> 5) & 31), z + ((shot_phase >> 10) & 31));
+                    let wp = self.origin
+                        + (Vec3::new(x as f32, y as f32, z as f32) + 0.5) * self.cell_size;
+                    let noise = spatial_noise(
+                        x + (shot_phase & 31),
+                        y + ((shot_phase >> 5) & 31),
+                        z + ((shot_phase >> 10) & 31),
+                    );
                     let delta = wp - hit_world_pos;
                     let d = if self.thin_integrity.is_some() {
                         delta.length() * (0.85 + noise * 0.3)
                     } else {
                         let ax = 0.72 + ((shot_phase % 5) as f32 * 0.12) + noise * 0.4;
-                        let ay = 0.78 + (((shot_phase / 5) % 5) as f32 * 0.12) + (1.0 - noise) * 0.35;
+                        let ay =
+                            0.78 + (((shot_phase / 5) % 5) as f32 * 0.12) + (1.0 - noise) * 0.35;
                         let az = 0.80 + noise * 0.45;
-                        let aniso = (delta.x * ax).powi(2) + (delta.y * ay).powi(2) + (delta.z * az).powi(2);
+                        let aniso = (delta.x * ax).powi(2)
+                            + (delta.y * ay).powi(2)
+                            + (delta.z * az).powi(2);
                         aniso.sqrt()
                     };
                     let check_r = if self.thin_integrity.is_some() {
@@ -204,7 +224,8 @@ impl VoxelWall {
                     };
                     if d <= check_r {
                         let falloff = (1.0 - d / check_r * 0.6).max(0.25);
-                        let layer_mult = if !self.cells[i].is_outer && !deep_breach && hit_is_outer {
+                        let layer_mult = if !self.cells[i].is_outer && !deep_breach && hit_is_outer
+                        {
                             0.12
                         } else {
                             1.0
@@ -212,7 +233,11 @@ impl VoxelWall {
                         self.cells[i].hp -= damage * falloff * layer_mult;
                         if self.cells[i].hp <= 0.0 {
                             let is_outer = self.cells[i].is_outer;
-                            let mat = if is_outer { self.outer_mat } else { self.core_mat };
+                            let mat = if is_outer {
+                                self.outer_mat
+                            } else {
+                                self.core_mat
+                            };
                             self.cells[i].alive = false;
                             self.dirty_mesh = true;
                             self.dirty_collider = true;
@@ -285,11 +310,16 @@ impl VoxelWall {
                     let i = self.idx(x, y, z);
                     if self.cells[i].alive && !supported[i] {
                         let is_outer = self.cells[i].is_outer;
-                        let mat = if is_outer { self.outer_mat } else { self.core_mat };
+                        let mat = if is_outer {
+                            self.outer_mat
+                        } else {
+                            self.core_mat
+                        };
                         self.cells[i].alive = false;
                         self.dirty_mesh = true;
                         self.dirty_collider = true;
-                        let wp = self.origin + (Vec3::new(x as f32, y as f32, z as f32) + 0.5) * self.cell_size;
+                        let wp = self.origin
+                            + (Vec3::new(x as f32, y as f32, z as f32) + 0.5) * self.cell_size;
                         fallen.push((wp, mat, is_outer));
                     }
                 }
@@ -315,7 +345,10 @@ impl VoxelWall {
                         continue;
                     }
                     let mut wx = 1;
-                    while x + wx < nx && self.cells[self.idx(x + wx, y, z)].alive && !visited[self.idx(x + wx, y, z)] {
+                    while x + wx < nx
+                        && self.cells[self.idx(x + wx, y, z)].alive
+                        && !visited[self.idx(x + wx, y, z)]
+                    {
                         wx += 1;
                     }
                     let mut wy = 1;
@@ -347,13 +380,21 @@ impl VoxelWall {
                             }
                         }
                     }
-                    let half = Vector::new(wx as f32 * cs.x * 0.5, wy as f32 * cs.y * 0.5, wz as f32 * cs.z * 0.5);
-                    let c = self.origin + Vec3::new(
-                        (x as f32 + wx as f32 * 0.5) * cs.x,
-                        (y as f32 + wy as f32 * 0.5) * cs.y,
-                        (z as f32 + wz as f32 * 0.5) * cs.z,
+                    let half = Vector::new(
+                        wx as f32 * cs.x * 0.5,
+                        wy as f32 * cs.y * 0.5,
+                        wz as f32 * cs.z * 0.5,
                     );
-                    shapes.push((Pose::from_translation(to_rapier(c)), SharedShape::cuboid(half.x, half.y, half.z)));
+                    let c = self.origin
+                        + Vec3::new(
+                            (x as f32 + wx as f32 * 0.5) * cs.x,
+                            (y as f32 + wy as f32 * 0.5) * cs.y,
+                            (z as f32 + wz as f32 * 0.5) * cs.z,
+                        );
+                    shapes.push((
+                        Pose::from_translation(to_rapier(c)),
+                        SharedShape::cuboid(half.x, half.y, half.z),
+                    ));
                 }
             }
         }
@@ -405,7 +446,11 @@ impl VoxelWall {
         if !touches_dead {
             return base;
         }
-        let amt = if self.outer_mat == MaterialKind::Snow { 0.18 } else { 0.24 };
+        let amt = if self.outer_mat == MaterialKind::Snow {
+            0.18
+        } else {
+            0.24
+        };
         let j = hash_jitter3(gx, gy, gz) * (self.cell_size * amt);
         let max_b = self.origin + Vec3::new(nx as f32, ny as f32, nz as f32) * self.cell_size;
         (base + j).clamp(self.origin, max_b)
@@ -447,7 +492,9 @@ impl VoxelWall {
                                 let mut nc = c;
                                 nc[axis] = nb_slice as usize;
                                 let nb = self.cells[self.idx(nc[0], nc[1], nc[2])];
-                                !nb.alive || (want_outer && !nb.is_outer) || (!want_outer && nb.is_outer && !nb.alive)
+                                !nb.alive
+                                    || (want_outer && !nb.is_outer)
+                                    || (!want_outer && nb.is_outer && !nb.alive)
                             };
                             if !exposed {
                                 continue;
@@ -466,7 +513,8 @@ impl VoxelWall {
                                 g[u_axis] = gu;
                                 g[v_axis] = gv;
                                 pts[ci] = self.vertex_pos_perturbed(g[0], g[1], g[2]);
-                                q_uvs[ci] = [gu as f32 * cs[u_axis] * 0.5, gv as f32 * cs[v_axis] * 0.5];
+                                q_uvs[ci] =
+                                    [gu as f32 * cs[u_axis] * 0.5, gv as f32 * cs[v_axis] * 0.5];
                             }
 
                             for tri_idx in [[0usize, 1, 2], [0, 2, 3]] {
@@ -490,7 +538,13 @@ impl VoxelWall {
             }
         }
 
-        RawVoxelMesh { positions, normals, uvs, tangents, indices }
+        RawVoxelMesh {
+            positions,
+            normals,
+            uvs,
+            tangents,
+            indices,
+        }
     }
 
     pub fn append_aabbs(&self, out: &mut Vec<Aabb>) {
@@ -499,7 +553,8 @@ impl VoxelWall {
             for y in (0..self.dims[1]).step_by(step) {
                 for x in (0..self.dims[0]).step_by(step) {
                     if self.cells[self.idx(x, y, z)].alive {
-                        let min = self.origin + Vec3::new(x as f32, y as f32, z as f32) * self.cell_size;
+                        let min =
+                            self.origin + Vec3::new(x as f32, y as f32, z as f32) * self.cell_size;
                         let max = min + self.cell_size * step as f32;
                         out.push(Aabb { min, max });
                     }
@@ -510,9 +565,8 @@ impl VoxelWall {
 }
 
 fn spatial_noise(x: usize, y: usize, z: usize) -> f32 {
-    let h = (x.wrapping_mul(374761393))
-        ^ (y.wrapping_mul(668265263))
-        ^ (z.wrapping_mul(2147483647));
+    let h =
+        (x.wrapping_mul(374761393)) ^ (y.wrapping_mul(668265263)) ^ (z.wrapping_mul(2147483647));
     let h = (h ^ (h >> 13)).wrapping_mul(1274126177);
     ((h ^ (h >> 16)) & 0xFFFF) as f32 / 65535.0
 }
@@ -554,7 +608,11 @@ mod tests {
         );
         // Carve out bottom row (y = 0) completely
         let removed = wall.carve_sphere(Vec3::new(0.0, 0.15, 0.0), 0.75, 80.0, true);
-        assert_eq!(removed.len(), 8, "all unsupported top cells should collapse with bottom");
+        assert_eq!(
+            removed.len(),
+            8,
+            "all unsupported top cells should collapse with bottom"
+        );
         assert!(wall.cells.iter().all(|c| !c.alive));
     }
 
@@ -582,12 +640,18 @@ mod tests {
         );
         // Shot 1: small hole only
         let r1 = board.carve_sphere(Vec3::new(0.0, 0.6, 0.0), 0.25, 22.0, false);
-        assert!(r1.len() <= 4, "first shot should only punch small bullet hole");
+        assert!(
+            r1.len() <= 4,
+            "first shot should only punch small bullet hole"
+        );
         assert!(board.cells.iter().any(|c| c.alive));
 
         // Shots 2 & 3: drop integrity below 45% -> structural split!
         let _ = board.carve_sphere(Vec3::new(0.15, 0.6, 0.0), 0.25, 35.0, false);
-        assert!(board.cells.iter().all(|c| !c.alive), "board should split apart once integrity fails");
+        assert!(
+            board.cells.iter().all(|c| !c.alive),
+            "board should split apart once integrity fails"
+        );
     }
 
     #[test]
@@ -623,6 +687,9 @@ mod tests {
         world.step();
 
         let after = cast_ray(&world, Vec3::new(0.0, 1.5, -3.0), Vec3::Z, 6.0, true);
-        assert!(after.is_none(), "carved snow wall should have an actual pass-through hole");
+        assert!(
+            after.is_none(),
+            "carved snow wall should have an actual pass-through hole"
+        );
     }
 }

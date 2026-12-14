@@ -1353,6 +1353,13 @@ pub struct ArmoredTransport {
     pub since_ambush: f32,
     /// QA/screenshot hold: keeps the van parked without tripping the ambush.
     pub demo_hold: bool,
+    /// Lane-graph route produced by A*; the van follows it with pure pursuit.
+    pub route: LaneRoute,
+    /// Lookahead cursor into `route.points`.
+    pub cursor: usize,
+    /// Next unvisited `route.stops` entry.
+    pub next_stop: usize,
+    pub speed: f32,
 }
 
 impl ArmoredTransport {
@@ -1458,6 +1465,11 @@ pub struct RobberyOutcome {
     pub prop_id: u32,
     pub cash: i32,
     pub alarm: Option<AlarmKind>,
+}
+
+/// Wraps a yaw angle into `(-PI, PI]`.
+pub fn wrap_yaw(yaw: f32) -> f32 {
+    (yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI
 }
 
 /// Segment/sphere ray test used by the shooting interaction (locks, CCTV,
@@ -2373,12 +2385,7 @@ impl GtaState {
 
     /// Player-kill hook: counts the casualties, advances the linked contract
     /// objective and marks the cohort aggro. Wipe payout happens in [`Self::tick`].
-    pub fn on_cohort_kills(
-        &mut self,
-        id: u32,
-        casualties: u8,
-        lieutenants: u8,
-    ) -> Vec<GtaEvent> {
+    pub fn on_cohort_kills(&mut self, id: u32, casualties: u8, lieutenants: u8) -> Vec<GtaEvent> {
         let Some(cohort) = self.cohorts.iter_mut().find(|cohort| cohort.id == id) else {
             return Vec::new();
         };
@@ -2422,19 +2429,36 @@ impl GtaState {
 
     // -- Phase 4b armoured cash transport ---------------------------------
 
-    /// Spawns (or respawns) the van at the first `cash_route()` beat, rolling
-    /// towards the armoured pickup.
+    /// Plans the lane-graph route with A* and spawns the van at its start.
     pub fn spawn_transport(&mut self) -> bool {
         use crate::map_hk_cyberpunk::v022_gta_anchors::cash_route_waypoints;
-        let route = cash_route_waypoints();
-        let (Some(first), Some(second)) = (route.first(), route.get(1)) else {
+        let stops: Vec<(&'static str, Vec3)> = cash_route_waypoints()
+            .iter()
+            .map(|waypoint| (waypoint.anchor.id, waypoint.anchor.pos))
+            .collect();
+        let graph = LaneGraph::from_source(&MapLaneSource, &stops);
+        let Some(start) = stops.first().map(|(_, pos)| *pos) else {
             return false;
         };
-        let to = second.anchor.pos - first.anchor.pos;
+        let Some(route) = plan_lane_route(&graph, start, &stops) else {
+            return false;
+        };
+        self.spawn_transport_on_route(route)
+    }
+
+    /// Spawns the van on a pre-planned route. The host uses this after
+    /// validating a freshly built graph.
+    pub fn spawn_transport_on_route(&mut self, route: LaneRoute) -> bool {
+        let Some(start) = route.points.first().copied() else {
+            return false;
+        };
+        let next = route.points.get(1).copied().unwrap_or(start);
+        let yaw = (next[0] - start[0]).atan2(next[2] - start[2]);
+        let speed_limit = route.speed_limit;
         self.transport = Some(ArmoredTransport {
-            pos: first.anchor.pos.to_array(),
-            yaw: to.x.atan2(to.z),
-            beat: 1,
+            pos: start,
+            yaw,
+            beat: 0,
             wait_secs: 3.0,
             doors_hp: GTA_TRANSPORT_DOOR_HP,
             phase: TransportPhase::EnRoute,
@@ -2446,7 +2470,12 @@ impl GtaState {
             secured_intel: 0,
             since_ambush: 0.0,
             demo_hold: false,
+            route,
+            cursor: 0,
+            next_stop: 0,
+            speed: 0.0,
         });
+        let _ = speed_limit;
         self.next_loot_id = 1;
         true
     }
@@ -2674,15 +2703,18 @@ impl GtaState {
             transport.phase = TransportPhase::Escaped;
             std::mem::take(&mut transport.escorts)
         };
-        self.cohorts
-            .retain(|cohort| !escorts.contains(&cohort.id));
+        self.cohorts.retain(|cohort| !escorts.contains(&cohort.id));
         vec![GtaEvent::TransportEscaped]
     }
 
     /// One fixed step of the van: waypoint follow, paused beats, proximity
     /// ambush, heat-clear escape and escort pruning.
-    pub fn tick_transport(&mut self, dt: f32, player_pos: [f32; 3]) -> Vec<GtaEvent> {
-        use crate::map_hk_cyberpunk::v022_gta_anchors::{CashRouteAction, cash_route_waypoints};
+    pub fn tick_transport(
+        &mut self,
+        dt: f32,
+        player_pos: [f32; 3],
+        obstacle: Option<f32>,
+    ) -> Vec<GtaEvent> {
         let mut events = Vec::new();
         if dt <= 0.0 {
             return events;
@@ -2702,7 +2734,7 @@ impl GtaState {
             }
         }
         let stars = self.wanted.stars();
-        let route = cash_route_waypoints();
+        let controller = PurePursuit::default();
         let mut reached_drop = false;
         let mut want_escape = false;
         if let Some(transport) = self.transport.as_mut() {
@@ -2710,26 +2742,75 @@ impl GtaState {
                 TransportPhase::EnRoute => {
                     if transport.wait_secs > 0.0 {
                         transport.wait_secs = (transport.wait_secs - dt).max(0.0);
-                    } else if let Some(target) = route.get(transport.beat).map(|w| w.anchor.pos) {
-                        let pos = Vec3::from(transport.pos);
-                        let delta = target - pos;
-                        let dist = delta.length();
-                        let step = GTA_TRANSPORT_SPEED * dt;
-                        if dist <= step.max(0.05) {
-                            let arrived = transport.beat;
-                            transport.pos = target.to_array();
-                            transport.beat += 1;
-                            transport.wait_secs = match route.get(arrived).map(|w| w.action) {
-                                Some(CashRouteAction::Checkpoint) => 0.7,
-                                _ => GTA_TRANSPORT_BEAT_WAIT_SECS,
-                            };
-                            if transport.beat >= route.len() {
-                                reached_drop = true;
-                            }
+                    } else {
+                        let path: Vec<Vec3> = transport
+                            .route
+                            .points
+                            .iter()
+                            .map(|point| Vec3::from(*point))
+                            .collect();
+                        if path.len() < 2 || transport.cursor >= path.len() {
+                            reached_drop = transport.next_stop >= transport.route.stops.len();
                         } else {
-                            let dir = delta / dist;
-                            transport.pos = (pos + dir * step).to_array();
-                            transport.yaw = dir.x.atan2(dir.z);
+                            // Consume lane points already reached or passed.
+                            // Stops dwell for the beat; plain lane points are
+                            // skipped so the controller never turns back.
+                            let pos = Vec3::from(transport.pos);
+                            let forward = Vec3::new(transport.yaw.sin(), 0.0, transport.yaw.cos());
+                            while transport.cursor < path.len() {
+                                let target = path[transport.cursor];
+                                let offset = target - pos;
+                                let flat = Vec3::new(offset.x, 0.0, offset.z);
+                                let is_stop = transport.next_stop < transport.route.stops.len()
+                                    && transport.cursor
+                                        == transport.route.stops[transport.next_stop];
+                                let arrival = if is_stop { 4.5 } else { 2.2 };
+                                let close = flat.length() <= arrival;
+                                let passed = flat.dot(forward) < 0.0 && flat.length() > arrival;
+                                if !(close || passed) {
+                                    break;
+                                }
+                                if is_stop {
+                                    transport.beat = transport.next_stop + 1;
+                                    transport.next_stop += 1;
+                                    transport.speed = 0.0;
+                                    transport.wait_secs = GTA_TRANSPORT_BEAT_WAIT_SECS;
+                                    transport.cursor += 1;
+                                    break;
+                                }
+                                transport.cursor += 1;
+                            }
+                            if transport.cursor >= path.len() {
+                                reached_drop = transport.next_stop >= transport.route.stops.len();
+                            } else if transport.wait_secs <= 0.0 {
+                                let pos = Vec3::from(transport.pos);
+                                // Slow into the next cash beat so the van eases
+                                // to the stop instead of overshooting it.
+                                let mut limit = transport.route.speed_limit;
+                                if let Some(stop) = transport.route.stops.get(transport.next_stop) {
+                                    if let Some(stop_pos) = path.get(*stop) {
+                                        let distance = pos.distance(*stop_pos);
+                                        limit = limit.min(2.0 + distance * 0.35);
+                                    }
+                                }
+                                let command = controller.steer(
+                                    pos,
+                                    transport.yaw,
+                                    &path,
+                                    transport.cursor,
+                                    limit,
+                                    obstacle,
+                                    transport.speed,
+                                    dt,
+                                );
+                                transport.yaw = wrap_yaw(transport.yaw + command.yaw_rate * dt);
+                                transport.speed = command.speed;
+                                let forward =
+                                    Vec3::new(transport.yaw.sin(), 0.0, transport.yaw.cos());
+                                let moved = pos + forward * transport.speed * dt;
+                                // Keep the chassis on the lane's road height.
+                                transport.pos = [moved.x, path[transport.cursor].y, moved.z];
+                            }
                         }
                     }
                 }
@@ -2803,16 +2884,14 @@ impl GtaState {
                 continue;
             }
             let kind = self.schedule.kind_for(self.schedule.spawned);
-            let anchor = crate::map_hk_cyberpunk::v022_gta_anchors::event_area_index(
-                match kind {
-                    StreetEventKind::TurfWar => {
-                        crate::map_hk_cyberpunk::v022_gta_anchors::EventKind::TurfWar
-                    }
-                    StreetEventKind::VipCashDrop => {
-                        crate::map_hk_cyberpunk::v022_gta_anchors::EventKind::VipCashDrop
-                    }
-                },
-            )
+            let anchor = crate::map_hk_cyberpunk::v022_gta_anchors::event_area_index(match kind {
+                StreetEventKind::TurfWar => {
+                    crate::map_hk_cyberpunk::v022_gta_anchors::EventKind::TurfWar
+                }
+                StreetEventKind::VipCashDrop => {
+                    crate::map_hk_cyberpunk::v022_gta_anchors::EventKind::VipCashDrop
+                }
+            })
             .unwrap_or(0);
             self.schedule.spawned = self.schedule.spawned.saturating_add(1);
             // Phase 4a: the event owns its gang cohorts, so claiming is gated
@@ -3577,10 +3656,16 @@ mod tests {
             .find(|spec| spec.mission == Some(MissionId::NeonShakedown))
             .expect("Neon Dragons feed Neon Shakedown");
         let cohort = city.register_cohort_spec(&spec);
-        let before = city.active_mission().map(|mission| mission.progress).unwrap();
+        let before = city
+            .active_mission()
+            .map(|mission| mission.progress)
+            .unwrap();
         let events = city.on_cohort_kills(cohort, 1, 0);
         assert!(events.is_empty(), "one kill does not complete an objective");
-        let after = city.active_mission().map(|mission| mission.progress).unwrap();
+        let after = city
+            .active_mission()
+            .map(|mission| mission.progress)
+            .unwrap();
         assert!(after > before, "a kill advances the linked objective");
 
         // Wiping the cohort emits CohortWiped and pays the mission stage.
@@ -3631,7 +3716,10 @@ mod tests {
         assert_eq!(remote.cash, 4_200);
         assert_eq!(remote.wanted.stars(), wire.heat_stars);
         assert_eq!(remote.wanted.stars(), city.wanted.stars());
-        assert_eq!(remote.active_mission().map(|mission| mission.id), Some(MissionId::CanalCourier));
+        assert_eq!(
+            remote.active_mission().map(|mission| mission.id),
+            Some(MissionId::CanalCourier)
+        );
         assert_eq!(remote.events.len(), city.events.len());
         assert_eq!(remote.events[0].kind, StreetEventKind::TurfWar);
     }
@@ -3943,7 +4031,11 @@ mod tests {
 
         let unique: std::collections::HashSet<_> =
             specs.iter().map(|spec| spec.anchor_id.as_str()).collect();
-        assert_eq!(unique.len(), specs.len(), "anchor ids must be stable/unique");
+        assert_eq!(
+            unique.len(),
+            specs.len(),
+            "anchor ids must be stable/unique"
+        );
         for (store, spec) in crate::map_hk_cyberpunk::v022_gta_anchors::stores()
             .iter()
             .zip(specs.iter().take(5))
@@ -3952,26 +4044,32 @@ mod tests {
             assert_eq!(spec.store.as_deref(), Some(store.anchor.id));
             assert_eq!(spec.cash, GTA_REGISTER_CASH);
         }
-        assert!(specs
-            .iter()
-            .filter(|s| s.kind.is_lootable())
-            .all(|s| s.store.is_some()));
+        assert!(
+            specs
+                .iter()
+                .filter(|s| s.kind.is_lootable())
+                .all(|s| s.store.is_some())
+        );
 
         let mut city = GtaState::new();
         let ids = city.register_specs(&specs);
         assert_eq!(ids.len(), specs.len());
-        assert!(city
-            .props
-            .iter()
-            .filter(|prop| prop.kind.is_lootable())
-            .all(|prop| prop.alarm_linked));
+        assert!(
+            city.props
+                .iter()
+                .filter(|prop| prop.kind.is_lootable())
+                .all(|prop| prop.alarm_linked)
+        );
     }
 
     #[test]
     fn hold_timers_cover_registers_safes_and_bribes_and_restart_on_cancel() {
         assert_eq!(hold_required_secs(RobberyPropKind::Register), Some(4.0));
         assert_eq!(hold_required_secs(RobberyPropKind::Safe), Some(8.0));
-        assert_eq!(hold_required_secs(RobberyPropKind::BribeTerminal), Some(1.5));
+        assert_eq!(
+            hold_required_secs(RobberyPropKind::BribeTerminal),
+            Some(1.5)
+        );
         assert_eq!(hold_required_secs(RobberyPropKind::Camera), None);
 
         let mut timer = HoldTimer::new(7, RobberyPropKind::Register).unwrap();
@@ -4084,10 +4182,16 @@ mod tests {
 
         assert!(city.disable_prop(camera));
         assert!(!city.disable_prop(camera), "already disabled");
-        assert!(city.prop(register).unwrap().alarm_linked, "alarm box still live");
+        assert!(
+            city.prop(register).unwrap().alarm_linked,
+            "alarm box still live"
+        );
         assert!(city.disable_prop(alarm_box));
         assert!(!city.prop(register).unwrap().alarm_linked, "link fully cut");
-        assert!(!city.disable_prop(register), "lootables are not disableable");
+        assert!(
+            !city.disable_prop(register),
+            "lootables are not disableable"
+        );
 
         assert!(city.disable_prop(breaker));
         assert!(city.prop(camera).unwrap().disabled);
@@ -4148,15 +4252,15 @@ mod tests {
         assert_eq!(start, route[0].anchor.pos.to_array());
         assert_eq!(
             city.transport().expect("transport").beat,
-            1,
-            "the van starts driving to the armoured pickup"
+            0,
+            "the van starts before the first cash-route stop"
         );
 
         let far = [400.0, 0.0, 400.0];
         let mut last_beat = 0;
         let mut saw_drop_off = false;
         for _ in 0..2_000 {
-            city.tick_transport(0.05, far);
+            city.tick_transport(0.05, far, None);
             let transport = city.transport().expect("transport");
             assert!(transport.beat >= last_beat, "beat order is monotonic");
             last_beat = transport.beat;
@@ -4166,10 +4270,23 @@ mod tests {
             }
         }
         let transport = city.transport().expect("transport");
-        assert!(saw_drop_off, "the van reached the final drop-off beat");
+        assert!(
+            saw_drop_off,
+            "the van reached the final drop-off beat (beat={} cursor={} pos={:?} phase={:?} points={} stops={:?})",
+            transport.beat,
+            transport.cursor,
+            transport.pos,
+            transport.phase,
+            transport.route.points.len(),
+            transport.route.stops
+        );
         assert_eq!(transport.phase, TransportPhase::Escaped);
         assert_eq!(transport.beat, route.len());
-        assert_eq!(transport.pos, route[5].anchor.pos.to_array());
+        assert!(
+            Vec3::from(transport.pos).distance(route[5].anchor.pos) <= 4.5,
+            "the van halts alongside the final drop anchor (pos={:?})",
+            transport.pos
+        );
     }
 
     #[test]
@@ -4177,10 +4294,13 @@ mod tests {
         let mut city = GtaState::new();
         assert!(city.spawn_transport());
         let pos = city.transport().expect("transport").pos;
-        let events = city.tick_transport(0.016, [pos[0] + 2.0, pos[1], pos[2]]);
+        let events = city.tick_transport(0.016, [pos[0] + 2.0, pos[1], pos[2]], None);
         assert!(events.iter().any(|event| matches!(
             event,
-            GtaEvent::TransportAmbushed { stars: 2, escorts: 3 }
+            GtaEvent::TransportAmbushed {
+                stars: 2,
+                escorts: 3
+            }
         )));
         let transport = city.transport().expect("transport");
         assert_eq!(transport.phase, TransportPhase::Ambushed);
@@ -4189,8 +4309,14 @@ mod tests {
         assert_eq!(transport.waves, 1);
         let escort = city.cohort(transport.escorts[0]).expect("escort cohort");
         assert_eq!(escort.faction, GangFaction::KowloonChrome);
-        assert_eq!(u32::from(escort.alive), u32::from(GTA_TRANSPORT_ESCORT_SIZE));
-        assert_eq!(city.transport_escorts_alive(), u32::from(GTA_TRANSPORT_ESCORT_SIZE));
+        assert_eq!(
+            u32::from(escort.alive),
+            u32::from(GTA_TRANSPORT_ESCORT_SIZE)
+        );
+        assert_eq!(
+            city.transport_escorts_alive(),
+            u32::from(GTA_TRANSPORT_ESCORT_SIZE)
+        );
     }
 
     #[test]
@@ -4198,7 +4324,10 @@ mod tests {
         let mut city = GtaState::new();
         assert!(city.spawn_transport());
         city.ambush_transport();
-        assert_eq!(city.transport().expect("transport").doors_hp, GTA_TRANSPORT_DOOR_HP);
+        assert_eq!(
+            city.transport().expect("transport").doors_hp,
+            GTA_TRANSPORT_DOOR_HP
+        );
 
         city.damage_transport_doors(GTA_TRANSPORT_DOOR_HP - 40.0);
         let transport = city.transport().expect("transport");
@@ -4207,10 +4336,11 @@ mod tests {
         assert!(transport.loot.is_empty());
 
         let events = city.damage_transport_doors(45.0);
-        assert!(events.iter().any(|event| matches!(
-            event,
-            GtaEvent::TransportDoorsOpened { loot: 6 }
-        )));
+        assert!(
+            events
+                .iter()
+                .any(|event| matches!(event, GtaEvent::TransportDoorsOpened { loot: 6 }))
+        );
         let transport = city.transport().expect("transport");
         assert_eq!(transport.phase, TransportPhase::DoorsOpen);
         assert_eq!(transport.doors_hp, 0.0);
@@ -4219,7 +4349,11 @@ mod tests {
             usize::from(GTA_TRANSPORT_CASH_BUNDLES + GTA_TRANSPORT_INTEL_CRATES)
         );
         assert_eq!(transport.loot_remaining(), 6);
-        assert_eq!(transport.escorts.len(), 2, "wave two joins on the open doors");
+        assert_eq!(
+            transport.escorts.len(),
+            2,
+            "wave two joins on the open doors"
+        );
         let last = city
             .cohort(*transport.escorts.last().expect("wave two"))
             .expect("wave two cohort");
@@ -4280,7 +4414,7 @@ mod tests {
             .expect("escort");
         assert!(city.cohort(escort).is_some());
         city.wanted.set_stars(0);
-        let events = city.tick_transport(2.0, [400.0, 0.0, 400.0]);
+        let events = city.tick_transport(2.0, [400.0, 0.0, 400.0], None);
         assert!(events.contains(&GtaEvent::TransportEscaped));
         let transport = city.transport().expect("transport");
         assert_eq!(transport.phase, TransportPhase::Escaped);

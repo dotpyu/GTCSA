@@ -47,7 +47,9 @@ impl RenderContext {
         let height = size.height.max(1);
 
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-        let surface = instance.create_surface(window).expect("create wgpu surface");
+        let surface = instance
+            .create_surface(window)
+            .expect("create wgpu surface");
 
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
@@ -69,7 +71,9 @@ impl RenderContext {
             memory_hints: wgpu::MemoryHints::Performance,
             trace: wgpu::Trace::Off,
             experimental_features: wgpu::ExperimentalFeatures::disabled(),
-            default_queue: wgpu::QueueDescriptor { label: Some("cs3_queue") },
+            default_queue: wgpu::QueueDescriptor {
+                label: Some("cs3_queue"),
+            },
         }))
         .expect("request wgpu device");
 
@@ -113,17 +117,19 @@ impl RenderContext {
     pub fn load_shader_with_common(&self, label: &str, wgsl_body: &str) -> wgpu::ShaderModule {
         let common = include_str!("../../../assets/shaders/common.wgsl");
         let full = format!("{common}\n{wgsl_body}");
-        self.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some(label),
-            source: wgpu::ShaderSource::Wgsl(full.into()),
-        })
+        self.device
+            .create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some(label),
+                source: wgpu::ShaderSource::Wgsl(full.into()),
+            })
     }
 
     pub fn load_shader_standalone(&self, label: &str, wgsl: &str) -> wgpu::ShaderModule {
-        self.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some(label),
-            source: wgpu::ShaderSource::Wgsl(wgsl.into()),
-        })
+        self.device
+            .create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some(label),
+                source: wgpu::ShaderSource::Wgsl(wgsl.into()),
+            })
     }
 }
 
@@ -133,9 +139,12 @@ mod tests {
     use wgpu::naga::valid::{Capabilities, ValidationFlags, Validator};
 
     fn assert_wgsl_valid(name: &str, src: &str) {
-        let module = wgsl::parse_str(src).unwrap_or_else(|e| panic!("{name} WGSL parse failed:\n{}", e.emit_to_string(src)));
+        let module = wgsl::parse_str(src)
+            .unwrap_or_else(|e| panic!("{name} WGSL parse failed:\n{}", e.emit_to_string(src)));
         let mut validator = Validator::new(ValidationFlags::all(), Capabilities::all());
-        validator.validate(&module).unwrap_or_else(|e| panic!("{name} WGSL validation failed: {e:?}"));
+        validator
+            .validate(&module)
+            .unwrap_or_else(|e| panic!("{name} WGSL validation failed: {e:?}"));
     }
 
     #[test]
@@ -144,19 +153,49 @@ mod tests {
         let with_common = [
             ("pbr.wgsl", include_str!("../../../assets/shaders/pbr.wgsl")),
             ("sky.wgsl", include_str!("../../../assets/shaders/sky.wgsl")),
-            ("froxel_volumetrics.wgsl", include_str!("../../../assets/shaders/froxel_volumetrics.wgsl")),
-            ("snow_particles.wgsl", include_str!("../../../assets/shaders/snow_particles.wgsl")),
-            ("steam_plumes.wgsl", include_str!("../../../assets/shaders/steam_plumes.wgsl")),
-            ("bloom.wgsl", include_str!("../../../assets/shaders/bloom.wgsl")),
-            ("gtao.wgsl", include_str!("../../../assets/shaders/gtao.wgsl")),
-            ("post_tonemap_fxaa.wgsl", include_str!("../../../assets/shaders/post_tonemap_fxaa.wgsl")),
-            ("post_grade.wgsl", include_str!("../../../assets/shaders/post_grade.wgsl")),
-            ("laser_beam.wgsl", include_str!("../../../assets/shaders/laser_beam.wgsl")),
+            (
+                "froxel_volumetrics.wgsl",
+                include_str!("../../../assets/shaders/froxel_volumetrics.wgsl"),
+            ),
+            (
+                "snow_particles.wgsl",
+                include_str!("../../../assets/shaders/snow_particles.wgsl"),
+            ),
+            (
+                "steam_plumes.wgsl",
+                include_str!("../../../assets/shaders/steam_plumes.wgsl"),
+            ),
+            (
+                "bloom.wgsl",
+                include_str!("../../../assets/shaders/bloom.wgsl"),
+            ),
+            (
+                "gtao.wgsl",
+                include_str!("../../../assets/shaders/gtao.wgsl"),
+            ),
+            (
+                "post_tonemap_fxaa.wgsl",
+                include_str!("../../../assets/shaders/post_tonemap_fxaa.wgsl"),
+            ),
+            (
+                "post_grade.wgsl",
+                include_str!("../../../assets/shaders/post_grade.wgsl"),
+            ),
+            (
+                "laser_beam.wgsl",
+                include_str!("../../../assets/shaders/laser_beam.wgsl"),
+            ),
         ];
         for (name, body) in with_common {
             assert_wgsl_valid(name, &format!("{common}\n{body}"));
         }
-        assert_wgsl_valid("shadow.wgsl", include_str!("../../../assets/shaders/shadow.wgsl"));
-        assert_wgsl_valid("hud_2d.wgsl", include_str!("../../../assets/shaders/hud_2d.wgsl"));
+        assert_wgsl_valid(
+            "shadow.wgsl",
+            include_str!("../../../assets/shaders/shadow.wgsl"),
+        );
+        assert_wgsl_valid(
+            "hud_2d.wgsl",
+            include_str!("../../../assets/shaders/hud_2d.wgsl"),
+        );
     }
 }
