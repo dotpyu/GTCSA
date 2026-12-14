@@ -26,6 +26,46 @@ All notable changes to GTCSA. Dates are the integration dates recorded in the re
   bilinearly/RCAS upscaled by the grade pass.
 - Debris budget is now a runtime value (`DestructionSystem::set_debris_cap`) capped at 220 chunks.
 
+## v0.2.2 — Phase 5: police fleet vehicle assets
+
+Vehicle asset pass for the police fleet. Assets and tooling only; no gameplay code changed.
+
+### Added
+
+- **`assets/vehicles/police_car/police_car.glb`** — 4-door patrol sedan (23,545 tris, 14 draw
+  calls, LOD1 at 7,298 tris) converted from the team's `Police Car 8.obj`. Metres, engine
+  forward (-Z), origin on the ground under the vehicle centre, black body with white door
+  livery, authored blue/red roof light bar, emissive headlight/taillight slots and a chrome
+  push bar.
+- **`assets/vehicles/bearcat/bearcat.glb`** — armoured tactical truck (90,580 tris, 14 draw
+  calls, LOD1 at 17,851 tris) converted from `swat.obj`, the OBJ export of the uploaded
+  `swat.fbx`. Matte black armour, roof riot light bar, emissive head/taillight and beacon
+  slots, chrome push bumper.
+- **Wheel rig**: each vehicle exposes `wheel_fl|fr|rl|rr` steer pivots (rotate +Y) with a
+  `*_spin` child (rotate +X) so the gameplay layer can steer and roll the tyres; tyre meshes
+  are authored around the hub and shared between axles.
+- **Collision proxies**: one axis-aligned box per vehicle in scene 2, with the half extents
+  also recorded in the manifest for direct physics use.
+- **`tools/build_vehicles.py`** — repeatable pure-Python converter (OBJ read, unit/orientation
+  normalisation, winding repair, crease normals, palette atlas, GLB writer, LOD1, collision
+  proxy, CPU previews, structural check). **`tools/fbx_probe.py`** reads binary FBX 7.x scenes
+  so the source choice can be justified with numbers.
+- **`assets/vehicles/vehicles_manifest.json`** — geometry, draw-call, dimension, provenance and
+  license status per vehicle, plus the FBX-vs-OBJ comparison.
+
+### Changed
+
+- `tools/validate_glb.py` no longer requires a UV set on materialless primitives, so it can
+  check the vehicle collision proxies.
+
+### Notes
+
+- Both vehicle sources are team-supplied and carry no license metadata; they are recorded as
+  internal prototype assets until the license is cleared (see `assets/ASSETS_LICENSES.md`).
+- No GPU, Vulkan ICD, Xvfb or Rust toolchain was available in the conversion environment, so
+  validation is the Khronos glTF Validator 2.0 plus CPU structural checks and CPU renders of
+  the committed GLBs; no in-engine capture was produced.
+
 ## v0.2.1 — 2026-12-15
 
 Consolidated baseline `a6978bc` (v0.1.2 + v0.2) plus the v0.2.1 roadmap branches:

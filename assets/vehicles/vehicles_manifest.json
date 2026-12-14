@@ -1,0 +1,370 @@
+{
+  "schema": "gtcsa.vehicles/1",
+  "generated_by": "tools/build_vehicles.py",
+  "runtime_format": "glTF 2.0 binary (GLB)",
+  "conventions": {
+    "units": "metres",
+    "up": "+Y",
+    "forward": "-Z (engine yaw=0 forward, see crates/GTCSA/src/bots.rs)",
+    "origin": "ground centre: x/z on the vehicle centre, y=0 at the tyre contact patch",
+    "scenes": {
+      "0": "LOD0 render scene",
+      "1": "LOD1 render scene",
+      "2": "collision proxy (never part of scene 0)"
+    },
+    "wheel_nodes": "wheel_<fl|fr|rl|rr> = steer pivot (rotate +Y), child *_spin = rotate +X",
+    "materials": "one material per slot => one draw call per primitive",
+    "counts": "vertices/triangles/draw_calls are scene-0 instance counts (what the GPU binds); the GLB stores each shared tyre mesh once and instantiates it per wheel node, so the file-level totals are lower"
+  },
+  "limitations": [
+    "No GPU, Vulkan ICD, Xvfb or Rust toolchain exists in the conversion environment, so the in-engine lavapipe capture and a cargo build could not be produced; validation is the Khronos validator plus the CPU structural check and CPU renders of the committed GLB.",
+    "The police source has no normals and mixed face winding; winding is rebuilt per shell and normals are generated with a 38 degree crease, so a few interior panels may be lit from the wrong side.",
+    "Both sources model the lamp lenses as boxes inset behind the fascia; lens geometry is slid up to 16 cm along the vehicle axis so it reads as a lamp, which is why the bearcat rear lenses stay partly buried in the riot bumper.",
+    "Bearcat interior (seats, dashboard, steering wheel) is kept because it is visible through the glazing; it is not gameplay-ready."
+  ],
+  "provenance": {
+    "police_car": {
+      "source": "Police Car 8.obj",
+      "origin": "3ds Max Wavefront OBJ export dated 2021-08-04 (guruware exporter), uploaded by the team",
+      "license": "UNVERIFIED - no license or author metadata in the file",
+      "status": "internal prototype asset; do not redistribute publicly until the license is cleared",
+      "modifications": "rescaled to metres, re-oriented, winding repaired, normals generated, palette materials + light bar emissive slots authored"
+    },
+    "bearcat": {
+      "source": "swat.obj (OBJ export of the uploaded swat.fbx)",
+      "origin": "Blender 2.91 OBJ export of a GTA-V style Bearcat scene; the FBX references `C:/Users/azdad/Desktop/Bearcat/*.PNG` GTA-V vehicle textures",
+      "license": "UNVERIFIED - derivative of a GTA V vehicle mod, no license metadata",
+      "status": "internal prototype asset; do not redistribute publicly until the license is cleared",
+      "modifications": "re-grounded, palette materials + emissive light/beacon slots authored, wheel LOD and collision proxy added"
+    },
+    "textures": "palette atlas authored in-repo by tools/build_vehicles.py (no third-party art)"
+  },
+  "loader_notes": [
+    "GpuMesh::load_gltf_cpu flattens every mesh in the document and ignores node transforms; vehicles need a node-aware path so the wheel pivots and the scene split are honoured.",
+    "albedo.png / rough.png next to each GLB follow the PbrMaterial::from_dir_or_solid layout (albedo sRGB, rough = R:AO G:roughness B:metallic)."
+  ],
+  "source_selection": {
+    "obj": {
+      "file": "file_gt-q64c1tzv4_p_swat.obj",
+      "sha256": "4aa743d4a40304e21598a5b84c4aca13962c2c432f9811621a699f82363802f4",
+      "bytes": 14956543,
+      "parts": 65,
+      "material_slots": 31,
+      "vertices": 137648,
+      "triangles": 90850,
+      "has_normals": true,
+      "has_uvs": true,
+      "units": "metres (6.02 m long, 1.07 m tyres)"
+    },
+    "fbx": {
+      "file": "file_lki6zznfk3.cv2_swat.fbx",
+      "sha256": "9e6b0e784ef5f93442fc32036121d91302a9560d970ae278c7f60a6284bc2053",
+      "bytes": 6251228,
+      "fbx_version": 7400,
+      "models": 108,
+      "mesh_models": 65,
+      "null_models": 43,
+      "material_slots": 31,
+      "textures": 29,
+      "embedded_media": 0,
+      "dangling_media": 18,
+      "vertices": 137648,
+      "triangles": 90850,
+      "units": "centimetres, mixed Lcl Scaling"
+    },
+    "chosen": "obj",
+    "reasons": [
+      "identical geometry: both carry 137648 vertices / 90850 triangles in 65 parts and the same 31 material names, so the FBX adds no detail",
+      "the OBJ is already baked to metres (6.02 m long, 1.07 m tyres); the FBX is in centimetres with mixed Lcl Scaling (100.0 on chassis and both wheel meshes, 1.0 on bodyshell and doors), so it needs unit and scale repair before it can enter the engine",
+      "the OBJ keeps per-corner UVs and normals (107028/137812) exactly like the FBX, and needs no transform graph to place its 65 parts",
+      "all 29 FBX texture references are dangling absolute Windows paths (0 embedded), so the FBX ships no usable texture either",
+      "the FBX adds 43 empty dummies (wheel_rf/rr, suspension, seats, engine) - useful metadata, but the wheel geometry they imply is already present in the OBJ"
+    ]
+  },
+  "vehicles": [
+    {
+      "winding_fixed": 7371,
+      "source_tire_diameter": 20.5344,
+      "name": "police_car",
+      "title": "Police patrol sedan",
+      "notes": "4-door patrol sedan, black body with white doors, roof light bar, push bar",
+      "glb": "assets/vehicles/police_car/police_car.glb",
+      "glb_bytes": 916988,
+      "scale_from_source": 0.033115,
+      "rotate_y_deg": 180.0,
+      "vertices": 13609,
+      "triangles": 23545,
+      "draw_calls": 14,
+      "materials": 11,
+      "textures": 2,
+      "primitives_by_mesh": {
+        "body": [
+          "black_paint",
+          "chrome",
+          "glass",
+          "interior",
+          "light_headlight",
+          "light_taillight",
+          "trim_dark",
+          "white_paint"
+        ],
+        "lightbar": [
+          "lightbar_blue",
+          "lightbar_red"
+        ],
+        "wheels": {
+          "0": [
+            "tyre"
+          ]
+        }
+      },
+      "lod0": {
+        "vertices": 13609,
+        "triangles": 23545,
+        "draw_calls": 14
+      },
+      "lod1": {
+        "vertices": 3935,
+        "triangles": 7298,
+        "draw_calls": 14,
+        "cell_m": 0.09
+      },
+      "collision": {
+        "kind": "axis_aligned_box",
+        "min": [
+          -0.8416,
+          0.0,
+          -2.2347
+        ],
+        "max": [
+          0.8416,
+          1.2885,
+          2.2813
+        ],
+        "size": [
+          1.6831,
+          1.2885,
+          4.5159
+        ],
+        "triangles": 12,
+        "scene": 2
+      },
+      "wheel_nodes": {
+        "wheel_fl": {
+          "hub": [
+            -0.7139,
+            0.34,
+            -1.395
+          ],
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0",
+          "node_rotation_y180": false
+        },
+        "wheel_fr": {
+          "hub": [
+            0.7138,
+            0.34,
+            -1.395
+          ],
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0",
+          "node_rotation_y180": true
+        },
+        "wheel_rl": {
+          "hub": [
+            -0.7139,
+            0.34,
+            1.3907
+          ],
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0",
+          "node_rotation_y180": false
+        },
+        "wheel_rr": {
+          "hub": [
+            0.7138,
+            0.34,
+            1.3907
+          ],
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0",
+          "node_rotation_y180": true
+        }
+      },
+      "atlas": {
+        "albedo": "assets/vehicles/police_car/albedo.png",
+        "orm": "assets/vehicles/police_car/rough.png",
+        "size": 256
+      },
+      "dimensions": {
+        "length_m": 4.745,
+        "width_m": 1.919,
+        "height_m": 1.371,
+        "ground_y": 0.0,
+        "wheelbase_m": 2.786,
+        "track_m": 1.428,
+        "tyre_diameter_m": 0.68
+      },
+      "source": {
+        "file": "file_mow9l5rtz0lvje_Police Car 8.obj",
+        "sha256": "817b88c2865cd519145c9930f3b5d8262d117781958bea774e7f9eabd109b829",
+        "bytes": 2407815,
+        "parts": 10,
+        "source_material_slots": 7
+      }
+    },
+    {
+      "name": "bearcat",
+      "title": "Bearcat armoured tactical vehicle",
+      "notes": "armoured tactical truck, matte black armour, roof riot light bar, push bumper",
+      "glb": "assets/vehicles/bearcat/bearcat.glb",
+      "glb_bytes": 4936200,
+      "scale_from_source": 1.0,
+      "rotate_y_deg": 0.0,
+      "vertices": 125890,
+      "triangles": 90580,
+      "draw_calls": 14,
+      "materials": 11,
+      "textures": 2,
+      "primitives_by_mesh": {
+        "body": [
+          "armor_black",
+          "chrome",
+          "glass",
+          "interior",
+          "light_aux",
+          "light_headlight",
+          "light_taillight",
+          "trim_dark"
+        ],
+        "lightbar": [
+          "lightbar_blue",
+          "lightbar_red"
+        ],
+        "wheels": {
+          "0": [
+            "tyre"
+          ],
+          "1": [
+            "tyre"
+          ]
+        }
+      },
+      "lod0": {
+        "vertices": 125890,
+        "triangles": 90580,
+        "draw_calls": 14
+      },
+      "lod1": {
+        "vertices": 8540,
+        "triangles": 17851,
+        "draw_calls": 14,
+        "cell_m": 0.085
+      },
+      "collision": {
+        "kind": "axis_aligned_box",
+        "min": [
+          -1.0471,
+          0.0,
+          -2.9825
+        ],
+        "max": [
+          1.0395,
+          2.5817,
+          2.8546
+        ],
+        "size": [
+          2.0866,
+          2.5817,
+          5.837
+        ],
+        "triangles": 12,
+        "scene": 2
+      },
+      "wheel_nodes": {
+        "wheel_fl": {
+          "hub": [
+            -1.1705,
+            0.5374,
+            -1.8005
+          ],
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0",
+          "node_rotation_y180": false
+        },
+        "wheel_fr": {
+          "hub": [
+            1.1554,
+            0.5374,
+            -1.8005
+          ],
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0",
+          "node_rotation_y180": true
+        },
+        "wheel_rl": {
+          "hub": [
+            -1.011,
+            0.5377,
+            1.6031
+          ],
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "1",
+          "node_rotation_y180": false
+        },
+        "wheel_rr": {
+          "hub": [
+            0.9989,
+            0.5377,
+            1.6031
+          ],
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "1",
+          "node_rotation_y180": true
+        }
+      },
+      "winding_fixed": 0,
+      "atlas": {
+        "albedo": "assets/vehicles/bearcat/albedo.png",
+        "orm": "assets/vehicles/bearcat/rough.png",
+        "size": 256
+      },
+      "dimensions": {
+        "length_m": 6.206,
+        "width_m": 3.214,
+        "height_m": 2.948,
+        "ground_y": 0.0,
+        "wheelbase_m": 3.404,
+        "track_m": 2.326,
+        "tyre_diameter_m": 1.068
+      },
+      "source": {
+        "file": "file_gt-q64c1tzv4_p_swat.obj",
+        "sha256": "4aa743d4a40304e21598a5b84c4aca13962c2c432f9811621a699f82363802f4",
+        "bytes": 14956543,
+        "parts": 65,
+        "source_material_slots": 31
+      }
+    }
+  ],
+  "previews": [
+    "v0.2.2-vehicles-preview/police_car_front.png",
+    "v0.2.2-vehicles-preview/police_car_three_quarter.png",
+    "v0.2.2-vehicles-preview/police_car_side.png",
+    "v0.2.2-vehicles-preview/police_car_rear.png",
+    "v0.2.2-vehicles-preview/police_car_lod1_three_quarter.png",
+    "v0.2.2-vehicles-preview/bearcat_front.png",
+    "v0.2.2-vehicles-preview/bearcat_three_quarter.png",
+    "v0.2.2-vehicles-preview/bearcat_side.png",
+    "v0.2.2-vehicles-preview/bearcat_rear.png",
+    "v0.2.2-vehicles-preview/bearcat_lod1_three_quarter.png"
+  ]
+}

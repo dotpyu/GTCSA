@@ -238,6 +238,10 @@ def validate(path, manifest_entry=None, quiet=False):
             prim_count += 1
             attrs = prim.get("attributes", {})
             for required in ("POSITION", "NORMAL", "TEXCOORD_0"):
+                # materialless primitives are collision proxies (assets/vehicles):
+                # they are never shaded, so they carry no UV set
+                if required == "TEXCOORD_0" and prim.get("material") is None:
+                    continue
                 if required not in attrs:
                     ck.fail(f"mesh {mi} prim {pi} missing {required}")
             pos_id = attrs.get("POSITION")
