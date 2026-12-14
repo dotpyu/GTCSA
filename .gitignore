@@ -1,0 +1,10 @@
+/target/
+.DS_Store
+/tmp/
+
+# Ignore non-rigged character GLBs while keeping rigged GLBs
+assets/characters/*.glb
+!assets/characters/*_rigged.glb
+
+# Exceeds GitHub 100 MB file size limit
+assets/maps/cenote/cenote.glb
