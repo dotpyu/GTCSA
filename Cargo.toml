@@ -16,7 +16,7 @@ license = "MIT OR Apache-2.0"
 [workspace.dependencies]
 bytemuck = { version = "1.25", features = ["derive"] }
 glam = { version = "0.34", features = ["bytemuck"] }
-gltf = { version = "1.4", features = ["extras"] }
+gltf = { version = "1.4", features = ["extras", "KHR_materials_emissive_strength"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "hdr"] }
 kira = "0.12"
 pollster = "1.0"

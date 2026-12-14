@@ -1,0 +1,782 @@
+//! Node-aware GLB loader for the v0.2.2 police vehicles.
+//!
+//! [`GpuMesh::load_gltf_cpu`] flattens every scene in a document, which throws
+//! away exactly what a vehicle needs: the `wheel_fl|fr|rl|rr` steer pivots with
+//! their `*_spin` children, the LOD0/LOD1 scene split and the collision proxy in
+//! scene 2. This module keeps the node tree instead:
+//!
+//! * scene 0 → LOD0 body / lightbar / wheel geometry,
+//! * scene 1 → LOD1 geometry (same node names, `lod1_` prefixed),
+//! * scene 2 → one collision box that the host turns into a static physics
+//!   collider so a stopped police vehicle works as cover.
+//!
+//! The parse is pure CPU ([`VehicleGraph::parse`]) so `cargo test` can assert the
+//! node contract of both committed GLBs without a GPU. [`VehicleRenderSet`] adds
+//! the renderer upload and per-frame pose (steer / spin / light bar blink).
+
+use std::collections::HashMap;
+use std::path::Path;
+
+use engine_render::{DrawCmd, GpuMesh, LocalLightGpu, PbrMaterial, Renderer, Vertex};
+use glam::{Mat4, Vec3};
+
+/// Which corner of the chassis a wheel rig drives.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WheelCorner {
+    FrontLeft,
+    FrontRight,
+    RearLeft,
+    RearRight,
+}
+
+impl WheelCorner {
+    pub const ALL: [Self; 4] = [
+        Self::FrontLeft,
+        Self::FrontRight,
+        Self::RearLeft,
+        Self::RearRight,
+    ];
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::FrontLeft => "wheel_fl",
+            Self::FrontRight => "wheel_fr",
+            Self::RearLeft => "wheel_rl",
+            Self::RearRight => "wheel_rr",
+        }
+    }
+
+    /// Resolves `wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr` (and the `lod1_`
+    /// prefixed variants) to a corner.
+    pub fn from_node_name(name: &str) -> Option<Self> {
+        let bare = name.strip_prefix("lod1_").unwrap_or(name);
+        let bare = bare.strip_suffix("_spin").unwrap_or(bare);
+        Self::ALL.into_iter().find(|corner| corner.name() == bare)
+    }
+
+    /// Only the front axle steers.
+    pub const fn steers(self) -> bool {
+        matches!(self, Self::FrontLeft | Self::FrontRight)
+    }
+}
+
+/// Emissive slots the vehicles author on their lamp materials.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LightKind {
+    Headlight,
+    Taillight,
+    BeaconRed,
+    BeaconBlue,
+    Aux,
+}
+
+impl LightKind {
+    fn from_material(name: &str) -> Option<Self> {
+        let name = name.to_ascii_lowercase();
+        if name.contains("lightbar_red") || name.contains("beacon_red") {
+            Some(Self::BeaconRed)
+        } else if name.contains("lightbar_blue") || name.contains("beacon_blue") {
+            Some(Self::BeaconBlue)
+        } else if name.contains("headlight") {
+            Some(Self::Headlight)
+        } else if name.contains("taillight") || name.contains("brakelight") {
+            Some(Self::Taillight)
+        } else if name.starts_with("light_") || name.contains("_aux") {
+            Some(Self::Aux)
+        } else {
+            None
+        }
+    }
+}
+
+/// One emissive slot in vehicle model space.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct VehicleLightSlot {
+    pub kind: LightKind,
+    pub local: Vec3,
+    pub color: Vec3,
+}
+
+/// Steer pivot + tyre radius for one wheel.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WheelRig {
+    pub corner: WheelCorner,
+    /// Hub translation in vehicle model space (metres, y = 0 at the tyre patch).
+    pub hub: Vec3,
+    /// Tyre radius derived from the wheel mesh bounds.
+    pub radius: f32,
+}
+
+/// How a part reacts to the per-frame pose.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PartPhase {
+    /// Static bodywork: only the vehicle transform applies.
+    Body,
+    /// Steer pivot geometry (rotate +Y by the steer angle).
+    Steer,
+    /// Tyre geometry: rotate +Y by steer (front) then +X by the spin angle.
+    Spin,
+}
+
+/// One glTF primitive, already in vehicle model space.
+#[derive(Clone, Debug)]
+pub struct VehiclePart {
+    pub lod: u8,
+    pub node: String,
+    pub phase: PartPhase,
+    pub wheel: Option<WheelCorner>,
+    /// Model-space transform of the geometry node before steer/spin.
+    pub rest: Mat4,
+    /// `(mesh, primitive)` source key so shared tyre meshes upload once.
+    pub mesh_key: (usize, usize),
+    pub material: usize,
+    pub positions: Vec<[f32; 3]>,
+    pub normals: Vec<[f32; 3]>,
+    pub uvs: Vec<[f32; 2]>,
+    pub indices: Vec<u32>,
+}
+
+impl VehiclePart {
+    /// Converts to the renderer's interleaved vertex layout.
+    pub fn cpu_mesh(&self) -> engine_render::CpuMesh {
+        let verts = self
+            .positions
+            .iter()
+            .enumerate()
+            .map(|(i, pos)| Vertex {
+                pos: *pos,
+                normal: self.normals.get(i).copied().unwrap_or([0.0, 1.0, 0.0]),
+                uv: self.uvs.get(i).copied().unwrap_or([0.0, 0.0]),
+                tangent: [1.0, 0.0, 0.0, 1.0],
+            })
+            .collect();
+        engine_render::CpuMesh {
+            verts,
+            indices: self.indices.clone(),
+        }
+    }
+}
+
+/// glTF material parameters kept for the renderer upload.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VehicleMaterial {
+    pub name: String,
+    pub base_color: Vec3,
+    pub roughness: f32,
+    pub metallic: f32,
+    pub emissive: Vec3,
+    pub emissive_strength: f32,
+}
+
+impl VehicleMaterial {
+    /// HDR tint for the draw command. Lamp slots render far brighter than paint
+    /// so the light bar reads as a light source through the bloom pass.
+    pub fn tint(&self) -> Vec3 {
+        if self.emissive.max_element() > 0.05 {
+            (self.emissive * self.emissive_strength).clamp(Vec3::ZERO, Vec3::splat(12.0))
+        } else {
+            Vec3::ONE
+        }
+    }
+}
+
+/// CPU-side vehicle model: everything `cargo test` can check without a GPU.
+#[derive(Clone, Debug, Default)]
+pub struct VehicleGraph {
+    pub parts: Vec<VehiclePart>,
+    pub materials: Vec<VehicleMaterial>,
+    pub wheels: Vec<WheelRig>,
+    pub lights: Vec<VehicleLightSlot>,
+    pub collision_min: Vec3,
+    pub collision_max: Vec3,
+    pub bounds_min: Vec3,
+    pub bounds_max: Vec3,
+}
+
+impl VehicleGraph {
+    /// Parses a GLB keeping the node tree, the wheel pivots, both LOD scenes and
+    /// the collision proxy.
+    pub fn parse(path: &Path) -> Option<Self> {
+        let gltf = gltf::Gltf::open(path).ok()?;
+        let base = path.parent();
+        let buffers = gltf::import_buffers(&gltf.document, base, gltf.blob).ok()?;
+        let doc = &gltf.document;
+
+        let materials: Vec<VehicleMaterial> = doc
+            .materials()
+            .map(|mat| {
+                let pbr = mat.pbr_metallic_roughness();
+                let base_color = pbr.base_color_factor();
+                VehicleMaterial {
+                    name: mat.name().unwrap_or("material").to_string(),
+                    base_color: Vec3::new(base_color[0], base_color[1], base_color[2]),
+                    roughness: pbr.roughness_factor(),
+                    metallic: pbr.metallic_factor(),
+                    emissive: Vec3::from(mat.emissive_factor()),
+                    emissive_strength: mat.emissive_strength().unwrap_or(1.0),
+                }
+            })
+            .collect();
+
+        let scenes: Vec<gltf::Scene> = doc.scenes().collect();
+        if scenes.is_empty() {
+            return None;
+        }
+        let mut graph = VehicleGraph {
+            materials,
+            collision_min: Vec3::splat(f32::MAX),
+            collision_max: Vec3::splat(f32::MIN),
+            bounds_min: Vec3::splat(f32::MAX),
+            bounds_max: Vec3::splat(f32::MIN),
+            ..Default::default()
+        };
+        let mut sides = [Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)];
+        for lod in 0..2u8 {
+            let Some(scene) = scenes.get(lod as usize) else {
+                continue;
+            };
+            for root in scene.nodes() {
+                let mut side = [sides[0], sides[1]];
+                graph.collect_node(&root, Mat4::IDENTITY, lod, None, &buffers, &mut side);
+                sides = side;
+            }
+        }
+        graph.bounds_min = sides[0];
+        graph.bounds_max = sides[1];
+
+        // Collision proxy: scene 2 is an axis-aligned box. Fall back to the LOD0
+        // bounds so a document without a proxy still yields usable cover.
+        if let Some(scene) = scenes.get(2) {
+            let mut min = Vec3::splat(f32::MAX);
+            let mut max = Vec3::splat(f32::MIN);
+            for root in scene.nodes() {
+                collect_bounds(&root, Mat4::IDENTITY, &buffers, &mut min, &mut max);
+            }
+            if max.x > min.x {
+                graph.collision_min = min;
+                graph.collision_max = max;
+            }
+        }
+        if graph.collision_max.x <= graph.collision_min.x {
+            graph.collision_min = graph.bounds_min;
+            graph.collision_max = graph.bounds_max;
+        }
+        Some(graph)
+    }
+
+    fn collect_node(
+        &mut self,
+        node: &gltf::Node,
+        parent: Mat4,
+        lod: u8,
+        wheel: Option<WheelCorner>,
+        buffers: &[gltf::buffer::Data],
+        bounds: &mut [Vec3; 2],
+    ) {
+        let world = parent * Mat4::from_cols_array_2d(&node.transform().matrix());
+        let name = node.name().unwrap_or("").to_string();
+        let bare = name.strip_prefix("lod1_").unwrap_or(&name).to_string();
+        let corner = WheelCorner::from_node_name(&bare);
+        let wheel = corner.or(wheel);
+        let spin = bare.ends_with("_spin");
+        let steer = corner.is_some();
+        if corner.is_some() {
+            // Steer pivot: record the hub and let the wheel mesh define radius.
+            let hub = world.transform_point3(Vec3::ZERO);
+            if !self.wheels.iter().any(|w| w.corner == corner.unwrap()) {
+                self.wheels.push(WheelRig {
+                    corner: corner.unwrap(),
+                    hub,
+                    radius: 0.0,
+                });
+            }
+        }
+        if let Some(mesh) = node.mesh() {
+            for (prim_index, prim) in mesh.primitives().enumerate() {
+                let reader = prim.reader(|b| buffers.get(b.index()).map(|d| &d.0[..]));
+                let Some(pos_iter) = reader.read_positions() else {
+                    continue;
+                };
+                let positions: Vec<[f32; 3]> = pos_iter.collect();
+                if positions.is_empty() {
+                    continue;
+                }
+                let mut min = Vec3::splat(f32::MAX);
+                let mut max = Vec3::splat(f32::MIN);
+                let mut local_min = Vec3::splat(f32::MAX);
+                let mut local_max = Vec3::splat(f32::MIN);
+                let mut world_positions = Vec::with_capacity(positions.len());
+                for p in &positions {
+                    let local = Vec3::from(*p);
+                    local_min = local_min.min(local);
+                    local_max = local_max.max(local);
+                    let world_pos = world.transform_point3(local);
+                    min = min.min(world_pos);
+                    max = max.max(world_pos);
+                    world_positions.push(world_pos.to_array());
+                }
+                let normals: Vec<[f32; 3]> = reader
+                    .read_normals()
+                    .map(|n| {
+                        n.map(|v| {
+                            world
+                                .transform_vector3(Vec3::from(v))
+                                .normalize_or_zero()
+                                .to_array()
+                        })
+                        .collect()
+                    })
+                    .unwrap_or_else(|| vec![[0.0, 1.0, 0.0]; positions.len()]);
+                let uvs: Vec<[f32; 2]> = reader
+                    .read_tex_coords(0)
+                    .map(|t| t.into_f32().collect())
+                    .unwrap_or_else(|| vec![[0.0, 0.0]; positions.len()]);
+                let indices: Vec<u32> = reader
+                    .read_indices()
+                    .map(|i| i.into_u32().collect())
+                    .unwrap_or_else(|| (0..positions.len() as u32).collect());
+                let material = prim.material().index().unwrap_or(0);
+                let center = (min + max) * 0.5;
+                let light = if lod == 0 {
+                    self.materials
+                        .get(material)
+                        .and_then(|m| LightKind::from_material(&m.name))
+                } else {
+                    None
+                };
+                let phase = if spin {
+                    PartPhase::Spin
+                } else if steer {
+                    PartPhase::Steer
+                } else {
+                    PartPhase::Body
+                };
+                if let Some(kind) = light {
+                    let color = self
+                        .materials
+                        .get(material)
+                        .map(|m| m.emissive.max(Vec3::splat(0.2)))
+                        .unwrap_or(Vec3::ONE);
+                    self.lights.push(VehicleLightSlot {
+                        kind,
+                        local: center,
+                        color,
+                    });
+                }
+                if lod == 0 {
+                    bounds[0] = bounds[0].min(min);
+                    bounds[1] = bounds[1].max(max);
+                }
+                if spin {
+                    if let Some(rig) = self.wheels.iter_mut().find(|w| Some(w.corner) == wheel) {
+                        let radius = ((local_max - local_min) * 0.5).max_element();
+                        if radius > rig.radius {
+                            rig.radius = radius;
+                        }
+                    }
+                }
+                self.parts.push(VehiclePart {
+                    lod,
+                    node: name.clone(),
+                    phase,
+                    wheel,
+                    rest: world,
+                    mesh_key: (mesh.index(), prim_index),
+                    material,
+                    positions: world_positions,
+                    normals,
+                    uvs,
+                    indices,
+                });
+            }
+        }
+        for child in node.children() {
+            self.collect_node(&child, world, lod, wheel, buffers, bounds);
+        }
+    }
+
+    /// Primitives in one LOD scene (what the GPU binds per frame).
+    pub fn draw_calls(&self, lod: u8) -> usize {
+        self.parts.iter().filter(|part| part.lod == lod).count()
+    }
+
+    #[cfg(test)]
+    pub fn part_for(&self, lod: u8, node: &str) -> Option<&VehiclePart> {
+        self.parts
+            .iter()
+            .find(|part| part.lod == lod && part.node == node)
+    }
+
+    #[cfg(test)]
+    pub fn wheel(&self, corner: WheelCorner) -> Option<&WheelRig> {
+        self.wheels.iter().find(|wheel| wheel.corner == corner)
+    }
+
+    pub fn collision_size(&self) -> Vec3 {
+        self.collision_max - self.collision_min
+    }
+
+    pub fn collision_half(&self) -> Vec3 {
+        self.collision_size() * 0.5
+    }
+}
+
+fn collect_bounds(
+    node: &gltf::Node,
+    parent: Mat4,
+    buffers: &[gltf::buffer::Data],
+    min: &mut Vec3,
+    max: &mut Vec3,
+) {
+    let world = parent * Mat4::from_cols_array_2d(&node.transform().matrix());
+    if let Some(mesh) = node.mesh() {
+        for prim in mesh.primitives() {
+            let reader = prim.reader(|b| buffers.get(b.index()).map(|d| &d.0[..]));
+            if let Some(positions) = reader.read_positions() {
+                for p in positions {
+                    let w = world.transform_point3(Vec3::from(p));
+                    *min = min.min(w);
+                    *max = max.max(w);
+                }
+            }
+        }
+    }
+    for child in node.children() {
+        collect_bounds(&child, world, buffers, min, max);
+    }
+}
+
+/// Per-frame wheel / lamp pose handed to the draw and light passes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct VehiclePose {
+    /// Front wheel steer angle in radians (positive = right).
+    pub steer: f32,
+    /// Wheel roll angle in radians (positive = forward roll).
+    pub spin: f32,
+    /// 0 = LOD0, 1 = LOD1.
+    pub lod: u8,
+    /// Red / blue beacon intensity (0..1), driven by the siren blink phase.
+    pub beacon: [f32; 2],
+    /// Head/tail lamp intensity (1 when the lights are on).
+    pub lamps: f32,
+}
+
+impl Default for VehiclePose {
+    fn default() -> Self {
+        Self {
+            steer: 0.0,
+            spin: 0.0,
+            lod: 0,
+            beacon: [0.0, 0.0],
+            lamps: 1.0,
+        }
+    }
+}
+
+/// The converted vehicles model `-Z` as forward (see
+/// `assets/vehicles/vehicles_manifest.json`); the engine drives toward `+Z` at
+/// yaw 0. The flip is baked into every draw and light so callers only pass the
+/// world transform.
+const MODEL_FORWARD_FIX: f32 = std::f32::consts::PI;
+
+/// Renderer-side vehicle: uploaded meshes/materials plus the per-frame draws.
+pub struct VehicleRenderSet {
+    graph: VehicleGraph,
+    parts: Vec<RenderPart>,
+    material_ids: Vec<usize>,
+    pub triangle_count: [usize; 2],
+}
+
+struct RenderPart {
+    lod: u8,
+    phase: PartPhase,
+    wheel: Option<WheelCorner>,
+    rest: Mat4,
+    mesh_id: usize,
+    material_id: usize,
+    tint: Vec3,
+}
+
+impl VehicleRenderSet {
+    /// Uploads the graph, deduping shared tyre geometry so four wheels cost one
+    /// mesh upload but still draw four times.
+    pub fn upload(renderer: &mut Renderer, graph: VehicleGraph, asset_dir: &Path) -> Self {
+        let mut mesh_ids: HashMap<(usize, usize), usize> = HashMap::new();
+        let mut parts = Vec::with_capacity(graph.parts.len());
+        let mut triangle_count = [0usize; 2];
+        for part in &graph.parts {
+            let mesh_id = *mesh_ids.entry(part.mesh_key).or_insert_with(|| {
+                let cpu = part.cpu_mesh();
+                let label = format!("vehicle_{}", part.node);
+                let id = renderer.add_mesh(GpuMesh::from_raw(
+                    &renderer.ctx.device,
+                    &label,
+                    &cpu.verts,
+                    &cpu.indices,
+                ));
+                // Vehicle glass is single-sided in the GLB; draw both faces so
+                // the cabin reads through the windscreen.
+                renderer.meshes[id].double_sided = true;
+                id
+            });
+            triangle_count[part.lod as usize] += part.indices.len() / 3;
+            parts.push(RenderPart {
+                lod: part.lod,
+                phase: part.phase,
+                wheel: part.wheel,
+                rest: part.rest,
+                mesh_id,
+                material_id: part.material,
+                tint: graph
+                    .materials
+                    .get(part.material)
+                    .map(|m| m.tint())
+                    .unwrap_or(Vec3::ONE),
+            });
+        }
+        let material_ids = graph
+            .materials
+            .iter()
+            .map(|mat| {
+                let gpu = PbrMaterial::from_dir_or_solid(
+                    &renderer.ctx.device,
+                    &renderer.ctx.queue,
+                    &renderer.mat_layout,
+                    Some(asset_dir),
+                    mat.base_color,
+                    mat.roughness.clamp(0.05, 1.0),
+                    mat.metallic.clamp(0.0, 1.0),
+                );
+                renderer.add_material(gpu)
+            })
+            .collect();
+        Self {
+            graph,
+            parts,
+            material_ids,
+            triangle_count,
+        }
+    }
+
+    pub fn draw_calls(&self, lod: u8) -> usize {
+        self.parts.iter().filter(|part| part.lod == lod).count()
+    }
+
+    pub fn triangles(&self, lod: u8) -> usize {
+        self.triangle_count.get(lod as usize).copied().unwrap_or(0)
+    }
+
+    /// Emits one draw per primitive, composing the wheel pose into the model
+    /// matrix. `base` is the vehicle's world transform (position + yaw).
+    pub fn append_draws(&self, base: Mat4, pose: &VehiclePose, out: &mut Vec<DrawCmd>) {
+        let lod = pose.lod.min(1);
+        let base = base * Mat4::from_rotation_y(MODEL_FORWARD_FIX);
+        for part in self.parts.iter().filter(|part| part.lod == lod) {
+            let mut model = base * part.rest;
+            match part.phase {
+                PartPhase::Body => {}
+                PartPhase::Steer => model *= Mat4::from_rotation_y(pose.steer),
+                PartPhase::Spin => {
+                    if part.wheel.is_none_or(|wheel| wheel.steers()) {
+                        model *= Mat4::from_rotation_y(pose.steer);
+                    }
+                    // The model flip inverts the spin axis, so roll forward for
+                    // a positive angle.
+                    model *= Mat4::from_rotation_x(-pose.spin);
+                }
+            }
+            out.push(DrawCmd {
+                mesh_id: part.mesh_id,
+                material_id: *self
+                    .material_ids
+                    .get(part.material_id)
+                    .unwrap_or(&self.material_ids[0]),
+                model,
+                tint: part.tint,
+                snow_weight: 0.0,
+                cast_shadow: true,
+            });
+        }
+    }
+
+    /// Light bar, head and tail lamps as HDR local lights, placed from the
+    /// authored emissive slots in vehicle model space.
+    pub fn append_lights(&self, base: Mat4, pose: &VehiclePose, out: &mut Vec<LocalLightGpu>) {
+        let base = base * Mat4::from_rotation_y(MODEL_FORWARD_FIX);
+        for slot in &self.graph.lights {
+            let intensity = match slot.kind {
+                LightKind::BeaconRed => pose.beacon[0] * 6.0,
+                LightKind::BeaconBlue => pose.beacon[1] * 6.0,
+                LightKind::Headlight | LightKind::Aux => pose.lamps * 3.2,
+                LightKind::Taillight => pose.lamps * 1.2,
+            };
+            if intensity <= 0.02 {
+                continue;
+            }
+            let world = base.transform_point3(slot.local);
+            let color = slot.color * intensity;
+            out.push(LocalLightGpu {
+                pos_radius: [world.x, world.y, world.z, 12.0],
+                color_int: [color.x, color.y, color.z, intensity * 0.8],
+            });
+        }
+    }
+
+    /// Collision proxy centre/size in vehicle model space.
+    pub fn collision_box(&self) -> (Vec3, Vec3) {
+        let center = (self.graph.collision_min + self.graph.collision_max) * 0.5;
+        (center, self.graph.collision_half())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn asset(name: &str) -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../assets/vehicles")
+            .join(name)
+            .join(format!("{name}.glb"))
+    }
+
+    fn parse(name: &str) -> VehicleGraph {
+        let path = asset(name);
+        VehicleGraph::parse(&path).unwrap_or_else(|| panic!("parse {}", path.display()))
+    }
+
+    #[test]
+    fn wheel_pivots_and_spin_children_survive_the_node_tree() {
+        for name in ["police_car", "bearcat"] {
+            let graph = parse(name);
+            assert_eq!(graph.wheels.len(), 4, "{name}: four wheel rigs");
+            for corner in WheelCorner::ALL {
+                let wheel = graph.wheel(corner).unwrap_or_else(|| {
+                    panic!("{name}: missing {}", corner.name());
+                });
+                assert!(
+                    wheel.radius > 0.15 && wheel.radius < 0.9,
+                    "{name}: {} radius {}",
+                    corner.name(),
+                    wheel.radius
+                );
+                // Spin geometry is a child of the steer pivot, so it shares the
+                // hub and is the part that rolls.
+                let spin_node = format!("{}_spin", corner.name());
+                let spin = graph
+                    .part_for(0, &spin_node)
+                    .unwrap_or_else(|| panic!("{name}: missing {spin_node}"));
+                assert_eq!(spin.phase, PartPhase::Spin, "{name}: {spin_node} spins");
+                assert_eq!(spin.wheel, Some(corner));
+                let pivot = Vec3::from(spin.rest.w_axis.truncate());
+                assert!(
+                    (pivot - wheel.hub).length() < 1e-4,
+                    "{name}: {spin_node} rides the {} hub",
+                    corner.name()
+                );
+                assert_eq!(
+                    corner.steers(),
+                    matches!(corner, WheelCorner::FrontLeft | WheelCorner::FrontRight),
+                    "{name}: only the front axle steers"
+                );
+            }
+            // Bodywork is not posed by the wheel controller.
+            let body = graph.part_for(0, "body").expect("body");
+            assert_eq!(body.phase, PartPhase::Body);
+        }
+    }
+
+    #[test]
+    fn lod0_lod1_and_collision_scenes_are_separate() {
+        for (name, lod0_draws, collision) in [
+            ("police_car", 14, Vec3::new(1.6831, 1.2885, 4.5159)),
+            ("bearcat", 14, Vec3::new(2.0866, 2.5817, 5.837)),
+        ] {
+            let graph = parse(name);
+            assert_eq!(graph.draw_calls(0), lod0_draws, "{name}: LOD0 draw calls");
+            assert_eq!(graph.draw_calls(1), lod0_draws, "{name}: LOD1 draw calls");
+            // LOD1 is strictly lighter than LOD0.
+            let lod0: usize = graph
+                .parts
+                .iter()
+                .filter(|p| p.lod == 0)
+                .map(|p| p.indices.len() / 3)
+                .sum();
+            let lod1: usize = graph
+                .parts
+                .iter()
+                .filter(|p| p.lod == 1)
+                .map(|p| p.indices.len() / 3)
+                .sum();
+            assert!(lod1 < lod0, "{name}: LOD1 {lod1} tris < LOD0 {lod0}");
+            assert!(
+                !graph.parts.iter().any(|p| p.node.contains("collision")),
+                "{name}: collision proxy is never a render part"
+            );
+            let size = graph.collision_size();
+            assert!(
+                (size - collision).length() < 0.02,
+                "{name}: collision size {size:?} vs manifest {collision:?}"
+            );
+            assert!(
+                graph.collision_min.y.abs() < 1e-3,
+                "{name}: collision sits on the ground"
+            );
+        }
+    }
+
+    #[test]
+    fn lamp_slots_are_authored_for_the_light_bar_and_headlights() {
+        for name in ["police_car", "bearcat"] {
+            let graph = parse(name);
+            for kind in [
+                LightKind::Headlight,
+                LightKind::Taillight,
+                LightKind::BeaconRed,
+                LightKind::BeaconBlue,
+            ] {
+                assert!(
+                    graph.lights.iter().any(|light| light.kind == kind),
+                    "{name}: missing {kind:?} slot"
+                );
+            }
+            let beacon = graph
+                .lights
+                .iter()
+                .find(|light| light.kind == LightKind::BeaconRed)
+                .unwrap();
+            // The bar sits on the roof, above the tallest wheel arch.
+            let roof = graph.wheel(WheelCorner::FrontLeft).unwrap().hub.y * 1.5;
+            assert!(
+                beacon.local.y > roof,
+                "{name}: beacon at y {:.2} should be on the roof",
+                beacon.local.y
+            );
+            let bar = graph
+                .materials
+                .iter()
+                .find(|m| m.name.contains("lightbar"))
+                .expect("light bar material");
+            assert!(
+                bar.tint().max_element() > 1.0,
+                "{name}: light bar renders above 1.0 (HDR)"
+            );
+        }
+    }
+
+    #[test]
+    fn wheel_corner_names_resolve() {
+        assert_eq!(
+            WheelCorner::from_node_name("wheel_fl"),
+            Some(WheelCorner::FrontLeft)
+        );
+        assert_eq!(
+            WheelCorner::from_node_name("lod1_wheel_rr_spin"),
+            Some(WheelCorner::RearRight)
+        );
+        assert_eq!(WheelCorner::from_node_name("body"), None);
+        assert!(WheelCorner::FrontRight.steers());
+        assert!(!WheelCorner::RearLeft.steers());
+    }
+}

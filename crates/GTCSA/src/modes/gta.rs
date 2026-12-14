@@ -4292,8 +4292,8 @@ mod tests {
             "the van starts on the first cash-route stop"
         );
         assert!(
-            city.transport().expect("transport").route.length > 200.0,
-            "the authored cash route doubles back along Des Voeux"
+            city.transport().expect("transport").route.length > 45.0,
+            "the authored cash route follows the tramway and doubles back at the east switch"
         );
 
         let far = [400.0, 0.0, 400.0];

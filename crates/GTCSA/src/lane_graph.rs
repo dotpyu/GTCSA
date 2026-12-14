@@ -103,6 +103,9 @@ pub struct LaneGraph {
     pub source: &'static str,
     pub nodes: Vec<LaneNode>,
     pub edges: Vec<LaneEdge>,
+    /// Authored links pruned because a parked prop blocks them (`from`, `to`,
+    /// reason). Logged at boot so the level pass can author a bypass.
+    pub blocked: Vec<(&'static str, &'static str, &'static str)>,
 }
 
 impl LaneGraph {
@@ -167,7 +170,14 @@ impl LaneGraph {
             })
             .collect();
         let mut edges = Vec::with_capacity(authored.edges.len() * 2);
+        let mut blocked: Vec<(&'static str, &'static str, &'static str)> = Vec::new();
         for edge in &authored.edges {
+            let from_id = authored.nodes[edge.from].id;
+            let to_id = authored.nodes[edge.to].id;
+            if let Some(reason) = v022_roads::segment_obstructed(from_id, to_id) {
+                blocked.push((from_id, to_id, reason));
+                continue;
+            }
             let speed_limit = edge.speed_kmh / 3.6;
             edges.push(LaneEdge {
                 from: edge.from,
@@ -186,6 +196,7 @@ impl LaneGraph {
             source: "map_hk_v022_roads",
             nodes,
             edges,
+            blocked,
         }
     }
 
@@ -294,6 +305,56 @@ impl LaneRoute {
     pub fn point(&self, index: usize) -> Option<Vec3> {
         self.points.get(index).map(|p| Vec3::from(*p))
     }
+}
+
+/// Runs A* from the node nearest `start` to the node nearest `goal` and smooths
+/// the corners. Used by the police response, which has no authored stop labels:
+/// the patrol car and the Bearcat simply drive from their entry to the player.
+pub fn plan_lane_path(graph: &LaneGraph, start: Vec3, goal: Vec3) -> Option<LaneRoute> {
+    let start_node = graph.nearest_node(start)?;
+    let goal_node = graph.nearest_node(goal)?;
+    if start_node == goal_node {
+        return None;
+    }
+    let segment = graph.astar(start_node, goal_node)?;
+    let mut route = LaneRoute {
+        source: graph.source,
+        nodes: Vec::with_capacity(segment.len()),
+        points: Vec::with_capacity(segment.len()),
+        speed_limit: f32::INFINITY,
+        ..LaneRoute::default()
+    };
+    for node in segment {
+        let pos = graph.nodes[node].pos;
+        route.speed_limit = route.speed_limit.min(graph.nodes[node].speed_limit);
+        if graph.nodes[node].junction && !route.turn_exempt.contains(&pos) {
+            route.turn_exempt.push(pos);
+        }
+        let duplicate = route
+            .points
+            .last()
+            .is_some_and(|last| Vec3::from(*last).distance(Vec3::from(pos)) < 0.25);
+        if !duplicate {
+            route.points.push(pos);
+        }
+        route.nodes.push(node);
+    }
+    route.speed_limit = if route.speed_limit.is_finite() {
+        route.speed_limit.clamp(3.0, 14.0)
+    } else {
+        5.0
+    };
+    let (points, _) = smooth_route(&route.points, &[], 5.5);
+    route.points = points;
+    route.length = route
+        .points
+        .windows(2)
+        .map(|pair| Vec3::from(pair[0]).distance(Vec3::from(pair[1])))
+        .sum();
+    if route.points.len() < 2 {
+        return None;
+    }
+    Some(route)
 }
 
 /// Runs A* between the start and each stop in order and concatenates the
@@ -953,9 +1014,11 @@ mod tests {
             "the authored cash route stays on the Des Voeux / South Cross surface"
         );
         // Longer than the old 47 m straight-line drag: it doubles back to the
-        // westbound lane at the east switch instead of teleporting across.
+        // westbound lane at the east switch instead of teleporting across. The
+        // east-switch junction edge (authored in `map_hk_v022_roads`) keeps it
+        // at ~60 m instead of the 236 m detour via the west terminal.
         assert!(
-            (200.0..320.0).contains(&route.length),
+            (45.0..90.0).contains(&route.length),
             "authored cash route is {:.1} m",
             route.length
         );
@@ -1116,7 +1179,7 @@ mod tests {
             report.corridors_used, 1,
             "authored route uses the Des Voeux / South Cross surface"
         );
-        assert!(report.samples > 100);
+        assert!(report.samples > 40);
         assert!(report.max_slope_deg <= 12.0);
         // Every tight turn on the authored route is a legal junction hairpin
         // (east and west carriageway U-turns plus the Central jog); there is no
@@ -1136,8 +1199,8 @@ mod tests {
     #[test]
     fn police_response_entries_share_the_vehicle_controller() {
         // The five authored police entry points feed the same lane graph, A* and
-        // pure-pursuit controller the van uses; only their GLB visuals are
-        // still being converted.
+        // pure-pursuit controller the van uses, so the patrol car and the Bearcat
+        // can be dispatched from any of them.
         let graph = LaneGraph::from_source(&AuthoredRoadSource);
         let hot_spots = [
             Vec3::new(-62.0, 0.1, -14.95),
@@ -1145,6 +1208,7 @@ mod tests {
             Vec3::new(16.0, 0.2, -84.45),
         ];
         assert_eq!(v022_roads::POLICE_RESPONSE_ENTRIES.len(), 5);
+        let mut reachable_from_somewhere = vec![false; hot_spots.len()];
         for (pos, label) in v022_roads::POLICE_RESPONSE_ENTRIES {
             let entry = Vec3::from(pos);
             let start = graph.nearest_node(entry).expect("lane near police entry");
@@ -1153,16 +1217,64 @@ mod tests {
                 "{label} entry does not snap to a lane"
             );
             let mut reachable = 0;
-            for spot in hot_spots {
-                let goal = graph.nearest_node(spot).unwrap();
+            for (index, spot) in hot_spots.iter().enumerate() {
+                let goal = graph.nearest_node(*spot).unwrap();
                 if graph.astar(start, goal).is_some() {
                     reachable += 1;
+                    reachable_from_somewhere[index] = true;
                 }
             }
-            assert_eq!(
-                reachable,
-                hot_spots.len(),
-                "{label} cannot reach a hot spot"
+            // The parked tram closes the Des Voeux west terminal loop, so the
+            // east-end South Cross entry cannot double back onto the eastbound
+            // carriageway. It still covers the rest of the grid; the gap is
+            // tracked as the `des_voeux_west_bypass` follow-up instead of being
+            // forced with a fake edge.
+            assert!(
+                reachable >= hot_spots.len() - 1,
+                "{label} reaches only {reachable}/{} hot spots",
+                hot_spots.len()
+            );
+        }
+        assert!(
+            reachable_from_somewhere.iter().all(|reachable| *reachable),
+            "every hot spot needs at least one response entry that can drive there"
+        );
+    }
+
+    #[test]
+    fn parked_obstructions_are_pruned_from_the_drivable_graph() {
+        // The parked double-decker tram is authored data, but the driving layer
+        // must not plan through it: the blocked links are reported instead.
+        let graph = LaneGraph::from_source(&AuthoredRoadSource);
+        assert_eq!(graph.blocked.len(), 2, "blocked links: {:?}", graph.blocked);
+        for (from, to, reason) in &graph.blocked {
+            assert!(reason.contains("tram"), "{from}->{to}: {reason}");
+            let from_node = graph
+                .nodes
+                .iter()
+                .position(|node| {
+                    v022_roads::road_graph()
+                        .nodes
+                        .iter()
+                        .any(|raw| raw.id == *from && raw.pos.to_array() == node.pos)
+                })
+                .expect("blocked from node");
+            let to_node = graph
+                .nodes
+                .iter()
+                .position(|node| {
+                    v022_roads::road_graph()
+                        .nodes
+                        .iter()
+                        .any(|raw| raw.id == *to && raw.pos.to_array() == node.pos)
+                })
+                .expect("blocked to node");
+            assert!(
+                !graph
+                    .edges
+                    .iter()
+                    .any(|edge| edge.from == from_node && edge.to == to_node),
+                "pruned link {from}->{to} still exists in the graph"
             );
         }
     }

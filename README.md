@@ -31,6 +31,10 @@ This document covers the **v0.2.1** release line, whose baseline consolidates th
   - `map_hk_v021_anchors` exports the authored placement data: three **extraction anchors** (Mid-Levels Helipad rooftop, Star Ferry Pier Tunnel, MTR Emergency Exit) and eight **high-value loot anchors** covering all four layers. Raid containers and the rotating extraction window are driven by these anchors instead of generic waypoints.
   - Nine CC0 loot props (`assets/models/loot`, catalogued in `loot_manifest.json`) are loaded from the manifest at build time and placed on the loot anchors, sharing the existing PBR material pipeline. Containers stay static scenery once searched (no per-container hide animation yet).
 
+- **Police response fleet (v0.2.2)**
+  - Wanted 1–2 stars dispatch a **patrol car** with two `police` officers; 3+ stars send the **Bearcat** with a `police_tactical` crew. Both plan an A* route over the authored lane graph, drive it with the same pure-pursuit controller as the armoured van (rolling/steering wheels, red-blue light bar), park 14 m out, dismount the crew and stay behind as cover.
+  - The vehicle GLBs load through a node-aware loader that keeps the `wheel_fl|fr|rl|rr` pivots, both LOD scenes and the collision proxy; a unit that cannot route falls back to the existing infantry response.
+
 - **Third-Person Characters & Tactical AI Bots**
   - 1.8 m rigged GLB player character (`sul_rigged.glb`) with procedural 17-bone locomotion: 3-tier gait (`Alt` Walk / `Shift` Sprint), pre-jump anticipation and velocity-driven aerial poses, crouch IK, upper-body aim/eye-line gun alignment, and contact/directional shadows.
   - **Six selectable rigged characters** — `Sul`, `Botty`, `Ninja` plus the v0.1.2 additions **`Swat`**, **`Sci-Fi`** and **`Punk`** — picked with `[1]`–`[6]` in the multiplayer lobby. The same templates are distributed across enemy bots.
@@ -164,6 +168,7 @@ Useful command-line flags:
 | `--screenshot <out.png>` / `--hud` / `--no-hud` / `--show-player` / `--pose` | Offline capture mode (`--hud` keeps the HUD in captures) |
 | `--fps-cap <fps>` / `--present-mode <mode>` / `--max-frame-latency <n>` | Frame pacing controls |
 | `--no-postfx` / `--tod <hour>` / `--stats` | Post-processing, time-of-day and stats overrides |
+| `--gta-police-demo patrol\|bearcat` | Capture harness: parks a responding police unit at the Des Voeux market beat with its crew deployed |
 | `--test-shatter` / `--bullet-time` | Destruction and slow-motion test harnesses |
 
 ---

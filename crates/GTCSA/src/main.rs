@@ -13,8 +13,10 @@ mod menu;
 mod modes;
 mod net_client;
 mod player;
+mod police_response;
 mod remote_players;
 mod state;
+mod vehicle_glb;
 mod weapons;
 
 use glam::{Mat4, Vec3};
@@ -82,6 +84,23 @@ enum GtaTransportDemo {
     Doors,
     /// Ambush live with the escort detail out.
     Escort,
+}
+
+/// `--gta-police-demo` phases used by the Phase 5 screenshot harness.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum GtaPoliceDemo {
+    /// Patrol car + two officers at the Des Voeux tram stop.
+    Patrol,
+    /// Bearcat + tactical crew at the Des Voeux tram stop.
+    Bearcat,
+}
+
+/// One live police response: the driving rules, its cover collider and the bot
+/// slots the dismounted crew occupies.
+struct PoliceVehicleActor {
+    rules: crate::police_response::PoliceVehicle,
+    cover: Option<engine_physics::ColliderHandle>,
+    officers: Vec<usize>,
 }
 
 struct GameApp {
@@ -209,6 +228,15 @@ struct GameApp {
     pending_gta_events: Vec<GtaEvent>,
     /// `--gta-transport-demo <enroute|doors|escort>` stages the armoured van.
     gta_transport_demo: Option<GtaTransportDemo>,
+    /// `--gta-police-demo <patrol|bearcat>` stages a police response.
+    gta_police_demo: Option<GtaPoliceDemo>,
+    /// v0.2.2 police vehicle GLBs, indexed like [`PoliceVehicleKind`]: patrol car
+    /// then Bearcat. `None` keeps the infantry response as the only answer.
+    police_vehicle_assets: [Option<crate::vehicle_glb::VehicleRenderSet>; 2],
+    /// Live police units with their cover colliders and officer bot slots.
+    police_vehicles: Vec<PoliceVehicleActor>,
+    /// `police` / `police_tactical` rig templates for the dismounting crew.
+    police_officer_templates: [Option<RiggedCharacter>; 2],
     /// `--lobby` opens the multiplayer lobby on boot (screenshot runs).
     lobby_debug_open: bool,
 }
@@ -276,6 +304,7 @@ impl GameApp {
         let mut gta_alarm_demo = false;
         let mut gta_disable_demo = false;
         let mut gta_transport_demo: Option<GtaTransportDemo> = None;
+        let mut gta_police_demo: Option<GtaPoliceDemo> = None;
         let mut gta_view_debug: Option<String> = None;
         let mut gta_event_debug: Option<crate::modes::StreetEventKind> = None;
         let mut lobby_debug_open = false;
@@ -331,6 +360,20 @@ impl GameApp {
                         other => {
                             eprintln!(
                                 "Unknown --gta-transport-demo '{other}'; expected enroute | doors | escort"
+                            );
+                            None
+                        }
+                    };
+                    mode = GameMode::Gta;
+                    ai += 2;
+                }
+                "--gta-police-demo" if ai + 1 < args.len() => {
+                    gta_police_demo = match args[ai + 1].as_str() {
+                        "patrol" | "car" => Some(GtaPoliceDemo::Patrol),
+                        "bearcat" | "tactical" => Some(GtaPoliceDemo::Bearcat),
+                        other => {
+                            eprintln!(
+                                "Unknown --gta-police-demo '{other}'; expected patrol | bearcat"
                             );
                             None
                         }
@@ -649,6 +692,10 @@ impl GameApp {
             gta_alarm_demo,
             gta_disable_demo,
             gta_transport_demo,
+            gta_police_demo,
+            police_vehicle_assets: [None, None],
+            police_vehicles: Vec::new(),
+            police_officer_templates: [None, None],
             pending_gta_events: Vec::new(),
             lobby_debug_open,
         }
@@ -1072,6 +1119,9 @@ impl GameApp {
         if let Some(demo) = self.gta_transport_demo {
             self.stage_gta_transport_demo(demo);
         }
+        if let Some(demo) = self.gta_police_demo {
+            self.stage_gta_police_demo(demo);
+        }
     }
 
     /// `--gta-transport-demo`: parks the van on a Des Voeux beat and optionally
@@ -1091,7 +1141,16 @@ impl GameApp {
                 let points = transport
                     .map(|t| t.route.points.clone())
                     .unwrap_or_default();
-                let index = (points.len() * 45 / 100).min(points.len().saturating_sub(2));
+                // Pick the longest straight leg so the capture shows the van
+                // driving down a carriageway rather than mid-hairpin.
+                let mut best = (0.0f32, 0usize);
+                for i in 0..points.len().saturating_sub(1) {
+                    let dx = (points[i + 1][0] - points[i][0]).abs();
+                    if dx > best.0 {
+                        best = (dx, i);
+                    }
+                }
+                let index = best.1.min(points.len().saturating_sub(2));
                 let a = points
                     .get(index)
                     .map(|p| Vec3::from(*p))
@@ -1129,6 +1188,10 @@ impl GameApp {
             }
         }
         self.sync_gta_transport_escorts();
+        println!(
+            "[gta] transport demo {:?} at ({:.1},{:.1}) yaw {:.2} beat {}",
+            demo, waypoint.x, waypoint.z, yaw, beat
+        );
         let forward = Vec3::new(yaw.sin(), 0.0, yaw.cos());
         let right = Vec3::new(forward.z, 0.0, -forward.x);
         // The doors capture needs a clear view of the cargo, so the escort
@@ -1165,11 +1228,11 @@ impl GameApp {
         self.player.respawn(stand + Vec3::Y * 0.05);
         let (camera, target) = match demo {
             GtaTransportDemo::EnRoute => (
-                // Stand on the carriageway behind the cab so the captured
-                // frame shows the van on the tramway rather than behind the
+                // Stand on the carriageway behind the van so the captured
+                // frame shows it on the tramway rather than behind the
                 // north-side shopfronts and lamp posts.
-                waypoint + forward * 6.5 - right * 4.5 + Vec3::Y * 3.2,
-                waypoint + Vec3::Y * 1.4,
+                waypoint + forward * 9.0 + right * 3.0 + Vec3::Y * 2.8,
+                waypoint + Vec3::Y * 1.3,
             ),
             GtaTransportDemo::Doors => (
                 waypoint - forward * 4.5 - right * 6.0 + Vec3::Y * 3.4,
@@ -1500,6 +1563,358 @@ impl GameApp {
         }
     }
 
+    // -- Phase 5 police vehicles -------------------------------------------
+
+    /// Loads the two police vehicle GLBs through the node-aware loader and the
+    /// two officer rigs used by the dismounting crew.
+    fn load_police_vehicle_assets(&mut self, renderer: &mut Renderer) {
+        use crate::police_response::PoliceVehicleKind;
+        for (index, kind) in [PoliceVehicleKind::PatrolCar, PoliceVehicleKind::Bearcat]
+            .into_iter()
+            .enumerate()
+        {
+            let dir = Path::new("assets/vehicles").join(kind.asset());
+            let path = dir.join(format!("{}.glb", kind.asset()));
+            match crate::vehicle_glb::VehicleGraph::parse(&path) {
+                Some(graph) => {
+                    let wheels = graph.wheels.len();
+                    let draws = graph.draw_calls(0);
+                    let collision = graph.collision_size();
+                    let set = crate::vehicle_glb::VehicleRenderSet::upload(renderer, graph, &dir);
+                    println!(
+                        "[gta] police vehicle {} <- {} ({} wheel pivots, {} LOD0 draws / {} tris, {} LOD1 draws / {} tris, collision {:.2}x{:.2}x{:.2} m)",
+                        kind.label(),
+                        path.display(),
+                        wheels,
+                        draws,
+                        set.triangles(0),
+                        set.draw_calls(1),
+                        set.triangles(1),
+                        collision.x,
+                        collision.y,
+                        collision.z
+                    );
+                    self.police_vehicle_assets[index] = Some(set);
+                }
+                None => println!(
+                    "[gta] WARN missing police vehicle {} - infantry response only",
+                    path.display()
+                ),
+            }
+            let rig_path = Path::new("assets/characters")
+                .join(kind.officer_asset())
+                .join(format!("{}.glb", kind.officer_asset()));
+            self.police_officer_templates[index] = RiggedCharacter::load(renderer, &rig_path);
+            if self.police_officer_templates[index].is_some() {
+                println!(
+                    "[gta] police rig {} <- {}",
+                    kind.officer_asset(),
+                    rig_path.display()
+                );
+            } else {
+                println!(
+                    "[gta] WARN missing police rig {} - officers use a fallback body",
+                    rig_path.display()
+                );
+            }
+        }
+    }
+
+    /// Reconciles the police vehicles with the current wanted tier: 1–2 stars a
+    /// patrol car, 3+ stars the Bearcat, cleared heat withdraws them. A unit that
+    /// cannot route (or whose GLB is missing) leaves the infantry response
+    /// untouched.
+    fn sync_gta_police_vehicles(&mut self, tier: crate::modes::HeatTier) {
+        use crate::police_response::PoliceVehicleKind;
+        let wanted = PoliceVehicleKind::from_tier(tier);
+        let stale: Vec<usize> = self
+            .police_vehicles
+            .iter()
+            .enumerate()
+            .filter(|(_, actor)| Some(actor.rules.kind) != wanted || !actor.rules.is_live())
+            .map(|(index, _)| index)
+            .collect();
+        for index in stale.into_iter().rev() {
+            self.withdraw_police_vehicle(index, "wanted level changed");
+        }
+        let Some(kind) = wanted else {
+            return;
+        };
+        if self
+            .police_vehicles
+            .iter()
+            .any(|actor| actor.rules.kind == kind && actor.rules.is_live())
+        {
+            return;
+        }
+        if self.police_vehicle_assets[police_kind_index(kind)].is_none() {
+            return;
+        }
+        let player = self.player.controller.pos.to_array();
+        let Some(rules) = crate::police_response::PoliceVehicle::spawn(kind, player) else {
+            println!(
+                "[gta] police {} has no legal lane route - keeping the infantry response",
+                kind.label()
+            );
+            return;
+        };
+        println!(
+            "[gta] police {} dispatched from {} (route {:.1} m, {} officers)",
+            kind.label(),
+            rules.entry,
+            rules.route.length,
+            rules.officers
+        );
+        self.match_state
+            .killfeed
+            .push((format!("{} RESPONDING", kind.label()), 4.0));
+        self.police_vehicles.push(PoliceVehicleActor {
+            rules,
+            cover: None,
+            officers: Vec::new(),
+        });
+    }
+
+    /// Despawns one unit: drops its cover collider and the crew bots.
+    fn withdraw_police_vehicle(&mut self, index: usize, reason: &str) {
+        if index >= self.police_vehicles.len() {
+            return;
+        }
+        let mut actor = self.police_vehicles.remove(index);
+        actor.rules.retire();
+        if let Some(cover) = actor.cover.take() {
+            self.physics.remove_collider(cover);
+        }
+        for bot_index in actor.officers.drain(..) {
+            if let Some(bot) = self.bots.get_mut(bot_index) {
+                bot.alive = false;
+                bot.sync_colliders(&mut self.physics);
+            }
+        }
+        println!(
+            "[gta] police {} withdrawn ({reason})",
+            actor.rules.kind.label()
+        );
+    }
+
+    /// One fixed step of the response fleet: drive, park, deploy, stay as cover.
+    fn tick_gta_police(&mut self, dt: f32) {
+        if self.police_vehicles.is_empty() {
+            return;
+        }
+        let player = self.player.controller.pos.to_array();
+        let mut dismounts: Vec<(usize, Vec<Vec3>)> = Vec::new();
+        for (index, actor) in self.police_vehicles.iter_mut().enumerate() {
+            for event in actor.rules.tick(dt, player, None) {
+                if let crate::police_response::PoliceEvent::Dismount { count, positions } = event {
+                    dismounts.push((
+                        index,
+                        positions
+                            .iter()
+                            .take(count as usize)
+                            .map(|pos| Vec3::from(*pos))
+                            .collect(),
+                    ));
+                }
+            }
+        }
+        for (index, positions) in dismounts {
+            let Some(kind) = self.police_vehicles.get(index).map(|a| a.rules.kind) else {
+                continue;
+            };
+            self.park_police_cover(index, kind);
+            self.deploy_police_officers(index, kind, &positions);
+            self.match_state.killfeed.push((
+                format!("{} - {} OFFICERS DEPLOYED", kind.label(), positions.len()),
+                4.5,
+            ));
+            self.alert_gta_guards(self.player.controller.pos, 24.0);
+        }
+    }
+
+    /// Turns the parked hull into a static cover box (the GLB collision scene,
+    /// or the manifest half extents when the proxy is unavailable).
+    fn park_police_cover(&mut self, index: usize, kind: crate::police_response::PoliceVehicleKind) {
+        let Some(actor) = self.police_vehicles.get(index) else {
+            return;
+        };
+        let half = self.police_vehicle_assets[police_kind_index(kind)]
+            .as_ref()
+            .map(|set| set.collision_box().1)
+            .unwrap_or_else(|| Vec3::from(kind.fallback_half()));
+        let center = Vec3::from(actor.rules.pos) + Vec3::Y * half.y;
+        let cover = self.physics.add_static_box(
+            center,
+            half,
+            engine_physics::ColliderTag {
+                kind: engine_physics::world::ColliderKind::DestructibleProp,
+                id: 7_100 + index as u32,
+                material: engine_core::MaterialKind::Metal,
+            },
+        );
+        if let Some(actor) = self.police_vehicles.get_mut(index) {
+            actor.cover = Some(cover);
+        }
+    }
+
+    /// Spawns the crew as hostile bots with the `police` / `police_tactical` rig.
+    fn deploy_police_officers(
+        &mut self,
+        index: usize,
+        kind: crate::police_response::PoliceVehicleKind,
+        positions: &[Vec3],
+    ) {
+        use crate::police_response::PoliceVehicleKind;
+        let (profile, tint) = match kind {
+            PoliceVehicleKind::PatrolCar => (BotProfile::Assault, Vec3::new(0.36, 0.42, 0.62)),
+            PoliceVehicleKind::Bearcat => (BotProfile::CyberSwat, Vec3::new(0.24, 0.27, 0.34)),
+        };
+        let mut slots = Vec::new();
+        for (n, pos) in positions.iter().enumerate() {
+            let slot = self.bots.len();
+            let mut bot = Bot::spawn(
+                &mut self.physics,
+                slot as u32,
+                format!("{} {}", kind.officer_asset().to_uppercase(), n + 1),
+                Team::T,
+                *pos + Vec3::Y * 0.05,
+                0,
+            );
+            bot.profile = profile;
+            bot.weapon = profile.default_weapon();
+            bot.hp = profile.max_hp();
+            bot.max_hp = profile.max_hp();
+            bot.armor = profile.armor();
+            bot.has_helmet = matches!(kind, PoliceVehicleKind::Bearcat);
+            bot.body_scale = 1.0;
+            bot.tint = tint;
+            bot.role = match kind {
+                PoliceVehicleKind::PatrolCar => SquadRole::Flanker,
+                PoliceVehicleKind::Bearcat => SquadRole::Suppressor,
+            };
+            bot.fire_cooldown = 0.8 + n as f32 * 0.25;
+            bot.sync_colliders(&mut self.physics);
+            self.bots.push(bot);
+            slots.push(slot);
+        }
+        if let (Some(renderer), Some(template)) = (
+            self.renderer.as_mut(),
+            self.police_officer_templates[police_kind_index(kind)].as_ref(),
+        ) {
+            for slot in &slots {
+                let rig = template.instantiate(renderer);
+                self.bots[*slot].set_rig(rig);
+            }
+        }
+        if let Some(actor) = self.police_vehicles.get_mut(index) {
+            actor.officers.extend(slots);
+        }
+        println!(
+            "[gta] police {} deployed {} {} officers",
+            kind.label(),
+            positions.len(),
+            kind.officer_asset()
+        );
+    }
+
+    /// `--gta-police-demo`: parks a responding unit on the Des Voeux tram stop
+    /// and deploys the crew for the Phase 5 captures.
+    fn stage_gta_police_demo(&mut self, demo: GtaPoliceDemo) {
+        use crate::police_response::{PolicePhase, PoliceVehicleKind};
+        // Clear the ambient gang patrols so the capture shows the police unit and
+        // its crew instead of a firefight in the background.
+        let bystanders: Vec<usize> = self
+            .gta_gang_bots
+            .iter()
+            .map(|tracked| tracked.bot_index)
+            .collect();
+        for index in bystanders {
+            if let Some(bot) = self.bots.get_mut(index) {
+                bot.alive = false;
+                bot.sync_colliders(&mut self.physics);
+            }
+        }
+        let kind = match demo {
+            GtaPoliceDemo::Patrol => PoliceVehicleKind::PatrolCar,
+            GtaPoliceDemo::Bearcat => PoliceVehicleKind::Bearcat,
+        };
+        let stars = match kind {
+            PoliceVehicleKind::PatrolCar => 2,
+            PoliceVehicleKind::Bearcat => 3,
+        };
+        if let Some(gta) = self.mode_state.gta_mut() {
+            gta.wanted.escalate_stars(stars);
+        }
+        let tier = self
+            .mode_state
+            .gta()
+            .map(|gta| gta.wanted.tier())
+            .unwrap_or_default();
+        self.sync_gta_police_vehicles(tier);
+        let slot = match self
+            .police_vehicles
+            .iter()
+            .position(|actor| actor.rules.kind == kind)
+        {
+            Some(slot) => slot,
+            None => {
+                println!("[gta] WARN police demo could not dispatch {}", kind.label());
+                return;
+            }
+        };
+        let waypoints = crate::map_hk_cyberpunk::v022_gta_anchors::cash_route_waypoints();
+        // Park between the tram-stop and market beats, clear of the shelter so
+        // the capture shows the hull, its wheels and the deployed crew.
+        let spot = waypoints
+            .get(3)
+            .map(|waypoint| waypoint.anchor.pos)
+            .unwrap_or(Vec3::new(-50.0, 0.1, -14.95));
+        let yaw = std::f32::consts::FRAC_PI_2;
+        {
+            let actor = &mut self.police_vehicles[slot];
+            actor.rules.pos = [spot.x - 5.0, spot.y + 0.02, spot.z];
+            actor.rules.yaw = yaw;
+            actor.rules.speed = 0.0;
+            actor.rules.wheel_spin = 0.35;
+            actor.rules.steer = 0.0;
+            actor.rules.phase = PolicePhase::Dismounted;
+        }
+        // Capture staging: the real dismount uses both flanks, but that hides one
+        // officer behind the hull from this camera, so the demo steps the crew out
+        // along the near flank in a staggered line.
+        let base = Vec3::from(self.police_vehicles[slot].rules.pos);
+        let forward = Vec3::new(yaw.sin(), 0.0, yaw.cos());
+        let right = Vec3::new(forward.z, 0.0, -forward.x);
+        let positions: Vec<Vec3> = {
+            let count = self.police_vehicles[slot].rules.officers as usize;
+            (0..count)
+                .map(|index| {
+                    let row = (index / 2) as f32;
+                    base - forward * (0.8 + row * 1.5) - right * (2.0 + (index % 2) as f32 * 1.2)
+                })
+                .collect()
+        };
+        self.park_police_cover(slot, kind);
+        self.deploy_police_officers(slot, kind, &positions);
+        self.player.respawn(base + right * 40.0 + Vec3::Y * 0.05);
+        // Rear three-quarter view: the crew dismounts behind the hull, so this is
+        // where the officers and the light bar both read.
+        let camera = base - forward * 5.0 - right * 7.5 + Vec3::Y * 2.6;
+        let target = base + Vec3::Y * 0.9;
+        let (cam_yaw, cam_pitch) = look_at_ypr(camera, target);
+        if self.cam_override.is_none() {
+            self.cam_override = Some((camera, cam_yaw, cam_pitch));
+        }
+        println!(
+            "[gta] police demo {} {} at ({:.1},{:.1}) with {} officers",
+            kind.label(),
+            self.police_vehicles[slot].rules.phase.label(),
+            base.x,
+            base.z,
+            positions.len()
+        );
+    }
+
     /// Maps bodied gang bots that died since `before` back onto their cohort and
     /// advances the linked contract.
     fn step_gta_gang_casualties(&mut self, before: &[bool]) {
@@ -1602,6 +2017,9 @@ impl GameApp {
         for (slot, spawn) in directive.spawn {
             self.spawn_gta_response_unit(slot, spawn.unit, spawn.anchor, &anchors, rooftop);
         }
+        // Phase 5: the patrol car / Bearcat answer the same tier; when they
+        // cannot spawn the infantry response above stays as the fallback.
+        self.sync_gta_police_vehicles(tier);
     }
 
     /// Maps a wanted-response unit onto an existing bot profile and anchor.
@@ -1810,6 +2228,9 @@ impl GameApp {
             .unwrap_or_default();
         self.apply_gta_events(transport_events);
         self.sync_gta_transport_escorts();
+        // Phase 5: drive the responding police unit, park it, deploy the crew and
+        // leave the hull as cover.
+        self.tick_gta_police(dt);
         // Phase 4a: spawn bodied bots for cohorts the rules just registered and
         // drop bodies whose cohort was wiped or whose event expired.
         self.sync_gta_gang_spawns();
@@ -4112,6 +4533,28 @@ impl GameApp {
         if let Some(transport) = self.mode_state.gta().and_then(|gta| gta.transport()) {
             append_transport_draws(&map.assets, transport, &mut world_draws);
         }
+        // Phase 5 police vehicles: node-aware GLB draws (wheel pivots, LOD0/LOD1)
+        // plus the light bar / head lamp local lights.
+        let mut police_lights: Vec<LocalLightGpu> = Vec::new();
+        for actor in &self.police_vehicles {
+            let slot = police_kind_index(actor.rules.kind);
+            let Some(set) = self.police_vehicle_assets[slot].as_ref() else {
+                continue;
+            };
+            let position = Vec3::from(actor.rules.pos);
+            let base = Mat4::from_translation(position) * Mat4::from_rotation_y(actor.rules.yaw);
+            let pose = crate::vehicle_glb::VehiclePose {
+                steer: actor.rules.steer,
+                spin: actor.rules.wheel_spin,
+                lod: u8::from(
+                    cam_pos.distance(position) > crate::police_response::GTA_POLICE_LOD_DISTANCE,
+                ),
+                beacon: actor.rules.beacon(),
+                lamps: if actor.rules.headlights { 1.0 } else { 0.0 },
+            };
+            set.append_draws(base, &pose, &mut world_draws);
+            set.append_lights(base, &pose, &mut police_lights);
+        }
         let mut raid_lights: Vec<LocalLightGpu> = Vec::new();
         if let Some(raid) = &self.raid {
             for container in &raid.containers {
@@ -4291,6 +4734,7 @@ impl GameApp {
 
         let mut lights: Vec<LocalLightGpu> = map.map_lamps.clone();
         lights.extend(raid_lights);
+        lights.extend(police_lights);
         self.ballistics.append_lights(&mut lights);
         self.explosives.append_lights(&mut lights);
 
@@ -4744,6 +5188,10 @@ impl ApplicationHandler for GameApp {
             }
         }
         self.fixer_templates = Some(fixer_templates);
+        // v0.2.2 Phase 5 police vehicles + crew rigs. The GLBs keep their node
+        // tree (wheel pivots, LOD0/LOD1, collision scene), so they go through the
+        // node-aware loader instead of `GpuMesh::load_gltf_cpu`.
+        self.load_police_vehicle_assets(&mut renderer);
         if self.match_state.map_name == "HK CYBERPUNK" {
             self.audio.play_2d(SoundId::CityAmbience, -26.0);
         }
@@ -5038,6 +5486,15 @@ fn load_initial_map(
     match_state.map_name = "HK CYBERPUNK".to_string();
     match_state.auto_daylight = false;
     map_hk_cyberpunk::build_hk_cyberpunk_map(renderer, physics, destruction)
+}
+
+/// Slot of a police vehicle kind in [`GameApp::police_vehicle_assets`]
+/// (`0` = patrol car, `1` = Bearcat).
+fn police_kind_index(kind: crate::police_response::PoliceVehicleKind) -> usize {
+    match kind {
+        crate::police_response::PoliceVehicleKind::PatrolCar => 0,
+        crate::police_response::PoliceVehicleKind::Bearcat => 1,
+    }
 }
 
 fn weapon_mesh_and_mat(assets: &crate::map_de_snow::MapAssets, kind: WeaponKind) -> (usize, usize) {

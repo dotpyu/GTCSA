@@ -822,6 +822,29 @@ static EDGE_SPECS: &[(&str, &str, f32, f32, LaneKind, bool, Option<&str>)] = &[
         true,
         None,
     ),
+    // Des Voeux east switch: the cash route's 5th beat sits on the westbound
+    // carriageway at x = -42, so the van turns around inside the east junction
+    // box instead of running the whole map to the west terminal. The second link
+    // lets the van pull back out of the switch stop onto the westbound lane and
+    // U-turn again for the final drop.
+    (
+        "dv_e_east",
+        "dv_w_east",
+        4.0,
+        15.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "dv_w_switch",
+        "dv_w_east",
+        4.0,
+        15.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
     (
         "cb_s_n",
         "cb_n_n",
@@ -921,7 +944,7 @@ pub(crate) const POLICE_RESPONSE_ENTRIES: [([f32; 3], &str); 5] = [
 ];
 
 /// Known gaps that still need authored geometry before vehicles can use them.
-pub(crate) const MISSING_SEGMENTS: [(&str, &str); 3] = [
+pub(crate) const MISSING_SEGMENTS: [(&str, &str); 5] = [
     (
         "lkf_lane_kerb",
         "LKF deck is 0.20 m above Queen's Road extension: needs a kerb ramp at x 7.2..9.0",
@@ -934,7 +957,39 @@ pub(crate) const MISSING_SEGMENTS: [(&str, &str); 3] = [
         "tram_turnout_east",
         "East tram turnout (-43,-9.2) is authored as a stop only; no track edge to the depot loop yet",
     ),
+    (
+        "central_planter_bypass",
+        "Central median planter (x 0.0..2.3, z -10.2..-6.4) covers the westbound lane: needs a kerbside bypass lane around x 0..3",
+    ),
+    (
+        "des_voeux_west_bypass",
+        "The parked tram closes the westbound carriageway west of x -67.6, so the west terminal U-turn no longer reconnects to the eastbound lane; needs the depot-loop bypass before that loop is drivable",
+    ),
 ];
+
+/// Lane links a parked prop permanently blocks. They stay authored (they are the
+/// tramway and the cash-route carriageway) but the driving layer prunes them, so
+/// A* has to take the east-switch bypass instead of clipping the tram.
+pub(crate) const OBSTRUCTED_SEGMENTS: [(&str, &str, &str); 2] = [
+    (
+        "dv_w_platform",
+        "dv_w_west",
+        "parked double-decker tram at x -80.4..-67.6 on the westbound carriageway",
+    ),
+    (
+        "dv_tram_w_stop",
+        "dv_tram_w_a",
+        "parked double-decker tram on the shared westbound tramway",
+    ),
+];
+
+/// Why a directed link cannot be driven, if it is obstructed.
+pub(crate) fn segment_obstructed(from: &str, to: &str) -> Option<&'static str> {
+    OBSTRUCTED_SEGMENTS
+        .iter()
+        .find(|(a, b, _)| (*a == from && *b == to) || (*a == to && *b == from))
+        .map(|(.., reason)| *reason)
+}
 
 fn surface_contains(point: Vec3) -> Option<&'static str> {
     DRIVABLE_SURFACES
@@ -1413,7 +1468,7 @@ mod tests {
             }
             previous = Some(*stop);
         }
-        assert!(graph.cash_route_length().unwrap_or(0.0) > 100.0);
+        assert!(graph.cash_route_length().unwrap_or(0.0) > 45.0);
     }
 
     #[test]
@@ -1500,12 +1555,21 @@ mod tests {
 
     #[test]
     fn follow_up_segments_are_documented() {
-        assert_eq!(MISSING_SEGMENTS.len(), 3);
+        assert_eq!(MISSING_SEGMENTS.len(), 5);
         for (id, note) in MISSING_SEGMENTS {
             assert!(
                 !id.is_empty() && note.len() > 20,
                 "follow-up {id} needs a real note"
             );
+        }
+        // The parked-tram pruning must stay explained.
+        assert_eq!(OBSTRUCTED_SEGMENTS.len(), 2);
+        for (from, to, reason) in OBSTRUCTED_SEGMENTS {
+            assert!(
+                segment_obstructed(from, to).is_some() && segment_obstructed(to, from).is_some(),
+                "{from}<->{to} must be pruned in both directions"
+            );
+            assert!(reason.contains("tram"), "{from}<->{to}: {reason}");
         }
     }
 
