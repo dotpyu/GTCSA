@@ -512,8 +512,154 @@ pub struct GtaHudState<'a> {
     pub journal_index: usize,
     /// e.g. `"[E] TALK TO AUNTIE MEI"` when the player stands at a fixer.
     pub prompt: Option<String>,
+    /// 0..1 hold-to-crack / bribe progress for the prompt bar.
+    pub hold_progress: Option<f32>,
+    /// Nearby Phase 3b props: world position, label, disabled.
+    pub prop_markers: &'a [(Vec3, String, bool)],
     pub view_proj: Mat4,
     pub player_pos: Vec3,
+}
+
+/// Which mode owns the HUD. Drives the panel visibility matrix so the
+/// Tarkov-style raid stack does not leak into the open city or arcade modes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HudMode {
+    Gta,
+    Raid,
+    Hunt,
+    GunRace,
+    CoopSiege,
+    BombDefusal,
+    /// Splash / lobby / pause / death summary: no gameplay panels.
+    Menu,
+}
+
+impl HudMode {
+    pub fn detect(mode: &ModeHudState<'_>, raid: Option<&RaidState>) -> Self {
+        if raid.is_some() {
+            Self::Raid
+        } else if mode.gta.is_some() {
+            Self::Gta
+        } else if mode.hunt.is_some() {
+            Self::Hunt
+        } else if mode.gunrace.is_some() {
+            Self::GunRace
+        } else if mode.siege.is_some() {
+            Self::CoopSiege
+        } else {
+            Self::BombDefusal
+        }
+    }
+}
+
+/// Per-panel visibility matrix for one HUD mode.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HudVisibility {
+    pub crosshair: bool,
+    pub hitmarker: bool,
+    pub damage_arcs: bool,
+    pub top_bar: bool,
+    pub target_bars: bool,
+    pub gta_panels: bool,
+    pub c4: bool,
+    pub radar: bool,
+    pub raid_panels: bool,
+    pub raid_extraction: bool,
+    pub telemetry: bool,
+    pub health_compact: bool,
+    pub body_parts: bool,
+    pub medical: bool,
+    pub weapon: bool,
+    pub buy_menu: bool,
+    pub lobby_badge: bool,
+    pub killfeed: bool,
+}
+
+impl HudVisibility {
+    /// No gameplay panels (splash, lobby, pause, death/completion summary).
+    pub const fn none() -> Self {
+        Self {
+            crosshair: false,
+            hitmarker: false,
+            damage_arcs: false,
+            top_bar: false,
+            target_bars: false,
+            gta_panels: false,
+            c4: false,
+            radar: false,
+            raid_panels: false,
+            raid_extraction: false,
+            telemetry: false,
+            health_compact: false,
+            body_parts: false,
+            medical: false,
+            weapon: false,
+            buy_menu: false,
+            lobby_badge: false,
+            killfeed: false,
+        }
+    }
+
+    pub const fn for_mode(mode: HudMode) -> Self {
+        let base = Self {
+            crosshair: true,
+            hitmarker: true,
+            damage_arcs: true,
+            top_bar: true,
+            target_bars: false,
+            gta_panels: false,
+            c4: false,
+            radar: true,
+            raid_panels: false,
+            raid_extraction: false,
+            telemetry: true,
+            health_compact: true,
+            body_parts: false,
+            medical: false,
+            weapon: true,
+            buy_menu: false,
+            lobby_badge: true,
+            killfeed: true,
+        };
+        match mode {
+            HudMode::Menu => Self::none(),
+            HudMode::Gta => Self {
+                gta_panels: true,
+                buy_menu: false,
+                lobby_badge: false,
+                ..base
+            },
+            HudMode::Raid => Self {
+                raid_panels: true,
+                raid_extraction: true,
+                body_parts: true,
+                medical: true,
+                ..base
+            },
+            HudMode::Hunt => Self {
+                target_bars: true,
+                buy_menu: true,
+                lobby_badge: false,
+                ..base
+            },
+            HudMode::GunRace => Self {
+                lobby_badge: false,
+                ..base
+            },
+            HudMode::CoopSiege => Self {
+                target_bars: true,
+                lobby_badge: false,
+                ..base
+            },
+            HudMode::BombDefusal => Self {
+                c4: true,
+                body_parts: true,
+                medical: true,
+                buy_menu: true,
+                ..base
+            },
+        }
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -548,68 +694,98 @@ pub fn build_hud(
         return;
     }
 
-    // 1. Dynamic CS Crosshair (or AWP Scope overlay)
-    if player.scoped {
-        hud.push_rect(0.0, cy - 1.0, w, 2.0, [0.05, 0.05, 0.05, 0.9]);
-        hud.push_rect(cx - 1.0, 0.0, 2.0, h, [0.05, 0.05, 0.05, 0.9]);
-        hud.push_rect(cx - 3.0, cy - 3.0, 6.0, 6.0, [1.0, 0.15, 0.15, 0.95]);
+    // Mode visibility matrix: each mode only draws the panels it owns. Death,
+    // mission-complete and mission-failed frames collapse to the summary only.
+    let summary_only = match_state.phase == RoundPhase::RoundEnd || player.hp <= 0.0;
+    let hud_mode = if summary_only {
+        HudMode::Menu
     } else {
-        let speed = Vec3::new(player.controller.vel.x, 0.0, player.controller.vel.z).length();
-        let spread_px = 5.0 + speed * 2.2 + player.recoil_pitch * 260.0;
-        let len = 8.0;
-        let col = [0.2, 1.0, 0.35, 0.92];
-        hud.push_rect(cx - spread_px - len, cy - 1.0, len, 2.0, col);
-        hud.push_rect(cx + spread_px, cy - 1.0, len, 2.0, col);
-        hud.push_rect(cx - 1.0, cy - spread_px - len, 2.0, len, col);
-        hud.push_rect(cx - 1.0, cy + spread_px, 2.0, len, col);
+        HudMode::detect(mode, raid)
+    };
+    let vis = HudVisibility::for_mode(hud_mode);
+    if summary_only {
+        if !match_state.status_banner.is_empty() {
+            hud.push_rect(cx - 210.0, cy - 40.0, 420.0, 42.0, [0.05, 0.07, 0.10, 0.82]);
+            hud.push_text(
+                cx - 195.0,
+                cy - 28.0,
+                2.2,
+                &match_state.status_banner,
+                [1.0, 0.9, 0.3, 1.0],
+            );
+        }
+        return;
+    }
+
+    // 1. Dynamic CS Crosshair (or AWP Scope overlay)
+    if vis.crosshair {
+        if player.scoped {
+            hud.push_rect(0.0, cy - 1.0, w, 2.0, [0.05, 0.05, 0.05, 0.9]);
+            hud.push_rect(cx - 1.0, 0.0, 2.0, h, [0.05, 0.05, 0.05, 0.9]);
+            hud.push_rect(cx - 3.0, cy - 3.0, 6.0, 6.0, [1.0, 0.15, 0.15, 0.95]);
+        } else {
+            let speed = Vec3::new(player.controller.vel.x, 0.0, player.controller.vel.z).length();
+            let spread_px = 5.0 + speed * 2.2 + player.recoil_pitch * 260.0;
+            let len = 8.0;
+            let col = [0.2, 1.0, 0.35, 0.92];
+            hud.push_rect(cx - spread_px - len, cy - 1.0, len, 2.0, col);
+            hud.push_rect(cx + spread_px, cy - 1.0, len, 2.0, col);
+            hud.push_rect(cx - 1.0, cy - spread_px - len, 2.0, len, col);
+            hud.push_rect(cx - 1.0, cy + spread_px, 2.0, len, col);
+        }
     }
 
     // 2. Hitmarker Feedback (White body, Crimson/Gold double-tick headshot, Kill flash)
-    if let Some(hm) = player.hitmarker {
-        let alpha = (hm.timer / 0.24).clamp(0.0, 1.0);
-        let col = if hm.killed || hm.headshot {
-            [1.0, 0.18, 0.15, alpha]
-        } else if hm.armored {
-            [0.65, 0.85, 1.0, alpha]
-        } else {
-            [1.0, 1.0, 1.0, alpha]
-        };
-        let d0 = 6.0;
-        let d1 = if hm.headshot { 16.0 } else { 13.0 };
-        let thick = if hm.killed { 3.2 } else { 2.2 };
-        hud.push_line(cx - d0, cy - d0, cx - d1, cy - d1, thick, col);
-        hud.push_line(cx + d0, cy - d0, cx + d1, cy - d1, thick, col);
-        hud.push_line(cx - d0, cy + d0, cx - d1, cy + d1, thick, col);
-        hud.push_line(cx + d0, cy + d0, cx + d1, cy + d1, thick, col);
-        if hm.headshot {
-            hud.push_text(
-                cx - 42.0,
-                cy + 26.0,
-                2.0,
-                if hm.killed { "HEADSHOT!" } else { "DINK!" },
-                col,
-            );
-        } else if hm.killed {
-            hud.push_text(cx - 24.0, cy + 26.0, 2.0, "KILL", col);
+    if vis.hitmarker {
+        if let Some(hm) = player.hitmarker {
+            let alpha = (hm.timer / 0.24).clamp(0.0, 1.0);
+            let col = if hm.killed || hm.headshot {
+                [1.0, 0.18, 0.15, alpha]
+            } else if hm.armored {
+                [0.65, 0.85, 1.0, alpha]
+            } else {
+                [1.0, 1.0, 1.0, alpha]
+            };
+            let d0 = 6.0;
+            let d1 = if hm.headshot { 16.0 } else { 13.0 };
+            let thick = if hm.killed { 3.2 } else { 2.2 };
+            hud.push_line(cx - d0, cy - d0, cx - d1, cy - d1, thick, col);
+            hud.push_line(cx + d0, cy - d0, cx + d1, cy - d1, thick, col);
+            hud.push_line(cx - d0, cy + d0, cx - d1, cy + d1, thick, col);
+            hud.push_line(cx + d0, cy + d0, cx + d1, cy + d1, thick, col);
+            if hm.headshot {
+                hud.push_text(
+                    cx - 42.0,
+                    cy + 26.0,
+                    2.0,
+                    if hm.killed { "HEADSHOT!" } else { "DINK!" },
+                    col,
+                );
+            } else if hm.killed {
+                hud.push_text(cx - 24.0, cy + 26.0, 2.0, "KILL", col);
+            }
         }
     }
 
     // 3. Directional Incoming Damage Arcs
-    let fwd = player.forward();
-    let right = player.right();
-    for dmg in &player.damage_arcs {
-        let to_src = (dmg.source_pos - player.controller.pos).normalize_or_zero();
-        let angle = to_src.dot(right).atan2(to_src.dot(fwd));
-        let r = 82.0;
-        let px = cx + angle.sin() * r;
-        let py = cy - angle.cos() * r;
-        let a = (dmg.timer / 1.4).clamp(0.0, 1.0);
-        hud.push_rect(px - 10.0, py - 10.0, 20.0, 20.0, [1.0, 0.1, 0.1, a * 0.85]);
+    if vis.damage_arcs {
+        let fwd = player.forward();
+        let right = player.right();
+        for dmg in &player.damage_arcs {
+            let to_src = (dmg.source_pos - player.controller.pos).normalize_or_zero();
+            let angle = to_src.dot(right).atan2(to_src.dot(fwd));
+            let r = 82.0;
+            let px = cx + angle.sin() * r;
+            let py = cy - angle.cos() * r;
+            let a = (dmg.timer / 1.4).clamp(0.0, 1.0);
+            hud.push_rect(px - 10.0, py - 10.0, 20.0, 20.0, [1.0, 0.1, 0.1, a * 0.85]);
+        }
     }
 
     // 4. Top Match Bar (mode-specific clock vs Deathmatch vs CT/T rounds)
     let secs = match_state.timer.max(0.0) as u32;
-    if let Some(raid) = raid {
+    if vis.top_bar {
+        if let Some(raid) = raid {
         let secs = raid.time_left.max(0.0) as u32;
         hud.push_rect(cx - 170.0, 12.0, 340.0, 38.0, [0.05, 0.07, 0.10, 0.80]);
         hud.push_text(
@@ -709,11 +885,15 @@ pub fn build_hud(
             ),
             [0.55, 0.95, 0.72, 1.0],
         );
+        // Right-align the countdown so long wanted tiers on the left row
+        // ("PATROL INVESTIGATING") cannot run into it.
+        let event_txt = format!("NEXT EVENT {:.0}s", snap.next_event_in);
+        let event_w = text_width(&event_txt, 1.3);
         hud.push_text(
-            cx + 78.0,
+            cx + 218.0 - event_w,
             36.0,
             1.3,
-            &format!("NEXT EVENT {:.0}s", snap.next_event_in),
+            &event_txt,
             [0.75, 0.88, 1.0, 1.0],
         );
     } else if lobby.connected {
@@ -757,6 +937,7 @@ pub fn build_hud(
             &format!("T {}", match_state.t_score),
             [1.0, 0.45, 0.3, 1.0],
         );
+    }
     }
 
     // Mode state relay panel (GUNRACE progress / COOP_SIEGE core + waves)
@@ -804,19 +985,22 @@ pub fn build_hud(
         }
     }
 
-    if let Some(c4) = &explosives.planted_c4 {
-        hud.push_rect(cx - 88.0, 86.0, 176.0, 26.0, [0.55, 0.08, 0.08, 0.85]);
-        hud.push_text(
-            cx - 72.0,
-            92.0,
-            2.2,
-            &format!("C4 ARMED {:.1}", c4.timer),
-            [1.0, 0.9, 0.2, 1.0],
-        );
+    if vis.c4 {
+        if let Some(c4) = &explosives.planted_c4 {
+            hud.push_rect(cx - 88.0, 86.0, 176.0, 26.0, [0.55, 0.08, 0.08, 0.85]);
+            hud.push_text(
+                cx - 72.0,
+                92.0,
+                2.2,
+                &format!("C4 ARMED {:.1}", c4.timer),
+                [1.0, 0.9, 0.2, 1.0],
+            );
+        }
     }
 
     // HUNT target health / intermission bar, or COOP SIEGE shared core bar.
-    if let Some(hunt) = mode.hunt {
+    if vis.target_bars {
+        if let Some(hunt) = mode.hunt {
         if let Some(kind) = hunt.current_target() {
             let frac = (hunt.target_hp / hunt.target_max_hp.max(1.0)).clamp(0.0, 1.0);
             hud.push_rect(cx - 150.0, 56.0, 300.0, 34.0, [0.07, 0.05, 0.05, 0.80]);
@@ -862,9 +1046,11 @@ pub fn build_hud(
         hud.push_rect(cx - 160.0, 80.0, 320.0, 5.0, [0.10, 0.12, 0.16, 0.95]);
         hud.push_rect(cx - 160.0, 80.0, 320.0 * frac, 5.0, [0.25, 0.75, 1.0, 1.0]);
     }
+    }
 
     // v0.2.2 open city: active contract, objective progress and event markers.
-    if let Some(gta) = &mode.gta {
+    if vis.gta_panels {
+        if let Some(gta) = &mode.gta {
         let px = 14.0;
         let py = 186.0;
         hud.push_rect(px, py, 330.0, 96.0, [0.05, 0.06, 0.09, 0.82]);
@@ -1012,37 +1198,79 @@ pub fn build_hud(
             );
         }
 
+        // Phase 3b prop markers: register/safe/CCTV/box/breaker/bribe state.
+        for (world, label, disabled) in gta.prop_markers {
+            let clip = gta.view_proj * Vec4::from((*world, 1.0));
+            if clip.w <= 0.2 {
+                continue;
+            }
+            let ndc = clip.truncate() / clip.w;
+            if ndc.x.abs() > 0.96 || ndc.y.abs() > 0.96 || ndc.z <= 0.0 || ndc.z >= 1.0 {
+                continue;
+            }
+            let sx = (ndc.x * 0.5 + 0.5) * w;
+            let sy = (0.5 - ndc.y * 0.5) * h;
+            let tw = label.len() as f32 * 7.0 + 10.0;
+            let col = if *disabled {
+                [0.42, 0.95, 0.68, 0.95]
+            } else {
+                [1.0, 0.78, 0.35, 0.95]
+            };
+            hud.push_rect(sx - tw * 0.5, sy - 11.0, tw, 15.0, [0.04, 0.06, 0.09, 0.72]);
+            hud.push_text(sx - tw * 0.5 + 5.0, sy - 8.0, 1.2, label, col);
+        }
+
+        // Alarm banner: silent (no star) vs loud (lock shot).
+        if let Some(alarm) = &gta.state.alarm {
+            let (line, col) = match alarm.kind {
+                crate::modes::AlarmKind::Silent => (
+                    format!("{}  {:.0}s", alarm.kind.label(), alarm.secs_left),
+                    [1.0, 0.75, 0.30, 1.0],
+                ),
+                crate::modes::AlarmKind::Loud => (
+                    format!("{}  {:.0}s", alarm.kind.label(), alarm.secs_left),
+                    [1.0, 0.35, 0.25, 1.0],
+                ),
+            };
+            let tw = line.len() as f32 * 8.0 + 20.0;
+            hud.push_rect(cx - tw * 0.5, 64.0, tw, 24.0, [0.10, 0.04, 0.05, 0.86]);
+            hud.push_text(cx - tw * 0.5 + 10.0, 70.0, 1.6, &line, col);
+        }
+
         // Fixer / objective interaction prompt.
         if let Some(prompt) = &gta.prompt {
             let tw = prompt.len() as f32 * 7.8 + 22.0;
             hud.push_rect(cx - tw * 0.5, h - 214.0, tw, 24.0, [0.05, 0.09, 0.07, 0.88]);
             hud.push_text(cx - tw * 0.5 + 11.0, h - 207.0, 1.5, prompt, NEON_TEAL);
         }
-    }
 
-    if match_state.phase == RoundPhase::RoundEnd
-        || (lobby.connected && player.hp <= 0.0 && !match_state.status_banner.is_empty())
-    {
-        hud.push_rect(
-            cx - 190.0,
-            cy - 110.0,
-            380.0,
-            42.0,
-            [0.05, 0.07, 0.10, 0.82],
-        );
-        hud.push_text(
-            cx - 165.0,
-            cy - 98.0,
-            2.5,
-            &match_state.status_banner,
-            [1.0, 0.9, 0.3, 1.0],
-        );
+        // Hold-to-crack / bribe progress bar.
+        if let Some(progress) = gta.hold_progress {
+            let bw = 300.0;
+            hud.push_rect(cx - bw * 0.5, h - 184.0, bw, 12.0, [0.04, 0.07, 0.06, 0.90]);
+            hud.push_rect(
+                cx - bw * 0.5 + 2.0,
+                h - 182.0,
+                (bw - 4.0) * progress.clamp(0.0, 1.0),
+                8.0,
+                NEON_TEAL,
+            );
+            hud.push_text(
+                cx + bw * 0.5 + 8.0,
+                h - 184.0,
+                1.4,
+                &format!("{:.0}%", progress * 100.0),
+                [0.55, 1.0, 0.72, 1.0],
+            );
+        }
+    }
     }
 
     // 5. Mini-Radar (Top-Left)
-    let r_size = 136.0;
-    let rx = 18.0;
-    let ry = 18.0;
+    if vis.radar {
+        let r_size = 136.0;
+        let rx = 18.0;
+        let ry = 18.0;
     hud.push_rect(rx, ry, r_size, r_size, [0.04, 0.06, 0.09, 0.75]);
     hud.push_rect(
         rx + r_size * 0.5 - 3.0,
@@ -1079,9 +1307,11 @@ pub fn build_hud(
         &match_state.map_name,
         [0.8, 0.9, 1.0, 0.9],
     );
+    }
 
     // v0.2.1 raid: clock, carried loot, stash and rotating extraction state.
-    if let Some(raid) = raid {
+    if vis.raid_panels {
+        if let Some(raid) = raid {
         let px = 14.0;
         let py = 186.0;
         hud.push_rect(px, py, 304.0, 108.0, [0.05, 0.06, 0.09, 0.80]);
@@ -1156,9 +1386,11 @@ pub fn build_hud(
             [0.55, 0.85, 1.0, 0.9],
         );
     }
+    }
 
     // Extraction hold progress.
-    if let Some(raid) = raid {
+    if vis.raid_extraction {
+        if let Some(raid) = raid {
         if raid.phase == RaidPhase::Infil && raid.extraction.progress > 0.01 {
             let frac = raid.extraction.progress.clamp(0.0, 1.0);
             hud.push_rect(cx - 130.0, h - 148.0, 260.0, 26.0, [0.04, 0.08, 0.06, 0.85]);
@@ -1173,6 +1405,7 @@ pub fn build_hud(
             );
         }
     }
+    }
 
     // 6. Engine Telemetry & Controls (Top-Right)
     let env_txt = format!(
@@ -1181,10 +1414,14 @@ pub fn build_hud(
         snow_intensity * 100.0,
         if fxaa_on { "ON" } else { "OFF" }
     );
-    hud.push_rect(w - 310.0, 16.0, 294.0, 44.0, [0.04, 0.06, 0.09, 0.65]);
-    hud.push_text(w - 300.0, 22.0, 1.7, &env_txt, [0.75, 0.92, 1.0, 0.95]);
+    if vis.telemetry {
+        hud.push_rect(w - 310.0, 16.0, 294.0, 44.0, [0.04, 0.06, 0.09, 0.65]);
+        hud.push_text(w - 300.0, 22.0, 1.7, &env_txt, [0.75, 0.92, 1.0, 0.95]);
+    }
     let controls = if mode.gta.is_some() {
-        "[V]CAM [J]JOURNAL [E]INTERACT [ESC]MENU"
+        // The open-city top bar is wider than the other modes, so the hint
+        // sits under the telemetry card instead of beside it.
+        "[J]JOURNAL [E]INTERACT [ESC]MENU"
     } else if mode.hunt.is_some() {
         "[V]CAM [B]BUY [ALT+T]MAG [5][6]MED [F5]RETRY"
     } else if mode.gunrace.is_some() || mode.siege.is_some() {
@@ -1192,20 +1429,20 @@ pub fn build_hud(
     } else {
         "[V]CAM [ALT+T]MAG [5][6]MED [B]MODE/BUY"
     };
-    hud.push_text(
+    if vis.telemetry {
         if mode.gta.is_some() {
-            w - 480.0
+            // Centered under the wide open-city top bar: the right column is
+            // occupied by the telemetry card and the killfeed.
+            let cw = text_width(controls, 1.45);
+            hud.push_text(cx - cw * 0.5, 54.0, 1.45, controls, [0.7, 0.75, 0.82, 0.9]);
         } else {
-            w - 300.0
-        },
-        40.0,
-        1.45,
-        controls,
-        [0.7, 0.75, 0.82, 0.9],
-    );
+            hud.push_text(w - 300.0, 40.0, 1.45, controls, [0.7, 0.75, 0.82, 0.9]);
+        }
+    }
 
     // Killfeed below telemetry
-    for (idx, (msg, ttl)) in match_state.killfeed.iter().enumerate() {
+    if vis.killfeed {
+        for (idx, (msg, ttl)) in match_state.killfeed.iter().enumerate() {
         let a = (*ttl).min(1.0);
         hud.push_rect(
             w - 280.0,
@@ -1222,111 +1459,119 @@ pub fn build_hud(
             [1.0, 0.88, 0.6, a],
         );
     }
+    }
 
     // 7. Bottom-Left HP, Armor, Money
-    hud.push_rect(18.0, h - 72.0, 270.0, 54.0, [0.04, 0.06, 0.09, 0.78]);
-    hud.push_text(
-        30.0,
-        h - 56.0,
-        3.0,
-        &format!("HP {:3.0}", player.hp),
-        [0.3, 1.0, 0.5, 1.0],
-    );
-    hud.push_text(
-        155.0,
-        h - 56.0,
-        2.5,
-        &format!("AR {:3.0}", player.armor),
-        [0.45, 0.8, 1.0, 1.0],
-    );
-    hud.push_text(
-        30.0,
-        h - 98.0,
-        2.5,
-        &format!(
-            "{}${}",
-            if mode.hunt.is_some() {
-                "BOUNTY "
-            } else if mode.gta.is_some() {
-                "CASH "
-            } else {
-                ""
-            },
-            mode.gta.as_ref().map_or(player.money, |gta| gta.state.cash)
-        ),
-        [0.45, 0.95, 0.4, 1.0],
-    );
+    if vis.health_compact {
+        hud.push_rect(18.0, h - 72.0, 270.0, 54.0, [0.04, 0.06, 0.09, 0.78]);
+        hud.push_text(
+            30.0,
+            h - 56.0,
+            3.0,
+            &format!("HP {:3.0}", player.hp),
+            [0.3, 1.0, 0.5, 1.0],
+        );
+        hud.push_text(
+            155.0,
+            h - 56.0,
+            2.5,
+            &format!("AR {:3.0}", player.armor),
+            [0.45, 0.8, 1.0, 1.0],
+        );
+        hud.push_text(
+            30.0,
+            h - 98.0,
+            2.5,
+            &format!(
+                "{}${}",
+                if mode.hunt.is_some() {
+                    "BOUNTY "
+                } else if mode.gta.is_some() {
+                    "CASH "
+                } else {
+                    ""
+                },
+                mode.gta.as_ref().map_or(player.money, |gta| gta.state.cash)
+            ),
+            [0.45, 0.95, 0.4, 1.0],
+        );
+    }
 
-    // v0.2.1 localized body health + medical status panel.
+    // v0.2.1 localized body health + medical status panel (raid / bomb only).
     let bp_x = 300.0;
     let bp_y = h - 158.0;
-    hud.push_rect(bp_x, bp_y, 250.0, 140.0, [0.04, 0.06, 0.09, 0.78]);
-    hud.push_text(bp_x + 10.0, bp_y + 7.0, 1.5, "BODY", MUTED_TEXT);
-    let rows = player.body.hud_rows();
-    let row_labels = ["HEAD", "THORAX", "STOMACH", "ARMS", "LEGS"];
-    for (i, label) in row_labels.iter().enumerate() {
-        let y = bp_y + 25.0 + i as f32 * 16.0;
-        let frac = rows[i].clamp(0.0, 1.0);
-        let col = if frac > 0.6 {
-            [0.30, 1.0, 0.52, 1.0]
-        } else if frac > 0.3 {
-            NEON_AMBER
+    if vis.body_parts {
+        hud.push_rect(bp_x, bp_y, 250.0, 140.0, [0.04, 0.06, 0.09, 0.78]);
+        hud.push_text(bp_x + 10.0, bp_y + 7.0, 1.5, "BODY", MUTED_TEXT);
+        let rows = player.body.hud_rows();
+        let row_labels = ["HEAD", "THORAX", "STOMACH", "ARMS", "LEGS"];
+        for (i, label) in row_labels.iter().enumerate() {
+            let y = bp_y + 25.0 + i as f32 * 16.0;
+            let frac = rows[i].clamp(0.0, 1.0);
+            let col = if frac > 0.6 {
+                [0.30, 1.0, 0.52, 1.0]
+            } else if frac > 0.3 {
+                NEON_AMBER
+            } else {
+                [1.0, 0.25, 0.20, 1.0]
+            };
+            hud.push_text(bp_x + 10.0, y, 1.25, label, MUTED_TEXT);
+            hud.push_rect(bp_x + 72.0, y + 2.0, 118.0, 8.0, [0.11, 0.13, 0.17, 1.0]);
+            hud.push_rect(bp_x + 72.0, y + 2.0, 118.0 * frac, 8.0, col);
+            hud.push_text(bp_x + 196.0, y, 1.15, &format!("{:.0}", frac * 100.0), col);
+        }
+    }
+    if vis.medical {
+        let mut status: Vec<String> = Vec::new();
+        if player.is_bleeding() {
+            status.push(format!("BLEED x{}", player.bleed_stacks));
+        }
+        if player.leg_fractured {
+            status.push(String::from("FRACTURE"));
+        }
+        if player.painkiller_timer > 0.0 {
+            status.push(String::from("PAINKILLER"));
+        }
+        if player.tinnitus_timer > 0.0 {
+            status.push(String::from("TINNITUS"));
+        }
+        if let Some(part) = player.last_hit_part {
+            status.push(format!("HIT {}", part.label()));
+        }
+        let status_line = if status.is_empty() {
+            String::from("STABLE")
         } else {
-            [1.0, 0.25, 0.20, 1.0]
+            status.join("  ")
         };
-        hud.push_text(bp_x + 10.0, y, 1.25, label, MUTED_TEXT);
-        hud.push_rect(bp_x + 72.0, y + 2.0, 118.0, 8.0, [0.11, 0.13, 0.17, 1.0]);
-        hud.push_rect(bp_x + 72.0, y + 2.0, 118.0 * frac, 8.0, col);
-        hud.push_text(bp_x + 196.0, y, 1.15, &format!("{:.0}", frac * 100.0), col);
+        hud.push_text(
+            bp_x + 10.0,
+            bp_y + 112.0,
+            1.2,
+            &status_line,
+            if status.is_empty() {
+                [0.55, 0.95, 0.72, 1.0]
+            } else {
+                [1.0, 0.42, 0.32, 1.0]
+            },
+        );
+        hud.push_text(
+            bp_x + 10.0,
+            bp_y + 126.0,
+            1.2,
+            &format!(
+                "[5] BANDAGE {}   [6] SPLINT {}   ARMOR {:.0}%",
+                player.bandages,
+                player.splints,
+                player.armor_durability * 100.0
+            ),
+            [0.80, 0.86, 0.95, 1.0],
+        );
     }
-    let mut status: Vec<String> = Vec::new();
-    if player.is_bleeding() {
-        status.push(format!("BLEED x{}", player.bleed_stacks));
-    }
-    if player.leg_fractured {
-        status.push(String::from("FRACTURE"));
-    }
-    if player.painkiller_timer > 0.0 {
-        status.push(String::from("PAINKILLER"));
-    }
-    if player.tinnitus_timer > 0.0 {
-        status.push(String::from("TINNITUS"));
-    }
-    if let Some(part) = player.last_hit_part {
-        status.push(format!("HIT {}", part.label()));
-    }
-    let status_line = if status.is_empty() {
-        String::from("STABLE")
-    } else {
-        status.join("  ")
-    };
-    hud.push_text(
-        bp_x + 10.0,
-        bp_y + 112.0,
-        1.2,
-        &status_line,
-        if status.is_empty() {
-            [0.55, 0.95, 0.72, 1.0]
-        } else {
-            [1.0, 0.42, 0.32, 1.0]
-        },
-    );
-    hud.push_text(
-        bp_x + 10.0,
-        bp_y + 126.0,
-        1.2,
-        &format!(
-            "[5] BANDAGE {}   [6] SPLINT {}   ARMOR {:.0}%",
-            player.bandages,
-            player.splints,
-            player.armor_durability * 100.0
-        ),
-        [0.80, 0.86, 0.95, 1.0],
-    );
 
     // 8. Bottom-Right Weapon, ammo, fire mode, heat, jam and reload stages
-    hud.push_rect(w - 262.0, h - 118.0, 244.0, 100.0, [0.04, 0.06, 0.09, 0.78]);
-    if let Some(weap) = player.active_weapon() {
+    if vis.weapon {
+        hud.push_rect(w - 262.0, h - 118.0, 244.0, 100.0, [0.04, 0.06, 0.09, 0.78]);
+        if let Some(weap) = player.active_weapon() {
         let spec = weap.kind.spec();
         hud.push_text(w - 248.0, h - 108.0, 2.0, spec.name, [0.95, 0.9, 0.65, 1.0]);
         hud.push_text(
@@ -1411,9 +1656,10 @@ pub fn build_hud(
             );
         }
     }
+    }
 
     // 9. Buy Menu Overlay [B]
-    if match_state.buy_menu_open {
+    if vis.buy_menu && match_state.buy_menu_open {
         hud.push_rect(
             cx - 210.0,
             cy - 165.0,
@@ -1471,7 +1717,7 @@ pub fn build_hud(
     }
 
     // 10. Multiplayer HUD Badge & Remote Player Nametags
-    if lobby.connected {
+    if vis.lobby_badge && lobby.connected {
         let char_lbl = lobby
             .selected_char
             .map(|c| c.display_name())
@@ -1556,10 +1802,15 @@ pub fn build_hud(
     }
 
     if let Some(gta) = &mode.gta {
-        if gta.journal_open {
+        if journal_visible(hud_mode, gta.journal_open) {
             push_gta_journal(hud, size, gta);
         }
     }
+}
+
+/// The Fixer journal is GTA-only and only while open.
+pub const fn journal_visible(mode: HudMode, open: bool) -> bool {
+    matches!(mode, HudMode::Gta) && open
 }
 
 /// `[J]` Fixer journal: four fixers, their contract, objectives and payout,
@@ -1887,5 +2138,56 @@ fn push_lobby_overlay(hud: &mut Hud2d, size: (u32, u32), lobby: &LobbyHudState<'
             lobby.status,
             [0.85, 0.90, 0.98, 1.0],
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hud_visibility_matrix_matches_the_mode_contract() {
+        let gta = HudVisibility::for_mode(HudMode::Gta);
+        assert!(gta.gta_panels && gta.health_compact && gta.top_bar);
+        assert!(!gta.body_parts, "GTA must hide the body-part panel");
+        assert!(!gta.medical, "GTA must hide bleeding/fracture/armor");
+        assert!(!gta.raid_panels && !gta.raid_extraction);
+        assert!(!gta.c4, "GTA must hide the C4 UI");
+        assert!(!gta.buy_menu && !gta.lobby_badge);
+
+        let raid = HudVisibility::for_mode(HudMode::Raid);
+        assert!(raid.body_parts && raid.medical);
+        assert!(raid.raid_panels && raid.raid_extraction);
+        assert!(!raid.gta_panels && !raid.c4);
+
+        let hunt = HudVisibility::for_mode(HudMode::Hunt);
+        assert!(hunt.top_bar && hunt.target_bars && hunt.health_compact);
+        assert!(!hunt.body_parts && !hunt.medical);
+        assert!(!hunt.raid_extraction && !hunt.gta_panels);
+
+        let race = HudVisibility::for_mode(HudMode::GunRace);
+        assert!(race.top_bar && race.health_compact);
+        assert!(!race.body_parts && !race.medical);
+        assert!(!race.raid_extraction && !race.gta_panels);
+
+        let siege = HudVisibility::for_mode(HudMode::CoopSiege);
+        assert!(siege.top_bar && siege.target_bars);
+        assert!(!siege.body_parts && !siege.medical);
+        assert!(!siege.raid_extraction && !siege.gta_panels);
+
+        let menu = HudVisibility::for_mode(HudMode::Menu);
+        assert_eq!(menu, HudVisibility::none());
+        assert!(!menu.top_bar && !menu.weapon && !menu.crosshair && !menu.killfeed);
+    }
+
+    #[test]
+    fn fixer_journal_is_gta_only_and_only_when_open() {
+        assert!(journal_visible(HudMode::Gta, true));
+        assert!(!journal_visible(HudMode::Gta, false));
+        assert!(!journal_visible(HudMode::Raid, true));
+        assert!(!journal_visible(HudMode::Hunt, true));
+        assert!(!journal_visible(HudMode::GunRace, true));
+        assert!(!journal_visible(HudMode::CoopSiege, true));
+        assert!(!journal_visible(HudMode::Menu, true));
     }
 }
