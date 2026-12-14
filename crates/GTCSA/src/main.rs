@@ -84,6 +84,8 @@ struct GameApp {
     sim_anim_time: f32,
     character_rig: Option<RiggedCharacter>,
     char_templates: Option<CharacterTemplates>,
+    /// Four v0.2.2 Fixer NPC templates, ordered like [`crate::modes::FixerId::ALL`].
+    fixer_templates: Option<[Option<RiggedCharacter>; 4]>,
     selected_char: Option<CharacterChoice>,
     net: Option<NetClient>,
     lobby_mode: GameMode,
@@ -460,6 +462,7 @@ impl GameApp {
             sim_anim_time: 0.0,
             character_rig: None,
             char_templates: None,
+            fixer_templates: None,
             selected_char: None,
             net: None,
             lobby_mode: GameMode::FreeForAll,
@@ -731,7 +734,7 @@ impl GameApp {
         self.match_state.status_banner =
             String::from("GTA: OPEN CITY - [J] FIXER JOURNAL  [E] INTERACT  [F8] GTA");
         println!("[gta] profile store {}", self.gta_stash.path().display());
-        self.spawn_gta_fixer_placeholders();
+        self.spawn_gta_fixers();
         self.sync_gta_response();
     }
 
@@ -750,54 +753,54 @@ impl GameApp {
         *fallback
     }
 
-    /// Places the four fixers at their catalogue anchors using the existing
-    /// rigged character templates as placeholders until the Fixer GLBs land.
-    fn spawn_gta_fixer_placeholders(&mut self) {
+    /// Places the four Fixers at their catalogue anchors with the v0.2.2
+    /// `assets/characters/<id>/<id>.glb` rigs (17 bones, 1.80 m, one draw call).
+    /// Falls back to the older character templates only if a GLB is missing.
+    fn spawn_gta_fixers(&mut self) {
         use crate::map_hk_cyberpunk::v022_gta_anchors as anchors;
-        const PLACEHOLDER_ID_BASE: u32 = 9_001;
+        use crate::modes::FixerId;
+        const FIXER_ID_BASE: u32 = 9_001;
         for index in 0..anchors::fixers().len() {
             remove_remote_player(
                 &mut self.physics,
                 &mut self.remotes,
-                PLACEHOLDER_ID_BASE + index as u32,
+                FIXER_ID_BASE + index as u32,
             );
         }
-        let characters = [
+        let street = self.gta_spawn_point(&self.player.controller.pos);
+        let fallback_choices = [
             CharacterChoice::Punk,
             CharacterChoice::Swat,
             CharacterChoice::SciFi,
             CharacterChoice::Botty,
         ];
+        let (Some(renderer), Some(templates)) =
+            (self.renderer.as_mut(), self.fixer_templates.as_ref())
+        else {
+            return;
+        };
         let mut spawned = Vec::new();
-        if let (Some(renderer), Some(templates)) =
-            (self.renderer.as_mut(), self.char_templates.as_ref())
-        {
-            for (index, fixer) in anchors::fixers().iter().take(characters.len()).enumerate() {
-                let state = PlayerNetState {
-                    pos: fixer.anchor.pos.to_array(),
-                    vel: [0.0; 3],
-                    yaw: 0.0,
-                    pitch: 0.0,
-                    body_yaw: std::f32::consts::PI,
-                    crouch_t: 0.0,
-                    pre_jump_t: 0.0,
-                    grounded: true,
-                    aim_blend: 0.0,
-                    weapon_idx: 0,
-                    hp: 100.0,
-                };
-                let id = PLACEHOLDER_ID_BASE + index as u32;
-                let remote = RemotePlayer::spawn(
-                    &mut self.physics,
-                    renderer,
-                    templates,
-                    id,
-                    fixer.anchor.name.to_ascii_uppercase(),
-                    characters[index],
-                    Some(state),
-                );
-                spawned.push((id, remote));
-            }
+        for (index, fixer) in anchors::fixers().iter().take(FixerId::ALL.len()).enumerate() {
+            let pos = fixer.anchor.pos;
+            let facing = street - pos;
+            let body_yaw = facing.x.atan2(facing.z);
+            let rig = match templates.get(index).and_then(|t| t.as_ref()) {
+                Some(template) => Some(template.instantiate(renderer)),
+                None => self
+                    .char_templates
+                    .as_ref()
+                    .and_then(|t| t.instantiate(renderer, fallback_choices[index])),
+            };
+            let id = FIXER_ID_BASE + index as u32;
+            let remote = RemotePlayer::spawn_fixer(
+                &mut self.physics,
+                rig,
+                id,
+                FixerId::ALL[index].display_name().to_string(),
+                pos,
+                body_yaw,
+            );
+            spawned.push((id, remote));
         }
         for (id, remote) in spawned {
             self.remotes.insert(id, remote);
@@ -3539,6 +3542,25 @@ impl ApplicationHandler for GameApp {
             self.selected_char = self.start_character;
         }
         self.char_templates = Some(templates);
+        // v0.2.2 Fixer NPCs: `<id>/<id>.glb` under assets/characters, ordered
+        // like FixerId::ALL. Same 17-bone / 1.80 m / single-primitive contract.
+        let mut fixer_templates: [Option<RiggedCharacter>; 4] = [None, None, None, None];
+        for (index, fixer) in crate::modes::FixerId::ALL.iter().enumerate() {
+            let path = Path::new("assets/characters")
+                .join(fixer.as_wire())
+                .join(format!("{}.glb", fixer.as_wire()));
+            fixer_templates[index] = RiggedCharacter::load(&mut renderer, &path);
+            if fixer_templates[index].is_some() {
+                println!(
+                    "[gta] fixer rig {} <- {}",
+                    fixer.display_name(),
+                    path.display()
+                );
+            } else {
+                println!("[gta] WARN missing fixer rig {}", path.display());
+            }
+        }
+        self.fixer_templates = Some(fixer_templates);
         if self.match_state.map_name == "HK CYBERPUNK" {
             self.audio.play_2d(SoundId::CityAmbience, -26.0);
         }

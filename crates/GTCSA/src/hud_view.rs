@@ -973,6 +973,45 @@ pub fn build_hud(
             hud.push_text(sx - tw * 0.5 + 5.0, sy - 9.0, 1.3, &label, col);
         }
 
+        // Fixer nameplates at the four catalogue anchors (v0.2.2 GLB NPCs).
+        for (index, fixer) in crate::map_hk_cyberpunk::v022_gta_anchors::fixers()
+            .iter()
+            .enumerate()
+        {
+            let clip = gta.view_proj
+                * Vec4::from((fixer.anchor.pos + Vec3::Y * 2.02, 1.0));
+            if clip.w <= 0.2 {
+                continue;
+            }
+            let ndc = clip.truncate() / clip.w;
+            if ndc.x.abs() > 0.96 || ndc.y.abs() > 0.96 || ndc.z <= 0.0 || ndc.z >= 1.0 {
+                continue;
+            }
+            let id = crate::modes::FixerId::ALL[index.min(crate::modes::FixerId::ALL.len() - 1)];
+            let active = gta
+                .state
+                .active_mission()
+                .is_some_and(|mission| mission.fixer == id);
+            let label = format!("[E] {}", id.display_name());
+            let tw = label.len() as f32 * 7.6 + 12.0;
+            let sx = (ndc.x * 0.5 + 0.5) * w;
+            let sy = (0.5 - ndc.y * 0.5) * h;
+            hud.push_rect(
+                sx - tw * 0.5,
+                sy - 11.0,
+                tw,
+                16.0,
+                [0.04, 0.06, 0.09, 0.78],
+            );
+            hud.push_text(
+                sx - tw * 0.5 + 6.0,
+                sy - 8.0,
+                1.3,
+                &label,
+                if active { NEON_AMBER } else { NEON_TEAL },
+            );
+        }
+
         // Fixer / objective interaction prompt.
         if let Some(prompt) = &gta.prompt {
             let tw = prompt.len() as f32 * 7.8 + 22.0;

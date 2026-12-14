@@ -2520,4 +2520,26 @@ mod tests {
         assert_eq!(FixerId::AuntieMei.mission(), MissionId::NeonShakedown);
         assert_eq!(FixerId::BigFai.mission(), MissionId::HarbourHaul);
     }
+
+    #[test]
+    fn fixer_ids_match_the_four_character_asset_folders() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/characters");
+        for fixer in FixerId::ALL {
+            let dir = root.join(fixer.as_wire());
+            let glb = dir.join(format!("{}.glb", fixer.as_wire()));
+            assert!(glb.is_file(), "missing fixer GLB {}", glb.display());
+            for tex in ["albedo.png", "rough.png"] {
+                assert!(
+                    dir.join(tex).is_file(),
+                    "missing {} for {}",
+                    tex,
+                    fixer.as_wire()
+                );
+            }
+        }
+        assert_eq!(
+            FixerId::ALL.map(FixerId::as_wire),
+            ["auntie_mei", "kieran_vance", "zero_nine", "big_fai"]
+        );
+    }
 }

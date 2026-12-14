@@ -11,6 +11,10 @@ use crate::weapons::WeaponKind;
 
 pub const REMOTE_COLLIDER_ID_OFFSET: u32 = 10_000;
 
+/// Sentinel weapon slot for peaceful NPCs (fixers): no weapon mesh is drawn and
+/// the rig stays in its unarmed idle pose.
+pub const UNARMED_WEAPON_IDX: u8 = u8::MAX;
+
 pub struct CharacterTemplates {
     pub sul: Option<RiggedCharacter>,
     pub botty: Option<RiggedCharacter>,
@@ -73,6 +77,37 @@ impl RemotePlayer {
             .as_ref()
             .map(|s| Vec3::from(s.pos))
             .unwrap_or(Vec3::new(0.0, 0.1, -20.0));
+        let rig = templates.instantiate(renderer, character);
+        Self::build(world, id, name, character, rig, pos, init_state)
+    }
+
+    /// Spawns a pre-rigged NPC (the four v0.2.2 Fixers) so the GLB template is
+    /// instantiated directly instead of going through the net `CharacterChoice`
+    /// slots. Fixers carry no weapon and face `body_yaw`.
+    pub fn spawn_fixer(
+        world: &mut HybridPhysicsWorld,
+        rig: Option<RiggedCharacter>,
+        id: u32,
+        name: String,
+        pos: Vec3,
+        body_yaw: f32,
+    ) -> Self {
+        let mut rp = Self::build(world, id, name, CharacterChoice::Sul, rig, pos, None);
+        rp.body_yaw = body_yaw;
+        rp.prev_body_yaw = body_yaw;
+        rp.weapon_idx = UNARMED_WEAPON_IDX;
+        rp
+    }
+
+    fn build(
+        world: &mut HybridPhysicsWorld,
+        id: u32,
+        name: String,
+        character: CharacterChoice,
+        rig: Option<RiggedCharacter>,
+        pos: Vec3,
+        init_state: Option<PlayerNetState>,
+    ) -> Self {
         let col_id = REMOTE_COLLIDER_ID_OFFSET + id;
         let body_col = world.add_static_box(
             pos + Vec3::Y * 0.72,
@@ -111,7 +146,7 @@ impl RemotePlayer {
             weapon_idx: 0,
             hp: 100.0,
             recoil_kick: 0.0,
-            rig: templates.instantiate(renderer, character),
+            rig,
             body_col,
             head_col,
         };
@@ -212,6 +247,9 @@ impl RemotePlayer {
                 cast_shadow: true,
             });
             let kind = self.weapon_kind();
+            if self.weapon_idx == UNARMED_WEAPON_IDX {
+                return;
+            }
             let (mesh_id, material_id) = match kind {
                 WeaponKind::Ak47 => (assets.ak47_mesh, assets.mat_ak47),
                 WeaponKind::M4A4 => (assets.m4a1_mesh, assets.mat_m4a1),
