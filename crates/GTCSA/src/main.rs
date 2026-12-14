@@ -90,6 +90,7 @@ struct GameApp {
     screenshot_pose: Option<ScreenshotPose>,
     test_shatter: bool,
     test_bullet_time: bool,
+    start_character: Option<CharacterChoice>,
     warmup_frames: u32,
     render_options: ContextOptions,
     fps_cap: Option<f32>,
@@ -138,6 +139,7 @@ impl GameApp {
         let mut no_postfx = false;
         let mut print_stats = false;
         let mut tod_override = None;
+        let mut start_character = None;
         let mut ai = 1;
         while ai < args.len() {
             match args[ai].as_str() {
@@ -178,6 +180,10 @@ impl GameApp {
                 "--bullet-time" => {
                     test_bullet_time = true;
                     ai += 1;
+                }
+                "--character" if ai + 1 < args.len() => {
+                    start_character = Some(CharacterChoice::from_str(&args[ai + 1]));
+                    ai += 2;
                 }
                 "--pose" if ai + 1 < args.len() => {
                     screenshot_pose = match args[ai + 1].as_str() {
@@ -277,6 +283,7 @@ impl GameApp {
             screenshot_pose,
             test_shatter,
             test_bullet_time,
+            start_character,
             warmup_frames: 0,
             render_options,
             fps_cap,
@@ -333,7 +340,7 @@ impl GameApp {
             return;
         }
         let Some(ch) = self.selected_char else {
-            self.lobby_status = "ERROR: CHOOSE A CHARACTER [1] SUL, [2] BOTTY, OR [3] NINJA".into();
+            self.lobby_status = "ERROR: CHOOSE A CHARACTER [1]-[6]".into();
             return;
         };
         if let Some(mut old) = self.net.take() {
@@ -1335,25 +1342,41 @@ impl ApplicationHandler for GameApp {
         let sul_tpl = RiggedCharacter::load(&mut renderer, Path::new("assets/characters/sul_rigged.glb"));
         let bot_robot = RiggedCharacter::load(&mut renderer, Path::new("assets/characters/ai_robot_rigged.glb"));
         let bot_ninja = RiggedCharacter::load(&mut renderer, Path::new("assets/characters/cyber_ninja_rigged.glb"));
-        self.character_rig = sul_tpl.as_ref().map(|r| r.instantiate(&mut renderer));
+        let bot_swat = RiggedCharacter::load(&mut renderer, Path::new("assets/characters/swat_rigged.glb"));
+        let bot_scifi = RiggedCharacter::load(&mut renderer, Path::new("assets/characters/scifi_rigged.glb"));
+        let bot_punk = RiggedCharacter::load(&mut renderer, Path::new("assets/characters/punk_rigged.glb"));
         let mut rng = rand::rng();
-        let flip = rng.random_range(0..2usize);
-        for (i, bot) in self.bots.iter_mut().enumerate() {
-            let pick = match (&bot_robot, &bot_ninja) {
-                (Some(r), Some(n)) => if (i + flip) % 2 == 0 { Some(r) } else { Some(n) },
-                (Some(r), None) => Some(r),
-                (None, Some(n)) => Some(n),
-                (None, None) => None,
-            };
-            if let Some(tpl) = pick {
+        let flip = rng.random_range(0..5usize);
+        let bot_pool: Vec<&RiggedCharacter> = [
+            bot_swat.as_ref(),
+            bot_scifi.as_ref(),
+            bot_punk.as_ref(),
+            bot_robot.as_ref(),
+            bot_ninja.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        if !bot_pool.is_empty() {
+            for (i, bot) in self.bots.iter_mut().enumerate() {
+                let tpl = bot_pool[(i + flip) % bot_pool.len()];
                 bot.set_rig(tpl.instantiate(&mut renderer));
             }
         }
-        self.char_templates = Some(CharacterTemplates {
+        let templates = CharacterTemplates {
             sul: sul_tpl,
             botty: bot_robot,
             ninja: bot_ninja,
-        });
+            swat: bot_swat,
+            scifi: bot_scifi,
+            punk: bot_punk,
+        };
+        let initial_character = self.start_character.unwrap_or(CharacterChoice::Sul);
+        self.character_rig = templates.instantiate(&mut renderer, initial_character);
+        if self.selected_char.is_none() {
+            self.selected_char = self.start_character;
+        }
+        self.char_templates = Some(templates);
         if self.match_state.map_name == "HK CYBERPUNK" {
             self.audio.play_2d(SoundId::CityAmbience, -26.0);
         }
@@ -1404,6 +1427,18 @@ impl ApplicationHandler for GameApp {
                             }
                             KeyCode::Digit3 if !self.lobby_focus_code || self.lobby_code.len() == 4 => {
                                 self.select_local_character(CharacterChoice::Ninja);
+                                return;
+                            }
+                            KeyCode::Digit4 if !self.lobby_focus_code || self.lobby_code.len() == 4 => {
+                                self.select_local_character(CharacterChoice::Swat);
+                                return;
+                            }
+                            KeyCode::Digit5 if !self.lobby_focus_code || self.lobby_code.len() == 4 => {
+                                self.select_local_character(CharacterChoice::SciFi);
+                                return;
+                            }
+                            KeyCode::Digit6 if !self.lobby_focus_code || self.lobby_code.len() == 4 => {
+                                self.select_local_character(CharacterChoice::Punk);
                                 return;
                             }
                             KeyCode::Enter | KeyCode::NumpadEnter => {
