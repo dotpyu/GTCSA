@@ -25,7 +25,7 @@ use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{CursorGrabMode, Window, WindowId};
 
 use engine_audio::{AudioSystem, SoundId};
-use engine_core::{FixedTimestep, InputState};
+use engine_core::{FixedTimestep, GameMode, InputState, ModeConfig, ModeStateSnapshot};
 use engine_physics::{CsMovementInput, DestructionSystem, HybridPhysicsWorld};
 use engine_render::{CameraParams, ContextOptions, DrawCmd, FrameParams, LocalLightGpu, PresentModePreference, RenderContext, Renderer};
 
@@ -65,6 +65,9 @@ struct GameApp {
     char_templates: Option<CharacterTemplates>,
     selected_char: Option<CharacterChoice>,
     net: Option<NetClient>,
+    lobby_mode: GameMode,
+    net_mode: Option<ModeConfig>,
+    net_mode_state: Option<ModeStateSnapshot>,
     remotes: HashMap<u32, RemotePlayer>,
     net_send_accum: f32,
     mp_respawn_timer: f32,
@@ -258,6 +261,9 @@ impl GameApp {
             char_templates: None,
             selected_char: None,
             net: None,
+            lobby_mode: GameMode::Deathmatch,
+            net_mode: None,
+            net_mode_state: None,
             remotes: HashMap::new(),
             net_send_accum: 0.0,
             mp_respawn_timer: 0.0,
@@ -346,12 +352,20 @@ impl GameApp {
         if let Some(mut old) = self.net.take() {
             old.disconnect();
         }
+        self.net_mode = None;
+        self.net_mode_state = None;
         let ids: Vec<u32> = self.remotes.keys().copied().collect();
         for id in ids {
             remove_remote_player(&mut self.physics, &mut self.remotes, id);
         }
         self.lobby_status = format!("CONNECTING TO LOBBY #{code}...");
-        self.net = Some(NetClient::connect(&self.sfu_url, &code, &name, ch));
+        self.net = Some(NetClient::connect(
+            &self.sfu_url,
+            &code,
+            &name,
+            ch,
+            self.lobby_mode,
+        ));
     }
 
     fn handle_hotkeys(&mut self) {
@@ -483,8 +497,16 @@ impl GameApp {
             let events = nc.poll();
             for ev in events {
                 match ev {
-                    NetInbound::Connected { my_id, lobby, peers } => {
-                        self.lobby_status = format!("JOINED LOBBY #{lobby} (ID {my_id})");
+                    NetInbound::Connected { my_id, lobby, peers, protocol, mode, mode_state } => {
+                        self.net_mode = mode;
+                        self.net_mode_state = mode_state;
+                        self.lobby_status = match &self.net_mode {
+                            Some(cfg) => format!(
+                                "JOINED LOBBY #{lobby} (ID {my_id}) {} v{protocol} {}/{}",
+                                cfg.label, cfg.player_count, cfg.max_players
+                            ),
+                            None => format!("JOINED LOBBY #{lobby} (ID {my_id}) v{protocol}"),
+                        };
                         self.lobby_open = false;
                         lock_cursor_on_join = true;
                         self.match_state.phase = RoundPhase::Live;
@@ -571,8 +593,22 @@ impl GameApp {
                             rp.hp = 100.0;
                         }
                     }
+                    NetInbound::ModeState { snapshot } => {
+                        let is_newer = self
+                            .net_mode_state
+                            .as_ref()
+                            .is_none_or(|cur| snapshot.seq > cur.seq);
+                        if is_newer {
+                            self.net_mode_state = Some(snapshot);
+                        }
+                    }
+                    NetInbound::Rejected { code, message } => {
+                        self.lobby_status = format!("SERVER {code}: {message}");
+                    }
                     NetInbound::Error(e) | NetInbound::Disconnected(e) => {
                         self.lobby_status = e;
+                        self.net_mode = None;
+                        self.net_mode_state = None;
                     }
                 }
             }
@@ -1241,6 +1277,10 @@ impl GameApp {
                     status: &self.lobby_status,
                     remotes: &self.remotes,
                     view_proj: proj * cam_view,
+                    lobby_mode: self.lobby_mode,
+                    mode: self.net_mode.as_ref(),
+                    mode_state: self.net_mode_state.as_ref(),
+                    my_id: self.net.as_ref().map_or(0, |n| n.my_id),
                 },
             );
         }
@@ -1441,6 +1481,18 @@ impl ApplicationHandler for GameApp {
                                 self.select_local_character(CharacterChoice::Punk);
                                 return;
                             }
+                            KeyCode::F4 => {
+                                self.lobby_mode = GameMode::GunRace;
+                                return;
+                            }
+                            KeyCode::F5 => {
+                                self.lobby_mode = GameMode::CoopSiege;
+                                return;
+                            }
+                            KeyCode::F6 => {
+                                self.lobby_mode = GameMode::Deathmatch;
+                                return;
+                            }
                             KeyCode::Enter | KeyCode::NumpadEnter => {
                                 self.connect_to_lobby();
                                 return;
@@ -1449,6 +1501,8 @@ impl ApplicationHandler for GameApp {
                                 if let Some(mut nc) = self.net.take() {
                                     nc.disconnect();
                                 }
+                                self.net_mode = None;
+                                self.net_mode_state = None;
                                 let ids: Vec<u32> = self.remotes.keys().copied().collect();
                                 for id in ids {
                                     remove_remote_player(&mut self.physics, &mut self.remotes, id);
