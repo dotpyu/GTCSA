@@ -404,6 +404,9 @@ def validate(path, manifest_entry=None, quiet=False):
     return ck
 
 
+MANIFEST_NAMES = ("loot_manifest.json", "character_manifest.json")
+
+
 def collect_targets(argv):
     targets = []
     for arg in argv:
@@ -414,9 +417,10 @@ def collect_targets(argv):
                     candidate = os.path.join(sub, name + ".glb")
                     if os.path.isfile(candidate):
                         targets.append(candidate)
-            manifest_path = os.path.join(arg, "loot_manifest.json")
-            if os.path.isfile(manifest_path):
-                targets.append(manifest_path)
+            for manifest_name in MANIFEST_NAMES:
+                manifest_path = os.path.join(arg, manifest_name)
+                if os.path.isfile(manifest_path):
+                    targets.append(manifest_path)
         elif arg.endswith(".glb"):
             targets.append(arg)
     return targets
@@ -434,7 +438,7 @@ def main():
     manifest = None
     manifest_path = None
     for target in list(targets):
-        if target.endswith("loot_manifest.json"):
+        if target.endswith(MANIFEST_NAMES):
             manifest_path = target
             targets.remove(target)
     if manifest_path:

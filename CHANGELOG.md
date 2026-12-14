@@ -2,6 +2,37 @@
 
 All notable changes to GTCSA. Dates are the integration dates recorded in the repository.
 
+## v0.2.2 — 2026-12-15
+
+Character-art drop on top of `15a92cd` (v0.2.1). Assets, tooling, docs and the
+character contract test only; no gameplay code changed.
+
+### Added
+
+- **Police officer rigs** — `assets/characters/police/police.glb` (patrol officer:
+  navy short-sleeve uniform shirt, dark navy trousers, peaked cap with a gold cap
+  badge, shoulder patches, duty belt with pouches/radio/grip-up holstered sidearm,
+  black boots) and `assets/characters/police_tactical/police_tactical.glb`
+  (tactical variant: black BDU, plate carrier with mag pouches, ballistic helmet).
+  Both use the existing CS3 17-bone AnimGraph rig: 1 mesh / 1 primitive /
+  1 material (1 draw call), 1.80 m tall, feet on y=0, bind pose, 256×256 palette
+  PBR (albedo sRGB + ORM `R=AO G=roughness B=metallic`).
+- **`tools/gen_police_character.py`** — procedural geometry, palette painting and
+  GLB writer for both rigs, with built-in contract assertions and CPU preview views.
+- **`assets/characters/character_manifest.json`** with per-asset mesh, triangle,
+  texture and licence data.
+- **Contract test** `police_rigs_match_cs3_17_bone_contract` in
+  `crates/GTCSA/src/character_rig.rs`; `tools/validate_glb.py` now also
+  cross-checks `character_manifest.json`.
+
+### Notes
+
+- Both GLBs pass Khronos glTF Validator 2.0 (0 errors, 0 warnings) and
+  `tools/validate_glb.py`.
+- The two characters are not selectable in the lobby yet (that needs a
+  `CharacterChoice` gameplay change); no in-engine GPU frame was captured in the
+  asset environment, so previews are CPU orthographic renders.
+
 ## v0.2.1 — 2026-12-15
 
 Consolidated baseline `a6978bc` (v0.1.2 + v0.2) plus the v0.2.1 roadmap branches:
