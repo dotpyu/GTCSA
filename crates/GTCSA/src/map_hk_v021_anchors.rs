@@ -10,6 +10,17 @@ use glam::Vec3;
 pub enum AnchorKind {
     Extraction,
     HighValueLoot,
+    Storefront,
+    StoreRegister,
+    StoreSafe,
+    Fixer,
+    Cctv,
+    NeonSecurityBox,
+    BreakerBox,
+    BribeTerminal,
+    CashRoute,
+    Mission,
+    EventArea,
 }
 
 #[derive(Clone, Copy, Debug)]
