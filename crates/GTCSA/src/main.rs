@@ -4,6 +4,7 @@ mod bots;
 mod character_rig;
 mod cs2_map_import;
 mod explosives;
+mod gta_persist;
 mod hud_view;
 mod map_de_snow;
 mod map_hk_cyberpunk;
@@ -32,20 +33,23 @@ use engine_core::{FixedTimestep, GameMode, InputState, ModeConfig, ModeStateSnap
 use engine_physics::{CsMovementInput, DestructionSystem, HybridPhysicsWorld};
 use engine_render::{
     CameraParams, ContextOptions, DrawCmd, FrameFx, FrameParams, LaserSight, LocalLightGpu,
-    PresentModePreference, QualityPreset, RenderContext, Renderer, SpotLight, ViewMode, WeatherMode,
+    PresentModePreference, QualityPreset, RenderContext, Renderer, SpotLight, ViewMode,
+    WeatherMode,
 };
 
 use crate::ballistics::BallisticsSystem;
 use crate::bots::{Bot, BotProfile, SquadRole, Team};
 use crate::character_rig::{CharacterAnimState, RiggedCharacter};
 use crate::explosives::{ExplosivesSystem, GrenadeKind};
+use crate::gta_persist::FileGtaStash;
 use crate::map_de_snow::DeSnowMap;
 use crate::menu::{
     MenuAction, MenuNav, PauseAction, PauseMenu, SettingsValues, SplashMenu, SplashScreen,
 };
 use crate::modes::{
-    HUNT_STAGE_BREAK_SECS, HUNT_STARTING_BOUNTY, HuntEvent, HuntPhase, HuntState, HuntTargetKind,
-    MemoryStash, ModeState, RaidPhase, RaidState, StashStore,
+    FixerId, GtaEvent, GtaResponse, GtaStashStore, GtaState, HUNT_STAGE_BREAK_SECS,
+    HUNT_STARTING_BOUNTY, HuntEvent, HuntPhase, HuntState, HuntTargetKind, MemoryStash, MissionId,
+    ModeState, RaidPhase, RaidState, ResponseUnit, StashStore, escape_zone_at,
 };
 use crate::net_client::{CharacterChoice, DEFAULT_SFU_URL, NetClient, NetInbound, PlayerNetState};
 use crate::player::{CameraMode, LocalPlayer};
@@ -91,6 +95,8 @@ struct GameApp {
     remotes: HashMap<u32, RemotePlayer>,
     net_send_accum: f32,
     mode_state_send_accum: f32,
+    /// Last `gta_state` sequence folded into the local rules (stale frames drop).
+    net_gta_seq: u64,
     mp_respawn_timer: f32,
     sfu_url: String,
     lobby_open: bool,
@@ -150,6 +156,20 @@ struct GameApp {
     raid_smoke_accum: f32,
     raid_container_anchors: Vec<Vec3>,
     raid_extract_positions: [Vec3; 3],
+    /// v0.2.2 open-city persistence, wanted response force and journal.
+    gta_stash: FileGtaStash,
+    gta_response: GtaResponse,
+    gta_journal_open: bool,
+    gta_journal_index: usize,
+    gta_save_accum: f32,
+    /// Resolved `[E]` prompt from the anchor catalogue (fixer / objective / event).
+    gta_prompt: Option<String>,
+    /// `--gta-heat N` debug seeding for screenshots and QA.
+    gta_heat_debug: Option<u8>,
+    /// `--gta-journal` opens the journal on boot (screenshot runs).
+    gta_journal_debug: bool,
+    /// `--lobby` opens the multiplayer lobby on boot (screenshot runs).
+    lobby_debug_open: bool,
 }
 
 impl GameApp {
@@ -208,11 +228,35 @@ impl GameApp {
         let mut start_raid = false;
         let mut raid_debug_open = false;
         let mut squad_size = 2usize;
+        let mut gta_heat_debug: Option<u8> = None;
+        let mut gta_journal_debug = false;
+        let mut lobby_debug_open = false;
         let mut ai = 1;
         while ai < args.len() {
             match args[ai].as_str() {
                 "--raid" => {
                     start_raid = true;
+                    ai += 1;
+                }
+                "--gta" => {
+                    mode = GameMode::Gta;
+                    ai += 1;
+                }
+                "--gta-heat" if ai + 1 < args.len() => {
+                    gta_heat_debug = args[ai + 1]
+                        .parse::<u8>()
+                        .ok()
+                        .map(|stars| stars.min(crate::modes::GTA_MAX_HEAT_STARS));
+                    mode = GameMode::Gta;
+                    ai += 2;
+                }
+                "--gta-journal" => {
+                    gta_journal_debug = true;
+                    mode = GameMode::Gta;
+                    ai += 1;
+                }
+                "--lobby" => {
+                    lobby_debug_open = true;
                     ai += 1;
                 }
                 "--squad" if ai + 1 < args.len() => {
@@ -234,7 +278,7 @@ impl GameApp {
                         ),
                         Some(parsed) => mode = parsed,
                         None => eprintln!(
-                            "Unknown --mode '{}'; expected bomb | hunt | gunrace | siege",
+                            "Unknown --mode '{}'; expected bomb | hunt | gunrace | siege | gta",
                             args[ai + 1]
                         ),
                     }
@@ -425,6 +469,7 @@ impl GameApp {
             remotes: HashMap::new(),
             net_send_accum: 0.0,
             mode_state_send_accum: 0.0,
+            net_gta_seq: 0,
             mp_respawn_timer: 0.0,
             sfu_url,
             lobby_open: false,
@@ -485,6 +530,15 @@ impl GameApp {
             raid_smoke_accum: 0.0,
             raid_container_anchors: Vec::new(),
             raid_extract_positions: [Vec3::ZERO; 3],
+            gta_stash: FileGtaStash::open(),
+            gta_response: GtaResponse::new(),
+            gta_journal_open: false,
+            gta_journal_index: 0,
+            gta_save_accum: 0.0,
+            gta_prompt: None,
+            gta_heat_debug,
+            gta_journal_debug,
+            lobby_debug_open,
         }
     }
 
@@ -566,7 +620,7 @@ impl GameApp {
         self.menu.close();
         self.lobby_open = true;
         self.lobby_focus_code = true;
-        self.lobby_status = "SELECT A CHARACTER AND PRESS ENTER TO JOIN  [F4]-[F7] MODE".into();
+        self.lobby_status = "SELECT A CHARACTER AND PRESS ENTER TO JOIN  [F4]-[F8] MODE".into();
         self.toggle_cursor_lock(false);
     }
 
@@ -628,17 +682,475 @@ impl GameApp {
                     self.mode().display_name()
                 );
             }
-            // v0.2.2 Phase 2b integration hook: the open-city boot (player
-            // spawn, entrance props, HUD widgets) is owned by the main.rs /
-            // hud_view task. The rules already live in `modes::GtaState`.
-            GameMode::Gta => {
-                self.match_state.phase = RoundPhase::Live;
-                self.match_state.status_banner = format!(
-                    "{} - OPEN CITY RULES READY [PHASE 2b]",
-                    self.mode().display_name()
-                );
-            }
+            // v0.2.2 open city: Central spawn, GTA rules, wanted response.
+            GameMode::Gta => self.start_gta_sandbox(),
             _ => {}
+        }
+    }
+
+    /// Boots the v0.2.2 GTA sandbox: Central spawn, persisted wallet/rep/stash,
+    /// an empty wanted meter, street events and the response spawner. Used by
+    /// the splash select, `--mode gta` / `--gta` and a GTA SFU room join.
+    fn start_gta_sandbox(&mut self) {
+        let Some(map) = self.map.as_ref() else { return };
+        let spawn = self.gta_spawn_point(&map.spawn_ct);
+        self.raid = None;
+        self.raid_settled = false;
+        self.mode_state = crate::modes::ModeState::Gta(GtaState::new());
+        if let Some(gta) = self.mode_state.gta_mut() {
+            gta.load_profile(&self.gta_stash);
+            if let Some(stars) = self.gta_heat_debug {
+                gta.wanted.set_stars(stars);
+            }
+        }
+        self.player.respawn(spawn);
+        self.player.money = self.mode_state.gta().map_or(0, |gta| gta.cash);
+        self.player.slots = [
+            Some(WeaponInstance::new(WeaponKind::Ak47)),
+            Some(WeaponInstance::new(WeaponKind::Deagle)),
+            Some(WeaponInstance::new(WeaponKind::Knife)),
+            Some(WeaponInstance::new(WeaponKind::HeGrenade)),
+        ];
+        self.player.active_slot = 0;
+        self.player.scoped = false;
+        self.player.kills = 0;
+        self.player.deaths = 0;
+        self.match_state.buy_menu_open = false;
+        for bot in &mut self.bots {
+            bot.alive = false;
+            bot.sync_colliders(&mut self.physics);
+        }
+        self.gta_response.clear();
+        self.gta_journal_open = self.gta_journal_debug;
+        self.gta_journal_index = 0;
+        self.gta_prompt = None;
+        self.gta_save_accum = 0.0;
+        self.match_state.phase = RoundPhase::Live;
+        self.match_state.timer = 0.0;
+        self.match_state.killfeed.clear();
+        self.match_state.status_banner =
+            String::from("GTA: OPEN CITY - [J] FIXER JOURNAL  [E] INTERACT  [F8] GTA");
+        println!("[gta] profile store {}", self.gta_stash.path().display());
+        self.spawn_gta_fixer_placeholders();
+        self.sync_gta_response();
+    }
+
+    /// Central spawn: the first Des Voeux storefront on the HK map, otherwise the
+    /// map's own CT spawn for imported levels.
+    fn gta_spawn_point(&self, fallback: &Vec3) -> Vec3 {
+        if self.match_state.map_name == "HK CYBERPUNK" {
+            if let Some(store) = crate::map_hk_cyberpunk::v022_gta_anchors::stores().first() {
+                if crate::map_hk_cyberpunk::v022_gta_anchors::inside_playable_bounds(
+                    store.anchor.pos,
+                ) {
+                    return store.anchor.pos + Vec3::new(0.0, 0.05, 3.0);
+                }
+            }
+        }
+        *fallback
+    }
+
+    /// Places the four fixers at their catalogue anchors using the existing
+    /// rigged character templates as placeholders until the Fixer GLBs land.
+    fn spawn_gta_fixer_placeholders(&mut self) {
+        use crate::map_hk_cyberpunk::v022_gta_anchors as anchors;
+        const PLACEHOLDER_ID_BASE: u32 = 9_001;
+        for index in 0..anchors::fixers().len() {
+            remove_remote_player(
+                &mut self.physics,
+                &mut self.remotes,
+                PLACEHOLDER_ID_BASE + index as u32,
+            );
+        }
+        let characters = [
+            CharacterChoice::Punk,
+            CharacterChoice::Swat,
+            CharacterChoice::SciFi,
+            CharacterChoice::Botty,
+        ];
+        let mut spawned = Vec::new();
+        if let (Some(renderer), Some(templates)) =
+            (self.renderer.as_mut(), self.char_templates.as_ref())
+        {
+            for (index, fixer) in anchors::fixers().iter().take(characters.len()).enumerate() {
+                let state = PlayerNetState {
+                    pos: fixer.anchor.pos.to_array(),
+                    vel: [0.0; 3],
+                    yaw: 0.0,
+                    pitch: 0.0,
+                    body_yaw: std::f32::consts::PI,
+                    crouch_t: 0.0,
+                    pre_jump_t: 0.0,
+                    grounded: true,
+                    aim_blend: 0.0,
+                    weapon_idx: 0,
+                    hp: 100.0,
+                };
+                let id = PLACEHOLDER_ID_BASE + index as u32;
+                let remote = RemotePlayer::spawn(
+                    &mut self.physics,
+                    renderer,
+                    templates,
+                    id,
+                    fixer.anchor.name.to_ascii_uppercase(),
+                    characters[index],
+                    Some(state),
+                );
+                spawned.push((id, remote));
+            }
+        }
+        for (id, remote) in spawned {
+            self.remotes.insert(id, remote);
+        }
+    }
+
+    /// Street anchors the wanted response force can spawn on.
+    fn gta_response_anchors(&self) -> Vec<Vec3> {
+        use crate::map_hk_cyberpunk::v022_gta_anchors as anchors;
+        let mut positions: Vec<Vec3> = anchors::event_areas()
+            .iter()
+            .map(|e| e.anchor.pos)
+            .collect();
+        positions.extend(anchors::fixers().iter().map(|f| f.anchor.pos));
+        positions.extend(anchors::mission_anchors().iter().map(|m| m.anchor.pos));
+        // Storefront anchors are interiors; keep them as a last-resort fallback
+        // so police bodies never materialise inside a shop.
+        positions.extend(anchors::stores().iter().map(|s| s.anchor.pos));
+        if positions.is_empty() {
+            positions.push(self.player.controller.pos + Vec3::new(6.0, 0.0, 6.0));
+        }
+        positions
+    }
+
+    /// Reconciles the bot slots with the current wanted tier (spawn on
+    /// escalation, clear on decay). Driven entirely by `HeatTier::units()`.
+    fn sync_gta_response(&mut self) {
+        let Some(tier) = self.mode_state.gta().map(|gta| gta.wanted.tier()) else {
+            return;
+        };
+        let anchors = self.gta_response_anchors();
+        let rooftop = crate::map_hk_cyberpunk::v022_gta_anchors::fixers()
+            .get(2)
+            .map(|fixer| fixer.anchor.pos);
+        let directive = self.gta_response.sync(tier, anchors.len());
+        for slot in directive.despawn {
+            if let Some(bot) = self.bots.get_mut(slot) {
+                bot.alive = false;
+                bot.sync_colliders(&mut self.physics);
+            }
+        }
+        for (slot, spawn) in directive.spawn {
+            self.spawn_gta_response_unit(slot, spawn.unit, spawn.anchor, &anchors, rooftop);
+        }
+    }
+
+    /// Maps a wanted-response unit onto an existing bot profile and anchor.
+    fn spawn_gta_response_unit(
+        &mut self,
+        slot: usize,
+        unit: ResponseUnit,
+        anchor: usize,
+        anchors: &[Vec3],
+        rooftop: Option<Vec3>,
+    ) {
+        if slot >= self.bots.len() {
+            return;
+        }
+        let (profile, scale, tint) = match unit {
+            ResponseUnit::FootPatrol => (BotProfile::Assault, 1.0, Vec3::new(0.55, 0.70, 1.0)),
+            ResponseUnit::PatrolCar => (BotProfile::Runner, 0.98, Vec3::new(0.55, 0.72, 1.0)),
+            ResponseUnit::CyberSwatVan => (BotProfile::CyberSwat, 1.05, Vec3::new(0.45, 0.60, 1.0)),
+            ResponseUnit::ArmoredExo => (BotProfile::Juggernaut, 1.22, Vec3::new(1.0, 0.72, 0.35)),
+            ResponseUnit::RooftopSniper => (BotProfile::Sniper, 1.0, Vec3::new(0.78, 0.58, 1.0)),
+            _ => (BotProfile::Assault, 1.0, Vec3::ONE),
+        };
+        let pos = if unit == ResponseUnit::RooftopSniper {
+            rooftop.unwrap_or_else(|| anchors.get(anchor).copied().unwrap_or(Vec3::ZERO))
+        } else {
+            anchors.get(anchor).copied().unwrap_or(Vec3::ZERO)
+        };
+        let bot = &mut self.bots[slot];
+        bot.respawn(&mut self.physics, pos);
+        println!(
+            "[gta] response slot={slot} unit={} pos=({:.1},{:.1},{:.1})",
+            unit.label(),
+            pos.x,
+            pos.y,
+            pos.z
+        );
+        bot.name = unit.label().to_string();
+        bot.profile = profile;
+        bot.weapon = profile.default_weapon();
+        bot.hp = profile.max_hp();
+        bot.max_hp = profile.max_hp();
+        bot.armor = profile.armor();
+        bot.has_helmet = profile.is_boss();
+        bot.body_scale = scale;
+        bot.tint = tint;
+        bot.fire_cooldown = 0.9 + slot as f32 * 0.35;
+        bot.sync_colliders(&mut self.physics);
+    }
+
+    /// Applies one rules event to HUD/audio/response state.
+    fn apply_gta_events(&mut self, events: Vec<GtaEvent>) {
+        for event in events {
+            match event {
+                GtaEvent::HeatEscalated { tier, stars } => {
+                    self.match_state
+                        .killfeed
+                        .push((format!("WANTED {} STARS - {}", stars, tier.label()), 5.0));
+                    self.audio.play_2d(SoundId::Tinnitus, -10.0);
+                }
+                GtaEvent::HeatCleared => {
+                    self.match_state
+                        .killfeed
+                        .push((String::from("WANTED CLEARED"), 4.5));
+                    self.sync_gta_response();
+                }
+                GtaEvent::MissionStarted { id, .. } => {
+                    self.match_state
+                        .killfeed
+                        .push((format!("CONTRACT: {}", id.title()), 5.0));
+                    self.audio.play_2d(SoundId::HitmarkerHead, -8.0);
+                }
+                GtaEvent::MissionObjective { label, .. } => {
+                    self.match_state
+                        .killfeed
+                        .push((format!("OBJECTIVE: {label}"), 4.5));
+                    self.audio.play_2d(SoundId::HitmarkerHead, -6.0);
+                }
+                GtaEvent::MissionCompleted { id, payout } => {
+                    self.match_state.killfeed.push((
+                        format!(
+                            "{} COMPLETE  +${}  +{} REP  +${} STASH",
+                            id.title(),
+                            payout.cash,
+                            payout.reputation,
+                            payout.stash
+                        ),
+                        6.0,
+                    ));
+                    self.audio.play_2d(SoundId::HitmarkerHead, -3.0);
+                    self.flush_gta_profile();
+                }
+                GtaEvent::MissionFailed { id } => {
+                    self.match_state
+                        .killfeed
+                        .push((format!("{} FAILED", id.title()), 5.0));
+                }
+                GtaEvent::StreetEventStarted { kind, .. } => {
+                    self.match_state
+                        .killfeed
+                        .push((format!("{} LIVE", kind.label()), 5.0));
+                }
+                GtaEvent::StreetEventExpired { kind } => {
+                    self.match_state
+                        .killfeed
+                        .push((format!("{} EXPIRED", kind.label()), 4.0));
+                }
+                GtaEvent::StreetEventClaimed { kind, reward } => {
+                    self.match_state.killfeed.push((
+                        format!(
+                            "{} +${} +{} REP",
+                            kind.label(),
+                            reward.cash,
+                            reward.reputation
+                        ),
+                        5.0,
+                    ));
+                    self.audio.play_2d(SoundId::HitmarkerHead, -5.0);
+                }
+                GtaEvent::CohortWiped { faction, .. } => {
+                    self.match_state
+                        .killfeed
+                        .push((format!("{} WIPED", faction.label()), 4.0));
+                }
+            }
+        }
+    }
+
+    /// One GTA fixed step: advance the rules once with the player's escape zone
+    /// (never through `ModeState::tick`, which would double-tick), keep the
+    /// wanted response in sync, resolve interaction prompts and autosave.
+    fn step_gta_rules(&mut self, dt: f32) {
+        if self.mode_state.gta().is_none() {
+            return;
+        }
+        let pos = self.player.controller.pos;
+        let zone = escape_zone_at([pos.x, pos.y, pos.z]);
+        let events = self
+            .mode_state
+            .gta_mut()
+            .map(|gta| gta.tick(dt, zone))
+            .unwrap_or_default();
+        self.apply_gta_events(events);
+        // Heat decay despawns bodies without an explicit event, so reconcile
+        // every step; `sync` is a no-op while the tier is unchanged.
+        self.sync_gta_response();
+        self.update_gta_prompt();
+        if self.player.hp <= 0.0 {
+            self.on_gta_player_death();
+        }
+        self.gta_save_accum += dt;
+        if self.gta_save_accum >= 5.0 {
+            self.gta_save_accum = 0.0;
+            self.flush_gta_profile();
+        }
+    }
+
+    /// Resolves the `[E]` prompt: fixer > active objective > street event.
+    fn update_gta_prompt(&mut self) {
+        let pos = self.player.controller.pos;
+        let mut prompt = crate::map_hk_cyberpunk::v022_gta_anchors::fixers()
+            .iter()
+            .find(|fixer| pos.distance(fixer.anchor.pos) <= fixer.anchor.radius.max(3.0))
+            .map(|fixer| format!("[E] TALK TO {}", fixer.anchor.name.to_ascii_uppercase()));
+        if prompt.is_none() {
+            if let Some(gta) = self.mode_state.gta() {
+                if let Some(mission) = gta.active_mission() {
+                    if let Some(anchor) = gta_objective_anchor(mission.id, mission.objective) {
+                        if pos.distance(anchor) <= 5.0 {
+                            prompt = Some(format!("[E] {}", mission.objective_label()));
+                        }
+                    }
+                }
+                if prompt.is_none() {
+                    for event in gta.active_events() {
+                        if let Some(area) = gta_event_area(event.anchor) {
+                            if pos.distance(area.anchor.pos) <= area.anchor.radius.max(4.0) {
+                                prompt = Some(format!("[E] CLAIM {}", event.kind.label()));
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        self.gta_prompt = prompt;
+    }
+
+    /// `[E]` on a fixer opens (and accepts) their contract, at an objective
+    /// anchor advances it, and inside an event area claims the event.
+    fn gta_interact(&mut self) {
+        let pos = self.player.controller.pos;
+        if let Some((index, fixer)) = crate::map_hk_cyberpunk::v022_gta_anchors::fixers()
+            .iter()
+            .enumerate()
+            .find(|(_, fixer)| pos.distance(fixer.anchor.pos) <= fixer.anchor.radius.max(3.0))
+        {
+            self.gta_journal_index = index;
+            self.gta_journal_open = true;
+            self.match_state.status_banner = format!(
+                "FIXER {} - [ENTER] ACCEPT  [J] JOURNAL",
+                fixer.anchor.name.to_ascii_uppercase()
+            );
+            self.gta_accept_mission(fixer_id_for_index(index));
+            return;
+        }
+        let mission = self.mode_state.gta().and_then(|gta| {
+            gta.active_mission().map(|mission| {
+                (
+                    mission.id,
+                    mission.objective,
+                    gta_objective_anchor(mission.id, mission.objective),
+                )
+            })
+        });
+        if let Some((_, _, Some(anchor))) = mission {
+            if pos.distance(anchor) <= 5.0 {
+                let events = self
+                    .mode_state
+                    .gta_mut()
+                    .map(|gta| gta.advance_mission(1.0))
+                    .unwrap_or_default();
+                self.apply_gta_events(events);
+                return;
+            }
+        }
+        if let Some(anchor) = self.mode_state.gta().and_then(|gta| {
+            gta.active_events()
+                .find(|event| {
+                    gta_event_area(event.anchor).is_some_and(|area| {
+                        pos.distance(area.anchor.pos) <= area.anchor.radius.max(4.0)
+                    })
+                })
+                .map(|event| event.anchor)
+        }) {
+            let claimed = self.mode_state.gta_mut().and_then(|gta| {
+                let kind = gta
+                    .active_events()
+                    .find(|event| event.anchor == anchor)
+                    .map(|event| event.kind);
+                gta.claim_event(anchor).map(|reward| (kind, reward))
+            });
+            if let Some((Some(kind), reward)) = claimed {
+                self.apply_gta_events(vec![GtaEvent::StreetEventClaimed { kind, reward }]);
+                self.flush_gta_profile();
+            }
+        }
+    }
+
+    /// Accepts a contract from the journal/fixer prompt.
+    fn gta_accept_mission(&mut self, id: MissionId) {
+        let events = self
+            .mode_state
+            .gta_mut()
+            .map(|gta| gta.accept_mission(id))
+            .unwrap_or_default();
+        if events.is_empty() {
+            self.match_state.status_banner =
+                String::from("FINISH OR ABANDON THE ACTIVE CONTRACT FIRST [X]");
+            return;
+        }
+        self.apply_gta_events(events);
+    }
+
+    /// `[X]` abandons the active contract (no payout).
+    fn gta_abandon_mission(&mut self) {
+        let events = self
+            .mode_state
+            .gta_mut()
+            .map(|gta| gta.fail_mission())
+            .unwrap_or_default();
+        if events.is_empty() {
+            self.match_state.status_banner = String::from("NO ACTIVE CONTRACT TO ABANDON");
+            return;
+        }
+        self.match_state.status_banner = String::from("CONTRACT ABANDONED");
+        self.apply_gta_events(events);
+    }
+
+    /// Wasted: the contract fails, the player wakes at the Central safehouse and
+    /// wanted heat carries over.
+    fn on_gta_player_death(&mut self) {
+        if self.match_state.phase == RoundPhase::RoundEnd {
+            return;
+        }
+        let spawn = self.gta_spawn_point(&Vec3::new(0.0, 0.1, -24.0));
+        self.player.respawn(spawn);
+        self.player.deaths = self.player.deaths.saturating_add(1);
+        let events = self
+            .mode_state
+            .gta_mut()
+            .map(|gta| gta.fail_mission())
+            .unwrap_or_default();
+        self.apply_gta_events(events);
+        self.match_state.killfeed.push((
+            String::from("WASTED - FIXER CONTRACT LOST, HEAT CARRIES OVER"),
+            6.0,
+        ));
+        self.match_state.phase = RoundPhase::Live;
+        self.sync_gta_response();
+    }
+
+    /// Flushes wallet, reputation and stash through the GTA store.
+    fn flush_gta_profile(&mut self) {
+        let Some(gta) = self.mode_state.gta() else {
+            return;
+        };
+        let profile = gta.profile();
+        if let Err(err) = self.gta_stash.save_profile(&profile) {
+            eprintln!("[gta] profile save failed: {err}");
         }
     }
 
@@ -1051,6 +1563,11 @@ impl GameApp {
         // Esc opens the pause overlay; it is the only in-game modal besides the
         // lobby and it owns the quality row. F4 is left to the lobby below.
         if self.input.was_key_pressed(KeyCode::Escape) {
+            if self.gta_journal_open {
+                // Esc closes the journal before it reaches the pause menu.
+                self.gta_journal_open = false;
+                return;
+            }
             if self.match_state.buy_menu_open {
                 // Preserve the old buy-menu cursor toggle.
                 self.toggle_cursor_lock(!self.input.cursor_locked);
@@ -1096,6 +1613,44 @@ impl GameApp {
                 }
             }
             return;
+        }
+        if self.mode_state.mode() == GameMode::Gta {
+            // Fixer journal overlay [J] / Esc-close, plus the journal's own
+            // accept and abandon keys. Kept ahead of the combat hotkeys so the
+            // modal never leaks input into the world.
+            if self.input.was_key_pressed(KeyCode::KeyJ) {
+                self.gta_journal_open = !self.gta_journal_open;
+                if !self.gta_journal_open {
+                    self.gta_prompt = None;
+                }
+                return;
+            }
+            if self.gta_journal_open {
+                if self.input.was_key_pressed(KeyCode::ArrowUp)
+                    || self.input.was_key_pressed(KeyCode::KeyW)
+                {
+                    self.gta_journal_index = (self.gta_journal_index + 3) % 4;
+                } else if self.input.was_key_pressed(KeyCode::ArrowDown)
+                    || self.input.was_key_pressed(KeyCode::KeyS)
+                {
+                    self.gta_journal_index = (self.gta_journal_index + 1) % 4;
+                } else if self.input.was_key_pressed(KeyCode::Enter)
+                    || self.input.was_key_pressed(KeyCode::NumpadEnter)
+                {
+                    self.gta_accept_mission(fixer_id_for_index(self.gta_journal_index));
+                } else if self.input.was_key_pressed(KeyCode::KeyX) {
+                    self.gta_abandon_mission();
+                }
+                return;
+            }
+            if self.input.was_key_pressed(KeyCode::KeyE) {
+                self.gta_interact();
+                return;
+            }
+            if self.input.was_key_pressed(KeyCode::KeyX) {
+                self.gta_abandon_mission();
+                return;
+            }
         }
         if self.input.was_key_pressed(KeyCode::F5) && self.mode() == GameMode::Hunt {
             self.match_state.buy_menu_open = false;
@@ -1276,6 +1831,8 @@ impl GameApp {
 
         // Always poll SFU network even while M menu is open so Enter -> Connected closes the menu immediately
         let mut lock_cursor_on_join = false;
+        let mut join_gta_room = false;
+        let gta_room = self.mode_state.mode() == GameMode::Gta;
         if let Some(nc) = &mut self.net {
             let events = nc.poll();
             for ev in events {
@@ -1294,6 +1851,9 @@ impl GameApp {
                     } => {
                         self.net_mode = mode;
                         self.net_mode_state = mode_state;
+                        // Sequence numbers restart per room, so drop the old
+                        // watermark before applying this room's gta_state.
+                        self.net_gta_seq = 0;
                         self.lobby_status = match &self.net_mode {
                             Some(cfg) => format!(
                                 "JOINED LOBBY #{lobby} (ID {my_id}) {} v{protocol} {}/{}",
@@ -1310,6 +1870,11 @@ impl GameApp {
                                 let mut ids = vec![my_id];
                                 ids.extend(peers.iter().map(|p| p.id));
                                 self.mode_state = ModeState::new(gm, &ids);
+                            } else if gm == GameMode::Gta {
+                                // Joining a GTA room boots the open-city sandbox,
+                                // never a raid or a deathmatch clock.
+                                join_gta_room = true;
+                                self.raid = None;
                             }
                         }
                         self.match_state.phase = RoundPhase::Live;
@@ -1495,6 +2060,16 @@ impl GameApp {
                             raid.apply_remote(&snapshot.state);
                         }
                     }
+                    NetInbound::GtaState { snapshot } => {
+                        // gta_state is authoritative-by-sequence: drop stale
+                        // frames and fold the newest city snapshot into the rules.
+                        if snapshot.seq > self.net_gta_seq {
+                            self.net_gta_seq = snapshot.seq;
+                            if let Some(gta) = self.mode_state.gta_mut() {
+                                gta.apply_remote(&snapshot.state);
+                            }
+                        }
+                    }
                     NetInbound::Stash { stash } => {
                         self.lobby_status = format!(
                             "STASH {} CR  {} ITEMS  REV {}",
@@ -1534,6 +2109,22 @@ impl GameApp {
             self.toggle_cursor_lock(true);
             return;
         }
+        if join_gta_room {
+            self.start_gta_sandbox();
+            // Welcome snapshots: `mode_state.data.gta` and the dedicated
+            // `gta_state` frame both fold into the fresh sandbox.
+            if let Some(snapshot) = self.net_mode_state.clone() {
+                self.mode_state.apply_remote(&snapshot);
+            }
+            if let Some(snapshot) = self.net.as_ref().and_then(|net| net.gta_state.clone()) {
+                if let Some(gta) = self.mode_state.gta_mut() {
+                    gta.apply_remote(&snapshot.state);
+                }
+                self.net_gta_seq = snapshot.seq;
+            }
+            self.match_state.phase = RoundPhase::Live;
+            self.match_state.status_banner = String::from("GTA ROOM - OPEN CITY SANDBOX ONLINE");
+        }
         // Pause game simulation while Multiplayer Lobby [M] menu is open
         if self.lobby_open {
             self.input.mouse_delta = (0.0, 0.0);
@@ -1543,6 +2134,13 @@ impl GameApp {
         // The Esc pause overlay freezes local simulation (network polling above
         // still runs) so quality changes can be inspected on a still frame.
         if self.pause_open {
+            self.input.mouse_delta = (0.0, 0.0);
+            self.queued_fire_click = false;
+            return;
+        }
+        // The Fixer journal is a modal overlay: freeze the open city while it is
+        // open, the same way the lobby and pause menus do.
+        if self.gta_journal_open {
             self.input.mouse_delta = (0.0, 0.0);
             self.queued_fire_click = false;
             return;
@@ -1944,6 +2542,24 @@ impl GameApp {
                 for bot in &mut self.bots {
                     bot.hear_noise(muzzle, noise);
                 }
+                // Open-city crime hook: every gunshot raises wanted heat. The
+                // full rules tick (and response spawn) runs at the end of the
+                // step, after the map/renderer borrows are released.
+                if self.mode_state.mode() == GameMode::Gta {
+                    let events = self
+                        .mode_state
+                        .gta_mut()
+                        .map(|gta| gta.on_gunshot())
+                        .unwrap_or_default();
+                    for event in events {
+                        if let GtaEvent::HeatEscalated { tier, stars } = event {
+                            self.match_state
+                                .killfeed
+                                .push((format!("WANTED {} STARS - {}", stars, tier.label()), 5.0));
+                            self.audio.play_2d(SoundId::Tinnitus, -10.0);
+                        }
+                    }
+                }
             }
         }
 
@@ -2055,10 +2671,15 @@ impl GameApp {
                 }
                 // Publish the GUNRACE / COOP_SIEGE rule snapshot at 10 Hz; the
                 // Worker sequences it and relays it to the rest of the room.
+                // GTA rooms publish the dedicated `gta_state` channel instead.
                 self.mode_state_send_accum += dt;
                 if self.mode_state_send_accum >= 0.1 {
                     self.mode_state_send_accum = 0.0;
-                    if let Some(data) = self.mode_state.wire_state() {
+                    if gta_room {
+                        if let Some(gta) = self.mode_state.gta() {
+                            nc.send_gta_state(&gta.net_state());
+                        }
+                    } else if let Some(data) = self.mode_state.wire_state() {
                         nc.send_mode_state(&data);
                     }
                     // RAID rooms publish the extraction clock and window through
@@ -2206,8 +2827,10 @@ impl GameApp {
         }
 
         // Non-HUNT modes advance their own timers here so the SFU integration can
-        // publish ModeSnapshot. HUNT advances after round progression below.
-        if self.mode_state.mode() != GameMode::Hunt {
+        // publish ModeSnapshot. HUNT advances after round progression below, and
+        // GTA ticks its own rules with the real escape zone at the end of the
+        // step (never through `ModeState::tick`, which would double-tick).
+        if self.mode_state.mode() != GameMode::Hunt && self.mode_state.mode() != GameMode::Gta {
             let _ = self.mode_state.tick(dt);
         }
 
@@ -2311,6 +2934,13 @@ impl GameApp {
 
         if self.mode_state.mode() == GameMode::Hunt {
             self.step_hunt_rules(dt, &bots_alive_before);
+        }
+        // Open-city rules run once per fixed step, after the map/renderer
+        // borrows above are released. This is the only GTA tick; the generic
+        // `ModeState::tick` skips GTA so heat, events and the response force
+        // never advance twice per frame.
+        if self.mode_state.mode() == GameMode::Gta {
+            self.step_gta_rules(dt);
         }
     }
 
@@ -2419,7 +3049,11 @@ impl GameApp {
         }
         if !self.net.as_ref().is_some_and(|n| n.connected) {
             for bot in &self.bots {
-                if self.screenshot_path.is_none() || self.test_bullet_time || self.raid.is_some() {
+                if self.screenshot_path.is_none()
+                    || self.test_bullet_time
+                    || self.raid.is_some()
+                    || self.mode_state.mode() == GameMode::Gta
+                {
                     bot.append_draws(&map.assets, self.player.bullet_time_blend, &mut world_draws);
                 }
             }
@@ -2599,11 +3233,20 @@ impl GameApp {
             },
         };
 
+        let gta_hud = self.mode_state.gta().map(|gta| hud_view::GtaHudState {
+            state: gta,
+            journal_open: self.gta_journal_open,
+            journal_index: self.gta_journal_index,
+            prompt: self.gta_prompt.clone(),
+            view_proj: proj * cam_view,
+            player_pos: self.player.controller.pos,
+        });
         let mode_hud = hud_view::ModeHudState {
             mode: self.mode_state.mode(),
             hunt: self.mode_state.hunt(),
             gunrace: self.mode_state.gunrace(),
             siege: self.mode_state.siege(),
+            gta: gta_hud,
         };
 
         if self.no_hud || (self.screenshot_path.is_some() && !self.screenshot_hud) {
@@ -2922,6 +3565,12 @@ impl ApplicationHandler for GameApp {
             self.raid_auto_start = false;
             self.start_raid();
         }
+        if self.lobby_debug_open {
+            self.lobby_mode = GameMode::Gta;
+            self.lobby_raid = false;
+            self.selected_char = Some(CharacterChoice::Sul);
+            self.open_multiplayer_lobby();
+        }
         self.sync_settings_from_scene();
         self.toggle_cursor_lock(!self.menu.is_open());
     }
@@ -3008,6 +3657,13 @@ impl ApplicationHandler for GameApp {
                                 self.lobby_raid = true;
                                 self.lobby_status =
                                     "ROOM MODE: RAID (1-4 CO-OP, 25 MIN, EXTRACT)".into();
+                                return;
+                            }
+                            KeyCode::F8 => {
+                                self.lobby_raid = false;
+                                self.lobby_mode = GameMode::Gta;
+                                self.lobby_status =
+                                    "ROOM MODE: GTA (1-4 OPEN CITY, SANDBOX)".into();
                                 return;
                             }
                             KeyCode::Enter | KeyCode::NumpadEnter => {
@@ -3223,6 +3879,52 @@ fn weapon_mesh_and_mat(assets: &crate::map_de_snow::MapAssets, kind: WeaponKind)
         WeaponKind::SmokeGrenade => (assets.smoke_mesh, assets.mat_smoke),
         WeaponKind::Flashbang => (assets.flash_mesh, assets.mat_flash),
     }
+}
+
+/// Resolves a street-event anchor id to its catalogue area. The rule state uses
+/// a monotonic spawn counter, so the two catalogue volumes are reused modulo
+/// their count after the first two events.
+fn gta_event_area(
+    anchor: usize,
+) -> Option<&'static crate::map_hk_cyberpunk::v022_gta_anchors::EventArea> {
+    let areas = crate::map_hk_cyberpunk::v022_gta_anchors::event_areas();
+    if areas.is_empty() {
+        None
+    } else {
+        areas.get(anchor % areas.len())
+    }
+}
+
+/// Journal rows follow [`crate::modes::FixerId::ALL`] order.
+fn fixer_id_for_index(index: usize) -> MissionId {
+    [
+        FixerId::AuntieMei,
+        FixerId::KieranVance,
+        FixerId::ZeroNine,
+        FixerId::BigFai,
+    ]
+    .get(index)
+    .copied()
+    .unwrap_or(FixerId::AuntieMei)
+    .mission()
+}
+
+/// Maps a Phase 2 contract objective onto a Phase 3a mission anchor (the four
+/// catalogue missions stand in for the Fixer GLB vignettes until Phase 3).
+fn gta_objective_anchor(mission: MissionId, stage: u32) -> Option<Vec3> {
+    use crate::map_hk_cyberpunk::v022_gta_anchors as anchors;
+    let mapped = match mission {
+        MissionId::NeonShakedown => anchors::MissionId::NeonDragon,
+        MissionId::CanalCourier => anchors::MissionId::DesVoeuxWarehouse,
+        MissionId::DataCathedral => anchors::MissionId::MidLevelsInspection,
+        MissionId::HarbourHaul => anchors::MissionId::TramHeist,
+    };
+    let mut stages: Vec<&anchors::MissionAnchor> = anchors::mission_anchors_for(mapped).collect();
+    if stages.is_empty() {
+        return None;
+    }
+    stages.sort_by_key(|anchor| anchor.stage);
+    Some(stages[(stage as usize).min(stages.len() - 1)].anchor.pos)
 }
 
 fn main() {

@@ -5,8 +5,9 @@ use crate::menu::{
     SplashMenu, SplashScreen,
 };
 use crate::modes::{
-    CoopSiegeState, GunRaceState, HUNT_TARGET_COUNT, HuntPhase, HuntState, RAID_EXTRACT_SECS,
-    RaidPhase, RaidState, SIEGE_CORE_MAX_HP, SIEGE_WAVES, SiegePhase,
+    CoopSiegeState, FixerId, GTA_MAX_HEAT_STARS, GtaState, GunRaceState, HUNT_TARGET_COUNT,
+    HuntPhase, HuntState, MissionId, MissionPhase, RAID_EXTRACT_SECS, RaidPhase, RaidState,
+    SIEGE_CORE_MAX_HP, SIEGE_WAVES, SiegePhase,
 };
 use crate::net_client::CharacterChoice;
 use crate::player::LocalPlayer;
@@ -393,7 +394,8 @@ fn draw_mode_select_page(hud: &mut Hud2d, size: (u32, u32), menu: &SplashMenu, x
     }
 }
 
-fn draw_settings_page(    hud: &mut Hud2d,
+fn draw_settings_page(
+    hud: &mut Hud2d,
     size: (u32, u32),
     menu: &SplashMenu,
     settings: &SettingsValues,
@@ -473,13 +475,7 @@ fn draw_settings_page(    hud: &mut Hud2d,
         ),
         other => other.hint().to_string(),
     };
-    hud.push_text(
-        x + 16.0,
-        hint_y + 11.0,
-        1.7,
-        &hint,
-        [0.90, 0.94, 1.0, 1.0],
-    );
+    hud.push_text(x + 16.0, hint_y + 11.0, 1.7, &hint, [0.90, 0.94, 1.0, 1.0]);
 }
 
 pub struct LobbyHudState<'a> {
@@ -505,6 +501,19 @@ pub struct ModeHudState<'a> {
     pub hunt: Option<&'a HuntState>,
     pub gunrace: Option<&'a GunRaceState>,
     pub siege: Option<&'a CoopSiegeState>,
+    pub gta: Option<GtaHudState<'a>>,
+}
+
+/// Open-city HUD inputs: rule state plus the journal selection and the
+/// interaction prompt the host resolved from the anchor catalogue.
+pub struct GtaHudState<'a> {
+    pub state: &'a GtaState,
+    pub journal_open: bool,
+    pub journal_index: usize,
+    /// e.g. `"[E] TALK TO AUNTIE MEI"` when the player stands at a fixer.
+    pub prompt: Option<String>,
+    pub view_proj: Mat4,
+    pub player_pos: Vec3,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -664,6 +673,49 @@ pub fn build_hud(
             format!("{} BOTS LEFT", siege.bots_remaining)
         };
         hud.push_text(cx + 22.0, 22.0, 1.9, &status, [1.0, 1.0, 1.0, 1.0]);
+    } else if let Some(gta) = &mode.gta {
+        let snap = gta.state.snapshot();
+        hud.push_rect(cx - 230.0, 12.0, 460.0, 38.0, [0.05, 0.07, 0.10, 0.80]);
+        hud.push_text(
+            cx - 218.0,
+            20.0,
+            1.8,
+            &format!("{}  ${}", snap.phase.label(), snap.cash),
+            [1.0, 0.82, 0.30, 1.0],
+        );
+        let stars: String = (0..GTA_MAX_HEAT_STARS)
+            .map(|i| if i < snap.stars { '*' } else { '-' })
+            .collect();
+        hud.push_text(
+            cx - 38.0,
+            19.0,
+            2.1,
+            &stars,
+            if snap.stars > 0 {
+                [1.0, 0.35, 0.28, 1.0]
+            } else {
+                [0.55, 0.62, 0.72, 1.0]
+            },
+        );
+        hud.push_text(
+            cx - 218.0,
+            36.0,
+            1.3,
+            &format!(
+                "REP {}  STASH ${}  {}",
+                snap.reputation,
+                snap.stash_credits,
+                snap.tier.label()
+            ),
+            [0.55, 0.95, 0.72, 1.0],
+        );
+        hud.push_text(
+            cx + 78.0,
+            36.0,
+            1.3,
+            &format!("NEXT EVENT {:.0}s", snap.next_event_in),
+            [0.75, 0.88, 1.0, 1.0],
+        );
     } else if lobby.connected {
         let mode_label = lobby.mode.map(|m| m.label.as_str()).unwrap_or("DEATHMATCH");
         hud.push_rect(cx - 150.0, 12.0, 300.0, 38.0, [0.05, 0.07, 0.10, 0.78]);
@@ -809,6 +861,124 @@ pub fn build_hud(
         );
         hud.push_rect(cx - 160.0, 80.0, 320.0, 5.0, [0.10, 0.12, 0.16, 0.95]);
         hud.push_rect(cx - 160.0, 80.0, 320.0 * frac, 5.0, [0.25, 0.75, 1.0, 1.0]);
+    }
+
+    // v0.2.2 open city: active contract, objective progress and event markers.
+    if let Some(gta) = &mode.gta {
+        let px = 14.0;
+        let py = 186.0;
+        hud.push_rect(px, py, 330.0, 96.0, [0.05, 0.06, 0.09, 0.82]);
+        let mission = gta.state.active_mission();
+        match mission {
+            Some(mission) => {
+                hud.push_text(
+                    px + 10.0,
+                    py + 7.0,
+                    1.5,
+                    &format!(
+                        "{}  -  {}",
+                        mission.fixer.display_name(),
+                        mission.id.title()
+                    ),
+                    NEON_AMBER,
+                );
+                hud.push_text(
+                    px + 10.0,
+                    py + 27.0,
+                    1.35,
+                    &format!(
+                        "OBJ {}/{}  {}",
+                        mission.objective + 1,
+                        mission.objective_count(),
+                        mission.objective_label()
+                    ),
+                    [1.0, 0.9, 0.65, 1.0],
+                );
+                hud.push_rect(px + 10.0, py + 48.0, 300.0, 7.0, [0.12, 0.12, 0.15, 1.0]);
+                hud.push_rect(
+                    px + 10.0,
+                    py + 48.0,
+                    300.0 * mission.progress.clamp(0.0, 1.0),
+                    7.0,
+                    NEON_TEAL,
+                );
+                hud.push_text(
+                    px + 10.0,
+                    py + 63.0,
+                    1.25,
+                    &format!(
+                        "PAYOUT ${}  REP {}  STASH ${}   [E] OBJECTIVE  [X] ABANDON",
+                        mission.payout.cash, mission.payout.reputation, mission.payout.stash
+                    ),
+                    [0.55, 0.95, 0.72, 1.0],
+                );
+            }
+            None => {
+                hud.push_text(px + 10.0, py + 7.0, 1.5, "FREE ROAM", NEON_AMBER);
+                hud.push_text(
+                    px + 10.0,
+                    py + 27.0,
+                    1.35,
+                    "NO ACTIVE CONTRACT - FIND A FIXER OR OPEN THE JOURNAL",
+                    [0.80, 0.86, 0.95, 1.0],
+                );
+                hud.push_text(
+                    px + 10.0,
+                    py + 47.0,
+                    1.25,
+                    "FIXERS: AUNTIE MEI / KIERAN VANCE / ZERO-NINE / BIG FAI",
+                    [0.55, 0.95, 0.72, 1.0],
+                );
+            }
+        }
+        hud.push_text(
+            px + 10.0,
+            py + 81.0,
+            1.2,
+            &format!(
+                "WANTED {}  HEAT {:.0}%  COHORTS {}  [J] JOURNAL",
+                gta.state.wanted.tier().label(),
+                gta.state.wanted.heat,
+                gta.state.snapshot().cohorts_active
+            ),
+            [0.78, 0.84, 0.94, 1.0],
+        );
+
+        // Street-event markers projected from the anchor catalogue.
+        for event in gta.state.active_events() {
+            let areas = crate::map_hk_cyberpunk::v022_gta_anchors::event_areas();
+            let Some(area) = (!areas.is_empty()).then(|| &areas[event.anchor % areas.len()]) else {
+                continue;
+            };
+            let world = area.anchor.pos + Vec3::Y * 2.4;
+            let clip = gta.view_proj * Vec4::from((world, 1.0));
+            if clip.w <= 0.2 {
+                continue;
+            }
+            let ndc = clip.truncate() / clip.w;
+            if ndc.x.abs() > 0.96 || ndc.y.abs() > 0.96 || ndc.z <= 0.0 || ndc.z >= 1.0 {
+                continue;
+            }
+            let sx = (ndc.x * 0.5 + 0.5) * w;
+            let sy = (0.5 - ndc.y * 0.5) * h;
+            let dist = gta.player_pos.distance(area.anchor.pos);
+            let label = format!("{}  {:.0}m", event.kind.label(), dist);
+            let tw = label.len() as f32 * 7.4 + 10.0;
+            let col = if event.kind == crate::modes::StreetEventKind::TurfWar {
+                [1.0, 0.45, 0.30, 0.95]
+            } else {
+                [1.0, 0.85, 0.30, 0.95]
+            };
+            hud.push_rect(sx - tw * 0.5, sy - 12.0, tw, 16.0, [0.04, 0.06, 0.10, 0.72]);
+            hud.push_text(sx - tw * 0.5 + 5.0, sy - 9.0, 1.3, &label, col);
+        }
+
+        // Fixer / objective interaction prompt.
+        if let Some(prompt) = &gta.prompt {
+            let tw = prompt.len() as f32 * 7.8 + 22.0;
+            hud.push_rect(cx - tw * 0.5, h - 214.0, tw, 24.0, [0.05, 0.09, 0.07, 0.88]);
+            hud.push_text(cx - tw * 0.5 + 11.0, h - 207.0, 1.5, prompt, NEON_TEAL);
+        }
     }
 
     if match_state.phase == RoundPhase::RoundEnd
@@ -974,14 +1144,26 @@ pub fn build_hud(
     );
     hud.push_rect(w - 310.0, 16.0, 294.0, 44.0, [0.04, 0.06, 0.09, 0.65]);
     hud.push_text(w - 300.0, 22.0, 1.7, &env_txt, [0.75, 0.92, 1.0, 0.95]);
-    let controls = if mode.hunt.is_some() {
+    let controls = if mode.gta.is_some() {
+        "[V]CAM [J]JOURNAL [E]INTERACT [ESC]MENU"
+    } else if mode.hunt.is_some() {
         "[V]CAM [B]BUY [ALT+T]MAG [5][6]MED [F5]RETRY"
     } else if mode.gunrace.is_some() || mode.siege.is_some() {
         "[V]CAM [F1]SKY [F2]PRECIP [M]LOBBY"
     } else {
         "[V]CAM [ALT+T]MAG [5][6]MED [B]MODE/BUY"
     };
-    hud.push_text(w - 300.0, 40.0, 1.45, controls, [0.7, 0.75, 0.82, 0.9]);
+    hud.push_text(
+        if mode.gta.is_some() {
+            w - 480.0
+        } else {
+            w - 300.0
+        },
+        40.0,
+        1.45,
+        controls,
+        [0.7, 0.75, 0.82, 0.9],
+    );
 
     // Killfeed below telemetry
     for (idx, (msg, ttl)) in match_state.killfeed.iter().enumerate() {
@@ -1024,8 +1206,14 @@ pub fn build_hud(
         2.5,
         &format!(
             "{}${}",
-            if mode.hunt.is_some() { "BOUNTY " } else { "" },
-            player.money
+            if mode.hunt.is_some() {
+                "BOUNTY "
+            } else if mode.gta.is_some() {
+                "CASH "
+            } else {
+                ""
+            },
+            mode.gta.as_ref().map_or(player.money, |gta| gta.state.cash)
         ),
         [0.45, 0.95, 0.4, 1.0],
     );
@@ -1308,6 +1496,15 @@ pub fn build_hud(
             &format!("{} - SFU ROOM MODE", mode.mode.display_name()),
             [0.55, 0.90, 1.0, 0.95],
         );
+    } else if mode.gta.is_some() {
+        hud.push_rect(14.0, 166.0, 250.0, 22.0, [0.05, 0.09, 0.07, 0.72]);
+        hud.push_text(
+            22.0,
+            171.0,
+            1.6,
+            "[J] FIXER JOURNAL  [E] INTERACT",
+            NEON_TEAL,
+        );
     } else {
         hud.push_rect(14.0, 166.0, 210.0, 22.0, [0.05, 0.07, 0.11, 0.72]);
         hud.push_text(
@@ -1318,6 +1515,139 @@ pub fn build_hud(
             [0.75, 0.85, 0.98, 0.95],
         );
     }
+
+    if let Some(gta) = &mode.gta {
+        if gta.journal_open {
+            push_gta_journal(hud, size, gta);
+        }
+    }
+}
+
+/// `[J]` Fixer journal: four fixers, their contract, objectives and payout,
+/// accept/abandon hints. Modal over the open-city HUD.
+fn push_gta_journal(hud: &mut Hud2d, size: (u32, u32), gta: &GtaHudState<'_>) {
+    let w = size.0 as f32;
+    let h = size.1 as f32;
+    hud.push_rect(0.0, 0.0, w, h, [0.02, 0.03, 0.05, 0.62]);
+    let bw = 620.0;
+    let bh = 404.0;
+    let bx = (w - bw) * 0.5;
+    let by = (h - bh) * 0.5;
+    hud.push_rect(bx, by, bw, bh, [0.04, 0.06, 0.10, 0.96]);
+    hud.push_text(
+        bx + 24.0,
+        by + 18.0,
+        2.2,
+        "FIXER JOURNAL  [J] CLOSE",
+        NEON_AMBER,
+    );
+    hud.push_text(
+        bx + 24.0,
+        by + 44.0,
+        1.35,
+        &format!(
+            "WALLET ${}   REP {}   SAFEHOUSE STASH ${}   WANTED {}",
+            gta.state.cash,
+            gta.state.reputation,
+            gta.state.stash.credits,
+            gta.state.wanted.tier().label()
+        ),
+        [0.80, 0.86, 0.95, 1.0],
+    );
+
+    for (index, fixer) in FixerId::ALL.iter().enumerate() {
+        let mission = fixer.mission();
+        let selected = index == gta.journal_index.min(FixerId::ALL.len() - 1);
+        let row_y = by + 74.0 + index as f32 * 68.0;
+        let row_bg = if selected {
+            [0.10, 0.22, 0.17, 0.96]
+        } else {
+            [0.07, 0.09, 0.14, 0.92]
+        };
+        hud.push_rect(bx + 18.0, row_y, bw - 36.0, 60.0, row_bg);
+        let name_col = if selected {
+            NEON_TEAL
+        } else {
+            [0.85, 0.90, 0.98, 1.0]
+        };
+        hud.push_text(
+            bx + 30.0,
+            row_y + 7.0,
+            1.7,
+            &format!("{}  -  {}", fixer.display_name(), fixer.district()),
+            name_col,
+        );
+        hud.push_text(
+            bx + 30.0,
+            row_y + 26.0,
+            1.35,
+            &format!(
+                "{}  (${} / REP {})",
+                mission.title(),
+                mission.payout().total(),
+                mission.payout().reputation
+            ),
+            [1.0, 0.88, 0.55, 1.0],
+        );
+        let objectives = mission.objectives().join(" > ");
+        hud.push_text(
+            bx + 30.0,
+            row_y + 43.0,
+            1.15,
+            &objectives,
+            [0.66, 0.75, 0.86, 1.0],
+        );
+        let active_here = gta
+            .state
+            .active_mission()
+            .is_some_and(|active| active.id == mission);
+        let status = if active_here {
+            "ACTIVE".to_string()
+        } else if gta
+            .state
+            .mission
+            .as_ref()
+            .is_some_and(|m| m.id == mission && m.phase == MissionPhase::Completed)
+        {
+            "COMPLETED".to_string()
+        } else {
+            fixer.blurb().to_string()
+        };
+        hud.push_text(
+            bx + bw - 116.0,
+            row_y + 8.0,
+            1.3,
+            &status,
+            if active_here {
+                [1.0, 0.55, 0.35, 1.0]
+            } else {
+                [0.62, 0.72, 0.82, 1.0]
+            },
+        );
+    }
+
+    let selected_fixer = FixerId::ALL[gta.journal_index.min(FixerId::ALL.len() - 1)];
+    hud.push_text(
+        bx + 24.0,
+        by + 352.0,
+        1.4,
+        &format!(
+            "[UP/DOWN] SELECT   [ENTER] ACCEPT {}   [X] ABANDON   [J] CLOSE",
+            selected_fixer.mission().title()
+        ),
+        [0.70, 0.95, 0.78, 1.0],
+    );
+    hud.push_text(
+        bx + 24.0,
+        by + 376.0,
+        1.25,
+        &format!(
+            "OBJECTIVES {}   MISSION ID {}",
+            MissionId::ALL.len(),
+            selected_fixer.mission().as_wire()
+        ),
+        [0.62, 0.70, 0.80, 1.0],
+    );
 }
 
 fn push_lobby_overlay(hud: &mut Hud2d, size: (u32, u32), lobby: &LobbyHudState<'_>) {
@@ -1459,11 +1789,30 @@ fn push_lobby_overlay(hud: &mut Hud2d, size: (u32, u32), lobby: &LobbyHudState<'
         by + 318.0,
         1.35,
         if lobby.lobby_raid {
-            "[F7] RAID SELECTED (1-4 CO-OP, 25 MIN, EXTRACT)"
+            "[F7] RAID SELECTED (1-4)"
         } else {
-            "[F7] RAID (1-4 CO-OP, 25 MIN, EXTRACT)"
+            "[F7] RAID (1-4 CO-OP)"
         },
         raid_col,
+    );
+
+    // v0.2.2 open-city room (F8) sits beside the raid selector.
+    let gta_selected = !lobby.lobby_raid && lobby.lobby_mode == GameMode::Gta;
+    let gta_col = if gta_selected || room_mode == Some(GameMode::Gta) {
+        [0.45, 1.0, 0.70, 1.0]
+    } else {
+        [0.70, 0.76, 0.86, 1.0]
+    };
+    hud.push_text(
+        bx + 250.0,
+        by + 318.0,
+        1.35,
+        if gta_selected {
+            "[F8] GTA SELECTED (1-4)"
+        } else {
+            "[F8] GTA (1-4 OPEN CITY)"
+        },
+        gta_col,
     );
 
     // Action prompt & status

@@ -31,7 +31,10 @@ impl Hud2d {
         // The splash menu, the six-card multiplayer lobby and the mode HUD are
         // all drawn from this shared vertex arena; the old 24k budget clipped
         // the last character cards once the v0.2 menu rows were added.
-        let max_verts = 65_536;
+        // 65k vertices was enough for the raid/HUD stack, but the v0.2.2 Fixer
+        // journal draws four text-dense rows plus the full combat HUD in one
+        // frame, so double the buffer to keep every glyph.
+        let max_verts = 131_072;
         let uniform_buf = ctx.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("hud_u"),
             contents: bytemuck::bytes_of(&HudUniform {

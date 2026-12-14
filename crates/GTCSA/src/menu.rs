@@ -43,7 +43,8 @@ pub enum SplashScreen {
 }
 
 /// Single-player modes offered after choosing "Single Player".
-pub const SINGLE_PLAYER_MODES: [GameMode; 2] = [GameMode::BombDefusal, GameMode::Hunt];
+pub const SINGLE_PLAYER_MODES: [GameMode; 3] =
+    [GameMode::BombDefusal, GameMode::Hunt, GameMode::Gta];
 
 /// What the application should do after a menu key press.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -520,6 +521,29 @@ mod tests {
         assert_eq!(
             menu.handle(MenuNav::Confirm, &mut settings),
             MenuAction::StartSinglePlayer(GameMode::Hunt)
+        );
+    }
+
+    #[test]
+    fn single_player_mode_select_offers_the_gta_open_city() {
+        let mut menu = SplashMenu::new();
+        let mut settings = SettingsValues::default();
+
+        menu.handle(MenuNav::Confirm, &mut settings);
+        menu.handle(MenuNav::Down, &mut settings);
+        menu.handle(MenuNav::Down, &mut settings);
+        assert_eq!(menu.selected_single_mode(), GameMode::Gta);
+        assert_eq!(
+            menu.handle(MenuNav::Confirm, &mut settings),
+            MenuAction::StartSinglePlayer(GameMode::Gta)
+        );
+
+        // Digit 3 launches the open city directly.
+        let mut menu = SplashMenu::new();
+        menu.handle(MenuNav::Confirm, &mut settings);
+        assert_eq!(
+            menu.handle(MenuNav::Digit(3), &mut settings),
+            MenuAction::StartSinglePlayer(GameMode::Gta)
         );
     }
 

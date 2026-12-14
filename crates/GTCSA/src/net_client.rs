@@ -1,6 +1,7 @@
 use engine_core::{
-    GameMode, ModeConfig, ModeStateData, ModeStateSnapshot, RaidNetState, RaidSessionNet,
-    RaidStateSnapshot, RoomMode, StashItemNet, StashNet, PROTOCOL_VERSION,
+    GameMode, GtaNetState, GtaStateSnapshot, ModeConfig, ModeStateData, ModeStateSnapshot,
+    PROTOCOL_VERSION, RaidNetState, RaidSessionNet, RaidStateSnapshot, RoomMode, StashItemNet,
+    StashNet,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -114,6 +115,8 @@ pub enum NetInbound {
         raid_session: Option<RaidSessionNet>,
         /// Latest persisted raid snapshot at join time.
         raid_state: Option<RaidStateSnapshot>,
+        /// Latest persisted GTA city snapshot at join time (protocol 3 GTA rooms).
+        gta_state: Option<GtaStateSnapshot>,
         /// Durable stash loaded from the Worker's SQLite vault.
         stash: Option<StashNet>,
         /// Server clock in unix ms (protocol 3+), for the shared raid countdown.
@@ -162,6 +165,10 @@ pub enum NetInbound {
     RaidState {
         snapshot: RaidStateSnapshot,
     },
+    /// Latest `gta_state` snapshot: wallet, wanted heat, contracts, events.
+    GtaState {
+        snapshot: GtaStateSnapshot,
+    },
     /// Authoritative stash after a load, save or extraction payout.
     Stash {
         stash: StashNet,
@@ -207,6 +214,7 @@ enum NetOutbound {
     Respawn,
     ModeState(serde_json::Value),
     RaidState(serde_json::Value),
+    GtaState(serde_json::Value),
     Extract {
         extraction: String,
         request_id: String,
@@ -240,6 +248,8 @@ pub struct NetClient {
     pub raid_session: Option<RaidSessionNet>,
     /// Latest raid snapshot (timer, extraction points, drops).
     pub raid_state: Option<RaidStateSnapshot>,
+    /// Latest GTA city snapshot from a GTA room (protocol 3).
+    pub gta_state: Option<GtaStateSnapshot>,
     /// Durable stash mirrored from the Worker's SQLite vault.
     pub stash: Option<StashNet>,
     /// Last server clock seen, unix ms.
@@ -247,7 +257,8 @@ pub struct NetClient {
 }
 
 impl NetClient {
-    /// Join a classic protocol-2 room (`GUNRACE` / `COOP_SIEGE` / `DEATHMATCH`).
+    /// Join a classic protocol-2 room (`GUNRACE` / `COOP_SIEGE` / `DEATHMATCH`)
+    /// or the protocol-3 `GTA` open-city room.
     pub fn connect(
         sfu_url: &str,
         lobby: &str,
@@ -255,13 +266,7 @@ impl NetClient {
         character: CharacterChoice,
         mode: GameMode,
     ) -> Self {
-        Self::connect_room(
-            sfu_url,
-            lobby,
-            username,
-            character,
-            RoomMode::Game(mode),
-        )
+        Self::connect_room(sfu_url, lobby, username, character, RoomMode::from(mode))
     }
 
     /// Join a protocol-3 extraction raid room (1-4 players, 25 min clock).
@@ -321,6 +326,7 @@ impl NetClient {
             mode_config: None,
             raid_session: None,
             raid_state: None,
+            gta_state: None,
             stash: None,
             server_time: 0,
         }
@@ -336,6 +342,7 @@ impl NetClient {
                     mode,
                     raid_session,
                     raid_state,
+                    gta_state,
                     stash,
                     server_time,
                     ..
@@ -345,6 +352,7 @@ impl NetClient {
                     self.lobby = lobby.clone();
                     self.raid_session = raid_session.clone();
                     self.raid_state = raid_state.clone();
+                    self.gta_state = gta_state.clone();
                     self.stash = stash.clone();
                     self.server_time = *server_time;
                     if let Some(cfg) = mode {
@@ -354,6 +362,9 @@ impl NetClient {
                 NetInbound::RaidState { snapshot } => {
                     self.raid_state = Some(snapshot.clone());
                 }
+                NetInbound::GtaState { snapshot } => {
+                    self.gta_state = Some(snapshot.clone());
+                }
                 NetInbound::Stash { stash } | NetInbound::StashConflict { stash } => {
                     self.stash = Some(stash.clone());
                 }
@@ -362,6 +373,7 @@ impl NetClient {
                     self.mode_config = None;
                     self.raid_session = None;
                     self.raid_state = None;
+                    self.gta_state = None;
                     self.stash = None;
                 }
                 _ => {}
@@ -425,6 +437,17 @@ impl NetClient {
     pub fn send_raid_state(&self, state: &RaidNetState) {
         let _ = self.tx_out.send(NetOutbound::RaidState(serde_json::json!({
             "type": "raid_state",
+            "data": state,
+        })));
+    }
+
+    /// Publish the open-city snapshot on the `gta_state` channel. The Worker
+    /// sequences it, persists the latest frame for late joiners (welcome) and
+    /// relays it to every protocol-3 peer in the GTA room.
+    #[allow(dead_code)]
+    pub fn send_gta_state(&self, state: &GtaNetState) {
+        let _ = self.tx_out.send(NetOutbound::GtaState(serde_json::json!({
+            "type": "gta_state",
             "data": state,
         })));
     }
@@ -576,6 +599,7 @@ fn run_ws_loop(url: &str, rx_out: Receiver<NetOutbound>, tx_in: Sender<NetInboun
                 .to_string(),
                 NetOutbound::ModeState(value) => value.to_string(),
                 NetOutbound::RaidState(value) => value.to_string(),
+                NetOutbound::GtaState(value) => value.to_string(),
                 NetOutbound::Extract {
                     extraction,
                     request_id,
@@ -658,6 +682,7 @@ fn parse_inbound(txt: &str) -> Option<NetInbound> {
                 .get("raid_session")
                 .and_then(|s| serde_json::from_value::<RaidSessionNet>(s.clone()).ok());
             let raid_state = v.get("raid_state").and_then(parse_raid_state);
+            let gta_state = v.get("gta_state").and_then(parse_gta_state);
             let stash = v
                 .get("stash")
                 .filter(|s| !s.is_null())
@@ -672,6 +697,7 @@ fn parse_inbound(txt: &str) -> Option<NetInbound> {
                 mode_state,
                 raid_session,
                 raid_state,
+                gta_state,
                 stash,
                 server_time,
             })
@@ -718,6 +744,9 @@ fn parse_inbound(txt: &str) -> Option<NetInbound> {
         }),
         "raid_state" => Some(NetInbound::RaidState {
             snapshot: parse_raid_state(&v)?,
+        }),
+        "gta_state" => Some(NetInbound::GtaState {
+            snapshot: parse_gta_state(&v)?,
         }),
         "stash" => Some(NetInbound::Stash {
             stash: parse_stash(&v)?,
@@ -784,6 +813,24 @@ fn parse_raid_state(v: &serde_json::Value) -> Option<RaidStateSnapshot> {
             .unwrap_or("Player")
             .to_string(),
         ts: v.get("ts").and_then(|t| t.as_u64()).unwrap_or(0),
+        state: serde_json::from_value(v.get("data")?.clone()).ok()?,
+    })
+}
+
+fn parse_gta_state(v: &serde_json::Value) -> Option<GtaStateSnapshot> {
+    Some(GtaStateSnapshot {
+        seq: v.get("seq")?.as_u64()?,
+        source_id: v.get("source").and_then(|s| s.as_u64()).unwrap_or(0) as u32,
+        source_name: v
+            .get("source_name")
+            .and_then(|n| n.as_str())
+            .unwrap_or("Player")
+            .to_string(),
+        ts: v
+            .get("sent_at")
+            .or_else(|| v.get("ts"))
+            .and_then(|t| t.as_u64())
+            .unwrap_or(0),
         state: serde_json::from_value(v.get("data")?.clone()).ok()?,
     })
 }
@@ -953,6 +1000,7 @@ mod protocol_v3_tests {
         let NetInbound::Connected {
             raid_session,
             raid_state,
+            gta_state,
             stash,
             server_time,
             ..
@@ -962,7 +1010,72 @@ mod protocol_v3_tests {
         };
         assert!(raid_session.is_none());
         assert!(raid_state.is_none());
+        assert!(gta_state.is_none());
         assert!(stash.is_none());
         assert_eq!(server_time, 0);
+    }
+
+    #[test]
+    fn gta_welcome_and_state_frames_parse() {
+        let welcome = r#"{
+            "type": "welcome", "protocol": 3, "id": 2, "lobby": "4321",
+            "name": "Player", "character": "sul", "peers": [],
+            "mode": {
+                "id": "GTA", "label": "GTA", "team_mode": "coop", "pve": true,
+                "min_players": 1, "max_players": 4, "player_count": 1
+            },
+            "gta_state": {
+                "seq": 4, "source": 1, "source_name": "Alpha",
+                "sent_at": 1767000000000,
+                "data": {
+                    "phase": "contract", "cash": 5200, "reputation": 70,
+                    "stash_credits": 1400, "heat_stars": 2, "heat": 31.0,
+                    "tier": "patrol", "next_event_in": 120.0,
+                    "mission": {
+                        "id": "canal_courier", "fixer": "kieran_vance",
+                        "phase": "active", "objective": 1, "objective_count": 3,
+                        "objective_label": "CUT THE LEDGER VAN", "progress": 0.4,
+                        "payout_cash": 2400, "payout_reputation": 60, "payout_stash": 800
+                    },
+                    "events": [{
+                        "kind": "turf_war", "state": "active", "anchor": 0,
+                        "time_left": 55.0, "reward_cash": 2200, "reward_reputation": 30
+                    }]
+                }
+            }
+        }"#;
+        let NetInbound::Connected {
+            mode, gta_state, ..
+        } = parse_inbound(welcome).expect("gta welcome")
+        else {
+            panic!("expected Connected");
+        };
+        assert_eq!(
+            mode.as_ref().and_then(|cfg| cfg.game_mode()),
+            Some(GameMode::Gta)
+        );
+        let snapshot = gta_state.expect("welcome gta snapshot");
+        assert_eq!(snapshot.seq, 4);
+        assert_eq!(snapshot.ts, 1_767_000_000_000);
+        assert_eq!(snapshot.state.cash, 5_200);
+        assert_eq!(snapshot.state.heat_stars, 2);
+        assert_eq!(
+            snapshot.state.mission.as_ref().map(|m| m.id.as_str()),
+            Some("canal_courier")
+        );
+        assert_eq!(snapshot.state.active_events().count(), 1);
+
+        let frame = r#"{
+            "type": "gta_state", "seq": 5, "source": 3, "source_name": "Bravo",
+            "sent_at": 1767000001000,
+            "data": { "phase": "free_roam", "cash": 6100, "heat_stars": 0 }
+        }"#;
+        let NetInbound::GtaState { snapshot } = parse_inbound(frame).expect("gta frame") else {
+            panic!("expected GtaState");
+        };
+        assert_eq!(snapshot.seq, 5);
+        assert_eq!(snapshot.source_id, 3);
+        assert_eq!(snapshot.state.cash, 6_100);
+        assert_eq!(snapshot.state.heat_stars, 0);
     }
 }

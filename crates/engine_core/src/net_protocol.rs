@@ -17,11 +17,11 @@
 //!   `GTA` ([`GTA_MODE_ID`]). Parsing is case-insensitive, so the lowercase
 //!   `gta` CLI id round-trips too.
 //! * [`GtaNetState`] is carried either inside `mode_state.data.gta` or on the
-//!   future [`GTA_STATE_CHANNEL`] stream. Both payloads are optional and
+//!   [`GTA_STATE_CHANNEL`] stream. Both payloads are optional and
 //!   self-describing: a v3 peer that predates GTA keeps every existing mode id
 //!   working and preserves an undecodable payload as [`ModeStateData::Raw`].
-//! * The Worker does not accept the `GTA` room id yet (Phase 2b); nothing in
-//!   this module changes the behaviour of the existing room ids.
+//! * The Worker accepts the `GTA` room id for protocol-3 peers only; v2 peers
+//!   get HTTP 400/409 and keep every existing room id working.
 
 use std::collections::BTreeMap;
 
@@ -153,9 +153,9 @@ impl GameMode {
             Self::Hunt => 1,
             Self::GunRace => 8,
             Self::CoopSiege => 4,
-            // Phase 2 runs the open city solo; Phase 2b owns any shared-city
-            // widening together with the SFU `gta_state` room.
-            Self::Gta => 1,
+            // The SFU GTA room is 1-4 players; each client runs its own city
+            // sandbox and shares wallet/heat through `gta_state`.
+            Self::Gta => 4,
         }
     }
 
@@ -333,12 +333,14 @@ pub mod raid_phase {
     pub const FAILED: &str = "failed";
 }
 
-/// Room mode requested when connecting. v3 adds [`RoomMode::Raid`] next to the
-/// protocol-2 [`GameMode`] rooms without changing the [`GameMode`] enum.
+/// Room mode requested when connecting. v3 adds [`RoomMode::Raid`] and the
+/// v0.2.2 open-city [`RoomMode::Gta`] next to the protocol-2 [`GameMode`] rooms.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum RoomMode {
     Game(GameMode),
     Raid,
+    /// v0.2.2 open-city free-roam room (`GTA`, protocol 3 only).
+    Gta,
 }
 
 impl RoomMode {
@@ -347,21 +349,26 @@ impl RoomMode {
         match self {
             Self::Game(mode) => mode.as_wire(),
             Self::Raid => RAID_MODE_ID,
+            Self::Gta => GTA_MODE_ID,
         }
     }
 
     pub fn from_wire(raw: &str) -> Option<Self> {
-        if raw.trim().eq_ignore_ascii_case(RAID_MODE_ID) {
+        let up = raw.trim();
+        if up.eq_ignore_ascii_case(RAID_MODE_ID) {
             Some(Self::Raid)
+        } else if up.eq_ignore_ascii_case(GTA_MODE_ID) {
+            Some(Self::Gta)
         } else {
             GameMode::from_wire(raw).map(Self::Game)
         }
     }
 
-    /// Gameplay mode for classic rooms; `None` for the raid room.
+    /// Gameplay mode for classic/GTA rooms; `None` for the raid room.
     pub const fn game_mode(self) -> Option<GameMode> {
         match self {
             Self::Game(mode) => Some(mode),
+            Self::Gta => Some(GameMode::Gta),
             Self::Raid => None,
         }
     }
@@ -369,7 +376,11 @@ impl RoomMode {
 
 impl From<GameMode> for RoomMode {
     fn from(mode: GameMode) -> Self {
-        Self::Game(mode)
+        if mode == GameMode::Gta {
+            Self::Gta
+        } else {
+            Self::Game(mode)
+        }
     }
 }
 
@@ -730,6 +741,17 @@ pub struct GtaNetState {
     pub next_event_in: f32,
 }
 
+/// Latest sequenced `gta_state` snapshot for the room (Worker-stamped).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GtaStateSnapshot {
+    pub seq: u64,
+    pub source_id: u32,
+    pub source_name: String,
+    /// Server timestamp in unix milliseconds.
+    pub ts: u64,
+    pub state: GtaNetState,
+}
+
 impl GtaNetState {
     /// First active event of a kind, for HUD markers and SFU validation.
     pub fn event(&self, kind: &str) -> Option<&GtaStreetEventNet> {
@@ -971,6 +993,9 @@ mod tests {
             RoomMode::from_wire("gta").and_then(RoomMode::game_mode),
             Some(GameMode::Gta)
         );
+        assert_eq!(RoomMode::from_wire("GTA"), Some(RoomMode::Gta));
+        assert_eq!(RoomMode::from(GameMode::Gta), RoomMode::Gta);
+        assert_eq!(RoomMode::Gta.as_wire(), "GTA");
         assert!(GameMode::ALL.contains(&GameMode::Gta));
         assert_eq!(GameMode::ALL.len(), 6);
         // Additive on protocol v3: no version bump for the new mode.

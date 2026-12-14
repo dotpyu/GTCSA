@@ -129,6 +129,29 @@ impl EscapeZone {
     }
 }
 
+/// World-space centre of the MTR emergency-exit tunnel on the v0.2.1 map.
+pub const GTA_MTR_ZONE_CENTER: [f32; 3] = [16.0, 0.25, -79.0];
+/// Radius around [`GTA_MTR_ZONE_CENTER`] that counts as the MTR tunnel.
+pub const GTA_MTR_ZONE_RADIUS: f32 = 12.0;
+/// Anything at or above this height is an elevated Mid-Levels deck/alley, so the
+/// police lose line of sight down on the street grid.
+pub const GTA_MIDLEVELS_MIN_Y: f32 = 5.5;
+
+/// Classifies a player position into the escape zone used by
+/// [`WantedHeat::tick`]. Kept as a pure scalar helper so the host can call it
+/// every fixed step and tests can cover the map boundaries without a GPU.
+pub fn escape_zone_at(pos: [f32; 3]) -> EscapeZone {
+    let dx = pos[0] - GTA_MTR_ZONE_CENTER[0];
+    let dz = pos[2] - GTA_MTR_ZONE_CENTER[2];
+    if dx * dx + dz * dz <= GTA_MTR_ZONE_RADIUS * GTA_MTR_ZONE_RADIUS {
+        EscapeZone::MtrTunnel
+    } else if pos[1] >= GTA_MIDLEVELS_MIN_Y {
+        EscapeZone::MidLevelsAlley
+    } else {
+        EscapeZone::Street
+    }
+}
+
 /// Escalation tier. 1-2 stars send patrols to investigate, 3 stars deploys
 /// Cyber-SWAT with smoke and flashbangs, 4-5 stars adds armored exos and
 /// rooftop snipers.
@@ -233,6 +256,107 @@ impl ResponseUnit {
             Self::ArmoredExo => "ARMORED EXO",
             Self::RooftopSniper => "ROOFTOP SNIPER",
         }
+    }
+
+    /// Units that need a body on the street. Smoke and flashbang entries are
+    /// support effects the host throws instead of spawning a bot.
+    pub const fn is_combatant(self) -> bool {
+        !matches!(self, Self::SmokeGrenade | Self::Flashbang)
+    }
+}
+
+/// One spawned police body the host maps to a bot profile and world position.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ResponseSpawn {
+    pub unit: ResponseUnit,
+    /// Index into the host's response-anchor list.
+    pub anchor: usize,
+}
+
+/// Changes the host must apply after a heat-tier change.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ResponseDirective {
+    pub tier: HeatTier,
+    /// `(slot, spawn)`: spawn into bot slot `slot` so despawns stay slot-stable.
+    pub spawn: Vec<(usize, ResponseSpawn)>,
+    /// Bot slots that must be cleared (heat dropped or tier shrank).
+    pub despawn: Vec<usize>,
+}
+
+/// Minimal wanted-response force driven by [`HeatTier::units`].
+///
+/// The host owns actual bot slots and anchors; this only tracks how many bodies
+/// each tier wants and assigns anchors round-robin, so escalation spawns and
+/// cooling despawns are deterministic and unit-testable without a GPU.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GtaResponse {
+    pub tier: HeatTier,
+    pub force: Vec<ResponseSpawn>,
+    next_anchor: usize,
+}
+
+impl GtaResponse {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Reconciles the response force with `tier`. Returns the slots to spawn and
+    /// despawn; repeated calls with the same tier are a no-op.
+    pub fn sync(&mut self, tier: HeatTier, anchor_count: usize) -> ResponseDirective {
+        let units: Vec<ResponseUnit> = tier
+            .units()
+            .iter()
+            .copied()
+            .filter(|unit| unit.is_combatant())
+            .collect();
+        let target = units.len();
+        let mut directive = ResponseDirective {
+            tier,
+            ..Default::default()
+        };
+        // Overlapping slots swap unit kind in place (a patrol becomes Cyber-SWAT)
+        // so the same bot slot is respawned instead of silently keeping the old
+        // profile shape.
+        let common = self.force.len().min(target);
+        for slot in 0..common {
+            if self.force[slot].unit != units[slot] {
+                self.force[slot].unit = units[slot];
+                directive.spawn.push((slot, self.force[slot]));
+            }
+        }
+        if target < self.force.len() {
+            directive.despawn = (target..self.force.len()).collect();
+            self.force.truncate(target);
+        } else if target > self.force.len() {
+            for slot in self.force.len()..target {
+                let anchor = if anchor_count > 0 {
+                    self.next_anchor % anchor_count
+                } else {
+                    0
+                };
+                self.next_anchor = self.next_anchor.wrapping_add(1);
+                let spawn = ResponseSpawn {
+                    unit: units[slot],
+                    anchor,
+                };
+                self.force.push(spawn);
+                directive.spawn.push((slot, spawn));
+            }
+        }
+        self.tier = tier;
+        directive
+    }
+
+    /// Drops the whole force (heat cleared / sandbox restarted).
+    pub fn clear(&mut self) -> Vec<usize> {
+        let slots = (0..self.force.len()).collect();
+        self.force.clear();
+        self.tier = HeatTier::Clear;
+        slots
+    }
+
+    pub fn active_units(&self) -> usize {
+        self.force.len()
     }
 }
 
@@ -417,6 +541,16 @@ impl FixerId {
             Self::KieranVance => "SILK SUIT, SHARP LEDGER",
             Self::ZeroNine => "NETRUNNER WITH A GRUDGE",
             Self::BigFai => "CONTAINER KING OF THE DOCKS",
+        }
+    }
+
+    /// The contract this fixer hands out (one per fixer in Phase 2).
+    pub const fn mission(self) -> MissionId {
+        match self {
+            Self::AuntieMei => MissionId::NeonShakedown,
+            Self::KieranVance => MissionId::CanalCourier,
+            Self::ZeroNine => MissionId::DataCathedral,
+            Self::BigFai => MissionId::HarbourHaul,
         }
     }
 }
@@ -956,17 +1090,58 @@ pub struct GtaStash {
     pub items: Vec<String>,
 }
 
+/// Everything that must survive a restart: wallet, reputation and stash.
+/// Persisted through [`GtaStashStore::save_profile`].
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct GtaProfile {
+    pub cash: i32,
+    pub reputation: i32,
+    pub stash: GtaStash,
+    #[serde(default)]
+    pub missions_completed: u32,
+    #[serde(default)]
+    pub events_claimed: u32,
+}
+
+impl Default for GtaProfile {
+    fn default() -> Self {
+        Self {
+            cash: GTA_STARTING_CASH,
+            reputation: GTA_STARTING_REPUTATION,
+            stash: GtaStash::default(),
+            missions_completed: 0,
+            events_claimed: 0,
+        }
+    }
+}
+
 /// Durable safehouse seam. Mirrors the raid [`super::raid::StashStore`] so the
 /// multiplayer maintainer can back both with the same SQLite vault.
+///
+/// `save_profile` / `load_profile` default to the stash-only pair so any
+/// existing store keeps compiling; the file-backed fallback overrides them to
+/// also persist wallet and reputation.
 pub trait GtaStashStore {
     fn load(&self) -> GtaStash;
     fn save(&mut self, stash: &GtaStash) -> Result<(), String>;
+
+    fn load_profile(&self) -> GtaProfile {
+        GtaProfile {
+            stash: self.load(),
+            ..Default::default()
+        }
+    }
+
+    fn save_profile(&mut self, profile: &GtaProfile) -> Result<(), String> {
+        self.save(&profile.stash)
+    }
 }
 
 /// Local stand-in used until the SFU vault lands.
 #[derive(Clone, Debug, Default)]
 pub struct MemoryGtaStash {
     stash: GtaStash,
+    profile: GtaProfile,
 }
 
 impl GtaStashStore for MemoryGtaStash {
@@ -976,6 +1151,17 @@ impl GtaStashStore for MemoryGtaStash {
 
     fn save(&mut self, stash: &GtaStash) -> Result<(), String> {
         self.stash = stash.clone();
+        self.profile.stash = stash.clone();
+        Ok(())
+    }
+
+    fn load_profile(&self) -> GtaProfile {
+        self.profile.clone()
+    }
+
+    fn save_profile(&mut self, profile: &GtaProfile) -> Result<(), String> {
+        self.profile = profile.clone();
+        self.stash = profile.stash.clone();
         Ok(())
     }
 }
@@ -1519,6 +1705,42 @@ impl GtaState {
     /// Flushes the safehouse stash through the persistence seam.
     pub fn sync_stash(&self, store: &mut impl GtaStashStore) -> Result<(), String> {
         store.save(&self.stash)
+    }
+
+    /// Restorable snapshot of the durable GTA profile.
+    pub fn profile(&self) -> GtaProfile {
+        GtaProfile {
+            cash: self.cash,
+            reputation: self.reputation,
+            stash: self.stash.clone(),
+            missions_completed: self.missions_completed,
+            events_claimed: self.events_claimed,
+        }
+    }
+
+    /// Restores wallet, reputation and stash. The live wanted meter, contracts
+    /// and street events stay session-local.
+    pub fn restore_profile(&mut self, profile: &GtaProfile) {
+        self.cash = profile.cash;
+        self.reputation = profile.reputation;
+        self.stash = profile.stash.clone();
+        self.missions_completed = profile.missions_completed;
+        self.events_claimed = profile.events_claimed;
+    }
+
+    /// Loads a saved profile through the persistence seam.
+    pub fn load_profile(&mut self, store: &impl GtaStashStore) {
+        self.restore_profile(&store.load_profile());
+    }
+
+    /// Flushes wallet, reputation and stash so a restart keeps progress.
+    pub fn save_profile(&self, store: &mut impl GtaStashStore) -> Result<(), String> {
+        store.save_profile(&self.profile())
+    }
+
+    /// Current objective anchor stage (0-based) for the host's mission anchors.
+    pub fn mission_stage(&self) -> Option<u32> {
+        self.active_mission().map(|mission| mission.objective)
     }
 
     // -- wire --------------------------------------------------------------
@@ -2160,5 +2382,142 @@ mod tests {
         }
         assert_eq!(FixerId::from_wire("unknown"), None);
         assert_eq!(MissionId::from_wire("unknown"), None);
+    }
+
+    #[test]
+    fn escape_zone_reads_tunnel_and_midlevels_from_the_world_position() {
+        assert_eq!(escape_zone_at(GTA_MTR_ZONE_CENTER), EscapeZone::MtrTunnel);
+        // Tunnel wins over the elevated check when the two overlap.
+        assert_eq!(
+            escape_zone_at([GTA_MTR_ZONE_CENTER[0], 9.0, GTA_MTR_ZONE_CENTER[2]]),
+            EscapeZone::MtrTunnel
+        );
+        assert_eq!(
+            escape_zone_at([0.0, GTA_MIDLEVELS_MIN_Y, -30.0]),
+            EscapeZone::MidLevelsAlley
+        );
+        assert_eq!(escape_zone_at([0.0, 0.2, -30.0]), EscapeZone::Street);
+        // The tunnel boundary is inclusive at the documented radius.
+        assert_eq!(
+            escape_zone_at([
+                GTA_MTR_ZONE_CENTER[0] + GTA_MTR_ZONE_RADIUS,
+                0.25,
+                GTA_MTR_ZONE_CENTER[2]
+            ]),
+            EscapeZone::MtrTunnel
+        );
+        assert_eq!(
+            escape_zone_at([
+                GTA_MTR_ZONE_CENTER[0] + GTA_MTR_ZONE_RADIUS + 0.1,
+                0.25,
+                GTA_MTR_ZONE_CENTER[2]
+            ]),
+            EscapeZone::Street
+        );
+    }
+
+    #[test]
+    fn response_spawner_escalates_with_the_tier_and_despawns_when_heat_drops() {
+        let mut response = GtaResponse::new();
+        assert_eq!(response.active_units(), 0);
+
+        let directive = response.sync(HeatTier::PatrolInvestigate, 4);
+        assert_eq!(directive.spawn.len(), 2);
+        assert!(directive.despawn.is_empty());
+        assert_eq!(
+            directive.spawn[0].1,
+            ResponseSpawn {
+                unit: ResponseUnit::FootPatrol,
+                anchor: 0
+            }
+        );
+        assert_eq!(
+            directive.spawn[1].1,
+            ResponseSpawn {
+                unit: ResponseUnit::PatrolCar,
+                anchor: 1
+            }
+        );
+        assert!(response.force.iter().all(|s| s.unit.is_combatant()));
+
+        // Staying at the same tier does nothing.
+        let directive = response.sync(HeatTier::PatrolInvestigate, 4);
+        assert!(directive.spawn.is_empty() && directive.despawn.is_empty());
+
+        // 3 stars swaps the patrols for a smaller Cyber-SWAT force.
+        let directive = response.sync(HeatTier::CyberSwat, 4);
+        assert_eq!(directive.despawn, vec![1]);
+        assert_eq!(
+            response.force,
+            vec![ResponseSpawn {
+                unit: ResponseUnit::CyberSwatVan,
+                anchor: 0
+            }]
+        );
+
+        // 4-5 stars turns the van slot into the exo and adds the sniper + van.
+        let directive = response.sync(HeatTier::ExoResponse, 4);
+        assert_eq!(directive.spawn.len(), 3);
+        assert_eq!(directive.spawn[0].0, 0);
+        assert_eq!(directive.spawn[0].1.unit, ResponseUnit::ArmoredExo);
+        assert!(
+            response
+                .force
+                .iter()
+                .any(|spawn| spawn.unit == ResponseUnit::ArmoredExo)
+        );
+        assert!(
+            response
+                .force
+                .iter()
+                .any(|spawn| spawn.unit == ResponseUnit::RooftopSniper)
+        );
+        assert_eq!(response.active_units(), 3);
+
+        // Cooling to zero despawns every body.
+        let directive = response.sync(HeatTier::Clear, 4);
+        assert_eq!(directive.despawn, vec![0, 1, 2]);
+        assert_eq!(response.active_units(), 0);
+        assert!(response.force.is_empty());
+
+        // Manual clear reports the slots that must be emptied.
+        response.sync(HeatTier::PatrolInvestigate, 4);
+        assert_eq!(response.clear(), vec![0, 1]);
+        assert_eq!(response.tier, HeatTier::Clear);
+    }
+
+    #[test]
+    fn profile_round_trips_wallet_reputation_and_stash_through_the_store() {
+        let mut city = GtaState::new();
+        city.cash = 7_200;
+        city.reputation = 140;
+        city.stash.credits = 2_100;
+        city.missions_completed = 2;
+        city.events_claimed = 1;
+
+        let mut store = MemoryGtaStash::default();
+        city.save_profile(&mut store).expect("profile save");
+
+        let mut restored = GtaState::new();
+        restored.load_profile(&store);
+        assert_eq!(restored.cash, 7_200);
+        assert_eq!(restored.reputation, 140);
+        assert_eq!(restored.stash.credits, 2_100);
+        assert_eq!(restored.missions_completed, 2);
+        assert_eq!(restored.events_claimed, 1);
+        // The live loop stays session-local.
+        assert!(restored.mission.is_none());
+        assert_eq!(restored.wanted.heat, 0.0);
+        assert_eq!(restored.schedule.spawned, 0);
+    }
+
+    #[test]
+    fn every_fixer_owns_one_of_the_four_missions() {
+        for fixer in FixerId::ALL {
+            assert_eq!(fixer.mission().fixer(), fixer);
+            assert!(MissionId::ALL.contains(&fixer.mission()));
+        }
+        assert_eq!(FixerId::AuntieMei.mission(), MissionId::NeonShakedown);
+        assert_eq!(FixerId::BigFai.mission(), MissionId::HarbourHaul);
     }
 }
