@@ -266,6 +266,10 @@ impl GameApp {
 
     fn connect_to_lobby(&mut self) {
         let name = self.lobby_username.trim().to_string();
+        if self.lobby_code.trim().is_empty() {
+            let mut rng = rand::rng();
+            self.lobby_code = format!("{:04}", rng.random_range(1000..=9999u32));
+        }
         let code = self.lobby_code.trim().to_string();
         if name.is_empty() {
             self.lobby_status = "ERROR: USERNAME IS REQUIRED".into();
@@ -411,6 +415,119 @@ impl GameApp {
     }
 
     fn step_simulation(&mut self, dt: f32) {
+        let (Some(_map), Some(renderer)) = (&self.map, &mut self.renderer) else { return };
+
+        // Always poll SFU network even while M menu is open so Enter -> Connected closes the menu immediately
+        let mut lock_cursor_on_join = false;
+        if let Some(nc) = &mut self.net {
+            let events = nc.poll();
+            for ev in events {
+                match ev {
+                    NetInbound::Connected { my_id, lobby, peers } => {
+                        self.lobby_status = format!("JOINED LOBBY #{lobby} (ID {my_id})");
+                        self.lobby_open = false;
+                        lock_cursor_on_join = true;
+                        self.match_state.phase = RoundPhase::Live;
+                        self.match_state.timer = 600.0;
+                        self.mp_respawn_timer = 0.0;
+                        self.player.kills = 0;
+                        self.player.deaths = 0;
+                        for bot in &mut self.bots {
+                            bot.alive = false;
+                            bot.sync_colliders(&mut self.physics);
+                        }
+                        if let Some(tpls) = &self.char_templates {
+                            for p in peers {
+                                let ch = CharacterChoice::from_str(&p.character);
+                                let rp = RemotePlayer::spawn(
+                                    &mut self.physics,
+                                    renderer,
+                                    tpls,
+                                    p.id,
+                                    p.name,
+                                    ch,
+                                    p.state,
+                                );
+                                self.remotes.insert(p.id, rp);
+                            }
+                        }
+                    }
+                    NetInbound::PeerJoin { id, name, character } => {
+                        self.match_state.killfeed.push((format!("{} JOINED ({})", name, character.display_name()), 4.0));
+                        if let Some(tpls) = &self.char_templates {
+                            let rp = RemotePlayer::spawn(&mut self.physics, renderer, tpls, id, name, character, None);
+                            self.remotes.insert(id, rp);
+                        }
+                    }
+                    NetInbound::PeerLeave { id } => {
+                        if let Some(rp) = self.remotes.get(&id) {
+                            self.match_state.killfeed.push((format!("{} LEFT", rp.name), 4.0));
+                        }
+                        remove_remote_player(&mut self.physics, &mut self.remotes, id);
+                    }
+                    NetInbound::CharSelect { id, character } => {
+                        if let (Some(rp), Some(tpls)) = (self.remotes.get_mut(&id), &self.char_templates) {
+                            rp.set_character(renderer, tpls, character);
+                        }
+                    }
+                    NetInbound::State { id, name, character, state } => {
+                        if let Some(rp) = self.remotes.get_mut(&id) {
+                            rp.apply_state(&state);
+                            if let Some(tpls) = &self.char_templates {
+                                rp.set_character(renderer, tpls, character);
+                            }
+                        } else if let Some(tpls) = &self.char_templates {
+                            let rp = RemotePlayer::spawn(&mut self.physics, renderer, tpls, id, name, character, Some(state));
+                            self.remotes.insert(id, rp);
+                        }
+                    }
+                    NetInbound::Fire { id, origin, dir, weapon_idx } => {
+                        let o = Vec3::from(origin);
+                        let d = Vec3::from(dir).normalize_or_zero();
+                        let wk = weapon_from_idx(weapon_idx);
+                        self.ballistics.spawn_bullet(o, d, wk, false);
+                        self.audio.play_3d(SoundId::RifleShot, o, -4.0);
+                        if let Some(rp) = self.remotes.get_mut(&id) {
+                            rp.recoil_kick = 1.0;
+                        }
+                    }
+                    NetInbound::Hit { from_id, from_name, target_id, damage, headshot, killed } => {
+                        if target_id == nc.my_id && self.player.hp > 0.0 {
+                            let src = self.remotes.get(&from_id).map(|r| r.pos).unwrap_or(self.player.controller.pos);
+                            self.player.take_damage_hit(damage, src, headshot);
+                            if self.player.hp <= 0.0 || killed {
+                                self.player.deaths += 1;
+                                self.match_state.killfeed.push((format!("{from_name} KILLED YOU"), 5.0));
+                            }
+                        } else if let Some(rp) = self.remotes.get_mut(&target_id) {
+                            rp.hp = (rp.hp - damage).max(0.0);
+                            if killed {
+                                self.match_state.killfeed.push((format!("{from_name} KILLED {}", rp.name), 5.0));
+                            }
+                        }
+                    }
+                    NetInbound::Respawn { id } => {
+                        if let Some(rp) = self.remotes.get_mut(&id) {
+                            rp.hp = 100.0;
+                        }
+                    }
+                    NetInbound::Error(e) | NetInbound::Disconnected(e) => {
+                        self.lobby_status = e;
+                    }
+                }
+            }
+        }
+        if lock_cursor_on_join {
+            self.toggle_cursor_lock(true);
+            return;
+        }
+        // Pause game simulation while Multiplayer Lobby [M] menu is open
+        if self.lobby_open {
+            self.input.mouse_delta = (0.0, 0.0);
+            self.queued_fire_click = false;
+            return;
+        }
+
         let (Some(map), Some(renderer)) = (&self.map, &mut self.renderer) else { return };
 
         if self.match_state.auto_daylight {
@@ -718,105 +835,8 @@ impl GameApp {
             }
         }
 
-        // Multiplayer SFU network poll + 30Hz state broadcast
-        let mut lock_cursor_on_join = false;
+        // Multiplayer SFU 30Hz state broadcast & remote interpolation
         if let Some(nc) = &mut self.net {
-            let events = nc.poll();
-            for ev in events {
-                match ev {
-                    NetInbound::Connected { my_id, lobby, peers } => {
-                        self.lobby_status = format!("JOINED LOBBY #{lobby} (ID {my_id})");
-                        self.lobby_open = false;
-                        lock_cursor_on_join = true;
-                        self.match_state.phase = RoundPhase::Live;
-                        self.match_state.timer = 600.0;
-                        self.mp_respawn_timer = 0.0;
-                        self.player.kills = 0;
-                        self.player.deaths = 0;
-                        for bot in &mut self.bots {
-                            bot.alive = false;
-                            bot.sync_colliders(&mut self.physics);
-                        }
-                        if let Some(tpls) = &self.char_templates {
-                            for p in peers {
-                                let ch = CharacterChoice::from_str(&p.character);
-                                let rp = RemotePlayer::spawn(
-                                    &mut self.physics,
-                                    renderer,
-                                    tpls,
-                                    p.id,
-                                    p.name,
-                                    ch,
-                                    p.state,
-                                );
-                                self.remotes.insert(p.id, rp);
-                            }
-                        }
-                    }
-                    NetInbound::PeerJoin { id, name, character } => {
-                        self.match_state.killfeed.push((format!("{} JOINED ({})", name, character.display_name()), 4.0));
-                        if let Some(tpls) = &self.char_templates {
-                            let rp = RemotePlayer::spawn(&mut self.physics, renderer, tpls, id, name, character, None);
-                            self.remotes.insert(id, rp);
-                        }
-                    }
-                    NetInbound::PeerLeave { id } => {
-                        if let Some(rp) = self.remotes.get(&id) {
-                            self.match_state.killfeed.push((format!("{} LEFT", rp.name), 4.0));
-                        }
-                        remove_remote_player(&mut self.physics, &mut self.remotes, id);
-                    }
-                    NetInbound::CharSelect { id, character } => {
-                        if let (Some(rp), Some(tpls)) = (self.remotes.get_mut(&id), &self.char_templates) {
-                            rp.set_character(renderer, tpls, character);
-                        }
-                    }
-                    NetInbound::State { id, name, character, state } => {
-                        if let Some(rp) = self.remotes.get_mut(&id) {
-                            rp.apply_state(&state);
-                            if let Some(tpls) = &self.char_templates {
-                                rp.set_character(renderer, tpls, character);
-                            }
-                        } else if let Some(tpls) = &self.char_templates {
-                            let rp = RemotePlayer::spawn(&mut self.physics, renderer, tpls, id, name, character, Some(state));
-                            self.remotes.insert(id, rp);
-                        }
-                    }
-                    NetInbound::Fire { id, origin, dir, weapon_idx } => {
-                        let o = Vec3::from(origin);
-                        let d = Vec3::from(dir).normalize_or_zero();
-                        let wk = weapon_from_idx(weapon_idx);
-                        self.ballistics.spawn_bullet(o, d, wk, false);
-                        self.audio.play_3d(SoundId::RifleShot, o, -4.0);
-                        if let Some(rp) = self.remotes.get_mut(&id) {
-                            rp.recoil_kick = 1.0;
-                        }
-                    }
-                    NetInbound::Hit { from_id, from_name, target_id, damage, headshot, killed } => {
-                        if target_id == nc.my_id && self.player.hp > 0.0 {
-                            let src = self.remotes.get(&from_id).map(|r| r.pos).unwrap_or(self.player.controller.pos);
-                            self.player.take_damage_hit(damage, src, headshot);
-                            if self.player.hp <= 0.0 || killed {
-                                self.player.deaths += 1;
-                                self.match_state.killfeed.push((format!("{from_name} KILLED YOU"), 5.0));
-                            }
-                        } else if let Some(rp) = self.remotes.get_mut(&target_id) {
-                            rp.hp = (rp.hp - damage).max(0.0);
-                            if killed {
-                                self.match_state.killfeed.push((format!("{from_name} KILLED {}", rp.name), 5.0));
-                            }
-                        }
-                    }
-                    NetInbound::Respawn { id } => {
-                        if let Some(rp) = self.remotes.get_mut(&id) {
-                            rp.hp = 100.0;
-                        }
-                    }
-                    NetInbound::Error(e) | NetInbound::Disconnected(e) => {
-                        self.lobby_status = e;
-                    }
-                }
-            }
             if nc.connected {
                 self.net_send_accum += dt;
                 if self.net_send_accum >= (1.0 / 30.0) {
@@ -977,9 +997,6 @@ impl GameApp {
                 let wp = map.bot_waypoints[i % map.bot_waypoints.len()];
                 bot.respawn(&mut self.physics, wp);
             }
-        }
-        if lock_cursor_on_join {
-            self.toggle_cursor_lock(true);
         }
     }
 
@@ -1326,7 +1343,7 @@ impl ApplicationHandler for GameApp {
                                 self.select_local_character(CharacterChoice::Ninja);
                                 return;
                             }
-                            KeyCode::Enter => {
+                            KeyCode::Enter | KeyCode::NumpadEnter => {
                                 self.connect_to_lobby();
                                 return;
                             }
@@ -1375,7 +1392,7 @@ impl ApplicationHandler for GameApp {
                 }
             }
             WindowEvent::MouseInput { state, button, .. } => {
-                if state == ElementState::Pressed && !self.match_state.buy_menu_open {
+                if state == ElementState::Pressed && !self.match_state.buy_menu_open && !self.lobby_open {
                     if !self.input.cursor_locked {
                         self.toggle_cursor_lock(true);
                     }
