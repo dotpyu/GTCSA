@@ -26,6 +26,9 @@ mod v021;
 pub(crate) mod v022_gta_anchors;
 #[path = "map_hk_v022_gta_interiors.rs"]
 mod v022_interiors;
+#[path = "map_hk_v022_roads.rs"]
+#[allow(dead_code)] // lane-graph query API for vehicles / police response, exercised by tests
+pub(crate) mod v022_roads;
 
 /// Named extraction anchors (Mid-Levels Helipad / Star Ferry Pier Tunnel / MTR Emergency Exit).
 #[allow(unused_imports)]
@@ -1289,7 +1292,6 @@ fn add_cyber_glass_midrise(
     batcher: &mut StaticBatcher,
     mats: &HkMats,
     bevel_cpu: &CpuMesh,
-    box_cpu: &CpuMesh,
     sign_cpu: &CpuMesh,
     center_xz: Vec2,
     half_xz: Vec2,
@@ -1757,9 +1759,9 @@ pub fn build_hk_cyberpunk_map(
     add_brick_shophouse_block(physics, renderer, destruction, &mut static_aabbs, &mut roof_aabbs, &mut batcher, &mats, &bevel_cpu, &box_cpu, &sign_cpu, Vec2::new(-41.0, 13.5), Vec2::new(5.8, 6.2), 4, Vec2::X, mats.sign_synapse, Vec3::new(1.0, 0.30, 0.78) * 2.6);
 
     // Cyber Steel & Glass Curtain-Wall Midrises (North Cross Ave & East Market Plaza)
-    add_cyber_glass_midrise(physics, renderer, destruction, &mut static_aabbs, &mut roof_aabbs, &mut batcher, &mats, &bevel_cpu, &box_cpu, &sign_cpu, Vec2::new(-32.5, 42.5), Vec2::new(5.8, 8.2), 26.0, -Vec2::Y, mats.sign_vivarium);
-    add_cyber_glass_midrise(physics, renderer, destruction, &mut static_aabbs, &mut roof_aabbs, &mut batcher, &mats, &bevel_cpu, &box_cpu, &sign_cpu, Vec2::new(15.6, 43.5),  Vec2::new(4.8, 9.0), 28.0, -Vec2::X, mats.sign_static);
-    add_cyber_glass_midrise(physics, renderer, destruction, &mut static_aabbs, &mut roof_aabbs, &mut batcher, &mats, &bevel_cpu, &box_cpu, &sign_cpu, Vec2::new(47.2, 7.0),   Vec2::new(5.0, 11.2), 24.0, -Vec2::X, mats.sign_billboard_2);
+    add_cyber_glass_midrise(physics, renderer, destruction, &mut static_aabbs, &mut roof_aabbs, &mut batcher, &mats, &bevel_cpu, &sign_cpu, Vec2::new(-32.5, 42.5), Vec2::new(5.8, 8.2), 26.0, -Vec2::Y, mats.sign_vivarium);
+    add_cyber_glass_midrise(physics, renderer, destruction, &mut static_aabbs, &mut roof_aabbs, &mut batcher, &mats, &bevel_cpu, &sign_cpu, Vec2::new(15.6, 43.5),  Vec2::new(4.8, 9.0), 28.0, -Vec2::X, mats.sign_static);
+    add_cyber_glass_midrise(physics, renderer, destruction, &mut static_aabbs, &mut roof_aabbs, &mut batcher, &mats, &bevel_cpu, &sign_cpu, Vec2::new(47.2, 7.0),   Vec2::new(5.0, 11.2), 24.0, -Vec2::X, mats.sign_billboard_2);
 
     // Rusted Corrugated Industrial Warehouses (East Market Ave corners)
     add_industrial_warehouse_block(physics, renderer, destruction, &mut static_aabbs, &mut roof_aabbs, &mut batcher, &mats, &bevel_cpu, &box_cpu, &cyl_cpu, Vec2::new(41.2, -26.5), Vec2::new(5.8, 6.8), 16.0, -Vec2::X);
@@ -2355,6 +2357,7 @@ pub fn build_hk_cyberpunk_map(
         v021::build_gta_venue_dressing(&mut ctx);
         // Phase 3b: walkable interiors + route furniture on the Phase 3a anchors.
         v022_interiors::build_gta_interiors(&mut ctx);
+        v022_roads::log_road_graph();
         v021::log_anchor_catalogue();
         v021::log_gta_anchor_catalogue();
     }

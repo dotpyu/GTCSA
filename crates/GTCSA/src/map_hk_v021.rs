@@ -250,6 +250,7 @@ pub(super) const GLASS_STOREY: f32 = 3.0;
 pub(super) const GLASS_TILE_W: f32 = GLASS_TILE_COLS * GLASS_BAY;
 pub(super) const GLASS_TILE_H: f32 = GLASS_TILE_ROWS * GLASS_BAND;
 /// Share of a window row the lit pane occupies in the albedo.
+#[allow(dead_code)] // consumed by the glass module validation tests
 pub(super) const GLASS_PANE_RATIO: f32 = 0.72;
 
 /// UV repeat for a glazed panel `w` x `h` metres wide so its windows land on
@@ -281,6 +282,7 @@ pub(super) fn glass_cell_mesh(col: f32, row: f32) -> CpuMesh {
 }
 
 /// World floor-to-floor height recovered from a UV scale, in metres.
+#[allow(dead_code)] // consumed by the glass module validation tests
 pub(super) fn glass_storey_from_uv(facade_h: f32, uv_y: f32) -> f32 {
     let row_h = (facade_h / uv_y.max(1e-4)) / GLASS_TILE_ROWS;
     row_h + (GLASS_STOREY - GLASS_BAND)

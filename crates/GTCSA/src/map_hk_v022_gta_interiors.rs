@@ -385,7 +385,7 @@ pub(super) fn build_neon_dragon(ctx: &mut DistrictCtx) {
     // Upper front wall with a watching window band over the lane.
     block(ctx, Vec3::new(9.30, sy1, -78.40), Vec3::new(16.10, 3.95, -78.15), ctx.mats.brick, wall, false);
     block(ctx, Vec3::new(9.30, 5.55, -78.40), Vec3::new(16.10, 6.45, -78.15), ctx.mats.brick, wall, false);
-    glow(ctx, Vec3::new(9.70, 3.95, -78.42), Vec3::new(15.70, 5.55, -78.36), ctx.mats.neon_tea, Vec3::new(1.4, 0.9, 0.6));
+    glow(ctx, Vec3::new(9.70, 3.95, -78.42), Vec3::new(15.70, 5.55, -78.36), ctx.mats.glass, Vec3::new(0.45, 0.62, 0.86));
     // Roof.
     block(ctx, Vec3::new(9.20, 6.45, -78.50), Vec3::new(16.20, 6.70, -70.90), ctx.mats.concrete, Vec3::splat(0.55), true);
 
