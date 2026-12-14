@@ -66,6 +66,7 @@ struct GameApp {
     net: Option<NetClient>,
     remotes: HashMap<u32, RemotePlayer>,
     net_send_accum: f32,
+    mp_respawn_timer: f32,
     sfu_url: String,
     lobby_open: bool,
     lobby_focus_code: bool,
@@ -209,6 +210,7 @@ impl GameApp {
             net: None,
             remotes: HashMap::new(),
             net_send_accum: 0.0,
+            mp_respawn_timer: 0.0,
             sfu_url,
             lobby_open: false,
             lobby_focus_code: true,
@@ -416,11 +418,13 @@ impl GameApp {
         }
 
         // Bullet Time (Hold Tab -> 10x time slowdown, extra zoom, target glow & 50% env desaturation)
-        let bullet_time_now = self.test_bullet_time
-            || ((self.input.cursor_locked || self.window_focused)
-                && !self.match_state.buy_menu_open
-                && self.player.hp > 0.0
-                && self.input.is_key_down(KeyCode::Tab));
+        let is_multiplayer = self.net.as_ref().is_some_and(|n| n.connected);
+        let bullet_time_now = !is_multiplayer
+            && (self.test_bullet_time
+                || ((self.input.cursor_locked || self.window_focused)
+                    && !self.match_state.buy_menu_open
+                    && self.player.hp > 0.0
+                    && self.input.is_key_down(KeyCode::Tab)));
         let bt_target = if bullet_time_now { 1.0 } else { 0.0 };
         self.player.bullet_time_blend += (bt_target - self.player.bullet_time_blend) * (1.0 - (-dt * 12.0).exp());
         let time_scale = 1.0 - 0.90 * self.player.bullet_time_blend;
@@ -700,16 +704,18 @@ impl GameApp {
             }
         }
 
-        // Bots AI
-        let p_pos = self.player.controller.pos;
-        let p_vel = self.player.controller.vel;
-        let p_alive = self.player.hp > 0.0;
-        for bot in &mut self.bots {
-            if let Some((origin, dir)) = bot.update(&mut self.physics, &map.bot_waypoints, p_pos, p_vel, p_alive, sim_dt) {
-                self.ballistics.spawn_bullet(origin, dir, WeaponKind::Ak47, false);
-                self.audio.play_3d(SoundId::RifleShot, origin, -4.0);
+        // Bots AI (disabled in multiplayer)
+        if !is_multiplayer {
+            let p_pos = self.player.controller.pos;
+            let p_vel = self.player.controller.vel;
+            let p_alive = self.player.hp > 0.0;
+            for bot in &mut self.bots {
+                if let Some((origin, dir)) = bot.update(&mut self.physics, &map.bot_waypoints, p_pos, p_vel, p_alive, sim_dt) {
+                    self.ballistics.spawn_bullet(origin, dir, WeaponKind::Ak47, false);
+                    self.audio.play_3d(SoundId::RifleShot, origin, -4.0);
+                }
+                bot.step_animation(renderer, self.timestep.total_sim_time, sim_dt);
             }
-            bot.step_animation(renderer, self.timestep.total_sim_time, sim_dt);
         }
 
         // Multiplayer SFU network poll + 30Hz state broadcast
@@ -722,6 +728,15 @@ impl GameApp {
                         self.lobby_status = format!("JOINED LOBBY #{lobby} (ID {my_id})");
                         self.lobby_open = false;
                         lock_cursor_on_join = true;
+                        self.match_state.phase = RoundPhase::Live;
+                        self.match_state.timer = 600.0;
+                        self.mp_respawn_timer = 0.0;
+                        self.player.kills = 0;
+                        self.player.deaths = 0;
+                        for bot in &mut self.bots {
+                            bot.alive = false;
+                            bot.sync_colliders(&mut self.physics);
+                        }
                         if let Some(tpls) = &self.char_templates {
                             for p in peers {
                                 let ch = CharacterChoice::from_str(&p.character);
@@ -874,7 +889,57 @@ impl GameApp {
 
         // Round Progression
         self.match_state.step_timers(dt);
-        if self.match_state.phase == RoundPhase::Live {
+        // Match / Deathmatch Rules
+        if is_multiplayer {
+            self.match_state.phase = RoundPhase::Live;
+            if self.player.hp <= 0.0 {
+                if self.mp_respawn_timer <= 0.0 {
+                    self.mp_respawn_timer = 5.0;
+                } else {
+                    self.mp_respawn_timer -= dt;
+                }
+                self.match_state.status_banner = format!("RESPAWNING IN {:.1}s...", self.mp_respawn_timer.max(0.0));
+                if self.mp_respawn_timer <= 0.0 {
+                    self.mp_respawn_timer = 0.0;
+                    self.match_state.status_banner.clear();
+                    let cur = self.player.controller.pos;
+                    let mut rng = rand::rng();
+                    let mut spawn = map.spawn_ct;
+                    if !map.bot_waypoints.is_empty() {
+                        for _ in 0..8 {
+                            let cand = map.bot_waypoints[rng.random_range(0..map.bot_waypoints.len())];
+                            if cand.distance(cur) > 8.0 {
+                                spawn = cand;
+                                break;
+                            }
+                            spawn = cand;
+                        }
+                    }
+                    self.player.respawn(spawn);
+                    if let Some(nc) = &self.net {
+                        if nc.connected {
+                            nc.send_respawn();
+                        }
+                    }
+                }
+            } else {
+                self.mp_respawn_timer = 0.0;
+                self.match_state.status_banner.clear();
+            }
+
+            if self.match_state.timer <= 0.0 {
+                // Next 10-minute Deathmatch segment
+                self.match_state.timer = 600.0;
+                self.player.kills = 0;
+                self.player.deaths = 0;
+                self.player.respawn(map.spawn_ct);
+                if let Some(nc) = &self.net {
+                    if nc.connected {
+                        nc.send_respawn();
+                    }
+                }
+            }
+        } else if self.match_state.phase == RoundPhase::Live {
             let bots_alive = self.bots.iter().filter(|b| b.alive).count();
             if c4_boom {
                 self.match_state.t_score += 1;
@@ -945,9 +1010,11 @@ impl GameApp {
 
         let mut world_draws = Vec::with_capacity(512);
         map.append_world_draws(&self.destruction, &self.physics, &mut world_draws);
-        for bot in &self.bots {
-            if self.screenshot_path.is_none() || self.test_bullet_time {
-                bot.append_draws(&map.assets, self.player.bullet_time_blend, &mut world_draws);
+        if !self.net.as_ref().is_some_and(|n| n.connected) {
+            for bot in &self.bots {
+                if self.screenshot_path.is_none() || self.test_bullet_time {
+                    bot.append_draws(&map.assets, self.player.bullet_time_blend, &mut world_draws);
+                }
             }
         }
         for rp in self.remotes.values() {

@@ -93,19 +93,25 @@ pub fn build_hud(
         hud.push_rect(px - 10.0, py - 10.0, 20.0, 20.0, [1.0, 0.1, 0.1, a * 0.85]);
     }
 
-    // 4. Top Match Bar (CT vs T Score & Timer)
-    hud.push_rect(cx - 110.0, 12.0, 220.0, 38.0, [0.05, 0.07, 0.10, 0.72]);
-    hud.push_text(cx - 96.0, 22.0, 2.5, &format!("CT {}", match_state.ct_score), [0.4, 0.75, 1.0, 1.0]);
-    let secs = match_state.timer as u32;
-    hud.push_text(cx - 26.0, 22.0, 2.5, &format!("{:02}:{:02}", secs / 60, secs % 60), [1.0, 1.0, 1.0, 1.0]);
-    hud.push_text(cx + 46.0, 22.0, 2.5, &format!("T {}", match_state.t_score), [1.0, 0.45, 0.3, 1.0]);
+    // 4. Top Match Bar (Deathmatch 10:00 in MP vs CT/T Rounds in Solo)
+    let secs = match_state.timer.max(0.0) as u32;
+    if lobby.connected {
+        hud.push_rect(cx - 135.0, 12.0, 270.0, 38.0, [0.05, 0.07, 0.10, 0.78]);
+        hud.push_text(cx - 122.0, 22.0, 2.3, &format!("DM {:02}:{:02}", secs / 60, secs % 60), [0.45, 0.95, 0.72, 1.0]);
+        hud.push_text(cx + 12.0, 22.0, 2.2, &format!("K:{} D:{}", player.kills, player.deaths), [1.0, 1.0, 1.0, 1.0]);
+    } else {
+        hud.push_rect(cx - 110.0, 12.0, 220.0, 38.0, [0.05, 0.07, 0.10, 0.72]);
+        hud.push_text(cx - 96.0, 22.0, 2.5, &format!("CT {}", match_state.ct_score), [0.4, 0.75, 1.0, 1.0]);
+        hud.push_text(cx - 26.0, 22.0, 2.5, &format!("{:02}:{:02}", secs / 60, secs % 60), [1.0, 1.0, 1.0, 1.0]);
+        hud.push_text(cx + 46.0, 22.0, 2.5, &format!("T {}", match_state.t_score), [1.0, 0.45, 0.3, 1.0]);
+    }
 
     if let Some(c4) = &explosives.planted_c4 {
         hud.push_rect(cx - 88.0, 56.0, 176.0, 26.0, [0.55, 0.08, 0.08, 0.85]);
         hud.push_text(cx - 72.0, 62.0, 2.2, &format!("C4 ARMED {:.1}", c4.timer), [1.0, 0.9, 0.2, 1.0]);
     }
 
-    if match_state.phase == RoundPhase::RoundEnd {
+    if match_state.phase == RoundPhase::RoundEnd || (lobby.connected && player.hp <= 0.0 && !match_state.status_banner.is_empty()) {
         hud.push_rect(cx - 190.0, cy - 110.0, 380.0, 42.0, [0.05, 0.07, 0.10, 0.82]);
         hud.push_text(cx - 165.0, cy - 98.0, 2.5, &match_state.status_banner, [1.0, 0.9, 0.3, 1.0]);
     }
@@ -116,7 +122,18 @@ pub fn build_hud(
     let ry = 18.0;
     hud.push_rect(rx, ry, r_size, r_size, [0.04, 0.06, 0.09, 0.75]);
     hud.push_rect(rx + r_size * 0.5 - 3.0, ry + r_size * 0.5 - 3.0, 6.0, 6.0, [0.2, 1.0, 0.4, 1.0]);
-    for bot in bots {
+    if lobby.connected {
+        for rp in lobby.remotes.values() {
+            if rp.hp <= 0.0 {
+                continue;
+            }
+            let rel = (rp.pos - player.controller.pos) * 2.1;
+            let bx = (rx + r_size * 0.5 + rel.x).clamp(rx + 4.0, rx + r_size - 6.0);
+            let by = (ry + r_size * 0.5 + rel.z).clamp(ry + 4.0, ry + r_size - 6.0);
+            hud.push_rect(bx - 2.5, by - 2.5, 5.0, 5.0, [1.0, 0.35, 0.25, 0.95]);
+        }
+    } else {
+        for bot in bots {
         if !bot.alive {
             continue;
         }
@@ -124,6 +141,7 @@ pub fn build_hud(
         let bx = (rx + r_size * 0.5 + rel.x).clamp(rx + 4.0, rx + r_size - 6.0);
         let by = (ry + r_size * 0.5 + rel.z).clamp(ry + 4.0, ry + r_size - 6.0);
         hud.push_rect(bx - 2.5, by - 2.5, 5.0, 5.0, [1.0, 0.25, 0.2, 0.95]);
+        }
     }
     hud.push_text(rx + 6.0, ry + r_size + 6.0, 1.8, &match_state.map_name, [0.8, 0.9, 1.0, 0.9]);
 
