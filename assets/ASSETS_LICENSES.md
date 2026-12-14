@@ -57,5 +57,26 @@ call) that samples a 256×256 albedo/ORM atlas. The same PNGs are written next t
 the GLB (`albedo.png`, `rough.png`) so `PbrMaterial::from_dir_or_solid` can load
 them exactly like the weapon folders.
 
+## Vehicles (v0.2.2) — team-supplied sources, license UNVERIFIED
+Both vehicles were converted from files uploaded by the team, not downloaded from an
+asset site, and neither source carries author or license metadata. They are kept as
+**internal prototype assets**: do not redistribute them publicly (for example in a
+public build or a GitHub release asset) until the license is cleared.
+
+- `assets/vehicles/police_car/` — from `Police Car 8.obj` (3ds Max / guruware OBJ export,
+  dated 2021-08-04, no `.mtl` shipped). Modal 4-door patrol sedan with a roof light bar
+  and a push bar. Rescaled to metres, re-oriented to the engine's -Z forward, winding
+  repaired, normals generated, palette materials and light-bar/headlight/taillight
+  emissive slots authored.
+- `assets/vehicles/bearcat/` — from `swat.obj`, converted from the uploaded `swat.fbx`
+  (binary FBX 7400, 108 models). The FBX references GTA-V style vehicle textures by
+  absolute `C:/Users/.../Bearcat/*.PNG` paths with no embedded media, so the model is a
+  derivative of GTA V vehicle art and inherits the same unresolved licensing.
+  Re-grounded, palette materials and emissive light/beacon slots authored.
+
+The palette atlases (`albedo.png`, `rough.png`) are authored in-repo by
+`tools/build_vehicles.py` and contain no third-party art. Geometry, draw calls and
+provenance are recorded in `assets/vehicles/vehicles_manifest.json`.
+
 ## Audio
 - Procedural PCM sound effects synthesized in `engine_audio::synth` (engine-native, CC0/MIT).
