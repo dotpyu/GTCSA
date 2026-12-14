@@ -2,7 +2,7 @@
 
 **GTCSA** is a third-person tactical action shooter built from scratch in **Rust** and **wgpu** on the modular **CS3** engine (`rapier3d` hybrid physics, `kira` spatial audio, procedural mesh destruction, rigged GLB characters, and Bullet Time).
 
-This document covers the **v0.2** release, which folds in the v0.1.2 engine, level and character work together with the v0.2 game modes, multiplayer protocol and splash menu.
+This document covers the **v0.2.1** release line, whose baseline consolidates the v0.1.2 engine, level and character work with the v0.2 game modes, multiplayer protocol and splash menu.
 
 ---
 

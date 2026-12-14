@@ -58,7 +58,7 @@ pub fn build_splash_menu(
         SplashScreen::Settings => "UP/DOWN SELECT   LEFT/RIGHT ADJUST   [R] RESET   ENTER/ESC BACK",
     };
     hud.push_text(x, h - 27.0, 1.6, footer, [0.55, 0.66, 0.78, 1.0]);
-    let ver = "GTCSA 0.2.0 - CS3";
+    let ver = "GTCSA 0.2.1 - CS3";
     hud.push_text(w - x - text_width(ver, 1.4), h - 25.0, 1.4, ver, [0.45, 0.55, 0.66, 1.0]);
 }
 
