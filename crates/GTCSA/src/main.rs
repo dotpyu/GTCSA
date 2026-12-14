@@ -628,6 +628,16 @@ impl GameApp {
                     self.mode().display_name()
                 );
             }
+            // v0.2.2 Phase 2b integration hook: the open-city boot (player
+            // spawn, entrance props, HUD widgets) is owned by the main.rs /
+            // hud_view task. The rules already live in `modes::GtaState`.
+            GameMode::Gta => {
+                self.match_state.phase = RoundPhase::Live;
+                self.match_state.status_banner = format!(
+                    "{} - OPEN CITY RULES READY [PHASE 2b]",
+                    self.mode().display_name()
+                );
+            }
             _ => {}
         }
     }

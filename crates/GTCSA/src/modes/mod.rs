@@ -6,6 +6,9 @@
 //! * [`GunRaceState`] — 2-8 player FFA ladder.
 //! * [`CoopSiegeState`] — 2-4 player PvE wave defense.
 //!
+//! v0.2.2 adds [`GtaState`] — the single-player open-city loop (wanted heat,
+//! fixer contracts, street events) with the Phase 3 prop / Phase 4 cohort seams.
+//!
 //! The multiplayer maintainer owns SFU room lifecycle and the wire protocol.
 //! [`ModeRoomConfig`], [`ModeState`] and [`ModeSnapshot`] are the shared contract:
 //! feed authoritative events into the state, call [`ModeState::tick`], and publish
@@ -13,11 +16,23 @@
 #![allow(dead_code)]
 #![allow(unused_imports)]
 
+mod gta;
 mod gunrace;
 mod hunt;
 mod raid;
 mod siege;
 
+pub use gta::{
+    BribeError, BribeReceipt, EscapeZone, FixerId, GTA_BRIBE_COST_PER_STAR,
+    GTA_BRIBE_SUPPRESS_SECS, GTA_HEAT_DECAY_PER_SEC, GTA_HEAT_GRACE_SECS, GTA_HEAT_STAR_THRESHOLDS,
+    GTA_MAX_ACTIVE_EVENTS, GTA_MAX_HEAT, GTA_MAX_HEAT_STARS, GTA_STARTING_CASH,
+    GTA_STARTING_REPUTATION, GTA_STASH_SPLIT_PERCENT, GTA_STREET_EVENT_DURATION_SECS,
+    GTA_STREET_EVENT_INTERVAL_SECS, GangCohort, GangFaction, GtaEvent, GtaMissionView, GtaPhase,
+    GtaSnapshot, GtaStash, GtaStashStore, GtaState, HeatChange, HeatCrime, HeatTier,
+    MemoryGtaStash, Mission, MissionId, MissionPayout, MissionPhase, ResponseUnit, RobberyProp,
+    RobberyPropKind, StreetEvent, StreetEventKind, StreetEventReward, StreetEventSchedule,
+    StreetEventState, WantedHeat,
+};
 pub use gunrace::{
     GUNRACE_DURATION_SECS, GUNRACE_KNIFE_TIER, GUNRACE_LADDER, GUNRACE_MAX_PLAYERS,
     GUNRACE_MIN_PLAYERS, GUNRACE_TIER_COUNT, GunRaceEvent, GunRaceFinishReason, GunRacePhase,
@@ -193,6 +208,7 @@ pub enum ModeState {
     Hunt(HuntState),
     GunRace(GunRaceState),
     CoopSiege(CoopSiegeState),
+    Gta(GtaState),
 }
 
 impl ModeState {
@@ -203,6 +219,7 @@ impl ModeState {
             GameMode::Hunt => Self::Hunt(HuntState::new()),
             GameMode::GunRace => Self::GunRace(GunRaceState::new(player_ids)),
             GameMode::CoopSiege => Self::CoopSiege(CoopSiegeState::new(player_ids)),
+            GameMode::Gta => Self::Gta(GtaState::new()),
         }
     }
 
@@ -213,6 +230,7 @@ impl ModeState {
             Self::Hunt(_) => GameMode::Hunt,
             Self::GunRace(_) => GameMode::GunRace,
             Self::CoopSiege(_) => GameMode::CoopSiege,
+            Self::Gta(_) => GameMode::Gta,
         }
     }
 
@@ -258,6 +276,20 @@ impl ModeState {
         }
     }
 
+    pub fn gta(&self) -> Option<&GtaState> {
+        match self {
+            Self::Gta(state) => Some(state),
+            _ => None,
+        }
+    }
+
+    pub fn gta_mut(&mut self) -> Option<&mut GtaState> {
+        match self {
+            Self::Gta(state) => Some(state),
+            _ => None,
+        }
+    }
+
     /// Drives timers/intermissions for all modes. Authoritative combat events
     /// (kills, deaths, core damage, revives) are applied directly to the concrete
     /// state before calling this.
@@ -271,6 +303,13 @@ impl ModeState {
             Self::Hunt(state) => state.tick(dt).map(ModeEvent::Hunt).into_iter().collect(),
             Self::GunRace(state) => state.tick(dt).map(ModeEvent::GunRace).into_iter().collect(),
             Self::CoopSiege(state) => state.tick(dt).into_iter().map(ModeEvent::Siege).collect(),
+            // The open-city host owns the escape zone and the crime hooks; this
+            // generic tick only advances the timers with the default street zone.
+            Self::Gta(state) => state
+                .tick(dt, EscapeZone::Street)
+                .into_iter()
+                .map(ModeEvent::Gta)
+                .collect(),
         }
     }
 
@@ -327,16 +366,23 @@ impl ModeState {
                 snapshot.siege_core_hp = Some(state.core_hp);
                 snapshot.siege_bots_remaining = Some(state.bots_remaining);
             }
+            Self::Gta(state) => {
+                // The open city has no match clock; HUD widgets read
+                // `ModeState::gta().snapshot()` for heat, cash and contracts.
+                snapshot.phase = ModePhase::Live;
+                snapshot.time_left = state.schedule.next_in.max(0.0);
+            }
         }
         snapshot
     }
 
     /// Payload broadcast through `NetClient::send_mode_state` for room modes.
-    /// `None` for local-only modes (bomb defusal, HUNT, deathmatch clock).
+    /// `None` for local-only modes (bomb defusal, deathmatch clock).
     pub fn wire_state(&self) -> Option<engine_core::ModeStateData> {
         match self {
             Self::GunRace(state) => Some(engine_core::ModeStateData::GunRace(state.into())),
             Self::CoopSiege(state) => Some(engine_core::ModeStateData::CoopSiege(state.into())),
+            Self::Gta(state) => Some(engine_core::ModeStateData::Gta(state.into())),
             _ => None,
         }
     }
@@ -365,6 +411,16 @@ impl ModeState {
                     }
                 }
             }
+            Some(GameMode::Gta) => {
+                if let engine_core::ModeStateData::Gta(net) = &snapshot.data {
+                    if !matches!(self, Self::Gta(_)) {
+                        *self = Self::Gta(GtaState::new());
+                    }
+                    if let Self::Gta(state) = self {
+                        state.apply_remote(net);
+                    }
+                }
+            }
             _ => {}
         }
     }
@@ -375,6 +431,7 @@ pub enum ModeEvent {
     Hunt(HuntEvent),
     GunRace(GunRaceEvent),
     Siege(SiegeEvent),
+    Gta(GtaEvent),
 }
 
 #[cfg(test)]
@@ -521,5 +578,45 @@ mod tests {
         assert_eq!(state.core_hp, 512.0);
         assert_eq!(state.wave, 3);
         assert_eq!(state.phase, SiegePhase::Active);
+    }
+
+    #[test]
+    fn gta_mode_state_publishes_and_folds_open_city_frames() {
+        let mut city = ModeState::new(GameMode::Gta, &[0]);
+        assert_eq!(city.mode(), GameMode::Gta);
+        assert_eq!(city.snapshot().mode, GameMode::Gta);
+
+        let gta = city.gta_mut().expect("gta state");
+        gta.accept_mission(MissionId::CanalCourier);
+        gta.on_gunshot();
+        assert_eq!(gta.phase(), GtaPhase::Contract);
+
+        let data = city.wire_state().expect("gta wire data");
+        let wire = data.gta().expect("gta payload");
+        assert_eq!(wire.phase, engine_core::net_protocol::gta_phase::CONTRACT);
+        // Accepting the contract raises a robbery alarm (30) and the shot (12)
+        // crosses the second star threshold.
+        assert_eq!(wire.heat_stars, 2);
+
+        let snapshot = engine_core::ModeStateSnapshot {
+            seq: 9,
+            mode: GameMode::Gta.as_wire().to_string(),
+            source_id: 1,
+            source_name: "P1".to_string(),
+            data,
+        };
+        let mut remote = ModeState::new(GameMode::Gta, &[0]);
+        remote.apply_remote(&snapshot);
+        assert_eq!(remote.mode(), GameMode::Gta);
+        assert_eq!(remote.gta().unwrap().wanted.stars(), 2);
+        assert_eq!(
+            remote.gta().unwrap().active_mission().map(|m| m.id),
+            Some(MissionId::CanalCourier)
+        );
+
+        // Ticking the generic mode state advances the open city with the
+        // default street escape zone and surfaces its events.
+        let events = remote.tick(GTA_STREET_EVENT_INTERVAL_SECS);
+        assert!(matches!(events.first(), Some(ModeEvent::Gta(_))));
     }
 }

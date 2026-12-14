@@ -10,6 +10,18 @@
 //! snapshots, teammate-recoverable death drops and a durable stash channel
 //! backed by Durable Object SQLite. Everything is additive: v2 clients keep
 //! the v2 surface and never see v3 frames.
+//!
+//! v0.2.2 GTA compatibility notes (still protocol v3, purely additive):
+//!
+//! * [`GameMode::Gta`] is a new member of the shared mode enum with wire id
+//!   `GTA` ([`GTA_MODE_ID`]). Parsing is case-insensitive, so the lowercase
+//!   `gta` CLI id round-trips too.
+//! * [`GtaNetState`] is carried either inside `mode_state.data.gta` or on the
+//!   future [`GTA_STATE_CHANNEL`] stream. Both payloads are optional and
+//!   self-describing: a v3 peer that predates GTA keeps every existing mode id
+//!   working and preserves an undecodable payload as [`ModeStateData::Raw`].
+//! * The Worker does not accept the `GTA` room id yet (Phase 2b); nothing in
+//!   this module changes the behaviour of the existing room ids.
 
 use std::collections::BTreeMap;
 
@@ -33,15 +45,19 @@ pub enum GameMode {
     GunRace,
     /// Two-to-four player PvE siege with a shared core.
     CoopSiege,
+    /// v0.2.2 open-city GTA loop: wanted heat, fixer contracts and street
+    /// events. Protocol v3 additive; see the module compatibility notes.
+    Gta,
 }
 
 impl GameMode {
-    pub const ALL: [GameMode; 5] = [
+    pub const ALL: [GameMode; 6] = [
         GameMode::BombDefusal,
         GameMode::FreeForAll,
         GameMode::Hunt,
         GameMode::GunRace,
         GameMode::CoopSiege,
+        GameMode::Gta,
     ];
 
     /// Lowercase CLI id (`--mode`).
@@ -52,6 +68,7 @@ impl GameMode {
             Self::Hunt => "hunt",
             Self::GunRace => "gunrace",
             Self::CoopSiege => "siege",
+            Self::Gta => "gta",
         }
     }
 
@@ -63,6 +80,7 @@ impl GameMode {
             Self::Hunt => "HUNT",
             Self::GunRace => "GUNRACE",
             Self::CoopSiege => "COOP SIEGE",
+            Self::Gta => "GTA: OPEN CITY",
         }
     }
 
@@ -74,6 +92,7 @@ impl GameMode {
             Self::Hunt => "HUNT",
             Self::GunRace => "GUN RACE",
             Self::CoopSiege => "COOP SIEGE",
+            Self::Gta => "GTA",
         }
     }
 
@@ -84,6 +103,7 @@ impl GameMode {
             "hunt" | "pve" => Some(Self::Hunt),
             "gunrace" | "gun_race" | "gg" | "gungame" => Some(Self::GunRace),
             "siege" | "coop_siege" | "coop" => Some(Self::CoopSiege),
+            "gta" | "open_city" | "opencity" => Some(Self::Gta),
             _ => None,
         }
     }
@@ -96,6 +116,7 @@ impl GameMode {
             Self::Hunt => "HUNT",
             Self::GunRace => "GUNRACE",
             Self::CoopSiege => "COOP_SIEGE",
+            Self::Gta => GTA_MODE_ID,
         }
     }
 
@@ -106,21 +127,22 @@ impl GameMode {
             "COOP_SIEGE" | "SIEGE" => Some(Self::CoopSiege),
             "HUNT" => Some(Self::Hunt),
             "BOMB_DEFUSAL" | "BOMB" => Some(Self::BombDefusal),
+            "GTA" | "OPEN_CITY" => Some(Self::Gta),
             _ => None,
         }
     }
 
     pub const fn is_single_player(self) -> bool {
-        matches!(self, Self::BombDefusal | Self::Hunt)
+        matches!(self, Self::BombDefusal | Self::Hunt | Self::Gta)
     }
 
     pub const fn is_pve(self) -> bool {
-        matches!(self, Self::Hunt | Self::CoopSiege)
+        matches!(self, Self::Hunt | Self::CoopSiege | Self::Gta)
     }
 
     pub const fn min_players(self) -> usize {
         match self {
-            Self::BombDefusal | Self::Hunt => 1,
+            Self::BombDefusal | Self::Hunt | Self::Gta => 1,
             Self::FreeForAll | Self::GunRace | Self::CoopSiege => 2,
         }
     }
@@ -131,6 +153,9 @@ impl GameMode {
             Self::Hunt => 1,
             Self::GunRace => 8,
             Self::CoopSiege => 4,
+            // Phase 2 runs the open city solo; Phase 2b owns any shared-city
+            // widening together with the SFU `gta_state` room.
+            Self::Gta => 1,
         }
     }
 
@@ -210,6 +235,7 @@ pub struct CoopSiegeNetState {
 pub enum ModeStateData {
     GunRace(GunRaceNetState),
     CoopSiege(CoopSiegeNetState),
+    Gta(GtaNetState),
     Raw(serde_json::Value),
 }
 
@@ -219,6 +245,7 @@ impl ModeStateData {
         match self {
             Self::GunRace(state) => serde_json::json!({ "gunrace": state }),
             Self::CoopSiege(state) => serde_json::json!({ "coop_siege": state }),
+            Self::Gta(state) => serde_json::json!({ "gta": state }),
             Self::Raw(value) => value.clone(),
         }
     }
@@ -235,6 +262,11 @@ impl ModeStateData {
                 return Self::CoopSiege(state);
             }
         }
+        if let Some(gta) = value.get("gta") {
+            if let Ok(state) = serde_json::from_value::<GtaNetState>(gta.clone()) {
+                return Self::Gta(state);
+            }
+        }
         Self::Raw(value.clone())
     }
 
@@ -248,6 +280,14 @@ impl ModeStateData {
     pub fn coop_siege(&self) -> Option<&CoopSiegeNetState> {
         match self {
             Self::CoopSiege(state) => Some(state),
+            _ => None,
+        }
+    }
+
+    /// Open-city payload, present only on GTA frames.
+    pub fn gta(&self) -> Option<&GtaNetState> {
+        match self {
+            Self::Gta(state) => Some(state),
             _ => None,
         }
     }
@@ -567,6 +607,143 @@ impl StashNet {
     }
 }
 
+// ---------------------------------------------------------------------------
+// v0.2.2 GTA open city: wanted heat, fixer contracts and street events.
+// ---------------------------------------------------------------------------
+
+/// Wire id of the v0.2.2 GTA open-city mode (case-insensitive on parse).
+///
+/// Additive on protocol v3: existing ids are untouched, so a v3 peer that
+/// predates GTA only has to ignore this one. The lowercase `gta` CLI form
+/// ([`GameMode::id`]) parses through the same [`GameMode::from_wire`] path.
+pub const GTA_MODE_ID: &str = "GTA";
+
+/// Channel reserved for the future SFU open-city snapshot stream. Until the
+/// Worker (Phase 2b) publishes it, the same payload rides `mode_state.data.gta`.
+pub const GTA_STATE_CHANNEL: &str = "gta_state";
+
+/// Open-city loop phase labels understood by the wire. Gameplay owns the
+/// transitions (free roam <-> active contract).
+pub mod gta_phase {
+    pub const FREE_ROAM: &str = "free_roam";
+    pub const CONTRACT: &str = "contract";
+}
+
+/// Contract lifecycle labels. `offered` exists so a fixer can pitch a job
+/// before the player accepts it.
+pub mod gta_mission_phase {
+    pub const OFFERED: &str = "offered";
+    pub const ACTIVE: &str = "active";
+    pub const COMPLETED: &str = "completed";
+    pub const FAILED: &str = "failed";
+}
+
+/// Active fixer contract inside [`GtaNetState::mission`].
+///
+/// Ids stay strings so the gameplay crate owns the fixer/mission table and a
+/// newer build can add contracts without a wire change.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct GtaMissionNet {
+    /// Stable mission id (e.g. `neon_shakedown`).
+    pub id: String,
+    #[serde(default)]
+    pub fixer: String,
+    /// One of [`gta_mission_phase`].
+    #[serde(default)]
+    pub phase: String,
+    /// 0-based index of the current objective.
+    #[serde(default)]
+    pub objective: u32,
+    #[serde(default)]
+    pub objective_count: u32,
+    /// HUD text for the current objective.
+    #[serde(default)]
+    pub objective_label: String,
+    /// 0..1 progress within the current objective.
+    #[serde(default)]
+    pub progress: f32,
+    #[serde(default)]
+    pub payout_cash: i32,
+    #[serde(default)]
+    pub payout_reputation: i32,
+    #[serde(default)]
+    pub payout_stash: i32,
+}
+
+impl GtaMissionNet {
+    /// Seconds of work still expected on the current objective (HUD hint only).
+    pub fn is_complete(&self) -> bool {
+        self.phase
+            .eq_ignore_ascii_case(gta_mission_phase::COMPLETED)
+    }
+}
+
+/// One live street event (Turf War / VIP Cash Drop).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct GtaStreetEventNet {
+    /// `turf_war` or `vip_cash_drop`.
+    pub kind: String,
+    /// `active`, `expired` or `claimed`.
+    #[serde(default)]
+    pub state: String,
+    /// Index into the host map's street anchor list.
+    #[serde(default)]
+    pub anchor: u32,
+    #[serde(default)]
+    pub time_left: f32,
+    #[serde(default)]
+    pub reward_cash: i32,
+    #[serde(default)]
+    pub reward_reputation: i32,
+}
+
+/// Full open-city snapshot for the HUD and the future `gta_state` channel.
+///
+/// The rules stay in the `GTCSA` crate: this payload only transports what a
+/// HUD or a late-joining peer needs to draw the same city state.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct GtaNetState {
+    /// One of [`gta_phase`].
+    #[serde(default)]
+    pub phase: String,
+    #[serde(default)]
+    pub cash: i32,
+    #[serde(default)]
+    pub reputation: i32,
+    /// Credits banked in the safehouse stash.
+    #[serde(default)]
+    pub stash_credits: i32,
+    /// Whole wanted stars 0-5 (HUD stars); `heat` keeps the sub-star amount.
+    #[serde(default)]
+    pub heat_stars: u8,
+    #[serde(default)]
+    pub heat: f32,
+    /// Response tier label owned by gameplay (`patrol` / `cyber_swat` / `exo`).
+    #[serde(default)]
+    pub tier: String,
+    #[serde(default)]
+    pub mission: Option<GtaMissionNet>,
+    #[serde(default)]
+    pub events: Vec<GtaStreetEventNet>,
+    /// Seconds until the next street event is scheduled.
+    #[serde(default)]
+    pub next_event_in: f32,
+}
+
+impl GtaNetState {
+    /// First active event of a kind, for HUD markers and SFU validation.
+    pub fn event(&self, kind: &str) -> Option<&GtaStreetEventNet> {
+        self.events.iter().find(|event| event.kind == kind)
+    }
+
+    /// Events that have not expired yet.
+    pub fn active_events(&self) -> impl Iterator<Item = &GtaStreetEventNet> {
+        self.events
+            .iter()
+            .filter(|event| !event.state.eq_ignore_ascii_case("expired"))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -779,5 +956,90 @@ mod tests {
         assert_eq!(stash.equipped, vec!["rifle_ak".to_string()]);
         let back: StashNet = serde_json::from_value(serde_json::to_value(&stash).unwrap()).unwrap();
         assert_eq!(back, stash);
+    }
+
+    #[test]
+    fn gta_mode_round_trips_and_stays_v3_compatible() {
+        assert_eq!(GameMode::Gta.id(), "gta");
+        assert_eq!(GameMode::Gta.as_wire(), GTA_MODE_ID);
+        assert_eq!(GTA_MODE_ID, "GTA");
+        // Lowercase CLI form and uppercase room form resolve to the same mode.
+        assert_eq!(GameMode::from_id("gta"), Some(GameMode::Gta));
+        assert_eq!(GameMode::from_wire("gta"), Some(GameMode::Gta));
+        assert_eq!(GameMode::from_wire("GTA"), Some(GameMode::Gta));
+        assert_eq!(
+            RoomMode::from_wire("gta").and_then(RoomMode::game_mode),
+            Some(GameMode::Gta)
+        );
+        assert!(GameMode::ALL.contains(&GameMode::Gta));
+        assert_eq!(GameMode::ALL.len(), 6);
+        // Additive on protocol v3: no version bump for the new mode.
+        assert_eq!(PROTOCOL_VERSION, 3);
+        assert_eq!(GTA_STATE_CHANNEL, "gta_state");
+    }
+
+    #[test]
+    fn gta_payload_round_trips_through_mode_state() {
+        let state = GtaNetState {
+            phase: gta_phase::CONTRACT.to_string(),
+            cash: 4_200,
+            reputation: 65,
+            stash_credits: 1_100,
+            heat_stars: 3,
+            heat: 55.0,
+            tier: "cyber_swat".to_string(),
+            mission: Some(GtaMissionNet {
+                id: "neon_shakedown".to_string(),
+                fixer: "auntie_mei".to_string(),
+                phase: gta_mission_phase::ACTIVE.to_string(),
+                objective: 1,
+                objective_count: 3,
+                objective_label: "COLLECT THE TRIBUTE".to_string(),
+                progress: 0.5,
+                payout_cash: 2_400,
+                payout_reputation: 45,
+                payout_stash: 800,
+            }),
+            events: vec![GtaStreetEventNet {
+                kind: "turf_war".to_string(),
+                state: "active".to_string(),
+                anchor: 4,
+                time_left: 42.0,
+                reward_cash: 2_200,
+                reward_reputation: 30,
+            }],
+            next_event_in: 138.0,
+        };
+        let wire = ModeStateData::Gta(state.clone()).to_wire();
+        let parsed = ModeStateData::from_wire(&wire);
+        assert_eq!(parsed.gta(), Some(&state));
+        assert!(parsed.gunrace().is_none());
+        assert!(parsed.coop_siege().is_none());
+        assert_eq!(parsed.to_wire(), wire);
+        assert_eq!(state.active_events().count(), 1);
+        assert!(state.event("turf_war").is_some());
+        assert!(state.event("vip_cash_drop").is_none());
+        assert!(
+            state
+                .mission
+                .as_ref()
+                .is_some_and(|mission| !mission.is_complete())
+        );
+    }
+
+    #[test]
+    fn gta_payload_defaults_missing_optional_fields() {
+        let wire = serde_json::json!({
+            "phase": "free_roam",
+            "cash": 900,
+            "heat_stars": 1
+        });
+        let parsed = ModeStateData::from_wire(&serde_json::json!({ "gta": wire }));
+        let state = parsed.gta().expect("gta payload");
+        assert_eq!(state.cash, 900);
+        assert_eq!(state.heat_stars, 1);
+        assert_eq!(state.reputation, 0);
+        assert!(state.mission.is_none());
+        assert!(state.events.is_empty());
     }
 }
