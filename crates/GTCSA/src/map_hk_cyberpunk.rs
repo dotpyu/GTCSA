@@ -1155,10 +1155,8 @@ fn add_brutalist_megablock(
             } else {
                 (mats.glass, Vec3::new(0.22, 0.34, 0.40))
             };
-            let bay_mesh = v021::glass_cell_mesh(
-                ((f * 7 + b * 3) % 8) as f32,
-                ((f * 5 + b * 11) % 8) as f32,
-            );
+            let bay_mesh =
+                v021::glass_cell_mesh(((f * 7 + b * 3) % 8) as f32, ((f * 5 + b * 11) % 8) as f32);
             batcher.push_destructible(
                 &bay_mesh,
                 MaterialKind::Glass,
@@ -2752,9 +2750,54 @@ pub fn build_hk_cyberpunk_map(
     );
 
     // Cyber Steel & Glass Curtain-Wall Midrises (North Cross Ave & East Market Plaza)
-    add_cyber_glass_midrise(physics, renderer, destruction, &mut static_aabbs, &mut roof_aabbs, &mut batcher, &mats, &bevel_cpu, &sign_cpu, Vec2::new(-32.5, 42.5), Vec2::new(5.8, 8.2), 26.0, -Vec2::Y, mats.sign_vivarium);
-    add_cyber_glass_midrise(physics, renderer, destruction, &mut static_aabbs, &mut roof_aabbs, &mut batcher, &mats, &bevel_cpu, &sign_cpu, Vec2::new(15.6, 43.5),  Vec2::new(4.8, 9.0), 28.0, -Vec2::X, mats.sign_static);
-    add_cyber_glass_midrise(physics, renderer, destruction, &mut static_aabbs, &mut roof_aabbs, &mut batcher, &mats, &bevel_cpu, &sign_cpu, Vec2::new(47.2, 7.0),   Vec2::new(5.0, 11.2), 24.0, -Vec2::X, mats.sign_billboard_2);
+    add_cyber_glass_midrise(
+        physics,
+        renderer,
+        destruction,
+        &mut static_aabbs,
+        &mut roof_aabbs,
+        &mut batcher,
+        &mats,
+        &bevel_cpu,
+        &sign_cpu,
+        Vec2::new(-32.5, 42.5),
+        Vec2::new(5.8, 8.2),
+        26.0,
+        -Vec2::Y,
+        mats.sign_vivarium,
+    );
+    add_cyber_glass_midrise(
+        physics,
+        renderer,
+        destruction,
+        &mut static_aabbs,
+        &mut roof_aabbs,
+        &mut batcher,
+        &mats,
+        &bevel_cpu,
+        &sign_cpu,
+        Vec2::new(15.6, 43.5),
+        Vec2::new(4.8, 9.0),
+        28.0,
+        -Vec2::X,
+        mats.sign_static,
+    );
+    add_cyber_glass_midrise(
+        physics,
+        renderer,
+        destruction,
+        &mut static_aabbs,
+        &mut roof_aabbs,
+        &mut batcher,
+        &mats,
+        &bevel_cpu,
+        &sign_cpu,
+        Vec2::new(47.2, 7.0),
+        Vec2::new(5.0, 11.2),
+        24.0,
+        -Vec2::X,
+        mats.sign_billboard_2,
+    );
 
     // Rusted Corrugated Industrial Warehouses (East Market Ave corners)
     add_industrial_warehouse_block(

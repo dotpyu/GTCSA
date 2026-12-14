@@ -90,24 +90,128 @@ static NODE_SPECS: &[(&str, f32, f32, f32, f32, LaneKind, Option<&str>)] = &[
     // Des Voeux Road Central, eastbound carriageway (left-hand traffic keeps
     // the south side).  Stops are the cash-route anchors in order.
     ("dv_e_west", -87.0, -14.95, 0.10, 4.0, LaneKind::Road, None),
-    ("dv_e_depot", -86.0, -14.95, 0.10, 4.0, LaneKind::Road, Some("cash_route_tram_depot_gate")),
-    ("dv_e_pickup", -74.0, -14.95, 0.10, 4.0, LaneKind::Road, Some("cash_route_armored_pickup")),
-    ("dv_e_platform", -62.0, -14.95, 0.10, 4.0, LaneKind::Road, Some("cash_route_tram_stop_transfer")),
-    ("dv_e_market", -50.0, -14.95, 0.10, 4.0, LaneKind::Road, Some("cash_route_market_curve")),
-    ("dv_e_east", -39.0, -14.95, 0.10, 4.0, LaneKind::Road, Some("cash_route_final_drop")),
+    (
+        "dv_e_depot",
+        -86.0,
+        -14.95,
+        0.10,
+        4.0,
+        LaneKind::Road,
+        Some("cash_route_tram_depot_gate"),
+    ),
+    (
+        "dv_e_pickup",
+        -74.0,
+        -14.95,
+        0.10,
+        4.0,
+        LaneKind::Road,
+        Some("cash_route_armored_pickup"),
+    ),
+    (
+        "dv_e_platform",
+        -62.0,
+        -14.95,
+        0.10,
+        4.0,
+        LaneKind::Road,
+        Some("cash_route_tram_stop_transfer"),
+    ),
+    (
+        "dv_e_market",
+        -50.0,
+        -14.95,
+        0.10,
+        4.0,
+        LaneKind::Road,
+        Some("cash_route_market_curve"),
+    ),
+    (
+        "dv_e_east",
+        -39.0,
+        -14.95,
+        0.10,
+        4.0,
+        LaneKind::Road,
+        Some("cash_route_final_drop"),
+    ),
     // Des Voeux Road Central, westbound carriageway.
     ("dv_w_east", -39.0, -9.05, 0.10, 4.0, LaneKind::Road, None),
-    ("dv_w_switch", -42.0, -9.05, 0.10, 4.0, LaneKind::Road, Some("cash_route_east_switch")),
+    (
+        "dv_w_switch",
+        -42.0,
+        -9.05,
+        0.10,
+        4.0,
+        LaneKind::Road,
+        Some("cash_route_east_switch"),
+    ),
     ("dv_w_market", -50.0, -9.05, 0.10, 4.0, LaneKind::Road, None),
-    ("dv_w_platform", -62.0, -9.05, 0.10, 4.0, LaneKind::Road, None),
+    (
+        "dv_w_platform",
+        -62.0,
+        -9.05,
+        0.10,
+        4.0,
+        LaneKind::Road,
+        None,
+    ),
     ("dv_w_west", -87.0, -9.05, 0.10, 4.0, LaneKind::Road, None),
     // Shared tramway lanes (rails at z = -14.8 / -9.2 in the same tarmac).
-    ("dv_tram_e_a", -86.0, -14.80, 0.10, 2.60, LaneKind::Tram, None),
-    ("dv_tram_e_stop", -62.0, -14.80, 0.10, 2.60, LaneKind::Tram, Some("tram_stop_island")),
-    ("dv_tram_e_b", -50.0, -14.80, 0.10, 2.60, LaneKind::Tram, None),
-    ("dv_tram_w_b", -50.0, -9.20, 0.10, 2.60, LaneKind::Tram, None),
-    ("dv_tram_w_stop", -62.0, -9.20, 0.10, 2.60, LaneKind::Tram, Some("tram_stop_island")),
-    ("dv_tram_w_a", -86.0, -9.20, 0.10, 2.60, LaneKind::Tram, None),
+    (
+        "dv_tram_e_a",
+        -86.0,
+        -14.80,
+        0.10,
+        2.60,
+        LaneKind::Tram,
+        None,
+    ),
+    (
+        "dv_tram_e_stop",
+        -62.0,
+        -14.80,
+        0.10,
+        2.60,
+        LaneKind::Tram,
+        Some("tram_stop_island"),
+    ),
+    (
+        "dv_tram_e_b",
+        -50.0,
+        -14.80,
+        0.10,
+        2.60,
+        LaneKind::Tram,
+        None,
+    ),
+    (
+        "dv_tram_w_b",
+        -50.0,
+        -9.20,
+        0.10,
+        2.60,
+        LaneKind::Tram,
+        None,
+    ),
+    (
+        "dv_tram_w_stop",
+        -62.0,
+        -9.20,
+        0.10,
+        2.60,
+        LaneKind::Tram,
+        Some("tram_stop_island"),
+    ),
+    (
+        "dv_tram_w_a",
+        -86.0,
+        -9.20,
+        0.10,
+        2.60,
+        LaneKind::Tram,
+        None,
+    ),
     // South Cross Avenue (continuation of Des Voeux east of x = -38).
     ("sc_e_a", -34.0, -14.95, 0.10, 4.0, LaneKind::Road, None),
     ("sc_e_central", 0.0, -14.95, 0.10, 4.0, LaneKind::Road, None),
@@ -141,9 +245,33 @@ static NODE_SPECS: &[(&str, f32, f32, f32, f32, LaneKind, Option<&str>)] = &[
     ("qx_n_m", -3.40, -72.0, 0.10, 4.0, LaneKind::Road, None),
     ("qx_n_n", -3.40, -46.0, 0.10, 4.0, LaneKind::Road, None),
     // LKF lane approach: 0.20 m raised deck, MTR exit stop past the kiosk.
-    ("lkf_entry", 8.90, -82.60, 0.20, 3.40, LaneKind::Service, None),
-    ("lkf_bend", 11.60, -84.40, 0.20, 3.40, LaneKind::Service, None),
-    ("lkf_mtr", 16.00, -84.45, 0.20, 3.40, LaneKind::Service, Some("exfil_mtr_emergency_exit")),
+    (
+        "lkf_entry",
+        8.90,
+        -82.60,
+        0.20,
+        3.40,
+        LaneKind::Service,
+        None,
+    ),
+    (
+        "lkf_bend",
+        11.60,
+        -84.40,
+        0.20,
+        3.40,
+        LaneKind::Service,
+        None,
+    ),
+    (
+        "lkf_mtr",
+        16.00,
+        -84.45,
+        0.20,
+        3.40,
+        LaneKind::Service,
+        Some("exfil_mtr_emergency_exit"),
+    ),
     // East Market Avenue.
     ("em_s_n", 26.60, 28.0, 0.10, 4.0, LaneKind::Road, None),
     ("em_s_m", 26.60, -12.0, 0.10, 4.0, LaneKind::Road, None),
@@ -153,8 +281,24 @@ static NODE_SPECS: &[(&str, f32, f32, f32, f32, LaneKind, Option<&str>)] = &[
     ("em_n_n", 29.40, 28.0, 0.10, 4.0, LaneKind::Road, None),
     // Mid-Levels service ramp / mall dock (also Big Fai's garage apron).
     ("ms_e_w", 33.0, -38.0, 0.10, 4.0, LaneKind::Road, None),
-    ("ms_e_m", 41.0, -38.0, 0.10, 4.0, LaneKind::Road, Some("fixer_big_fai")),
-    ("ms_e_e", 51.0, -38.0, 0.10, 4.0, LaneKind::Road, Some("midlevels_mall_dock")),
+    (
+        "ms_e_m",
+        41.0,
+        -38.0,
+        0.10,
+        4.0,
+        LaneKind::Road,
+        Some("fixer_big_fai"),
+    ),
+    (
+        "ms_e_e",
+        51.0,
+        -38.0,
+        0.10,
+        4.0,
+        LaneKind::Road,
+        Some("midlevels_mall_dock"),
+    ),
     ("ms_w_e", 51.0, -42.0, 0.10, 4.0, LaneKind::Road, None),
     ("ms_w_m", 41.0, -42.0, 0.10, 4.0, LaneKind::Road, None),
     ("ms_w_w", 33.0, -42.0, 0.10, 4.0, LaneKind::Road, None),
@@ -163,31 +307,199 @@ static NODE_SPECS: &[(&str, f32, f32, f32, f32, LaneKind, Option<&str>)] = &[
 /// (from, to, width, speed_kmh, kind, two_way, stop)
 static EDGE_SPECS: &[(&str, &str, f32, f32, LaneKind, bool, Option<&str>)] = &[
     // Des Voeux cash route (eastbound, 40 km/h).
-    ("dv_e_west", "dv_e_depot", 4.0, 40.0, LaneKind::Road, false, None),
-    ("dv_e_depot", "dv_e_pickup", 4.0, 40.0, LaneKind::Road, false, None),
-    ("dv_e_pickup", "dv_e_platform", 4.0, 40.0, LaneKind::Road, false, None),
-    ("dv_e_platform", "dv_e_market", 4.0, 40.0, LaneKind::Road, false, None),
-    ("dv_e_market", "dv_e_east", 4.0, 40.0, LaneKind::Road, false, None),
+    (
+        "dv_e_west",
+        "dv_e_depot",
+        4.0,
+        40.0,
+        LaneKind::Road,
+        false,
+        None,
+    ),
+    (
+        "dv_e_depot",
+        "dv_e_pickup",
+        4.0,
+        40.0,
+        LaneKind::Road,
+        false,
+        None,
+    ),
+    (
+        "dv_e_pickup",
+        "dv_e_platform",
+        4.0,
+        40.0,
+        LaneKind::Road,
+        false,
+        None,
+    ),
+    (
+        "dv_e_platform",
+        "dv_e_market",
+        4.0,
+        40.0,
+        LaneKind::Road,
+        false,
+        None,
+    ),
+    (
+        "dv_e_market",
+        "dv_e_east",
+        4.0,
+        40.0,
+        LaneKind::Road,
+        false,
+        None,
+    ),
     // Des Voeux westbound.
-    ("dv_w_east", "dv_w_switch", 4.0, 40.0, LaneKind::Road, false, None),
-    ("dv_w_switch", "dv_w_market", 4.0, 40.0, LaneKind::Road, false, None),
-    ("dv_w_market", "dv_w_platform", 4.0, 40.0, LaneKind::Road, false, None),
-    ("dv_w_platform", "dv_w_west", 4.0, 40.0, LaneKind::Road, false, None),
+    (
+        "dv_w_east",
+        "dv_w_switch",
+        4.0,
+        40.0,
+        LaneKind::Road,
+        false,
+        None,
+    ),
+    (
+        "dv_w_switch",
+        "dv_w_market",
+        4.0,
+        40.0,
+        LaneKind::Road,
+        false,
+        None,
+    ),
+    (
+        "dv_w_market",
+        "dv_w_platform",
+        4.0,
+        40.0,
+        LaneKind::Road,
+        false,
+        None,
+    ),
+    (
+        "dv_w_platform",
+        "dv_w_west",
+        4.0,
+        40.0,
+        LaneKind::Road,
+        false,
+        None,
+    ),
     // Tramway tracks (25 km/h, shared with the carriageway).
-    ("dv_tram_e_a", "dv_tram_e_stop", 2.6, 25.0, LaneKind::Tram, false, Some("tram_stop_island")),
-    ("dv_tram_e_stop", "dv_tram_e_b", 2.6, 25.0, LaneKind::Tram, false, None),
-    ("dv_tram_w_b", "dv_tram_w_stop", 2.6, 25.0, LaneKind::Tram, false, None),
-    ("dv_tram_w_stop", "dv_tram_w_a", 2.6, 25.0, LaneKind::Tram, false, None),
+    (
+        "dv_tram_e_a",
+        "dv_tram_e_stop",
+        2.6,
+        25.0,
+        LaneKind::Tram,
+        false,
+        Some("tram_stop_island"),
+    ),
+    (
+        "dv_tram_e_stop",
+        "dv_tram_e_b",
+        2.6,
+        25.0,
+        LaneKind::Tram,
+        false,
+        None,
+    ),
+    (
+        "dv_tram_w_b",
+        "dv_tram_w_stop",
+        2.6,
+        25.0,
+        LaneKind::Tram,
+        false,
+        None,
+    ),
+    (
+        "dv_tram_w_stop",
+        "dv_tram_w_a",
+        2.6,
+        25.0,
+        LaneKind::Tram,
+        false,
+        None,
+    ),
     // Des Voeux -> South Cross Avenue.
-    ("dv_e_east", "sc_e_a", 4.0, 40.0, LaneKind::Road, false, None),
-    ("sc_w_a", "dv_w_east", 4.0, 40.0, LaneKind::Road, false, None),
+    (
+        "dv_e_east",
+        "sc_e_a",
+        4.0,
+        40.0,
+        LaneKind::Road,
+        false,
+        None,
+    ),
+    (
+        "sc_w_a",
+        "dv_w_east",
+        4.0,
+        40.0,
+        LaneKind::Road,
+        false,
+        None,
+    ),
     // South Cross Avenue.
-    ("sc_e_a", "sc_e_central", 4.0, 50.0, LaneKind::Road, false, None),
-    ("sc_e_central", "sc_e_market", 4.0, 50.0, LaneKind::Road, false, None),
-    ("sc_e_market", "sc_e_east", 4.0, 50.0, LaneKind::Road, false, None),
-    ("sc_w_east", "sc_w_market", 4.0, 50.0, LaneKind::Road, false, None),
-    ("sc_w_market", "sc_w_central", 4.0, 50.0, LaneKind::Road, false, None),
-    ("sc_w_central", "sc_w_a", 4.0, 50.0, LaneKind::Road, false, None),
+    (
+        "sc_e_a",
+        "sc_e_central",
+        4.0,
+        50.0,
+        LaneKind::Road,
+        false,
+        None,
+    ),
+    (
+        "sc_e_central",
+        "sc_e_market",
+        4.0,
+        50.0,
+        LaneKind::Road,
+        false,
+        None,
+    ),
+    (
+        "sc_e_market",
+        "sc_e_east",
+        4.0,
+        50.0,
+        LaneKind::Road,
+        false,
+        None,
+    ),
+    (
+        "sc_w_east",
+        "sc_w_market",
+        4.0,
+        50.0,
+        LaneKind::Road,
+        false,
+        None,
+    ),
+    (
+        "sc_w_market",
+        "sc_w_central",
+        4.0,
+        50.0,
+        LaneKind::Road,
+        false,
+        None,
+    ),
+    (
+        "sc_w_central",
+        "sc_w_a",
+        4.0,
+        50.0,
+        LaneKind::Road,
+        false,
+        None,
+    ),
     // Central Boulevard.
     ("cb_s_n", "cb_s_m", 4.0, 40.0, LaneKind::Road, false, None),
     ("cb_s_m", "cb_s_b", 4.0, 40.0, LaneKind::Road, false, None),
@@ -206,63 +518,359 @@ static EDGE_SPECS: &[(&str, &str, f32, f32, LaneKind, bool, Option<&str>)] = &[
     ("qx_n_s", "qx_n_m", 4.0, 30.0, LaneKind::Road, false, None),
     ("qx_n_m", "qx_n_n", 4.0, 35.0, LaneKind::Road, false, None),
     // Central Boulevard <-> South Cross Avenue junction.
-    ("sc_e_central", "cb_s_b", 4.0, 20.0, LaneKind::Junction, true, None),
-    ("sc_w_central", "cb_n_b", 4.0, 20.0, LaneKind::Junction, true, None),
-    ("sc_e_central", "cb_n_b", 4.0, 20.0, LaneKind::Junction, true, None),
-    ("sc_w_central", "cb_s_b", 4.0, 20.0, LaneKind::Junction, true, None),
+    (
+        "sc_e_central",
+        "cb_s_b",
+        4.0,
+        20.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "sc_w_central",
+        "cb_n_b",
+        4.0,
+        20.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "sc_e_central",
+        "cb_n_b",
+        4.0,
+        20.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "sc_w_central",
+        "cb_s_b",
+        4.0,
+        20.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
     // Central Boulevard -> Queen's Road extension.
-    ("cb_s_a", "qx_s_n", 4.0, 25.0, LaneKind::Junction, false, None),
-    ("qx_n_n", "cb_n_a", 4.0, 25.0, LaneKind::Junction, false, None),
-    ("cb_s_a", "qx_n_n", 4.0, 20.0, LaneKind::Junction, true, None),
+    (
+        "cb_s_a",
+        "qx_s_n",
+        4.0,
+        25.0,
+        LaneKind::Junction,
+        false,
+        None,
+    ),
+    (
+        "qx_n_n",
+        "cb_n_a",
+        4.0,
+        25.0,
+        LaneKind::Junction,
+        false,
+        None,
+    ),
+    (
+        "cb_s_a",
+        "qx_n_n",
+        4.0,
+        20.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
     // Queen's Road <-> extension junction.
-    ("qx_s_m", "qr_e_c", 4.0, 20.0, LaneKind::Junction, true, None),
-    ("qx_n_m", "qr_w_c", 4.0, 20.0, LaneKind::Junction, true, None),
-    ("qx_s_m", "qr_w_c", 4.0, 20.0, LaneKind::Junction, true, None),
-    ("qx_n_m", "qr_e_c", 4.0, 20.0, LaneKind::Junction, true, None),
+    (
+        "qx_s_m",
+        "qr_e_c",
+        4.0,
+        20.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "qx_n_m",
+        "qr_w_c",
+        4.0,
+        20.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "qx_s_m",
+        "qr_w_c",
+        4.0,
+        20.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "qx_n_m",
+        "qr_e_c",
+        4.0,
+        20.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
     // Queen's Road extension -> LKF lane -> MTR emergency exit stop.
-    ("qx_s_s", "lkf_entry", 3.4, 15.0, LaneKind::Service, false, None),
-    ("lkf_entry", "lkf_bend", 3.4, 12.0, LaneKind::Service, false, None),
-    ("lkf_bend", "lkf_mtr", 3.4, 12.0, LaneKind::Service, false, Some("exfil_mtr_emergency_exit")),
-    ("lkf_mtr", "lkf_bend", 3.4, 12.0, LaneKind::Service, false, None),
-    ("lkf_bend", "lkf_entry", 3.4, 12.0, LaneKind::Service, false, None),
+    (
+        "qx_s_s",
+        "lkf_entry",
+        3.4,
+        15.0,
+        LaneKind::Service,
+        false,
+        None,
+    ),
+    (
+        "lkf_entry",
+        "lkf_bend",
+        3.4,
+        12.0,
+        LaneKind::Service,
+        false,
+        None,
+    ),
+    (
+        "lkf_bend",
+        "lkf_mtr",
+        3.4,
+        12.0,
+        LaneKind::Service,
+        false,
+        Some("exfil_mtr_emergency_exit"),
+    ),
+    (
+        "lkf_mtr",
+        "lkf_bend",
+        3.4,
+        12.0,
+        LaneKind::Service,
+        false,
+        None,
+    ),
+    (
+        "lkf_bend",
+        "lkf_entry",
+        3.4,
+        12.0,
+        LaneKind::Service,
+        false,
+        None,
+    ),
     // South Cross Avenue <-> East Market Avenue.
-    ("sc_e_market", "em_s_m", 4.0, 20.0, LaneKind::Junction, true, None),
-    ("sc_w_market", "em_n_m", 4.0, 20.0, LaneKind::Junction, true, None),
-    ("sc_e_market", "em_n_m", 4.0, 20.0, LaneKind::Junction, true, None),
-    ("sc_w_market", "em_s_m", 4.0, 20.0, LaneKind::Junction, true, None),
+    (
+        "sc_e_market",
+        "em_s_m",
+        4.0,
+        20.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "sc_w_market",
+        "em_n_m",
+        4.0,
+        20.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "sc_e_market",
+        "em_n_m",
+        4.0,
+        20.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "sc_w_market",
+        "em_s_m",
+        4.0,
+        20.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
     // East Market Avenue.
     ("em_s_n", "em_s_m", 4.0, 35.0, LaneKind::Road, false, None),
     ("em_s_m", "em_s_s", 4.0, 30.0, LaneKind::Road, false, None),
     ("em_n_s", "em_n_m", 4.0, 30.0, LaneKind::Road, false, None),
     ("em_n_m", "em_n_n", 4.0, 35.0, LaneKind::Road, false, None),
     // East Market Avenue <-> Mid-Levels service ramp.
-    ("em_s_s", "ms_e_w", 4.0, 20.0, LaneKind::Junction, true, None),
-    ("em_n_s", "ms_w_w", 4.0, 20.0, LaneKind::Junction, true, None),
-    ("em_s_s", "ms_w_w", 4.0, 20.0, LaneKind::Junction, true, None),
-    ("em_n_s", "ms_e_w", 4.0, 20.0, LaneKind::Junction, true, None),
+    (
+        "em_s_s",
+        "ms_e_w",
+        4.0,
+        20.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "em_n_s",
+        "ms_w_w",
+        4.0,
+        20.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "em_s_s",
+        "ms_w_w",
+        4.0,
+        20.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "em_n_s",
+        "ms_e_w",
+        4.0,
+        20.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
     // Mid-Levels service ramp (mall dock + Big Fai garage apron).
     ("ms_e_w", "ms_e_m", 4.0, 25.0, LaneKind::Road, false, None),
     ("ms_e_m", "ms_e_e", 4.0, 25.0, LaneKind::Road, false, None),
     ("ms_w_e", "ms_w_m", 4.0, 25.0, LaneKind::Road, false, None),
     ("ms_w_m", "ms_w_w", 4.0, 25.0, LaneKind::Road, false, None),
-    ("ms_e_e", "ms_w_e", 4.0, 15.0, LaneKind::Junction, true, None),
-    ("ms_w_w", "ms_e_w", 4.0, 15.0, LaneKind::Junction, true, None),
+    (
+        "ms_e_e",
+        "ms_w_e",
+        4.0,
+        15.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "ms_w_w",
+        "ms_e_w",
+        4.0,
+        15.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
     // Turnarounds / terminus links so every lane is mutually reachable.
-    ("dv_e_west", "dv_w_west", 4.0, 15.0, LaneKind::Junction, true, None),
-    ("dv_e_west", "dv_tram_e_a", 3.0, 15.0, LaneKind::Junction, true, None),
-    ("dv_e_market", "dv_tram_e_b", 3.0, 15.0, LaneKind::Junction, true, None),
-    ("dv_w_west", "dv_tram_w_a", 3.0, 15.0, LaneKind::Junction, true, None),
-    ("dv_w_market", "dv_tram_w_b", 3.0, 15.0, LaneKind::Junction, true, None),
-    ("sc_e_east", "sc_w_east", 4.0, 15.0, LaneKind::Junction, true, None),
-    ("cb_s_n", "cb_n_n", 4.0, 15.0, LaneKind::Junction, true, None),
-    ("qr_e_w", "qr_w_w", 4.0, 15.0, LaneKind::Junction, true, None),
-    ("qr_e_e", "qr_w_e", 4.0, 15.0, LaneKind::Junction, true, None),
-    ("em_s_n", "em_n_n", 4.0, 15.0, LaneKind::Junction, true, None),
-    ("qx_s_s", "qx_n_s", 4.0, 15.0, LaneKind::Junction, true, None),
+    (
+        "dv_e_west",
+        "dv_w_west",
+        4.0,
+        15.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "dv_e_west",
+        "dv_tram_e_a",
+        3.0,
+        15.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "dv_e_market",
+        "dv_tram_e_b",
+        3.0,
+        15.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "dv_w_west",
+        "dv_tram_w_a",
+        3.0,
+        15.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "dv_w_market",
+        "dv_tram_w_b",
+        3.0,
+        15.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "sc_e_east",
+        "sc_w_east",
+        4.0,
+        15.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "cb_s_n",
+        "cb_n_n",
+        4.0,
+        15.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "qr_e_w",
+        "qr_w_w",
+        4.0,
+        15.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "qr_e_e",
+        "qr_w_e",
+        4.0,
+        15.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "em_s_n",
+        "em_n_n",
+        4.0,
+        15.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
+    (
+        "qx_s_s",
+        "qx_n_s",
+        4.0,
+        15.0,
+        LaneKind::Junction,
+        true,
+        None,
+    ),
 ];
 
 /// Road surfaces a wheel may touch.  (label, min_x, max_x, min_z, max_z)
-const DRIVABLE_SURFACES: [(&str, f32, f32, f32, f32); 9] = [
+pub(crate) const DRIVABLE_SURFACES: [(&str, f32, f32, f32, f32); 9] = [
     ("des_voeux_and_south_cross", -88.0, 38.0, -17.0, -7.0),
     ("central_boulevard", -7.2, 7.2, -44.0, 44.0),
     ("queens_road", -36.0, 36.0, -77.0, -67.0),
@@ -276,7 +884,7 @@ const DRIVABLE_SURFACES: [(&str, f32, f32, f32, f32); 9] = [
 
 /// Building / collision footprints the lanes must stay out of (margins baked in).
 /// (label, min_x, max_x, min_z, max_z)
-const BLOCKERS: [(&str, f32, f32, f32, f32); 10] = [
+pub(crate) const BLOCKERS: [(&str, f32, f32, f32, f32); 10] = [
     ("colonial_bank", -75.6, -48.4, -34.6, -19.4),
     ("glass_curtain_tower_des_voeux", -90.5, -81.5, -33.0, -21.0),
     ("wet_market_mall", -49.1, -38.9, -34.1, -20.0),
@@ -299,6 +907,19 @@ const CASH_ROUTE_STOPS: [&str; 6] = [
     "cash_route_final_drop",
 ];
 
+/// Five police-response spawn points (west tram terminal, east end of South
+/// Cross Avenue, Central Boulevard north, Queen's Road east end and the
+/// Mid-Levels mall dock). Phase 4c reuses the van's lane graph, A* search and
+/// pure-pursuit controller for the patrol car / Bearcat; only their converted
+/// GLB visuals are still outstanding.
+pub(crate) const POLICE_RESPONSE_ENTRIES: [([f32; 3], &str); 5] = [
+    ([-86.0, 0.1, -9.05], "des_voeux_west"),
+    ([37.0, 0.1, -9.05], "south_cross_east"),
+    ([-3.4, 0.1, 26.0], "central_boulevard_north"),
+    ([30.0, 0.1, -69.5], "queens_road_east"),
+    ([51.0, 0.1, -42.0], "midlevels_dock"),
+];
+
 /// Known gaps that still need authored geometry before vehicles can use them.
 pub(crate) const MISSING_SEGMENTS: [(&str, &str); 3] = [
     (
@@ -318,14 +939,18 @@ pub(crate) const MISSING_SEGMENTS: [(&str, &str); 3] = [
 fn surface_contains(point: Vec3) -> Option<&'static str> {
     DRIVABLE_SURFACES
         .iter()
-        .find(|(_, x0, x1, z0, z1)| point.x >= *x0 && point.x <= *x1 && point.z >= *z0 && point.z <= *z1)
+        .find(|(_, x0, x1, z0, z1)| {
+            point.x >= *x0 && point.x <= *x1 && point.z >= *z0 && point.z <= *z1
+        })
         .map(|(label, ..)| *label)
 }
 
 fn blocker_at(point: Vec3) -> Option<&'static str> {
     BLOCKERS
         .iter()
-        .find(|(_, x0, x1, z0, z1)| point.x >= *x0 && point.x <= *x1 && point.z >= *z0 && point.z <= *z1)
+        .find(|(_, x0, x1, z0, z1)| {
+            point.x >= *x0 && point.x <= *x1 && point.z >= *z0 && point.z <= *z1
+        })
         .map(|(label, ..)| *label)
 }
 
@@ -378,7 +1003,8 @@ impl RoadGraph {
         for _ in 0..n {
             let mut best = usize::MAX;
             for i in 0..n {
-                if !visited[i] && dist[i] < f32::MAX && (best == usize::MAX || dist[i] < dist[best]) {
+                if !visited[i] && dist[i] < f32::MAX && (best == usize::MAX || dist[i] < dist[best])
+                {
                     best = i;
                 }
             }
@@ -427,7 +1053,11 @@ impl RoadGraph {
         let start_index = self.node_index(start.id)?;
         let goal_index = self.node_index(goal.id)?;
         let path = self.route(start_index, goal_index)?;
-        Some(path.into_iter().map(|index| self.nodes[index].pos).collect())
+        Some(
+            path.into_iter()
+                .map(|index| self.nodes[index].pos)
+                .collect(),
+        )
     }
 
     /// Stop nodes in cash-route order.
@@ -446,7 +1076,12 @@ impl RoadGraph {
     /// Length per lane kind.
     pub(crate) fn length_by_kind(&self) -> Vec<(LaneKind, f32)> {
         let mut out: Vec<(LaneKind, f32)> = Vec::new();
-        for kind in [LaneKind::Road, LaneKind::Tram, LaneKind::Service, LaneKind::Junction] {
+        for kind in [
+            LaneKind::Road,
+            LaneKind::Tram,
+            LaneKind::Service,
+            LaneKind::Junction,
+        ] {
             let total: f32 = self
                 .edges
                 .iter()
@@ -471,7 +1106,11 @@ impl RoadGraph {
                     .edges
                     .iter()
                     .find(|edge| edge.from == step[0] && edge.to == step[1])
-                    .or_else(|| self.edges.iter().find(|edge| edge.two_way && edge.from == step[1] && edge.to == step[0]))?;
+                    .or_else(|| {
+                        self.edges
+                            .iter()
+                            .find(|edge| edge.two_way && edge.from == step[1] && edge.to == step[0])
+                    })?;
                 total += edge.length;
             }
         }
@@ -576,7 +1215,11 @@ mod tests {
         let graph = road_graph();
         for (i, node) in graph.nodes.iter().enumerate() {
             assert!(
-                graph.nodes.iter().skip(i + 1).all(|other| other.id != node.id),
+                graph
+                    .nodes
+                    .iter()
+                    .skip(i + 1)
+                    .all(|other| other.id != node.id),
                 "duplicate node id {}",
                 node.id
             );
@@ -632,10 +1275,19 @@ mod tests {
     fn every_node_has_lane_width_and_direction() {
         let graph = road_graph();
         for node in &graph.nodes {
-            assert!(node.width >= VEHICLE_WIDTH + 0.2, "{} is too narrow", node.id);
+            assert!(
+                node.width >= VEHICLE_WIDTH + 0.2,
+                "{} is too narrow",
+                node.id
+            );
         }
         for edge in &graph.edges {
-            assert!(edge.length > 0.1, "{}->{} is degenerate", graph.nodes[edge.from].id, graph.nodes[edge.to].id);
+            assert!(
+                edge.length > 0.1,
+                "{}->{} is degenerate",
+                graph.nodes[edge.from].id,
+                graph.nodes[edge.to].id
+            );
             assert!((edge.dir.length() - 1.0).abs() < 1e-3);
             assert!(edge.speed_kmh >= 10.0 && edge.speed_kmh <= 60.0);
             assert!(edge.width >= 2.6);
@@ -687,7 +1339,9 @@ mod tests {
                         MIN_TURN_CLEARANCE
                     };
                     assert!(
-                        a.kind == LaneKind::Junction || b.kind == LaneKind::Junction || clearance >= required,
+                        a.kind == LaneKind::Junction
+                            || b.kind == LaneKind::Junction
+                            || clearance >= required,
                         "{} turn of {:.0} deg has only {:.1} m clearance",
                         graph.nodes[node_index].id,
                         angle,
@@ -739,7 +1393,7 @@ mod tests {
                 .unwrap_or_else(|| panic!("no lane stop for {stop}"));
             let distance = (Vec3::new(anchor.anchor.pos.x, 0.0, anchor.anchor.pos.z)
                 - Vec3::new(node.pos.x, 0.0, node.pos.z))
-                .length();
+            .length();
             assert!(
                 distance <= 4.0,
                 "{stop} stop is {distance:.1} m off its anchor"
@@ -750,7 +1404,12 @@ mod tests {
             if let Some(previous) = previous {
                 let from = graph.node_index(previous.id).unwrap();
                 let to = graph.node_index(stop.id).unwrap();
-                assert!(graph.route(from, to).is_some(), "no route {} -> {}", previous.id, stop.id);
+                assert!(
+                    graph.route(from, to).is_some(),
+                    "no route {} -> {}",
+                    previous.id,
+                    stop.id
+                );
             }
             previous = Some(*stop);
         }
@@ -768,13 +1427,22 @@ mod tests {
         // The east switch is on the opposite carriageway, so the route must
         // change lanes rather than teleport.
         let switch = graph.stop_node("cash_route_east_switch").unwrap();
-        assert!((switch.pos.z + 9.05).abs() < 0.2, "east switch is off the westbound lane");
+        assert!(
+            (switch.pos.z + 9.05).abs() < 0.2,
+            "east switch is off the westbound lane"
+        );
     }
 
     #[test]
     fn named_networks_are_covered() {
         let graph = road_graph();
-        let has = |prefix: &str| graph.nodes.iter().filter(|node| node.id.starts_with(prefix)).count();
+        let has = |prefix: &str| {
+            graph
+                .nodes
+                .iter()
+                .filter(|node| node.id.starts_with(prefix))
+                .count()
+        };
         assert!(has("dv_e_") >= 5, "Des Voeux eastbound lane missing");
         assert!(has("dv_w_") >= 4, "Des Voeux westbound lane missing");
         assert!(has("dv_tram_") >= 4, "tramway lanes missing");
@@ -792,13 +1460,7 @@ mod tests {
     #[test]
     fn police_response_can_join_the_main_road_graph() {
         let graph = road_graph();
-        let entries = [
-            Vec3::new(-86.0, 0.1, -9.05),
-            Vec3::new(37.0, 0.1, -9.05),
-            Vec3::new(-3.4, 0.1, 26.0),
-            Vec3::new(30.0, 0.1, -69.5),
-            Vec3::new(51.0, 0.1, -42.0),
-        ];
+        let entries = POLICE_RESPONSE_ENTRIES.map(|(pos, _)| Vec3::from(pos));
         let hot_spots = [
             Vec3::new(-62.0, 0.1, -14.95),
             Vec3::new(41.0, 0.1, -38.0),
@@ -817,19 +1479,33 @@ mod tests {
     #[test]
     fn lookup_helpers_snap_to_the_nearest_lane() {
         let graph = road_graph();
-        let node = graph.nearest_node(Vec3::new(-62.4, 0.5, -16.3), 4.0).expect("no node near");
+        let node = graph
+            .nearest_node(Vec3::new(-62.4, 0.5, -16.3), 4.0)
+            .expect("no node near");
         assert_eq!(node.id, "dv_e_platform");
-        let (edge, distance) = graph.nearest_edge(Vec3::new(-60.0, 0.5, -10.2)).expect("no edge");
+        let (edge, distance) = graph
+            .nearest_edge(Vec3::new(-60.0, 0.5, -10.2))
+            .expect("no edge");
         assert!(distance < 2.0);
-        assert!((graph.nodes[edge.from].pos.z + 9.1).abs() < 0.3 || (graph.nodes[edge.to].pos.z + 9.1).abs() < 0.3);
-        assert!(graph.nearest_node(Vec3::new(0.0, 0.5, 200.0), 4.0).is_none());
+        assert!(
+            (graph.nodes[edge.from].pos.z + 9.1).abs() < 0.3
+                || (graph.nodes[edge.to].pos.z + 9.1).abs() < 0.3
+        );
+        assert!(
+            graph
+                .nearest_node(Vec3::new(0.0, 0.5, 200.0), 4.0)
+                .is_none()
+        );
     }
 
     #[test]
     fn follow_up_segments_are_documented() {
         assert_eq!(MISSING_SEGMENTS.len(), 3);
         for (id, note) in MISSING_SEGMENTS {
-            assert!(!id.is_empty() && note.len() > 20, "follow-up {id} needs a real note");
+            assert!(
+                !id.is_empty() && note.len() > 20,
+                "follow-up {id} needs a real note"
+            );
         }
     }
 

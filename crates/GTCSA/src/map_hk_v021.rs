@@ -94,8 +94,16 @@ impl<'a> DistrictCtx<'a> {
         );
     }
 
-    pub(super) fn prim_d(&mut self, cpu: &CpuMesh, mat: MaterialKind, mat_id: usize, model: Mat4, tint: Vec3) {
-        self.batcher.push_destructible(cpu, mat, mat_id, model, tint);
+    pub(super) fn prim_d(
+        &mut self,
+        cpu: &CpuMesh,
+        mat: MaterialKind,
+        mat_id: usize,
+        model: Mat4,
+        tint: Vec3,
+    ) {
+        self.batcher
+            .push_destructible(cpu, mat, mat_id, model, tint);
     }
 
     pub(super) fn prim_s(&mut self, cpu: &CpuMesh, mat_id: usize, model: Mat4, tint: Vec3) {
@@ -338,13 +346,32 @@ pub(super) fn glass_curtain_wall(
     let band_h = storey_h * (GLASS_BAND / GLASS_STOREY);
     for s in 0..storeys {
         let y_band = y0 + s as f32 * storey_h;
-        glass_band(ctx, base, x0, x1, y_band, y_band + band_h, s as f32 * 0.37, mat_id, tint);
+        glass_band(
+            ctx,
+            base,
+            x0,
+            x1,
+            y_band,
+            y_band + band_h,
+            s as f32 * 0.37,
+            mat_id,
+            tint,
+        );
         let spandrel_h = storey_h - band_h;
         if spandrel_h > 0.05 {
-            let sp = base
-                * Mat4::from_translation(Vec3::new((x0 + x1) * 0.5, y_band + band_h + spandrel_h * 0.5, -0.02))
-                * Mat4::from_scale(Vec3::new(x1 - x0, spandrel_h, 0.18));
-            ctx.prim_d(ctx.bevel_cpu, MaterialKind::Metal, ctx.mats.dark_steel, sp, Vec3::splat(0.40));
+            let sp =
+                base * Mat4::from_translation(Vec3::new(
+                    (x0 + x1) * 0.5,
+                    y_band + band_h + spandrel_h * 0.5,
+                    -0.02,
+                )) * Mat4::from_scale(Vec3::new(x1 - x0, spandrel_h, 0.18));
+            ctx.prim_d(
+                ctx.bevel_cpu,
+                MaterialKind::Metal,
+                ctx.mats.dark_steel,
+                sp,
+                Vec3::splat(0.40),
+            );
         }
     }
     storeys
@@ -375,7 +402,10 @@ fn glass_panel_grid(
             let (pw, ph) = (cw * 0.86, ch * 0.80);
             // Storey-scaled UVs with a per-pane window phase so the tile does
             // not shrink to 0.3 m panes inside each grid cell.
-            let phase = Vec2::new(((c * 3 + r * 5) % 8) as f32 / 8.0, ((c * 5 + r * 2) % 8) as f32 / 8.0);
+            let phase = Vec2::new(
+                ((c * 3 + r * 5) % 8) as f32 / 8.0,
+                ((c * 5 + r * 2) % 8) as f32 / 8.0,
+            );
             let mesh = glass_pane_mesh(pw, ph, phase);
             let m = base
                 * Mat4::from_translation(Vec3::new(x, y, 0.0))
@@ -899,12 +929,33 @@ pub(super) fn colonial_stone_arch_bank(
         center_xz.y - half_xz.y - 0.55,
         center_xz.y + half_xz.y + 0.55,
     );
-    wall_with_gaps(ctx, true, pz1 - 0.30, px0, px1, 0.0, 4.5, &[(center_xz.x - 3.0, center_xz.x + 3.0)], 0.60, ctx.mats.pavement, stone * 0.92);
-    wall_with_gaps(ctx, true, pz0 + 0.275, px0, px1, 0.0, 4.5, &[(center_xz.x - 1.8, center_xz.x + 0.4)], 0.55, ctx.mats.pavement, stone * 0.92);
-    for &(wx, w0, w1) in &[
-        (px0 + 0.275, pz0, pz1),
-        (px1 - 0.275, pz0, pz1),
-    ] {
+    wall_with_gaps(
+        ctx,
+        true,
+        pz1 - 0.30,
+        px0,
+        px1,
+        0.0,
+        4.5,
+        &[(center_xz.x - 3.0, center_xz.x + 3.0)],
+        0.60,
+        ctx.mats.pavement,
+        stone * 0.92,
+    );
+    wall_with_gaps(
+        ctx,
+        true,
+        pz0 + 0.275,
+        px0,
+        px1,
+        0.0,
+        4.5,
+        &[(center_xz.x - 1.8, center_xz.x + 0.4)],
+        0.55,
+        ctx.mats.pavement,
+        stone * 0.92,
+    );
+    for &(wx, w0, w1) in &[(px0 + 0.275, pz0, pz1), (px1 - 0.275, pz0, pz1)] {
         ctx.solid(
             Vec3::new(wx, 2.25, (w0 + w1) * 0.5),
             Vec3::new(0.275, 2.25, (w1 - w0) * 0.5),
@@ -1538,12 +1589,26 @@ pub(super) fn neon_wet_market_mall(
         let sign = base
             * Mat4::from_translation(Vec3::new(lx, 4.35, 0.32))
             * Mat4::from_scale(Vec3::new(bay_w * 0.70, 0.72, 0.14));
-        ctx.prim_d(ctx.sign_cpu, MaterialKind::Glass, sign_mat, sign, Vec3::new(2.6, 2.1, 1.5));
+        ctx.prim_d(
+            ctx.sign_cpu,
+            MaterialKind::Glass,
+            sign_mat,
+            sign,
+            Vec3::new(2.6, 2.1, 1.5),
+        );
         if open_bays.contains(&b) {
             continue;
         }
-        let shutter = base * Mat4::from_translation(Vec3::new(lx, 2.0, -0.35)) * Mat4::from_scale(Vec3::new(bay_w * 0.82, 3.8, 0.20));
-        ctx.prim_d(ctx.box_cpu, MaterialKind::Metal, ctx.mats.corrugated, shutter, Vec3::new(0.36, 0.38, 0.41));
+        let shutter = base
+            * Mat4::from_translation(Vec3::new(lx, 2.0, -0.35))
+            * Mat4::from_scale(Vec3::new(bay_w * 0.82, 3.8, 0.20));
+        ctx.prim_d(
+            ctx.box_cpu,
+            MaterialKind::Metal,
+            ctx.mats.corrugated,
+            shutter,
+            Vec3::new(0.36, 0.38, 0.41),
+        );
         // Steel market counter + crates under the arcade.
         let counter = base
             * Mat4::from_translation(Vec3::new(lx, 0.72, 0.90))
@@ -1684,13 +1749,29 @@ pub(super) fn glass_curtain_tower(
     let cols = ((span * 1.76) / GLASS_BAY).round().max(3.0) as usize;
     for i in 0..=cols {
         let lx = -span * 0.88 + i as f32 * (span * 1.76 / cols as f32);
-        let m = base * Mat4::from_translation(Vec3::new(lx, y0 + glass_h * 0.5, 0.18)) * Mat4::from_scale(Vec3::new(0.10, glass_h, 0.24));
-        ctx.prim_d(ctx.bevel_cpu, MaterialKind::Metal, ctx.mats.blue_metal, m, Vec3::new(0.55, 0.65, 0.78));
+        let m = base
+            * Mat4::from_translation(Vec3::new(lx, y0 + glass_h * 0.5, 0.18))
+            * Mat4::from_scale(Vec3::new(0.10, glass_h, 0.24));
+        ctx.prim_d(
+            ctx.bevel_cpu,
+            MaterialKind::Metal,
+            ctx.mats.blue_metal,
+            m,
+            Vec3::new(0.55, 0.65, 0.78),
+        );
     }
     for r in 0..=storeys {
         let y = y0 + r as f32 * GLASS_STOREY;
-        let m = base * Mat4::from_translation(Vec3::new(0.0, y, 0.17)) * Mat4::from_scale(Vec3::new(span * 1.78, 0.12, 0.22));
-        ctx.prim_d(ctx.bevel_cpu, MaterialKind::Metal, ctx.mats.blue_metal, m, Vec3::new(0.5, 0.6, 0.72));
+        let m = base
+            * Mat4::from_translation(Vec3::new(0.0, y, 0.17))
+            * Mat4::from_scale(Vec3::new(span * 1.78, 0.12, 0.22));
+        ctx.prim_d(
+            ctx.bevel_cpu,
+            MaterialKind::Metal,
+            ctx.mats.blue_metal,
+            m,
+            Vec3::new(0.5, 0.6, 0.72),
+        );
     }
     // Podium lobby + set-back crown.
     let m = base
@@ -1908,14 +1989,66 @@ pub(super) fn build_des_voeux(ctx: &mut DistrictCtx) {
     }
 
     // South-side civic blocks: colonial bank + glass tower + shophouse row.
-    colonial_stone_arch_bank(ctx, Vec2::new(-62.0, -27.0), Vec2::new(13.0, 7.0), Vec2::Y, 20.0);
-    glass_curtain_tower(ctx, Vec2::new(-86.0, -27.0), Vec2::new(4.5, 6.0), Vec2::Y, 46.0, ctx.mats.neon_cyber);
-    neon_wet_market_mall(ctx, Vec2::new(-44.0, -27.0), Vec2::new(5.0, 7.0), Vec2::Y, 16.0, ctx.mats.neon_market, &[1]);
+    colonial_stone_arch_bank(
+        ctx,
+        Vec2::new(-62.0, -27.0),
+        Vec2::new(13.0, 7.0),
+        Vec2::Y,
+        20.0,
+    );
+    glass_curtain_tower(
+        ctx,
+        Vec2::new(-86.0, -27.0),
+        Vec2::new(4.5, 6.0),
+        Vec2::Y,
+        46.0,
+        ctx.mats.neon_cyber,
+    );
+    neon_wet_market_mall(
+        ctx,
+        Vec2::new(-44.0, -27.0),
+        Vec2::new(5.0, 7.0),
+        Vec2::Y,
+        16.0,
+        ctx.mats.neon_market,
+        &[1],
+    );
     // North-side towers & tenements framing the tram canyon.
-    brutalist_financial_tower(ctx, Vec2::new(-63.0, 12.0), Vec2::new(8.0, 8.0), -Vec2::Y, 44.0, ctx.mats.sign_billboard_1);
-    neon_wet_market_mall(ctx, Vec2::new(-83.0, 13.0), Vec2::new(6.5, 8.0), -Vec2::Y, 17.0, ctx.mats.neon_tea, &[]);
-    post_war_tong_lau(ctx, Vec2::new(-51.0, 10.0), Vec2::new(3.4, 8.0), -Vec2::Y, 5, ctx.mats.neon_pawn, Vec3::new(0.3, 1.0, 0.6) * 2.8);
-    post_war_tong_lau(ctx, Vec2::new(-51.0, 25.5), Vec2::new(4.0, 6.5), -Vec2::Y, 4, ctx.mats.neon_clinic, Vec3::new(1.0, 0.3, 0.7) * 2.6);
+    brutalist_financial_tower(
+        ctx,
+        Vec2::new(-63.0, 12.0),
+        Vec2::new(8.0, 8.0),
+        -Vec2::Y,
+        44.0,
+        ctx.mats.sign_billboard_1,
+    );
+    neon_wet_market_mall(
+        ctx,
+        Vec2::new(-83.0, 13.0),
+        Vec2::new(6.5, 8.0),
+        -Vec2::Y,
+        17.0,
+        ctx.mats.neon_tea,
+        &[],
+    );
+    post_war_tong_lau(
+        ctx,
+        Vec2::new(-51.0, 10.0),
+        Vec2::new(3.4, 8.0),
+        -Vec2::Y,
+        5,
+        ctx.mats.neon_pawn,
+        Vec3::new(0.3, 1.0, 0.6) * 2.8,
+    );
+    post_war_tong_lau(
+        ctx,
+        Vec2::new(-51.0, 25.5),
+        Vec2::new(4.0, 6.5),
+        -Vec2::Y,
+        4,
+        ctx.mats.neon_clinic,
+        Vec3::new(1.0, 0.3, 0.7) * 2.6,
+    );
 
     // Boundary walls keeping the expanded district readable and sealed.
     wall_with_gaps(
@@ -2273,11 +2406,51 @@ pub(super) fn build_midlevels(ctx: &mut DistrictCtx) {
     // apart, so each band is one glazed panel whose UVs still put the windows on
     // the 1.6 x 2.6 m module with a per-level lit-window phase.
     let west_base = Mat4::from_translation(Vec3::new(cx - hx - 0.18, 0.0, cz)) * rot_y(FRAC_PI_2);
-    glass_band(ctx, west_base, -hz * 0.95, hz * 0.95, l1 + 0.2, l2 - 0.2, 0.00, ctx.mats.megablock_glass, Vec3::new(0.52, 0.78, 1.0));
-    glass_band(ctx, west_base, -hz * 0.95, hz * 0.95, l2 + 3.6, l3 - 0.2, 0.36, ctx.mats.megablock_glass, Vec3::new(0.52, 0.78, 1.0));
-    glass_band(ctx, west_base, -hz * 0.95, hz * 0.95, l3 + 0.2, roof_y - 0.3, 0.71, ctx.mats.megablock_glass, Vec3::new(0.52, 0.78, 1.0));
+    glass_band(
+        ctx,
+        west_base,
+        -hz * 0.95,
+        hz * 0.95,
+        l1 + 0.2,
+        l2 - 0.2,
+        0.00,
+        ctx.mats.megablock_glass,
+        Vec3::new(0.52, 0.78, 1.0),
+    );
+    glass_band(
+        ctx,
+        west_base,
+        -hz * 0.95,
+        hz * 0.95,
+        l2 + 3.6,
+        l3 - 0.2,
+        0.36,
+        ctx.mats.megablock_glass,
+        Vec3::new(0.52, 0.78, 1.0),
+    );
+    glass_band(
+        ctx,
+        west_base,
+        -hz * 0.95,
+        hz * 0.95,
+        l3 + 0.2,
+        roof_y - 0.3,
+        0.71,
+        ctx.mats.megablock_glass,
+        Vec3::new(0.52, 0.78, 1.0),
+    );
     let south_base = Mat4::from_translation(Vec3::new(cx, 0.0, cz - hz - 0.18));
-    glass_band(ctx, south_base, -hx * 0.92, hx * 0.92, l1 + 0.2, roof_y - 0.3, 0.18, ctx.mats.megablock_glass, Vec3::new(0.46, 0.72, 0.96));
+    glass_band(
+        ctx,
+        south_base,
+        -hx * 0.92,
+        hx * 0.92,
+        l1 + 0.2,
+        roof_y - 0.3,
+        0.18,
+        ctx.mats.megablock_glass,
+        Vec3::new(0.46, 0.72, 0.96),
+    );
     // Neon crown boards.
     for &(bx, bz, yaw) in &[(cx, cz - hz - 0.4, 0.0f32), (cx - hx - 0.4, cz, FRAC_PI_2)] {
         let base = Mat4::from_translation(Vec3::new(bx, l2 + 3.2, bz)) * rot_y(yaw);
@@ -2642,11 +2815,49 @@ pub(super) fn build_queens_road_lkf(ctx: &mut DistrictCtx) {
     );
 
     // Queen's Road blocks (west side / east side).
-    brutalist_financial_tower(ctx, Vec2::new(-17.0, -51.0), Vec2::new(7.0, 4.5), Vec2::X, 38.0, ctx.mats.sign_billboard_2);
-    glass_curtain_tower(ctx, Vec2::new(-17.0, -61.5), Vec2::new(7.0, 4.0), Vec2::X, 42.0, ctx.mats.neon_cyber);
-    neon_wet_market_mall(ctx, Vec2::new(-18.0, -84.0), Vec2::new(8.0, 6.0), Vec2::X, 16.0, ctx.mats.neon_market, &[]);
-    post_war_tong_lau(ctx, Vec2::new(16.5, -50.5), Vec2::new(6.0, 4.5), -Vec2::X, 5, ctx.mats.neon_tea, Vec3::new(1.0, 0.72, 0.22) * 2.8);
-    post_war_tong_lau(ctx, Vec2::new(16.5, -61.0), Vec2::new(6.0, 4.0), -Vec2::X, 4, ctx.mats.neon_pawn, Vec3::new(0.25, 1.0, 0.55) * 2.7);
+    brutalist_financial_tower(
+        ctx,
+        Vec2::new(-17.0, -51.0),
+        Vec2::new(7.0, 4.5),
+        Vec2::X,
+        38.0,
+        ctx.mats.sign_billboard_2,
+    );
+    glass_curtain_tower(
+        ctx,
+        Vec2::new(-17.0, -61.5),
+        Vec2::new(7.0, 4.0),
+        Vec2::X,
+        42.0,
+        ctx.mats.neon_cyber,
+    );
+    neon_wet_market_mall(
+        ctx,
+        Vec2::new(-18.0, -84.0),
+        Vec2::new(8.0, 6.0),
+        Vec2::X,
+        16.0,
+        ctx.mats.neon_market,
+        &[],
+    );
+    post_war_tong_lau(
+        ctx,
+        Vec2::new(16.5, -50.5),
+        Vec2::new(6.0, 4.5),
+        -Vec2::X,
+        5,
+        ctx.mats.neon_tea,
+        Vec3::new(1.0, 0.72, 0.22) * 2.8,
+    );
+    post_war_tong_lau(
+        ctx,
+        Vec2::new(16.5, -61.0),
+        Vec2::new(6.0, 4.0),
+        -Vec2::X,
+        4,
+        ctx.mats.neon_pawn,
+        Vec3::new(0.25, 1.0, 0.55) * 2.7,
+    );
 
     // Lan Kwai Fong lane: flat at the bottom, stairs climbing south.
     ctx.destruct(
@@ -2662,7 +2873,19 @@ pub(super) fn build_queens_road_lkf(ctx: &mut DistrictCtx) {
     // North retaining wall of the lane with neon shopfronts.  The Neon Dragon
     // frontage occupies x = 9.2..16, so the wall opens there for the den door
     // (Phase 3b) and its two backing signs are skipped.
-    wall_with_gaps(ctx, true, -78.0, 8.0, 34.0, 0.0, 3.4, &[(9.2, 16.0)], 0.8, ctx.mats.concrete, Vec3::new(0.52, 0.52, 0.50));
+    wall_with_gaps(
+        ctx,
+        true,
+        -78.0,
+        8.0,
+        34.0,
+        0.0,
+        3.4,
+        &[(9.2, 16.0)],
+        0.8,
+        ctx.mats.concrete,
+        Vec3::new(0.52, 0.52, 0.50),
+    );
     for i in 0..6 {
         let x = 10.0 + i as f32 * 4.0;
         if (9.0..15.0).contains(&x) {
@@ -3179,20 +3402,19 @@ pub(super) fn log_anchor_catalogue() {
     }
 }
 
-
 #[cfg(test)]
 mod glass_module_tests {
     use super::*;
 
     /// Facade widths/heights actually used by the HK glass towers and the mall.
     const FACADES: [(f32, f32); 8] = [
-        (22.4, 46.0),  // Des Voeux curtain tower (x -86)
-        (14.0, 42.0),  // Queen's Road / LKF curtain tower
-        (19.3, 20.6),  // Mid-Levels cyber glass midrise
-        (18.0, 88.0),  // skyline megatower
-        (34.2, 13.3),  // Mid-Levels mall west face
-        (23.0, 13.3),  // Mid-Levels mall south face
-        (8.0, 2.6),    // single glazing band
+        (22.4, 46.0), // Des Voeux curtain tower (x -86)
+        (14.0, 42.0), // Queen's Road / LKF curtain tower
+        (19.3, 20.6), // Mid-Levels cyber glass midrise
+        (18.0, 88.0), // skyline megatower
+        (34.2, 13.3), // Mid-Levels mall west face
+        (23.0, 13.3), // Mid-Levels mall south face
+        (8.0, 2.6),   // single glazing band
         (48.0, 6.0),
     ];
 
@@ -3242,7 +3464,10 @@ mod glass_module_tests {
         for h in [42.0f32, 46.0, 24.0, 88.0, 13.3] {
             let storeys = ((h / GLASS_STOREY).round() as usize).max(1);
             let storey_h = h / storeys as f32;
-            assert!((2.6..=3.4).contains(&storey_h), "h={h} storey={storey_h:.2}");
+            assert!(
+                (2.6..=3.4).contains(&storey_h),
+                "h={h} storey={storey_h:.2}"
+            );
         }
     }
 }

@@ -12,7 +12,7 @@
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-use crate::lane_graph::{LaneGraph, LaneRoute, MapLaneSource, PurePursuit, plan_lane_route};
+use crate::lane_graph::{AuthoredRoadSource, LaneGraph, LaneRoute, PurePursuit, plan_lane_route};
 
 // ---------------------------------------------------------------------------
 // Tuning
@@ -78,6 +78,11 @@ pub const GTA_TRANSPORT_ESCORT_SIZE: u8 = 3;
 pub const GTA_TRANSPORT_AMBUSH_STARS: u8 = 2;
 /// Van pauses at the pickup and drop-off beats.
 pub const GTA_TRANSPORT_BEAT_WAIT_SECS: f32 = 2.0;
+/// Tightest radius the van's controller may use. Cruising corners are filleted
+/// to 5.5 m from the authored lane graph; the lower limit only unlocks the
+/// authored junction hairpins (the Des Voeux east switch is a 5.9 m carriageway
+/// U-turn) and the Mid-Levels dock apron loop.
+pub const GTA_TRANSPORT_TURN_RADIUS: f32 = 3.0;
 /// Street events fire roughly every three minutes.
 pub const GTA_STREET_EVENT_INTERVAL_SECS: f32 = 180.0;
 /// A street event stays on the map for 90 seconds.
@@ -1353,6 +1358,11 @@ pub struct ArmoredTransport {
     pub since_ambush: f32,
     /// QA/screenshot hold: keeps the van parked without tripping the ambush.
     pub demo_hold: bool,
+    /// The player has been outside the ambush radius since the van spawned, so
+    /// walking in trips it. A player who spawns inside the radius (the Des
+    /// Voeux storefront is 6 m from the depot beat) has to leave and come back
+    /// instead of starting every session ambushed.
+    pub ambush_armed: bool,
     /// Lane-graph route produced by A*; the van follows it with pure pursuit.
     pub route: LaneRoute,
     /// Lookahead cursor into `route.points`.
@@ -2436,7 +2446,7 @@ impl GtaState {
             .iter()
             .map(|waypoint| (waypoint.anchor.id, waypoint.anchor.pos))
             .collect();
-        let graph = LaneGraph::from_source(&MapLaneSource, &stops);
+        let graph = LaneGraph::from_source(&AuthoredRoadSource);
         let Some(start) = stops.first().map(|(_, pos)| *pos) else {
             return false;
         };
@@ -2454,11 +2464,17 @@ impl GtaState {
         };
         let next = route.points.get(1).copied().unwrap_or(start);
         let yaw = (next[0] - start[0]).atan2(next[2] - start[2]);
-        let speed_limit = route.speed_limit;
+        // The authored route starts on the first cash beat, so that stop is
+        // already served when the van spawns.
+        let (cursor, next_stop, beat) = if route.stops.first() == Some(&0) {
+            (1, 1, 1)
+        } else {
+            (0, 0, 0)
+        };
         self.transport = Some(ArmoredTransport {
             pos: start,
             yaw,
-            beat: 0,
+            beat,
             wait_secs: 3.0,
             doors_hp: GTA_TRANSPORT_DOOR_HP,
             phase: TransportPhase::EnRoute,
@@ -2470,12 +2486,13 @@ impl GtaState {
             secured_intel: 0,
             since_ambush: 0.0,
             demo_hold: false,
+            ambush_armed: false,
             route,
-            cursor: 0,
-            next_stop: 0,
+            cursor,
+            next_stop,
             speed: 0.0,
         });
-        let _ = speed_limit;
+        let _ = beat;
         self.next_loot_id = 1;
         true
     }
@@ -2729,12 +2746,23 @@ impl GtaState {
         };
         if transport.phase == TransportPhase::EnRoute && !transport.demo_hold {
             let player = Vec3::from(player_pos);
-            if player.distance(Vec3::from(transport.pos)) <= GTA_TRANSPORT_AMBUSH_RADIUS {
+            let distance = player.distance(Vec3::from(transport.pos));
+            if distance > GTA_TRANSPORT_AMBUSH_RADIUS + 1.0 {
+                if let Some(transport) = self.transport.as_mut() {
+                    transport.ambush_armed = true;
+                }
+            }
+            if distance <= GTA_TRANSPORT_AMBUSH_RADIUS
+                && self.transport.as_ref().is_some_and(|t| t.ambush_armed)
+            {
                 events.extend(self.ambush_transport());
             }
         }
         let stars = self.wanted.stars();
-        let controller = PurePursuit::default();
+        let controller = PurePursuit {
+            min_turn_radius: GTA_TRANSPORT_TURN_RADIUS,
+            ..PurePursuit::default()
+        };
         let mut reached_drop = false;
         let mut want_escape = false;
         if let Some(transport) = self.transport.as_mut() {
@@ -2786,7 +2814,10 @@ impl GtaState {
                                 let pos = Vec3::from(transport.pos);
                                 // Slow into the next cash beat so the van eases
                                 // to the stop instead of overshooting it.
-                                let mut limit = transport.route.speed_limit;
+                                // Cruise at the authored ceiling or the van's
+                                // believable speed, whichever is lower.
+                                let mut limit =
+                                    transport.route.speed_limit.min(GTA_TRANSPORT_SPEED);
                                 if let Some(stop) = transport.route.stops.get(transport.next_stop) {
                                     if let Some(stop_pos) = path.get(*stop) {
                                         let distance = pos.distance(*stop_pos);
@@ -4248,12 +4279,21 @@ mod tests {
         assert!(city.spawn_transport());
         let route = cash_route_waypoints();
         assert_eq!(route.len(), 6);
-        let start = city.transport().expect("transport").pos;
-        assert_eq!(start, route[0].anchor.pos.to_array());
+        // The van spawns on the authored depot lane, not on the raw anchor, and
+        // the first cash beat is already served at spawn.
+        let start = Vec3::from(city.transport().expect("transport").pos);
+        assert!(
+            start.distance(route[0].anchor.pos) <= 0.5,
+            "van spawns on the depot lane stop {start:?}"
+        );
         assert_eq!(
             city.transport().expect("transport").beat,
-            0,
-            "the van starts before the first cash-route stop"
+            1,
+            "the van starts on the first cash-route stop"
+        );
+        assert!(
+            city.transport().expect("transport").route.length > 200.0,
+            "the authored cash route doubles back along Des Voeux"
         );
 
         let far = [400.0, 0.0, 400.0];
@@ -4282,8 +4322,16 @@ mod tests {
         );
         assert_eq!(transport.phase, TransportPhase::Escaped);
         assert_eq!(transport.beat, route.len());
+        // The final drop anchor sits mid-carriageway (z -12), so the van halts
+        // on the authored lane stop at the end of the route, 2.95 m south of it.
+        let last = Vec3::from(*transport.route.points.last().expect("route end"));
         assert!(
-            Vec3::from(transport.pos).distance(route[5].anchor.pos) <= 4.5,
+            Vec3::from(transport.pos).distance(last) <= 4.6,
+            "the van halts at the end of the authored route (pos={:?} end={last:?})",
+            transport.pos
+        );
+        assert!(
+            Vec3::from(transport.pos).distance(route[5].anchor.pos) <= 7.5,
             "the van halts alongside the final drop anchor (pos={:?})",
             transport.pos
         );
@@ -4294,6 +4342,16 @@ mod tests {
         let mut city = GtaState::new();
         assert!(city.spawn_transport());
         let pos = city.transport().expect("transport").pos;
+        // Standing inside the radius at spawn does not trip the ambush; the
+        // player has to leave the radius first (spawn is 6 m from the depot).
+        let inside = city.tick_transport(0.016, [pos[0] + 2.0, pos[1], pos[2]], None);
+        assert!(
+            !inside
+                .iter()
+                .any(|event| matches!(event, GtaEvent::TransportAmbushed { .. })),
+            "spawning inside the route radius must not insta-trip the ambush"
+        );
+        city.tick_transport(0.016, [pos[0] + 40.0, pos[1], pos[2]], None);
         let events = city.tick_transport(0.016, [pos[0] + 2.0, pos[1], pos[2]], None);
         assert!(events.iter().any(|event| matches!(
             event,

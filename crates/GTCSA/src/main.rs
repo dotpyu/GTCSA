@@ -873,7 +873,8 @@ impl GameApp {
         else {
             return;
         };
-        let corridors = lane_graph::map_road_corridors();
+        use crate::lane_graph::{AuthoredRoadSource, LaneSource};
+        let corridors = AuthoredRoadSource.corridors();
         let empty = Vec::new();
         let aabbs = self
             .map
@@ -884,20 +885,31 @@ impl GameApp {
         println!("[route] {}", validation.summary());
         if let Some(report) = &validation.report {
             println!(
-                "[route] samples={} length={:.1}m max_slope={:.1}deg min_turn_radius={:.1}m stops={}/{} corridors={}",
+                "[route] samples={} length={:.1}m max_slope={:.1}deg min_turn_radius={} stops={}/{} corridors={} junction_turns={}",
                 report.samples,
                 report.length,
                 report.max_slope_deg,
-                report.min_turn_radius,
+                if report.min_turn_radius.is_finite() {
+                    format!("{:.1}m", report.min_turn_radius)
+                } else {
+                    String::from("none")
+                },
                 report.stops_reached,
                 route.stop_ids.len(),
-                report.corridors_used
+                report.corridors_used,
+                report.junction_turns
             );
         }
         for violation in validation.violations.iter().take(6) {
             eprintln!(
-                "[route] segment {} sample {} at {:?}: {}",
+                "[route] FAIL segment {} sample {} at {:?}: {}",
                 violation.segment, violation.sample, violation.pos, violation.reason
+            );
+        }
+        for warning in validation.warnings.iter().take(6) {
+            eprintln!(
+                "[route] WARN segment {} sample {} at {:?}: {}",
+                warning.segment, warning.sample, warning.pos, warning.reason
             );
         }
     }
@@ -1153,7 +1165,10 @@ impl GameApp {
         self.player.respawn(stand + Vec3::Y * 0.05);
         let (camera, target) = match demo {
             GtaTransportDemo::EnRoute => (
-                waypoint + forward * 6.5 + right * 4.5 + Vec3::Y * 3.2,
+                // Stand on the carriageway behind the cab so the captured
+                // frame shows the van on the tramway rather than behind the
+                // north-side shopfronts and lamp posts.
+                waypoint + forward * 6.5 - right * 4.5 + Vec3::Y * 3.2,
                 waypoint + Vec3::Y * 1.4,
             ),
             GtaTransportDemo::Doors => (
