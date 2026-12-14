@@ -1,0 +1,938 @@
+//! Phase 4b road-network layer for the GTA driving actors.
+//!
+//! The graph is derived from the HK map's road corridors (Des Voeux tramway,
+//! South Cross Avenue, Central Boulevard, Queen's Road, the LKF lane and the
+//! MTR exit plaza).  A future interior/road pass can swap [`MapLaneSource`] for
+//! another [`LaneSource`] without touching the driving controller or the
+//! transport rules.  Paths are searched with A* and followed with a pure-pursuit
+//! controller that respects a minimum turn radius and speed limits.
+
+use engine_physics::{HybridPhysicsWorld, RayHit, cast_ray};
+use glam::Vec3;
+
+/// One drivable rectangle derived from a road slab. `half` is `(along, across)`
+/// in metres, relative to [`RoadCorridor::axis`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RoadCorridor {
+    pub id: &'static str,
+    pub center: [f32; 3],
+    pub half: [f32; 2],
+    pub axis: Axis,
+    pub speed_limit: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Axis {
+    X,
+    Z,
+}
+
+impl RoadCorridor {
+    pub fn length(&self) -> f32 {
+        self.half[0] * 2.0
+    }
+
+    pub fn contains(&self, point: Vec3, margin: f32) -> bool {
+        let c = Vec3::from(self.center);
+        match self.axis {
+            Axis::X => (point.x - c.x).abs() <= self.half[0] + margin
+                && (point.z - c.z).abs() <= self.half[1] + margin,
+            Axis::Z => (point.z - c.z).abs() <= self.half[0] + margin
+                && (point.x - c.x).abs() <= self.half[1] + margin,
+        }
+    }
+
+    /// True when two road slabs overlap, i.e. a legal junction exists.
+    pub fn overlaps(&self, other: &Self) -> bool {
+        let a = self.aabb();
+        let b = other.aabb();
+        a.0.x <= b.1.x && a.1.x >= b.0.x && a.0.z <= b.1.z && a.1.z >= b.0.z
+    }
+
+    pub fn aabb(&self) -> (Vec3, Vec3) {
+        let c = Vec3::from(self.center);
+        match self.axis {
+            Axis::X => (
+                Vec3::new(c.x - self.half[0], c.y, c.z - self.half[1]),
+                Vec3::new(c.x + self.half[0], c.y, c.z + self.half[1]),
+            ),
+            Axis::Z => (
+                Vec3::new(c.x - self.half[1], c.y, c.z - self.half[0]),
+                Vec3::new(c.x + self.half[1], c.y, c.z + self.half[0]),
+            ),
+        }
+    }
+}
+
+/// Swappable graph source. The Level Designer's `trae/v022-gta-interiors`
+/// branch can provide a mesh-derived source implementing the same trait.
+pub trait LaneSource {
+    fn name(&self) -> &'static str;
+    fn corridors(&self) -> Vec<RoadCorridor>;
+}
+
+/// Road centreline source derived from the built HK road slabs.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct MapLaneSource;
+
+impl LaneSource for MapLaneSource {
+    fn name(&self) -> &'static str {
+        "hk_road_slabs"
+    }
+
+    fn corridors(&self) -> Vec<RoadCorridor> {
+        map_road_corridors()
+    }
+}
+
+/// Corridors mirroring the v0.2.1/v0.2.2 road slabs.  They overlap only at real
+/// junctions, so graph connectors never cut through a block.
+pub fn map_road_corridors() -> Vec<RoadCorridor> {
+    vec![
+        RoadCorridor {
+            id: "des_voeux_tramway",
+            center: [-62.5, 0.06, -12.4],
+            half: [24.5, 3.2],
+            axis: Axis::X,
+            speed_limit: 7.5,
+        },
+        RoadCorridor {
+            id: "des_voeux_depot",
+            center: [-80.0, 0.06, -14.8],
+            half: [7.5, 2.6],
+            axis: Axis::X,
+            speed_limit: 5.5,
+        },
+        RoadCorridor {
+            id: "south_cross_avenue",
+            center: [0.0, 0.05, -12.0],
+            half: [38.0, 5.0],
+            axis: Axis::X,
+            speed_limit: 9.0,
+        },
+        RoadCorridor {
+            id: "central_boulevard",
+            center: [0.0, 0.05, 0.0],
+            half: [7.2, 44.0],
+            axis: Axis::Z,
+            speed_limit: 10.0,
+        },
+        RoadCorridor {
+            id: "queens_road",
+            center: [0.0, 0.05, -66.0],
+            half: [22.0, 7.2],
+            axis: Axis::Z,
+            speed_limit: 8.0,
+        },
+        RoadCorridor {
+            id: "queens_road_cross",
+            center: [0.0, 0.06, -72.0],
+            half: [36.0, 5.0],
+            axis: Axis::X,
+            speed_limit: 7.0,
+        },
+        RoadCorridor {
+            id: "lkf_lane",
+            center: [20.75, 0.12, -82.0],
+            half: [13.25, 5.0],
+            axis: Axis::X,
+            speed_limit: 4.5,
+        },
+        RoadCorridor {
+            id: "mtr_exit_plaza",
+            center: [16.0, 0.22, -79.0],
+            half: [10.0, 5.0],
+            axis: Axis::X,
+            speed_limit: 4.0,
+        },
+    ]
+}
+
+/// Lane graph node.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LaneNode {
+    pub pos: [f32; 3],
+    pub corridor: usize,
+    /// True for one of the six `cash_route()` stop anchors.
+    pub stop: bool,
+    pub stop_id: Option<&'static str>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LaneEdge {
+    pub from: usize,
+    pub to: usize,
+    pub speed_limit: f32,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LaneGraph {
+    pub source: &'static str,
+    pub nodes: Vec<LaneNode>,
+    pub edges: Vec<LaneEdge>,
+}
+
+impl LaneGraph {
+    pub fn from_source(source: &impl LaneSource, stops: &[(&'static str, Vec3)]) -> Self {
+        build_graph(source.name(), &source.corridors(), stops)
+    }
+
+    pub fn node_count(&self) -> usize {
+        self.nodes.len()
+    }
+
+    pub fn edge_count(&self) -> usize {
+        self.edges.len()
+    }
+
+    pub fn neighbours(&self, node: usize) -> impl Iterator<Item = &LaneEdge> {
+        self.edges.iter().filter(move |edge| edge.from == node)
+    }
+
+    pub fn nearest_node(&self, pos: Vec3) -> Option<usize> {
+        self.nodes
+            .iter()
+            .enumerate()
+            .min_by(|a, b| {
+                Vec3::from(a.1.pos)
+                    .distance_squared(pos)
+                    .total_cmp(&Vec3::from(b.1.pos).distance_squared(pos))
+            })
+            .map(|(index, _)| index)
+    }
+
+    /// Deterministic A* over the directed lane edges.
+    pub fn astar(&self, start: usize, goal: usize) -> Option<Vec<usize>> {
+        if start >= self.nodes.len() || goal >= self.nodes.len() {
+            return None;
+        }
+        let goal_pos = Vec3::from(self.nodes[goal].pos);
+        let heuristic = |node: usize| Vec3::from(self.nodes[node].pos).distance(goal_pos);
+        let mut open = vec![start];
+        let mut g_score = vec![f32::INFINITY; self.nodes.len()];
+        let mut f_score = vec![f32::INFINITY; self.nodes.len()];
+        let mut came_from = vec![None; self.nodes.len()];
+        g_score[start] = 0.0;
+        f_score[start] = heuristic(start);
+        while !open.is_empty() {
+            open.sort_by(|a, b| f_score[*a].total_cmp(&f_score[*b]));
+            let current = open.remove(0);
+            if current == goal {
+                let mut path = vec![goal];
+                let mut cursor = goal;
+                while let Some(prev) = came_from[cursor] {
+                    path.push(prev);
+                    cursor = prev;
+                }
+                path.reverse();
+                return Some(path);
+            }
+            for edge in self.neighbours(current) {
+                let step = Vec3::from(self.nodes[current].pos)
+                    .distance(Vec3::from(self.nodes[edge.to].pos));
+                let speed_penalty = 8.0 / edge.speed_limit.max(1.0);
+                let tentative = g_score[current] + step * speed_penalty;
+                if tentative < g_score[edge.to] {
+                    came_from[edge.to] = Some(current);
+                    g_score[edge.to] = tentative;
+                    f_score[edge.to] = tentative + heuristic(edge.to);
+                    if !open.contains(&edge.to) {
+                        open.push(edge.to);
+                    }
+                }
+            }
+        }
+        None
+    }
+}
+
+fn build_graph(
+    source: &'static str,
+    corridors: &[RoadCorridor],
+    stops: &[(&'static str, Vec3)],
+) -> LaneGraph {
+    let mut graph = LaneGraph {
+        source,
+        nodes: Vec::new(),
+        edges: Vec::new(),
+    };
+    // Two lane centres per corridor, 3 m apart; nodes every 4 m.
+    for (corridor_index, corridor) in corridors.iter().enumerate() {
+        let c = Vec3::from(corridor.center);
+        for lane in [-1.5f32, 1.5] {
+            let steps = (corridor.length() / 4.0).floor().max(1.0) as usize;
+            let mut previous: Option<usize> = None;
+            for step in 0..=steps {
+                let along = -corridor.half[0] + step as f32 * 4.0;
+                let pos = match corridor.axis {
+                    Axis::X => Vec3::new(c.x + along, c.y, c.z + lane),
+                    Axis::Z => Vec3::new(c.x + lane, c.y, c.z + along),
+                };
+                let node = graph.nodes.len();
+                graph.nodes.push(LaneNode {
+                    pos: pos.to_array(),
+                    corridor: corridor_index,
+                    stop: false,
+                    stop_id: None,
+                });
+                if let Some(prev) = previous {
+                    let speed = corridor.speed_limit;
+                    graph.edges.push(LaneEdge {
+                        from: prev,
+                        to: node,
+                        speed_limit: speed,
+                    });
+                    graph.edges.push(LaneEdge {
+                        from: node,
+                        to: prev,
+                        speed_limit: speed,
+                    });
+                }
+                previous = Some(node);
+            }
+        }
+    }
+    // Junction connectors only between overlapping road slabs, and only when
+    // the nodes are already close (so the connector stays on the junction).
+    let overlap_pairs: Vec<(usize, usize)> = (0..corridors.len())
+        .flat_map(|a| ((a + 1)..corridors.len()).map(move |b| (a, b)))
+        .filter(|(a, b)| corridors[*a].overlaps(&corridors[*b]))
+        .collect();
+    for (a, b) in overlap_pairs {
+        let nodes_a: Vec<usize> = graph
+            .nodes
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| node.corridor == a)
+            .map(|(index, _)| index)
+            .collect();
+        let nodes_b: Vec<usize> = graph
+            .nodes
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| node.corridor == b)
+            .map(|(index, _)| index)
+            .collect();
+        for &na in &nodes_a {
+            for &nb in &nodes_b {
+                let pa = Vec3::from(graph.nodes[na].pos);
+                let pb = Vec3::from(graph.nodes[nb].pos);
+                if pa.distance(pb) <= 6.0 {
+                    graph.edges.push(LaneEdge {
+                        from: na,
+                        to: nb,
+                        speed_limit: 4.5,
+                    });
+                    graph.edges.push(LaneEdge {
+                        from: nb,
+                        to: na,
+                        speed_limit: 4.5,
+                    });
+                }
+            }
+        }
+    }
+    // Stop nodes: snap each `cash_route()` anchor onto the nearest lane node so
+    // the six beats become explicit graph stops.
+    for (id, anchor) in stops {
+        let Some(nearest) = graph.nearest_node(*anchor) else {
+            continue;
+        };
+        let node = if Vec3::from(graph.nodes[nearest].pos).distance(*anchor) <= 1.5 {
+            nearest
+        } else {
+            let index = graph.nodes.len();
+            graph.nodes.push(LaneNode {
+                pos: anchor.to_array(),
+                corridor: graph.nodes[nearest].corridor,
+                stop: false,
+                stop_id: None,
+            });
+            graph.edges.push(LaneEdge {
+                from: nearest,
+                to: index,
+                speed_limit: 4.0,
+            });
+            graph.edges.push(LaneEdge {
+                from: index,
+                to: nearest,
+                speed_limit: 4.0,
+            });
+            index
+        };
+        graph.nodes[node].stop = true;
+        graph.nodes[node].stop_id = Some(id);
+    }
+    graph
+}
+
+/// A searchable, validated drive from a start position through every stop.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LaneRoute {
+    pub source: &'static str,
+    pub nodes: Vec<usize>,
+    pub points: Vec<[f32; 3]>,
+    /// Indices into [`LaneRoute::points`] for each reached stop.
+    pub stops: Vec<usize>,
+    pub stop_ids: Vec<&'static str>,
+    pub length: f32,
+    pub speed_limit: f32,
+}
+
+impl LaneRoute {
+    pub fn start(&self) -> Option<Vec3> {
+        self.points.first().map(|p| Vec3::from(*p))
+    }
+
+    pub fn end(&self) -> Option<Vec3> {
+        self.points.last().map(|p| Vec3::from(*p))
+    }
+
+    pub fn point(&self, index: usize) -> Option<Vec3> {
+        self.points.get(index).map(|p| Vec3::from(*p))
+    }
+}
+
+/// Runs A* between the start and each stop in order and concatenates the
+/// resulting lane points.
+pub fn plan_lane_route(
+    graph: &LaneGraph,
+    start: Vec3,
+    stops: &[(&'static str, Vec3)],
+) -> Option<LaneRoute> {
+    let start_node = graph.nearest_node(start)?;
+    let mut route = LaneRoute {
+        source: graph.source,
+        points: vec![start.to_array()],
+        speed_limit: 7.5,
+        ..LaneRoute::default()
+    };
+    let mut current = start_node;
+    for (id, stop_pos) in stops {
+        let goal = graph.nearest_node(*stop_pos)?;
+        let segment = graph.astar(current, goal)?;
+        let mut stop_point = None;
+        for node in segment {
+            if route.nodes.last().copied() == Some(node) {
+                continue;
+            }
+            let pos = graph.nodes[node].pos;
+            route.points.push(pos);
+            route.nodes.push(node);
+            if stop_point.is_none() && Vec3::from(pos).distance(*stop_pos) <= 1.6 {
+                stop_point = Some(route.points.len() - 1);
+            }
+        }
+        // Make the anchor itself the last point of the stage so the van halts on
+        // the actual beat even when the nearest lane node is offset.
+        if route
+            .points
+            .last()
+            .is_none_or(|p| Vec3::from(*p).distance(*stop_pos) > 0.35)
+        {
+            route.points.push(stop_pos.to_array());
+        }
+        route.stops.push(route.points.len() - 1);
+        route.stop_ids.push(*id);
+        let _ = stop_point;
+        current = goal;
+    }
+    route.points.dedup_by(|a, b| Vec3::from(*a).distance(Vec3::from(*b)) < 0.1);
+    // Recompute stop indices after dedup.
+    let mut stop_indices = Vec::new();
+    for (id, stop_pos) in stops {
+        let index = route
+            .points
+            .iter()
+            .position(|p| Vec3::from(*p).distance(*stop_pos) <= 1.7)
+            .or_else(|| route.points.len().checked_sub(1))
+            .unwrap_or(0);
+        stop_indices.push(index);
+        let _ = id;
+    }
+    route.stops = stop_indices;
+    route.length = route
+        .points
+        .windows(2)
+        .map(|pair| Vec3::from(pair[0]).distance(Vec3::from(pair[1])))
+        .sum();
+    Some(route)
+}
+
+/// Steering command produced by [`PurePursuit`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DriveCommand {
+    /// Signed yaw rate in rad/s, clamped by `speed / min_turn_radius`.
+    pub yaw_rate: f32,
+    pub speed: f32,
+    pub target_yaw: f32,
+}
+
+/// Pure-pursuit path follower. The same controller is used by the armoured van
+/// today and can drive the police car / Bearcat later.
+#[derive(Clone, Copy, Debug)]
+pub struct PurePursuit {
+    pub lookahead: f32,
+    pub min_turn_radius: f32,
+    pub max_accel: f32,
+}
+
+impl Default for PurePursuit {
+    fn default() -> Self {
+        Self {
+            lookahead: 6.0,
+            min_turn_radius: 5.5,
+            max_accel: 4.0,
+        }
+    }
+}
+
+impl PurePursuit {
+    /// `obstacle` is the distance to the nearest forward obstruction, if any.
+    pub fn steer(
+        &self,
+        pos: Vec3,
+        yaw: f32,
+        path: &[Vec3],
+        cursor: usize,
+        speed_limit: f32,
+        obstacle: Option<f32>,
+        current_speed: f32,
+        dt: f32,
+    ) -> DriveCommand {
+        let lookahead_point = lookahead_point(pos, path, cursor, self.lookahead);
+        let forward = Vec3::new(yaw.sin(), 0.0, yaw.cos());
+        let to_target = lookahead_point - pos;
+        let target_yaw = to_target.x.atan2(to_target.z);
+        let mut angle = wrap_angle(target_yaw - yaw);
+        // Pure-pursuit curvature, clamped to the minimum turn radius.
+        let distance = to_target.length().max(0.5);
+        let curvature = 2.0 * angle.sin() / distance;
+        let max_curvature = 1.0 / self.min_turn_radius.max(0.5);
+        let clamped = curvature.clamp(-max_curvature, max_curvature);
+        angle = (clamped * distance / 2.0).asin().clamp(-1.2, 1.2);
+        let mut desired_speed = speed_limit * (1.0 - 0.35 * (angle.abs() / 1.2));
+        if let Some(distance) = obstacle {
+            if distance < 10.0 {
+                desired_speed = desired_speed.min((distance / 10.0).max(0.0) * speed_limit);
+            }
+        }
+        let speed = approach(current_speed, desired_speed.max(0.0), self.max_accel * dt);
+        let yaw_rate_limit = speed / self.min_turn_radius.max(0.5);
+        let yaw_rate = (angle * 2.0).clamp(-yaw_rate_limit, yaw_rate_limit);
+        let _ = forward;
+        DriveCommand {
+            yaw_rate,
+            speed,
+            target_yaw,
+        }
+    }
+}
+
+fn lookahead_point(pos: Vec3, path: &[Vec3], cursor: usize, lookahead: f32) -> Vec3 {
+    let mut remaining = lookahead;
+    let mut previous = pos;
+    for point in path.iter().skip(cursor) {
+        let distance = previous.distance(*point);
+        if distance >= remaining {
+            let t = remaining / distance.max(0.001);
+            return previous.lerp(*point, t);
+        }
+        remaining -= distance;
+        previous = *point;
+    }
+    previous
+}
+
+fn approach(current: f32, target: f32, max_delta: f32) -> f32 {
+    if current < target {
+        (current + max_delta).min(target)
+    } else {
+        (current - max_delta).max(target)
+    }
+}
+
+fn wrap_angle(angle: f32) -> f32 {
+    (angle + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI
+}
+
+// ---------------------------------------------------------------------------
+// Route validation
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct RouteReport {
+    pub samples: usize,
+    pub length: f32,
+    pub max_slope_deg: f32,
+    pub min_turn_radius: f32,
+    pub stops_reached: usize,
+    pub corridors_used: usize,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct RouteViolation {
+    pub sample: usize,
+    pub segment: usize,
+    pub reason: String,
+    pub pos: [f32; 3],
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RouteValidation {
+    pub report: Option<RouteReport>,
+    pub violations: Vec<RouteViolation>,
+}
+
+impl RouteValidation {
+    pub fn is_ok(&self) -> bool {
+        self.violations.is_empty() && self.report.is_some()
+    }
+
+    pub fn summary(&self) -> String {
+        match (&self.report, self.violations.first()) {
+            (Some(report), None) => format!(
+                "OK samples={} length={:.1}m max_slope={:.1}deg min_turn_r={:.1}m stops={} corridors={}",
+                report.samples,
+                report.length,
+                report.max_slope_deg,
+                report.min_turn_radius,
+                report.stops_reached,
+                report.corridors_used
+            ),
+            (_, Some(violation)) => format!(
+                "FAIL sample={} segment={} at {:?}: {}",
+                violation.sample, violation.segment, violation.pos, violation.reason
+            ),
+            _ => "FAIL no route".to_string(),
+        }
+    }
+}
+
+/// Samples the route every metre and checks driveability, clearance, slope,
+/// turn radius and that all six `cash_route()` anchors are reached.
+pub fn validate_route(
+    route: &LaneRoute,
+    corridors: &[RoadCorridor],
+    world: &HybridPhysicsWorld,
+    static_aabbs: &[engine_physics::Aabb],
+) -> RouteValidation {
+    let mut validation = RouteValidation::default();
+    if route.points.len() < 2 {
+        validation.violations.push(RouteViolation {
+            sample: 0,
+            segment: 0,
+            reason: String::from("route has fewer than two points"),
+            pos: [0.0; 3],
+        });
+        return validation;
+    }
+    let mut samples = 0usize;
+    let mut max_slope = 0.0f32;
+    let mut min_radius = f32::INFINITY;
+    let mut previous_y = route.points[0][1];
+    let mut previous_pos = Vec3::from(route.points[0]);
+    let mut previous_dir = Vec3::ZERO;
+    for (segment, pair) in route.points.windows(2).enumerate() {
+        let a = Vec3::from(pair[0]);
+        let b = Vec3::from(pair[1]);
+        let distance = a.distance(b);
+        if distance < 0.01 {
+            continue;
+        }
+        let steps = (distance / 1.0).ceil().max(1.0) as usize;
+        for step in 0..=steps {
+            if step == 0 && segment > 0 {
+                continue;
+            }
+            let t = step as f32 / steps as f32;
+            let sample = a.lerp(b, t);
+            samples += 1;
+            let on_road = corridors.iter().any(|corridor| corridor.contains(sample, 1.2));
+            if !on_road {
+                validation.violations.push(RouteViolation {
+                    sample,
+                    segment,
+                    reason: String::from("sample is outside every road corridor"),
+                    pos: sample.to_array(),
+                });
+            }
+            if !clear_of_buildings(sample, static_aabbs) {
+                validation.violations.push(RouteViolation {
+                    sample,
+                    segment,
+                    reason: String::from("sample intersects a building/collision mesh"),
+                    pos: sample.to_array(),
+                });
+            }
+            if let Some(hit) = ground_hit(world, sample) {
+                let slope = hit.normal.y.clamp(-1.0, 1.0).acos().to_degrees();
+                max_slope = max_slope.max(slope);
+                if slope > 12.0 {
+                    validation.violations.push(RouteViolation {
+                        sample,
+                        segment,
+                        reason: format!("slope {slope:.1}deg exceeds 12deg"),
+                        pos: sample.to_array(),
+                    });
+                }
+                if (hit.pos.y - sample.y).abs() > 0.75 {
+                    validation.violations.push(RouteViolation {
+                        sample,
+                        segment,
+                        reason: format!(
+                            "surface {:.2}m from the lane height",
+                            hit.pos.y - sample.y
+                        ),
+                        pos: sample.to_array(),
+                    });
+                }
+            }
+            let dy = (sample.y - previous_y).abs();
+            if distance > 0.0 {
+                let slope = (dy / (distance / steps as f32).max(0.01)).atan().to_degrees();
+                max_slope = max_slope.max(slope);
+            }
+            previous_y = sample.y;
+            let dir = (sample - previous_pos).normalize_or_zero();
+            if dir.length_squared() > 0.5 && previous_dir.length_squared() > 0.5 {
+                let angle = previous_dir.dot(dir).clamp(-1.0, 1.0).acos();
+                if angle > 0.001 {
+                    let radius = distance / (2.0 * (angle * 0.5).sin().max(0.001));
+                    min_radius = min_radius.min(radius);
+                }
+            }
+            if dir.length_squared() > 0.5 {
+                previous_dir = dir;
+            }
+            previous_pos = sample;
+        }
+    }
+    if min_radius.is_finite() && min_radius < 5.0 {
+        validation.violations.push(RouteViolation {
+            sample: samples,
+            segment: route.points.len().saturating_sub(1),
+            reason: format!("turn radius {min_radius:.2}m below 5.0m"),
+            pos: *route.points.last().unwrap_or(&[0.0; 3]),
+        });
+    }
+    let stops_reached = route
+        .stops
+        .iter()
+        .filter(|index| **index < route.points.len())
+        .count();
+    if stops_reached < route.stop_ids.len() {
+        validation.violations.push(RouteViolation {
+            sample: samples,
+            segment: route.points.len().saturating_sub(1),
+            reason: format!(
+                "only {stops_reached}/{} cash-route stops reached",
+                route.stop_ids.len()
+            ),
+            pos: *route.points.last().unwrap_or(&[0.0; 3]),
+        });
+    }
+    validation.report = Some(RouteReport {
+        samples,
+        length: route.length,
+        max_slope_deg: max_slope,
+        min_turn_radius: if min_radius.is_finite() { min_radius } else { 0.0 },
+        stops_reached,
+        corridors_used: route
+            .points
+            .iter()
+            .filter_map(|p| {
+                corridors
+                    .iter()
+                    .position(|corridor| corridor.contains(Vec3::from(*p), 0.1))
+            })
+            .collect::<std::collections::BTreeSet<_>>()
+            .len(),
+    });
+    validation
+}
+
+fn ground_hit(world: &HybridPhysicsWorld, sample: Vec3) -> Option<RayHit> {
+    cast_ray(
+        world,
+        sample + Vec3::Y * 2.0,
+        -Vec3::Y,
+        4.0,
+        true,
+    )
+}
+
+fn clear_of_buildings(sample: Vec3, static_aabbs: &[engine_physics::Aabb]) -> bool {
+    // Check the chassis centre and both shoulders at bonnet height. Thin road
+    // and pavement AABBs are ignored because they never reach 0.7 m.
+    let probes = [
+        sample + Vec3::Y * 1.0,
+        sample + Vec3::Y * 1.0 + Vec3::X * 1.3,
+        sample + Vec3::Y * 1.0 - Vec3::X * 1.3,
+        sample + Vec3::Y * 1.0 + Vec3::Z * 1.3,
+        sample + Vec3::Y * 1.0 - Vec3::Z * 1.3,
+    ];
+    for probe in probes {
+        for aabb in static_aabbs {
+            if aabb.max.y - aabb.min.y < 0.7 {
+                continue;
+            }
+            if probe.x >= aabb.min.x - 0.3
+                && probe.x <= aabb.max.x + 0.3
+                && probe.y >= aabb.min.y
+                && probe.y <= aabb.max.y
+                && probe.z >= aabb.min.z - 0.3
+                && probe.z <= aabb.max.z + 0.3
+            {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stops() -> Vec<(&'static str, Vec3)> {
+        crate::map_hk_cyberpunk::v022_gta_anchors::cash_route_waypoints()
+            .iter()
+            .map(|waypoint| (waypoint.anchor.id, waypoint.anchor.pos))
+            .collect()
+    }
+
+    #[test]
+    fn map_source_builds_a_connected_lane_graph_with_six_stops() {
+        let graph = LaneGraph::from_source(&MapLaneSource, &stops());
+        assert_eq!(graph.source, "hk_road_slabs");
+        assert!(graph.node_count() > 100);
+        assert!(graph.edge_count() > graph.node_count());
+        let stop_nodes = graph.nodes.iter().filter(|node| node.stop).count();
+        assert_eq!(stop_nodes, 6, "one graph stop per cash-route anchor");
+        let start = graph.nearest_node(Vec3::new(-86.0, 0.1, -14.8)).unwrap();
+        for (_, anchor) in stops() {
+            let goal = graph.nearest_node(anchor).unwrap();
+            assert!(
+                graph.astar(start, goal).is_some(),
+                "A* must reach {anchor:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn planned_route_covers_every_cash_anchor() {
+        let graph = LaneGraph::from_source(&MapLaneSource, &stops());
+        let start = Vec3::new(-86.0, 0.1, -14.8);
+        let route = plan_lane_route(&graph, start, &stops()).expect("route");
+        assert_eq!(route.stop_ids.len(), 6);
+        assert_eq!(route.stops.len(), 6);
+        for (id, anchor) in stops() {
+            let reached = route
+                .points
+                .iter()
+                .any(|point| Vec3::from(*point).distance(anchor) <= 1.7);
+            assert!(reached, "route reaches {id}");
+        }
+        assert!(route.length > 60.0);
+    }
+
+    #[test]
+    fn a_star_prefers_the_direct_lane_and_avoids_unknown_nodes() {
+        let graph = LaneGraph::from_source(&MapLaneSource, &stops());
+        let start = graph.nearest_node(Vec3::new(-80.0, 0.1, -14.8)).unwrap();
+        let goal = graph.nearest_node(Vec3::new(-50.0, 0.1, -12.0)).unwrap();
+        let path = graph.astar(start, goal).expect("path");
+        assert_eq!(path.first(), Some(&start));
+        assert_eq!(path.last(), Some(&goal));
+        assert!(path.len() > 3);
+        assert!(graph.astar(start, 99_999).is_none());
+    }
+
+    #[test]
+    fn pure_pursuit_respects_minimum_turn_radius() {
+        let controller = PurePursuit::default();
+        let mut pos = Vec3::new(0.0, 0.0, 0.0);
+        let mut yaw = 0.0;
+        let mut speed = 0.0;
+        // A right-angle corner: north then east.
+        let path = vec![
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(0.0, 0.0, 4.0),
+            Vec3::new(4.0, 0.0, 4.0),
+            Vec3::new(8.0, 0.0, 4.0),
+        ];
+        let mut min_radius = f32::INFINITY;
+        let mut previous_yaw = yaw;
+        let mut cursor = 1;
+        for _ in 0..240 {
+            let command = controller.steer(pos, yaw, &path, cursor, 6.0, None, speed, 0.05);
+            let delta_yaw = command.yaw_rate * 0.05;
+            yaw += delta_yaw;
+            speed = command.speed;
+            pos += Vec3::new(yaw.sin(), 0.0, yaw.cos()) * speed * 0.05;
+            if delta_yaw.abs() > 0.0005 {
+                let radius = speed / (delta_yaw.abs() / 0.05);
+                min_radius = min_radius.min(radius);
+            }
+            while cursor < path.len() - 1 && pos.distance(path[cursor]) < 1.5 {
+                cursor += 1;
+            }
+            previous_yaw = yaw;
+        }
+        let _ = previous_yaw;
+        assert!(
+            min_radius >= controller.min_turn_radius - 0.25,
+            "min radius {min_radius:.2} must stay near {:.2}",
+            controller.min_turn_radius
+        );
+        assert!(pos.z > 2.0, "controller actually drives the path");
+    }
+
+    #[test]
+    fn validation_flags_a_route_through_a_block() {
+        let corridors = map_road_corridors();
+        let route = LaneRoute {
+            points: vec![[0.0, 0.1, -12.0], [0.0, 0.1, -30.0]],
+            stops: vec![1],
+            stop_ids: vec!["test"],
+            length: 18.0,
+            source: "test",
+            nodes: vec![],
+            speed_limit: 5.0,
+        };
+        let world = HybridPhysicsWorld::new(1.0 / 128.0);
+        let aabbs = vec![engine_physics::Aabb {
+            min: Vec3::new(-6.0, 0.0, -22.0),
+            max: Vec3::new(6.0, 6.0, -18.0),
+        }];
+        let validation = validate_route(&route, &corridors, &world, &aabbs);
+        assert!(!validation.is_ok());
+        assert!(
+            validation
+                .violations
+                .iter()
+                .any(|violation| violation.reason.contains("building")),
+            "block crossing must be reported: {}",
+            validation.summary()
+        );
+    }
+
+    #[test]
+    fn planning_selects_the_road_detour_not_a_block_shortcut() {
+        // Queen's Road to the LKF lane goes through the cross street, which is
+        // longer than a straight line but stays on the graph.
+        let graph = LaneGraph::from_source(&MapLaneSource, &stops());
+        let start = graph.nearest_node(Vec3::new(0.0, 0.1, -60.0)).unwrap();
+        let goal = graph.nearest_node(Vec3::new(20.0, 0.1, -82.0)).unwrap();
+        let path = graph.astar(start, goal).expect("path");
+        let points: Vec<Vec3> = path
+            .iter()
+            .map(|node| Vec3::from(graph.nodes[*node].pos))
+            .collect();
+        let on_roads = points
+            .iter()
+            .all(|point| map_road_corridors().iter().any(|c| c.contains(*point, 1.2)));
+        assert!(on_roads, "every A* node sits on a road corridor");
+    }
+}

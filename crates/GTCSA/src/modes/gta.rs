@@ -12,6 +12,8 @@
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
+use crate::lane_graph::{LaneGraph, LaneRoute, MapLaneSource, PurePursuit, plan_lane_route};
+
 // ---------------------------------------------------------------------------
 // Tuning
 // ---------------------------------------------------------------------------
