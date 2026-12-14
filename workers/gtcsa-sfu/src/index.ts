@@ -11,6 +11,8 @@ const PROTOCOL_VERSION = 3;
 const MIN_PROTOCOL_VERSION = 1;
 /** Protocol that introduced the extraction raid room and the stash channel. */
 const RAID_MIN_PROTOCOL = 3;
+/** Protocol that introduced the GTA free-roam room and the `gta_state` channel. */
+const GTA_MIN_PROTOCOL = 3;
 
 const VALID_CHARS = new Set(["sul", "botty", "ninja", "swat", "scifi", "punk"]);
 
@@ -18,11 +20,14 @@ const VALID_CHARS = new Set(["sul", "botty", "ninja", "swat", "scifi", "punk"]);
 const MAX_MODE_STATE_BYTES = 4096;
 /** raid_state snapshots carry drops and extraction points; still bounded. */
 const MAX_RAID_STATE_BYTES = 8192;
+/** gta_state snapshots carry the city-wide GTA HUD state; still bounded. */
+const MAX_GTA_STATE_BYTES = 8192;
 
 const ROOM_KEY = "room";
 const MODE_STATE_KEY = "mode_state";
 const RAID_SESSION_KEY = "raid_session";
 const RAID_STATE_KEY = "raid_state";
+const GTA_STATE_KEY = "gta_state";
 
 /** 25 minute raid clock, anchored to the Worker's clock. */
 const RAID_DURATION_MS = 25 * 60 * 1000;
@@ -32,8 +37,11 @@ const MAX_STASH_ITEMS = 128;
 const MAX_EXTRACT_ITEMS = 32;
 const MAX_EQUIPPED = 16;
 const MAX_DROPS = 16;
+const MAX_GTA_PLAYERS = 4;
+const MAX_GTA_HEAT = 100;
+const MAX_GTA_TEXT = 64;
 
-export type ModeId = "DEATHMATCH" | "GUNRACE" | "COOP_SIEGE" | "RAID";
+export type ModeId = "DEATHMATCH" | "GUNRACE" | "COOP_SIEGE" | "RAID" | "GTA";
 
 interface ModeDef {
   id: ModeId;
@@ -46,9 +54,10 @@ interface ModeDef {
 
 /**
  * Room mode registry. GUNRACE / COOP_SIEGE are v0.2 targets, RAID is the v0.2.1
- * 1-4 player extraction room (protocol 3 only). DEATHMATCH stays as the legacy
- * default so protocol-1 clients keep working. Gameplay rules live in the Rust
- * client, not here.
+ * 1-4 player extraction room and GTA is the v0.2.2 1-4 player city free-roam
+ * room, both protocol 3 only. DEATHMATCH stays as the legacy default so
+ * protocol-1 clients keep working. Gameplay rules live in the Rust client, not
+ * here.
  */
 const MODES: Record<ModeId, ModeDef> = {
   DEATHMATCH: {
@@ -83,6 +92,14 @@ const MODES: Record<ModeId, ModeDef> = {
     min_players: 1,
     max_players: 4,
   },
+  GTA: {
+    id: "GTA",
+    label: "GTA",
+    team_mode: "coop",
+    pve: true,
+    min_players: 1,
+    max_players: 4,
+  },
 };
 
 /** Canonical extraction points; ids must match `engine_core::RAID_EXTRACTIONS`. */
@@ -94,6 +111,9 @@ const RAID_EXTRACTIONS: { id: string; label: string }[] = [
 const RAID_EXTRACTION_IDS = new Set(RAID_EXTRACTIONS.map((point) => point.id));
 const EXTRACTION_STATES = new Set(["locked", "open", "closing", "closed"]);
 const RAID_PHASES = new Set(["preparing", "live", "extracted", "failed"]);
+
+/** GTA mission phases; unknown values are rejected so the HUD has one vocabulary. */
+const GTA_MISSION_PHASES = new Set(["idle", "preparing", "active", "completed", "failed"]);
 
 interface StoredRoom {
   mode: ModeId;
@@ -122,6 +142,16 @@ interface StoredRaidState {
   source: number;
   source_name: string;
   ts: number;
+  data: Record<string, unknown>;
+}
+
+/** Persisted GTA snapshot. `pid` and `sent_at` let late joiners order the room. */
+interface StoredGtaState {
+  seq: number;
+  source: number;
+  source_name: string;
+  pid: string;
+  sent_at: number;
   data: Record<string, unknown>;
 }
 
@@ -155,7 +185,7 @@ interface StashRecord {
 function parseMode(raw: string | null): ModeId | undefined {
   if (!raw) return undefined;
   const up = raw.trim().toUpperCase();
-  if (up === "DEATHMATCH" || up === "GUNRACE" || up === "COOP_SIEGE" || up === "RAID") {
+  if (up === "DEATHMATCH" || up === "GUNRACE" || up === "COOP_SIEGE" || up === "RAID" || up === "GTA") {
     return up;
   }
   return undefined;
@@ -331,6 +361,85 @@ function jsonBytes(value: unknown): number {
   return new TextEncoder().encode(JSON.stringify(value)).length;
 }
 
+/**
+ * Validates and normalises a `gta_state` payload. The payload stays opaque to
+ * the Worker: it only pins the documented HUD fields (heat, cash, reputation,
+ * mission_id, mission_phase, active_event, players) and fully preserves
+ * unknown keys so gameplay can extend the snapshot without a protocol bump.
+ */
+function normalizeGtaData(
+  raw: Record<string, unknown>
+): { data: Record<string, unknown> } | { error: string } {
+  const data: Record<string, unknown> = { ...raw };
+
+  if (data.heat !== undefined) {
+    if (!isFiniteNumber(data.heat) || data.heat < 0 || data.heat > MAX_GTA_HEAT) {
+      return { error: `heat must be a number between 0 and ${MAX_GTA_HEAT}` };
+    }
+  }
+  for (const field of ["cash", "reputation"] as const) {
+    const value = data[field];
+    if (value === undefined) continue;
+    if (!isFiniteNumber(value) || value < 0 || value > MAX_CREDITS) {
+      return { error: `${field} must be a number between 0 and ${MAX_CREDITS}` };
+    }
+  }
+  if (data.mission_id !== undefined) {
+    if (typeof data.mission_id !== "string") {
+      return { error: "mission_id must be a string" };
+    }
+    data.mission_id = data.mission_id.trim().slice(0, MAX_GTA_TEXT);
+  }
+  if (data.mission_phase !== undefined) {
+    if (typeof data.mission_phase !== "string") {
+      return { error: "mission_phase must be a string" };
+    }
+    const phase = data.mission_phase.trim().toLowerCase();
+    if (!GTA_MISSION_PHASES.has(phase)) {
+      return { error: "mission_phase must be idle, preparing, active, completed or failed" };
+    }
+    data.mission_phase = phase;
+  }
+  if (data.active_event !== undefined && data.active_event !== null) {
+    if (typeof data.active_event === "string") {
+      data.active_event = data.active_event.trim().slice(0, MAX_GTA_TEXT);
+    } else if (!isPlainObject(data.active_event)) {
+      return { error: "active_event must be null, a string or an object" };
+    }
+  }
+  if (data.players !== undefined) {
+    if (!Array.isArray(data.players) || data.players.length > MAX_GTA_PLAYERS) {
+      return { error: `players must be an array of at most ${MAX_GTA_PLAYERS} entries` };
+    }
+    const players: Record<string, unknown>[] = [];
+    for (const entry of data.players) {
+      if (!isPlainObject(entry) || !isFiniteNumber(entry.id)) {
+        return { error: "each player needs a numeric network id" };
+      }
+      const player: Record<string, unknown> = {
+        ...entry,
+        id: clampInt(entry.id, 0, 4_294_967_295, 0),
+      };
+      if (entry.name !== undefined) {
+        player.name = typeof entry.name === "string" ? entry.name.slice(0, 20) : "";
+      }
+      if (entry.pid !== undefined) {
+        player.pid = typeof entry.pid === "string" ? entry.pid.slice(0, 32) : "";
+      }
+      if (entry.pos !== undefined) {
+        const pos = Array.isArray(entry.pos) ? entry.pos : [];
+        if (pos.length !== 3 || !pos.every(isFiniteNumber)) {
+          return { error: "player pos must be three numbers" };
+        }
+        player.pos = pos.map((value) => clampNumber(value, -100_000, 100_000, 0));
+      }
+      players.push(player);
+    }
+    data.players = players;
+  }
+  return { data };
+}
+
 export class LobbyRoom extends DurableObject<Env> {
   private nextId = 1;
   private peers = new Map<WebSocket, PeerMeta>();
@@ -340,6 +449,8 @@ export class LobbyRoom extends DurableObject<Env> {
   private raidSession: StoredRaidSession | null = null;
   private raidState: StoredRaidState | null = null;
   private raidStateSeq = 0;
+  private gtaState: StoredGtaState | null = null;
+  private gtaStateSeq = 0;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -362,6 +473,11 @@ export class LobbyRoom extends DurableObject<Env> {
       if (raidSnapshot) {
         this.raidState = raidSnapshot;
         this.raidStateSeq = raidSnapshot.seq;
+      }
+      const gtaSnapshot = await this.ctx.storage.get<StoredGtaState>(GTA_STATE_KEY);
+      if (gtaSnapshot) {
+        this.gtaState = gtaSnapshot;
+        this.gtaStateSeq = gtaSnapshot.seq;
       }
     });
   }
@@ -397,13 +513,19 @@ export class LobbyRoom extends DurableObject<Env> {
 
     const requestedMode = protocol >= 2 ? parseMode(url.searchParams.get("mode")) : undefined;
     if (protocol >= 2 && url.searchParams.get("mode") && !requestedMode) {
-      return new Response("Mode must be DEATHMATCH, GUNRACE, COOP_SIEGE, or RAID", {
+      return new Response("Mode must be DEATHMATCH, GUNRACE, COOP_SIEGE, RAID, or GTA", {
         status: 400,
         headers: { "X-GTCSA-Protocol": String(PROTOCOL_VERSION) },
       });
     }
     if (requestedMode === "RAID" && protocol < RAID_MIN_PROTOCOL) {
       return new Response(`RAID rooms require protocol ${RAID_MIN_PROTOCOL}`, {
+        status: 400,
+        headers: { "X-GTCSA-Protocol": String(PROTOCOL_VERSION) },
+      });
+    }
+    if (requestedMode === "GTA" && protocol < GTA_MIN_PROTOCOL) {
+      return new Response(`GTA rooms require protocol ${GTA_MIN_PROTOCOL}`, {
         status: 400,
         headers: { "X-GTCSA-Protocol": String(PROTOCOL_VERSION) },
       });
@@ -428,6 +550,11 @@ export class LobbyRoom extends DurableObject<Env> {
           status: 409,
         });
       }
+      if (this.roomMode === "GTA" && protocol < GTA_MIN_PROTOCOL) {
+        return new Response(`Room ${lobby} is a GTA room; protocol ${GTA_MIN_PROTOCOL} required`, {
+          status: 409,
+        });
+      }
       if (requestedMode && requestedMode !== this.roomMode) {
         return new Response(`Room is already in ${this.roomMode} mode`, { status: 409 });
       }
@@ -440,6 +567,8 @@ export class LobbyRoom extends DurableObject<Env> {
       this.raidState = null;
       this.raidStateSeq = 0;
       this.raidSession = null;
+      this.gtaState = null;
+      this.gtaStateSeq = 0;
       const stored: StoredRoom = { mode, created_at: Date.now() };
       await this.ctx.storage.put(ROOM_KEY, stored);
     }
@@ -491,6 +620,7 @@ export class LobbyRoom extends DurableObject<Env> {
       welcome.server_time = Date.now();
       welcome.raid_session = this.raidSession ? this.raidSessionView() : null;
       welcome.raid_state = this.raidState;
+      welcome.gta_state = this.gtaState;
       welcome.stash = pid ? await this.loadStash(pid) : null;
     }
 
@@ -524,6 +654,7 @@ export class LobbyRoom extends DurableObject<Env> {
       mode_state: this.modeState,
       raid_session: this.raidSession ? this.raidSessionView() : null,
       raid_state: this.raidState,
+      gta_state: this.gtaState,
       count: roster.length,
       peers: roster,
     });
@@ -621,6 +752,20 @@ export class LobbyRoom extends DurableObject<Env> {
     }
   }
 
+  /** gta_state is protocol-3 only. */
+  private broadcastGtaState(snapshot: StoredGtaState) {
+    const raw = JSON.stringify({ type: "gta_state", ...snapshot });
+    for (const ws of this.ctx.getWebSockets()) {
+      const meta = this.peers.get(ws);
+      if (!meta || (meta.protocol ?? 1) < GTA_MIN_PROTOCOL) continue;
+      try {
+        ws.send(raw);
+      } catch {
+        // Socket closing
+      }
+    }
+  }
+
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
     this.syncPeersFromRuntime();
     const meta = this.peers.get(ws);
@@ -638,6 +783,8 @@ export class LobbyRoom extends DurableObject<Env> {
       await this.handleModeState(ws, meta, parsed);
     } else if (msgType === "raid_state") {
       await this.handleRaidState(ws, meta, parsed);
+    } else if (msgType === "gta_state") {
+      await this.handleGtaState(ws, meta, parsed);
     } else if (msgType === "stash_load") {
       await this.handleStashLoad(ws, meta);
     } else if (msgType === "stash_save") {
@@ -801,6 +948,68 @@ export class LobbyRoom extends DurableObject<Env> {
     this.raidState = snapshot;
     await this.ctx.storage.put(RAID_STATE_KEY, snapshot);
     this.broadcastRaidState(snapshot);
+  }
+
+  /** GTA snapshot relay: heat, cash, reputation, mission and per-player state. */
+  private async handleGtaState(
+    ws: WebSocket,
+    meta: PeerMeta,
+    parsed: Record<string, unknown>
+  ) {
+    if ((meta.protocol ?? 1) < GTA_MIN_PROTOCOL) {
+      this.sendTo(ws, {
+        type: "error",
+        code: "protocol_too_old",
+        message: `gta_state requires protocol ${GTA_MIN_PROTOCOL}`,
+      });
+      return;
+    }
+    if (this.roomMode !== "GTA") {
+      this.sendTo(ws, {
+        type: "error",
+        code: "mode_mismatch",
+        message: "gta_state requires a GTA room",
+      });
+      return;
+    }
+    if (!isPlainObject(parsed.data)) {
+      this.sendTo(ws, {
+        type: "error",
+        code: "gta_state_invalid",
+        message: "data must be a JSON object",
+      });
+      return;
+    }
+    const normalized = normalizeGtaData(parsed.data);
+    if ("error" in normalized) {
+      this.sendTo(ws, {
+        type: "error",
+        code: "gta_state_invalid",
+        message: normalized.error,
+      });
+      return;
+    }
+    if (jsonBytes(normalized.data) > MAX_GTA_STATE_BYTES) {
+      this.sendTo(ws, {
+        type: "error",
+        code: "gta_state_too_large",
+        message: `data exceeds ${MAX_GTA_STATE_BYTES} bytes`,
+      });
+      return;
+    }
+
+    this.gtaStateSeq += 1;
+    const snapshot: StoredGtaState = {
+      seq: this.gtaStateSeq,
+      source: meta.id,
+      source_name: meta.name,
+      pid: meta.pid,
+      sent_at: Date.now(),
+      data: normalized.data,
+    };
+    this.gtaState = snapshot;
+    await this.ctx.storage.put(GTA_STATE_KEY, snapshot);
+    this.broadcastGtaState(snapshot);
   }
 
   private vault(pid: string) {
@@ -999,9 +1208,11 @@ export class LobbyRoom extends DurableObject<Env> {
       this.raidSession = null;
       this.raidState = null;
       this.raidStateSeq = 0;
+      this.gtaState = null;
+      this.gtaStateSeq = 0;
       this.nextId = 1;
       this.ctx.storage
-        .delete([ROOM_KEY, MODE_STATE_KEY, RAID_SESSION_KEY, RAID_STATE_KEY])
+        .delete([ROOM_KEY, MODE_STATE_KEY, RAID_SESSION_KEY, RAID_STATE_KEY, GTA_STATE_KEY])
         .catch(() => {});
     }
   }
