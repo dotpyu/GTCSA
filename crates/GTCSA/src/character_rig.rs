@@ -884,4 +884,62 @@ mod tests {
             }
         }
     }
+
+    /// v0.2.2 Fixer NPCs: same 17-bone contract plus the per-character asset
+    /// folder (`<id>/<id>.glb` + sibling palette `albedo.png` / `rough.png`).
+    #[test]
+    fn fixer_npcs_match_cs3_character_contract() {
+        let expected = [
+            "Hips", "Spine", "Chest", "Neck", "Head",
+            "UpperArmL", "ForeArmL", "HandL", "UpperArmR", "ForeArmR", "HandR",
+            "ThighL", "ShinL", "ThighR", "ShinR", "FootL", "FootR",
+        ];
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/characters");
+        for name in ["auntie_mei", "kieran_vance", "zero_nine", "big_fai"] {
+            let dir = root.join(name);
+            let path = dir.join(format!("{name}.glb"));
+            let (doc, buffers, imgs) = gltf::import(&path)
+                .unwrap_or_else(|e| panic!("load {name}/{name}.glb: {e}"));
+
+            assert_eq!(doc.skins().count(), 1, "{name}: one skin");
+            let skin = doc.skins().next().unwrap();
+            let joints: Vec<&str> = skin.joints().map(|j| j.name().unwrap_or("")).collect();
+            assert_eq!(joints, expected, "{name}: canonical joint order");
+            assert_eq!(doc.meshes().count(), 1, "{name}: one mesh");
+            let mesh = doc.meshes().next().unwrap();
+            assert_eq!(mesh.primitives().count(), 1, "{name}: one primitive / one draw call");
+            assert_eq!(imgs.len(), 2, "{name}: embedded albedo + ORM palette atlas");
+
+            let prim = mesh.primitives().next().unwrap();
+            let pbr = prim.material().pbr_metallic_roughness();
+            assert!(pbr.base_color_texture().is_some(), "{name}: palette albedo texture");
+            assert!(
+                pbr.metallic_roughness_texture().is_some(),
+                "{name}: palette ORM texture"
+            );
+            for sibling in ["albedo.png", "rough.png"] {
+                assert!(
+                    dir.join(sibling).is_file(),
+                    "{name}: missing material directory texture {sibling}"
+                );
+            }
+
+            let reader = prim.reader(|b| Some(&buffers[b.index()]));
+            let mut min_y = f32::MAX;
+            let mut max_y = f32::MIN;
+            for p in reader.read_positions().unwrap() {
+                min_y = min_y.min(p[1]);
+                max_y = max_y.max(p[1]);
+            }
+            assert!(min_y.abs() < 0.01, "{name}: feet at y=0, got {min_y}");
+            assert!((max_y - 1.80).abs() < 0.02, "{name}: 1.80m tall, got {max_y}");
+            for w in reader.read_weights(0).unwrap().into_f32() {
+                let sum = w[0] + w[1] + w[2] + w[3];
+                assert!((sum - 1.0).abs() < 1e-3, "{name}: weights sum to 1, got {sum}");
+            }
+            for j in reader.read_joints(0).unwrap().into_u16() {
+                assert!(j.iter().all(|&b| (b as usize) < BONE_COUNT), "{name}: joint index in range");
+            }
+        }
+    }
 }

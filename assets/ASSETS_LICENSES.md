@@ -39,6 +39,29 @@ into small palette PNGs). Only the converted `*_rigged.glb` files are committed.
 The pre-existing `sul_rigged.glb`, `ai_robot_rigged.glb`, and `cyber_ninja_rigged.glb`
 are unchanged by this addition.
 
+## Fixer NPCs (v0.2.2) — procedural, CC0 1.0
+The four Fixer NPCs under `assets/characters/<id>/` are authored in-repo by
+`tools/gen_fixer_characters.py` (pure Python, no third-party geometry, textures,
+fonts or scanned data). No external asset was downloaded for them, so the whole
+cast is released as **CC0 1.0 Universal** together with the rest of the project art.
+
+- `assets/characters/auntie_mei/` — **Auntie Mei**, older HK street vendor
+  (padded jacket, canvas apron, short grey hair) — 2 832 tris
+- `assets/characters/kieran_vance/` — **Kieran Vance**, ex-SecOps corporate security
+  (long tactical coat, ballistic vest, short beard) — 3 000 tris
+- `assets/characters/zero_nine/` — **Zero-Nine**, netrunner
+  (oversized hoodie, tech visor, face wrap, neon trim) — 3 464 tris
+- `assets/characters/big_fai/` — **Big Fai**, black-market weapons modder
+  (tank top over coveralls, chrome prosthetic right forearm) — 2 860 tris
+
+Each folder holds `<id>.glb` plus the palette atlas as `albedo.png` (sRGB) and
+`rough.png` (ORM: R=AO, G=roughness, B=metallic), so `PbrMaterial::from_dir_or_solid`
+loads a Fixer exactly like a weapon folder while `RiggedCharacter::load`
+(`gltf::import`) uses the embedded copies. All four follow the CS3 17-bone
+skeleton contract: one skinned mesh, one primitive, one material (one draw call),
+1.80 m tall with feet at y=0 in bind pose. Per-character triangle/vertex counts,
+bone order and atlas layout live in `assets/characters/characters_manifest.json`.
+
 ## Loot Props (v0.2.1) — procedural, CC0 1.0
 All nine extraction-loot props under `assets/models/loot/` are authored in-repo by
 `tools/gen_loot_props.py` (pure Python, no third-party geometry, textures or fonts).

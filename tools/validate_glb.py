@@ -414,9 +414,10 @@ def collect_targets(argv):
                     candidate = os.path.join(sub, name + ".glb")
                     if os.path.isfile(candidate):
                         targets.append(candidate)
-            manifest_path = os.path.join(arg, "loot_manifest.json")
-            if os.path.isfile(manifest_path):
-                targets.append(manifest_path)
+            # any `<set>_manifest.json` next to the asset folders is cross-checked
+            for name in sorted(os.listdir(arg)):
+                if name.endswith("_manifest.json"):
+                    targets.append(os.path.join(arg, name))
         elif arg.endswith(".glb"):
             targets.append(arg)
     return targets
@@ -434,7 +435,7 @@ def main():
     manifest = None
     manifest_path = None
     for target in list(targets):
-        if target.endswith("loot_manifest.json"):
+        if target.endswith("_manifest.json"):
             manifest_path = target
             targets.remove(target)
     if manifest_path:
