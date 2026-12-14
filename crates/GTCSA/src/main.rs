@@ -32,7 +32,7 @@ use engine_core::{FixedTimestep, GameMode, InputState, ModeConfig, ModeStateSnap
 use engine_physics::{CsMovementInput, DestructionSystem, HybridPhysicsWorld};
 use engine_render::{
     CameraParams, ContextOptions, DrawCmd, FrameFx, FrameParams, LaserSight, LocalLightGpu,
-    PresentModePreference, RenderContext, Renderer, SpotLight, ViewMode, WeatherMode,
+    PresentModePreference, QualityPreset, RenderContext, Renderer, SpotLight, ViewMode, WeatherMode,
 };
 
 use crate::ballistics::BallisticsSystem;
@@ -40,7 +40,9 @@ use crate::bots::{Bot, BotProfile, SquadRole, Team};
 use crate::character_rig::{CharacterAnimState, RiggedCharacter};
 use crate::explosives::{ExplosivesSystem, GrenadeKind};
 use crate::map_de_snow::DeSnowMap;
-use crate::menu::{MenuAction, MenuNav, SettingsValues, SplashMenu, SplashScreen};
+use crate::menu::{
+    MenuAction, MenuNav, PauseAction, PauseMenu, SettingsValues, SplashMenu, SplashScreen,
+};
 use crate::modes::{
     HUNT_STAGE_BREAK_SECS, HUNT_STARTING_BOUNTY, HuntEvent, HuntPhase, HuntState, HuntTargetKind,
     MemoryStash, ModeState, RaidPhase, RaidState, StashStore,
@@ -132,6 +134,11 @@ struct GameApp {
     last_draw_counts: (usize, usize),
     menu: SplashMenu,
     settings: SettingsValues,
+    /// Esc pause overlay (quality preset can be changed live).
+    pause_open: bool,
+    pause_menu: PauseMenu,
+    /// Initial quality preset (default Standard; `--quality` overrides).
+    quality_preset: QualityPreset,
     raid: Option<RaidState>,
     raid_seed: u64,
     raid_squad_size: usize,
@@ -195,6 +202,7 @@ impl GameApp {
         let mut flashlight_on = false;
         let mut laser_mode = 0u8;
         let mut view_mode = ViewMode::Normal;
+        let mut quality_preset = QualityPreset::Standard;
         let mut start_character = None;
         let mut mode = GameMode::BombDefusal;
         let mut start_raid = false;
@@ -316,6 +324,16 @@ impl GameApp {
                 "--stats" => {
                     print_stats = true;
                     ai += 1;
+                }
+                "--quality" if ai + 1 < args.len() => {
+                    match QualityPreset::from_id(&args[ai + 1]) {
+                        Some(q) => quality_preset = q,
+                        None => eprintln!(
+                            "Unknown --quality '{}'; expected performance | standard | ultra",
+                            args[ai + 1]
+                        ),
+                    }
+                    ai += 2;
                 }
                 "--tod" if ai + 1 < args.len() => {
                     tod_override = args[ai + 1].parse::<f32>().ok().map(|t| t.rem_euclid(24.0));
@@ -453,6 +471,9 @@ impl GameApp {
             last_draw_counts: (0, 0),
             menu,
             settings: SettingsValues::default(),
+            pause_open: false,
+            pause_menu: PauseMenu::new(),
+            quality_preset,
             raid: None,
             raid_seed: 0x9E37_79B9_7F4A_7C15,
             raid_squad_size: squad_size,
@@ -491,13 +512,36 @@ impl GameApp {
                 r.weather.snow_intensity,
                 r.post.fxaa_enabled,
                 self.match_state.auto_daylight,
+                r.quality_preset,
             );
+        }
+    }
+
+    /// Applies a quality preset to every subsystem it drives, including the
+    /// physics debris budget that lives outside `engine_render`.
+    fn apply_quality_preset(&mut self, preset: QualityPreset) {
+        if let Some(r) = &mut self.renderer {
+            r.apply_quality(preset);
+        }
+        self.destruction
+            .set_debris_cap(preset.settings().debris_cap as usize);
+        self.quality_preset = preset;
+    }
+
+    /// Applies only the quality-related parts of `settings`, leaving the
+    /// independent weather/time knobs untouched (used by F4 and the pause menu).
+    fn apply_quality_from_settings(&mut self) {
+        let preset = self.settings.quality;
+        self.apply_quality_preset(preset);
+        if let Some(r) = &mut self.renderer {
+            r.post.fxaa_enabled = self.settings.fxaa_enabled;
         }
     }
 
     /// Applies menu settings to the existing engine knobs (the same ones the
     /// F1/F2/F3 in-game hotkeys drive).
     fn apply_settings_to_scene(&mut self) {
+        self.apply_quality_preset(self.settings.quality);
         if let Some(r) = &mut self.renderer {
             r.weather.time_of_day = self.settings.time_of_day.rem_euclid(24.0);
             r.weather.snow_intensity = self.settings.snow_intensity.clamp(0.0, 1.0);
@@ -994,6 +1038,55 @@ impl GameApp {
         if self.lobby_open {
             return;
         }
+        // Esc opens the pause overlay; it is the only in-game modal besides the
+        // lobby and it owns the quality row. F4 is left to the lobby below.
+        if self.input.was_key_pressed(KeyCode::Escape) {
+            if self.match_state.buy_menu_open {
+                // Preserve the old buy-menu cursor toggle.
+                self.toggle_cursor_lock(!self.input.cursor_locked);
+            } else {
+                self.pause_open = !self.pause_open;
+                self.pause_menu.reset();
+                self.toggle_cursor_lock(!self.pause_open);
+            }
+            return;
+        }
+        if self.pause_open {
+            let nav = if self.input.was_key_pressed(KeyCode::ArrowUp) {
+                Some(MenuNav::Up)
+            } else if self.input.was_key_pressed(KeyCode::ArrowDown) {
+                Some(MenuNav::Down)
+            } else if self.input.was_key_pressed(KeyCode::ArrowLeft) {
+                Some(MenuNav::Left)
+            } else if self.input.was_key_pressed(KeyCode::ArrowRight) {
+                Some(MenuNav::Right)
+            } else if self.input.was_key_pressed(KeyCode::Enter)
+                || self.input.was_key_pressed(KeyCode::NumpadEnter)
+            {
+                Some(MenuNav::Confirm)
+            } else if self.input.was_key_pressed(KeyCode::KeyQ) {
+                Some(MenuNav::Back)
+            } else if self.input.was_key_pressed(KeyCode::F4) {
+                self.settings.quality = self.settings.quality.next();
+                self.settings.fxaa_enabled = self.settings.quality.settings().fxaa;
+                self.apply_quality_from_settings();
+                None
+            } else {
+                None
+            };
+            if let Some(nav) = nav {
+                let before = self.settings.quality;
+                let action = self.pause_menu.handle(nav, &mut self.settings);
+                if self.settings.quality != before {
+                    self.apply_quality_from_settings();
+                }
+                if action == PauseAction::Resume {
+                    self.pause_open = false;
+                    self.toggle_cursor_lock(true);
+                }
+            }
+            return;
+        }
         if self.input.was_key_pressed(KeyCode::F5) && self.mode() == GameMode::Hunt {
             self.match_state.buy_menu_open = false;
             self.restart_hunt();
@@ -1003,9 +1096,6 @@ impl GameApp {
             self.match_state.buy_menu_open = false;
             self.restart_raid();
             return;
-        }
-        if self.input.was_key_pressed(KeyCode::Escape) {
-            self.toggle_cursor_lock(!self.input.cursor_locked);
         }
         if self.input.was_key_pressed(KeyCode::KeyB) {
             if self.raid.is_some() {
@@ -1036,6 +1126,13 @@ impl GameApp {
         }
         if self.input.was_key_pressed(KeyCode::KeyE) && self.raid.is_some() {
             self.search_raid_container();
+        }
+        // F4 cycles the live quality preset in-game. The lobby keeps F4 for its
+        // room-mode selector (handled before input reaches this function).
+        if self.input.was_key_pressed(KeyCode::F4) {
+            self.settings.quality = self.settings.quality.next();
+            self.settings.fxaa_enabled = self.settings.quality.settings().fxaa;
+            self.apply_quality_from_settings();
         }
         if let Some(r) = &mut self.renderer {
             if self.input.was_key_pressed(KeyCode::F1) {
@@ -1429,6 +1526,13 @@ impl GameApp {
         }
         // Pause game simulation while Multiplayer Lobby [M] menu is open
         if self.lobby_open {
+            self.input.mouse_delta = (0.0, 0.0);
+            self.queued_fire_click = false;
+            return;
+        }
+        // The Esc pause overlay freezes local simulation (network polling above
+        // still runs) so quality changes can be inspected on a still frame.
+        if self.pause_open {
             self.input.mouse_delta = (0.0, 0.0);
             self.queued_fire_click = false;
             return;
@@ -2207,7 +2311,9 @@ impl GameApp {
 
         let third_person =
             self.player.camera_mode != CameraMode::FirstPerson || self.show_player_in_screenshot;
-        let (w, h) = renderer.ctx.size;
+        // Projection matches the internal render resolution so a scaled preset
+        // keeps the same aspect ratio as the swapchain image.
+        let (w, h) = renderer.render_size();
         let fov = if self.player.scoped && !third_person {
             32.0f32
         } else if third_person {
@@ -2492,6 +2598,13 @@ impl GameApp {
 
         if self.no_hud || (self.screenshot_path.is_some() && !self.screenshot_hud) {
             renderer.hud.clear();
+        } else if self.pause_open {
+            hud_view::build_pause_menu(
+                &mut renderer.hud,
+                renderer.ctx.size,
+                &self.pause_menu,
+                &self.settings,
+            );
         } else if self.menu.is_open() {
             hud_view::build_splash_menu(
                 &mut renderer.hud,
@@ -2672,6 +2785,15 @@ impl GameApp {
                     &vm_draws,
                     std::path::Path::new(out_path),
                 );
+                // Draw-call proxy for automated quality captures.
+                println!(
+                    "[capture-stats] quality={} world_draws={} visible_draws={} shadow_draws={} viewmodel_draws={}",
+                    self.settings.quality.label(),
+                    renderer.stats.world_draws,
+                    renderer.stats.visible_draws,
+                    renderer.stats.shadow_draws,
+                    renderer.stats.viewmodel_draws,
+                );
                 return true;
             }
         }
@@ -2691,7 +2813,7 @@ impl ApplicationHandler for GameApp {
             .with_inner_size(winit::dpi::LogicalSize::new(1280, 720));
         let win = Arc::new(event_loop.create_window(attrs).expect("create window"));
         let ctx = RenderContext::new(win.clone(), self.render_options);
-        let mut renderer = Renderer::new(ctx);
+        let mut renderer = Renderer::new_with_quality(ctx, self.quality_preset);
         if self.no_postfx {
             renderer.post.grade_enabled = false;
             renderer.post.streak_strength = 0.0;
@@ -2783,6 +2905,8 @@ impl ApplicationHandler for GameApp {
         self.window = Some(win);
         self.renderer = Some(renderer);
         self.map = Some(map);
+        self.destruction
+            .set_debris_cap(self.quality_preset.settings().debris_cap as usize);
         self.setup_mode_world();
         if self.raid_auto_start {
             self.raid_auto_start = false;
@@ -2934,6 +3058,7 @@ impl ApplicationHandler for GameApp {
                 if state == ElementState::Pressed
                     && !self.match_state.buy_menu_open
                     && !self.lobby_open
+                    && !self.pause_open
                     && !self.menu.is_open()
                 {
                     if !self.input.cursor_locked {
@@ -2966,11 +3091,12 @@ impl ApplicationHandler for GameApp {
                     if self.stats_frames >= 120 {
                         let ms = self.stats_time * 1000.0 / self.stats_frames as f32;
                         println!(
-                            "[stats] {:.2} ms/frame ({:.1} fps) draws={} visible={}",
+                            "[stats] {:.2} ms/frame ({:.1} fps) draws={} visible={} quality={}",
                             ms,
                             1000.0 / ms.max(0.001),
                             self.last_draw_counts.0,
                             self.last_draw_counts.1,
+                            self.settings.quality.label(),
                         );
                         self.stats_time = 0.0;
                         self.stats_frames = 0;

@@ -1,7 +1,8 @@
 use crate::bots::Bot;
 use crate::explosives::ExplosivesSystem;
 use crate::menu::{
-    SINGLE_PLAYER_MODES, SettingsItem, SettingsValues, SplashItem, SplashMenu, SplashScreen,
+    PauseItem, PauseMenu, SINGLE_PLAYER_MODES, SettingsItem, SettingsValues, SplashItem,
+    SplashMenu, SplashScreen,
 };
 use crate::modes::{
     CoopSiegeState, GunRaceState, HUNT_TARGET_COUNT, HuntPhase, HuntState, RAID_EXTRACT_SECS,
@@ -70,13 +71,102 @@ pub fn build_splash_menu(
         SplashScreen::Settings => "UP/DOWN SELECT   LEFT/RIGHT ADJUST   [R] RESET   ENTER/ESC BACK",
     };
     hud.push_text(x, h - 27.0, 1.6, footer, [0.55, 0.66, 0.78, 1.0]);
-    let ver = "GTCSA 0.2.1 - CS3";
+    let ver = "GTCSA 0.2.2 - CS3";
     hud.push_text(
         w - x - text_width(ver, 1.4),
         h - 25.0,
         1.4,
         ver,
         [0.45, 0.55, 0.66, 1.0],
+    );
+}
+
+/// In-game Esc pause overlay. `Left`/`Right` on the quality row applies the
+/// preset to the live renderer immediately; `Resume` or Esc closes the overlay.
+pub fn build_pause_menu(
+    hud: &mut Hud2d,
+    size: (u32, u32),
+    pause: &PauseMenu,
+    settings: &SettingsValues,
+) {
+    hud.clear();
+    let w = size.0 as f32;
+    let h = size.1 as f32;
+    hud.push_rect(0.0, 0.0, w, h, [0.008, 0.012, 0.020, 0.72]);
+    hud.push_rect(0.0, 0.0, 6.0, h, [0.10, 0.90, 0.70, 0.90]);
+
+    let panel_w = 620.0_f32.min(w - 80.0).max(380.0);
+    let panel_h = 360.0;
+    let px = (w - panel_w) * 0.5;
+    let py = (h - panel_h) * 0.5;
+    hud.push_rect(px, py, panel_w, panel_h, [0.025, 0.040, 0.065, 0.96]);
+    hud.push_rect(px, py, panel_w, 3.0, NEON_TEAL);
+    hud.push_rect(px, py + panel_h - 3.0, panel_w, 3.0, NEON_MAGENTA);
+
+    hud.push_text(px + 34.0, py + 30.0, 4.2, "PAUSED", [0.95, 0.98, 1.0, 1.0]);
+    hud.push_text(
+        px + 36.0,
+        py + 86.0,
+        1.6,
+        "CHANGES APPLY TO THE LIVE RENDERER",
+        MUTED_TEXT,
+    );
+
+    let row_w = panel_w - 68.0;
+    let row_h = 56.0;
+    let row_x = px + 34.0;
+    for (idx, item) in PauseItem::ALL.iter().enumerate() {
+        let y = py + 124.0 + idx as f32 * (row_h + 12.0);
+        let selected = idx == pause.index();
+        hud.push_rect(
+            row_x,
+            y,
+            row_w,
+            row_h,
+            if selected {
+                [0.06, 0.20, 0.17, 0.96]
+            } else {
+                [0.035, 0.055, 0.085, 0.86]
+            },
+        );
+        if selected {
+            hud.push_rect(row_x, y, 6.0, row_h, NEON_TEAL);
+        }
+        let label_col = if selected {
+            [0.85, 1.0, 0.92, 1.0]
+        } else {
+            [0.80, 0.86, 0.94, 1.0]
+        };
+        hud.push_text(row_x + 24.0, y + 16.0, 2.2, item.label(), label_col);
+        if *item == PauseItem::Quality {
+            let value = settings.quality.label();
+            hud.push_text(
+                row_x + row_w - 24.0 - text_width(value, 2.2),
+                y + 16.0,
+                2.2,
+                value,
+                if selected { NEON_AMBER } else { MUTED_TEXT },
+            );
+            if selected {
+                let value_x = row_x + row_w - 24.0 - text_width(value, 2.2);
+                hud.push_text(value_x - 22.0, y + 16.0, 2.0, "<", NEON_TEAL);
+            }
+        }
+    }
+
+    hud.push_text(
+        px + 34.0,
+        py + panel_h - 66.0,
+        1.5,
+        settings.quality.summary(),
+        [0.62, 0.76, 0.88, 1.0],
+    );
+    hud.push_text(
+        px + 34.0,
+        py + panel_h - 36.0,
+        1.6,
+        "UP/DOWN SELECT   LEFT/RIGHT CHANGE QUALITY   ENTER/ESC RESUME",
+        [0.55, 0.66, 0.78, 1.0],
     );
 }
 
@@ -303,8 +393,7 @@ fn draw_mode_select_page(hud: &mut Hud2d, size: (u32, u32), menu: &SplashMenu, x
     }
 }
 
-fn draw_settings_page(
-    hud: &mut Hud2d,
+fn draw_settings_page(    hud: &mut Hud2d,
     size: (u32, u32),
     menu: &SplashMenu,
     settings: &SettingsValues,
@@ -376,11 +465,19 @@ fn draw_settings_page(
     let hint_y = list_y + SettingsItem::ALL.len() as f32 * (row_h + gap) + 4.0;
     hud.push_rect(x, hint_y, row_w, 34.0, [0.03, 0.05, 0.08, 0.88]);
     hud.push_rect(x, hint_y, 3.0, 34.0, NEON_AMBER);
+    let hint = match menu.selected_setting() {
+        SettingsItem::Quality => format!(
+            "{} - {}",
+            menu.selected_setting().hint(),
+            settings.quality.summary()
+        ),
+        other => other.hint().to_string(),
+    };
     hud.push_text(
         x + 16.0,
         hint_y + 11.0,
         1.7,
-        menu.selected_setting().hint(),
+        &hint,
         [0.90, 0.94, 1.0, 1.0],
     );
 }

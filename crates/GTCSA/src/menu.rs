@@ -4,6 +4,7 @@
 //! functions so it can be unit-tested without a window, GPU, or network.
 
 use engine_core::GameMode;
+use engine_render::QualityPreset;
 
 /// Top-level entries offered by the splash menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,6 +72,7 @@ pub enum MenuNav {
 /// Exposed settings that already exist in the engine (`F1`/`F2`/`F3`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SettingsValues {
+    pub quality: QualityPreset,
     pub time_of_day: f32,
     pub snow_intensity: f32,
     pub fxaa_enabled: bool,
@@ -83,6 +85,7 @@ pub const TIME_STEP_HOURS: f32 = 0.5;
 impl Default for SettingsValues {
     fn default() -> Self {
         Self {
+            quality: QualityPreset::Standard,
             time_of_day: 13.5,
             snow_intensity: 0.75,
             fxaa_enabled: true,
@@ -93,6 +96,7 @@ impl Default for SettingsValues {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingsItem {
+    Quality,
     TimeOfDay,
     Snowfall,
     Fxaa,
@@ -100,7 +104,8 @@ pub enum SettingsItem {
 }
 
 impl SettingsItem {
-    pub const ALL: [SettingsItem; 4] = [
+    pub const ALL: [SettingsItem; 5] = [
+        Self::Quality,
         Self::TimeOfDay,
         Self::Snowfall,
         Self::Fxaa,
@@ -109,6 +114,7 @@ impl SettingsItem {
 
     pub fn label(self) -> &'static str {
         match self {
+            Self::Quality => "QUALITY PRESET",
             Self::TimeOfDay => "TIME OF DAY",
             Self::Snowfall => "SNOWFALL",
             Self::Fxaa => "FXAA",
@@ -118,6 +124,7 @@ impl SettingsItem {
 
     pub fn hint(self) -> &'static str {
         match self {
+            Self::Quality => "RENDER SCALE, SHADOWS, AO, BLOOM, FOG",
             Self::TimeOfDay => "STATIC SUN ANGLE AND SKY COLOR",
             Self::Snowfall => "GPU SNOW PARTICLE DENSITY",
             Self::Fxaa => "ANTI-ALIASING FOR DISTANT EDGES",
@@ -132,8 +139,10 @@ impl SettingsValues {
         snow_intensity: f32,
         fxaa_enabled: bool,
         auto_daylight: bool,
+        quality: QualityPreset,
     ) -> Self {
         Self {
+            quality,
             time_of_day: time_of_day.rem_euclid(24.0),
             snow_intensity,
             fxaa_enabled,
@@ -143,6 +152,7 @@ impl SettingsValues {
 
     pub fn value_text(&self, item: SettingsItem) -> String {
         match item {
+            SettingsItem::Quality => self.quality.label().to_string(),
             SettingsItem::TimeOfDay => {
                 let total_min = (self.time_of_day.rem_euclid(24.0) * 60.0).round() as u32;
                 format!("{:02}:{:02}", (total_min / 60) % 24, total_min % 60)
@@ -162,6 +172,12 @@ impl SettingsValues {
             return;
         }
         match item {
+            SettingsItem::Quality => {
+                self.quality = self.quality.cycle(direction);
+                // Selecting a preset restores its AA configuration; the FXAA row
+                // can still override it afterwards.
+                self.fxaa_enabled = self.quality.settings().fxaa;
+            }
             SettingsItem::TimeOfDay => {
                 self.time_of_day =
                     (self.time_of_day + direction as f32 * TIME_STEP_HOURS).rem_euclid(24.0);
@@ -374,6 +390,93 @@ impl SplashMenu {
     }
 }
 
+/// In-game Esc pause overlay entries.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PauseItem {
+    Quality,
+    Resume,
+}
+
+impl PauseItem {
+    pub const ALL: [PauseItem; 2] = [Self::Quality, Self::Resume];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Quality => "QUALITY PRESET",
+            Self::Resume => "RESUME",
+        }
+    }
+}
+
+/// What the app should do after a pause-menu key press.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PauseAction {
+    None,
+    Resume,
+}
+
+/// Deterministic state machine for the Esc pause overlay. `Left`/`Right` on the
+/// quality row cycle the live preset; the splash menu reuses the same
+/// `SettingsValues` so both entry points stay in sync.
+#[derive(Clone, Debug)]
+pub struct PauseMenu {
+    index: usize,
+}
+
+impl Default for PauseMenu {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl PauseMenu {
+    pub fn new() -> Self {
+        Self { index: 0 }
+    }
+
+    pub fn reset(&mut self) {
+        self.index = 0;
+    }
+
+    pub fn index(&self) -> usize {
+        self.index
+    }
+
+    pub fn selected_item(&self) -> PauseItem {
+        PauseItem::ALL[self.index.min(PauseItem::ALL.len() - 1)]
+    }
+
+    pub fn handle(&mut self, nav: MenuNav, settings: &mut SettingsValues) -> PauseAction {
+        let len = PauseItem::ALL.len();
+        match nav {
+            MenuNav::Up => {
+                self.index = (self.index + len - 1) % len;
+                PauseAction::None
+            }
+            MenuNav::Down => {
+                self.index = (self.index + 1) % len;
+                PauseAction::None
+            }
+            MenuNav::Left | MenuNav::Right => {
+                if self.selected_item() == PauseItem::Quality {
+                    let dir = if nav == MenuNav::Left { -1 } else { 1 };
+                    settings.adjust(SettingsItem::Quality, dir);
+                }
+                PauseAction::None
+            }
+            MenuNav::Confirm => {
+                if self.selected_item() == PauseItem::Resume {
+                    PauseAction::Resume
+                } else {
+                    PauseAction::None
+                }
+            }
+            MenuNav::Back => PauseAction::Resume,
+            _ => PauseAction::None,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -465,7 +568,7 @@ mod tests {
             MenuAction::OpenSettings
         );
         assert_eq!(menu.screen(), SplashScreen::Settings);
-        assert_eq!(menu.selected_setting(), SettingsItem::TimeOfDay);
+        assert_eq!(menu.selected_setting(), SettingsItem::Quality);
 
         assert_eq!(
             menu.handle(MenuNav::Confirm, &mut settings),
@@ -485,22 +588,23 @@ mod tests {
         menu.handle(MenuNav::Confirm, &mut settings);
 
         for expected in [
+            SettingsItem::TimeOfDay,
             SettingsItem::Snowfall,
             SettingsItem::Fxaa,
             SettingsItem::AutoDaylight,
-            SettingsItem::TimeOfDay,
         ] {
             menu.handle(MenuNav::Down, &mut settings);
             assert_eq!(menu.selected_setting(), expected);
         }
 
         menu.handle(MenuNav::Up, &mut settings);
-        assert_eq!(menu.selected_setting(), SettingsItem::AutoDaylight);
+        assert_eq!(menu.selected_setting(), SettingsItem::Fxaa);
     }
 
     #[test]
     fn time_of_day_wraps_at_midnight() {
-        let mut settings = SettingsValues::from_scene(23.5, 0.75, true, false);
+        let mut settings =
+            SettingsValues::from_scene(23.5, 0.75, true, false, QualityPreset::Standard);
         settings.adjust(SettingsItem::TimeOfDay, 1);
         assert!((settings.time_of_day - 0.0).abs() < 1e-6);
 
@@ -510,7 +614,8 @@ mod tests {
 
     #[test]
     fn snowfall_cycles_through_presets() {
-        let mut settings = SettingsValues::from_scene(12.0, 0.75, true, false);
+        let mut settings =
+            SettingsValues::from_scene(12.0, 0.75, true, false, QualityPreset::Standard);
         assert_eq!(settings.value_text(SettingsItem::Snowfall), "75%");
         settings.adjust(SettingsItem::Snowfall, 1);
         assert_eq!(settings.snow_intensity, 1.0);
@@ -537,7 +642,8 @@ mod tests {
 
     #[test]
     fn reset_restores_defaults() {
-        let mut settings = SettingsValues::from_scene(3.0, 0.0, false, true);
+        let mut settings =
+            SettingsValues::from_scene(3.0, 0.0, false, true, QualityPreset::Ultra);
         settings.reset();
         assert_eq!(settings, SettingsValues::default());
     }
@@ -564,9 +670,64 @@ mod tests {
 
     #[test]
     fn time_of_day_text_is_formatted() {
-        let settings = SettingsValues::from_scene(13.5, 0.75, true, false);
+        let settings =
+            SettingsValues::from_scene(13.5, 0.75, true, false, QualityPreset::Standard);
         assert_eq!(settings.value_text(SettingsItem::TimeOfDay), "13:30");
-        let settings = SettingsValues::from_scene(9.25, 0.75, true, false);
+        let settings =
+            SettingsValues::from_scene(9.25, 0.75, true, false, QualityPreset::Standard);
         assert_eq!(settings.value_text(SettingsItem::TimeOfDay), "09:15");
+    }
+
+    #[test]
+    fn splash_quality_row_cycles_presets_and_syncs_fxaa() {
+        let mut settings = SettingsValues::default();
+        assert_eq!(settings.value_text(SettingsItem::Quality), "STANDARD");
+
+        settings.adjust(SettingsItem::Quality, -1);
+        assert_eq!(settings.quality, QualityPreset::Performance);
+        assert!(!settings.fxaa_enabled);
+        assert_eq!(settings.value_text(SettingsItem::Quality), "PERFORMANCE");
+
+        settings.adjust(SettingsItem::Quality, 1);
+        assert_eq!(settings.quality, QualityPreset::Standard);
+        assert!(settings.fxaa_enabled);
+
+        settings.adjust(SettingsItem::Quality, 1);
+        assert_eq!(settings.quality, QualityPreset::Ultra);
+    }
+
+    #[test]
+    fn pause_menu_quality_row_changes_preset_live() {
+        let mut pause = PauseMenu::new();
+        let mut settings = SettingsValues::default();
+        assert_eq!(pause.selected_item(), PauseItem::Quality);
+
+        assert_eq!(
+            pause.handle(MenuNav::Right, &mut settings),
+            PauseAction::None
+        );
+        assert_eq!(settings.quality, QualityPreset::Ultra);
+        pause.handle(MenuNav::Left, &mut settings);
+        assert_eq!(settings.quality, QualityPreset::Standard);
+
+        pause.handle(MenuNav::Down, &mut settings);
+        assert_eq!(pause.selected_item(), PauseItem::Resume);
+        assert_eq!(pause.handle(MenuNav::Confirm, &mut settings), PauseAction::Resume);
+        assert_eq!(pause.handle(MenuNav::Back, &mut settings), PauseAction::Resume);
+
+        pause.reset();
+        assert_eq!(pause.selected_item(), PauseItem::Quality);
+    }
+
+    #[test]
+    fn pause_menu_accepts_f4_cycle_through_settings() {
+        let mut settings = SettingsValues::default();
+        // The in-game F4 hotkey uses the same deterministic cycle helper.
+        settings.quality = settings.quality.next();
+        assert_eq!(settings.quality, QualityPreset::Ultra);
+        settings.quality = settings.quality.next();
+        assert_eq!(settings.quality, QualityPreset::Performance);
+        settings.quality = settings.quality.next();
+        assert_eq!(settings.quality, QualityPreset::Standard);
     }
 }

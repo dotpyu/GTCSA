@@ -77,16 +77,18 @@ fn fs_grade(in: VsOut) -> @location(0) vec4<f32> {
         }
     }
 
-    // --- RCAS-style contrast-adaptive sharpening ----------------------------
-    let n = fetch(in.uv + vec2<f32>( 0.0, -1.0) * texel);
-    let s = fetch(in.uv + vec2<f32>( 0.0,  1.0) * texel);
-    let w = fetch(in.uv + vec2<f32>(-1.0,  0.0) * texel);
-    let e = fetch(in.uv + vec2<f32>( 1.0,  0.0) * texel);
-    let mn = min(rgb, min(min(n, s), min(w, e)));
-    let mx = max(rgb, max(max(n, s), max(w, e)));
-    let amp = clamp(min(mn, 1.0 - mx) / max(mx, vec3<f32>(0.001)), vec3<f32>(0.0), vec3<f32>(1.0));
-    let sharp_w = -0.14 * amp;
-    rgb = clamp((rgb + (n + s + w + e) * sharp_w) / (1.0 + 4.0 * sharp_w), mn, mx);
+    // --- RCAS-style contrast-adaptive sharpening (preset gated) --------------
+    if (u_frame.quality1.w > 0.5) {
+        let n = fetch(in.uv + vec2<f32>( 0.0, -1.0) * texel);
+        let s = fetch(in.uv + vec2<f32>( 0.0,  1.0) * texel);
+        let w = fetch(in.uv + vec2<f32>(-1.0,  0.0) * texel);
+        let e = fetch(in.uv + vec2<f32>( 1.0,  0.0) * texel);
+        let mn = min(rgb, min(min(n, s), min(w, e)));
+        let mx = max(rgb, max(max(n, s), max(w, e)));
+        let amp = clamp(min(mn, 1.0 - mx) / max(mx, vec3<f32>(0.001)), vec3<f32>(0.0), vec3<f32>(1.0));
+        let sharp_w = -0.14 * amp;
+        rgb = clamp((rgb + (n + s + w + e) * sharp_w) / (1.0 + 4.0 * sharp_w), mn, mx);
+    }
 
     // --- Cinematic grade (cyberpunk teal shadows / warm highlights) ---------
     if (u_frame.post_params.z > 0.5) {

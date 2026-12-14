@@ -25,6 +25,9 @@ struct FrameUniforms {
     spot_dir: vec4<f32>,        // xyz = cone axis, w = cos(outer half-angle)
     spot_color: vec4<f32>,      // rgb = flashlight colour, w = intensity (0 = off)
     weather: vec4<f32>,         // x = mode (0 clear / 1 snow / 2 rain), y = precip, z = wind, w = wetness
+    quality0: vec4<f32>,        // x = GTAO dirs, y = GTAO steps, z = contact steps, w = bilateral blur (0/1)
+    quality1: vec4<f32>,        // x = bloom scatter, y = volumetric steps, z = volumetric local lights, w = RCAS (0/1)
+    csm_params: vec4<f32>,      // x = active cascades, y = PCF taps, z = soft PCF, w = spare
 };
 
 struct LocalLight {

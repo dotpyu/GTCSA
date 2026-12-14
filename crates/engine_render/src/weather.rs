@@ -56,6 +56,8 @@ pub struct WeatherSystem {
     pub time_of_day: f32,
     /// Precipitation strength [0..1]: snow in `Snow` mode, rain in `Monsoon` mode.
     pub snow_intensity: f32,
+    /// Share of the particle buffer that is drawn/updated (quality preset).
+    pub particle_fraction: f32,
     pub mode: WeatherMode,
     /// Horizontal monsoon wind velocity in m/s (also slants the rain streaks).
     pub wind: Vec3,
@@ -69,6 +71,16 @@ pub struct WeatherSystem {
 }
 
 impl WeatherSystem {
+    /// Number of particles the quality preset allows this frame.
+    pub fn active_particles(&self) -> usize {
+        let frac = if self.particle_fraction.is_finite() {
+            self.particle_fraction.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        ((SNOW_PARTICLES as f32) * frac).round() as usize
+    }
+
     /// Current precipitation amount regardless of phase (0 when clear).
     pub fn precipitation(&self) -> f32 {
         match self.mode {
@@ -289,6 +301,7 @@ impl WeatherSystem {
         Self {
             time_of_day: 13.5, // crisp alpine afternoon by default
             snow_intensity: 0.75,
+            particle_fraction: 1.0,
             mode: WeatherMode::Snow,
             wind: Vec3::new(1.8, 0.0, 0.8),
             roof_tex,

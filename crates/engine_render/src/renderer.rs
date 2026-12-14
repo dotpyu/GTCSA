@@ -10,9 +10,10 @@ use crate::hud::Hud2d;
 use crate::material::PbrMaterial;
 use crate::mesh::{GpuMesh, Vertex};
 use crate::post::PostSystem;
+use crate::quality::{QualityChange, QualityPreset, QualitySettings};
 use crate::shadow::{CSM_COUNT, ShadowCascadeSystem, ShadowDrawUniform};
 use crate::volumetrics::{SMOKE_WORLD_SIZE, VolumetricSystem};
-use crate::weather::{SNOW_PARTICLES, WeatherSystem};
+use crate::weather::WeatherSystem;
 
 pub const MAX_DRAWS: usize = 4096;
 
@@ -45,6 +46,9 @@ pub struct FrameUniforms {
     pub spot_dir: [f32; 4],
     pub spot_color: [f32; 4],
     pub weather: [f32; 4],
+    pub quality0: [f32; 4],
+    pub quality1: [f32; 4],
+    pub csm_params: [f32; 4],
 }
 
 #[repr(C)]
@@ -100,6 +104,7 @@ pub struct Renderer {
     pub model_buf: wgpu::Buffer,
     pub model_align: usize,
     pub model_bg: wgpu::BindGroup,
+    pub global_bgl: wgpu::BindGroupLayout,
     pub global_bg: wgpu::BindGroup,
     pub sky_bg: wgpu::BindGroup,
     pub sky_pipeline: wgpu::RenderPipeline,
@@ -119,6 +124,12 @@ pub struct Renderer {
     pub post: PostSystem,
     pub hud: Hud2d,
     pub stats: FrameStats,
+    /// Live quality settings (clamped preset values).
+    pub quality: QualitySettings,
+    /// Preset currently mapped into `quality`.
+    pub quality_preset: QualityPreset,
+    /// Internal render resolution; may be below `ctx.size` for render scaling.
+    pub render_size: (u32, u32),
     visible_world_indices: Vec<usize>,
     cascade_draw_indices: [Vec<usize>; CSM_COUNT],
     model_scratch: Vec<u8>,
@@ -127,6 +138,12 @@ pub struct Renderer {
 
 impl Renderer {
     pub fn new(ctx: RenderContext) -> Self {
+        Self::new_with_quality(ctx, QualityPreset::Standard)
+    }
+
+    pub fn new_with_quality(ctx: RenderContext, preset: QualityPreset) -> Self {
+        let quality = preset.settings().clamped();
+        let render_size = quality.render_size(ctx.size.0, ctx.size.1);
         // Anisotropic filtering is left at 1x: lavapipe/llvmpipe (used by our software
         // screenshot path) corrupts saturated materials with aniso > 1, and the CPU mip
         // chain below already removes most grazing-angle aliasing.
@@ -158,7 +175,7 @@ impl Renderer {
             mapped_at_creation: false,
         });
 
-        let shadows = ShadowCascadeSystem::new(&ctx, MAX_DRAWS);
+        let shadows = ShadowCascadeSystem::new(&ctx, MAX_DRAWS, quality.csm_resolution);
         let gi = DynamicGiSystem::new(&ctx.device);
         let weather = WeatherSystem::new(&ctx, &frame_buf, &linear_sampler);
         let mat_layout = PbrMaterial::bind_group_layout(&ctx.device);
@@ -496,8 +513,15 @@ impl Renderer {
             texture_binding_view_dimension: None,
         });
         let dummy_vol_view = dummy_vol_tex.create_view(&wgpu::TextureViewDescriptor::default());
-        let mut post = PostSystem::new(&ctx, &frame_buf, &dummy_vol_view, &linear_sampler);
-        let volumetrics = VolumetricSystem::new(
+        let mut post = PostSystem::new(
+            &ctx,
+            &frame_buf,
+            &dummy_vol_view,
+            &linear_sampler,
+            render_size,
+            &quality,
+        );
+        let mut volumetrics = VolumetricSystem::new(
             &ctx,
             &frame_buf,
             &gi.lights_buf,
@@ -506,9 +530,24 @@ impl Renderer {
             &shadows.sampler,
             &linear_sampler,
         );
+        if render_size != ctx.size {
+            volumetrics.resize(
+                &ctx.device,
+                render_size.0,
+                render_size.1,
+                &frame_buf,
+                &gi.lights_buf,
+                &post.depth_view,
+                &shadows.array_view,
+                &shadows.sampler,
+                &linear_sampler,
+            );
+        }
         post.rebuild_bind_group(&ctx.device, &frame_buf, &volumetrics.target_view, &linear_sampler);
         let hud = Hud2d::new(&ctx);
         let shadow_align = shadows.align;
+        let mut weather = weather;
+        weather.particle_fraction = quality.particle_fraction;
 
         Self {
             ctx,
@@ -520,6 +559,7 @@ impl Renderer {
             model_buf,
             model_align,
             model_bg,
+            global_bgl,
             global_bg,
             sky_bg,
             sky_pipeline,
@@ -539,6 +579,9 @@ impl Renderer {
             post,
             hud,
             stats: FrameStats::default(),
+            quality,
+            quality_preset: preset,
+            render_size,
             visible_world_indices: Vec::with_capacity(512),
             cascade_draw_indices: std::array::from_fn(|_| Vec::with_capacity(512)),
             model_scratch: Vec::with_capacity(512 * model_align),
@@ -548,7 +591,8 @@ impl Renderer {
 
     pub fn resize(&mut self, width: u32, height: u32) {
         self.ctx.resize(width, height);
-        let (w, h) = self.ctx.size;
+        self.render_size = self.quality.render_size(self.ctx.size.0, self.ctx.size.1);
+        let (w, h) = self.render_size;
         self.post.resize(&self.ctx.device, w, h, &self.frame_buf, &self.volumetrics.target_view, &self.linear_sampler);
         self.volumetrics.resize(
             &self.ctx.device,
@@ -562,6 +606,100 @@ impl Renderer {
             &self.linear_sampler,
         );
         self.post.rebuild_bind_group(&self.ctx.device, &self.frame_buf, &self.volumetrics.target_view, &self.linear_sampler);
+    }
+
+    /// Applies a quality preset without restarting: rebuilds only the GPU
+    /// resources whose shape changed and updates the data-driven uniforms.
+    pub fn apply_quality(&mut self, preset: QualityPreset) {
+        let next = preset.settings().clamped();
+        if preset == self.quality_preset && next == self.quality {
+            return;
+        }
+        let change: QualityChange = self.quality.change_to(&next);
+        let old_render_size = self.render_size;
+        let shadows_changed = if change.shadows {
+            self.shadows.apply_quality(&self.ctx.device, next.csm_resolution)
+        } else {
+            false
+        };
+
+        self.quality = next;
+        self.quality_preset = preset;
+        self.render_size = next.render_size(self.ctx.size.0, self.ctx.size.1);
+        if change.post || self.render_size != old_render_size {
+            self.post.apply_quality(
+                &self.ctx.device,
+                self.render_size,
+                &self.frame_buf,
+                &self.volumetrics.target_view,
+                &self.linear_sampler,
+                &next,
+            );
+        }
+        if change.volumetrics || self.render_size != old_render_size || shadows_changed {
+            self.volumetrics.resize(
+                &self.ctx.device,
+                self.render_size.0,
+                self.render_size.1,
+                &self.frame_buf,
+                &self.gi.lights_buf,
+                &self.post.depth_view,
+                &self.shadows.array_view,
+                &self.shadows.sampler,
+                &self.linear_sampler,
+            );
+        }
+        if change.weather {
+            self.weather.particle_fraction = next.particle_fraction;
+        }
+        if shadows_changed {
+            self.rebuild_global_bind_group();
+        }
+        self.post.rebuild_bind_group(
+            &self.ctx.device,
+            &self.frame_buf,
+            &self.volumetrics.target_view,
+            &self.linear_sampler,
+        );
+        println!(
+            "[quality] preset={} render={}x{} csm={}x{} pcf={} gtao={} bloom_mips={} vol_steps={} particles={:.0}% debris_cap={}",
+            preset.label(),
+            self.render_size.0,
+            self.render_size.1,
+            next.csm_cascades,
+            next.csm_resolution,
+            next.csm_pcf_taps,
+            if next.gtao_enabled { "on" } else { "off" },
+            next.bloom_mips,
+            next.volumetric_steps,
+            next.particle_fraction * 100.0,
+            next.debris_cap,
+        );
+    }
+
+    /// Rebuilds the PBR global bind group after the shadow texture views changed.
+    fn rebuild_global_bind_group(&mut self) {
+        self.global_bg = self.ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("pbr_global_bg"),
+            layout: &self.global_bgl,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: self.frame_buf.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 1, resource: self.gi.lights_buf.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 2, resource: self.gi.probe_buf.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(&self.shadows.array_view) },
+                wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::Sampler(&self.shadows.sampler) },
+                wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::TextureView(&self.weather.roof_view) },
+                wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::Sampler(&self.linear_sampler) },
+            ],
+        });
+    }
+
+    pub fn render_size(&self) -> (u32, u32) {
+        self.render_size
+    }
+
+    pub fn active_cascades(&self) -> usize {
+        (self.quality.csm_cascades as usize).clamp(1, CSM_COUNT)
     }
 
     pub fn add_mesh(&mut self, mesh: GpuMesh) -> usize {
@@ -672,7 +810,13 @@ impl Renderer {
         self.volumetrics.step_and_upload(&self.ctx.queue, frame.dt);
 
         let view_proj = cam.proj * cam.view;
-        let (csm_mats, csm_splits) = ShadowCascadeSystem::compute_cascade_matrices(cam.pos, sun_dir);
+        let active_cascades = self.active_cascades();
+        let (csm_mats, csm_splits) = ShadowCascadeSystem::compute_cascade_matrices(
+            cam.pos,
+            sun_dir,
+            self.shadows.resolution,
+            active_cascades as u32,
+        );
         let cam_frustum = Frustum::from_view_proj(view_proj);
         let csm_frustums = csm_mats.map(Frustum::from_view_proj);
 
@@ -682,7 +826,7 @@ impl Renderer {
             cvec.clear();
         }
         let mut total_shadow_draws = 0usize;
-        let max_shadow_slots = CSM_COUNT * MAX_DRAWS;
+        let max_shadow_slots = active_cascades * MAX_DRAWS;
 
         for (di, cmd) in world_draws.iter().enumerate() {
             let Some(mesh) = self.meshes.get(cmd.mesh_id) else { continue };
@@ -699,7 +843,7 @@ impl Renderer {
                 self.visible_world_indices.push(di);
             }
             if cmd.cast_shadow && wr >= 0.16 {
-                for (ci, cf) in csm_frustums.iter().enumerate() {
+                for (ci, cf) in csm_frustums.iter().enumerate().take(active_cascades) {
                     if total_shadow_draws < max_shadow_slots && cf.intersects_sphere(wc, wr) {
                         self.cascade_draw_indices[ci].push(di);
                         total_shadow_draws += 1;
@@ -790,6 +934,24 @@ impl Renderer {
             spot_dir,
             spot_color,
             weather: weather_params,
+            quality0: [
+                self.quality.gtao_directions as f32,
+                self.quality.gtao_steps as f32,
+                self.quality.contact_shadow_steps as f32,
+                if self.quality.gtao_bilateral { 1.0 } else { 0.0 },
+            ],
+            quality1: [
+                self.quality.bloom_scatter,
+                self.quality.volumetric_steps as f32,
+                self.quality.volumetric_local_lights as f32,
+                if self.quality.rcas { 1.0 } else { 0.0 },
+            ],
+            csm_params: [
+                active_cascades as f32,
+                self.quality.csm_pcf_taps as f32,
+                if self.quality.csm_soft_pcf { 1.0 } else { 0.0 },
+                0.0,
+            ],
         };
         self.ctx.queue.write_buffer(&self.frame_buf, 0, bytemuck::bytes_of(&frame_u));
 
@@ -890,18 +1052,27 @@ impl Renderer {
 
         // 1. Snow compute update (skip when snow is disabled on dry maps)
         if self.weather.precipitation() > 0.001 {
-            let mut cpass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
-                label: Some("snow_compute"),
-                timestamp_writes: None,
-            });
-            cpass.set_pipeline(&self.weather.compute_pipeline);
-            cpass.set_bind_group(0, &self.weather.compute_bg, &[]);
-            cpass.dispatch_workgroups((SNOW_PARTICLES as u32 + 63) / 64, 1, 1);
+            let particle_count = self.weather.active_particles();
+            if particle_count > 0 {
+                let mut cpass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                    label: Some("snow_compute"),
+                    timestamp_writes: None,
+                });
+                cpass.set_pipeline(&self.weather.compute_pipeline);
+                cpass.set_bind_group(0, &self.weather.compute_bg, &[]);
+                cpass.dispatch_workgroups((particle_count as u32 + 63) / 64, 1, 1);
+            }
         }
 
-        // 2. CSM 4-cascade shadow passes (frustum-culled per cascade)
+        // 2. CSM cascades (frustum-culled per active cascade)
         let mut shadow_pass_cursor = 0usize;
-        for (ci, cview) in self.shadows.cascade_views.iter().enumerate() {
+        for (ci, cview) in self
+            .shadows
+            .cascade_views
+            .iter()
+            .take(self.active_cascades())
+            .enumerate()
+        {
             let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("csm_pass"),
                 color_attachments: &[],
@@ -998,9 +1169,12 @@ impl Renderer {
 
             // Outdoor Snow Particles (skip on dry maps)
             if self.weather.precipitation() > 0.001 {
-                rpass.set_pipeline(&self.weather.render_pipeline);
-                rpass.set_bind_group(0, &self.weather.render_bg, &[]);
-                rpass.draw(0..6, 0..SNOW_PARTICLES as u32);
+                let particle_count = self.weather.active_particles();
+                if particle_count > 0 {
+                    rpass.set_pipeline(&self.weather.render_pipeline);
+                    rpass.set_bind_group(0, &self.weather.render_bg, &[]);
+                    rpass.draw(0..6, 0..particle_count as u32);
+                }
             }
 
             // Translucent steaming manhole plumes

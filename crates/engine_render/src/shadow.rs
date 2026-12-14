@@ -5,6 +5,10 @@ use crate::mesh::Vertex;
 
 pub const CSM_RES: u32 = 2048;
 pub const CSM_COUNT: usize = 4;
+/// Cascade radii (metres) for 4 active cascades.
+const CASCADE_RADII: [f32; CSM_COUNT] = [9.5, 24.0, 50.0, 95.0];
+/// Cascade split distances used by the shader, matching `CASCADE_RADII`.
+const CASCADE_SPLITS: [f32; 4] = [8.5, 22.0, 48.0, 95.0];
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -14,6 +18,11 @@ pub struct ShadowDrawUniform {
 }
 
 /// 4-cascade texel-snapped directional shadow map system.
+///
+/// The texture always owns `CSM_COUNT` array layers so bind groups stay valid;
+/// the active preset decides how many layers are rendered and which resolution
+/// the array uses. `apply_quality` recreates the texture in place when the
+/// requested resolution changes, which is the only GPU reconfiguration needed.
 pub struct ShadowCascadeSystem {
     pub texture: wgpu::Texture,
     pub array_view: wgpu::TextureView,
@@ -24,15 +33,18 @@ pub struct ShadowCascadeSystem {
     pub uniform_buf: wgpu::Buffer,
     pub bind_group: wgpu::BindGroup,
     pub align: usize,
+    /// Current shadow-map edge length in texels.
+    pub resolution: u32,
 }
 
 impl ShadowCascadeSystem {
-    pub fn new(ctx: &RenderContext, max_draws: usize) -> Self {
+    pub fn new(ctx: &RenderContext, max_draws: usize, resolution: u32) -> Self {
+        let resolution = resolution.max(1);
         let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("csm_depth_array"),
             size: wgpu::Extent3d {
-                width: CSM_RES,
-                height: CSM_RES,
+                width: resolution,
+                height: resolution,
                 depth_or_array_layers: CSM_COUNT as u32,
             },
             mip_level_count: 1,
@@ -150,19 +162,68 @@ impl ShadowCascadeSystem {
             uniform_buf,
             bind_group,
             align,
+            resolution,
         }
     }
 
-    pub fn compute_cascade_matrices(cam_pos: Vec3, sun_dir: Vec3) -> ([Mat4; CSM_COUNT], [f32; 4]) {
-        let radii = [9.5f32, 24.0, 50.0, 95.0];
-        let splits = [8.5f32, 22.0, 48.0, 95.0];
+    /// Recreates the shadow array at a new resolution. Returns `true` when the
+    /// texture views changed, so the renderer knows to rebuild its bind groups.
+    pub fn apply_quality(&mut self, device: &wgpu::Device, resolution: u32) -> bool {
+        let resolution = resolution.max(1);
+        if resolution == self.resolution {
+            return false;
+        }
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("csm_depth_array"),
+            size: wgpu::Extent3d {
+                width: resolution,
+                height: resolution,
+                depth_or_array_layers: CSM_COUNT as u32,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Depth32Float,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        self.array_view = texture.create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::D2Array),
+            ..Default::default()
+        });
+        self.cascade_views = std::array::from_fn(|i| {
+            texture.create_view(&wgpu::TextureViewDescriptor {
+                dimension: Some(wgpu::TextureViewDimension::D2),
+                base_array_layer: i as u32,
+                array_layer_count: Some(1),
+                ..Default::default()
+            })
+        });
+        self.texture = texture;
+        self.resolution = resolution;
+        true
+    }
+
+    /// Computes texel-snapped light matrices. `cascades` controls how many
+    /// entries are meaningful; unused entries mirror the last active cascade so
+    /// the shader's fixed-size `array<mat4x4, 4>` never indexes uninitialised data.
+    pub fn compute_cascade_matrices(
+        cam_pos: Vec3,
+        sun_dir: Vec3,
+        resolution: u32,
+        cascades: u32,
+    ) -> ([Mat4; CSM_COUNT], [f32; 4]) {
+        let resolution = resolution.max(1) as f32;
+        let active = cascades.clamp(1, CSM_COUNT as u32) as usize;
         let dir = sun_dir.normalize_or_zero();
         let up = if dir.y.abs() > 0.95 { Vec3::Z } else { Vec3::Y };
         let light_view_rot = glam::camera::rh::view::look_at_mat4(Vec3::ZERO, -dir, up);
 
-        let mats = std::array::from_fn(|i| {
-            let r = radii[i];
-            let texel_size = (r * 2.0) / CSM_RES as f32;
+        let mut mats = [Mat4::IDENTITY; CSM_COUNT];
+        for i in 0..active {
+            let r = CASCADE_RADII[i.min(CSM_COUNT - 1)];
+            let texel_size = (r * 2.0) / resolution;
             let mut center_ls = (light_view_rot * cam_pos.extend(1.0)).truncate();
             center_ls.x = (center_ls.x / texel_size).floor() * texel_size;
             center_ls.y = (center_ls.y / texel_size).floor() * texel_size;
@@ -170,8 +231,14 @@ impl ShadowCascadeSystem {
 
             let view = glam::camera::rh::view::look_at_mat4(snapped_center + dir * 75.0, snapped_center, up);
             let proj = glam::camera::rh::proj::directx::orthographic(-r, r, -r, r, 1.0, 160.0);
-            proj * view
-        });
+            mats[i] = proj * view;
+        }
+        for i in active..CSM_COUNT {
+            mats[i] = mats[active - 1];
+        }
+        // For 2 cascades the shader only reads splits.x; the remaining slots still
+        // hold the 4-cascade ladder so a runtime switch to 4 is instant.
+        let splits = CASCADE_SPLITS;
         (mats, splits)
     }
 }

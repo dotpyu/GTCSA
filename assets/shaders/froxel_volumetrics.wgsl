@@ -64,7 +64,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let ray_len = min(length(ray), 64.0);
     let dir = ray / max(length(ray), 0.0001);
 
-    let steps = 32u;
+    let steps = u32(clamp(u_frame.quality1.y, 4.0, 48.0));
     let step_len = ray_len / f32(steps);
     let jitter = hash12(in.clip_pos.xy + vec2<f32>(u_frame.cam_pos.w * 13.7));
     let sun_dir = normalize(u_frame.sun_dir.xyz);
@@ -103,8 +103,9 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
             var light_in = u_frame.sun_color.rgb * u_frame.sun_dir.w * sun_vis * (0.22 + hg * 2.2);
             light_in += u_frame.sky_horizon.rgb * 0.42;
 
-            // Muzzle flashes & explosions illuminate volumetric smoke
-            let n_l = min(u_frame.probe_grid_dims.w, 8u);
+            // Muzzle flashes & explosions illuminate volumetric smoke. The preset
+            // controls how many local lights contribute shafts (8 = full).
+            let n_l = min(u32(clamp(u_frame.quality1.z, 0.0, 8.0)), 8u);
             for (var li = 0u; li < n_l; li++) {
                 let lt = u_lights[li];
                 let d = length(lt.pos_radius.xyz - wp);

@@ -1,10 +1,10 @@
 use crate::context::RenderContext;
+use crate::quality::QualitySettings;
 
-const BLOOM_MIPS: usize = 5;
 /// Anamorphic streak buffer is sourced from bloom mip 2 (1/8 res) and blurred horizontally.
 const STREAK_MIP: usize = 2;
 
-/// HDR color/depth targets, 5-mip Dual-Kawase Bloom + anamorphic streak,
+/// HDR color/depth targets, Dual-Kawase Bloom + anamorphic streak,
 /// Half-Res GTAO + Contact Shadows, then a two-stage output chain:
 /// `composite` (HDR -> tonemapped display-referred LDR) and
 /// `grade` (FXAA + RCAS + colour grade + grain + vignette -> swapchain).
@@ -12,6 +12,10 @@ const STREAK_MIP: usize = 2;
 /// Splitting the old single mega-shader means tonemapping runs once per pixel instead
 /// of once per FXAA/RCAS tap (the old path re-sampled HDR, AO, bloom and volumetrics
 /// up to 13 times per pixel).
+///
+/// All scene-referred targets follow `render_size`, which the quality preset can
+/// scale below the swapchain size. The grade pass samples them with a filtered
+/// sampler, so the same code path performs the bilinear/RCAS upscale.
 pub struct PostSystem {
     pub hdr_tex: wgpu::Texture,
     pub hdr_view: wgpu::TextureView,
@@ -41,6 +45,9 @@ pub struct PostSystem {
     pub ao_blur_pipeline: wgpu::RenderPipeline,
     pub ao_raw_bg: Option<wgpu::BindGroup>,
     pub ao_blur_bg: Option<wgpu::BindGroup>,
+    /// 1x1 white placeholder bound when GTAO is disabled.
+    pub white_tex: wgpu::Texture,
+    pub white_view: wgpu::TextureView,
 
     pub composite_pipeline: wgpu::RenderPipeline,
     pub composite_bgl: wgpu::BindGroupLayout,
@@ -52,9 +59,12 @@ pub struct PostSystem {
     pub current_exposure: f32,
     pub exposure_initialized: bool,
     pub fxaa_enabled: bool,
+    pub gtao_enabled: bool,
     pub grade_enabled: bool,
     pub grain_strength: f32,
     pub streak_strength: f32,
+    /// Internal scene resolution (may be below the swapchain size).
+    pub render_size: (u32, u32),
 }
 
 impl PostSystem {
@@ -63,14 +73,18 @@ impl PostSystem {
         frame_buf: &wgpu::Buffer,
         vol_view: &wgpu::TextureView,
         linear_sampler: &wgpu::Sampler,
+        render_size: (u32, u32),
+        quality: &QualitySettings,
     ) -> Self {
-        let (hdr_tex, hdr_view, depth_tex, depth_view) =
-            create_targets(&ctx.device, ctx.size.0, ctx.size.1);
-        let bloom_mips = create_bloom_mips(&ctx.device, ctx.size.0, ctx.size.1);
+        let (rw, rh) = render_size;
+        let bloom_mip_count = quality.bloom_mips.clamp(3, 5) as usize;
+        let (hdr_tex, hdr_view, depth_tex, depth_view) = create_targets(&ctx.device, rw, rh);
+        let bloom_mips = create_bloom_mips(&ctx.device, rw, rh, bloom_mip_count);
         let (ao_raw_tex, ao_raw_view, ao_blur_tex, ao_blur_view) =
-            create_ao_targets(&ctx.device, ctx.size.0, ctx.size.1);
-        let (ldr_tex, ldr_view) = create_ldr_target(&ctx.device, ctx.size.0, ctx.size.1);
-        let (streak_tex, streak_view) = create_streak_target(&ctx.device, ctx.size.0, ctx.size.1);
+            create_ao_targets(&ctx.device, rw, rh);
+        let (ldr_tex, ldr_view) = create_ldr_target(&ctx.device, rw, rh);
+        let (streak_tex, streak_view) = create_streak_target(&ctx.device, rw, rh);
+        let (white_tex, white_view) = create_white_target(&ctx.device, &ctx.queue);
 
         // Dual-Kawase Bloom pipelines
         let bloom_bgl = ctx
@@ -85,6 +99,7 @@ impl PostSystem {
                         ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                         count: None,
                     },
+                    uniform_entry(2),
                 ],
             });
         let bloom_shader = ctx
@@ -288,6 +303,8 @@ impl PostSystem {
             ao_blur_pipeline,
             ao_raw_bg: None,
             ao_blur_bg: None,
+            white_tex,
+            white_view,
             composite_pipeline,
             composite_bgl,
             composite_bg: None,
@@ -296,10 +313,12 @@ impl PostSystem {
             grade_bg: None,
             current_exposure: 1.0,
             exposure_initialized: false,
-            fxaa_enabled: true,
+            fxaa_enabled: quality.fxaa,
+            gtao_enabled: quality.gtao_enabled,
             grade_enabled: true,
             grain_strength: 0.012,
             streak_strength: 0.12,
+            render_size: (rw.max(1), rh.max(1)),
         };
         post.rebuild_bind_group(&ctx.device, frame_buf, vol_view, linear_sampler);
         post
@@ -314,12 +333,13 @@ impl PostSystem {
         vol_view: &wgpu::TextureView,
         linear_sampler: &wgpu::Sampler,
     ) {
+        let bloom_mip_count = self.bloom_mips.len().clamp(3, 5);
         let (ht, hv, dt, dv) = create_targets(device, w, h);
         self.hdr_tex = ht;
         self.hdr_view = hv;
         self.depth_tex = dt;
         self.depth_view = dv;
-        self.bloom_mips = create_bloom_mips(device, w, h);
+        self.bloom_mips = create_bloom_mips(device, w, h, bloom_mip_count);
         let (rt, rv, bt, bv) = create_ao_targets(device, w, h);
         self.ao_raw_tex = rt;
         self.ao_raw_view = rv;
@@ -331,6 +351,50 @@ impl PostSystem {
         let (st, sv) = create_streak_target(device, w, h);
         self.streak_tex = st;
         self.streak_view = sv;
+        self.render_size = (w.max(1), h.max(1));
+        self.rebuild_bind_group(device, frame_buf, vol_view, linear_sampler);
+    }
+
+    /// Applies a quality preset in place. Only the targets that change shape or
+    /// chain length are recreated; the pipelines and layouts are preset-agnostic
+    /// because the shaders read the quality knobs from `FrameUniforms`.
+    pub fn apply_quality(
+        &mut self,
+        device: &wgpu::Device,
+        render_size: (u32, u32),
+        frame_buf: &wgpu::Buffer,
+        vol_view: &wgpu::TextureView,
+        linear_sampler: &wgpu::Sampler,
+        quality: &QualitySettings,
+    ) {
+        let (w, h) = (render_size.0.max(1), render_size.1.max(1));
+        let mip_count = quality.bloom_mips.clamp(3, 5) as usize;
+        let size_changed = self.render_size != (w, h);
+        let mips_changed = self.bloom_mips.len() != mip_count;
+        self.fxaa_enabled = quality.fxaa;
+        self.gtao_enabled = quality.gtao_enabled;
+        if size_changed {
+            let (ht, hv, dt, dv) = create_targets(device, w, h);
+            self.hdr_tex = ht;
+            self.hdr_view = hv;
+            self.depth_tex = dt;
+            self.depth_view = dv;
+            let (rt, rv, bt, bv) = create_ao_targets(device, w, h);
+            self.ao_raw_tex = rt;
+            self.ao_raw_view = rv;
+            self.ao_blur_tex = bt;
+            self.ao_blur_view = bv;
+            let (lt, lv) = create_ldr_target(device, w, h);
+            self.ldr_tex = lt;
+            self.ldr_view = lv;
+            let (st, sv) = create_streak_target(device, w, h);
+            self.streak_tex = st;
+            self.streak_view = sv;
+            self.render_size = (w, h);
+        }
+        if size_changed || mips_changed {
+            self.bloom_mips = create_bloom_mips(device, w, h, mip_count);
+        }
         self.rebuild_bind_group(device, frame_buf, vol_view, linear_sampler);
     }
 
@@ -341,35 +405,40 @@ impl PostSystem {
         vol_view: &wgpu::TextureView,
         linear_sampler: &wgpu::Sampler,
     ) {
+        let mip_count = self.bloom_mips.len().max(1);
         self.bloom_down_bgs.clear();
         self.bloom_down_bgs.push(make_bloom_bg(
             device,
             &self.bloom_bgl,
             &self.hdr_view,
             linear_sampler,
+            frame_buf,
         ));
-        for i in 0..(BLOOM_MIPS - 1) {
+        for i in 0..(mip_count - 1) {
             self.bloom_down_bgs.push(make_bloom_bg(
                 device,
                 &self.bloom_bgl,
                 &self.bloom_mips[i].1,
                 linear_sampler,
+                frame_buf,
             ));
         }
         self.bloom_up_bgs.clear();
-        for i in 1..BLOOM_MIPS {
+        for i in 1..mip_count {
             self.bloom_up_bgs.push(make_bloom_bg(
                 device,
                 &self.bloom_bgl,
                 &self.bloom_mips[i].1,
                 linear_sampler,
+                frame_buf,
             ));
         }
         self.streak_bg = Some(make_bloom_bg(
             device,
             &self.bloom_bgl,
-            &self.bloom_mips[STREAK_MIP].1,
+            &self.bloom_mips[STREAK_MIP.min(mip_count - 1)].1,
             linear_sampler,
+            frame_buf,
         ));
 
         self.ao_raw_bg = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -439,7 +508,11 @@ impl PostSystem {
                 },
                 wgpu::BindGroupEntry {
                     binding: 4,
-                    resource: wgpu::BindingResource::TextureView(&self.ao_blur_view),
+                    resource: wgpu::BindingResource::TextureView(if self.gtao_enabled {
+                        &self.ao_blur_view
+                    } else {
+                        &self.white_view
+                    }),
                 },
                 wgpu::BindGroupEntry {
                     binding: 5,
@@ -475,56 +548,65 @@ impl PostSystem {
         }));
     }
 
-    /// Runs Half-Res GTAO + Contact Shadows, Bilateral Blur, 5-Mip Dual-Kawase HDR Bloom
+    /// Runs Half-Res GTAO + Contact Shadows, Bilateral Blur, Dual-Kawase HDR Bloom
     /// and the anamorphic streak generated from the resolved bloom chain.
     pub fn render_pre_passes(&self, encoder: &mut wgpu::CommandEncoder) {
-        if let (Some(raw_bg), Some(blur_bg)) = (&self.ao_raw_bg, &self.ao_blur_bg) {
-            run_fs_pass(
-                encoder,
-                "gtao_contact_pass",
-                &self.ao_raw_view,
-                &self.ao_pipeline,
-                raw_bg,
-                wgpu::LoadOp::Clear(wgpu::Color::WHITE),
-            );
-            run_fs_pass(
-                encoder,
-                "gtao_blur_pass",
-                &self.ao_blur_view,
-                &self.ao_blur_pipeline,
-                blur_bg,
-                wgpu::LoadOp::Clear(wgpu::Color::WHITE),
-            );
+        if self.gtao_enabled {
+            if let (Some(raw_bg), Some(blur_bg)) = (&self.ao_raw_bg, &self.ao_blur_bg) {
+                run_fs_pass(
+                    encoder,
+                    "gtao_contact_pass",
+                    &self.ao_raw_view,
+                    &self.ao_pipeline,
+                    raw_bg,
+                    wgpu::LoadOp::Clear(wgpu::Color::WHITE),
+                );
+                run_fs_pass(
+                    encoder,
+                    "gtao_blur_pass",
+                    &self.ao_blur_view,
+                    &self.ao_blur_pipeline,
+                    blur_bg,
+                    wgpu::LoadOp::Clear(wgpu::Color::WHITE),
+                );
+            }
         }
+        let mip_count = self.bloom_mips.len();
         // Bloom Downsample (mip 0 uses Karis + soft threshold)
-        run_fs_pass(
-            encoder,
-            "bloom_karis",
-            &self.bloom_mips[0].1,
-            &self.bloom_karis_pipeline,
-            &self.bloom_down_bgs[0],
-            wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-        );
-        for i in 1..BLOOM_MIPS {
+        if let Some(bg) = self.bloom_down_bgs.first() {
             run_fs_pass(
                 encoder,
-                "bloom_down",
-                &self.bloom_mips[i].1,
-                &self.bloom_down_pipeline,
-                &self.bloom_down_bgs[i],
+                "bloom_karis",
+                &self.bloom_mips[0].1,
+                &self.bloom_karis_pipeline,
+                bg,
                 wgpu::LoadOp::Clear(wgpu::Color::BLACK),
             );
         }
-        // Bloom Upsample (additive tent filter from mip 4 -> mip 0)
-        for i in (0..(BLOOM_MIPS - 1)).rev() {
-            run_fs_pass(
-                encoder,
-                "bloom_up",
-                &self.bloom_mips[i].1,
-                &self.bloom_up_pipeline,
-                &self.bloom_up_bgs[i],
-                wgpu::LoadOp::Load,
-            );
+        for i in 1..mip_count {
+            if let Some(bg) = self.bloom_down_bgs.get(i) {
+                run_fs_pass(
+                    encoder,
+                    "bloom_down",
+                    &self.bloom_mips[i].1,
+                    &self.bloom_down_pipeline,
+                    bg,
+                    wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                );
+            }
+        }
+        // Bloom Upsample (additive tent filter from the smallest mip -> mip 0)
+        for i in (0..mip_count.saturating_sub(1)).rev() {
+            if let Some(bg) = self.bloom_up_bgs.get(i) {
+                run_fs_pass(
+                    encoder,
+                    "bloom_up",
+                    &self.bloom_mips[i].1,
+                    &self.bloom_up_pipeline,
+                    bg,
+                    wgpu::LoadOp::Load,
+                );
+            }
         }
         // Horizontal neon streak (anamorphic lens flare look, ~1/8 res)
         if self.streak_strength > 0.001 {
@@ -677,6 +759,7 @@ fn make_bloom_bg(
     layout: &wgpu::BindGroupLayout,
     src_view: &wgpu::TextureView,
     sampler: &wgpu::Sampler,
+    frame_buf: &wgpu::Buffer,
 ) -> wgpu::BindGroup {
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("bloom_bg"),
@@ -689,6 +772,10 @@ fn make_bloom_bg(
             wgpu::BindGroupEntry {
                 binding: 1,
                 resource: wgpu::BindingResource::Sampler(sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: frame_buf.as_entire_binding(),
             },
         ],
     })
@@ -746,8 +833,9 @@ fn create_bloom_mips(
     device: &wgpu::Device,
     w: u32,
     h: u32,
+    mip_count: usize,
 ) -> Vec<(wgpu::Texture, wgpu::TextureView)> {
-    (0..BLOOM_MIPS)
+    (0..mip_count)
         .map(|i| {
             let mw = (w >> (i + 1)).max(1);
             let mh = (h >> (i + 1)).max(1);
@@ -824,6 +912,48 @@ fn create_ldr_target(device: &wgpu::Device, w: u32, h: u32) -> (wgpu::Texture, w
         view_formats: &[],
         texture_binding_view_dimension: None,
     });
+    let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
+    (tex, view)
+}
+
+fn create_white_target(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+) -> (wgpu::Texture, wgpu::TextureView) {
+    let tex = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("post_white"),
+        size: wgpu::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    queue.write_texture(
+        wgpu::TexelCopyTextureInfo {
+            texture: &tex,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        &[255u8, 255, 255, 255],
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(4),
+            rows_per_image: Some(1),
+        },
+        wgpu::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+    );
     let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
     (tex, view)
 }

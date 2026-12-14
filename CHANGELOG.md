@@ -2,6 +2,30 @@
 
 All notable changes to GTCSA. Dates are the integration dates recorded in the repository.
 
+## v0.2.2 — Phase 1: live quality presets
+
+### Added
+
+- **`QualityPreset` / `QualitySettings`** (`crates/engine_render/src/quality.rs`): data-driven
+  `PERFORMANCE` / `STANDARD` / `ULTRA` table covering render scale, CSM cascades/resolution/PCF,
+  half-res GTAO, contact shadows, Dual-Kawase bloom mips/scatter, froxel volumetric steps and
+  local-light shafts, precipitation particle share, debris budget, FXAA and RCAS. `STANDARD` is
+  the default; values are clamped before reaching the GPU.
+- **Live hot-swap**: `Renderer::apply_quality` reconfigures `ShadowCascadeSystem`, `PostSystem`,
+  `VolumetricSystem` and `WeatherSystem` in place (no restart), recreating only targets whose
+  shape changed and rebuilding the affected bind groups.
+- **Menus**: quality row in the pre-game splash Settings page and a new Esc pause overlay;
+  `F4` cycles presets in-game (the multiplayer lobby keeps its existing `F4` room-mode binding).
+- **`--quality performance|standard|ultra`** CLI override for automated captures.
+- Unit tests for preset mapping, clamping and the hot-swap change plan; `--stats` now reports the
+  active quality label alongside frame time and draw counts.
+
+### Changed
+
+- Engine version bumped to `0.2.2`; render targets can run below swapchain resolution and are
+  bilinearly/RCAS upscaled by the grade pass.
+- Debris budget is now a runtime value (`DestructionSystem::set_debris_cap`) capped at 220 chunks.
+
 ## v0.2.1 — 2026-12-15
 
 Consolidated baseline `a6978bc` (v0.1.2 + v0.2) plus the v0.2.1 roadmap branches:

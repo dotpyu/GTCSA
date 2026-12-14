@@ -34,10 +34,12 @@ pub struct DestructibleProp {
     pub collider: Option<ColliderHandle>,
 }
 
-const MAX_DEBRIS_CHUNKS: usize = 180;
+/// Hard ceiling for live debris chunks (Ultra preset uses 220).
+const MAX_DEBRIS_CHUNKS: usize = 220;
+/// Historical default before quality presets existed.
+const DEFAULT_DEBRIS_CHUNKS: usize = 180;
 
-pub struct DebrisChunk {
-    pub body: RigidBodyHandle,
+pub struct DebrisChunk {    pub body: RigidBodyHandle,
     pub half: Vec3,
     pub material: MaterialKind,
     pub material_id: usize,
@@ -54,6 +56,8 @@ pub struct DestructionSystem {
     pub fracture_props: Vec<FractureProp>,
     pub mesh_batches: Vec<DestructibleBatch>,
     pub debris: Vec<DebrisChunk>,
+    /// Runtime budget for live debris chunks, driven by the render quality preset.
+    pub debris_cap: usize,
     pub gi_dirty_points: Vec<Vec3>,
     pub structure_changed: bool,
     rng_state: u64,
@@ -68,14 +72,20 @@ impl DestructionSystem {
             fracture_props: Vec::new(),
             mesh_batches: Vec::new(),
             debris: Vec::new(),
+            debris_cap: DEFAULT_DEBRIS_CHUNKS,
             gi_dirty_points: Vec::new(),
             structure_changed: false,
             rng_state: 0x9E37_79B9_7F4A_7C15,
         }
     }
 
-    fn next_f32(&mut self) -> f32 {
-        let mut x = self.rng_state;
+    /// Updates the live debris budget (quality preset). Existing chunks above the
+    /// new cap are drained by `push_debris` on the next spawn.
+    pub fn set_debris_cap(&mut self, cap: usize) {
+        self.debris_cap = cap.clamp(1, MAX_DEBRIS_CHUNKS);
+    }
+
+    fn next_f32(&mut self) -> f32 {        let mut x = self.rng_state;
         x ^= x << 13;
         x ^= x >> 7;
         x ^= x << 17;
@@ -692,7 +702,8 @@ impl DestructionSystem {
     }
 
     fn push_debris(&mut self, world: &mut HybridPhysicsWorld, chunk: DebrisChunk) {
-        while self.debris.len() >= MAX_DEBRIS_CHUNKS {
+        let cap = self.debris_cap.clamp(1, MAX_DEBRIS_CHUNKS);
+        while self.debris.len() >= cap {
             if let Some((oldest_idx, _)) = self
                 .debris
                 .iter()

@@ -101,8 +101,9 @@ fn vnoise2(p: vec2<f32>) -> f32 {
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
-/// 9-tap rotated-PCF lookup for one cascade. The rotation is derived from the world
-/// position (not screen space) so the penumbra pattern is stable while the camera moves.
+/// Quality-driven PCF lookup for one cascade. The active preset selects 1 hard
+/// tap, a 4-tap rotated box or a 9-tap soft ring; the rotation is derived from
+/// the world position (not screen space) so the penumbra pattern is stable.
 fn sample_cascade(cascade: u32, world_pos: vec3<f32>, bias: f32, rot: f32) -> f32 {
     let sc = u_frame.cascade_mats[cascade] * vec4<f32>(world_pos, 1.0);
     let proj = sc.xyz / sc.w;
@@ -111,28 +112,46 @@ fn sample_cascade(cascade: u32, world_pos: vec3<f32>, bias: f32, rot: f32) -> f3
         return 1.0;
     }
     let texel = 1.0 / f32(textureDimensions(t_csm).x);
+    let taps = u32(u_frame.csm_params.y + 0.5);
+    if (taps <= 1u) {
+        return textureSampleCompareLevel(t_csm, s_csm, uv, i32(cascade), proj.z - bias);
+    }
+
     let cs = cos(rot);
     let sn = sin(rot);
     let r0 = vec2<f32>(cs, sn);
     let r1 = vec2<f32>(-sn, cs);
+    if (taps <= 4u) {
+        var acc4 = 0.0;
+        for (var i = 0u; i < 4u; i++) {
+            let sx = select(-0.5, 0.5, (i & 1u) == 1u);
+            let sy = select(-0.5, 0.5, (i & 2u) == 2u);
+            let off = vec2<f32>(sx * r0.x + sy * r1.x, sx * r0.y + sy * r1.y) * texel * 1.35;
+            acc4 += textureSampleCompareLevel(t_csm, s_csm, uv + off, i32(cascade), proj.z - bias);
+        }
+        return acc4 * 0.25;
+    }
+
+    let spread = mix(1.55, 2.35, clamp(u_frame.csm_params.z, 0.0, 1.0));
     var acc = textureSampleCompareLevel(t_csm, s_csm, uv, i32(cascade), proj.z - bias);
     // 8 directions on a ring -> soft 2-texel penumbra without visible box stepping
     for (var i = 0u; i < 8u; i++) {
         let ang = f32(i) * 0.785398163;
         let dir = vec2<f32>(cos(ang), sin(ang));
-        let off = vec2<f32>(dot(dir, r0), dot(dir, r1)) * texel * 1.55;
+        let off = vec2<f32>(dot(dir, r0), dot(dir, r1)) * texel * spread;
         acc += textureSampleCompareLevel(t_csm, s_csm, uv + off, i32(cascade), proj.z - bias);
     }
     return acc / 9.0;
 }
 
 fn sample_csm(world_pos: vec3<f32>, view_z: f32, n_dot_l: f32) -> f32 {
-    var cascade = 3u;
+    let n_cascades = u32(u_frame.csm_params.x + 0.5);
+    var cascade = n_cascades - 1u;
     if (view_z < u_frame.cascade_splits.x) {
         cascade = 0u;
-    } else if (view_z < u_frame.cascade_splits.y) {
+    } else if (n_cascades > 2u && view_z < u_frame.cascade_splits.y) {
         cascade = 1u;
-    } else if (view_z < u_frame.cascade_splits.z) {
+    } else if (n_cascades > 3u && view_z < u_frame.cascade_splits.z) {
         cascade = 2u;
     }
     let bias_base = max(0.0006 * (1.0 - n_dot_l), 0.0002);
@@ -151,7 +170,7 @@ fn sample_csm(world_pos: vec3<f32>, view_z: f32, n_dot_l: f32) -> f32 {
         split = u_frame.cascade_splits.z;
     }
     let fade_start = split * 0.86;
-    if (cascade < 3u && view_z > fade_start) {
+    if (cascade + 1u < n_cascades && view_z > fade_start) {
         let t = clamp((view_z - fade_start) / max(split - fade_start, 0.001), 0.0, 1.0);
         let next = cascade + 1u;
         let vis_next = sample_cascade(next, world_pos, bias_base * (1.0 + f32(next) * 0.6), rot);

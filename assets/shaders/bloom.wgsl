@@ -1,5 +1,6 @@
 @group(0) @binding(0) var t_src: texture_2d<f32>;
 @group(0) @binding(1) var s_linear: sampler;
+@group(0) @binding(2) var<uniform> u_frame: FrameUniforms;
 
 struct VsOut {
     @builtin(position) clip_pos: vec4<f32>,
@@ -75,7 +76,9 @@ fn fs_downsample(in: VsOut) -> @location(0) vec4<f32> {
 
 @fragment
 fn fs_upsample(in: VsOut) -> @location(0) vec4<f32> {
-    let texel = 1.0 / vec2<f32>(textureDimensions(t_src)) * 1.15;
+    // Ultra increases the tent spread for a wider, softer neon glow.
+    let spread = 1.15 + 0.35 * clamp(u_frame.quality1.x, 0.0, 1.0);
+    let texel = 1.0 / vec2<f32>(textureDimensions(t_src)) * spread;
     var acc = vec3<f32>(0.0);
     acc += tap(in.uv, vec2<f32>(-1.0, -1.0), texel) * 1.0;
     acc += tap(in.uv, vec2<f32>( 0.0, -1.0), texel) * 2.0;

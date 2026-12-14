@@ -69,19 +69,21 @@ fn fs_gtao_contact(in: VsOut) -> @location(0) vec4<f32> {
     let view_vec = normalize(u_frame.cam_pos.xyz - wp);
     let dist_cam = length(u_frame.cam_pos.xyz - wp);
 
-    // 1. Half-res GTAO (6 directions x 3 steps)
+    // 1. Half-res GTAO (directions x steps driven by the quality preset)
+    let dirs = u32(clamp(u_frame.quality0.x, 1.0, 6.0));
+    let steps = u32(clamp(u_frame.quality0.y, 1.0, 4.0));
     let noise = hash12(in.clip_pos.xy) * 6.283185;
     let world_radius = clamp(0.85 + dist_cam * 0.025, 0.85, 2.2);
     let proj_scale = 1.15 / max(dist_cam, 0.6);
     let uv_radius = clamp(world_radius * proj_scale, 0.008, 0.09);
 
     var ao_sum = 0.0;
-    for (var dir_i = 0u; dir_i < 6u; dir_i++) {
-        let ang = noise + f32(dir_i) * (6.283185 / 6.0);
+    for (var dir_i = 0u; dir_i < dirs; dir_i++) {
+        let ang = noise + f32(dir_i) * (6.283185 / f32(dirs));
         let dir2 = vec2<f32>(cos(ang), sin(ang));
         var max_h = 0.0;
-        for (var s = 1u; s <= 3u; s++) {
-            let frac = f32(s) / 3.0;
+        for (var s = 1u; s <= steps; s++) {
+            let frac = f32(s) / f32(steps);
             let suv = clamp(in.uv + dir2 * (uv_radius * frac), vec2<f32>(0.002), vec2<f32>(0.998));
             let sd = load_depth_uv(suv);
             if (sd < 0.99985) {
@@ -97,16 +99,17 @@ fn fs_gtao_contact(in: VsOut) -> @location(0) vec4<f32> {
         }
         ao_sum += 1.0 - max_h;
     }
-    let ao = clamp(pow(ao_sum / 6.0, 1.35), 0.18, 1.0);
+    let ao = clamp(pow(ao_sum / f32(dirs), 1.35), 0.18, 1.0);
 
-    // 2. Screen-Space Contact Shadows along sun direction (8 steps)
+    // 2. Screen-Space Contact Shadows along the sun direction (preset step count)
     var contact = 1.0;
+    let contact_steps = u32(clamp(u_frame.quality0.z, 0.0, 10.0));
     let sun_dir = normalize(u_frame.sun_dir.xyz);
-    if (u_frame.sun_dir.w > 0.05 && dot(n, sun_dir) > 0.05) {
+    if (contact_steps > 0u && u_frame.sun_dir.w > 0.05 && dot(n, sun_dir) > 0.05) {
         let ray_len = 0.55;
         let jitter = hash12(in.clip_pos.xy + vec2<f32>(19.3, 7.1));
-        for (var st = 1u; st <= 8u; st++) {
-            let t = ((f32(st) - 0.5 + jitter * 0.4) / 8.0) * ray_len;
+        for (var st = 1u; st <= contact_steps; st++) {
+            let t = ((f32(st) - 0.5 + jitter * 0.4) / f32(contact_steps)) * ray_len;
             let rwp = wp + sun_dir * t + n * 0.018;
             let clip = u_frame.view_proj * vec4<f32>(rwp, 1.0);
             if (clip.w > 0.001) {
@@ -138,11 +141,13 @@ fn fs_ao_blur(in: VsOut) -> @location(0) vec4<f32> {
 
     var sum = vec2<f32>(0.0);
     var wsum = 0.0;
+    let bilateral = u_frame.quality0.w > 0.5;
     for (var y = -2; y <= 2; y++) {
         for (var x = -2; x <= 2; x++) {
             let suv = clamp(in.uv + vec2<f32>(f32(x), f32(y)) * texel, vec2<f32>(0.001), vec2<f32>(0.999));
             let sd = load_depth_uv(suv);
-            let depth_w = exp(-abs(sd - center_d) * 420.0);
+            // Standard uses a plain Gaussian; Ultra adds a depth-aware bilateral term.
+            let depth_w = select(1.0, exp(-abs(sd - center_d) * 420.0), bilateral);
             let spatial_w = exp(-f32(x * x + y * y) * 0.22);
             let w = depth_w * spatial_w;
             sum += textureSampleLevel(t_ao, s_linear, suv, 0.0).rg * w;

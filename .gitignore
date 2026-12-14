@@ -7,6 +7,7 @@ workers/gtcsa-sfu/.wrangler/
 # Local Xvfb/software-Vulkan smoke captures, never part of the release history
 v0.2-smoke/
 v0.2.1-smoke/
+v0.2.2-shots/
 
 # Ignore raw weapon archive & unpacked FBX sources (converted GLBs live in assets/models/weapons/)
 Guns&Explosives.rar
