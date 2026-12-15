@@ -202,5 +202,11 @@ mod tests {
             "hud_2d.wgsl",
             include_str!("../../../assets/shaders/hud_2d.wgsl"),
         );
+        // The flat editor shader is standalone: no common.wgsl prepend, so its
+        // binding declaration stays limited to the three flat buffers.
+        assert_wgsl_valid(
+            "flat.wgsl",
+            include_str!("../../../assets/shaders/flat.wgsl"),
+        );
     }
 }

@@ -1,5 +1,6 @@
 pub mod context;
 pub mod culling;
+pub mod flat;
 pub mod fx;
 pub mod gi;
 pub mod hud;
@@ -21,6 +22,12 @@ pub use culling::{
     BUILDING_MAX_DIST, CHUNK_HLOD_DIST, DistanceTier, DrawVisibility, Frustum, InstanceDedup,
     MEDIUM_PROP_MAX_DIST, SMALL_PROP_MAX_DIST, casts_shadow_in_cascade, distance_allows,
     resolve_world_draw,
+};
+pub use flat::{
+    AxisGizmo, FLAT_BINDING_PLAN, FLAT_DEPTH_FORMAT, FLAT_GRID_SPACING_M, FLAT_SHADER_SRC,
+    FlatBindingDesc, FlatBindingKind, FlatFrame, FlatGrid, FlatLineVertex, FlatMaterial,
+    FlatOverlays, FlatRenderer, FlatScene, FlatStats, capture_flat_frame, save_texture_png,
+    supports_target_format, target_is_srgb,
 };
 pub use fx::{FrameFx, LaserSight, SpotLight, ViewMode};
 pub use gi::LocalLightGpu;

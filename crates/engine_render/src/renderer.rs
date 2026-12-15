@@ -5,6 +5,9 @@ use std::path::Path;
 
 use crate::context::RenderContext;
 use crate::culling::{self, Frustum, InstanceDedup};
+use crate::flat::{
+    FlatFrame, FlatOverlays, FlatRenderer, FlatScene, FlatStats, supports_target_format,
+};
 use crate::fx::FrameFx;
 use crate::gi::{DynamicGiSystem, LocalLightGpu, PROBE_CELL_SIZE, PROBE_DIMS, PROBE_GRID_MIN};
 use crate::hud::Hud2d;
@@ -165,16 +168,16 @@ pub struct CameraParams {
 
 /// Which render path a frame is drawn with.
 ///
-/// `HdrPbr` is the only implemented path today: `render_frame` always runs the
-/// full HDR pipeline (CSM, GI, volumetrics, post). `FlatEditor` is the planned
-/// flat-lit editor path (workstream F); selecting it is a no-op until
-/// `engine_render/src/flat.rs` lands, so the game keeps rendering unchanged.
+/// `HdrPbr` runs the full game pipeline (CSM, GI, volumetrics, post) and is the
+/// default. `FlatEditor` is the workstream F flat-lit editor path: selected only
+/// through [`Renderer::request_flat_editor`], it replaces those passes instead of
+/// adding to them, so the game path schedules no flat draws.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum RenderPath {
     /// Full HDR PBR game path.
     #[default]
     HdrPbr,
-    /// Flat-lit editor path (not implemented yet, see workstream F).
+    /// Flat-lit editor path; see [`crate::flat`].
     FlatEditor,
 }
 
@@ -239,9 +242,13 @@ pub struct Renderer {
     pub quality_preset: QualityPreset,
     /// Internal render resolution; may be below `ctx.size` for render scaling.
     pub render_size: (u32, u32),
-    /// Selected render path. Defaults to `RenderPath::HdrPbr`; the game path is
-    /// unchanged and `FlatEditor` has no pipeline yet.
+    /// Selected render path. Defaults to `RenderPath::HdrPbr`; only an editor
+    /// entry point should switch it through [`Self::request_flat_editor`].
     pub render_path: RenderPath,
+    /// Flat editor path, present only when the surface format is supported.
+    pub flat: Option<FlatRenderer>,
+    /// Editor overlays consumed only by the flat path; empty by default.
+    pub flat_overlays: FlatOverlays,
     visible_draws: Vec<VisibleDraw>,
     draw_batches: Vec<DrawBatch>,
     shadow_batches: Vec<ShadowBatch>,
@@ -731,6 +738,15 @@ impl Renderer {
         let mut weather = weather;
         weather.particle_fraction = quality.particle_fraction;
 
+        let flat = supports_target_format(ctx.config.format)
+            .then(|| FlatRenderer::new(&ctx.device, ctx.config.format));
+        if flat.is_none() {
+            println!(
+                "[render] flat editor path unavailable for surface format {:?}",
+                ctx.config.format
+            );
+        }
+
         Self {
             ctx,
             meshes: Vec::new(),
@@ -767,6 +783,8 @@ impl Renderer {
             quality_preset: preset,
             render_size,
             render_path: RenderPath::default(),
+            flat,
+            flat_overlays: FlatOverlays::default(),
             visible_draws: Vec::with_capacity(512),
             draw_batches: Vec::with_capacity(256),
             shadow_batches: Vec::with_capacity(256),
@@ -781,6 +799,9 @@ impl Renderer {
 
     pub fn resize(&mut self, width: u32, height: u32) {
         self.ctx.resize(width, height);
+        if let Some(flat) = self.flat.as_mut() {
+            flat.invalidate_target();
+        }
         self.render_size = self.quality.render_size(self.ctx.size.0, self.ctx.size.1);
         let (w, h) = self.render_size;
         self.post.resize(
@@ -925,6 +946,34 @@ impl Renderer {
 
     pub fn render_size(&self) -> (u32, u32) {
         self.render_size
+    }
+
+    /// Selects the flat editor path. This is the only entry point an editor
+    /// front end needs: with `enabled == false` (or when the surface format is
+    /// unsupported) the frame is drawn by the unchanged `HdrPbr` path and the
+    /// flat renderer schedules zero draws.
+    pub fn request_flat_editor(&mut self, enabled: bool) {
+        self.render_path = if enabled && self.flat.is_some() {
+            RenderPath::FlatEditor
+        } else {
+            RenderPath::HdrPbr
+        };
+    }
+
+    /// True when the next frame will be drawn by the flat editor path.
+    pub fn flat_editor_active(&self) -> bool {
+        self.render_path == RenderPath::FlatEditor && self.flat.is_some()
+    }
+
+    /// Replaces the editor overlays. Ignored by the `HdrPbr` path.
+    pub fn set_flat_overlays(&mut self, overlays: FlatOverlays) {
+        self.flat_overlays = overlays;
+    }
+
+    /// Mutable access to the editor overlays for a front end that updates them
+    /// incrementally.
+    pub fn flat_overlays_mut(&mut self) -> &mut FlatOverlays {
+        &mut self.flat_overlays
     }
 
     pub fn active_cascades(&self) -> usize {
@@ -1109,6 +1158,120 @@ impl Renderer {
         );
     }
 
+    /// Draws one frame with the flat editor renderer.
+    ///
+    /// Only reached when [`Self::flat_editor_active`] is true, so the HDR frame
+    /// never runs for an editor frame and the game path keeps its exact draw
+    /// count. No shadow, GI, volumetric or post resource is sampled or cleared.
+    fn render_flat_frame(
+        &mut self,
+        cam: &CameraParams,
+        _frame: &FrameParams,
+        world_draws: &[DrawCmd],
+        capture_path: Option<&Path>,
+    ) {
+        let (sun_dir, sun_color, sun_int, _, _) = self.weather.evaluate_daylight();
+        let (w, h) = self.ctx.size;
+        let capture_tex = capture_path.map(|_| {
+            self.ctx.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("flat_capture_tex"),
+                size: wgpu::Extent3d {
+                    width: w.max(1),
+                    height: h.max(1),
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: self.ctx.config.format,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+                view_formats: &[],
+                texture_binding_view_dimension: None,
+            })
+        });
+
+        let surface_output = if capture_tex.is_none() {
+            match self.ctx.surface.get_current_texture() {
+                wgpu::CurrentSurfaceTexture::Success(t)
+                | wgpu::CurrentSurfaceTexture::Suboptimal(t) => Some(t),
+                _ => {
+                    self.ctx.resize(self.ctx.size.0, self.ctx.size.1);
+                    return;
+                }
+            }
+        } else {
+            None
+        };
+        let color_view = if let Some(ref ctex) = capture_tex {
+            ctex.create_view(&wgpu::TextureViewDescriptor::default())
+        } else {
+            surface_output
+                .as_ref()
+                .unwrap()
+                .texture
+                .create_view(&wgpu::TextureViewDescriptor::default())
+        };
+
+        let mut encoder = self
+            .ctx
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("flat_frame_enc"),
+            });
+        let mut stats = FlatStats::default();
+        if let Some(flat) = self.flat.as_mut() {
+            let flat_frame = FlatFrame {
+                camera: cam,
+                size: (w, h),
+                sun_dir,
+                sun_color,
+                sun_intensity: sun_int,
+                ambient: 1.0,
+                clear_color: wgpu::Color {
+                    r: 0.09,
+                    g: 0.10,
+                    b: 0.12,
+                    a: 1.0,
+                },
+            };
+            let scene = FlatScene::new(world_draws, &self.meshes, &self.flat_overlays);
+            stats = flat.draw(
+                &self.ctx.device,
+                &self.ctx.queue,
+                &mut encoder,
+                &color_view,
+                &flat_frame,
+                &scene,
+            );
+        }
+        self.stats = FrameStats {
+            world_draws: world_draws.len(),
+            visible_draws: stats.world_draws,
+            shadow_draws: 0,
+            viewmodel_draws: 0,
+        };
+        self.ctx.queue.submit(std::iter::once(encoder.finish()));
+
+        if let Some(ctex) = capture_tex {
+            if let Some(out_path) = capture_path {
+                match crate::flat::save_texture_png(
+                    &self.ctx.device,
+                    &self.ctx.queue,
+                    &ctex,
+                    w.max(1),
+                    h.max(1),
+                    self.ctx.config.format,
+                    out_path,
+                ) {
+                    Ok(()) => println!("Saved flat screenshot to {}", out_path.display()),
+                    Err(e) => eprintln!("Failed to save flat screenshot: {e}"),
+                }
+            }
+        } else if let Some(output) = surface_output {
+            self.ctx.queue.present(output);
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn render_frame_inner(
         &mut self,
@@ -1120,6 +1283,14 @@ impl Renderer {
         viewmodel_draws: &[DrawCmd],
         capture_path: Option<&Path>,
     ) {
+        // Workstream F: the editor path replaces the whole HDR frame instead of
+        // rendering an unused HDR frame first. With the editor off this branch
+        // is never taken and the game path below is unchanged.
+        if self.flat_editor_active() {
+            self.render_flat_frame(cam, frame, world_draws, capture_path);
+            return;
+        }
+
         let (sun_dir, sun_color, sun_int, sky_zenith, sky_horizon) =
             self.weather.evaluate_daylight();
         self.post
