@@ -73,7 +73,10 @@ mod tests {
         // alpha channel must be present and must not be all-zero or all-255.
         let alphas: Vec<u8> = rgba.iter().skip(3).step_by(4).copied().collect();
         assert!(alphas.iter().any(|&a| a > 200), "icon lost its opaque body");
-        assert!(alphas.iter().all(|&a| a > 0), "icon has fully transparent pixels");
+        assert!(
+            alphas.iter().all(|&a| a > 0),
+            "icon has fully transparent pixels"
+        );
     }
 
     #[test]

@@ -386,7 +386,10 @@ mod tests {
 
     #[test]
     fn the_caiman_is_the_three_star_vehicle_and_the_bearcat_its_fallback() {
-        assert_eq!(PoliceVehicleKind::Caiman.fallback(), Some(PoliceVehicleKind::Bearcat));
+        assert_eq!(
+            PoliceVehicleKind::Caiman.fallback(),
+            Some(PoliceVehicleKind::Bearcat)
+        );
         assert_eq!(PoliceVehicleKind::Bearcat.fallback(), None);
         assert_eq!(PoliceVehicleKind::PatrolCar.fallback(), None);
         // The cover box matches the authored 6.651 x 2.402 x 2.510 m proxy.

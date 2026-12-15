@@ -24,7 +24,10 @@ fn compile_resource() {
     let mut res = winres::WindowsResource::new();
     res.set_icon(ICON)
         .set_language(0x0409) // en-US
-        .set("FileDescription", "GTCSA — Cyberpunk Hong Kong Tactical Shooter")
+        .set(
+            "FileDescription",
+            "GTCSA — Cyberpunk Hong Kong Tactical Shooter",
+        )
         .set("ProductName", "GTCSA")
         .set("ProductVersion", &version)
         .set("FileVersion", &version)

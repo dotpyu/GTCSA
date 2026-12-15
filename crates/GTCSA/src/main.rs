@@ -1896,8 +1896,11 @@ impl GameApp {
             .police_vehicles
             .iter()
             .position(|actor| actor.rules.kind == kind)
-            .or_else(|| self.police_vehicles.iter().position(|actor| actor.rules.is_live()))
-        {
+            .or_else(|| {
+                self.police_vehicles
+                    .iter()
+                    .position(|actor| actor.rules.is_live())
+            }) {
             Some(slot) => slot,
             None => {
                 println!("[gta] WARN police demo could not dispatch {}", kind.label());
@@ -1944,8 +1947,8 @@ impl GameApp {
         self.player.respawn(base + right * 40.0 + Vec3::Y * 0.05);
         // Rear three-quarter view: the crew dismounts behind the hull, so this is
         // where the officers and the light bar both read.
-        let camera = base - forward * 5.0 - right * 7.5 + Vec3::Y * 2.6;
-        let target = base + Vec3::Y * 0.9;
+        let camera = base - forward * 7.5 - right * 5.0 + Vec3::Y * 2.9;
+        let target = base + Vec3::Y * 1.1;
         let (cam_yaw, cam_pitch) = look_at_ypr(camera, target);
         if self.cam_override.is_none() {
             self.cam_override = Some((camera, cam_yaw, cam_pitch));

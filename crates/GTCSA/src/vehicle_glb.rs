@@ -339,18 +339,37 @@ impl VehicleGraph {
         let roof = max.y - (max.y - min.y) * 0.06;
         let lamp_y = min.y + (max.y - min.y) * 0.35;
         let slots = [
-            (LightKind::BeaconRed, Vec3::new(min.x + width * 0.22, roof, center.z)),
-            (LightKind::BeaconBlue, Vec3::new(max.x - width * 0.22, roof, center.z)),
-            (LightKind::Headlight, Vec3::new(min.x + width * 0.28, lamp_y, min.z + 0.05)),
-            (LightKind::Headlight, Vec3::new(max.x - width * 0.28, lamp_y, min.z + 0.05)),
-            (LightKind::Taillight, Vec3::new(min.x + width * 0.24, lamp_y, max.z - 0.05)),
-            (LightKind::Taillight, Vec3::new(max.x - width * 0.24, lamp_y, max.z - 0.05)),
+            (
+                LightKind::BeaconRed,
+                Vec3::new(min.x + width * 0.22, roof, center.z),
+            ),
+            (
+                LightKind::BeaconBlue,
+                Vec3::new(max.x - width * 0.22, roof, center.z),
+            ),
+            (
+                LightKind::Headlight,
+                Vec3::new(min.x + width * 0.28, lamp_y, min.z + 0.05),
+            ),
+            (
+                LightKind::Headlight,
+                Vec3::new(max.x - width * 0.28, lamp_y, min.z + 0.05),
+            ),
+            (
+                LightKind::Taillight,
+                Vec3::new(min.x + width * 0.24, lamp_y, max.z - 0.05),
+            ),
+            (
+                LightKind::Taillight,
+                Vec3::new(max.x - width * 0.24, lamp_y, max.z - 0.05),
+            ),
         ];
-        self.lights.extend(slots.into_iter().map(|(kind, local)| VehicleLightSlot {
-            kind,
-            local,
-            color: kind.color(),
-        }));
+        self.lights
+            .extend(slots.into_iter().map(|(kind, local)| VehicleLightSlot {
+                kind,
+                local,
+                color: kind.color(),
+            }));
     }
 
     fn collect_node(
@@ -427,9 +446,9 @@ impl VehicleGraph {
                 let material = prim.material().index().unwrap_or(0);
                 let center = (min + max) * 0.5;
                 let light = if lod == 0 {
-                    self.materials.get(material).and_then(|m| {
-                        LightKind::from_node_or_material(&bare, &m.name)
-                    })
+                    self.materials
+                        .get(material)
+                        .and_then(|m| LightKind::from_node_or_material(&bare, &m.name))
                 } else {
                     None
                 };
@@ -796,10 +815,14 @@ mod tests {
             let wheel = graph.wheel(corner).expect("middle axle wheel");
             assert!(!wheel.corner.steers(), "middle axle must not steer");
         }
-        let hubs: Vec<f32> = [WheelCorner::FrontLeft, WheelCorner::MidLeft, WheelCorner::RearLeft]
-            .iter()
-            .map(|corner| graph.wheel(*corner).unwrap().hub.z)
-            .collect();
+        let hubs: Vec<f32> = [
+            WheelCorner::FrontLeft,
+            WheelCorner::MidLeft,
+            WheelCorner::RearLeft,
+        ]
+        .iter()
+        .map(|corner| graph.wheel(*corner).unwrap().hub.z)
+        .collect();
         assert!(
             hubs.windows(2).all(|pair| pair[0] < pair[1]),
             "front / mid / rear hubs run back along +Z: {hubs:?}"
