@@ -1,9 +1,9 @@
 //! Node-aware GLB loader for the v0.2.2 police vehicles.
 //!
 //! [`GpuMesh::load_gltf_cpu`] flattens every scene in a document, which throws
-//! away exactly what a vehicle needs: the `wheel_fl|fr|rl|rr` steer pivots with
-//! their `*_spin` children, the LOD0/LOD1 scene split and the collision proxy in
-//! scene 2. This module keeps the node tree instead:
+//! away exactly what a vehicle needs: the `wheel_fl|fr|ml|mr|rl|rr` steer pivots
+//! with their `*_spin` children, the LOD0/LOD1 scene split and the collision
+//! proxy in scene 2. This module keeps the node tree instead:
 //!
 //! * scene 0 → LOD0 body / lightbar / wheel geometry,
 //! * scene 1 → LOD1 geometry (same node names, `lod1_` prefixed),
@@ -20,19 +20,24 @@ use std::path::Path;
 use engine_render::{DrawCmd, GpuMesh, LocalLightGpu, PbrMaterial, Renderer, Vertex};
 use glam::{Mat4, Vec3};
 
-/// Which corner of the chassis a wheel rig drives.
+/// Which corner of the chassis a wheel rig drives. 4-wheel rigs use the front
+/// and rear pairs; the 6x6 Caiman adds the `ml`/`mr` middle axle.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WheelCorner {
     FrontLeft,
     FrontRight,
+    MidLeft,
+    MidRight,
     RearLeft,
     RearRight,
 }
 
 impl WheelCorner {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 6] = [
         Self::FrontLeft,
         Self::FrontRight,
+        Self::MidLeft,
+        Self::MidRight,
         Self::RearLeft,
         Self::RearRight,
     ];
@@ -41,20 +46,22 @@ impl WheelCorner {
         match self {
             Self::FrontLeft => "wheel_fl",
             Self::FrontRight => "wheel_fr",
+            Self::MidLeft => "wheel_ml",
+            Self::MidRight => "wheel_mr",
             Self::RearLeft => "wheel_rl",
             Self::RearRight => "wheel_rr",
         }
     }
 
-    /// Resolves `wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr` (and the `lod1_`
-    /// prefixed variants) to a corner.
+    /// Resolves `wheel_fl|fr|ml|mr|rl|rr` (and the `lod1_` / `_spin` variants) to
+    /// a corner. A 4-wheel GLB simply never uses the middle axle.
     pub fn from_node_name(name: &str) -> Option<Self> {
         let bare = name.strip_prefix("lod1_").unwrap_or(name);
         let bare = bare.strip_suffix("_spin").unwrap_or(bare);
         Self::ALL.into_iter().find(|corner| corner.name() == bare)
     }
 
-    /// Only the front axle steers.
+    /// Only the front axle steers, on both the 4- and 6-wheel rigs.
     pub const fn steers(self) -> bool {
         matches!(self, Self::FrontLeft | Self::FrontRight)
     }
@@ -85,6 +92,43 @@ impl LightKind {
             Some(Self::Aux)
         } else {
             None
+        }
+    }
+
+    /// The Caiman authors one shared `caiman_lamp_emissive` material for all
+    /// seven lamp nodes, so the slot is identified by node name first and falls
+    /// back to the material name used by the police car / Bearcat.
+    fn from_node_or_material(node: &str, material: &str) -> Option<Self> {
+        let node = node.to_ascii_lowercase();
+        if node.contains("lightbar") || node.contains("lamp") || node.contains("beacon") {
+            if node.contains("head") {
+                return Some(Self::Headlight);
+            }
+            if node.contains("tail") || node.contains("brake") {
+                return Some(Self::Taillight);
+            }
+            if node.contains("left") || node.contains("red") {
+                return Some(Self::BeaconRed);
+            }
+            if node.contains("right") || node.contains("blue") {
+                return Some(Self::BeaconBlue);
+            }
+            if node.contains("center") || node.contains("centre") {
+                return Some(Self::Aux);
+            }
+        }
+        Self::from_material(material)
+    }
+
+    /// Lamp colour used for the emitted local light. The light bar alternates
+    /// red/blue regardless of the shared white emissive material.
+    pub const fn color(self) -> Vec3 {
+        match self {
+            Self::Headlight => Vec3::new(1.0, 0.94, 0.82),
+            Self::Taillight => Vec3::new(1.0, 0.10, 0.06),
+            Self::BeaconRed => Vec3::new(1.0, 0.10, 0.06),
+            Self::BeaconBlue => Vec3::new(0.10, 0.28, 1.0),
+            Self::Aux => Vec3::new(1.0, 0.95, 0.88),
         }
     }
 }
@@ -207,13 +251,24 @@ impl VehicleGraph {
             .map(|mat| {
                 let pbr = mat.pbr_metallic_roughness();
                 let base_color = pbr.base_color_factor();
+                let name = mat.name().unwrap_or("material").to_string();
+                let emissive = Vec3::from(mat.emissive_factor());
+                // Lamp materials without an explicit strength still need to
+                // bloom above the paint (the Caiman shares one emissive atlas).
+                let lampish = name.to_ascii_lowercase().contains("lamp")
+                    || name.to_ascii_lowercase().contains("light");
+                let fallback_strength = if lampish && emissive.max_element() > 0.0 {
+                    4.0
+                } else {
+                    1.0
+                };
                 VehicleMaterial {
-                    name: mat.name().unwrap_or("material").to_string(),
+                    name,
                     base_color: Vec3::new(base_color[0], base_color[1], base_color[2]),
                     roughness: pbr.roughness_factor(),
                     metallic: pbr.metallic_factor(),
-                    emissive: Vec3::from(mat.emissive_factor()),
-                    emissive_strength: mat.emissive_strength().unwrap_or(1.0),
+                    emissive,
+                    emissive_strength: mat.emissive_strength().unwrap_or(fallback_strength),
                 }
             })
             .collect();
@@ -338,9 +393,9 @@ impl VehicleGraph {
                 let material = prim.material().index().unwrap_or(0);
                 let center = (min + max) * 0.5;
                 let light = if lod == 0 {
-                    self.materials
-                        .get(material)
-                        .and_then(|m| LightKind::from_material(&m.name))
+                    self.materials.get(material).and_then(|m| {
+                        LightKind::from_node_or_material(&bare, &m.name)
+                    })
                 } else {
                     None
                 };
@@ -352,15 +407,10 @@ impl VehicleGraph {
                     PartPhase::Body
                 };
                 if let Some(kind) = light {
-                    let color = self
-                        .materials
-                        .get(material)
-                        .map(|m| m.emissive.max(Vec3::splat(0.2)))
-                        .unwrap_or(Vec3::ONE);
                     self.lights.push(VehicleLightSlot {
                         kind,
                         local: center,
-                        color,
+                        color: kind.color(),
                     });
                 }
                 if lod == 0 {
@@ -648,13 +698,31 @@ mod tests {
 
     #[test]
     fn wheel_pivots_and_spin_children_survive_the_node_tree() {
-        for name in ["police_car", "bearcat"] {
+        // 4-wheel rigs (patrol car, Bearcat) and the 6x6 Caiman share the same
+        // node contract: one steer pivot per wheel with a `*_spin` child.
+        for (name, expected_wheels) in [("police_car", 4), ("bearcat", 4), ("caiman", 6)] {
             let graph = parse(name);
-            assert_eq!(graph.wheels.len(), 4, "{name}: four wheel rigs");
-            for corner in WheelCorner::ALL {
-                let wheel = graph.wheel(corner).unwrap_or_else(|| {
-                    panic!("{name}: missing {}", corner.name());
-                });
+            assert_eq!(
+                graph.wheels.len(),
+                expected_wheels,
+                "{name}: wheel rig count"
+            );
+            assert_eq!(
+                WheelCorner::ALL
+                    .iter()
+                    .filter(|corner| graph.wheel(**corner).is_some())
+                    .count(),
+                expected_wheels,
+                "{name}: every rig maps to a named corner"
+            );
+            let steering = graph
+                .wheels
+                .iter()
+                .filter(|wheel| wheel.corner.steers())
+                .count();
+            assert_eq!(steering, 2, "{name}: exactly the front axle steers");
+            for wheel in &graph.wheels {
+                let corner = wheel.corner;
                 assert!(
                     wheel.radius > 0.15 && wheel.radius < 0.9,
                     "{name}: {} radius {}",
@@ -688,14 +756,32 @@ mod tests {
     }
 
     #[test]
+    fn six_wheel_rig_uses_the_middle_axle() {
+        let graph = parse("caiman");
+        for corner in [WheelCorner::MidLeft, WheelCorner::MidRight] {
+            let wheel = graph.wheel(corner).expect("middle axle wheel");
+            assert!(!wheel.corner.steers(), "middle axle must not steer");
+        }
+        let hubs: Vec<f32> = [WheelCorner::FrontLeft, WheelCorner::MidLeft, WheelCorner::RearLeft]
+            .iter()
+            .map(|corner| graph.wheel(*corner).unwrap().hub.z)
+            .collect();
+        assert!(
+            hubs.windows(2).all(|pair| pair[0] < pair[1]),
+            "front / mid / rear hubs run back along +Z: {hubs:?}"
+        );
+    }
+
+    #[test]
     fn lod0_lod1_and_collision_scenes_are_separate() {
-        for (name, lod0_draws, collision) in [
-            ("police_car", 14, Vec3::new(1.6831, 1.2885, 4.5159)),
-            ("bearcat", 14, Vec3::new(2.0866, 2.5817, 5.837)),
+        for (name, lod0_draws, lod1_draws, collision) in [
+            ("police_car", 14, 14, Vec3::new(1.6831, 1.2885, 4.5159)),
+            ("bearcat", 14, 14, Vec3::new(2.0866, 2.5817, 5.837)),
+            ("caiman", 8, 1, Vec3::new(2.402, 2.51, 6.651)),
         ] {
             let graph = parse(name);
             assert_eq!(graph.draw_calls(0), lod0_draws, "{name}: LOD0 draw calls");
-            assert_eq!(graph.draw_calls(1), lod0_draws, "{name}: LOD1 draw calls");
+            assert_eq!(graph.draw_calls(1), lod1_draws, "{name}: LOD1 draw calls");
             // LOD1 is strictly lighter than LOD0.
             let lod0: usize = graph
                 .parts
@@ -728,7 +814,7 @@ mod tests {
 
     #[test]
     fn lamp_slots_are_authored_for_the_light_bar_and_headlights() {
-        for name in ["police_car", "bearcat"] {
+        for name in ["police_car", "bearcat", "caiman"] {
             let graph = parse(name);
             for kind in [
                 LightKind::Headlight,
@@ -756,7 +842,7 @@ mod tests {
             let bar = graph
                 .materials
                 .iter()
-                .find(|m| m.name.contains("lightbar"))
+                .find(|m| m.name.contains("lightbar") || m.name.contains("lamp"))
                 .expect("light bar material");
             assert!(
                 bar.tint().max_element() > 1.0,
@@ -775,8 +861,17 @@ mod tests {
             WheelCorner::from_node_name("lod1_wheel_rr_spin"),
             Some(WheelCorner::RearRight)
         );
+        assert_eq!(
+            WheelCorner::from_node_name("wheel_ml_spin"),
+            Some(WheelCorner::MidLeft)
+        );
+        assert_eq!(
+            WheelCorner::from_node_name("wheel_mr"),
+            Some(WheelCorner::MidRight)
+        );
         assert_eq!(WheelCorner::from_node_name("body"), None);
         assert!(WheelCorner::FrontRight.steers());
-        assert!(!WheelCorner::RearLeft.steers());
+        assert!(!WheelCorner::MidLeft.steers());
+        assert!(!WheelCorner::RearRight.steers());
     }
 }
