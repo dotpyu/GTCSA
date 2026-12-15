@@ -17,13 +17,21 @@ struct ProbeSh {
 @group(1) @binding(1) var t_normal: texture_2d<f32>;
 @group(1) @binding(2) var t_arm: texture_2d<f32>; // R=AO, G=Roughness, B=Metallic
 
-@group(2) @binding(0) var<uniform> u_model: ModelUniform;
+// Per-instance transforms live in a growable storage buffer and are indexed by
+// `@builtin(instance_index)`, which replaces the old fixed 4,096-slot uniform ring.
+struct InstanceData {
+    model: mat4x4<f32>,
+    tint_snow: vec4<f32>, // rgb = tint, w = snow weight / view-mode flags
+};
+
+@group(2) @binding(0) var<storage, read> u_instances: array<InstanceData>;
 
 struct VsIn {
     @location(0) pos: vec3<f32>,
     @location(1) normal: vec3<f32>,
     @location(2) uv: vec2<f32>,
     @location(3) tangent: vec4<f32>,
+    @builtin(instance_index) instance_index: u32,
 };
 
 struct VsOut {
@@ -34,15 +42,17 @@ struct VsOut {
     @location(3) world_b: vec3<f32>,
     @location(4) uv: vec2<f32>,
     @location(5) view_z: f32,
+    @location(6) tint_snow: vec4<f32>,
 };
 
 @vertex
 fn vs_main(in: VsIn) -> VsOut {
-    let wp = (u_model.model * vec4<f32>(in.pos, 1.0)).xyz;
+    let inst = u_instances[in.instance_index];
+    let wp = (inst.model * vec4<f32>(in.pos, 1.0)).xyz;
     let n_mat = mat3x3<f32>(
-        u_model.model[0].xyz,
-        u_model.model[1].xyz,
-        u_model.model[2].xyz,
+        inst.model[0].xyz,
+        inst.model[1].xyz,
+        inst.model[2].xyz,
     );
     let wn = normalize(n_mat * in.normal);
     let wt = normalize(n_mat * in.tangent.xyz);
@@ -57,6 +67,7 @@ fn vs_main(in: VsIn) -> VsOut {
     out.world_b = wb;
     out.uv = in.uv;
     out.view_z = -vp.z;
+    out.tint_snow = inst.tint_snow;
     return out;
 }
 
@@ -265,7 +276,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
 
     var sample_uv = in.uv;
     var interior_depth = 0.0;
-    if (u_model.tint_snow.w < -0.5 && u_model.tint_snow.w > -1.5) {
+    if (in.tint_snow.w < -0.5 && in.tint_snow.w > -1.5) {
         let v_ts = vec3<f32>(dot(v, t_n), dot(v, b_n), max(dot(v, n_n), 0.24));
         let p_step = vec2<f32>(v_ts.x, -v_ts.y) / v_ts.z * (0.18 / 5.0);
         var cur_uv = in.uv;
@@ -293,7 +304,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
 
     let tbn = mat3x3<f32>(t_n, b_n, n_n);
     var n = normalize(tbn * n_ts);
-    var albedo = alb_s.rgb * u_model.tint_snow.rgb;
+    var albedo = alb_s.rgb * in.tint_snow.rgb;
     var ao = arm.r;
     var rough = clamp(arm.g, 0.06, 0.98);
     var metallic = clamp(arm.b, 0.0, 1.0);
@@ -304,7 +315,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     let roof_y = textureSampleLevel(t_roof_height, s_linear, map_uv, 0.0).r;
     let under_roof = step(in.world_pos.y + 0.35, roof_y);
     let snow_up = smoothstep(0.45, 0.85, n.y) * (1.0 - under_roof);
-    let snow_amt = snow_up * max(u_model.tint_snow.w, 0.0) * clamp(0.35 + u_frame.sky_zenith.w * 0.65, 0.0, 1.0);
+    let snow_amt = snow_up * max(in.tint_snow.w, 0.0) * clamp(0.35 + u_frame.sky_zenith.w * 0.65, 0.0, 1.0);
     albedo = mix(albedo, vec3<f32>(0.88, 0.92, 0.98), snow_amt);
     rough = mix(rough, 0.55, snow_amt);
 
@@ -455,7 +466,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
         let ao_h = 1.0 - 0.32 * exp(-(dh * dh) / 0.28) * exp(-hyh * 1.4);
         ambient *= ao_l * ao_r * ao_h;
     }
-    let emissive = max(u_model.tint_snow.rgb - vec3<f32>(1.4), vec3<f32>(0.0)) * alb_s.rgb;
+    let emissive = max(in.tint_snow.rgb - vec3<f32>(1.4), vec3<f32>(0.0)) * alb_s.rgb;
 
     var final_col = lo + ambient + emissive;
     let fog_t = clamp((in.view_z - 22.0) / 115.0, 0.0, 0.65);
@@ -477,7 +488,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     final_col += edge_tint * edge_lift * (0.25 + 0.8 * wet) * 0.3;
 
     let bt = clamp(u_frame.player_foot_r.w, 0.0, 1.0);
-    let is_bt_target = u_model.tint_snow.w < -1.5;
+    let is_bt_target = in.tint_snow.w < -1.5;
     if (bt > 0.01) {
         if (is_bt_target) {
             let rim = pow(clamp(1.0 - max(dot(n_n, v), 0.0), 0.0, 1.0), 1.8);
