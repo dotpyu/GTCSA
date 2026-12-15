@@ -1,21 +1,27 @@
 use bytemuck::{Pod, Zeroable};
 use engine_core::Aabb;
-use glam::{Mat4, Vec3, Vec4};
+use glam::{Mat4, Vec3};
 use std::path::Path;
 
 use crate::context::RenderContext;
+use crate::culling::{self, Frustum, InstanceDedup};
 use crate::fx::FrameFx;
 use crate::gi::{DynamicGiSystem, LocalLightGpu, PROBE_CELL_SIZE, PROBE_DIMS, PROBE_GRID_MIN};
 use crate::hud::Hud2d;
+use crate::lod::{LOD1_DIVISIONS, LOD2_DIVISIONS, LodGroup, LodRegistry, simplify_cpu_mesh};
 use crate::material::PbrMaterial;
-use crate::mesh::{GpuMesh, Vertex};
+use crate::mesh::{CpuMesh, GpuMesh, Vertex};
 use crate::post::PostSystem;
 use crate::quality::{QualityChange, QualityPreset, QualitySettings};
-use crate::shadow::{CSM_COUNT, ShadowCascadeSystem, ShadowDrawUniform};
+use crate::shadow::{CSM_COUNT, ShadowCascadeSystem, ShadowCascadeUniform};
+use crate::streaming::{HIGH_RES_SIZE, HIGH_RES_SIZE_PERFORMANCE, TextureResidency};
 use crate::volumetrics::{SMOKE_WORLD_SIZE, VolumetricSystem};
 use crate::weather::WeatherSystem;
 
-pub const MAX_DRAWS: usize = 4096;
+/// Initial capacity of the growable instance buffer. A `10 x 6` chunk downtown
+/// culls down to a few thousand instances, so the first growth is rare; the
+/// buffer doubles whenever a frame exceeds it.
+pub const INITIAL_INSTANCE_CAPACITY: usize = 16_384;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -51,11 +57,95 @@ pub struct FrameUniforms {
     pub csm_params: [f32; 4],
 }
 
+/// One entry of the world/shadow instance storage buffer. Read in the vertex
+/// shader through `@builtin(instance_index)`, which replaces the old 4,096-slot
+/// dynamic-uniform ring.
 #[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-pub struct ModelUniform {
+#[derive(Clone, Copy, Debug, Pod, Zeroable)]
+pub struct GpuInstanceData {
     pub model: [[f32; 4]; 4],
     pub tint_snow: [f32; 4],
+}
+
+/// Growable `STORAGE` instance buffer.
+///
+/// The buffer starts at [`INITIAL_INSTANCE_CAPACITY`] entries and doubles when a
+/// frame needs more, so a city-scale draw list can never be silently truncated
+/// the way the fixed 4,096-slot uniform ring used to be.
+pub struct InstanceBuffer {
+    pub buffer: wgpu::Buffer,
+    pub capacity: usize,
+}
+
+impl InstanceBuffer {
+    pub fn new(device: &wgpu::Device, label: &str, capacity: usize) -> Self {
+        let capacity = capacity.max(1);
+        Self {
+            buffer: Self::allocate(device, label, capacity),
+            capacity,
+        }
+    }
+
+    fn allocate(device: &wgpu::Device, label: &str, capacity: usize) -> wgpu::Buffer {
+        device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some(label),
+            size: (capacity * std::mem::size_of::<GpuInstanceData>()).max(16) as u64,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        })
+    }
+
+    /// Uploads `data`, doubling the buffer until it fits. Returns `true` when the
+    /// buffer was reallocated and the owner must rebuild its bind group.
+    pub fn write(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        data: &[GpuInstanceData],
+    ) -> bool {
+        let mut grew = false;
+        if data.len() > self.capacity {
+            let mut capacity = self.capacity.max(1);
+            while capacity < data.len() {
+                capacity *= 2;
+            }
+            self.buffer = Self::allocate(device, "instance_ssbo", capacity);
+            self.capacity = capacity;
+            grew = true;
+        }
+        if !data.is_empty() {
+            queue.write_buffer(&self.buffer, 0, bytemuck::cast_slice(data));
+        }
+        grew
+    }
+}
+
+/// A world draw that survived culling, with its LOD-resolved mesh.
+#[derive(Clone, Copy, Debug)]
+struct VisibleDraw {
+    draw_index: usize,
+    mesh_id: usize,
+    material_id: usize,
+    double_sided: bool,
+}
+
+/// Maximal run of visible draws sharing `(mesh, material)`; drawn with one
+/// `draw_indexed(0..index_count, 0, first_instance..last_instance)` call.
+#[derive(Clone, Copy, Debug)]
+struct DrawBatch {
+    mesh_id: usize,
+    material_id: usize,
+    double_sided: bool,
+    first_instance: u32,
+    instance_count: u32,
+}
+
+/// One `(cascade, mesh)` run of shadow instances.
+#[derive(Clone, Copy, Debug)]
+struct ShadowBatch {
+    mesh_id: usize,
+    first_instance: u32,
+    instance_count: u32,
 }
 
 pub struct DrawCmd {
@@ -101,9 +191,13 @@ pub struct Renderer {
     pub mat_layout: wgpu::BindGroupLayout,
     pub linear_sampler: wgpu::Sampler,
     pub frame_buf: wgpu::Buffer,
-    pub model_buf: wgpu::Buffer,
-    pub model_align: usize,
-    pub model_bg: wgpu::BindGroup,
+    pub instance_layout: wgpu::BindGroupLayout,
+    pub instances: InstanceBuffer,
+    pub instance_bg: wgpu::BindGroup,
+    /// Mesh LOD ladders, keyed by `mesh_id` (never stored on `DrawCmd`).
+    pub lods: LodRegistry,
+    /// Proximity texture residency (128² low mips + streamed high-res sets).
+    pub residency: TextureResidency,
     pub global_bgl: wgpu::BindGroupLayout,
     pub global_bg: wgpu::BindGroup,
     pub sky_bg: wgpu::BindGroup,
@@ -130,10 +224,16 @@ pub struct Renderer {
     pub quality_preset: QualityPreset,
     /// Internal render resolution; may be below `ctx.size` for render scaling.
     pub render_size: (u32, u32),
-    visible_world_indices: Vec<usize>,
-    cascade_draw_indices: [Vec<usize>; CSM_COUNT],
-    model_scratch: Vec<u8>,
-    shadow_scratch: Vec<u8>,
+    visible_draws: Vec<VisibleDraw>,
+    draw_batches: Vec<DrawBatch>,
+    shadow_batches: Vec<ShadowBatch>,
+    shadow_batch_range: [(u32, u32); CSM_COUNT],
+    /// `(draw index, resolved mesh id)` per active cascade, sorted by mesh.
+    cascade_draw_indices: [Vec<(usize, usize)>; CSM_COUNT],
+    visible_dedup: InstanceDedup,
+    shadow_dedup: InstanceDedup,
+    instance_scratch: Vec<GpuInstanceData>,
+    shadow_instances: Vec<GpuInstanceData>,
 }
 
 impl Renderer {
@@ -166,19 +266,12 @@ impl Renderer {
             mapped_at_creation: false,
         });
 
-        let min_align = ctx.device.limits().min_uniform_buffer_offset_alignment as usize;
-        let model_align = std::mem::size_of::<ModelUniform>().next_multiple_of(min_align);
-        let model_buf = ctx.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("model_ring"),
-            size: (model_align * MAX_DRAWS) as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-
-        let shadows = ShadowCascadeSystem::new(&ctx, MAX_DRAWS, quality.csm_resolution);
+        let shadows = ShadowCascadeSystem::new(&ctx, quality.csm_resolution);
         let gi = DynamicGiSystem::new(&ctx.device);
         let weather = WeatherSystem::new(&ctx, &frame_buf, &linear_sampler);
         let mat_layout = PbrMaterial::bind_group_layout(&ctx.device);
+        let residency =
+            TextureResidency::new(quality.high_res_tex_radius, high_res_size_for(preset));
 
         let global_bgl = ctx
             .device
@@ -249,35 +342,27 @@ impl Renderer {
             ],
         });
 
-        let model_bgl = ctx
-            .device
-            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("model_bgl"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: true,
-                        min_binding_size: wgpu::BufferSize::new(
-                            std::mem::size_of::<ModelUniform>() as u64,
-                        ),
-                    },
-                    count: None,
-                }],
-            });
-        let model_bg = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("model_bg"),
-            layout: &model_bgl,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                    buffer: &model_buf,
-                    offset: 0,
-                    size: wgpu::BufferSize::new(std::mem::size_of::<ModelUniform>() as u64),
-                }),
-            }],
-        });
+        let instance_layout =
+            ctx.device
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("instance_bgl"),
+                    entries: &[wgpu::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Storage { read_only: true },
+                            has_dynamic_offset: false,
+                            min_binding_size: wgpu::BufferSize::new(std::mem::size_of::<
+                                GpuInstanceData,
+                            >()
+                                as u64),
+                        },
+                        count: None,
+                    }],
+                });
+        let instances =
+            InstanceBuffer::new(&ctx.device, "instance_ssbo", INITIAL_INSTANCE_CAPACITY);
+        let instance_bg = instance_bind_group(&ctx.device, &instance_layout, &instances.buffer);
 
         let pbr_shader = ctx.load_shader_with_common(
             "pbr_shader",
@@ -287,7 +372,7 @@ impl Renderer {
             .device
             .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("pbr_pl"),
-                bind_group_layouts: &[Some(&global_bgl), Some(&mat_layout), Some(&model_bgl)],
+                bind_group_layouts: &[Some(&global_bgl), Some(&mat_layout), Some(&instance_layout)],
                 immediate_size: 0,
             });
         let pbr_pipeline = ctx
@@ -625,7 +710,6 @@ impl Renderer {
             &linear_sampler,
         );
         let hud = Hud2d::new(&ctx);
-        let shadow_align = shadows.align;
         let mut weather = weather;
         weather.particle_fraction = quality.particle_fraction;
 
@@ -636,9 +720,11 @@ impl Renderer {
             mat_layout,
             linear_sampler,
             frame_buf,
-            model_buf,
-            model_align,
-            model_bg,
+            instance_layout,
+            instances,
+            instance_bg,
+            lods: LodRegistry::new(),
+            residency,
             global_bgl,
             global_bg,
             sky_bg,
@@ -662,10 +748,15 @@ impl Renderer {
             quality,
             quality_preset: preset,
             render_size,
-            visible_world_indices: Vec::with_capacity(512),
+            visible_draws: Vec::with_capacity(512),
+            draw_batches: Vec::with_capacity(256),
+            shadow_batches: Vec::with_capacity(256),
+            shadow_batch_range: [(0, 0); CSM_COUNT],
             cascade_draw_indices: std::array::from_fn(|_| Vec::with_capacity(512)),
-            model_scratch: Vec::with_capacity(512 * model_align),
-            shadow_scratch: Vec::with_capacity(CSM_COUNT * 512 * shadow_align),
+            visible_dedup: InstanceDedup::new(),
+            shadow_dedup: InstanceDedup::new(),
+            instance_scratch: Vec::with_capacity(1024),
+            shadow_instances: Vec::with_capacity(1024),
         }
     }
 
@@ -748,6 +839,8 @@ impl Renderer {
         if shadows_changed {
             self.rebuild_global_bind_group();
         }
+        self.residency
+            .set_quality(next.high_res_tex_radius, high_res_size_for(preset));
         self.post.rebuild_bind_group(
             &self.ctx.device,
             &self.frame_buf,
@@ -822,6 +915,82 @@ impl Renderer {
     pub fn add_mesh(&mut self, mesh: GpuMesh) -> usize {
         self.meshes.push(mesh);
         self.meshes.len() - 1
+    }
+
+    /// Uploads a CPU mesh with a generated three-tier LOD ladder and registers
+    /// the ladder under the returned `lod0` mesh id.
+    ///
+    /// `lods` supplies the explicit LOD1/LOD2 meshes; any `None` tier is
+    /// generated with [`simplify_cpu_mesh`] (grid 24 for LOD1, 10 for LOD2).
+    /// `chunk` selects the building ladder (LOD1 at 60 m, combined HLOD at the
+    /// 220 m switch) instead of the prop ladder (40 m / 110 m).
+    pub fn add_mesh_with_lods(
+        &mut self,
+        label: &str,
+        cpu: &CpuMesh,
+        lods: [Option<&CpuMesh>; 3],
+        hlod: Option<&CpuMesh>,
+        chunk: bool,
+    ) -> usize {
+        let lod0 = self.add_mesh(GpuMesh::from_cpu(&self.ctx.device, label, cpu));
+        let lod1_cpu = lods[1]
+            .cloned()
+            .unwrap_or_else(|| simplify_cpu_mesh(cpu, LOD1_DIVISIONS));
+        let lod1 = self.add_mesh(GpuMesh::from_cpu(
+            &self.ctx.device,
+            &format!("{label}_lod1"),
+            &lod1_cpu,
+        ));
+        let lod2_cpu = match (lods[2], hlod) {
+            (Some(explicit), _) => explicit.clone(),
+            (None, Some(hlod)) => hlod.clone(),
+            (None, None) => simplify_cpu_mesh(cpu, LOD2_DIVISIONS),
+        };
+        let lod2 = self.add_mesh(GpuMesh::from_cpu(
+            &self.ctx.device,
+            &format!("{label}_lod2"),
+            &lod2_cpu,
+        ));
+        let aabb = mesh_aabb(cpu);
+        let group = if chunk {
+            LodGroup::chunk(lod0, lod1, lod2, aabb)
+        } else {
+            LodGroup::prop(lod0, lod1, lod2, aabb)
+        };
+        self.lods.set(lod0, group);
+        lod0
+    }
+
+    /// Registers an explicit LOD ladder for an existing `lod0` mesh.
+    pub fn set_lod_group(&mut self, mesh_id: usize, group: LodGroup) {
+        self.lods.set(mesh_id, group);
+    }
+
+    pub fn lod_group(&self, mesh_id: usize) -> Option<&LodGroup> {
+        self.lods.get(mesh_id)
+    }
+
+    /// Adds a proximity-streamable material.
+    ///
+    /// The material must be built with [`PbrMaterial::from_dir_streaming`] so it
+    /// starts on its always-resident 128² mips; the residency system promotes it
+    /// to the high-resolution set inside `high_res_tex_radius` and evicts it
+    /// beyond 130 m.
+    pub fn add_streaming_material(&mut self, mat: PbrMaterial) -> usize {
+        let id = self.materials.len();
+        self.residency.register(id, &mat);
+        self.materials.push(mat);
+        id
+    }
+
+    /// Materials currently holding streamed high-resolution textures.
+    pub fn resident_material_count(&self) -> usize {
+        self.residency.resident_count()
+    }
+
+    /// Materials currently decoding their high-resolution channel set.
+    pub fn loading_material_count(&self) -> usize {
+        self.residency.loading_count()
     }
 
     pub fn replace_mesh(&mut self, id: usize, mesh: GpuMesh) {
@@ -959,13 +1128,15 @@ impl Renderer {
         let cam_frustum = Frustum::from_view_proj(view_proj);
         let csm_frustums = csm_mats.map(Frustum::from_view_proj);
 
-        // Precompute world-space bounding spheres and cull against camera + CSM frustums
-        self.visible_world_indices.clear();
+        // Distance tiers + frustum + LOD/HLOD resolution. Tier budgets scale with
+        // `lod_bias` (0.70/1.00/1.35); buildings keep their hard 1,400 m horizon.
+        let lod_bias = self.quality.lod_bias;
+        self.visible_draws.clear();
+        self.visible_dedup.clear();
+        self.shadow_dedup.clear();
         for cvec in &mut self.cascade_draw_indices {
             cvec.clear();
         }
-        let mut total_shadow_draws = 0usize;
-        let max_shadow_slots = active_cascades * MAX_DRAWS;
 
         for (di, cmd) in world_draws.iter().enumerate() {
             let Some(mesh) = self.meshes.get(cmd.mesh_id) else {
@@ -975,30 +1146,61 @@ impl Renderer {
                 continue;
             }
             let (wc, wr) = world_sphere(cmd, mesh);
+            // Cheap reject before the frustum test: sub-28 cm debris beyond 60 m
+            // can never contribute a pixel.
             if wr < 0.28 && wc.distance_squared(cam.pos) > 3600.0 {
                 continue;
             }
-            if self.visible_world_indices.len() + viewmodel_draws.len() < MAX_DRAWS
-                && cam_frustum.intersects_sphere(wc, wr)
-            {
-                self.visible_world_indices.push(di);
+            let Some(cull) = culling::resolve_world_draw(
+                cam.pos,
+                &cam_frustum,
+                cmd.mesh_id,
+                wc,
+                wr,
+                lod_bias,
+                &self.lods,
+            ) else {
+                continue;
+            };
+            let Some(resolved) = self.meshes.get(cull.mesh_id) else {
+                continue;
+            };
+            if resolved.index_count == 0 {
+                continue;
             }
+            if cull.hlod
+                && !self
+                    .visible_dedup
+                    .admit(cull.mesh_id, cmd.material_id, &cmd.model)
+            {
+                continue;
+            }
+            self.visible_draws.push(VisibleDraw {
+                draw_index: di,
+                mesh_id: cull.mesh_id,
+                material_id: cmd.material_id,
+                double_sided: resolved.double_sided,
+            });
             if cmd.cast_shadow && wr >= 0.16 {
                 for (ci, cf) in csm_frustums.iter().enumerate().take(active_cascades) {
-                    if total_shadow_draws < max_shadow_slots && cf.intersects_sphere(wc, wr) {
-                        self.cascade_draw_indices[ci].push(di);
-                        total_shadow_draws += 1;
+                    if !culling::casts_shadow_in_cascade(&cull, cf, wc, wr) {
+                        continue;
                     }
+                    if cull.hlod && !self.shadow_dedup.admit(cull.mesh_id, ci, &cmd.model) {
+                        continue;
+                    }
+                    self.cascade_draw_indices[ci].push((di, cull.mesh_id));
                 }
             }
         }
 
-        // Sort visible draws by (double_sided, material_id, mesh_id) to minimize GPU state & bind-group switches
-        self.visible_world_indices.sort_unstable_by_key(|&di| {
-            let cmd = &world_draws[di];
-            let ds = self.meshes[cmd.mesh_id].double_sided;
-            (ds, cmd.material_id, cmd.mesh_id)
-        });
+        // Largest `(double_sided, material, mesh)` runs first so an instanced
+        // batch is submitted with a single `draw_indexed` call.
+        self.visible_draws
+            .sort_unstable_by_key(|v| (v.double_sided, v.material_id, v.mesh_id));
+        for cvec in &mut self.cascade_draw_indices {
+            cvec.sort_unstable_by_key(|&(_, mesh_id)| mesh_id);
+        }
 
         let (ps_a, ps_b, pf_l, pf_r) =
             if let Some((hips, head, fl, fr, ground_y)) = frame.player_shadow {
@@ -1142,70 +1344,120 @@ impl Renderer {
             .queue
             .write_buffer(&self.frame_buf, 0, bytemuck::bytes_of(&frame_u));
 
-        let visible_world_count = self.visible_world_indices.len();
+        // Build the instance storage buffer in batch order: every visible world
+        // draw first, then the viewmodel. `visible_draws` keeps counting draw
+        // commands (not batches) so `--stats` stays comparable across versions.
+        let visible_world_count = self.visible_draws.len();
+        self.instance_scratch.clear();
+        self.draw_batches.clear();
+        for v in &self.visible_draws {
+            let cmd = &world_draws[v.draw_index];
+            let first_instance = self.instance_scratch.len() as u32;
+            self.instance_scratch.push(GpuInstanceData {
+                model: cmd.model.to_cols_array_2d(),
+                tint_snow: [cmd.tint.x, cmd.tint.y, cmd.tint.z, cmd.snow_weight],
+            });
+            match self.draw_batches.last_mut() {
+                Some(batch)
+                    if batch.mesh_id == v.mesh_id
+                        && batch.material_id == v.material_id
+                        && batch.double_sided == v.double_sided =>
+                {
+                    batch.instance_count += 1;
+                }
+                _ => self.draw_batches.push(DrawBatch {
+                    mesh_id: v.mesh_id,
+                    material_id: v.material_id,
+                    double_sided: v.double_sided,
+                    first_instance,
+                    instance_count: 1,
+                }),
+            }
+        }
+        let viewmodel_first = self.instance_scratch.len() as u32;
+        for cmd in viewmodel_draws {
+            self.instance_scratch.push(GpuInstanceData {
+                model: cmd.model.to_cols_array_2d(),
+                tint_snow: [cmd.tint.x, cmd.tint.y, cmd.tint.z, cmd.snow_weight],
+            });
+        }
+        if self
+            .instances
+            .write(&self.ctx.device, &self.ctx.queue, &self.instance_scratch)
+        {
+            self.instance_bg = instance_bind_group(
+                &self.ctx.device,
+                &self.instance_layout,
+                &self.instances.buffer,
+            );
+        }
+
+        // Shadow instances: one contiguous run per cascade, grouped by resolved mesh.
+        self.shadow_instances.clear();
+        self.shadow_batches.clear();
+        let mut total_shadow_draws = 0usize;
+        for ci in 0..active_cascades {
+            let start = self.shadow_batches.len() as u32;
+            for &(di, mesh_id) in &self.cascade_draw_indices[ci] {
+                let cmd = &world_draws[di];
+                let first_instance = self.shadow_instances.len() as u32;
+                self.shadow_instances.push(GpuInstanceData {
+                    model: cmd.model.to_cols_array_2d(),
+                    tint_snow: [0.0; 4],
+                });
+                total_shadow_draws += 1;
+                match self.shadow_batches.last_mut() {
+                    Some(batch) if batch.mesh_id == mesh_id => batch.instance_count += 1,
+                    _ => self.shadow_batches.push(ShadowBatch {
+                        mesh_id,
+                        first_instance,
+                        instance_count: 1,
+                    }),
+                }
+            }
+            self.shadow_batch_range[ci] = (start, self.shadow_batches.len() as u32);
+        }
+        for (ci, slot) in self.shadow_batch_range.iter_mut().enumerate() {
+            if ci >= active_cascades {
+                *slot = (0, 0);
+            }
+        }
+        let shadow_align = self.shadows.align;
+        let mut shadow_uniforms = [ShadowCascadeUniform {
+            light_view_proj: [[0.0; 4]; 4],
+        }; CSM_COUNT];
+        for (ci, cmat) in csm_mats.iter().enumerate() {
+            shadow_uniforms[ci] = ShadowCascadeUniform {
+                light_view_proj: cmat.to_cols_array_2d(),
+            };
+        }
+        for (ci, su) in shadow_uniforms.iter().enumerate() {
+            self.ctx.queue.write_buffer(
+                &self.shadows.uniform_buf,
+                (ci * shadow_align) as u64,
+                bytemuck::bytes_of(su),
+            );
+        }
+        self.shadows
+            .write_instances(&self.ctx.device, &self.ctx.queue, &self.shadow_instances);
+
+        // Proximity texture residency: distances are derived from this frame's
+        // draws, one decode worker feeds the queue, at most two uploads per frame.
+        self.residency
+            .observe_draws(cam.pos, world_draws, &self.meshes);
+        self.residency.update(
+            &self.ctx.device,
+            &self.ctx.queue,
+            &self.mat_layout,
+            &mut self.materials,
+        );
+
         self.stats = FrameStats {
             world_draws: world_draws.len(),
             visible_draws: visible_world_count + viewmodel_draws.len(),
             shadow_draws: total_shadow_draws,
             viewmodel_draws: viewmodel_draws.len(),
         };
-        let total_draws = (visible_world_count + viewmodel_draws.len()).min(MAX_DRAWS);
-        self.model_scratch.resize(total_draws * self.model_align, 0);
-        for (slot, &di) in self.visible_world_indices.iter().enumerate() {
-            let cmd = &world_draws[di];
-            let mu = ModelUniform {
-                model: cmd.model.to_cols_array_2d(),
-                tint_snow: [cmd.tint.x, cmd.tint.y, cmd.tint.z, cmd.snow_weight],
-            };
-            let off = slot * self.model_align;
-            self.model_scratch[off..off + std::mem::size_of::<ModelUniform>()]
-                .copy_from_slice(bytemuck::bytes_of(&mu));
-        }
-        for (vi, cmd) in viewmodel_draws.iter().enumerate() {
-            let slot = visible_world_count + vi;
-            if slot >= total_draws {
-                break;
-            }
-            let mu = ModelUniform {
-                model: cmd.model.to_cols_array_2d(),
-                tint_snow: [cmd.tint.x, cmd.tint.y, cmd.tint.z, cmd.snow_weight],
-            };
-            let off = slot * self.model_align;
-            self.model_scratch[off..off + std::mem::size_of::<ModelUniform>()]
-                .copy_from_slice(bytemuck::bytes_of(&mu));
-        }
-        if total_draws > 0 {
-            self.ctx.queue.write_buffer(
-                &self.model_buf,
-                0,
-                &self.model_scratch[..total_draws * self.model_align],
-            );
-        }
-
-        // Upload culled CSM shadow uniforms into reusable scratch buffer
-        self.shadow_scratch
-            .resize(total_shadow_draws * self.shadows.align, 0);
-        let mut shadow_cursor = 0usize;
-        for (ci, cmat) in csm_mats.iter().enumerate() {
-            for &di in &self.cascade_draw_indices[ci] {
-                let cmd = &world_draws[di];
-                let su = ShadowDrawUniform {
-                    light_view_proj: cmat.to_cols_array_2d(),
-                    model: cmd.model.to_cols_array_2d(),
-                };
-                let off = shadow_cursor * self.shadows.align;
-                self.shadow_scratch[off..off + std::mem::size_of::<ShadowDrawUniform>()]
-                    .copy_from_slice(bytemuck::bytes_of(&su));
-                shadow_cursor += 1;
-            }
-        }
-        if total_shadow_draws > 0 {
-            self.ctx.queue.write_buffer(
-                &self.shadows.uniform_buf,
-                0,
-                &self.shadow_scratch[..total_shadow_draws * self.shadows.align],
-            );
-        }
 
         let (w, h) = self.ctx.size;
         let capture_tex = capture_path.map(|_| {
@@ -1268,8 +1520,7 @@ impl Renderer {
             }
         }
 
-        // 2. CSM cascades (frustum-culled per active cascade)
-        let mut shadow_pass_cursor = 0usize;
+        // 2. CSM cascades (distance-tier + frustum culled per active cascade)
         for (ci, cview) in self
             .shadows
             .cascade_views
@@ -1293,19 +1544,22 @@ impl Renderer {
                 multiview_mask: None,
             });
             rpass.set_pipeline(&self.shadows.pipeline);
+            let uniform_off = (ci * shadow_align) as u32;
+            rpass.set_bind_group(0, &self.shadows.bind_group, &[uniform_off]);
+            let (first_batch, last_batch) = self.shadow_batch_range[ci];
             let mut last_mesh = usize::MAX;
-            for &di in &self.cascade_draw_indices[ci] {
-                let cmd = &world_draws[di];
-                let mesh = &self.meshes[cmd.mesh_id];
-                let off = (shadow_pass_cursor * self.shadows.align) as u32;
-                shadow_pass_cursor += 1;
-                rpass.set_bind_group(0, &self.shadows.bind_group, &[off]);
-                if cmd.mesh_id != last_mesh {
+            for batch in &self.shadow_batches[first_batch as usize..last_batch as usize] {
+                let mesh = &self.meshes[batch.mesh_id];
+                if batch.mesh_id != last_mesh {
                     rpass.set_vertex_buffer(0, mesh.vertex_buf.slice(..));
                     rpass.set_index_buffer(mesh.index_buf.slice(..), wgpu::IndexFormat::Uint32);
-                    last_mesh = cmd.mesh_id;
+                    last_mesh = batch.mesh_id;
                 }
-                rpass.draw_indexed(0..mesh.index_count, 0, 0..1);
+                rpass.draw_indexed(
+                    0..mesh.index_count,
+                    0,
+                    batch.first_instance..batch.first_instance + batch.instance_count,
+                );
             }
         }
 
@@ -1337,33 +1591,34 @@ impl Renderer {
 
             rpass.set_pipeline(&self.pbr_pipeline);
             rpass.set_bind_group(0, &self.global_bg, &[]);
+            rpass.set_bind_group(2, &self.instance_bg, &[]);
             let mut last_ds = false;
             let mut last_mat = usize::MAX;
             let mut last_mesh = usize::MAX;
-            for (slot, &di) in self.visible_world_indices.iter().enumerate() {
-                let cmd = &world_draws[di];
-                let mesh = &self.meshes[cmd.mesh_id];
-                let mat = &self.materials[cmd.material_id];
-                if mesh.double_sided != last_ds {
-                    rpass.set_pipeline(if mesh.double_sided {
+            for batch in &self.draw_batches {
+                let mesh = &self.meshes[batch.mesh_id];
+                if batch.double_sided != last_ds {
+                    rpass.set_pipeline(if batch.double_sided {
                         &self.pbr_pipeline_double_sided
                     } else {
                         &self.pbr_pipeline
                     });
-                    last_ds = mesh.double_sided;
+                    last_ds = batch.double_sided;
                 }
-                let off = (slot * self.model_align) as u32;
-                if cmd.material_id != last_mat {
-                    rpass.set_bind_group(1, &mat.bind_group, &[]);
-                    last_mat = cmd.material_id;
+                if batch.material_id != last_mat {
+                    rpass.set_bind_group(1, &self.materials[batch.material_id].bind_group, &[]);
+                    last_mat = batch.material_id;
                 }
-                rpass.set_bind_group(2, &self.model_bg, &[off]);
-                if cmd.mesh_id != last_mesh {
+                if batch.mesh_id != last_mesh {
                     rpass.set_vertex_buffer(0, mesh.vertex_buf.slice(..));
                     rpass.set_index_buffer(mesh.index_buf.slice(..), wgpu::IndexFormat::Uint32);
-                    last_mesh = cmd.mesh_id;
+                    last_mesh = batch.mesh_id;
                 }
-                rpass.draw_indexed(0..mesh.index_count, 0, 0..1);
+                rpass.draw_indexed(
+                    0..mesh.index_count,
+                    0,
+                    batch.first_instance..batch.first_instance + batch.instance_count,
+                );
             }
 
             // Sky behind geometry
@@ -1451,19 +1706,15 @@ impl Renderer {
             });
             rpass.set_pipeline(&self.pbr_pipeline);
             rpass.set_bind_group(0, &self.global_bg, &[]);
+            rpass.set_bind_group(2, &self.instance_bg, &[]);
             for (vi, cmd) in viewmodel_draws.iter().enumerate() {
-                let idx = visible_world_count + vi;
-                if idx >= total_draws {
-                    break;
-                }
+                let idx = viewmodel_first + vi as u32;
                 let mesh = &self.meshes[cmd.mesh_id];
                 let mat = &self.materials[cmd.material_id];
-                let off = (idx * self.model_align) as u32;
                 rpass.set_bind_group(1, &mat.bind_group, &[]);
-                rpass.set_bind_group(2, &self.model_bg, &[off]);
                 rpass.set_vertex_buffer(0, mesh.vertex_buf.slice(..));
                 rpass.set_index_buffer(mesh.index_buf.slice(..), wgpu::IndexFormat::Uint32);
-                rpass.draw_indexed(0..mesh.index_count, 0, 0..1);
+                rpass.draw_indexed(0..mesh.index_count, 0, idx..idx + 1);
             }
         }
 
@@ -1603,37 +1854,48 @@ fn bgl_depth_array(binding: u32) -> wgpu::BindGroupLayoutEntry {
     }
 }
 
-struct Frustum {
-    planes: [Vec4; 6],
+fn instance_bind_group(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    buffer: &wgpu::Buffer,
+) -> wgpu::BindGroup {
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("instance_bg"),
+        layout,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: buffer.as_entire_binding(),
+        }],
+    })
 }
 
-impl Frustum {
-    fn from_view_proj(vp: Mat4) -> Self {
-        let r0 = vp.row(0);
-        let r1 = vp.row(1);
-        let r2 = vp.row(2);
-        let r3 = vp.row(3);
-        let raw = [r3 + r0, r3 - r0, r3 + r1, r3 - r1, r2, r3 - r2];
-        let planes = raw.map(|p| {
-            let len = Vec3::new(p.x, p.y, p.z).length().max(1e-6);
-            p / len
-        });
-        Self { planes }
-    }
-
-    #[inline]
-    fn intersects_sphere(&self, center: Vec3, radius: f32) -> bool {
-        for p in &self.planes {
-            if p.x * center.x + p.y * center.y + p.z * center.z + p.w < -radius {
-                return false;
-            }
-        }
-        true
+/// Streamed high-resolution edge length for a preset.
+fn high_res_size_for(preset: QualityPreset) -> u32 {
+    match preset {
+        QualityPreset::Performance => HIGH_RES_SIZE_PERFORMANCE,
+        QualityPreset::Standard | QualityPreset::Ultra => HIGH_RES_SIZE,
     }
 }
 
+/// Local-space AABB of a CPU mesh, stored in LOD metadata.
+fn mesh_aabb(cpu: &CpuMesh) -> Aabb {
+    let mut lo = Vec3::splat(f32::MAX);
+    let mut hi = Vec3::splat(f32::MIN);
+    for v in &cpu.verts {
+        let p = Vec3::from(v.pos);
+        lo = lo.min(p);
+        hi = hi.max(p);
+    }
+    if cpu.verts.is_empty() {
+        Aabb::from_center_half(Vec3::ZERO, Vec3::ZERO)
+    } else {
+        Aabb { min: lo, max: hi }
+    }
+}
+
+/// Untouched low-mip edge length used by streaming materials.
 #[inline]
-fn world_sphere(cmd: &DrawCmd, mesh: &GpuMesh) -> (Vec3, f32) {
+pub(crate) fn world_sphere(cmd: &DrawCmd, mesh: &GpuMesh) -> (Vec3, f32) {
     let center = cmd.model.transform_point3(mesh.bound_center);
     let sx = cmd.model.x_axis.truncate().length_squared();
     let sy = cmd.model.y_axis.truncate().length_squared();

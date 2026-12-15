@@ -1,5 +1,6 @@
 use crate::context::RenderContext;
 use crate::mesh::Vertex;
+use crate::renderer::{GpuInstanceData, InstanceBuffer};
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
 
@@ -10,11 +11,11 @@ const CASCADE_RADII: [f32; CSM_COUNT] = [9.5, 24.0, 50.0, 95.0];
 /// Cascade split distances used by the shader, matching `CASCADE_RADII`.
 const CASCADE_SPLITS: [f32; 4] = [8.5, 22.0, 48.0, 95.0];
 
+/// Per-cascade light matrix. Model matrices live in the instance storage buffer.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-pub struct ShadowDrawUniform {
+pub struct ShadowCascadeUniform {
     pub light_view_proj: [[f32; 4]; 4],
-    pub model: [[f32; 4]; 4],
 }
 
 /// 4-cascade texel-snapped directional shadow map system.
@@ -33,12 +34,14 @@ pub struct ShadowCascadeSystem {
     pub uniform_buf: wgpu::Buffer,
     pub bind_group: wgpu::BindGroup,
     pub align: usize,
+    /// Growable model storage buffer bound at `@binding(1)`.
+    pub instances: InstanceBuffer,
     /// Current shadow-map edge length in texels.
     pub resolution: u32,
 }
 
 impl ShadowCascadeSystem {
-    pub fn new(ctx: &RenderContext, max_draws: usize, resolution: u32) -> Self {
+    pub fn new(ctx: &RenderContext, resolution: u32) -> Self {
         let resolution = resolution.max(1);
         let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("csm_depth_array"),
@@ -82,43 +85,59 @@ impl ShadowCascadeSystem {
             ctx.device
                 .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                     label: Some("csm_bgl"),
-                    entries: &[wgpu::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: wgpu::ShaderStages::VERTEX,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
-                            has_dynamic_offset: true,
-                            min_binding_size: wgpu::BufferSize::new(std::mem::size_of::<
-                                ShadowDrawUniform,
-                            >()
-                                as u64),
+                    entries: &[
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 0,
+                            visibility: wgpu::ShaderStages::VERTEX,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Uniform,
+                                has_dynamic_offset: true,
+                                min_binding_size: wgpu::BufferSize::new(std::mem::size_of::<
+                                    ShadowCascadeUniform,
+                                >(
+                                )
+                                    as u64),
+                            },
+                            count: None,
                         },
-                        count: None,
-                    }],
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 1,
+                            visibility: wgpu::ShaderStages::VERTEX,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Storage { read_only: true },
+                                has_dynamic_offset: false,
+                                min_binding_size: wgpu::BufferSize::new(std::mem::size_of::<
+                                    GpuInstanceData,
+                                >(
+                                )
+                                    as u64),
+                            },
+                            count: None,
+                        },
+                    ],
                 });
 
         let min_align = ctx.device.limits().min_uniform_buffer_offset_alignment as usize;
-        let align = std::mem::size_of::<ShadowDrawUniform>().next_multiple_of(min_align);
-        let buf_size = (align * max_draws * CSM_COUNT).max(align);
+        let align = std::mem::size_of::<ShadowCascadeUniform>().next_multiple_of(min_align);
+        let buf_size = (align * CSM_COUNT).max(align);
         let uniform_buf = ctx.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("csm_uniform_ring"),
+            label: Some("csm_uniforms"),
             size: buf_size as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        let instances = InstanceBuffer::new(
+            &ctx.device,
+            "csm_instances",
+            crate::renderer::INITIAL_INSTANCE_CAPACITY,
+        );
 
-        let bind_group = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("csm_bg"),
-            layout: &bind_group_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                    buffer: &uniform_buf,
-                    offset: 0,
-                    size: wgpu::BufferSize::new(std::mem::size_of::<ShadowDrawUniform>() as u64),
-                }),
-            }],
-        });
+        let bind_group = Self::build_bind_group(
+            &ctx.device,
+            &bind_group_layout,
+            &uniform_buf,
+            &instances.buffer,
+        );
 
         let shader = ctx.load_shader_standalone(
             "shadow_shader",
@@ -174,7 +193,54 @@ impl ShadowCascadeSystem {
             uniform_buf,
             bind_group,
             align,
+            instances,
             resolution,
+        }
+    }
+
+    fn build_bind_group(
+        device: &wgpu::Device,
+        layout: &wgpu::BindGroupLayout,
+        uniform_buf: &wgpu::Buffer,
+        instance_buf: &wgpu::Buffer,
+    ) -> wgpu::BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("csm_bg"),
+            layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                        buffer: uniform_buf,
+                        offset: 0,
+                        size: wgpu::BufferSize::new(
+                            std::mem::size_of::<ShadowCascadeUniform>() as u64
+                        ),
+                    }),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: instance_buf.as_entire_binding(),
+                },
+            ],
+        })
+    }
+
+    /// Uploads this frame's shadow instances, growing the storage buffer when a
+    /// frame needs more room than the previous one.
+    pub fn write_instances(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        data: &[GpuInstanceData],
+    ) {
+        if self.instances.write(device, queue, data) {
+            self.bind_group = Self::build_bind_group(
+                device,
+                &self.bind_group_layout,
+                &self.uniform_buf,
+                &self.instances.buffer,
+            );
         }
     }
 
