@@ -46,20 +46,15 @@ pub const BONE_FOOT_R: usize = 16;
 // ---------------------------------------------------------------------------
 
 /// Near band: IK + CPU skinning every frame (60 Hz).
-#[allow(dead_code)] // wired by the v0.2.3 Coordinator integration
 pub const ANIM_LOD_FULL_M: f32 = 32.0;
 /// Mid band: CPU skinning every 3rd frame (20 Hz).
-#[allow(dead_code)] // wired by the v0.2.3 Coordinator integration
 pub const ANIM_LOD_SKIN_STRIDE: u32 = 3;
 /// Shared-walk band edge: pre-baked 4-key walk kit, zero CPU skinning.
-#[allow(dead_code)] // wired by the v0.2.3 Coordinator integration
 pub const ANIM_LOD_SHARED_WALK_M: f32 = 75.0;
 /// Beyond this distance the character is culled.
-#[allow(dead_code)] // wired by the v0.2.3 Coordinator integration
 pub const ANIM_LOD_CULL_M: f32 = 135.0;
 
 /// Four-band crowd animation LOD.
-#[allow(dead_code)] // wired by the v0.2.3 Coordinator integration
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AnimLodBand {
     /// `0 .. 32 m`: full AnimGraph + IK, skin every frame.
@@ -73,7 +68,6 @@ pub enum AnimLodBand {
 }
 
 /// Band selection for one character.
-#[allow(dead_code)] // wired by the v0.2.3 Coordinator integration
 #[inline]
 pub fn anim_lod_band(distance_m: f32) -> AnimLodBand {
     if distance_m <= ANIM_LOD_FULL_M {
@@ -91,7 +85,6 @@ pub fn anim_lod_band(distance_m: f32) -> AnimLodBand {
 ///
 /// The mid band is staggered by `npc_id % 3`, so a third of the crowd re-skins
 /// each frame instead of all of it at once (66% cheaper than the near band).
-#[allow(dead_code)] // wired by the v0.2.3 Coordinator integration
 #[inline]
 pub fn anim_lod_due(band: AnimLodBand, npc_id: u32, frame_idx: u64) -> bool {
     match band {

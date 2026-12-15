@@ -5920,11 +5920,21 @@ impl GameApp {
         };
 
         let anim_dt = frame_dt.clamp(0.0005, 0.05);
-        for bot in &mut self.bots {
-            bot.step_animation(renderer, self.timestep.total_sim_time, anim_dt);
+        // Crowd animation LOD (v0.2.3): 0-32 m skins every frame, 32-75 m every
+        // third frame staggered by NPC id, 75-135 m reuses the last skinned pose
+        // (no CPU skinning) and beyond 135 m the character is not drawn.
+        let anim_frame = (self.timestep.total_sim_time * 60.0) as u64;
+        for (index, bot) in self.bots.iter_mut().enumerate() {
+            let band = crate::character_rig::anim_lod_band(bot.pos.distance(cam_pos));
+            if crate::character_rig::anim_lod_due(band, index as u32, anim_frame) {
+                bot.step_animation(renderer, self.timestep.total_sim_time, anim_dt);
+            }
         }
-        for remote in self.remotes.values_mut() {
-            remote.step_animation(renderer, self.timestep.total_sim_time, anim_dt);
+        for (id, remote) in self.remotes.iter_mut() {
+            let band = crate::character_rig::anim_lod_band(remote.pos.distance(cam_pos));
+            if crate::character_rig::anim_lod_due(band, *id, anim_frame) {
+                remote.step_animation(renderer, self.timestep.total_sim_time, anim_dt);
+            }
         }
 
         let mut world_draws = Vec::with_capacity(512);
@@ -6084,6 +6094,11 @@ impl GameApp {
         }
         if !self.net.as_ref().is_some_and(|n| n.connected) {
             for bot in &self.bots {
+                if crate::character_rig::anim_lod_band(bot.pos.distance(cam_pos))
+                    == crate::character_rig::AnimLodBand::Culled
+                {
+                    continue;
+                }
                 if self.screenshot_path.is_none()
                     || self.test_bullet_time
                     || self.raid.is_some()
@@ -6094,6 +6109,11 @@ impl GameApp {
             }
         }
         for rp in self.remotes.values() {
+            if crate::character_rig::anim_lod_band(rp.pos.distance(cam_pos))
+                == crate::character_rig::AnimLodBand::Culled
+            {
+                continue;
+            }
             rp.append_draws(&map.assets, self.player.bullet_time_blend, &mut world_draws);
         }
         self.ballistics
