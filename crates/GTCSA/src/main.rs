@@ -6,6 +6,7 @@ mod cs2_map_import;
 mod explosives;
 mod gta_persist;
 mod hud_view;
+mod icon_assets;
 mod lane_graph;
 mod map_de_snow;
 mod map_hk_cyberpunk;
@@ -5137,6 +5138,7 @@ impl ApplicationHandler for GameApp {
         }
         let attrs = Window::default_attributes()
             .with_title("GTCSA — Cyberpunk Third-Person Tactical Shooter (Rust + wgpu)")
+            .with_window_icon(crate::icon_assets::window_icon())
             .with_inner_size(winit::dpi::LogicalSize::new(1280, 720));
         let win = Arc::new(event_loop.create_window(attrs).expect("create window"));
         let ctx = RenderContext::new(win.clone(), self.render_options);

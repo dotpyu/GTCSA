@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=GTCSA
+GenericName=Tactical Shooter
+Comment=Cyberpunk Hong Kong third-person tactical shooter
+Exec=GTCSA
+TryExec=GTCSA
+Icon=gtcsa
+Terminal=false
+Categories=Game;ActionGame;
+Keywords=shooter;tactical;cyberpunk;fps;tps;
+StartupNotify=true
+StartupWMClass=GTCSA

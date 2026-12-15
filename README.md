@@ -1,8 +1,12 @@
 # GTCSA — Cyberpunk Hong Kong Third-Person Tactical Shooter (Rust + wgpu)
 
+<p align="center">
+  <img src="assets/icon/png/icon-256.png" alt="GTCSA application icon: a helmeted operator with mint visor optics above a neon Hong Kong skyline" width="160">
+</p>
+
 **GTCSA** is a third-person tactical action shooter built from scratch in **Rust** and **wgpu** on the modular **CS3** engine (`rapier3d` hybrid physics, `kira` spatial audio, procedural mesh destruction, rigged GLB characters, and Bullet Time).
 
-This document covers the **v0.2.1** release line, whose baseline consolidates the v0.1.2 engine, level and character work with the v0.2 game modes, multiplayer protocol and splash menu.
+This document covers the **v0.2.1** release line, whose baseline consolidates the v0.1.2 engine, level and character work with the v0.2 game modes, multiplayer protocol and splash menu. The **v0.2.2** line adds the application icon and branding pass documented below.
 
 ---
 
@@ -170,6 +174,35 @@ Useful command-line flags:
 | `--no-postfx` / `--tod <hour>` / `--stats` | Post-processing, time-of-day and stats overrides |
 | `--gta-police-demo patrol\|caiman\|bearcat` | Capture harness: parks a responding police unit at the Des Voeux market beat with its crew deployed |
 | `--test-shatter` / `--bullet-time` | Destruction and slow-motion test harnesses |
+
+---
+
+## Application icon & branding (v0.2.2)
+
+The icon artwork (`assets/icon/game-icon.png`, 1024×1024 RGBA, the unmodified master) is converted into every per-platform artifact by one script, and every packaging reference is checked by one validator:
+
+```bash
+python3 -m pip install pillow
+python3 tools/gen_game_icon.py      # regenerate (only needed when the master changes)
+python3 tools/validate_icons.py     # stdlib-only CI check, no Pillow required
+```
+
+| Artifact | Purpose |
+|---|---|
+| `assets/icon/game-icon.png` | Master 1024×1024 RGBA artwork (kept byte-identical to the source) |
+| `assets/icon/gtcsa.ico` | Windows exe/shortcut icon — 16/24/32/48/64/128/256 px frames (DIB below 128 px, PNG above) |
+| `assets/icon/gtcsa.icns` | macOS app-bundle icon — `icp4`…`ic14`, 16–1024 px at @1x and @2x |
+| `assets/icon/png/icon-<N>.png` | Linux hicolor PNGs at 16/24/32/48/64/128/256/512 px |
+| `assets/icon/linux/gtcsa.desktop` | freedesktop launcher with `Icon=gtcsa`, `Exec=GTCSA` |
+| `docs/media/gtcsa-social-preview.png` | 1280×640 GitHub social preview (upload manually in repo settings) |
+
+Wiring:
+
+- **Runtime window:** [`crates/GTCSA/src/icon_assets.rs`](crates/GTCSA/src/icon_assets.rs) embeds `assets/icon/png/icon-256.png` with `include_bytes!`, decodes it to RGBA and applies it through `winit::window::Icon::from_rgba` in `resumed()`. If decoding or validation fails it logs once and falls back to a procedural 32×32 tile, so boot never aborts on a broken asset.
+- **Windows:** [`crates/GTCSA/build.rs`](crates/GTCSA/build.rs) compiles `assets/icon/gtcsa.ico` plus `FileDescription`/`ProductName`/`ProductVersion`/`FileVersion` version info into the exe via `winres`; the release zip also ships `gtcsa.ico` for shortcuts.
+- **macOS:** the release job assembles `GTCSA.app` with `Contents/Resources/gtcsa.icns` and `CFBundleIconFile=gtcsa.icns` in `Info.plist`. The game still resolves `assets/` relative to the working directory, so launch it from the extracted folder (`./GTCSA.app/Contents/MacOS/GTCSA`); the bundle supplies the Dock/Finder icon.
+- **Linux:** the release tarball ships `share/icons/hicolor/<N>x<N>/apps/gtcsa.png` for all eight sizes plus `share/applications/gtcsa.desktop`, so `cp -r share/* /usr/local/share/` installs a launcher with the icon.
+- **CI gate:** `.github/workflows/release.yml` runs `tools/validate_icons.py` in a dedicated job before any platform build starts.
 
 ---
 
