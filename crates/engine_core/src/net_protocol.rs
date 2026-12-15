@@ -22,6 +22,20 @@
 //!   working and preserves an undecodable payload as [`ModeStateData::Raw`].
 //! * The Worker accepts the `GTA` room id for protocol-3 peers only; v2 peers
 //!   get HTTP 400/409 and keep every existing room id working.
+//!
+//! v0.2.3 character customization and drivable vehicles (still protocol v3,
+//! purely additive):
+//!
+//! * [`CharacterAppearanceNet`] is a fixed 10 byte mirror of the `GTCSA`
+//!   crate's `CharacterAppearance`. The gameplay type stays in `GTCSA`;
+//!   `engine_core` only knows the byte layout so it never depends on gameplay.
+//! * [`NetVehicleState`] is an optional `vehicle` field on the per-frame
+//!   player `state` message. Every field is `#[serde(default)]` and the whole
+//!   payload is transported as `Option<NetVehicleState>`, so a peer that
+//!   predates v0.2.3 simply keeps sending and reading frames without it.
+//! * [`PeerPresenceNet`] is the `peer_join` / `char_select` payload carrying the
+//!   optional appearance mirror. The Worker validates both additions, relays
+//!   them and never simulates them.
 
 use std::collections::BTreeMap;
 
@@ -766,6 +780,237 @@ impl GtaNetState {
     }
 }
 
+// ---------------------------------------------------------------------------
+// v0.2.3 custom character appearance mirror and drivable vehicle snapshots.
+// ---------------------------------------------------------------------------
+
+/// Number of bytes in the [`CharacterAppearanceNet`] mirror.
+pub const APPEARANCE_WIRE_LEN: usize = 10;
+
+/// Slot 0: appearance layout version ([`APPEARANCE_SCHEMA_VERSION`]).
+pub const APPEARANCE_SLOT_VERSION: usize = 0;
+/// Slot 1: base rig id (`0=Sul .. 8=Police`).
+pub const APPEARANCE_SLOT_BASE_RIG: usize = 1;
+/// Slot 2: skin tone index (`0..=6`).
+pub const APPEARANCE_SLOT_SKIN: usize = 2;
+/// Slot 3: hair colour index (`0..=8`).
+pub const APPEARANCE_SLOT_HAIR: usize = 3;
+/// Slot 4: top palette index (`0..=16`).
+pub const APPEARANCE_SLOT_TOP: usize = 4;
+/// Slot 5: bottom palette index (`0..=12`).
+pub const APPEARANCE_SLOT_BOTTOM: usize = 5;
+/// Slot 6: accent index (`0..=8`).
+pub const APPEARANCE_SLOT_ACCENT: usize = 6;
+/// Slot 7: headwear id (`0=None .. 5=Beanie`).
+pub const APPEARANCE_SLOT_HEADWEAR: usize = 7;
+/// Slot 8: back gear id (`0=None .. 3=ShoulderHolster`).
+pub const APPEARANCE_SLOT_BACK_GEAR: usize = 8;
+/// Slot 9: build preset (`0=Lean .. 3=Tall`).
+pub const APPEARANCE_SLOT_BUILD: usize = 9;
+
+/// Appearance layout version written into [`APPEARANCE_SLOT_VERSION`].
+pub const APPEARANCE_SCHEMA_VERSION: u8 = 1;
+
+/// Highest accepted value per slot; the Worker mirrors this exact table.
+///
+/// Slot 0 also accepts `0`, which is what an all-zero legacy array carries.
+pub const APPEARANCE_SLOT_MAX: [u8; APPEARANCE_WIRE_LEN] = [1, 8, 6, 8, 16, 12, 8, 5, 3, 3];
+
+/// Wire mirror of the `GTCSA` crate's `CharacterAppearance`.
+///
+/// The gameplay type owns the meaning of every slot; `engine_core` only fixes
+/// the byte layout so the SFU and the Rust client agree on the wire without
+/// `engine_core` depending on `GTCSA`. Serialised as a 10 element JSON array:
+///
+/// ```text
+/// [version, base_rig, skin, hair, top, bottom, accent, headwear, back_gear, build]
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct CharacterAppearanceNet {
+    slots: [u8; APPEARANCE_WIRE_LEN],
+}
+
+impl CharacterAppearanceNet {
+    /// Builds a mirror from the gameplay fields, stamping the current version.
+    pub const fn new(
+        base_rig: u8,
+        skin: u8,
+        hair: u8,
+        top: u8,
+        bottom: u8,
+        accent: u8,
+        headwear: u8,
+        back_gear: u8,
+        build: u8,
+    ) -> Self {
+        Self {
+            slots: [
+                APPEARANCE_SCHEMA_VERSION,
+                base_rig,
+                skin,
+                hair,
+                top,
+                bottom,
+                accent,
+                headwear,
+                back_gear,
+                build,
+            ],
+        }
+    }
+
+    /// Wraps a raw 10 byte array (already in slot order).
+    pub const fn from_bytes(slots: [u8; APPEARANCE_WIRE_LEN]) -> Self {
+        Self { slots }
+    }
+
+    /// Raw 10 byte array in slot order.
+    pub const fn to_bytes(self) -> [u8; APPEARANCE_WIRE_LEN] {
+        self.slots
+    }
+
+    pub const fn version(self) -> u8 {
+        self.slots[APPEARANCE_SLOT_VERSION]
+    }
+
+    pub const fn base_rig(self) -> u8 {
+        self.slots[APPEARANCE_SLOT_BASE_RIG]
+    }
+
+    pub const fn skin(self) -> u8 {
+        self.slots[APPEARANCE_SLOT_SKIN]
+    }
+
+    pub const fn hair(self) -> u8 {
+        self.slots[APPEARANCE_SLOT_HAIR]
+    }
+
+    pub const fn top(self) -> u8 {
+        self.slots[APPEARANCE_SLOT_TOP]
+    }
+
+    pub const fn bottom(self) -> u8 {
+        self.slots[APPEARANCE_SLOT_BOTTOM]
+    }
+
+    pub const fn accent(self) -> u8 {
+        self.slots[APPEARANCE_SLOT_ACCENT]
+    }
+
+    pub const fn headwear(self) -> u8 {
+        self.slots[APPEARANCE_SLOT_HEADWEAR]
+    }
+
+    pub const fn back_gear(self) -> u8 {
+        self.slots[APPEARANCE_SLOT_BACK_GEAR]
+    }
+
+    pub const fn build(self) -> u8 {
+        self.slots[APPEARANCE_SLOT_BUILD]
+    }
+
+    /// Every slot inside [`APPEARANCE_SLOT_MAX`]. The Worker applies the same
+    /// rule, so anything it relays is guaranteed to pass here.
+    pub fn is_valid(self) -> bool {
+        self.slots
+            .iter()
+            .zip(APPEARANCE_SLOT_MAX.iter())
+            .all(|(slot, max)| slot <= max)
+    }
+}
+
+impl Default for CharacterAppearanceNet {
+    /// Version 1 with every selector at index 0 (the default Sul look).
+    fn default() -> Self {
+        Self::from_bytes([APPEARANCE_SCHEMA_VERSION, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+    }
+}
+
+/// Flag bits carried in [`NetVehicleState::flags`].
+pub mod vehicle_flags {
+    /// Engine running.
+    pub const ENGINE_ON: u8 = 1 << 0;
+    /// Siren / beacon on (police car, ambulance).
+    pub const SIREN_ON: u8 = 1 << 1;
+    /// A player is in a seat.
+    pub const OCCUPIED: u8 = 1 << 2;
+    /// Chassis destroyed / undrivable.
+    pub const WRECKED: u8 = 1 << 3;
+    /// Handbrake pulled.
+    pub const BRAKING: u8 = 1 << 4;
+
+    /// Bits this protocol version defines; anything else is reserved.
+    pub const KNOWN: u8 = ENGINE_ON | SIREN_ON | OCCUPIED | WRECKED | BRAKING;
+}
+
+/// Replicated state of one drivable vehicle (protocol v3, v0.2.3 additive).
+///
+/// Transported as `Option<NetVehicleState>` on the per-frame player `state`
+/// message, normally under the key `vehicle`. Every field defaults, so a
+/// v0.2.2 peer that never sends the payload keeps parsing perfectly and a
+/// v0.2.2 client simply ignores the extra key.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct NetVehicleState {
+    /// Room-stable vehicle id (network id of the spawned car).
+    #[serde(default)]
+    pub id: u32,
+    /// Vehicle archetype id owned by gameplay (`hk_taxi`, `minibus_red`, ...).
+    #[serde(default)]
+    pub kind: String,
+    /// World-space chassis position in metres.
+    #[serde(default)]
+    pub position: [f32; 3],
+    /// Chassis heading around the Y axis, radians.
+    #[serde(default)]
+    pub yaw: f32,
+    /// World-space linear velocity in m/s.
+    #[serde(default)]
+    pub velocity: [f32; 3],
+    /// Chassis hit points; gameplay decides when it reaches zero.
+    #[serde(default)]
+    pub hp: f32,
+    /// Bit field described by [`vehicle_flags`].
+    #[serde(default)]
+    pub flags: u8,
+}
+
+impl NetVehicleState {
+    pub const fn has_flag(&self, flag: u8) -> bool {
+        self.flags & flag != 0
+    }
+
+    pub const fn siren_on(&self) -> bool {
+        self.has_flag(vehicle_flags::SIREN_ON)
+    }
+
+    pub const fn is_occupied(&self) -> bool {
+        self.has_flag(vehicle_flags::OCCUPIED)
+    }
+
+    /// Planar speed in m/s (Y is ignored, cars do not fly).
+    pub fn planar_speed(&self) -> f32 {
+        (self.velocity[0] * self.velocity[0] + self.velocity[2] * self.velocity[2]).sqrt()
+    }
+}
+
+/// `peer_join` / `char_select` payload (protocol v3, v0.2.3 additive).
+///
+/// The `character` string stays the legacy v1 rig id; `appearance` carries the
+/// full customisation and defaults to the default look when a peer predates
+/// v0.2.3 and omits it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct PeerPresenceNet {
+    #[serde(default)]
+    pub id: u32,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub character: String,
+    #[serde(default)]
+    pub appearance: CharacterAppearanceNet,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1065,5 +1310,142 @@ mod tests {
         assert_eq!(state.reputation, 0);
         assert!(state.mission.is_none());
         assert!(state.events.is_empty());
+    }
+
+    #[test]
+    fn appearance_mirror_round_trips_as_ten_bytes() {
+        let appearance = CharacterAppearanceNet::new(4, 3, 6, 9, 2, 1, 3, 2, 1);
+        assert_eq!(appearance.version(), APPEARANCE_SCHEMA_VERSION);
+        assert_eq!(appearance.base_rig(), 4);
+        assert_eq!(appearance.skin(), 3);
+        assert_eq!(appearance.hair(), 6);
+        assert_eq!(appearance.top(), 9);
+        assert_eq!(appearance.bottom(), 2);
+        assert_eq!(appearance.accent(), 1);
+        assert_eq!(appearance.headwear(), 3);
+        assert_eq!(appearance.back_gear(), 2);
+        assert_eq!(appearance.build(), 1);
+        assert!(appearance.is_valid());
+        assert_eq!(appearance.to_bytes().len(), APPEARANCE_WIRE_LEN);
+
+        let wire = serde_json::to_value(appearance).unwrap();
+        assert_eq!(wire.as_array().map(Vec::len), Some(APPEARANCE_WIRE_LEN));
+        let parsed: CharacterAppearanceNet = serde_json::from_value(wire).unwrap();
+        assert_eq!(parsed, appearance);
+    }
+
+    #[test]
+    fn appearance_default_and_legacy_all_zero_arrays_are_accepted() {
+        let default = CharacterAppearanceNet::default();
+        assert_eq!(default.version(), APPEARANCE_SCHEMA_VERSION);
+        assert!(default.is_valid());
+        // A peer that predates v0.2.3 writes an all-zero array.
+        let legacy = CharacterAppearanceNet::from_bytes([0; APPEARANCE_WIRE_LEN]);
+        assert_eq!(legacy.version(), 0);
+        assert!(legacy.is_valid());
+        // Out-of-range selectors and future layout versions are rejected.
+        let mut bad_rig = default;
+        bad_rig.slots[APPEARANCE_SLOT_BASE_RIG] = 9;
+        assert!(!bad_rig.is_valid());
+        let mut bad_version = default;
+        bad_version.slots[APPEARANCE_SLOT_VERSION] = 2;
+        assert!(!bad_version.is_valid());
+        // The mirror is exactly ten bytes; shorter arrays fail to parse.
+        assert!(
+            serde_json::from_value::<CharacterAppearanceNet>(serde_json::json!([1, 0, 0])).is_err()
+        );
+    }
+
+    #[test]
+    fn presence_payload_defaults_appearance_for_old_peers() {
+        let wire = serde_json::json!({ "id": 2, "name": "Bravo", "character": "ninja" });
+        let presence: PeerPresenceNet = serde_json::from_value(wire).unwrap();
+        assert_eq!(presence.id, 2);
+        assert_eq!(presence.character, "ninja");
+        assert_eq!(presence.appearance, CharacterAppearanceNet::default());
+
+        let custom = PeerPresenceNet {
+            id: 2,
+            name: "Bravo".into(),
+            character: "ninja".into(),
+            appearance: CharacterAppearanceNet::new(2, 1, 4, 3, 1, 2, 1, 0, 0),
+        };
+        let back: PeerPresenceNet =
+            serde_json::from_value(serde_json::to_value(&custom).unwrap()).unwrap();
+        assert_eq!(back, custom);
+    }
+
+    #[test]
+    fn vehicle_state_defaults_every_field_and_round_trips() {
+        // A v0.2.3 frame with no vehicle payload parses with every field at
+        // its default, which is what an old peer's `state` frame looks like.
+        let empty: NetVehicleState = serde_json::from_value(serde_json::json!({})).unwrap();
+        assert_eq!(empty, NetVehicleState::default());
+        assert_eq!(empty.id, 0);
+        assert!(!empty.is_occupied());
+        assert!(!empty.siren_on());
+        assert_eq!(empty.planar_speed(), 0.0);
+
+        let car = NetVehicleState {
+            id: 12,
+            kind: "hk_taxi".into(),
+            position: [12.5, 0.6, -8.0],
+            yaw: 1.25,
+            velocity: [3.0, 0.0, 4.0],
+            hp: 880.0,
+            flags: vehicle_flags::ENGINE_ON | vehicle_flags::SIREN_ON | vehicle_flags::OCCUPIED,
+        };
+        assert!(car.siren_on());
+        assert!(car.is_occupied());
+        assert!(!car.has_flag(vehicle_flags::WRECKED));
+        assert_eq!(car.planar_speed(), 5.0);
+        assert_eq!(car.flags & !vehicle_flags::KNOWN, 0);
+
+        let wire = serde_json::to_value(&car).unwrap();
+        let back: NetVehicleState = serde_json::from_value(wire).unwrap();
+        assert_eq!(back, car);
+    }
+
+    #[test]
+    fn player_state_frames_stay_compatible_with_and_without_vehicle() {
+        // Mirror of the additive `PlayerNetState` extension: `vehicle` and
+        // `appearance` are optional and defaulted.
+        #[derive(Serialize, Deserialize)]
+        struct StateFrame {
+            pos: [f32; 3],
+            hp: f32,
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            vehicle: Option<NetVehicleState>,
+            #[serde(default)]
+            appearance: CharacterAppearanceNet,
+        }
+
+        let old = serde_json::json!({ "pos": [1.0, 2.0, 3.0], "hp": 100.0 });
+        let parsed: StateFrame = serde_json::from_value(old).unwrap();
+        assert!(parsed.vehicle.is_none());
+        assert_eq!(parsed.appearance, CharacterAppearanceNet::default());
+        // Re-serialising a v0.2.2 peer keeps the frame free of v0.2.3 keys.
+        let back = serde_json::to_value(&parsed).unwrap();
+        assert!(back.get("vehicle").is_none());
+
+        let driving = serde_json::json!({
+            "pos": [1.0, 2.0, 3.0],
+            "hp": 100.0,
+            "vehicle": { "id": 7, "kind": "minibus_red", "position": [4.0, 0.5, 6.0],
+                         "yaw": 0.5, "velocity": [2.0, 0.0, 0.0], "hp": 1200.0, "flags": 5 }
+        });
+        let parsed: StateFrame = serde_json::from_value(driving).unwrap();
+        let vehicle = parsed.vehicle.expect("vehicle payload");
+        assert_eq!(vehicle.kind, "minibus_red");
+        assert!(vehicle.is_occupied());
+        assert!(!vehicle.siren_on());
+        // Unknown future keys inside the vehicle payload are still tolerated.
+        let future = serde_json::json!({
+            "pos": [0.0, 0.0, 0.0], "hp": 1.0,
+            "vehicle": { "id": 3, "kind": "cyber_coupe", "steer_angle": 0.2 }
+        });
+        let parsed: StateFrame = serde_json::from_value(future).unwrap();
+        assert_eq!(parsed.vehicle.map(|v| v.id), Some(3));
+        assert_eq!(PROTOCOL_VERSION, 3);
     }
 }
