@@ -1,0 +1,1167 @@
+//! Workstream D3: road ribbons fitted to revised street centrelines.
+//!
+//! A [`StreetSpec`] is a polyline in the XZ plane plus a road section: a
+//! carriageway, a curb, a continuous footpath and a frontage bay on each side.
+//! [`Street`] samples that polyline by **cumulative arc length**, so every
+//! derived surface (carriageway, curb, walk, frontage bay, lane, parking bay,
+//! collider) shares one station coordinate system.  That is what keeps tyres
+//! and feet on the same grade:
+//!
+//! * [`Street::height_at_station`] is the single grade function;
+//! * [`Street::surface_height`] answers the ground query for the street layer;
+//! * [`Street::colliders`] emits stepped boxes whose **top face** is sampled
+//!   from the same function, so a collider can never disagree with the query by
+//!   more than [`COLLIDER_HEIGHT_EPS_M`];
+//! * [`Street::build_meshes`] emits the visible road, curb, walk and bay with
+//!   metre UVs (`u` carries accumulated distance, so a seam between two chunks
+//!   never restarts the texture).
+//!
+//! Intersections are *trimmed*, not overlapped: the first and last
+//! [`StreetSpec::trim_start_m`] / [`StreetSpec::trim_end_m`] metres belong to
+//! the junction owner and are left out of the ribbon.  Bridges live on their own
+//! [`StreetLayer`], so a deck over the road is a separate surface with its own
+//! collider instead of a raised patch of road.
+
+#![allow(dead_code)] // D3 surface API consumed by the compiler and B/E/H
+
+use engine_render::mesh::{CpuMesh, Vertex};
+use glam::{Quat, Vec2, Vec3};
+
+/// Standard curb rise (metres).
+pub const CURB_HEIGHT_M: f32 = 0.12;
+/// Curb stone width (metres).
+pub const CURB_WIDTH_M: f32 = 0.15;
+/// Continuous footpath width required by the brief (metres).
+pub const WALK_WIDTH_M: f32 = 2.4;
+/// Narrowest footpath the route may ever pinch to (metres).
+pub const MIN_WALK_WIDTH_M: f32 = 1.8;
+/// Depth of the frontage-facing shop bay behind the walk (metres).
+pub const FRONTAGE_BAY_M: f32 = 2.0;
+/// Clearance kept between the footpath edge and a parcel frontage (metres).
+pub const PARCEL_CLEARANCE_M: f32 = 0.5;
+/// Smallest horizontal turn radius a 7 m vehicle may be asked to take.
+pub const MIN_TURN_RADIUS_M: f32 = 12.0;
+/// Ribbon tessellation step (metres).
+pub const RIBBON_STEP_M: f32 = 2.0;
+/// Collider step on a ramp: `0.5 m` at 1:12 stays inside the 3 cm tolerance.
+pub const RAMP_STEP_M: f32 = 0.5;
+/// Chaikin corner-cut passes applied to the authored centreline.
+pub const CENTRELINE_FILLET_PASSES: usize = 2;
+/// Largest accepted difference between a collider top and the ground query.
+pub const COLLIDER_HEIGHT_EPS_M: f32 = 0.03;
+/// Curb height left at a dropped crossing (metres).
+pub const DROPPED_CURB_M: f32 = 0.02;
+
+/// Which layered surface a query addresses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum StreetLayer {
+    /// Road, curb, walk and frontage bay at grade.
+    Street,
+    /// Elevated deck; overlaps [`StreetLayer::Street`] in plan view.
+    Bridge,
+}
+
+impl StreetLayer {
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Street => "street",
+            Self::Bridge => "bridge",
+        }
+    }
+}
+
+/// One grade key: the road height at a station.
+#[derive(Clone, Copy, Debug)]
+pub struct GradeKey {
+    pub station_m: f32,
+    pub height_m: f32,
+}
+
+/// A bridge deck over a street, positioned by station across the carriageway.
+#[derive(Clone, Copy, Debug)]
+pub struct BridgeSpec {
+    pub id: &'static str,
+    /// Street station the deck is centred on.
+    pub station_m: f32,
+    /// Deck top height above the street grade (metres).
+    pub clearance_m: f32,
+    /// Deck thickness (metres).
+    pub thickness_m: f32,
+    /// Deck width along the street (metres).
+    pub width_m: f32,
+    /// Deck span across the street (metres, centred on the centreline).
+    pub span_m: f32,
+    /// Pier lateral offsets from the centreline (metres); empty means a
+    /// cantilevered deck that needs no pier.
+    pub pier_offsets_m: &'static [f32],
+}
+
+/// Authored input for one street ribbon.
+#[derive(Clone, Copy, Debug)]
+pub struct StreetSpec {
+    pub id: &'static str,
+    pub label: &'static str,
+    /// Centreline control points in world XZ (metres).
+    pub points: &'static [(f32, f32)],
+    /// Half carriageway width (metres).
+    pub half_carriageway_m: f32,
+    pub walk_m: f32,
+    pub bay_m: f32,
+    /// Metres handed to the west junction owner and left out of this ribbon.
+    pub trim_start_m: f32,
+    /// Metres handed to the east junction owner and left out of this ribbon.
+    pub trim_end_m: f32,
+    pub grade: &'static [GradeKey],
+    /// `(start, end)` station ranges where the curb is dropped for a crossing.
+    pub dropped_crossings: &'static [(f32, f32)],
+    pub bridges: &'static [BridgeSpec],
+}
+
+/// A sampled centreline frame.
+#[derive(Clone, Copy, Debug)]
+pub struct Frame {
+    pub station_m: f32,
+    pub pos: Vec2,
+    pub dir: Vec2,
+    pub normal: Vec2,
+    pub yaw_rad: f32,
+}
+
+/// A stepped collider emitted by a ribbon or a deck.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StreetCollider {
+    pub center: Vec3,
+    pub half: Vec3,
+    pub layer: StreetLayer,
+    pub kind: StreetColliderKind,
+}
+
+/// What part of the section a collider stands in for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StreetColliderKind {
+    Carriageway,
+    Walk,
+    FrontageBay,
+    BridgeDeck,
+    BridgePier,
+}
+
+impl StreetColliderKind {
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Carriageway => "carriageway",
+            Self::Walk => "walk",
+            Self::FrontageBay => "frontage_bay",
+            Self::BridgeDeck => "bridge_deck",
+            Self::BridgePier => "bridge_pier",
+        }
+    }
+
+    /// Ground colliders carry a player/vehicle; deck and pier are structure.
+    pub const fn is_ground(self) -> bool {
+        matches!(self, Self::Carriageway | Self::Walk | Self::FrontageBay)
+    }
+}
+
+/// A resolved street ribbon.
+#[derive(Clone, Debug)]
+pub struct Street {
+    pub spec: StreetSpec,
+    points: Vec<Vec2>,
+    cum: Vec<f32>,
+    length_m: f32,
+    bridges: Vec<BridgeDeck>,
+}
+
+/// A resolved bridge deck.
+#[derive(Clone, Copy, Debug)]
+pub struct BridgeDeck {
+    pub id: &'static str,
+    pub station_m: f32,
+    pub center: Vec3,
+    pub yaw_rad: f32,
+    pub half: Vec3,
+    pub pier_offsets_m: &'static [f32],
+}
+
+impl Street {
+    pub fn new(spec: StreetSpec) -> Self {
+        assert!(spec.points.len() >= 2, "a street needs two control points");
+        let mut points: Vec<Vec2> = spec.points.iter().map(|(x, z)| Vec2::new(*x, *z)).collect();
+        // Greybox centrelines are authored as a few control points; cutting the
+        // corners twice keeps the tangents continuous enough that a 7.9 m lateral
+        // offset never projects onto the wrong side of the curb band.
+        for _ in 0..CENTRELINE_FILLET_PASSES {
+            points = fillet_polyline(&points);
+        }
+        let mut cum = Vec::with_capacity(points.len());
+        let mut total = 0.0_f32;
+        for pair in points.windows(2) {
+            cum.push(total);
+            total += pair[1].distance(pair[0]);
+        }
+        cum.push(total);
+        assert!(total > 1.0, "street {} is too short", spec.id);
+        let mut street = Self {
+            spec,
+            points,
+            cum,
+            length_m: total,
+            bridges: Vec::new(),
+        };
+        street.bridges = spec
+            .bridges
+            .iter()
+            .map(|bridge| {
+                let frame = street.sample(bridge.station_m);
+                let height = street.height_at_station(bridge.station_m) + bridge.clearance_m;
+                let half = Vec3::new(
+                    bridge.span_m * 0.5,
+                    bridge.thickness_m * 0.5,
+                    bridge.width_m * 0.5,
+                );
+                BridgeDeck {
+                    id: bridge.id,
+                    station_m: bridge.station_m,
+                    center: Vec3::new(frame.pos.x, height - half.y, frame.pos.y),
+                    // The deck crosses the street, so its long axis is the
+                    // street normal.
+                    yaw_rad: frame.yaw_rad + std::f32::consts::FRAC_PI_2,
+                    half,
+                    pier_offsets_m: bridge.pier_offsets_m,
+                }
+            })
+            .collect();
+        street
+    }
+
+    /// Full polyline length in metres.
+    pub fn length_m(&self) -> f32 {
+        self.length_m
+    }
+
+    /// Station handed to the west junction.
+    pub fn start_station_m(&self) -> f32 {
+        self.spec.trim_start_m.clamp(0.0, self.length_m - 1.0)
+    }
+
+    /// Station handed to the east junction.
+    pub fn end_station_m(&self) -> f32 {
+        (self.length_m - self.spec.trim_end_m).max(self.start_station_m() + 1.0)
+    }
+
+    /// Length of the trimmed (owned) ribbon.
+    pub fn kept_length_m(&self) -> f32 {
+        self.end_station_m() - self.start_station_m()
+    }
+
+    /// Half width reserved for the carriageway, curb and footpath.
+    pub fn corridor_half_m(&self) -> f32 {
+        self.spec.half_carriageway_m + CURB_WIDTH_M + self.spec.walk_m
+    }
+
+    /// Half width a parcel edge must stay outside of (section + clearance).
+    pub fn keep_out_half_m(&self) -> f32 {
+        self.corridor_half_m() + PARCEL_CLEARANCE_M
+    }
+
+    /// Half width covered by the visible ribbon, frontage bay included.
+    pub fn outer_half_m(&self) -> f32 {
+        self.corridor_half_m() + self.spec.bay_m
+    }
+
+    /// Samples the centreline at a station, clamped to the authored polyline.
+    pub fn sample(&self, station_m: f32) -> Frame {
+        let station = station_m.clamp(0.0, self.length_m);
+        let mut index = 0usize;
+        while index + 2 < self.cum.len() && station > self.cum[index + 1] {
+            index += 1;
+        }
+        let a = self.points[index];
+        let b = self.points[index + 1];
+        let span = (self.cum[index + 1] - self.cum[index]).max(1e-4);
+        let t = ((station - self.cum[index]) / span).clamp(0.0, 1.0);
+        let pos = a + (b - a) * t;
+        let dir = (b - a).normalize_or_zero();
+        let normal = Vec2::new(-dir.y, dir.x);
+        Frame {
+            station_m: station,
+            pos,
+            dir,
+            normal,
+            yaw_rad: dir.y.atan2(dir.x) * -1.0,
+        }
+    }
+
+    /// Nearest `(station, lateral)` for a world XZ position.
+    ///
+    /// `lateral` is positive on the centreline normal side.  Each segment is
+    /// measured in **its own frame** instead of against the nearest point, so a
+    /// point on the outside of a greybox kink is still classified against the
+    /// section it actually belongs to.  A point beyond either end reports a
+    /// station outside the authored range so the section query rejects it.
+    pub fn project(&self, pos: Vec2) -> (f32, f32) {
+        let mut best: Option<(f32, f32, f32)> = None;
+        for index in 0..self.points.len() - 1 {
+            let a = self.points[index];
+            let ab = self.points[index + 1] - a;
+            let len_sq = ab.length_squared();
+            if len_sq <= 1e-8 {
+                continue;
+            }
+            let length = len_sq.sqrt();
+            let dir = ab / length;
+            let normal = Vec2::new(-dir.y, dir.x);
+            let t = (pos - a).dot(ab) / len_sq;
+            let along = t.clamp(0.0, 1.0);
+            let station = if t < 0.0 {
+                -0.5
+            } else if t > 1.0 {
+                self.length_m + 0.5
+            } else {
+                self.cum[index] + length * along
+            };
+            let lateral = (pos - (a + ab * along)).dot(normal);
+            // Prefer an interior segment; an overshoot candidate is only used
+            // when no interior one exists.
+            let score = if t < 0.0 || t > 1.0 {
+                lateral.abs() + 1.0e5
+            } else {
+                lateral.abs()
+            };
+            if best.is_none_or(|(best_score, _, _)| score < best_score) {
+                best = Some((score, station, lateral));
+            }
+        }
+        match best {
+            Some((_, station, lateral)) => (station, lateral),
+            None => (self.start_station_m(), 0.0),
+        }
+    }
+
+    /// Arc length of the *closest* point on the centreline.
+    ///
+    /// Unlike [`Street::project`], which answers in the frame of the section a
+    /// point actually faces, this always returns a station inside
+    /// `[0, length]`.  The parcel re-cut uses it to decide whether a footprint
+    /// crosses a junction trim, so a parcel merely sitting beside a bowed
+    /// centreline is not mistaken for one straddling the trim.
+    pub fn station_clamped(&self, pos: Vec2) -> f32 {
+        let mut best = (f32::MAX, 0.0_f32);
+        for index in 0..self.points.len() - 1 {
+            let a = self.points[index];
+            let ab = self.points[index + 1] - a;
+            let len_sq = ab.length_squared();
+            if len_sq <= 1e-8 {
+                continue;
+            }
+            let t = ((pos - a).dot(ab) / len_sq).clamp(0.0, 1.0);
+            let distance = pos.distance(a + ab * t);
+            if distance < best.0 {
+                best = (distance, self.cum[index] + len_sq.sqrt() * t);
+            }
+        }
+        best.1
+    }
+
+    /// Nearest polyline segment as `(start, unit direction, unit normal)`.
+    ///
+    /// Used by the parcel re-cut so a lot is trimmed against the straight piece
+    /// of centreline that actually passes it, not against a frame that has
+    /// already turned.
+    pub fn nearest_segment(&self, pos: Vec2) -> (Vec2, Vec2, Vec2) {
+        let mut best = (f32::MAX, self.points[0], Vec2::X);
+        for index in 0..self.points.len() - 1 {
+            let a = self.points[index];
+            let b = self.points[index + 1];
+            let ab = b - a;
+            let len_sq = ab.length_squared();
+            if len_sq <= 1e-8 {
+                continue;
+            }
+            let t = ((pos - a).dot(ab) / len_sq).clamp(0.0, 1.0);
+            let distance = pos.distance(a + ab * t);
+            if distance < best.0 {
+                best = (distance, a, ab.normalize_or_zero());
+            }
+        }
+        let normal = Vec2::new(-best.2.y, best.2.x);
+        (best.1, best.2, normal)
+    }
+
+    /// The single grade function every surface and collider reads.
+    pub fn height_at_station(&self, station_m: f32) -> f32 {
+        let keys = self.spec.grade;
+        if keys.is_empty() {
+            return 0.0;
+        }
+        let station = station_m.clamp(0.0, self.length_m);
+        if station <= keys[0].station_m {
+            return keys[0].height_m;
+        }
+        for pair in keys.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            if station <= b.station_m {
+                let span = (b.station_m - a.station_m).max(1e-4);
+                let t = (station - a.station_m) / span;
+                return a.height_m + (b.height_m - a.height_m) * t;
+            }
+        }
+        keys[keys.len() - 1].height_m
+    }
+
+    /// Local gradient `dh/ds` at a station.
+    pub fn slope_at_station(&self, station_m: f32) -> f32 {
+        let delta = 0.25_f32;
+        let a = self.height_at_station((station_m - delta).max(0.0));
+        let b = self.height_at_station((station_m + delta).min(self.length_m));
+        (b - a).abs() / (2.0 * delta)
+    }
+
+    /// True when the station sits inside a dropped-crossing range.
+    pub fn is_dropped_crossing(&self, station_m: f32) -> bool {
+        self.spec
+            .dropped_crossings
+            .iter()
+            .any(|(start, end)| station_m >= *start && station_m <= *end)
+    }
+
+    /// Height of the footpath at a station: curb height above the road, or
+    /// [`DROPPED_CURB_M`] at a crossing.
+    pub fn walk_height_at_station(&self, station_m: f32) -> f32 {
+        let rise = if self.is_dropped_crossing(station_m) {
+            DROPPED_CURB_M
+        } else {
+            CURB_HEIGHT_M
+        };
+        self.height_at_station(station_m) + rise
+    }
+
+    /// Ground height for the street layer at a world position.
+    pub fn street_surface(&self, pos: Vec3) -> Option<f32> {
+        if !pos.is_finite() {
+            return None;
+        }
+        let (station, lateral) = self.project(Vec2::new(pos.x, pos.z));
+        if station < self.start_station_m() || station > self.end_station_m() {
+            return None;
+        }
+        let lateral = lateral.abs();
+        if lateral <= self.spec.half_carriageway_m {
+            Some(self.height_at_station(station))
+        } else if lateral <= self.outer_half_m() {
+            Some(self.walk_height_at_station(station))
+        } else {
+            None
+        }
+    }
+
+    /// Ground height for a layered query: [`StreetLayer::Bridge`] only answers
+    /// inside a deck footprint, [`StreetLayer::Street`] never does.
+    pub fn surface_height(&self, pos: Vec3, layer: StreetLayer) -> Option<f32> {
+        match layer {
+            StreetLayer::Street => self.street_surface(pos),
+            StreetLayer::Bridge => self.bridges.iter().find_map(|deck| {
+                if deck.contains(pos) {
+                    Some(deck.center.y + deck.half.y)
+                } else {
+                    None
+                }
+            }),
+        }
+    }
+
+    /// Bridges resolved by this street.
+    pub fn bridges(&self) -> &[BridgeDeck] {
+        &self.bridges
+    }
+
+    /// Smallest horizontal radius over the owned ribbon, sampling every 4 m.
+    ///
+    /// Straight runs report [`f32::INFINITY`]; a degenerate reversal reports 0.
+    pub fn min_turn_radius_m(&self) -> f32 {
+        let mut samples = Vec::new();
+        let mut station = self.start_station_m();
+        while station <= self.end_station_m() + 1e-3 {
+            samples.push(self.sample(station).pos);
+            station += 4.0;
+        }
+        if samples.len() < 3 {
+            return f32::INFINITY;
+        }
+        let mut min = f32::INFINITY;
+        for window in samples.windows(3) {
+            let (a, b, c) = (window[0], window[1], window[2]);
+            let ab = (b - a).length();
+            let bc = (c - b).length();
+            let ca = (c - a).length();
+            let cross = (b - a).perp_dot(c - a).abs();
+            if cross <= 1e-5 {
+                continue;
+            }
+            let radius = (ab * bc * ca) / (2.0 * cross);
+            min = min.min(radius);
+        }
+        min
+    }
+
+    /// Largest tangent change between two consecutive 4 m samples, in degrees.
+    pub fn max_tangent_step_deg(&self) -> f32 {
+        let mut previous: Option<Vec2> = None;
+        let mut worst = 0.0_f32;
+        let mut station = self.start_station_m();
+        while station <= self.end_station_m() + 1e-3 {
+            let dir = self.sample(station).dir;
+            if let Some(previous) = previous {
+                let angle = previous.perp_dot(dir).atan2(previous.dot(dir));
+                worst = worst.max(angle.abs().to_degrees());
+            }
+            previous = Some(dir);
+            station += 4.0;
+        }
+        worst
+    }
+
+    /// Stepped colliders for the owned ribbon plus every bridge deck.
+    ///
+    /// Each box is axis-aligned and stretched along the local tangent with a
+    /// small overlap, so a bend never opens a slot.  The top face is the grade
+    /// sampled at the box centre: the ground query in this module is the same
+    /// function, which is what keeps tyres and feet on one surface.  On a ramp
+    /// the step shrinks to [`RAMP_STEP_M`] so the stepped top never disagrees
+    /// with the continuous grade by more than
+    /// [`COLLIDER_HEIGHT_EPS_M`].
+    pub fn colliders(&self) -> Vec<StreetCollider> {
+        let mut out = Vec::new();
+        let half_carriage = self.spec.half_carriageway_m;
+        let walk = self.spec.walk_m;
+        let mut station = self.start_station_m();
+        while station <= self.end_station_m() + 1e-3 {
+            let step = if self.slope_at_station(station) > 0.005 {
+                RAMP_STEP_M
+            } else {
+                RIBBON_STEP_M
+            };
+            let next = (station + step).min(self.end_station_m());
+            let mid = (station + next) * 0.5;
+            let frame = self.sample(mid);
+            let along = (next - station) * 0.5 * 1.12;
+            let yaw = frame.yaw_rad;
+            let (sin, cos) = yaw.sin_cos();
+            let half_x = (along * cos.abs() + half_carriage * sin.abs()).max(0.25);
+            let half_z = (along * sin.abs() + half_carriage * cos.abs()).max(0.25);
+            // The top face is read back from the same ground query the tyres and
+            // feet use, at the box centre.  On a ramp a laterally offset box
+            // re-projects to a slightly different station than its own midpoint,
+            // and a station-based top would then disagree with the query by more
+            // than the tolerance; sampling the query removes that gap by
+            // construction.
+            let road_top = self
+                .street_surface(Vec3::new(frame.pos.x, 0.0, frame.pos.y))
+                .unwrap_or_else(|| self.height_at_station(mid));
+            out.push(StreetCollider {
+                center: Vec3::new(frame.pos.x, road_top - 0.5, frame.pos.y),
+                half: Vec3::new(half_x.max(0.25), 0.5, half_z.max(0.25)),
+                layer: StreetLayer::Street,
+                kind: StreetColliderKind::Carriageway,
+            });
+
+            let edge = half_carriage + CURB_WIDTH_M + walk * 0.5;
+            for side in [1.0_f32, -1.0] {
+                let center = frame.pos + frame.normal * (side * edge);
+                let half_x = (along * cos.abs() + (walk * 0.5) * sin.abs()).max(0.2);
+                let half_z = (along * sin.abs() + (walk * 0.5) * cos.abs()).max(0.2);
+                let walk_top = self
+                    .street_surface(Vec3::new(center.x, 0.0, center.y))
+                    .unwrap_or_else(|| self.walk_height_at_station(mid));
+                out.push(StreetCollider {
+                    center: Vec3::new(center.x, walk_top - 0.5, center.y),
+                    half: Vec3::new(half_x, 0.5, half_z),
+                    layer: StreetLayer::Street,
+                    kind: StreetColliderKind::Walk,
+                });
+            }
+            if next <= station + 1e-6 {
+                break;
+            }
+            station = next;
+        }
+        for deck in &self.bridges {
+            out.push(StreetCollider {
+                center: deck.center,
+                half: deck.half,
+                layer: StreetLayer::Bridge,
+                kind: StreetColliderKind::BridgeDeck,
+            });
+            let yaw = deck.yaw_rad;
+            let (sin, cos) = yaw.sin_cos();
+            for offset in deck.pier_offsets_m {
+                let lateral = Vec3::new(cos, 0.0, -sin) * *offset;
+                let base = deck.center - Vec3::Y * deck.half.y;
+                // Piers run from the street grade to the underside of the deck.
+                let half_y = base.y.max(0.5) * 0.5;
+                out.push(StreetCollider {
+                    center: Vec3::new(base.x + lateral.x, half_y, base.z + lateral.z),
+                    half: Vec3::new(0.35, half_y, 0.35),
+                    layer: StreetLayer::Bridge,
+                    kind: StreetColliderKind::BridgePier,
+                });
+            }
+        }
+        out
+    }
+
+    /// Visible meshes: carriageway, curb, footpath + frontage bay, bridge deck.
+    pub fn build_meshes(&self) -> StreetMeshes {
+        let mut asphalt = MeshAcc::default();
+        let mut paving = MeshAcc::default();
+        let mut curb = MeshAcc::default();
+        let mut bridge = MeshAcc::default();
+        let half_carriage = self.spec.half_carriageway_m;
+        let walk_inner = half_carriage + CURB_WIDTH_M;
+        let walk_outer = walk_inner + self.spec.walk_m;
+        let bay_outer = walk_outer + self.spec.bay_m;
+
+        let stations = self.station_steps();
+        for pair in stations.windows(2) {
+            let (s0, s1) = (pair[0], pair[1]);
+            let f0 = self.sample(s0);
+            let f1 = self.sample(s1);
+            let y0 = self.height_at_station(s0);
+            let y1 = self.height_at_station(s1);
+            let w0 = self.walk_height_at_station(s0);
+            let w1 = self.walk_height_at_station(s1);
+            let u0 = s0 / 4.0;
+            let u1 = s1 / 4.0;
+
+            // Carriageway.
+            asphalt.quad(
+                [
+                    world(f0, -half_carriage, y0),
+                    world(f1, -half_carriage, y1),
+                    world(f1, half_carriage, y1),
+                    world(f0, half_carriage, y0),
+                ],
+                [
+                    Vec2::new(u0, 0.0),
+                    Vec2::new(u1, 0.0),
+                    Vec2::new(u1, half_carriage * 2.0 / 4.0),
+                    Vec2::new(u0, half_carriage * 2.0 / 4.0),
+                ],
+                Vec3::Y,
+            );
+
+            for side in [1.0_f32, -1.0] {
+                let inner = side * walk_inner;
+                let outer = side * walk_outer;
+                let bay = side * bay_outer;
+                let v0 = 0.0;
+                let v1 = self.spec.walk_m / 2.0;
+                // Footpath at curb height (or dropped at a crossing).
+                paving.quad(
+                    [
+                        world(f0, inner, w0),
+                        world(f1, inner, w1),
+                        world(f1, outer, w1),
+                        world(f0, outer, w0),
+                    ],
+                    [
+                        Vec2::new(u0, v0),
+                        Vec2::new(u1, v0),
+                        Vec2::new(u1, v1),
+                        Vec2::new(u0, v1),
+                    ],
+                    Vec3::Y,
+                );
+                // Frontage bay paving behind the walk.
+                paving.quad(
+                    [
+                        world(f0, outer, w0),
+                        world(f1, outer, w1),
+                        world(f1, bay, w1),
+                        world(f0, bay, w0),
+                    ],
+                    [
+                        Vec2::new(u0, v1),
+                        Vec2::new(u1, v1),
+                        Vec2::new(u1, v1 + self.spec.bay_m / 2.0),
+                        Vec2::new(u0, v1 + self.spec.bay_m / 2.0),
+                    ],
+                    Vec3::Y,
+                );
+                // Curb face and nose, unless the curb is dropped here.
+                let dropped = self.is_dropped_crossing(s0) && self.is_dropped_crossing(s1);
+                let face = if dropped { 0.0 } else { CURB_HEIGHT_M };
+                curb.quad(
+                    [
+                        world(f0, inner, y0),
+                        world(f1, inner, y1),
+                        world(f1, inner, w1),
+                        world(f0, inner, w0),
+                    ],
+                    [
+                        Vec2::new(u0, 0.0),
+                        Vec2::new(u1, 0.0),
+                        Vec2::new(u1, face),
+                        Vec2::new(u0, face),
+                    ],
+                    Vec3::new(f0.normal.x, 0.0, f0.normal.y) * side,
+                );
+            }
+        }
+
+        for deck in &self.bridges {
+            let yaw = Quat::from_rotation_y(deck.yaw_rad);
+            push_deck(&mut bridge, deck.center, deck.half, yaw);
+            let (sin, cos) = deck.yaw_rad.sin_cos();
+            for offset in deck.pier_offsets_m {
+                let lateral = Vec3::new(cos, 0.0, -sin) * *offset;
+                let base = deck.center - Vec3::Y * deck.half.y;
+                let center = Vec3::new(base.x + lateral.x, base.y * 0.5, base.z + lateral.z);
+                push_deck(
+                    &mut bridge,
+                    Vec3::new(center.x, center.y, center.z),
+                    Vec3::new(0.35, base.y * 0.5, 0.35),
+                    Quat::IDENTITY,
+                );
+            }
+        }
+
+        StreetMeshes {
+            asphalt: asphalt.into_mesh(),
+            paving: paving.into_mesh(),
+            curb: curb.into_mesh(),
+            bridge: bridge.into_mesh(),
+        }
+    }
+
+    /// Stations of the owned ribbon, `RIBBON_STEP_M` apart, inclusive.
+    pub fn station_steps(&self) -> Vec<f32> {
+        let mut out = Vec::new();
+        let mut station = self.start_station_m();
+        let end = self.end_station_m();
+        while station < end {
+            out.push(station);
+            station += RIBBON_STEP_M;
+        }
+        out.push(end);
+        out
+    }
+
+    /// Lane centrelines parallel to the carriageway at a lateral offset.
+    pub fn lane_station_range(&self) -> (f32, f32) {
+        (self.start_station_m(), self.end_station_m())
+    }
+}
+
+impl BridgeDeck {
+    /// True when a world position falls under the deck footprint.
+    pub fn contains(&self, pos: Vec3) -> bool {
+        let (sin, cos) = self.yaw_rad.sin_cos();
+        let local = Vec3::new(pos.x - self.center.x, 0.0, pos.z - self.center.z);
+        let x = local.x * cos - local.z * sin;
+        let z = local.x * sin + local.z * cos;
+        x.abs() <= self.half.x && z.abs() <= self.half.z
+    }
+
+    /// Top face height.
+    pub fn deck_top_m(&self) -> f32 {
+        self.center.y + self.half.y
+    }
+}
+
+/// One Chaikin corner-cutting pass; endpoints are preserved.
+fn fillet_polyline(points: &[Vec2]) -> Vec<Vec2> {
+    if points.len() < 3 {
+        return points.to_vec();
+    }
+    let mut out = Vec::with_capacity(points.len() * 2);
+    out.push(points[0]);
+    for pair in points.windows(2) {
+        out.push(pair[0] * 0.75 + pair[1] * 0.25);
+        out.push(pair[0] * 0.25 + pair[1] * 0.75);
+    }
+    out.push(points[points.len() - 1]);
+    out
+}
+
+fn world(frame: Frame, lateral: f32, y: f32) -> Vec3 {
+    Vec3::new(
+        frame.pos.x + frame.normal.x * lateral,
+        y,
+        frame.pos.y + frame.normal.y * lateral,
+    )
+}
+
+/// Meshes emitted by one street ribbon.
+#[derive(Clone)]
+pub struct StreetMeshes {
+    pub asphalt: CpuMesh,
+    pub paving: CpuMesh,
+    pub curb: CpuMesh,
+    pub bridge: CpuMesh,
+}
+
+impl StreetMeshes {
+    pub fn tri_count(&self) -> usize {
+        (self.asphalt.indices.len()
+            + self.paving.indices.len()
+            + self.curb.indices.len()
+            + self.bridge.indices.len())
+            / 3
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.tri_count() == 0
+    }
+}
+
+#[derive(Default)]
+struct MeshAcc {
+    verts: Vec<Vertex>,
+    indices: Vec<u32>,
+}
+
+impl MeshAcc {
+    fn vertex(&mut self, pos: Vec3, normal: Vec3, uv: Vec2) -> u32 {
+        let id = self.verts.len() as u32;
+        let normal = normal.normalize_or_zero();
+        self.verts.push(Vertex {
+            pos: [pos.x, pos.y, pos.z],
+            normal: [normal.x, normal.y, normal.z],
+            uv: [uv.x, uv.y],
+            tangent: [1.0, 0.0, 0.0, 1.0],
+        });
+        id
+    }
+
+    fn quad(&mut self, points: [Vec3; 4], uvs: [Vec2; 4], normal: Vec3) {
+        let a = self.vertex(points[0], normal, uvs[0]);
+        let b = self.vertex(points[1], normal, uvs[1]);
+        let c = self.vertex(points[2], normal, uvs[2]);
+        let d = self.vertex(points[3], normal, uvs[3]);
+        self.indices.extend_from_slice(&[a, b, c, a, c, d]);
+    }
+
+    fn into_mesh(self) -> CpuMesh {
+        CpuMesh {
+            verts: self.verts,
+            indices: self.indices,
+        }
+    }
+}
+
+/// Axis-aligned box used for deck and pier visuals.
+fn push_deck(out: &mut MeshAcc, center: Vec3, half: Vec3, yaw: Quat) {
+    for axis in 0..3 {
+        for sign in [1.0_f32, -1.0] {
+            let mut a = Vec3::ZERO;
+            a[axis] = half[axis] * sign;
+            let (u, v, n) = match axis {
+                0 => (
+                    Vec3::new(0.0, 0.0, half.z),
+                    Vec3::new(0.0, half.y, 0.0),
+                    Vec3::X * sign,
+                ),
+                1 => (
+                    Vec3::new(half.x, 0.0, 0.0),
+                    Vec3::new(0.0, 0.0, half.z),
+                    Vec3::Y * sign,
+                ),
+                _ => (
+                    Vec3::new(half.x, 0.0, 0.0),
+                    Vec3::new(0.0, half.y, 0.0),
+                    Vec3::Z * sign,
+                ),
+            };
+            let p = [
+                center + yaw * (a - u - v),
+                center + yaw * (a + u - v),
+                center + yaw * (a + u + v),
+                center + yaw * (a - u + v),
+            ];
+            let n = yaw * n;
+            let uv = [
+                Vec2::new(0.0, 0.0),
+                Vec2::new(1.0, 0.0),
+                Vec2::new(1.0, 1.0),
+                Vec2::new(0.0, 1.0),
+            ];
+            out.quad(p, uv, n);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const STRAIGHT: [(f32, f32); 2] = [(-256.0, -12.0), (-128.0, -12.0)];
+    const GRADE: [GradeKey; 5] = [
+        GradeKey {
+            station_m: 0.0,
+            height_m: 0.0,
+        },
+        GradeKey {
+            station_m: 40.0,
+            height_m: 0.0,
+        },
+        GradeKey {
+            station_m: 45.4,
+            height_m: 0.45,
+        },
+        GradeKey {
+            station_m: 70.0,
+            height_m: 0.45,
+        },
+        GradeKey {
+            station_m: 75.4,
+            height_m: 0.0,
+        },
+    ];
+    const BRIDGES: [BridgeSpec; 1] = [BridgeSpec {
+        id: "test_bridge",
+        station_m: 24.0,
+        clearance_m: 6.4,
+        thickness_m: 0.5,
+        width_m: 3.2,
+        span_m: 18.0,
+        pier_offsets_m: &[-7.6, 7.6],
+    }];
+
+    fn straight() -> Street {
+        Street::new(StreetSpec {
+            id: "test_street",
+            label: "Test street",
+            points: &STRAIGHT,
+            half_carriageway_m: 6.55,
+            walk_m: WALK_WIDTH_M,
+            bay_m: FRONTAGE_BAY_M,
+            trim_start_m: 6.0,
+            trim_end_m: 8.0,
+            grade: &GRADE,
+            dropped_crossings: &[(50.0, 54.0)],
+            bridges: &BRIDGES,
+        })
+    }
+
+    #[test]
+    fn cumulative_arc_length_is_monotonic_and_matches_the_polyline() {
+        let street = straight();
+        assert!((street.length_m() - 128.0).abs() < 1e-3);
+        assert!((street.start_station_m() - 6.0).abs() < 1e-3);
+        assert!((street.end_station_m() - 120.0).abs() < 1e-3);
+        assert!((street.kept_length_m() - 114.0).abs() < 1e-3);
+        let mut previous = -1.0;
+        for station in street.station_steps() {
+            assert!(station > previous);
+            previous = station;
+        }
+        let frame = street.sample(40.0);
+        assert!((frame.pos.y - -12.0).abs() < 1e-4);
+        assert!((frame.pos.x - -216.0).abs() < 1e-3);
+        assert!((frame.yaw_rad).abs() < 1e-4);
+    }
+
+    #[test]
+    fn intersections_are_trimmed_instead_of_overlapped() {
+        let street = straight();
+        // The first 6 m and the last 8 m belong to the junction owners.
+        assert!((street.sample(0.0).pos.x - -256.0).abs() < 1e-3);
+        assert!(
+            street
+                .street_surface(Vec3::new(-253.0, 0.1, -12.0))
+                .is_none()
+        );
+        assert!(
+            street
+                .street_surface(Vec3::new(-249.0, 0.1, -12.0))
+                .is_some()
+        );
+        assert!(
+            street
+                .street_surface(Vec3::new(-133.0, 0.1, -12.0))
+                .is_none()
+        );
+        assert!(
+            street
+                .street_surface(Vec3::new(-137.0, 0.1, -12.0))
+                .is_some()
+        );
+        assert!((street.outer_half_m() - (6.55 + 0.15 + 2.4 + 2.0)).abs() < 1e-4);
+    }
+
+    #[test]
+    fn section_heights_and_ground_query_agree_with_every_collider() {
+        let street = straight();
+        let colliders = street.colliders();
+        let mut walked = 0;
+        for collider in &colliders {
+            if collider.layer != StreetLayer::Street {
+                continue;
+            }
+            let top = collider.center.y + collider.half.y;
+            let query = street
+                .street_surface(collider.center)
+                .unwrap_or_else(|| panic!("collider at {:?} has no ground query", collider.center));
+            assert!(
+                (top - query).abs() <= COLLIDER_HEIGHT_EPS_M,
+                "{} collider top {top} vs query {query}",
+                collider.kind.label()
+            );
+            walked += 1;
+        }
+        assert!(walked > 0);
+        // Carriageway query, curb query and bay query are all the same grade.
+        for x in [-240.0_f32, -216.0, -180.0, -140.0] {
+            let road = street.street_surface(Vec3::new(x, 0.1, -12.0)).unwrap();
+            let walk = street
+                .street_surface(Vec3::new(x, 0.1, -12.0 + 6.55 + 0.15 + 1.2))
+                .unwrap();
+            assert!((walk - road - CURB_HEIGHT_M).abs() < 1e-4);
+        }
+        // The raised table is a 1:12 ramp shared by tyres and feet.
+        let mut grade_steps = Vec::new();
+        let mut station = 40.0;
+        while station <= 76.0 {
+            grade_steps.push(street.height_at_station(station));
+            station += 0.5;
+        }
+        for pair in grade_steps.windows(2) {
+            assert!(
+                (pair[1] - pair[0]).abs() <= 0.05,
+                "ramp step {} exceeds 5 cm",
+                (pair[1] - pair[0]).abs()
+            );
+        }
+        assert!((street.height_at_station(45.4) - 0.45).abs() < 1e-4);
+    }
+
+    #[test]
+    fn dropped_crossing_removes_the_curb_rise() {
+        let street = straight();
+        assert!(street.is_dropped_crossing(52.0));
+        assert!(!street.is_dropped_crossing(20.0));
+        let normal = street.walk_height_at_station(20.0) - street.height_at_station(20.0);
+        let dropped = street.walk_height_at_station(52.0) - street.height_at_station(52.0);
+        assert!((normal - CURB_HEIGHT_M).abs() < 1e-4);
+        assert!((dropped - DROPPED_CURB_M).abs() < 1e-4);
+        assert!(dropped < normal);
+    }
+
+    #[test]
+    fn bridge_is_a_separate_layer_over_the_street() {
+        let street = straight();
+        let deck = street.bridges().first().expect("deck");
+        assert!((deck.deck_top_m() - (6.4 + 0.0)).abs() < 1e-3);
+        let on_bridge = Vec3::new(deck.center.x, 0.1, deck.center.z);
+        assert_eq!(
+            street.surface_height(on_bridge, StreetLayer::Street),
+            Some(0.0)
+        );
+        assert_eq!(
+            street.surface_height(on_bridge, StreetLayer::Bridge),
+            Some(deck.deck_top_m())
+        );
+        let off_bridge = Vec3::new(deck.center.x, 0.1, deck.center.z + 30.0);
+        assert!(
+            street
+                .surface_height(off_bridge, StreetLayer::Bridge)
+                .is_none()
+        );
+        // The deck hangs above the carriageway instead of replacing it.
+        let deck_colliders: Vec<_> = street
+            .colliders()
+            .into_iter()
+            .filter(|collider| collider.layer == StreetLayer::Bridge)
+            .collect();
+        assert!(
+            deck_colliders
+                .iter()
+                .any(|collider| collider.kind == StreetColliderKind::BridgeDeck)
+        );
+        for collider in deck_colliders {
+            let bottom = collider.center.y - collider.half.y;
+            if collider.kind == StreetColliderKind::BridgeDeck {
+                assert!(bottom > 5.0, "deck bottom {bottom} is not above traffic");
+            }
+        }
+    }
+
+    #[test]
+    fn metre_uvs_carry_across_chunk_boundaries() {
+        let street = straight();
+        let meshes = street.build_meshes();
+        assert!(meshes.tri_count() > 0);
+        let mut min_u = f32::MAX;
+        let mut max_u = f32::MIN;
+        for vertex in &meshes.asphalt.verts {
+            min_u = min_u.min(vertex.uv[0]);
+            max_u = max_u.max(vertex.uv[0]);
+        }
+        assert!(min_u >= 0.0);
+        // u = station / 4 m, so the ribbon spans (end - start) / 4.
+        assert!((max_u - min_u - street.kept_length_m() / 4.0).abs() < 0.6);
+        for vertex in &meshes.asphalt.verts {
+            assert!(Vec3::from(vertex.normal).y > 0.9, "road normal is not up");
+        }
+    }
+
+    #[test]
+    fn curved_centreline_reports_a_finite_turn_radius() {
+        let curved = Street::new(StreetSpec {
+            id: "curved",
+            label: "Curved",
+            points: &[
+                (-256.0, -12.0),
+                (-216.0, -13.5),
+                (-190.0, -17.0),
+                (-160.0, -14.5),
+                (-128.0, -12.0),
+            ],
+            half_carriageway_m: 6.55,
+            walk_m: WALK_WIDTH_M,
+            bay_m: FRONTAGE_BAY_M,
+            trim_start_m: 6.0,
+            trim_end_m: 8.0,
+            grade: &[],
+            dropped_crossings: &[],
+            bridges: &[],
+        });
+        let radius = curved.min_turn_radius_m();
+        assert!(radius.is_finite());
+        assert!(
+            radius > MIN_TURN_RADIUS_M,
+            "turn radius {radius} is tighter than the vehicle envelope"
+        );
+        // A greybox polyline kinks at its control points; the envelope metric is
+        // the turn radius, and no kink may exceed 15 degrees per 4 m sample.
+        assert!(curved.max_tangent_step_deg() < 15.0);
+    }
+
+    #[test]
+    fn zero_length_segments_never_produce_nan() {
+        let street = Street::new(StreetSpec {
+            id: "duplicate",
+            label: "Duplicate point",
+            points: &[(-128.0, -12.0), (-128.0, -12.0), (-100.0, -12.0)],
+            half_carriageway_m: 4.0,
+            walk_m: MIN_WALK_WIDTH_M,
+            bay_m: 0.0,
+            trim_start_m: 0.0,
+            trim_end_m: 0.0,
+            grade: &[],
+            dropped_crossings: &[],
+            bridges: &[],
+        });
+        assert!((street.length_m() - 28.0).abs() < 1e-3);
+        for frame in street.station_steps().iter().map(|s| street.sample(*s)) {
+            assert!(frame.pos.is_finite());
+            assert!(frame.dir.is_finite());
+        }
+        assert_eq!(
+            street.street_surface(Vec3::new(-128.0, 0.0, -12.0)),
+            Some(0.0)
+        );
+    }
+}

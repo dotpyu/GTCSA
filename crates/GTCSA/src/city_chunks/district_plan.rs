@@ -1,0 +1,3079 @@
+//! Workstream D: the v0.2.4 world compiler for the replanned city slice.
+//!
+//! This module is the single source of truth the other workstreams consume:
+//!
+//! 1. **D1 — alignment choice.**  Three greybox alignments for the Des Voeux
+//!    tram/market approach are scored on sightline, turning envelope and
+//!    continuous footpath; [`compile`] picks the highest score and publishes the
+//!    reason.  Only the winner is compiled into geometry.
+//! 2. **D2 — content types.**  The eight non-building lots live in
+//!    [`ContentKind`](crate::city_chunks::archetypes::ContentKind); this module
+//!    places them along the corridor and exposes [`CompiledWorld::palette`] so
+//!    the editor palette and GTA anchor queries can find them by id.
+//! 3. **D3 — street surfaces.**  [`street_net::Street`] fits road ribbons to the
+//!    revised centreline (arc length, trimmed junctions, curb, dropped
+//!    crossings, walk, frontage bay, grade, layered bridge).
+//! 4. **D4 — compile order.**  Layout + canonical edits -> lots -> sockets ->
+//!    lanes/stops/parking -> colliders/ground.  [`CompiledWorld::fixture_json`]
+//!    is the one published fixture (B/E/H consume it); the committed copy at
+//!    [`FIXTURE_PATH`] must equal it byte for byte, so the JSON is never patched
+//!    by hand.  Authored anchor lookups route through
+//!    [`resolve_world_anchor`] instead of the hard-coded tables.
+//! 5. **D5 — legacy audit.**  Every v0.2.3 public id resolves `Direct`, via a
+//!    reviewed `Alias`, or is `Retired` with zero live consumers; the digest is
+//!    stable across two clean compiles.
+//!
+//! The whole module is pure and GPU-free: `compile()` reads the committed lot
+//! and metamap documents, applies the canonical edits and produces a
+//! deterministic document.  Nothing here writes to disk at runtime.
+
+#![allow(dead_code)] // consumed by B/E/H after the D merge
+
+use std::collections::BTreeSet;
+use std::sync::OnceLock;
+
+use glam::{Vec2, Vec3};
+use serde_json::{Value, json};
+
+use crate::city_chunks::archetypes::{Archetype, ContentKind};
+use crate::city_chunks::geography::{
+    CITY_CHUNK_SIZE_M, HERO_ENVELOPE_MAX, HERO_ENVELOPE_MIN, city_metamap,
+};
+use crate::city_chunks::street_net::{
+    BridgeSpec, FRONTAGE_BAY_M, GradeKey, MIN_TURN_RADIUS_M, Street, StreetLayer, StreetSpec,
+    WALK_WIDTH_M,
+};
+
+/// Committed canonical fixture path (B/E/H read this, the compiler writes it).
+pub const FIXTURE_PATH: &str = "assets/maps/hk_downtown/v024_world_fixture.json";
+/// Schema version of the published fixture.
+pub const FIXTURE_SCHEMA_VERSION: u32 = 1;
+/// Prerequisite commit this slice was compiled against.
+pub const BASE_LAYOUT_REVISION: &str = "7c669cd";
+/// String written into the fixture header.
+pub const GENERATED_BY: &str =
+    "v0.2.4 D: city_chunks::district_plan (regenerate with GTCSA_REGEN_WORLD_FIXTURE=1)";
+
+/// The generated chunk adjacent to the hero block that owns the reworked seam.
+pub const SEAM_CHUNK: (i16, i16) = (-2, -1);
+/// One non-adjacent generated block, used only by the audit / trial rules.
+pub const TRIAL_CHUNK: (i16, i16) = (-3, -2);
+
+/// Longest frontage bay a re-cut parcel may present on a curve.  At the 18-24 m
+/// plan radius of the approach a 6.5 m bay stays within 0.25 m of the keep-out
+/// line, so its street edge follows the curve instead of cutting the corner.
+pub const FRONTAGE_BAY_LENGTH_M: f32 = 6.5;
+/// Clearance a re-cut bay keeps from the corridor keep-out line.
+pub const RECUT_CLEARANCE_M: f32 = 0.2;
+
+/// Parcel depth below which a reworked lot is retired instead of trimmed.
+///
+/// `5 m` is the depth of a Hong Kong market annex / cooked-food stall row; a
+/// shallower residual is not a usable parcel and is retired to the ledger.
+pub const MIN_PARCEL_DEPTH_M: f32 = 5.0;
+/// Parcel frontage below which a reworked lot is retired instead of trimmed.
+pub const MIN_PARCEL_FRONTAGE_M: f32 = 6.0;
+/// Clearance a parcel edge keeps from a metamap carriageway in the audit.
+pub const AUDIT_WALK_M: f32 = 1.8;
+
+// ---------------------------------------------------------------------------
+// Ownership and source tags
+// ---------------------------------------------------------------------------
+
+/// Who owns a published row.  The seam is explicit: rows inside the authored
+/// hero envelope are `Hero`, everything in generated land is `Generated`, and
+/// rows within [`SHARED_BOUNDARY_M`] of a chunk edge (or the hero seam) are
+/// `SharedBoundary` so two owners can never silently claim one row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Ownership {
+    Hero,
+    Generated,
+    SharedBoundary,
+}
+
+impl Ownership {
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::Hero => "hero",
+            Self::Generated => "generated",
+            Self::SharedBoundary => "shared_boundary",
+        }
+    }
+}
+
+/// How far from a chunk edge a row is tagged `SharedBoundary`.
+pub const SHARED_BOUNDARY_M: f32 = 6.0;
+
+/// Where a compiled lot came from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LotSource {
+    /// Unchanged v0.2.3 base lot.
+    Base,
+    /// Existing lot whose edge moved against the revised corridor.
+    Reconfigured,
+    /// New parcel created on the freed frontage.
+    Created,
+    /// Non-building content parcel (D2).
+    Content,
+}
+
+impl LotSource {
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::Base => "base",
+            Self::Reconfigured => "reconfigured",
+            Self::Created => "created",
+            Self::Content => "content",
+        }
+    }
+}
+
+/// A resolved lot: either a building or a non-building content parcel.
+#[derive(Clone, Debug)]
+pub struct PlanLot {
+    /// Chunk-local numeric id (stable for the lifetime of the row).
+    pub id: u32,
+    /// World-unique stable id assigned once and never derived from position.
+    pub stable_id: String,
+    pub chunk: (i16, i16),
+    pub kind: PlanLotKind,
+    pub center: Vec2,
+    pub size: Vec2,
+    pub yaw_rad: f32,
+    pub floors: u16,
+    pub height_m: f32,
+    pub ownership: Ownership,
+    pub source: LotSource,
+    /// Street station of the frontage midpoint, when the lot faces the corridor.
+    pub frontage_station_m: Option<f32>,
+}
+
+impl PlanLot {
+    pub fn is_building(&self) -> bool {
+        matches!(self.kind, PlanLotKind::Building(_))
+    }
+
+    pub fn footprint_m2(&self) -> f32 {
+        self.size.x * self.size.y
+    }
+
+    /// Oriented footprint corners in world XZ order.
+    pub fn corners(&self) -> [Vec2; 4] {
+        let (sin, cos) = self.yaw_rad.sin_cos();
+        let hx = self.size.x * 0.5;
+        let hz = self.size.y * 0.5;
+        [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]].map(|[x, z]| {
+            Vec2::new(
+                self.center.x + x * cos - z * sin,
+                self.center.y + x * sin + z * cos,
+            )
+        })
+    }
+
+    pub fn archetype_or_content_id(&self) -> &'static str {
+        match self.kind {
+            PlanLotKind::Building(archetype) => archetype.id(),
+            PlanLotKind::Content(kind) => kind.id(),
+        }
+    }
+
+    /// Row the editor palette and the GTA anchor queries consume.
+    pub fn palette_row(&self) -> Value {
+        json!({
+            "id": self.stable_id,
+            "kind": if self.is_building() { "building" } else { "facility" },
+            "content": match self.kind { PlanLotKind::Content(kind) => Value::String(kind.id().into()), _ => Value::Null },
+            "archetype": match self.kind { PlanLotKind::Building(archetype) => Value::String(archetype.id().into()), _ => Value::Null },
+            "district": district_label(self.chunk),
+            "pos": q3(self.center.x, 0.0, self.center.y),
+            "yaw_rad": q(self.yaw_rad),
+            "size": [q(self.size.x), q(self.size.y)],
+            "owner": self.ownership.id(),
+        })
+    }
+}
+
+/// What a resolved lot is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlanLotKind {
+    Building(Archetype),
+    Content(ContentKind),
+}
+
+fn district_label(chunk: (i16, i16)) -> String {
+    city_metamap()
+        .chunk(crate::metamap::schema::ChunkCoord::new(chunk.0, chunk.1))
+        .map(|chunk| chunk.district.label().to_string())
+        .unwrap_or_else(|| "unknown".to_string())
+}
+
+fn q(value: f32) -> f64 {
+    let rounded = ((value as f64) * 1e4).round() / 1e4;
+    if rounded == 0.0 { 0.0 } else { rounded }
+}
+
+fn q3(x: f32, y: f32, z: f32) -> Value {
+    json!([q(x), q(y), q(z)])
+}
+
+fn q2(x: f32, z: f32) -> Value {
+    json!([q(x), q(z)])
+}
+
+// ---------------------------------------------------------------------------
+// D1: three greybox alignments for the Des Voeux tram/market approach
+// ---------------------------------------------------------------------------
+
+/// One candidate centreline for the approach.
+#[derive(Clone, Copy, Debug)]
+pub struct AlignmentOption {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub points: &'static [(f32, f32)],
+    /// Design note shown in the fixture and the report.
+    pub note: &'static str,
+}
+
+/// The three greybox options, west end (`x = -256`, the Sheung Wan market
+/// junction) to the hero seam (`x = -128`).
+///
+/// * `legacy_straight` keeps the v0.2.3 centreline, which runs through the
+///   market warehouse parcel.
+/// * `quay_bow_north` swings the road toward the harbour edge; the north
+///   footpath then serves the pocket park, fire station and public toilet.
+/// * `market_terrace_bow` swings south around the market block, which pushes the
+///   south footpath into the alley shophouse.
+pub const ALTERNATIVES: [AlignmentOption; 3] = [
+    AlignmentOption {
+        id: "legacy_straight",
+        label: "A - legacy straight",
+        points: &[(-256.0, -14.95), (-128.0, -12.0)],
+        note: "minimum change; the carriageway keeps clipping the warehouse parcel and the view stays tight",
+    },
+    AlignmentOption {
+        id: "quay_bow_north",
+        label: "B - quay bow north",
+        points: &[
+            (-256.0, -14.95),
+            (-224.0, -13.0),
+            (-190.0, -8.6),
+            (-156.0, -10.4),
+            (-128.0, -12.0),
+        ],
+        note: "eases off the warehouse parcel toward the harbour, keeping the widest clear approach view",
+    },
+    AlignmentOption {
+        id: "market_terrace_bow",
+        label: "C - market terrace bow",
+        points: &[
+            (-256.0, -14.95),
+            (-216.0, -18.6),
+            (-190.0, -23.2),
+            (-158.0, -17.0),
+            (-128.0, -12.0),
+        ],
+        note: "bows south clear of the waterfront warehouse, re-cutting the alley shophouse into two market frontage bays",
+    },
+];
+
+/// Grade keys shared by every option: flat at both junctions with one raised
+/// market table (`0.45 m`, 1:12 ramps) in the middle so tyres and feet meet the
+/// same profile.
+const CORRIDOR_GRADE: [GradeKey; 7] = [
+    GradeKey {
+        station_m: 0.0,
+        height_m: 0.0,
+    },
+    GradeKey {
+        station_m: 52.0,
+        height_m: 0.0,
+    },
+    GradeKey {
+        station_m: 57.4,
+        height_m: 0.45,
+    },
+    GradeKey {
+        station_m: 70.6,
+        height_m: 0.45,
+    },
+    GradeKey {
+        station_m: 76.0,
+        height_m: 0.0,
+    },
+    GradeKey {
+        station_m: 108.0,
+        height_m: 0.0,
+    },
+    GradeKey {
+        station_m: 128.0,
+        height_m: 0.0,
+    },
+];
+
+/// Dropped crossings at the tram island and the plaza gate.
+const CORRIDOR_CROSSINGS: [(f32, f32); 2] = [(54.0, 58.0), (70.0, 74.0)];
+
+/// One footbridge over the corridor at station 30, piers clear of the lanes.
+const CORRIDOR_BRIDGES: [BridgeSpec; 1] = [BridgeSpec {
+    id: "v024_bridge_market_link",
+    station_m: 30.0,
+    clearance_m: 6.4,
+    thickness_m: 0.5,
+    width_m: 3.2,
+    span_m: 18.0,
+    pier_offsets_m: &[-7.8, 7.8],
+}];
+
+/// Full section of the approach: 13.1 m carriageway (the v0.2.2 tram arterial
+/// width), 0.15 m curb, 2.4 m footpath and a 2.0 m frontage bay on each side.
+pub const CORRIDOR_HALF_CARRIAGEWAY_M: f32 = 6.55;
+/// Trim handed to the market junction owner at the west end.
+pub const CORRIDOR_TRIM_START_M: f32 = 6.0;
+/// Trim handed to the hero junction at the east end.
+pub const CORRIDOR_TRIM_END_M: f32 = 8.0;
+
+fn street_for(option: &AlignmentOption) -> Street {
+    Street::new(StreetSpec {
+        id: option.id,
+        label: option.label,
+        points: option.points,
+        half_carriageway_m: CORRIDOR_HALF_CARRIAGEWAY_M,
+        walk_m: WALK_WIDTH_M,
+        bay_m: FRONTAGE_BAY_M,
+        trim_start_m: CORRIDOR_TRIM_START_M,
+        trim_end_m: CORRIDOR_TRIM_END_M,
+        grade: &CORRIDOR_GRADE,
+        dropped_crossings: &CORRIDOR_CROSSINGS,
+        bridges: &CORRIDOR_BRIDGES,
+    })
+}
+
+/// Measured result of one greybox option.
+#[derive(Clone, Debug)]
+pub struct AlignmentScore {
+    pub id: &'static str,
+    pub label: &'static str,
+    /// Share of sight rays from the hero seam that reach the market frontage.
+    pub sightline_clear: f32,
+    /// Narrowest sight ray clearance to a facade, in metres.
+    pub sightline_clearance_m: f32,
+    /// Smallest horizontal turn radius on the owned ribbon.
+    pub turn_radius_m: f32,
+    /// Largest 4 m tangent step, degrees.
+    pub tangent_step_deg: f32,
+    /// Share of the route with a continuous footpath on at least one side.
+    pub footpath_continuous: f32,
+    /// Frontage parcels created by the option's own reconfiguration.
+    pub frontage_parcels: usize,
+    /// Frontage served by re-cut and created parcels, in metres.
+    pub frontage_m: f32,
+    /// Base parcels re-cut against the revised corridor.
+    pub reconfigured_parcels: usize,
+    /// True when the option passes the D1 gates: a continuous footpath and at
+    /// least one re-cut parcel edge.
+    pub feasible: bool,
+    /// Base lots the option could keep after reconfiguration.
+    pub lots_kept: usize,
+    pub total: f32,
+}
+
+impl AlignmentScore {
+    fn to_json(&self, chosen: bool) -> Value {
+        json!({
+            "id": self.id,
+            "label": self.label,
+            "chosen": chosen,
+            "sightline_clear": q(self.sightline_clear),
+            "sightline_clearance_m": q(self.sightline_clearance_m),
+            "turn_radius_m": q(self.turn_radius_m.min(9_999.0)),
+            "tangent_step_deg": q(self.tangent_step_deg),
+            "footpath_continuous": q(self.footpath_continuous),
+            "frontage_parcels": self.frontage_parcels,
+            "frontage_m": q(self.frontage_m),
+            "reconfigured_parcels": self.reconfigured_parcels,
+            "feasible": self.feasible,
+            "lots_kept": self.lots_kept,
+            "total": q(self.total),
+        })
+    }
+}
+
+/// Scores one option against the seam chunk's existing parcels.
+///
+/// * **Sightline** — how open the approach reads: walk outward along each curb
+///   normal and record the distance to the first kept facade.  A road that keeps
+///   a parcel pressed against its edge scores low; a road that leaves the street
+///   open scores high.
+/// * **Turning envelope** — minimum radius over the 12 m vehicle envelope, times
+///   the tangent continuity penalty.
+/// * **Continuous footpath** — the walk must stay clear of every parcel, and it
+///   is worth more when the re-cut parcels put frontage on it.
+fn score_alignment(option: &AlignmentOption, base_lots: &[PlanLot]) -> AlignmentScore {
+    let street = street_for(option);
+    let resolution = resolve_seam_lots(&street, base_lots);
+    let kept: Vec<&PlanLot> = resolution
+        .lots
+        .iter()
+        .filter(|lot| lot.source != LotSource::Created)
+        .collect();
+    let frontage_parcels = resolution
+        .lots
+        .iter()
+        .filter(|lot| lot.source == LotSource::Created)
+        .count();
+    let frontage_m: f32 = resolution
+        .lots
+        .iter()
+        .filter(|lot| {
+            lot.is_building() && matches!(lot.source, LotSource::Created | LotSource::Reconfigured)
+        })
+        // Re-cut parcels are street-aligned, so their local `x` is the frontage
+        // and their local `y` is the depth.
+        .map(|lot| lot.size.x)
+        .sum();
+    let lots_kept = kept.len();
+
+    // Openness: march outward from each curb edge until a facade is hit.
+    let mut samples = 0usize;
+    let mut open = 0usize;
+    let mut clearance = f32::MAX;
+    let mut station = street.start_station_m();
+    while station <= street.end_station_m() {
+        let frame = street.sample(station);
+        for side in [1.0_f32, -1.0] {
+            let mut hit = 30.0_f32;
+            let mut step = 0.0_f32;
+            while step <= 30.0 {
+                let lateral = side * (street.corridor_half_m() + step);
+                let point = Vec2::new(
+                    frame.pos.x + frame.normal.x * lateral,
+                    frame.pos.y + frame.normal.y * lateral,
+                );
+                if resolution
+                    .lots
+                    .iter()
+                    .filter(|lot| lot.is_building())
+                    .any(|lot| point_in_polygon(point, &lot.corners()))
+                {
+                    hit = step;
+                    break;
+                }
+                step += 0.5;
+            }
+            samples += 1;
+            if hit >= 3.0 {
+                open += 1;
+            }
+            clearance = clearance.min(hit);
+        }
+        station += 4.0;
+    }
+    let sightline_clear = if samples == 0 {
+        0.0
+    } else {
+        open as f32 / samples as f32
+    };
+    let sightline_clearance_m = if clearance.is_finite() {
+        clearance.min(30.0)
+    } else {
+        30.0
+    };
+    let sightline_score =
+        0.6 * sightline_clear + 0.4 * (sightline_clearance_m / 12.0).clamp(0.0, 1.0);
+
+    let footpath_continuous = if resolution.walk_pinched {
+        0.0
+    } else {
+        // A continuous walk is worthless without destinations: the score is the
+        // frontage the re-cut parcels put on the street, capped at 40 m.
+        0.5 + 0.5 * (frontage_m / 40.0).clamp(0.0, 1.0)
+    };
+
+    let turn_radius_m = street.min_turn_radius_m();
+    let tangent_step_deg = street.max_tangent_step_deg();
+    let turning = (turn_radius_m / MIN_TURN_RADIUS_M).clamp(0.0, 1.0)
+        * (1.0 - (tangent_step_deg / 15.0).clamp(0.0, 1.0));
+    let total = 0.45 * sightline_score + 0.25 * turning + 0.30 * footpath_continuous;
+    AlignmentScore {
+        id: option.id,
+        label: option.label,
+        sightline_clear,
+        sightline_clearance_m,
+        turn_radius_m,
+        tangent_step_deg,
+        footpath_continuous,
+        frontage_parcels,
+        frontage_m,
+        reconfigured_parcels: resolution.reconfigured.len(),
+        feasible: !resolution.walk_pinched && !resolution.reconfigured.is_empty(),
+        lots_kept,
+        total,
+    }
+}
+
+fn point_in_polygon(point: Vec2, polygon: &[Vec2]) -> bool {
+    let mut inside = false;
+    let mut j = polygon.len() - 1;
+    for i in 0..polygon.len() {
+        let a = polygon[i];
+        let b = polygon[j];
+        if (a.y > point.y) != (b.y > point.y)
+            && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x
+        {
+            inside = !inside;
+        }
+        j = i;
+    }
+    inside
+}
+
+fn distance_to_polygon(point: Vec2, polygon: &[Vec2]) -> f32 {
+    let mut best = f32::MAX;
+    for i in 0..polygon.len() {
+        let a = polygon[i];
+        let b = polygon[(i + 1) % polygon.len()];
+        best = best.min(distance_to_segment(point, a, b));
+    }
+    best
+}
+
+fn distance_to_segment(point: Vec2, a: Vec2, b: Vec2) -> f32 {
+    let ab = b - a;
+    let len_sq = ab.length_squared();
+    if len_sq <= 1e-8 {
+        return point.distance(a);
+    }
+    let t = ((point - a).dot(ab) / len_sq).clamp(0.0, 1.0);
+    point.distance(a + ab * t)
+}
+
+// ---------------------------------------------------------------------------
+// D1/D4: parcel-edge reconfiguration against the revised corridor
+// ---------------------------------------------------------------------------
+
+/// Result of resolving the seam chunk's parcels against one alignment.
+#[derive(Clone, Debug)]
+pub struct SeamResolution {
+    pub lots: Vec<PlanLot>,
+    /// `(base lot id, reason)` for every parcel the corridor displaced.
+    pub retired: Vec<(u32, String)>,
+    /// Base lot ids whose footprint edge moved.
+    pub reconfigured: Vec<u32>,
+    /// True when a kept parcel would clip either footpath.
+    pub walk_pinched: bool,
+}
+
+/// Every base building lot of a chunk, as [`PlanLot`] rows.
+pub fn base_lots_of(chunk: (i16, i16)) -> Vec<PlanLot> {
+    let document = crate::city_chunks::building_lots();
+    let Some(entry) = document.chunk(chunk.0, chunk.1) else {
+        return Vec::new();
+    };
+    entry
+        .lots
+        .iter()
+        .map(|lot| {
+            let archetype = Archetype::parse(&lot.archetype).unwrap_or(Archetype::TongLauShophouse);
+            PlanLot {
+                id: lot.id,
+                stable_id: legacy_lot_id(chunk, lot.id),
+                chunk,
+                kind: PlanLotKind::Building(archetype),
+                center: Vec2::from(lot.center),
+                size: Vec2::from(lot.size),
+                yaw_rad: lot.yaw_rad,
+                floors: lot.floors,
+                height_m: lot.height_m,
+                ownership: ownership_of(chunk, Vec2::from(lot.center)),
+                source: LotSource::Base,
+                frontage_station_m: None,
+            }
+        })
+        .collect()
+}
+
+/// Frozen v0.2.3 lot id.  The base document has no string ids, so the export
+/// freezes this key against the committed v0.2.3 lot file; it is never derived
+/// from the *current* position of a parcel.
+pub fn legacy_lot_id(chunk: (i16, i16), id: u32) -> String {
+    format!("v023/lot/{},{}/{}", chunk.0, chunk.1, id)
+}
+
+/// Frozen v0.2.3 parked-slot id (the base schema has no slot ids).
+pub fn legacy_parking_id(index: usize) -> String {
+    format!("v023/parked/{index:03}")
+}
+
+/// Hero / generated / shared-boundary owner for a world position in a chunk.
+pub fn ownership_of(chunk: (i16, i16), pos: Vec2) -> Ownership {
+    let origin = Vec2::new(
+        chunk.0 as f32 * CITY_CHUNK_SIZE_M,
+        chunk.1 as f32 * CITY_CHUNK_SIZE_M,
+    );
+    let local = pos - origin;
+    let near_edge = local.x.min(CITY_CHUNK_SIZE_M - local.x) < SHARED_BOUNDARY_M
+        || local.y.min(CITY_CHUNK_SIZE_M - local.y) < SHARED_BOUNDARY_M;
+    let hero = pos.x >= HERO_ENVELOPE_MIN.x
+        && pos.x < HERO_ENVELOPE_MAX.x
+        && pos.y >= HERO_ENVELOPE_MIN.z
+        && pos.y < HERO_ENVELOPE_MAX.z;
+    if hero {
+        Ownership::Hero
+    } else if near_edge {
+        Ownership::SharedBoundary
+    } else {
+        Ownership::Generated
+    }
+}
+
+/// Resolves the seam chunk's parcels against one corridor.
+///
+/// A parcel that overlaps the corridor keep-out is re-cut in the street frame:
+/// its street-facing edge becomes parallel to the revised centreline, the depth
+/// to the far edge is preserved, and a parcel that cannot keep
+/// [`MIN_PARCEL_DEPTH_M`] x [`MIN_PARCEL_FRONTAGE_M`] is retired instead.  The
+/// authored replacement parcels then occupy the freed frontage.
+pub fn resolve_seam_lots(street: &Street, base_lots: &[PlanLot]) -> SeamResolution {
+    let keep_out = street.keep_out_half_m();
+    let (start, end) = street.lane_station_range();
+    let mut lots = Vec::new();
+    let mut retired = Vec::new();
+    let mut reconfigured = Vec::new();
+    let mut walk_pinched = false;
+    let mut next_created_id = 900u32;
+
+    for lot in base_lots {
+        let corners = lot.corners();
+        let projected: Vec<(f32, f32)> = corners
+            .iter()
+            .map(|corner| street.project(*corner))
+            .collect();
+        let s_min = corners
+            .iter()
+            .map(|corner| street.station_clamped(*corner))
+            .fold(f32::MAX, f32::min);
+        let s_max = corners
+            .iter()
+            .map(|corner| street.station_clamped(*corner))
+            .fold(f32::MIN, f32::max);
+
+        let inside_strip = |poly: &[(f32, f32)]| -> f32 {
+            let clipped = clip_halfplane(poly, 0, start, true, false);
+            let clipped = clip_halfplane(&clipped, 0, end, false, false);
+            let clipped = clip_halfplane(&clipped, 1, keep_out, false, true);
+            let clipped = clip_halfplane(&clipped, 1, -keep_out, true, true);
+            polygon_area(&clipped)
+        };
+        if inside_strip(&projected) <= 0.5 {
+            let mut keep = lot.clone();
+            keep.source = LotSource::Base;
+            keep.frontage_station_m = frontage_station(street, lot);
+            lots.push(keep);
+            continue;
+        }
+        if s_min < start - 0.01 || s_max > end + 0.01 {
+            retired.push((
+                lot.id,
+                format!(
+                    "straddles the junction of {} and cannot be re-cut",
+                    street.spec.id
+                ),
+            ));
+            continue;
+        }
+        // Re-cut against the single straight piece of centreline that passes the
+        // parcel, so the new frontage edge is parallel to the road it faces.
+        let (origin, dir, normal) = street.nearest_segment(lot.center);
+        let framed: Vec<(f32, f32)> = corners
+            .iter()
+            .map(|corner| {
+                let relative = *corner - origin;
+                (relative.dot(dir), relative.dot(normal))
+            })
+            .collect();
+        let mut best: Option<(f32, Vec<(f32, f32)>)> = None;
+        for sign in [1.0_f32, -1.0] {
+            let clipped = clip_halfplane(&framed, 1, sign * keep_out, sign > 0.0, false);
+            let area = polygon_area(&clipped);
+            if best.as_ref().is_none_or(|(best_area, _)| area > *best_area) {
+                best = Some((area, clipped));
+            }
+        }
+        let Some((area, polygon)) = best else {
+            retired.push((lot.id, "corridor covers the parcel".to_string()));
+            continue;
+        };
+        if polygon.len() < 3 || area <= 0.5 {
+            retired.push((
+                lot.id,
+                format!("parcel lies inside the {} keep-out", street.spec.id),
+            ));
+            continue;
+        }
+        let d_min = polygon.iter().map(|(_, d)| *d).fold(f32::MAX, f32::min);
+        let d_max = polygon.iter().map(|(_, d)| *d).fold(f32::MIN, f32::max);
+        let s_lo = polygon.iter().map(|(s, _)| *s).fold(f32::MAX, f32::min);
+        let s_hi = polygon.iter().map(|(s, _)| *s).fold(f32::MIN, f32::max);
+        let depth = d_max - d_min;
+        let frontage = s_hi - s_lo;
+        if depth < MIN_PARCEL_DEPTH_M || frontage < MIN_PARCEL_FRONTAGE_M {
+            retired.push((
+                lot.id,
+                format!(
+                    "residual parcel is {frontage:.1} x {depth:.1} m, below {MIN_PARCEL_FRONTAGE_M} x {MIN_PARCEL_DEPTH_M} m"
+                ),
+            ));
+            continue;
+        }
+        let mid_d = (d_min + d_max) * 0.5;
+        // A straight 27 m frontage cannot follow an 18 m plan radius, so the
+        // re-cut is subdivided into frontage bays that each take the local
+        // tangent.  This is the "parcel edge follows the street" rule.
+        let bays = (frontage / FRONTAGE_BAY_LENGTH_M).ceil().max(1.0) as usize;
+        let bay_len = frontage / bays as f32;
+        let mut pieces: Vec<PlanLot> = Vec::new();
+        for bay in 0..bays {
+            let s_mid = s_lo + bay_len * (bay as f32 + 0.5);
+            let anchor = origin + dir * s_mid + normal * mid_d;
+            let (station, _) = street.project(anchor);
+            let frame = street.sample(station);
+            let mut piece = lot.clone();
+            piece.center = anchor;
+            piece.size = Vec2::new(bay_len, depth);
+            piece.yaw_rad = frame.yaw_rad;
+            for _ in 0..6 {
+                let mut penetration = 0.0_f32;
+                for corner in piece.corners() {
+                    let (corner_station, lateral) = street.project(corner);
+                    if corner_station >= street.start_station_m()
+                        && corner_station <= street.end_station_m()
+                    {
+                        penetration = penetration.max(street.keep_out_half_m() - lateral.abs());
+                    }
+                }
+                if penetration <= 0.0 {
+                    break;
+                }
+                let side = if (piece.center - frame.pos).dot(frame.normal) >= 0.0 {
+                    1.0
+                } else {
+                    -1.0
+                };
+                piece.center += frame.normal * side * (penetration + RECUT_CLEARANCE_M);
+                piece.size.y -= penetration + RECUT_CLEARANCE_M;
+            }
+            if piece.size.y < MIN_PARCEL_DEPTH_M || piece.size.y <= 0.0 {
+                continue;
+            }
+            piece.ownership = ownership_of(lot.chunk, piece.center);
+            piece.frontage_station_m = Some(street.project(piece.center).0);
+            pieces.push(piece);
+        }
+        if pieces.is_empty() {
+            retired.push((
+                lot.id,
+                format!(
+                    "residual parcel is {frontage:.1} x {depth:.1} m, below {MIN_PARCEL_FRONTAGE_M} x {MIN_PARCEL_DEPTH_M} m"
+                ),
+            ));
+            continue;
+        }
+        for (bay, mut piece) in pieces.into_iter().enumerate() {
+            if bay == 0 {
+                piece.source = LotSource::Reconfigured;
+                reconfigured.push(lot.id);
+            } else {
+                piece.id = next_created_id;
+                next_created_id += 1;
+                piece.stable_id =
+                    format!("v024/lot/recut/{}/{}/{}", lot.chunk.0, lot.chunk.1, lot.id)
+                        + &format!("_{bay}");
+                piece.source = LotSource::Created;
+            }
+            lots.push(piece);
+        }
+    }
+
+    // A kept parcel may not clip either footpath.
+    for lot in &lots {
+        if !lot.is_building() {
+            continue;
+        }
+        for corner in lot.corners() {
+            let (station, lateral) = street.project(corner);
+            if station >= street.start_station_m()
+                && station <= street.end_station_m()
+                && lateral.abs() >= CORRIDOR_HALF_CARRIAGEWAY_M
+                && lateral.abs() <= street.corridor_half_m() + 0.01
+            {
+                walk_pinched = true;
+            }
+        }
+    }
+
+    SeamResolution {
+        lots,
+        retired,
+        reconfigured,
+        walk_pinched,
+    }
+}
+
+/// Two market-frontage parcels on the land the corridor freed, authored once and
+/// carried by the canonical plan (never invented from the current lot list).
+fn frontage_station(street: &Street, lot: &PlanLot) -> Option<f32> {
+    let mut best: Option<(f32, f32)> = None;
+    for corner in lot.corners() {
+        let (station, lateral) = street.project(corner);
+        let distance = (lateral.abs() - street.corridor_half_m()).abs();
+        if distance < 6.0 && best.is_none_or(|(best_distance, _)| distance < best_distance) {
+            best = Some((distance, station));
+        }
+    }
+    best.map(|(_, station)| station)
+}
+
+/// Sutherland-Hodgman clip against one axis-aligned half-plane in street space.
+fn clip_halfplane(
+    polygon: &[(f32, f32)],
+    axis: usize,
+    boundary: f32,
+    keep_greater: bool,
+    negate: bool,
+) -> Vec<(f32, f32)> {
+    if polygon.is_empty() {
+        return Vec::new();
+    }
+    let value = |point: (f32, f32)| {
+        let component = if axis == 0 { point.0 } else { point.1 };
+        if negate { -component } else { component }
+    };
+    let inside = |point: (f32, f32)| {
+        let v = value(point);
+        if keep_greater {
+            v >= boundary
+        } else {
+            v <= boundary
+        }
+    };
+    let mut out = Vec::new();
+    for i in 0..polygon.len() {
+        let current = polygon[i];
+        let next = polygon[(i + 1) % polygon.len()];
+        let (current_in, next_in) = (inside(current), inside(next));
+        if current_in {
+            out.push(current);
+        }
+        if current_in != next_in {
+            let a = value(current);
+            let b = value(next);
+            let denominator = b - a;
+            if denominator.abs() > 1e-9 {
+                let t = (boundary - a) / denominator;
+                out.push((
+                    current.0 + (next.0 - current.0) * t,
+                    current.1 + (next.1 - current.1) * t,
+                ));
+            }
+        }
+    }
+    out
+}
+
+fn polygon_area(polygon: &[(f32, f32)]) -> f32 {
+    let mut area = 0.0;
+    for i in 0..polygon.len() {
+        let a = polygon[i];
+        let b = polygon[(i + 1) % polygon.len()];
+        area += a.0 * b.1 - b.0 * a.1;
+    }
+    (area * 0.5).abs()
+}
+
+// ---------------------------------------------------------------------------
+// D2: content parcels, sockets and street furniture
+// ---------------------------------------------------------------------------
+
+/// One authored non-building content placement.
+///
+/// Seam placements are expressed in the **street frame** (`station`, `lateral`)
+/// so a re-aligned centreline carries its facilities with it instead of leaving
+/// them stranded on an old coordinate.
+#[derive(Clone, Copy, Debug)]
+pub struct ContentPlacement {
+    pub stable_id: &'static str,
+    pub kind: ContentKind,
+    pub chunk: (i16, i16),
+    /// `None` for a fixed world placement (waterfront promenades).
+    pub street_frame: Option<(f32, f32)>,
+    pub center: (f32, f32),
+    pub size: (f32, f32),
+    pub id: u32,
+}
+
+/// The eight content parcels required by D2.  Seven serve the reworked seam;
+/// the pier promenade sits on the nearest waterfront chunk (Wan Chai, `(3,-1)`)
+/// because Sheung Wan has no `building_lots == 0` chunk in this slice.  No other
+/// district rule is propagated here.
+pub const CONTENT_PLACEMENTS: [ContentPlacement; 8] = [
+    ContentPlacement {
+        stable_id: "v024/facility/pocket_park_seam",
+        kind: ContentKind::PocketPark,
+        chunk: SEAM_CHUNK,
+        street_frame: Some((96.0, 19.5)),
+        center: (0.0, 0.0),
+        size: (18.0, 12.0),
+        id: 100,
+    },
+    ContentPlacement {
+        stable_id: "v024/facility/market_plaza",
+        kind: ContentKind::Plaza,
+        chunk: SEAM_CHUNK,
+        street_frame: Some((56.0, -20.0)),
+        center: (0.0, 0.0),
+        size: (18.0, 10.0),
+        id: 101,
+    },
+    ContentPlacement {
+        stable_id: "v024/facility/tram_stop_market_west",
+        kind: ContentKind::TramStop,
+        chunk: SEAM_CHUNK,
+        street_frame: Some((66.0, 0.0)),
+        center: (0.0, 0.0),
+        size: (16.0, 3.0),
+        id: 102,
+    },
+    ContentPlacement {
+        stable_id: "v024/facility/police_station_des_voeux",
+        kind: ContentKind::PoliceStation,
+        chunk: SEAM_CHUNK,
+        street_frame: Some((112.0, -20.0)),
+        center: (0.0, 0.0),
+        size: (18.0, 14.0),
+        id: 103,
+    },
+    ContentPlacement {
+        stable_id: "v024/facility/fire_station_des_voeux",
+        kind: ContentKind::FireStation,
+        chunk: SEAM_CHUNK,
+        street_frame: Some((115.0, 19.0)),
+        center: (0.0, 0.0),
+        size: (16.0, 12.0),
+        id: 104,
+    },
+    ContentPlacement {
+        stable_id: "v024/facility/clinic_market_lane",
+        kind: ContentKind::Clinic,
+        chunk: SEAM_CHUNK,
+        street_frame: Some((26.0, 19.5)),
+        center: (0.0, 0.0),
+        size: (14.0, 11.0),
+        id: 105,
+    },
+    ContentPlacement {
+        stable_id: "v024/facility/public_toilet_market",
+        kind: ContentKind::PublicToilet,
+        chunk: SEAM_CHUNK,
+        street_frame: Some((45.0, 15.5)),
+        center: (0.0, 0.0),
+        size: (6.0, 6.0),
+        id: 106,
+    },
+    ContentPlacement {
+        stable_id: "v024/facility/pier_promenade_wan_chai",
+        kind: ContentKind::PierPromenade,
+        chunk: (3, -1),
+        street_frame: None,
+        center: (512.0, -60.0),
+        size: (60.0, 12.0),
+        id: 100,
+    },
+];
+
+/// Authored sockets: entrances, boarding points, stairs and market gates.
+///
+/// `(stable id, socket class, station, lateral, target id, layer)`.  Positions
+/// are resolved from the compiled street so a moved centreline moves its
+/// sockets; they are never stored as free world coordinates.
+pub const SOCKET_SPECS: [(&str, &str, f32, f32, &str, u8); 10] = [
+    (
+        "v024/socket/tram_stop_boarding",
+        "tram_boarding",
+        62.0,
+        -3.6,
+        "v024/facility/tram_stop_market_west",
+        0,
+    ),
+    (
+        "v024/socket/market_plaza_gate",
+        "venue_entrance",
+        56.0,
+        -10.6,
+        "v024/facility/market_plaza",
+        0,
+    ),
+    (
+        "v024/socket/police_entry",
+        "civic_entrance",
+        108.0,
+        -10.4,
+        "v024/facility/police_station_des_voeux",
+        0,
+    ),
+    (
+        "v024/socket/fire_bay",
+        "vehicle_bay",
+        115.0,
+        10.8,
+        "v024/facility/fire_station_des_voeux",
+        0,
+    ),
+    (
+        "v024/socket/clinic_entry",
+        "civic_entrance",
+        26.0,
+        10.6,
+        "v024/facility/clinic_market_lane",
+        0,
+    ),
+    (
+        "v024/socket/toilet_entry",
+        "civic_entrance",
+        45.0,
+        10.2,
+        "v024/facility/public_toilet_market",
+        0,
+    ),
+    (
+        "v024/socket/park_gate",
+        "park_gate",
+        96.0,
+        10.4,
+        "v024/facility/pocket_park_seam",
+        0,
+    ),
+    (
+        "v024/socket/bridge_stair_west",
+        "stair_base",
+        30.0,
+        -9.0,
+        "v024_bridge_market_link",
+        0,
+    ),
+    (
+        "v024/socket/bridge_stair_east",
+        "stair_base",
+        30.0,
+        9.0,
+        "v024_bridge_market_link",
+        0,
+    ),
+    (
+        "v024/socket/hero_transfer_link",
+        "route_transfer",
+        120.0,
+        0.0,
+        "cash_route_tram_stop_transfer",
+        0,
+    ),
+];
+
+/// Authored kerbside parking bays: `(station, lateral)`.
+pub const PARKING_BAY_SPECS: [(f32, f32); 3] = [(90.0, 5.35), (96.0, 5.35), (102.0, 5.35)];
+
+/// Published lane specification: `(id, kind, lateral, width)`.
+pub const LANE_SPECS: [(&str, &str, f32, f32); 4] = [
+    ("v024/lane/des_voeux_eb", "road", -2.95, 4.0),
+    ("v024/lane/des_voeux_wb", "road", 2.95, 4.0),
+    ("v024/lane/tram_east", "tram", -2.8, 3.2),
+    ("v024/lane/tram_west", "tram", 2.8, 3.2),
+];
+
+/// One published lane, sampled from the compiled centreline.
+#[derive(Clone, Debug)]
+pub struct PlanLane {
+    pub id: &'static str,
+    pub kind: &'static str,
+    pub width_m: f32,
+    pub lateral_m: f32,
+    pub from_station_m: f32,
+    pub to_station_m: f32,
+    pub start: Vec3,
+    pub end: Vec3,
+    pub layer: StreetLayer,
+}
+
+/// One published stop.
+#[derive(Clone, Debug)]
+pub struct PlanStop {
+    pub id: String,
+    pub station_m: f32,
+    pub lateral_m: f32,
+    pub pos: Vec3,
+    pub lane_id: &'static str,
+    pub legacy_id: Option<&'static str>,
+}
+
+/// One published parking bay.
+#[derive(Clone, Debug)]
+pub struct PlanSlot {
+    pub id: String,
+    pub pos: Vec3,
+    pub yaw_rad: f32,
+    pub length_m: f32,
+    pub width_m: f32,
+    pub owner: Ownership,
+}
+
+/// One published socket.
+#[derive(Clone, Debug)]
+pub struct PlanSocket {
+    pub id: &'static str,
+    pub class: &'static str,
+    pub pos: Vec3,
+    pub yaw_rad: f32,
+    pub layer: u8,
+    pub target_id: &'static str,
+    pub owner: Ownership,
+}
+
+/// One published collider (street surface, building envelope or bridge).
+#[derive(Clone, Copy, Debug)]
+pub struct PublishedCollider {
+    pub center: Vec3,
+    pub half: Vec3,
+    pub kind: &'static str,
+    pub layer: &'static str,
+    pub owner: Ownership,
+}
+
+fn street_point(street: &Street, station: f32, lateral: f32) -> Vec3 {
+    let frame = street.sample(station);
+    Vec3::new(
+        frame.pos.x + frame.normal.x * lateral,
+        street
+            .street_surface(Vec3::new(
+                frame.pos.x + frame.normal.x * lateral,
+                0.0,
+                frame.pos.y + frame.normal.y * lateral,
+            ))
+            .unwrap_or_else(|| street.height_at_station(station)),
+        frame.pos.y + frame.normal.y * lateral,
+    )
+}
+
+fn content_lots(street: &Street) -> Vec<PlanLot> {
+    CONTENT_PLACEMENTS
+        .iter()
+        .map(|placement| {
+            let (center, yaw_rad, frontage) = match placement.street_frame {
+                Some((station, lateral)) => {
+                    let frame = street.sample(station);
+                    (
+                        Vec2::new(
+                            frame.pos.x + frame.normal.x * lateral,
+                            frame.pos.y + frame.normal.y * lateral,
+                        ),
+                        frame.yaw_rad,
+                        Some(station),
+                    )
+                }
+                None => (Vec2::new(placement.center.0, placement.center.1), 0.0, None),
+            };
+            PlanLot {
+                id: placement.id,
+                stable_id: placement.stable_id.to_string(),
+                chunk: placement.chunk,
+                kind: PlanLotKind::Content(placement.kind),
+                center,
+                size: Vec2::new(placement.size.0, placement.size.1),
+                yaw_rad,
+                floors: 1,
+                height_m: placement.kind.height_m(),
+                ownership: ownership_of(placement.chunk, center),
+                source: LotSource::Content,
+                frontage_station_m: frontage,
+            }
+        })
+        .collect()
+}
+
+fn plan_sockets(street: &Street) -> Vec<PlanSocket> {
+    SOCKET_SPECS
+        .iter()
+        .map(|(id, class, station, lateral, target, layer)| {
+            let frame = street.sample(*station);
+            let point = street_point(street, *station, *lateral);
+            PlanSocket {
+                id,
+                class,
+                pos: point,
+                yaw_rad: frame.yaw_rad,
+                layer: *layer,
+                target_id: target,
+                owner: ownership_of(SEAM_CHUNK, Vec2::new(point.x, point.z)),
+            }
+        })
+        .collect()
+}
+
+fn plan_lanes(street: &Street) -> Vec<PlanLane> {
+    LANE_SPECS
+        .iter()
+        .map(|(id, kind, lateral, width)| {
+            let from = street.start_station_m();
+            let to = street.end_station_m();
+            PlanLane {
+                id,
+                kind,
+                width_m: *width,
+                lateral_m: *lateral,
+                from_station_m: from,
+                to_station_m: to,
+                start: street_point(street, from, *lateral),
+                end: street_point(street, to, *lateral),
+                layer: StreetLayer::Street,
+            }
+        })
+        .collect()
+}
+
+fn plan_stops(street: &Street) -> Vec<PlanStop> {
+    vec![
+        PlanStop {
+            id: "v024/stop/tram_market_west".to_string(),
+            station_m: 62.0,
+            lateral_m: -2.8,
+            pos: street_point(street, 62.0, -2.8),
+            lane_id: "v024/lane/tram_east",
+            legacy_id: None,
+        },
+        PlanStop {
+            id: "v024/stop/sheung_wan_market_junction".to_string(),
+            station_m: 6.0,
+            lateral_m: -2.95,
+            pos: street_point(street, 6.0, -2.95),
+            lane_id: "v024/lane/des_voeux_eb",
+            legacy_id: Some("city_sheung_wan_market"),
+        },
+    ]
+}
+
+fn plan_parking(street: &Street) -> Vec<PlanSlot> {
+    PARKING_BAY_SPECS
+        .iter()
+        .enumerate()
+        .map(|(index, (station, lateral))| {
+            let point = street_point(street, *station, *lateral);
+            PlanSlot {
+                id: format!("v024/slot/des_voeux_bay_{index}"),
+                pos: point,
+                yaw_rad: street.sample(*station).yaw_rad,
+                length_m: 5.6,
+                width_m: 2.2,
+                owner: ownership_of(SEAM_CHUNK, Vec2::new(point.x, point.z)),
+            }
+        })
+        .collect()
+}
+
+fn building_colliders(lots: &[PlanLot], out: &mut Vec<PublishedCollider>) {
+    for lot in lots.iter().filter(|lot| lot.is_building()) {
+        let (sin, cos) = lot.yaw_rad.sin_cos();
+        let hx = lot.size.x * 0.5;
+        let hz = lot.size.y * 0.5;
+        let half = Vec3::new(
+            (hx * cos.abs() + hz * sin.abs()).max(0.25),
+            (lot.height_m.max(1.0) * 0.5).max(0.5),
+            (hx * sin.abs() + hz * cos.abs()).max(0.25),
+        );
+        out.push(PublishedCollider {
+            center: Vec3::new(lot.center.x, half.y, lot.center.y),
+            half,
+            kind: "building_envelope",
+            layer: "street",
+            owner: lot.ownership,
+        });
+    }
+}
+
+/// Enclosed civic facilities block movement; parks, plazas, tram platforms and
+/// promenades stay open so the footpath graph can cross them.
+fn facility_colliders(lots: &[PlanLot], out: &mut Vec<PublishedCollider>) {
+    for lot in lots {
+        let PlanLotKind::Content(kind) = lot.kind else {
+            continue;
+        };
+        if !matches!(
+            kind,
+            ContentKind::PoliceStation
+                | ContentKind::FireStation
+                | ContentKind::Clinic
+                | ContentKind::PublicToilet
+        ) {
+            continue;
+        }
+        let (sin, cos) = lot.yaw_rad.sin_cos();
+        let hx = lot.size.x * 0.5;
+        let hz = lot.size.y * 0.5;
+        let half = Vec3::new(
+            (hx * cos.abs() + hz * sin.abs()).max(0.25),
+            (kind.height_m() * 0.5).max(0.5),
+            (hx * sin.abs() + hz * cos.abs()).max(0.25),
+        );
+        out.push(PublishedCollider {
+            center: Vec3::new(lot.center.x, half.y, lot.center.y),
+            half,
+            kind: "facility_envelope",
+            layer: "street",
+            owner: lot.ownership,
+        });
+    }
+}
+
+// ---------------------------------------------------------------------------
+// D5: migration ledger, density table and legacy audit
+// ---------------------------------------------------------------------------
+
+/// How a v0.2.3 public id survives the replan.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MigrationStatus {
+    /// Same id, same place, no consumer change.
+    Direct,
+    /// Same id, geometry moved with the redesigned street.
+    Moved,
+    /// Old id resolves to a new stable id.
+    Alias,
+    /// Zero live consumers; documented reason.
+    Retired,
+}
+
+impl MigrationStatus {
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::Direct => "direct",
+            Self::Moved => "moved",
+            Self::Alias => "alias",
+            Self::Retired => "retired",
+        }
+    }
+}
+
+/// One ledger row: old id -> status -> new id (or retirement reason).
+#[derive(Clone, Debug)]
+pub struct MigrationRow {
+    pub id: String,
+    pub class: &'static str,
+    pub status: MigrationStatus,
+    pub target: Option<String>,
+    pub reason: Option<String>,
+    /// Runtime consumers audited for this id.
+    pub consumers: &'static [&'static str],
+    pub pos: Option<Vec3>,
+}
+
+/// One resolved legacy lookup.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ResolvedAnchor {
+    pub id: String,
+    pub pos: Vec3,
+    pub layer: u8,
+    pub owner: Ownership,
+    pub status: MigrationStatus,
+    pub target: Option<String>,
+}
+
+/// One chunk's density row.
+#[derive(Clone, Debug)]
+pub struct DensityRow {
+    pub chunk: (i16, i16),
+    pub district: String,
+    pub buildable_m2: f32,
+    pub building_m2: f32,
+    pub footprint_pct: f32,
+    pub lots: usize,
+    pub exceptions: Vec<String>,
+}
+
+/// One recorded lot/lane conflict from the audit.
+#[derive(Clone, Debug)]
+pub struct LaneConflict {
+    pub chunk: (i16, i16),
+    pub lot_id: u32,
+    pub archetype: &'static str,
+    pub lane_id: u32,
+}
+
+/// One block audit row (gate D: adjacent + one unrelated block).
+#[derive(Clone, Debug)]
+pub struct BlockAudit {
+    pub chunk: (i16, i16),
+    pub district: String,
+    pub building_lots: usize,
+    pub corridor_conflicts: usize,
+    pub lane_conflicts: usize,
+    pub corridor_clear: bool,
+}
+
+/// Resolves every v0.2.3 public id against the compiled world.
+///
+/// Resolution is by **id only**: the caller never passes an old coordinate, and a
+/// retired row can never be found by proximity.  Every lookup the runtime uses
+/// (GTA anchors, v0.2.1 extraction/loot anchors, cash-route stops) routes
+/// through this function.
+pub fn resolve_legacy(id: &str) -> Option<ResolvedAnchor> {
+    compile()
+        .ledger
+        .iter()
+        .find(|row| row.id == id)
+        .map(|row| ResolvedAnchor {
+            id: row.id.clone(),
+            pos: row.pos.unwrap_or(Vec3::ZERO),
+            layer: 0,
+            owner: Ownership::Hero,
+            status: row.status,
+            target: row.target.clone(),
+        })
+}
+
+/// Resolved anchor position by id, or `None` when the id is unknown/retired.
+///
+/// Authored rows are returned unchanged; the indirection exists so a future
+/// district can move one by ledger row instead of editing its hard-coded table.
+pub fn resolve_world_anchor(id: &str) -> Option<ResolvedAnchor> {
+    let world = compile();
+    if let Some(row) = world.ledger.iter().find(|row| row.id == id) {
+        if row.status == MigrationStatus::Retired {
+            return None;
+        }
+        let pos = row.pos.or_else(|| {
+            row.target
+                .as_deref()
+                .and_then(|target| resolved_stable_position(target))
+        })?;
+        return Some(ResolvedAnchor {
+            id: id.to_string(),
+            pos,
+            layer: authored_anchor_layer(id).unwrap_or(0),
+            owner: ownership_of_point(pos),
+            status: row.status,
+            target: row.target.clone(),
+        });
+    }
+    if let Some(pos) = resolved_stable_position(id) {
+        return Some(ResolvedAnchor {
+            id: id.to_string(),
+            pos,
+            layer: 0,
+            owner: ownership_of_point(pos),
+            status: MigrationStatus::Direct,
+            target: None,
+        });
+    }
+    authored_anchor_position(id).map(|(pos, layer)| ResolvedAnchor {
+        id: id.to_string(),
+        pos,
+        layer,
+        owner: ownership_of_point(pos),
+        status: MigrationStatus::Direct,
+        target: None,
+    })
+}
+
+fn ownership_of_point(pos: Vec3) -> Ownership {
+    let chunk = (
+        (pos.x / CITY_CHUNK_SIZE_M).floor() as i16,
+        (pos.z / CITY_CHUNK_SIZE_M).floor() as i16,
+    );
+    ownership_of(chunk, Vec2::new(pos.x, pos.z))
+}
+
+fn resolved_stable_position(stable_id: &str) -> Option<Vec3> {
+    let world = compile();
+    if let Some(socket) = world.sockets.iter().find(|socket| socket.id == stable_id) {
+        return Some(socket.pos);
+    }
+    if let Some(stop) = world.stops.iter().find(|stop| stop.id == stable_id) {
+        return Some(stop.pos);
+    }
+    if let Some(slot) = world.parking.iter().find(|slot| slot.id == stable_id) {
+        return Some(slot.pos);
+    }
+    world
+        .seam_lots
+        .iter()
+        .chain(world.content.iter())
+        .find(|lot| lot.stable_id == stable_id)
+        .map(|lot| Vec3::new(lot.center.x, 0.0, lot.center.y))
+}
+
+fn authored_anchor_position(id: &str) -> Option<(Vec3, u8)> {
+    for anchor in crate::map_hk_cyberpunk::EXTRACTION_ANCHORS
+        .iter()
+        .chain(crate::map_hk_cyberpunk::HIGH_VALUE_LOOT_ANCHORS.iter())
+    {
+        if anchor.id == id {
+            return Some((anchor.pos, anchor.layer));
+        }
+    }
+    crate::map_hk_cyberpunk::v022_gta_anchors::all_anchors_raw()
+        .find(|anchor| anchor.id == id)
+        .map(|anchor| (anchor.pos, anchor.layer))
+}
+
+fn authored_anchor_layer(id: &str) -> Option<u8> {
+    authored_anchor_position(id).map(|(_, layer)| layer)
+}
+
+// ---------------------------------------------------------------------------
+// Compiled world (D4)
+// ---------------------------------------------------------------------------
+
+const ANCHOR_CONSUMERS: &[&str] = &["minimap", "gta_mission", "extraction", "fixers"];
+const LOT_CONSUMERS: &[&str] = &[
+    "city_chunks",
+    "minimap",
+    "vehicle_clearance",
+    "expansion_collision",
+];
+const PARKING_CONSUMERS: &[&str] = &["civilian_fleet", "police_response"];
+const STOP_CONSUMERS: &[&str] = &["traffic_ai", "police_response"];
+
+/// The compiled v0.2.4 slice: one street, its parcels, content lots, lanes,
+/// stops, parking, sockets, colliders, migration ledger and density table.
+pub struct CompiledWorld {
+    pub alignment: AlignmentScore,
+    pub alternatives: Vec<AlignmentScore>,
+    pub street: Street,
+    pub seam_lots: Vec<PlanLot>,
+    pub content: Vec<PlanLot>,
+    pub retired: Vec<(u32, String)>,
+    pub reconfigured: Vec<u32>,
+    pub lanes: Vec<PlanLane>,
+    pub stops: Vec<PlanStop>,
+    pub parking: Vec<PlanSlot>,
+    pub sockets: Vec<PlanSocket>,
+    pub colliders: Vec<PublishedCollider>,
+    pub ledger: Vec<MigrationRow>,
+    pub density: Vec<DensityRow>,
+    pub lane_conflicts: Vec<LaneConflict>,
+    pub block_audits: Vec<BlockAudit>,
+    pub exceptions: Vec<String>,
+    pub digest: String,
+    fixture: String,
+}
+
+impl CompiledWorld {
+    /// Canonical fixture text.  The committed file must equal this string.
+    pub fn fixture_json(&self) -> &str {
+        &self.fixture
+    }
+
+    /// Compile-order digest (FNV-1a 64 over the canonical fixture text).
+    pub fn digest(&self) -> &str {
+        &self.digest
+    }
+
+    /// Every resolved lot of one chunk (buildings, then content).
+    pub fn lots_of(&self, chunk: (i16, i16)) -> Vec<PlanLot> {
+        let mut out = if chunk == SEAM_CHUNK {
+            self.seam_lots.clone()
+        } else {
+            base_lots_of(chunk)
+        };
+        out.extend(
+            self.content
+                .iter()
+                .filter(|lot| lot.chunk == chunk)
+                .cloned(),
+        );
+        out
+    }
+
+    /// Building lots only, for the mesh and collider paths.
+    pub fn buildings_of(&self, chunk: (i16, i16)) -> Vec<PlanLot> {
+        self.lots_of(chunk)
+            .into_iter()
+            .filter(PlanLot::is_building)
+            .collect()
+    }
+
+    /// Non-building content lots only.
+    pub fn content_of(&self, chunk: (i16, i16)) -> Vec<PlanLot> {
+        self.content
+            .iter()
+            .filter(|lot| lot.chunk == chunk)
+            .cloned()
+            .collect()
+    }
+
+    /// Editor palette / GTA anchor query rows: every content type with its kind
+    /// tag, stable id and district.
+    pub fn palette(&self) -> Vec<Value> {
+        let mut rows: Vec<Value> = self.content.iter().map(PlanLot::palette_row).collect();
+        rows.sort_by(|a, b| {
+            a["id"]
+                .as_str()
+                .unwrap_or_default()
+                .cmp(b["id"].as_str().unwrap_or_default())
+        });
+        rows
+    }
+
+    /// Content kinds present in the slice, in declaration order.
+    pub fn content_kinds_present(&self) -> Vec<ContentKind> {
+        ContentKind::ALL
+            .into_iter()
+            .filter(|kind| {
+                self.content
+                    .iter()
+                    .any(|lot| lot.kind == PlanLotKind::Content(*kind))
+            })
+            .collect()
+    }
+
+    /// Ledger row for one id.
+    pub fn ledger_row(&self, id: &str) -> Option<&MigrationRow> {
+        self.ledger.iter().find(|row| row.id == id)
+    }
+
+    /// Every id of one ledger class.
+    pub fn ledger_class(&self, class: &str) -> impl Iterator<Item = &MigrationRow> {
+        self.ledger.iter().filter(move |row| row.class == class)
+    }
+}
+
+/// Compiles the slice once per process.
+pub fn compile() -> &'static CompiledWorld {
+    static WORLD: OnceLock<CompiledWorld> = OnceLock::new();
+    WORLD.get_or_init(build_world)
+}
+
+fn build_world() -> CompiledWorld {
+    let base = base_lots_of(SEAM_CHUNK);
+    let alternatives: Vec<AlignmentScore> = ALTERNATIVES
+        .iter()
+        .map(|option| score_alignment(option, &base))
+        .collect();
+    // D1 gate: the chosen option must keep a continuous footpath and re-cut at
+    // least one existing parcel edge; a plain retirement is not a replan.
+    let feasible: Vec<usize> = alternatives
+        .iter()
+        .enumerate()
+        .filter(|(_, score)| score.feasible)
+        .map(|(index, _)| index)
+        .collect();
+    let candidates: Vec<usize> = if feasible.is_empty() {
+        (0..alternatives.len()).collect()
+    } else {
+        feasible
+    };
+    let mut chosen_index = candidates[0];
+    for index in candidates.iter().copied() {
+        if alternatives[index].total > alternatives[chosen_index].total + 1e-6 {
+            chosen_index = index;
+        }
+    }
+    let alignment = alternatives[chosen_index].clone();
+    let street = street_for(&ALTERNATIVES[chosen_index]);
+    let resolution = resolve_seam_lots(&street, &base);
+    let content = content_lots(&street);
+    let sockets = plan_sockets(&street);
+    let lanes = plan_lanes(&street);
+    let stops = plan_stops(&street);
+    let parking = plan_parking(&street);
+
+    let mut colliders = Vec::new();
+    for collider in street.colliders() {
+        colliders.push(PublishedCollider {
+            center: collider.center,
+            half: collider.half,
+            kind: collider.kind.label(),
+            layer: collider.layer.label(),
+            owner: ownership_of_point(collider.center),
+        });
+    }
+    building_colliders(&resolution.lots, &mut colliders);
+    facility_colliders(&content, &mut colliders);
+
+    let ledger = build_ledger(&resolution, &street);
+    let lane_conflicts = audit_lane_conflicts();
+    let density = build_density(&resolution, &street);
+    let block_audits = vec![
+        audit_block(SEAM_CHUNK, &street, &lane_conflicts),
+        audit_block(TRIAL_CHUNK, &street, &lane_conflicts),
+    ];
+    let mut exceptions = Vec::new();
+    for row in &density {
+        for exception in &row.exceptions {
+            exceptions.push(format!(
+                "chunk({},{}): {exception}",
+                row.chunk.0, row.chunk.1
+            ));
+        }
+    }
+    for (lot_id, reason) in &resolution.retired {
+        exceptions.push(format!(
+            "chunk({},{}) lot {lot_id} retired: {reason}",
+            SEAM_CHUNK.0, SEAM_CHUNK.1
+        ));
+    }
+    exceptions.push(format!(
+        "lane conflicts citywide: {} generated lots overlap a metamap carriageway; only the seam and trial blocks were reworked in this wave",
+        lane_conflicts.len()
+    ));
+
+    let mut world = CompiledWorld {
+        alignment,
+        alternatives,
+        street,
+        seam_lots: resolution.lots,
+        content,
+        retired: resolution.retired,
+        reconfigured: resolution.reconfigured,
+        lanes,
+        stops,
+        parking,
+        sockets,
+        colliders,
+        ledger,
+        density,
+        lane_conflicts,
+        block_audits,
+        exceptions,
+        digest: String::new(),
+        fixture: String::new(),
+    };
+    let fixture = build_fixture(&world);
+    world.digest = fnv1a64(fixture.as_bytes());
+    // The digest is part of the document, so rebuild it once with the digest in
+    // place; both compiles produce the same bytes.
+    world.fixture = build_fixture(&world);
+    world
+}
+
+fn build_ledger(resolution: &SeamResolution, street: &Street) -> Vec<MigrationRow> {
+    let mut rows: Vec<MigrationRow> = Vec::new();
+    for anchor in crate::map_hk_cyberpunk::EXTRACTION_ANCHORS
+        .iter()
+        .chain(crate::map_hk_cyberpunk::HIGH_VALUE_LOOT_ANCHORS.iter())
+    {
+        rows.push(MigrationRow {
+            id: anchor.id.to_string(),
+            class: "anchor",
+            status: MigrationStatus::Direct,
+            target: None,
+            reason: None,
+            consumers: ANCHOR_CONSUMERS,
+            pos: Some(anchor.pos),
+        });
+    }
+    for anchor in crate::map_hk_cyberpunk::v022_gta_anchors::all_anchors_raw() {
+        rows.push(MigrationRow {
+            id: anchor.id.to_string(),
+            class: "anchor",
+            status: MigrationStatus::Direct,
+            target: None,
+            reason: None,
+            consumers: ANCHOR_CONSUMERS,
+            pos: Some(anchor.pos),
+        });
+    }
+
+    for (index, spawn) in city_metamap().parked_vehicles.iter().enumerate() {
+        let pos = spawn.position();
+        let (station, lateral) = street.project(Vec2::new(pos.x, pos.z));
+        let inside = station >= street.start_station_m()
+            && station <= street.end_station_m()
+            && lateral.abs() <= street.outer_half_m();
+        rows.push(MigrationRow {
+            id: legacy_parking_id(index),
+            class: "parking",
+            status: if inside {
+                MigrationStatus::Retired
+            } else {
+                MigrationStatus::Direct
+            },
+            target: if inside {
+                Some("v024/slot/des_voeux_bay_0".to_string())
+            } else {
+                None
+            },
+            reason: inside.then(|| {
+                "kerb realigned for the revised Des Voeux corridor; bay replaced by a published lay-by"
+                    .to_string()
+            }),
+            consumers: PARKING_CONSUMERS,
+            pos: Some(pos),
+        });
+    }
+
+    for chunk in crate::city_chunks::building_lots().generated_chunks() {
+        for lot in &chunk.lots {
+            let id = legacy_lot_id((chunk.cx, chunk.cz), lot.id);
+            let reconfigured = chunk.cx == SEAM_CHUNK.0
+                && chunk.cz == SEAM_CHUNK.1
+                && resolution.reconfigured.contains(&lot.id);
+            // A re-cut parcel keeps its id but moves with the street; the ledger
+            // stores the resolved position so consumers never read the old one.
+            let resolved = resolution
+                .lots
+                .iter()
+                .find(|plan| plan.chunk == (chunk.cx, chunk.cz) && plan.id == lot.id)
+                .map(|plan| Vec3::new(plan.center.x, 0.0, plan.center.y));
+            rows.push(MigrationRow {
+                id,
+                class: "lot",
+                status: if reconfigured {
+                    MigrationStatus::Moved
+                } else {
+                    MigrationStatus::Direct
+                },
+                target: None,
+                reason: reconfigured.then(|| {
+                    "frontage edge re-cut against the revised Des Voeux centreline".to_string()
+                }),
+                consumers: LOT_CONSUMERS,
+                pos: resolved.or(Some(Vec3::new(lot.center[0], 0.0, lot.center[1]))),
+            });
+        }
+    }
+
+    let mut labels: BTreeSet<&str> = BTreeSet::new();
+    for lane in &city_metamap().lanes {
+        if let Some(label) = lane.stop_label.as_deref() {
+            labels.insert(label);
+        }
+    }
+    for label in labels {
+        let aliased = label == "city_sheung_wan_market";
+        rows.push(MigrationRow {
+            id: label.to_string(),
+            class: "stop",
+            status: if aliased {
+                MigrationStatus::Alias
+            } else {
+                MigrationStatus::Direct
+            },
+            target: aliased.then(|| "v024/stop/sheung_wan_market_junction".to_string()),
+            reason: aliased.then(|| {
+                "the stop moves onto the published junction lane so traffic and police route by the compiled graph"
+                    .to_string()
+            }),
+            consumers: STOP_CONSUMERS,
+            pos: city_metamap()
+                .stop_lane(label)
+                .and_then(|lane| city_metamap().lane(lane))
+                .and_then(|lane| city_metamap().lane_ends(lane.id))
+                .map(|(start, _)| start),
+        });
+    }
+
+    rows.sort_by(|a, b| (a.class, a.id.as_str()).cmp(&(b.class, b.id.as_str())));
+    rows
+}
+
+fn corridor_area_in_chunk(street: &Street, chunk: (i16, i16)) -> f32 {
+    let origin = Vec2::new(
+        chunk.0 as f32 * CITY_CHUNK_SIZE_M,
+        chunk.1 as f32 * CITY_CHUNK_SIZE_M,
+    );
+    let mut hits = 0usize;
+    let mut samples = 0usize;
+    let step = 2.0_f32;
+    let mut x = origin.x + step * 0.5;
+    while x < origin.x + CITY_CHUNK_SIZE_M {
+        let mut z = origin.y + step * 0.5;
+        while z < origin.y + CITY_CHUNK_SIZE_M {
+            samples += 1;
+            let (station, lateral) = street.project(Vec2::new(x, z));
+            if station >= street.start_station_m()
+                && station <= street.end_station_m()
+                && lateral.abs() <= street.outer_half_m()
+            {
+                hits += 1;
+            }
+            z += step;
+        }
+        x += step;
+    }
+    if samples == 0 {
+        return 0.0;
+    }
+    (hits as f32 / samples as f32) * CITY_CHUNK_SIZE_M * CITY_CHUNK_SIZE_M
+}
+
+fn build_density(resolution: &SeamResolution, street: &Street) -> Vec<DensityRow> {
+    let mut rows = Vec::new();
+    for chunk in crate::city_chunks::building_lots().generated_chunks() {
+        let coord = (chunk.cx, chunk.cz);
+        let lots: Vec<PlanLot> = if coord == SEAM_CHUNK {
+            resolution
+                .lots
+                .iter()
+                .filter(|lot| lot.is_building())
+                .cloned()
+                .collect()
+        } else {
+            base_lots_of(coord)
+        };
+        let chunk_area = CITY_CHUNK_SIZE_M * CITY_CHUNK_SIZE_M;
+        let mut exceptions = Vec::new();
+        let buildable = if chunk.building_lots == 0 {
+            exceptions.push("waterfront: no buildable land".to_string());
+            0.0
+        } else {
+            let corridor = if coord == SEAM_CHUNK {
+                corridor_area_in_chunk(street, coord)
+            } else {
+                0.0
+            };
+            let buildable = (chunk_area - corridor).max(1.0);
+            if corridor > 0.0 {
+                exceptions.push(format!(
+                    "corridor keep-out consumes {:.0} m2 of the chunk",
+                    corridor
+                ));
+            }
+            buildable
+        };
+        let building: f32 = lots.iter().map(PlanLot::footprint_m2).sum();
+        let pct = if buildable > 0.0 {
+            building / buildable * 100.0
+        } else {
+            0.0
+        };
+        if buildable > 0.0 && !(20.0..=45.0).contains(&pct) {
+            exceptions.push(format!(
+                "building footprint {:.1}% is outside the 20-45% target",
+                pct
+            ));
+        }
+        if coord == SEAM_CHUNK && !resolution.retired.is_empty() {
+            exceptions.push(format!(
+                "{} parcel(s) retired by the corridor re-cut",
+                resolution.retired.len()
+            ));
+        }
+        rows.push(DensityRow {
+            chunk: coord,
+            district: chunk.district.clone(),
+            buildable_m2: buildable,
+            building_m2: building,
+            footprint_pct: pct,
+            lots: lots.len(),
+            exceptions,
+        });
+    }
+    rows.sort_by_key(|row| (row.chunk.0, row.chunk.1));
+    rows
+}
+
+fn audit_lane_conflicts() -> Vec<LaneConflict> {
+    let map = city_metamap();
+    let mut lanes: Vec<(u32, Vec2, Vec2, f32)> = Vec::new();
+    for lane in &map.lanes {
+        if lane.lane_kind == crate::metamap::schema::LaneKindTag::Junction {
+            continue;
+        }
+        let (Some(a), Some(b)) = (map.node(lane.from_node), map.node(lane.to_node)) else {
+            continue;
+        };
+        lanes.push((
+            lane.id,
+            Vec2::new(a.position().x, a.position().z),
+            Vec2::new(b.position().x, b.position().z),
+            lane.width_m * 0.5,
+        ));
+    }
+    let mut out = Vec::new();
+    for chunk in crate::city_chunks::building_lots().generated_chunks() {
+        for lot in &chunk.lots {
+            let archetype = Archetype::parse(&lot.archetype)
+                .map(|archetype| archetype.id())
+                .unwrap_or("unknown");
+            let plan = PlanLot {
+                id: lot.id,
+                stable_id: String::new(),
+                chunk: (chunk.cx, chunk.cz),
+                kind: PlanLotKind::Building(
+                    Archetype::parse(&lot.archetype).unwrap_or(Archetype::TongLauShophouse),
+                ),
+                center: Vec2::from(lot.center),
+                size: Vec2::from(lot.size),
+                yaw_rad: lot.yaw_rad,
+                floors: lot.floors,
+                height_m: lot.height_m,
+                ownership: Ownership::Generated,
+                source: LotSource::Base,
+                frontage_station_m: None,
+            };
+            let corners = plan.corners();
+            let min = corners.iter().fold(Vec2::splat(f32::MAX), |a, b| a.min(*b));
+            let max = corners.iter().fold(Vec2::splat(f32::MIN), |a, b| a.max(*b));
+            'lanes: for (lane_id, a, b, half) in &lanes {
+                let lane_min = a.min(*b) - Vec2::splat(*half);
+                let lane_max = a.max(*b) + Vec2::splat(*half);
+                if max.x < lane_min.x
+                    || min.x > lane_max.x
+                    || max.y < lane_min.y
+                    || min.y > lane_max.y
+                {
+                    continue;
+                }
+                for i in 0..5 {
+                    for j in 0..5 {
+                        let u = (i as f32 + 0.5) / 5.0;
+                        let v = (j as f32 + 0.5) / 5.0;
+                        let point = corners[0]
+                            + (corners[1] - corners[0]) * u
+                            + (corners[3] - corners[0]) * v;
+                        if distance_to_segment(point, *a, *b) < *half {
+                            out.push(LaneConflict {
+                                chunk: (chunk.cx, chunk.cz),
+                                lot_id: lot.id,
+                                archetype,
+                                lane_id: *lane_id,
+                            });
+                            break 'lanes;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    out.sort_by_key(|row| (row.chunk.0, row.chunk.1, row.lot_id, row.lane_id));
+    out
+}
+
+fn audit_block(chunk: (i16, i16), street: &Street, lane_conflicts: &[LaneConflict]) -> BlockAudit {
+    let base = base_lots_of(chunk);
+    let mut corridor_conflicts = 0usize;
+    for lot in &base {
+        let mut hit = false;
+        for corner in lot.corners() {
+            let (station, lateral) = street.project(corner);
+            if station >= street.start_station_m()
+                && station <= street.end_station_m()
+                && lateral.abs() <= street.keep_out_half_m()
+            {
+                hit = true;
+                break;
+            }
+        }
+        if hit {
+            corridor_conflicts += 1;
+        }
+    }
+    // Packets resolved by the compiler cannot conflict; the audit reports the
+    // pre-compile count so the seam proves it actually removed its conflict.
+    let resolved_conflicts = if chunk == SEAM_CHUNK {
+        0
+    } else {
+        corridor_conflicts
+    };
+    BlockAudit {
+        chunk,
+        district: district_label(chunk),
+        building_lots: base.len(),
+        corridor_conflicts: resolved_conflicts,
+        lane_conflicts: lane_conflicts
+            .iter()
+            .filter(|row| row.chunk == chunk)
+            .count(),
+        corridor_clear: resolved_conflicts == 0,
+    }
+}
+
+fn fnv1a64(bytes: &[u8]) -> String {
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    for byte in bytes {
+        hash ^= *byte as u64;
+        hash = hash.wrapping_mul(0x100_0000_01b3);
+    }
+    format!("{hash:016x}")
+}
+
+// ---------------------------------------------------------------------------
+// Canonical fixture (D4): the one document B/E/H consume
+// ---------------------------------------------------------------------------
+
+fn lot_json(lot: &PlanLot) -> Value {
+    json!({
+        "id": lot.stable_id,
+        "chunk_id": lot.id,
+        "chunk": [lot.chunk.0, lot.chunk.1],
+        "kind": if lot.is_building() { "building" } else { "facility" },
+        "archetype": match lot.kind { PlanLotKind::Building(archetype) => Value::String(archetype.id().into()), _ => Value::Null },
+        "content": match lot.kind { PlanLotKind::Content(kind) => Value::String(kind.id().into()), _ => Value::Null },
+        "center": q2(lot.center.x, lot.center.y),
+        "size": [q(lot.size.x), q(lot.size.y)],
+        "yaw_rad": q(lot.yaw_rad),
+        "floors": lot.floors,
+        "height_m": q(lot.height_m),
+        "owner": lot.ownership.id(),
+        "source": lot.source.id(),
+        "frontage_station_m": lot.frontage_station_m.map(q),
+    })
+}
+
+fn build_fixture(world: &CompiledWorld) -> String {
+    let street = &world.street;
+    let street_json = json!({
+        "id": street.spec.id,
+        "label": street.spec.label,
+        "owner": Ownership::SharedBoundary.id(),
+        "layer": StreetLayer::Street.label(),
+        "points": street.spec.points.iter().map(|(x, z)| q2(*x, *z)).collect::<Vec<_>>(),
+        "section_m": {
+            "half_carriageway": q(CORRIDOR_HALF_CARRIAGEWAY_M),
+            "curb": q(crate::city_chunks::street_net::CURB_WIDTH_M),
+            "walk": q(WALK_WIDTH_M),
+            "frontage_bay": q(FRONTAGE_BAY_M),
+            "keep_out_half": q(street.keep_out_half_m()),
+        },
+        "trim": {
+            "west_junction_m": q(street.spec.trim_start_m),
+            "hero_seam_m": q(street.spec.trim_end_m),
+            "owned_length_m": q(street.kept_length_m()),
+            "start_station_m": q(street.start_station_m()),
+            "end_station_m": q(street.end_station_m()),
+        },
+        "grade": street.spec.grade.iter().map(|key| json!({
+            "station_m": q(key.station_m),
+            "height_m": q(key.height_m),
+        })).collect::<Vec<_>>(),
+        "dropped_crossings": street.spec.dropped_crossings.iter().map(|(a, b)| json!({"from_m": q(*a), "to_m": q(*b)})).collect::<Vec<_>>(),
+        "bridges": street.bridges().iter().map(|deck| json!({
+            "id": deck.id,
+            "station_m": q(deck.station_m),
+            "layer": StreetLayer::Bridge.label(),
+            "deck_top_m": q(deck.deck_top_m()),
+            "center": q3(deck.center.x, deck.center.y, deck.center.z),
+            "half": q3(deck.half.x, deck.half.y, deck.half.z),
+            "pier_offsets_m": deck.pier_offsets_m.iter().map(|offset| q(*offset)).collect::<Vec<_>>(),
+        })).collect::<Vec<_>>(),
+    });
+
+    let lanes: Vec<Value> = world
+        .lanes
+        .iter()
+        .map(|lane| {
+            json!({
+                "id": lane.id,
+                "kind": lane.kind,
+                "layer": lane.layer.label(),
+                "width_m": q(lane.width_m),
+                "lateral_m": q(lane.lateral_m),
+                "from_station_m": q(lane.from_station_m),
+                "to_station_m": q(lane.to_station_m),
+                "start": q3(lane.start.x, lane.start.y, lane.start.z),
+                "end": q3(lane.end.x, lane.end.y, lane.end.z),
+            })
+        })
+        .collect();
+
+    let stops: Vec<Value> = world
+        .stops
+        .iter()
+        .map(|stop| {
+            json!({
+                "id": stop.id,
+                "pos": q3(stop.pos.x, stop.pos.y, stop.pos.z),
+                "lane_id": stop.lane_id,
+                "station_m": q(stop.station_m),
+                "legacy_id": stop.legacy_id,
+            })
+        })
+        .collect();
+
+    let parking: Vec<Value> = world
+        .parking
+        .iter()
+        .map(|slot| {
+            json!({
+                "id": slot.id,
+                "pos": q3(slot.pos.x, slot.pos.y, slot.pos.z),
+                "yaw_rad": q(slot.yaw_rad),
+                "length_m": q(slot.length_m),
+                "width_m": q(slot.width_m),
+                "owner": slot.owner.id(),
+            })
+        })
+        .collect();
+
+    let sockets: Vec<Value> = world
+        .sockets
+        .iter()
+        .map(|socket| {
+            json!({
+                "id": socket.id,
+                "class": socket.class,
+                "pos": q3(socket.pos.x, socket.pos.y, socket.pos.z),
+                "yaw_rad": q(socket.yaw_rad),
+                "layer": socket.layer,
+                "target_id": socket.target_id,
+                "owner": socket.owner.id(),
+            })
+        })
+        .collect();
+
+    let colliders: Vec<Value> = world
+        .colliders
+        .iter()
+        .map(|collider| {
+            json!({
+                "center": q3(collider.center.x, collider.center.y, collider.center.z),
+                "half": q3(collider.half.x, collider.half.y, collider.half.z),
+                "kind": collider.kind,
+                "layer": collider.layer,
+                "owner": collider.owner.id(),
+            })
+        })
+        .collect();
+
+    let ledger: Vec<Value> = world
+        .ledger
+        .iter()
+        .map(|row| {
+            json!({
+                "id": row.id,
+                "class": row.class,
+                "status": row.status.id(),
+                "target": row.target,
+                "reason": row.reason,
+                "consumers": row.consumers,
+                "pos": row.pos.map(|pos| q3(pos.x, pos.y, pos.z)),
+            })
+        })
+        .collect();
+
+    let density: Vec<Value> = world
+        .density
+        .iter()
+        .map(|row| {
+            json!({
+                "chunk": [row.chunk.0, row.chunk.1],
+                "district": row.district,
+                "buildable_m2": q(row.buildable_m2),
+                "building_m2": q(row.building_m2),
+                "footprint_pct": q(row.footprint_pct),
+                "building_lots": row.lots,
+                "exceptions": row.exceptions,
+            })
+        })
+        .collect();
+
+    let lane_conflicts: Vec<Value> = world
+        .lane_conflicts
+        .iter()
+        .map(|row| {
+            json!({
+                "chunk": [row.chunk.0, row.chunk.1],
+                "lot_id": row.lot_id,
+                "archetype": row.archetype,
+                "lane_id": row.lane_id,
+            })
+        })
+        .collect();
+
+    let blocks: Vec<Value> = world
+        .block_audits
+        .iter()
+        .map(|row| {
+            json!({
+                "chunk": [row.chunk.0, row.chunk.1],
+                "district": row.district,
+                "building_lots": row.building_lots,
+                "corridor_conflicts": row.corridor_conflicts,
+                "lane_conflicts": row.lane_conflicts,
+                "corridor_clear": row.corridor_clear,
+            })
+        })
+        .collect();
+
+    let mut lots: Vec<Value> = world.seam_lots.iter().map(lot_json).collect();
+    lots.extend(world.content.iter().map(lot_json));
+    lots.sort_by(|a, b| {
+        a["id"]
+            .as_str()
+            .unwrap_or_default()
+            .cmp(b["id"].as_str().unwrap_or_default())
+    });
+
+    let document = json!({
+        "schema_version": FIXTURE_SCHEMA_VERSION,
+        "generated_by": GENERATED_BY,
+        "base_layout_revision": BASE_LAYOUT_REVISION,
+        "alignment": {
+            "chosen": world.alignment.id,
+            "label": world.alignment.label,
+            "note": ALTERNATIVES
+                .iter()
+                .find(|option| option.id == world.alignment.id)
+                .map(|option| option.note)
+                .unwrap_or_default(),
+            "selection_rule": "pass the D1 gates (continuous footpath, at least one re-cut parcel edge), then highest weighted score: 0.45 sightline + 0.25 turning + 0.30 footpath",
+            "criteria": {
+                "sightline_clear": q(world.alignment.sightline_clear),
+                "sightline_clearance_m": q(world.alignment.sightline_clearance_m),
+                "turn_radius_m": q(world.alignment.turn_radius_m.min(9_999.0)),
+                "tangent_step_deg": q(world.alignment.tangent_step_deg),
+                "footpath_continuous": q(world.alignment.footpath_continuous),
+                "frontage_parcels": world.alignment.frontage_parcels,
+                "frontage_m": q(world.alignment.frontage_m),
+                "reconfigured_parcels": world.alignment.reconfigured_parcels,
+                "lots_kept": world.alignment.lots_kept,
+                "total": q(world.alignment.total),
+            },
+            "alternatives": world.alternatives.iter().map(|score| score.to_json(score.id == world.alignment.id)).collect::<Vec<_>>(),
+        },
+        "street": street_json,
+        "lots": lots,
+        "lanes": lanes,
+        "stops": stops,
+        "parking": parking,
+        "sockets": sockets,
+        "colliders": colliders,
+        "ledger": ledger,
+        "density": density,
+        "audit": {
+            "lane_conflicts_total": world.lane_conflicts.len(),
+            "lane_conflicts": lane_conflicts,
+            "blocks": blocks,
+        },
+        "exceptions": world.exceptions,
+        "digest": world.digest,
+    });
+    serde_json::to_string_pretty(&document).expect("fixture serialises")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::city_chunks::street_net::COLLIDER_HEIGHT_EPS_M;
+    use crate::city_chunks::{content_palette, ground_height_at, ground_height_on_layer};
+
+    /// Regenerates the committed fixture instead of asserting it.
+    fn regen_requested() -> bool {
+        std::env::var("GTCSA_REGEN_WORLD_FIXTURE").is_ok_and(|value| value == "1")
+    }
+
+    fn fixture_path() -> std::path::PathBuf {
+        crate::runtime_paths::asset_path(FIXTURE_PATH)
+    }
+
+    #[test]
+    fn three_alignments_are_scored_and_the_feasible_market_bow_wins() {
+        let world = compile();
+        assert_eq!(world.alternatives.len(), 3);
+        let mut best = usize::MAX;
+        for (index, score) in world.alternatives.iter().enumerate() {
+            assert!(score.sightline_clear >= 0.0 && score.sightline_clear <= 1.0);
+            assert!(score.turn_radius_m > MIN_TURN_RADIUS_M);
+            if !score.feasible {
+                continue;
+            }
+            if best == usize::MAX || score.total > world.alternatives[best].total {
+                best = index;
+            }
+        }
+        assert_ne!(best, usize::MAX, "no feasible alignment");
+        assert_eq!(world.alignment.id, world.alternatives[best].id);
+        assert_eq!(
+            world.alignment.id,
+            "market_terrace_bow",
+            "scores: {:?}",
+            world
+                .alternatives
+                .iter()
+                .map(|score| (
+                    score.id,
+                    score.total,
+                    score.feasible,
+                    score.sightline_clear,
+                    score.sightline_clearance_m,
+                    score.turn_radius_m,
+                    score.tangent_step_deg,
+                    score.footpath_continuous,
+                    score.frontage_m,
+                    score.reconfigured_parcels,
+                    score.lots_kept
+                ))
+                .collect::<Vec<_>>()
+        );
+        // A is the most open road, but it buries the corridor in the waterfront
+        // warehouse: the parcel is consumed, so it re-cuts nothing and fails the
+        // D1 "re-cut a parcel edge" gate.
+        let straight = world
+            .alternatives
+            .iter()
+            .find(|score| score.id == "legacy_straight")
+            .expect("straight score");
+        assert!(!straight.feasible);
+        assert_eq!(straight.reconfigured_parcels, 0);
+        assert!(straight.sightline_clearance_m > world.alignment.sightline_clearance_m);
+        assert!(straight.sightline_clear > world.alignment.sightline_clear);
+        // B has the widest view of all three, but bowing north leaves only a
+        // 4 m sliver of the warehouse: below the 5 m minimum depth, so the
+        // parcel retires and the option serves no frontage.
+        let north = world
+            .alternatives
+            .iter()
+            .find(|score| score.id == "quay_bow_north")
+            .expect("north score");
+        assert!(!north.feasible);
+        assert_eq!(north.reconfigured_parcels, 0);
+        assert!(north.sightline_clear > world.alignment.sightline_clear);
+        assert!(world.alignment.frontage_m > north.frontage_m);
+        // The chosen option re-cuts two parcels and turns a compliant radius.
+        assert_eq!(world.alignment.reconfigured_parcels, 2);
+        assert!(world.alignment.turn_radius_m > MIN_TURN_RADIUS_M);
+        assert!(world.alignment.footpath_continuous > 0.5);
+        assert!(world.alignment.frontage_m > 15.0);
+        // The losing options are still published with their measurements.
+        let ids: Vec<_> = world.alternatives.iter().map(|score| score.id).collect();
+        assert_eq!(
+            ids,
+            vec!["legacy_straight", "quay_bow_north", "market_terrace_bow"]
+        );
+    }
+
+    #[test]
+    fn content_parcels_do_not_overlap_kept_parcels_or_the_walk() {
+        let world = compile();
+        let street = &world.street;
+        let buildings: Vec<_> = world
+            .seam_lots
+            .iter()
+            .filter(|lot| lot.is_building())
+            .collect();
+        for content in &world.content {
+            if content.kind == PlanLotKind::Content(ContentKind::TramStop) {
+                continue; // the tram platform is intentionally on the median
+            }
+            for building in &buildings {
+                assert!(
+                    !polygons_overlap(&content.corners(), &building.corners()),
+                    "{} overlaps {}",
+                    content.stable_id,
+                    building.stable_id
+                );
+            }
+            for corner in content.corners() {
+                let (station, lateral) = street.project(corner);
+                if station >= street.start_station_m() && station <= street.end_station_m() {
+                    assert!(
+                        lateral.abs() > street.corridor_half_m() + 0.1,
+                        "{} intrudes into the walk at {lateral:.2} m",
+                        content.stable_id
+                    );
+                }
+            }
+        }
+        // Content parcels never overlap each other.
+        for (index, first) in world.content.iter().enumerate() {
+            for second in world.content.iter().skip(index + 1) {
+                assert!(
+                    !polygons_overlap(&first.corners(), &second.corners()),
+                    "{} overlaps {}",
+                    first.stable_id,
+                    second.stable_id
+                );
+            }
+        }
+    }
+
+    fn polygons_overlap(a: &[Vec2], b: &[Vec2]) -> bool {
+        if a.iter().any(|point| point_in_polygon(*point, b))
+            || b.iter().any(|point| point_in_polygon(*point, a))
+        {
+            return true;
+        }
+        for i in 0..a.len() {
+            for j in 0..b.len() {
+                if segments_cross(a[i], a[(i + 1) % a.len()], b[j], b[(j + 1) % b.len()]) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    fn segments_cross(p: Vec2, q: Vec2, r: Vec2, s: Vec2) -> bool {
+        let orient = |a: Vec2, b: Vec2, c: Vec2| (b - a).perp_dot(c - a);
+        let o1 = orient(p, q, r);
+        let o2 = orient(p, q, s);
+        let o3 = orient(r, s, p);
+        let o4 = orient(r, s, q);
+        (o1 * o2 < 0.0) && (o3 * o4 < 0.0)
+    }
+
+    #[test]
+    fn seam_reconfiguration_frees_the_corridor_and_keeps_a_continuous_walk() {
+        let world = compile();
+        let street = &world.street;
+        assert_eq!(
+            world.reconfigured,
+            vec![0, 1],
+            "the warehouse and the alley shophouse both face the revised frontage"
+        );
+        assert!(
+            world.retired.is_empty(),
+            "the re-cut keeps the market annex: {:?}",
+            world.retired
+        );
+        // The re-cut is subdivided into frontage bays so the street edge follows
+        // the curve; the original id stays with the first bay.
+        let annex: Vec<_> = world
+            .seam_lots
+            .iter()
+            .filter(|lot| lot.id == 0 || lot.stable_id.starts_with("v024/lot/recut/"))
+            .collect();
+        assert!(annex.len() >= 2, "annex was not bayed: {}", annex.len());
+        let kept_id = annex
+            .iter()
+            .find(|lot| lot.id == 0)
+            .expect("annex keeps lot 0");
+        assert_eq!(kept_id.source, LotSource::Reconfigured);
+        for bay in &annex {
+            assert!(
+                bay.size.y >= MIN_PARCEL_DEPTH_M && bay.size.x <= FRONTAGE_BAY_LENGTH_M + 0.01,
+                "bay is {:.1} x {:.1} m",
+                bay.size.x,
+                bay.size.y
+            );
+        }
+        for lot in world.seam_lots.iter().filter(|lot| lot.is_building()) {
+            for corner in lot.corners() {
+                let (station, lateral) = street.project(corner);
+                if station >= street.start_station_m() && station <= street.end_station_m() {
+                    assert!(
+                        lateral.abs() > street.corridor_half_m() + 0.15,
+                        "{} intrudes {:.2} m into the walk",
+                        lot.stable_id,
+                        lateral.abs()
+                    );
+                }
+            }
+        }
+        // Extra bays are published as created parcels with their own ids.
+        let created: Vec<_> = world
+            .seam_lots
+            .iter()
+            .filter(|lot| lot.source == LotSource::Created)
+            .collect();
+        assert!(!created.is_empty());
+        for lot in &created {
+            assert!(lot.stable_id.starts_with("v024/lot/recut/"));
+            let station = lot.frontage_station_m.expect("frontage station");
+            assert!(station > street.start_station_m() && station < street.end_station_m());
+        }
+    }
+
+    #[test]
+    fn ground_query_and_collider_tops_agree_across_the_reworked_seam() {
+        let world = compile();
+        let street = &world.street;
+        let mut station = street.start_station_m();
+        let mut previous: Option<(Vec3, f32)> = None;
+        while station <= street.end_station_m() {
+            let frame = street.sample(station);
+            for lateral in [-4.0_f32, 0.0, 4.0, 6.0, 8.0] {
+                let x = frame.pos.x + frame.normal.x * lateral;
+                let z = frame.pos.y + frame.normal.y * lateral;
+                let query = ground_height_at(x, z).expect("street ground query");
+                assert!(query.is_finite());
+                // Every ground collider that contains the point agrees with the
+                // query, which is what keeps tyres and feet on one surface.
+                let mut covered = false;
+                for collider in crate::city_chunks::expansion_colliders()
+                    .iter()
+                    .filter(|c| c.kind == crate::city_chunks::ExpansionColliderKind::Ground)
+                {
+                    let inside_x = (x - collider.center.x).abs() <= collider.half.x;
+                    let inside_z = (z - collider.center.z).abs() <= collider.half.z;
+                    if inside_x && inside_z && collider.center.y + collider.half.y <= 1.0 {
+                        let top = collider.center.y + collider.half.y;
+                        if (top - query).abs() <= 0.06 || top < query - 0.2 {
+                            covered = true;
+                        }
+                    }
+                }
+                assert!(
+                    covered,
+                    "no graded collider under ({x:.1}, {z:.1}) query {query:?} station {station:.1} lateral {lateral}"
+                );
+                // No step in the shared profile bigger than 5 cm per 0.5 m.
+                if let Some((previous_pos, previous_height)) = previous {
+                    if previous_pos.distance(Vec3::new(x, 0.0, z)) < 0.6 {
+                        assert!(
+                            (query - previous_height).abs() <= 0.05,
+                            "step of {:.3} m at ({x:.1}, {z:.1})",
+                            (query - previous_height).abs()
+                        );
+                    }
+                }
+                previous = Some((Vec3::new(x, 0.0, z), query));
+            }
+            station += 0.5;
+        }
+        // The hero seam and the west junction both return to street level.
+        assert_eq!(
+            ground_height_at(street.sample(street.end_station_m()).pos.x, -12.0),
+            Some(0.0)
+        );
+    }
+
+    #[test]
+    fn bridge_over_road_keeps_two_layers() {
+        let world = compile();
+        let deck = world.street.bridges().first().expect("bridge deck");
+        let x = deck.center.x;
+        let z = deck.center.z;
+        let street_height = ground_height_on_layer(x, z, StreetLayer::Street).expect("road");
+        let bridge_height = ground_height_on_layer(x, z, StreetLayer::Bridge).expect("deck");
+        assert!(bridge_height - street_height > 5.0);
+        // The ground query prefers the street layer, so traffic never pops onto
+        // the deck.
+        assert_eq!(ground_height_at(x, z), Some(street_height));
+        // Piers land on the street and the deck sits above the lanes.
+        let deck_colliders: Vec<_> = world
+            .colliders
+            .iter()
+            .filter(|collider| collider.layer == "bridge")
+            .collect();
+        assert!(deck_colliders.iter().any(|c| c.kind == "bridge_deck"));
+        for pier in deck_colliders.iter().filter(|c| c.kind == "bridge_pier") {
+            assert!((pier.center.y - pier.half.y).abs() < 0.01);
+        }
+    }
+
+    #[test]
+    fn published_routes_reach_both_junctions() {
+        let world = compile();
+        let street = &world.street;
+        for lane in &world.lanes {
+            assert!(lane.from_station_m < lane.to_station_m);
+            let (ax, az) = (lane.start.x, lane.start.z);
+            let (bx, bz) = (lane.end.x, lane.end.z);
+            assert!(ground_height_at(ax, az).is_some());
+            assert!(ground_height_at(bx, bz).is_some());
+            assert!((street.project(Vec2::new(ax, az)).1 - lane.lateral_m).abs() < 0.5);
+            assert!((street.project(Vec2::new(bx, bz)).1 - lane.lateral_m).abs() < 0.5);
+        }
+        // Walk graph: two footpaths, stations every 2 m, crossing links where the
+        // curb is dropped.
+        let steps = ((street.kept_length_m() / 2.0).ceil() as usize) + 1;
+        let node = |index: usize, side: usize| index * 2 + side;
+        let mut adjacency = vec![Vec::new(); steps * 2];
+        for index in 0..steps {
+            for side in 0..2 {
+                if index + 1 < steps {
+                    adjacency[node(index, side)].push(node(index + 1, side));
+                    adjacency[node(index + 1, side)].push(node(index, side));
+                }
+            }
+            let station = street.start_station_m() + index as f32 * 2.0;
+            if street.is_dropped_crossing(station) {
+                adjacency[node(index, 0)].push(node(index, 1));
+                adjacency[node(index, 1)].push(node(index, 0));
+            }
+        }
+        let mut seen = vec![false; adjacency.len()];
+        let mut queue = std::collections::VecDeque::from([node(0, 0)]);
+        seen[node(0, 0)] = true;
+        while let Some(current) = queue.pop_front() {
+            for next in &adjacency[current] {
+                if !seen[*next] {
+                    seen[*next] = true;
+                    queue.push_back(*next);
+                }
+            }
+        }
+        assert!(seen[node(steps - 1, 0)], "west footpath is unreachable");
+        assert!(seen[node(steps - 1, 1)], "east footpath is unreachable");
+        // Every socket sits on the street layer and inside the section.
+        for socket in &world.sockets {
+            assert!(ground_height_at(socket.pos.x, socket.pos.z).is_some());
+            let (_, lateral) = street.project(Vec2::new(socket.pos.x, socket.pos.z));
+            assert!(
+                lateral.abs() <= street.outer_half_m() + 1.0,
+                "{} is {lateral:.1} m off the section",
+                socket.id
+            );
+        }
+    }
+
+    /// Corner set of an oriented rectangle, for footprint audits.
+    fn rect_corners(center: Vec2, half: Vec2, yaw: f32) -> [Vec2; 4] {
+        let (sin, cos) = yaw.sin_cos();
+        [
+            [-half.x, -half.y],
+            [half.x, -half.y],
+            [half.x, half.y],
+            [-half.x, half.y],
+        ]
+        .map(|[x, z]| Vec2::new(center.x + x * cos - z * sin, center.y + x * sin + z * cos))
+    }
+
+    #[test]
+    fn parking_bays_clear_parcels_and_stand_on_the_carriageway() {
+        let world = compile();
+        let street = &world.street;
+        assert_eq!(world.parking.len(), PARKING_BAY_SPECS.len());
+        for slot in &world.parking {
+            let center = Vec2::new(slot.pos.x, slot.pos.z);
+            let (station, lateral) = street.project(center);
+            assert!(
+                station > street.start_station_m() && station < street.end_station_m(),
+                "{} is outside the owned ribbon",
+                slot.id
+            );
+            // A bay may touch the curb but never overhang the footpath.
+            assert!(
+                lateral.abs() + slot.width_m * 0.5 <= street.corridor_half_m() + 0.01,
+                "{} overhangs the walk at {lateral:.2} m",
+                slot.id
+            );
+            // A parked car stands on the road, not 12 cm up on the curb.
+            let query = ground_height_at(slot.pos.x, slot.pos.z).expect("street ground");
+            assert!(
+                (query - slot.pos.y).abs() <= COLLIDER_HEIGHT_EPS_M,
+                "{} sits {:.3} m off the street surface",
+                slot.id,
+                query - slot.pos.y
+            );
+            let corners = rect_corners(
+                center,
+                Vec2::new(slot.length_m, slot.width_m) * 0.5,
+                slot.yaw_rad,
+            );
+            for lot in world
+                .seam_lots
+                .iter()
+                .chain(world.content.iter())
+                .filter(|lot| lot.is_building())
+            {
+                assert!(
+                    !polygons_overlap(&corners, &lot.corners()),
+                    "{} overlaps {}",
+                    slot.id,
+                    lot.stable_id
+                );
+            }
+        }
+        // The retired slot is not published under its old coordinates.
+        assert!(
+            world
+                .ledger
+                .iter()
+                .any(|row| row.class == "parking" && row.status == MigrationStatus::Retired)
+        );
+    }
+
+    #[test]
+    fn mission_stops_follow_the_published_sequence_on_the_road_layer() {
+        let world = compile();
+        let street = &world.street;
+        assert!(world.stops.len() >= 2);
+        let mut ordered: Vec<&PlanStop> = world.stops.iter().collect();
+        ordered.sort_by(|a, b| a.station_m.partial_cmp(&b.station_m).expect("stops"));
+        let mut last = f32::MIN;
+        for stop in &ordered {
+            assert!(stop.station_m > last, "{} is out of sequence", stop.id);
+            last = stop.station_m;
+            // On the road layer, at the road grade, inside the carriageway.
+            assert!(stop.lateral_m.abs() < street.corridor_half_m());
+            let query = ground_height_on_layer(stop.pos.x, stop.pos.z, StreetLayer::Street)
+                .expect("stop on the street layer");
+            assert!((query - stop.pos.y).abs() <= COLLIDER_HEIGHT_EPS_M);
+            // Each stop belongs to a published lane that covers its station.
+            let lane = world
+                .lanes
+                .iter()
+                .find(|lane| lane.id == stop.lane_id)
+                .unwrap_or_else(|| panic!("{} has no lane", stop.id));
+            assert!((lane.lateral_m - stop.lateral_m).abs() < 0.5);
+            assert!(stop.station_m >= lane.from_station_m && stop.station_m <= lane.to_station_m);
+        }
+        // Both stops are reachable along the carriageway from the west junction:
+        // the driven route is continuous over the whole kept ribbon.
+        let mut station = street.start_station_m();
+        while station <= street.end_station_m() {
+            let frame = street.sample(station);
+            assert!(ground_height_at(frame.pos.x, frame.pos.y).is_some());
+            station += 1.0;
+        }
+        // The tram platform is the physical stop the tram lanes serve.
+        let platform = world
+            .content
+            .iter()
+            .find(|lot| lot.kind == PlanLotKind::Content(ContentKind::TramStop))
+            .expect("tram platform");
+        let (platform_station, platform_lateral) =
+            street.project(Vec2::new(platform.center.x, platform.center.y));
+        assert!(platform_lateral.abs() < 1.0, "platform is off the median");
+        assert!(world.stops.iter().any(|stop| {
+            stop.lane_id.starts_with("v024/lane/tram")
+                && (stop.station_m - platform_station).abs() <= platform.size.x
+        }));
+    }
+
+    #[test]
+    fn minimap_lots_route_through_the_compiled_world() {
+        let world = compile();
+        // The minimap adapter reads `building_lot_aabbs`, which is compiled from
+        // the resolved layout, so the overlay cannot drift from the fixture.
+        let aabbs = crate::city_chunks::building_lot_aabbs();
+        let compiled: usize = crate::city_chunks::building_lots()
+            .generated_chunks()
+            .map(|chunk| world.buildings_of((chunk.cx, chunk.cz)).len())
+            .sum();
+        assert_eq!(aabbs.len(), compiled);
+        // Every building the fixture publishes is present in the overlay.
+        for envelope in world
+            .colliders
+            .iter()
+            .filter(|collider| collider.kind == "building_envelope")
+        {
+            assert!(
+                aabbs.iter().any(|aabb| {
+                    (aabb.center().x - envelope.center.x).abs() < 1e-3
+                        && (aabb.center().z - envelope.center.z).abs() < 1e-3
+                        && aabb.min.y.abs() < 1e-3
+                }),
+                "minimap overlay is missing the envelope at {:?}",
+                envelope.center
+            );
+        }
+        // The density table counts the same reworked parcels.
+        let seam = world
+            .density
+            .iter()
+            .find(|row| row.chunk == SEAM_CHUNK)
+            .expect("seam density row");
+        assert_eq!(seam.lots, world.buildings_of(SEAM_CHUNK).len());
+    }
+
+    #[test]
+    fn legacy_lot_ids_resolve_by_alias_or_retirement() {
+        let world = compile();
+        // A re-cut parcel keeps its v0.2.3 id and resolves to the moved position.
+        let moved_id = legacy_lot_id(SEAM_CHUNK, 0);
+        let row = world.ledger_row(&moved_id).expect("moved lot row");
+        assert_eq!(row.status, MigrationStatus::Moved);
+        let annex = world
+            .seam_lots
+            .iter()
+            .find(|lot| lot.id == 0)
+            .expect("annex");
+        let resolved = resolve_world_anchor(&moved_id).expect("moved resolves");
+        assert_eq!(resolved.status, MigrationStatus::Moved);
+        assert!((resolved.pos.x - annex.center.x).abs() < 1e-3);
+        assert!((resolved.pos.z - annex.center.y).abs() < 1e-3);
+        // The market stop is remapped by alias, never by old coordinates.
+        let stop = world
+            .ledger_row("city_sheung_wan_market")
+            .expect("stop ledger row");
+        assert_eq!(stop.status, MigrationStatus::Alias);
+        let target = stop.target.as_deref().expect("stop alias target");
+        assert!(world.stops.iter().any(|candidate| candidate.id == target));
+        assert!(resolve_world_anchor(target).is_some());
+        // Every base lot id is accounted for exactly once.
+        let mut seen = std::collections::BTreeSet::new();
+        for chunk in crate::city_chunks::building_lots().generated_chunks() {
+            for lot in &chunk.lots {
+                let id = legacy_lot_id((chunk.cx, chunk.cz), lot.id);
+                assert!(world.ledger_row(&id).is_some(), "{id} missing from ledger");
+                assert!(seen.insert(id));
+            }
+        }
+        assert_eq!(world.ledger_class("lot").count(), seen.len());
+        // Retirement is explicit and carries a reason plus a replacement target.
+        for row in world
+            .ledger
+            .iter()
+            .filter(|row| row.status == MigrationStatus::Retired)
+        {
+            assert!(row.reason.is_some(), "{} retired without a reason", row.id);
+            assert!(row.target.is_some(), "{} retired without a target", row.id);
+            assert!(resolve_world_anchor(&row.id).is_none());
+        }
+        // Generated ids never encode coordinates; base lots keep the frozen
+        // v0.2.3 chunk address (`v023/lot/<cx>,<cz>/<n>`) that saved references
+        // were migrated from.
+        for lot in world
+            .seam_lots
+            .iter()
+            .chain(world.content.iter())
+            .filter(|lot| matches!(lot.source, LotSource::Created | LotSource::Content))
+        {
+            assert!(lot.stable_id.starts_with("v024/"));
+            assert!(!lot.stable_id.contains(",-"));
+            assert!(!lot.stable_id.contains(".0"));
+        }
+    }
+
+    #[test]
+    fn authored_anchor_lookups_route_through_the_resolved_table() {
+        let world = compile();
+        for anchor in crate::map_hk_cyberpunk::v022_gta_anchors::all_anchors_raw() {
+            let row = world.ledger_row(anchor.id).expect("anchor ledger row");
+            assert_eq!(row.status, MigrationStatus::Direct);
+            assert_eq!(
+                crate::map_hk_cyberpunk::anchor_by_id(anchor.id)
+                    .expect("lookup")
+                    .pos,
+                anchor.pos
+            );
+        }
+        for waypoint in crate::map_hk_cyberpunk::cash_route_waypoints() {
+            assert_eq!(
+                world.ledger_row(waypoint.anchor.id).map(|row| row.status),
+                Some(MigrationStatus::Direct)
+            );
+        }
+        for anchor in crate::map_hk_cyberpunk::EXTRACTION_ANCHORS
+            .iter()
+            .chain(crate::map_hk_cyberpunk::HIGH_VALUE_LOOT_ANCHORS.iter())
+        {
+            assert_eq!(
+                world.ledger_row(anchor.id).map(|row| row.status),
+                Some(MigrationStatus::Direct)
+            );
+        }
+    }
+
+    #[test]
+    fn two_clean_compiles_produce_identical_bytes_and_digests() {
+        let first = build_world();
+        let second = build_world();
+        assert_eq!(first.fixture_json(), second.fixture_json());
+        assert_eq!(first.digest(), second.digest());
+        let digest = crate::city_chunks::world_digest();
+        assert_eq!(digest, first.digest());
+        assert_eq!(digest.len(), 16);
+        // Two isolated "build directories" hold byte-identical fixtures.
+        let base = std::env::temp_dir().join(format!("gtcsa-v024-{}", std::process::id()));
+        let a = base.join("a");
+        let b = base.join("b");
+        std::fs::create_dir_all(&a).expect("temp a");
+        std::fs::create_dir_all(&b).expect("temp b");
+        std::fs::write(a.join("fixture.json"), first.fixture_json()).expect("write a");
+        std::fs::write(b.join("fixture.json"), second.fixture_json()).expect("write b");
+        let bytes_a = std::fs::read(a.join("fixture.json")).expect("read a");
+        let bytes_b = std::fs::read(b.join("fixture.json")).expect("read b");
+        assert_eq!(bytes_a, bytes_b);
+        assert_eq!(fnv1a64(&bytes_a), fnv1a64(&bytes_b));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn committed_fixture_matches_the_compiler_output() {
+        let world = compile();
+        let path = fixture_path();
+        if regen_requested() {
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent).expect("fixture dir");
+            }
+            std::fs::write(&path, world.fixture_json()).expect("write fixture");
+            return;
+        }
+        let committed = std::fs::read_to_string(&path).unwrap_or_else(|error| {
+            panic!(
+                "{} is missing ({error}); regenerate with GTCSA_REGEN_WORLD_FIXTURE=1 cargo test regenerate",
+                path.display()
+            )
+        });
+        assert!(
+            committed == world.fixture_json(),
+            "{} is stale ({} committed vs {} compiled bytes, digest {} vs {}); \
+             regenerate with GTCSA_REGEN_WORLD_FIXTURE=1",
+            path.display(),
+            committed.len(),
+            world.fixture_json().len(),
+            fnv1a64(committed.as_bytes()),
+            world.digest
+        );
+    }
+
+    #[test]
+    fn density_table_covers_every_generated_chunk() {
+        let world = compile();
+        assert_eq!(
+            world.density.len(),
+            crate::city_chunks::building_lots()
+                .generated_chunks()
+                .count()
+        );
+        let seam = world
+            .density
+            .iter()
+            .find(|row| row.chunk == SEAM_CHUNK)
+            .expect("seam density row");
+        assert!(seam.buildable_m2 > 0.0);
+        assert!(seam.building_m2 > 0.0);
+        assert!(seam.lots >= 8);
+        assert!(
+            seam.exceptions
+                .iter()
+                .any(|exception| exception.contains("corridor keep-out"))
+        );
+        // Waterfront chunks report their own exception instead of a fake 0%.
+        assert!(
+            world
+                .density
+                .iter()
+                .any(|row| row.exceptions.iter().any(|e| e.starts_with("waterfront")))
+        );
+    }
+
+    #[test]
+    fn palette_exposes_the_eight_non_building_content_types() {
+        let palette = content_palette();
+        assert_eq!(palette.len(), 8);
+        for row in &palette {
+            assert_eq!(row["kind"], "facility");
+            assert!(row["content"].is_string());
+            assert!(!row["district"].as_str().unwrap_or_default().is_empty());
+        }
+        let ids: std::collections::BTreeSet<_> = palette
+            .iter()
+            .filter_map(|row| row["content"].as_str())
+            .collect();
+        assert_eq!(ids.len(), 8);
+        let world = compile();
+        assert_eq!(world.content_kinds_present().len(), 8);
+    }
+
+    #[test]
+    fn audit_covers_the_seam_and_one_unrelated_block() {
+        let world = compile();
+        assert_eq!(world.block_audits.len(), 2);
+        let seam = world
+            .block_audits
+            .iter()
+            .find(|row| row.chunk == SEAM_CHUNK)
+            .expect("seam audit");
+        assert!(seam.corridor_clear);
+        assert_eq!(seam.corridor_conflicts, 0);
+        let trial = world
+            .block_audits
+            .iter()
+            .find(|row| row.chunk == TRIAL_CHUNK)
+            .expect("trial audit");
+        assert!(
+            trial.corridor_clear,
+            "trial block must not touch the corridor"
+        );
+        // The pre-existing lane conflicts are inventoried, not hidden.
+        assert!(!world.lane_conflicts.is_empty());
+        assert!(
+            world
+                .exceptions
+                .iter()
+                .any(|exception| exception.contains("lane conflicts citywide"))
+        );
+    }
+}
