@@ -2,6 +2,86 @@
 
 All notable changes to GTCSA. Dates are the integration dates recorded in the repository.
 
+## v0.2.3 — City-scale expansion, streaming, drivable vehicles and net v3
+
+Ten-part roadmap delivery integrated as `bcff23a` (`v0.2.3-integration`, built on
+`70c4454` / `3a2fe18` / `5cfcaf4`).
+
+### Added
+
+- **City expansion (C)** — `hk_downtown` grows from the v0.2.2 hero block to a 10 × 6
+  chunk grid of 128 m chunks (`1,280 m × 768 m`) generated from real Hong Kong OSM +
+  elevation reference data (`tools/fetch_osm_hk.py`, `tools/cache/hk_osm_raw.json`).
+  Ten building archetypes (`city_chunks/archetypes.rs`) at a 3.6 m storey module,
+  twelve CC0 PBR facade materials under `assets/textures/hk_facades/` (curtain glass,
+  mosaic tile, granite, terrazzo, roll shutter and more) with a shared atlas, and a
+  chunk HLOD baker that collapses dense lots into 800–1,500 triangle proxies.
+- **Engine scalability (A)** — frustum + distance-tier culling over a growable
+  instance storage buffer (`engine_render/culling.rs`), automatic 3-tier mesh LOD
+  (`engine_render/lod.rs`) and proximity texture mip residency
+  (`engine_render/streaming.rs`): materials beyond 135 m stay `LowOnly` (128×128) and
+  promote to `HighResident` within 95 m.
+- **City metamap and traffic (B)** — `CityMetaMap` schema (`city_chunks`/`metamap`),
+  an O(1) 16 m lane spatial grid (`metamap/spatial_index.rs`), hierarchical A* road
+  routing and IDM car-following traffic spacing (`metamap/traffic_ai.rs`), so civilian
+  traffic keeps lane discipline and brakes instead of stacking.
+- **Character appearance and attachments (D)** — runtime `CharacterAppearance`
+  (headwear, back gear, palette) persisted across sessions, a 16-tile palette atlas
+  baker (`character_custom/palette_baker.rs`), bone-socket rigid attachments on the
+  canonical CS3 17-joint rig (`character_custom/attachments.rs`) and a 3-tier crowd
+  animation LOD driven by camera distance (`character_rig.rs`).
+- **Drivable vehicles (E)** — GTA-style raycast suspension and arcade drift physics
+  (`vehicles/physics.rs`), seamless enter/exit on `F` with a chase camera
+  (`vehicles/camera.rs`), and a vehicle-vs-prop destruction solver
+  (`vehicles/prop_impact.rs`) that shatters breakable street props while the vehicle
+  keeps most of its speed.
+- **Ballistics recalibration (F)** — `WeaponSpec` and
+  `engine_physics/mesh_destruction.rs` thresholds retuned so small-arms fire no longer
+  excavates concrete: one Deagle/AK-47 round on solid concrete does not breach and
+  removes no triangles, one round shatters glass, and 16 concentrated AK-47 rounds in
+  an 18 cm cluster breach a 0.20 m partition.
+- **Minimap** — `engine_render::MinimapRenderer` plus `minimap_data.rs` build a bounded
+  city document (major roads, district shading, lots, markers) and draw it into the
+  HUD in follow and fixed full-map views on a 4096-vertex budget, clipping loudly
+  instead of overflowing.
+- **HUD** — minimap panel, radio track line, vehicle speed/HP readouts and appearance
+  labels integrated into the existing nine-anchor, resolution-scaled HUD at 1080p and
+  4K.
+- **Radio** — the GTA mode starts the licensed radio playlist from `assets/radio`,
+  with `P` pause/resume and `F9`/`F10` previous/next; the current track title and
+  paused state render in the HUD.
+- **Network v3** — protocol v3 (see `workers/gtcsa-sfu/PROTOCOL.md`) mirrors
+  `CharacterAppearance` on `char_select`/`state`, adds `vehicle` snapshots to `state`
+  and `vehicle_claim`/`vehicle_release` driver-seat locks so two co-op players cannot
+  claim the same seat, alongside the existing `GTA` room and `gta_state` channel.
+
+### Fixed
+
+- G2 integration fixes (`bcff23a`): the expansion chunks now generate solid ground and
+  collision instead of empty air, the selected outfit persists through
+  `gta_persist`, and HLOD switches early enough to keep street-level draw counts down.
+- Crowd animation LOD now follows camera distance (`6d6f927`), and the C2 chunk API no
+  longer warns outside tests (`70c4454`).
+- Muzzle-origin tracers and the pre-sunset default time (`78cf984`), doubled bullet
+  speed plus the objective, patrol and respawn gaps (`24a0cc8`).
+
+### Known issues
+
+- **Street-level draw budget miss:** the `10 × 6` downtown map records
+  `visible_draws = 913` from street level against the roadmap target of `<= 650`
+  (rooftop target `<= 950`). The expansion is playable but this acceptance gate is not
+  met yet and must not be reported as passing.
+
+### Verified
+
+- `cargo test --workspace`: **436 passed, 0 failed** (0 warnings);
+  `cargo build --release -p GTCSA` and `cargo fmt --all -- --check` pass on
+  Rust 1.100.1 stable. `npx tsc --noEmit` and `npx wrangler deploy --dry-run` pass in
+  `workers/gtcsa-sfu`. `tools/validate_glb.py` passes 9 character and 7 vehicle GLBs,
+  and `tools/validate_icons.py` passes all 102 icon checks.
+- These are the v0.2.3 release gates; CI runs them in the `verify` job before the
+  four-platform packaging.
+
 ## v0.2.2 — Character integration: Silver Fox, Triads Guard, Cyber Runner
 
 ### Added

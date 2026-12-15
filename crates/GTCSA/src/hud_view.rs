@@ -461,7 +461,7 @@ pub fn build_splash_menu(
         footer,
         [0.55, 0.66, 0.78, 1.0],
     );
-    let ver = "GTCSA 0.2.2 - CS3";
+    let ver = "GTCSA 0.2.3 - CS3";
     ui.text_right(
         UiAnchor::BottomRight,
         -x,
