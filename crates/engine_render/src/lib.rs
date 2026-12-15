@@ -6,6 +6,7 @@ pub mod hud;
 pub mod lod;
 pub mod material;
 pub mod mesh;
+pub mod minimap;
 pub mod post;
 pub mod quality;
 pub mod renderer;
@@ -23,7 +24,7 @@ pub use culling::{
 };
 pub use fx::{FrameFx, LaserSight, SpotLight, ViewMode};
 pub use gi::LocalLightGpu;
-pub use hud::{Hud2d, UiAnchor, UiLayout, UiRect};
+pub use hud::{Hud2d, HudVertex, UiAnchor, UiLayout, UiRect};
 pub use lod::{
     CHUNK_SIZE_M, LOD1_DIVISIONS, LOD2_DIVISIONS, LodGroup, LodRegistry, ResolvedLod,
     simplify_cpu_mesh,
@@ -32,6 +33,12 @@ pub use material::{MaterialTextures, PbrMaterial, ProceduralSurface};
 pub use mesh::{
     BOX_EDGE_BEVEL, CpuMesh, DebrisShapeKind, GpuMesh, Vertex, fracture_cpu_mesh,
     irregular_shard_cpu, procedural_debris_cpu, rounded_box_normal,
+};
+pub use minimap::{
+    MINIMAP_VERTEX_BUDGET, MinimapBounds, MinimapBuilding, MinimapData, MinimapDistrict,
+    MinimapIcon, MinimapIconKind, MinimapLane, MinimapMarker, MinimapMarkerKind, MinimapPose,
+    MinimapProjection, MinimapRenderer, MinimapRoad, MinimapRoadClass, MinimapStats, MinimapStyle,
+    MinimapView,
 };
 pub use quality::{QualityChange, QualityPreset, QualitySettings};
 pub use renderer::{
