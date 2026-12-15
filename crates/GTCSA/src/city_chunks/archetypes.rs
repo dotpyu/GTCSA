@@ -232,18 +232,93 @@ impl Archetype {
 // Mesh building blocks
 // ---------------------------------------------------------------------------
 
+/// One face's tangent frame derived from its position and UV gradients.
+#[derive(Clone, Copy)]
+struct FaceFrame {
+    /// Unit tangent projected off the face normal (not yet off the per-vertex normal).
+    tangent: Vec3,
+    /// Raw bitangent direction from the UV gradient; selects the handedness sign.
+    bitangent: Vec3,
+}
+
+impl FaceFrame {
+    /// Derives the tangent frame of one triangle from `dP/du` and `dP/dv`.
+    ///
+    /// Returns `None` when the UV triangle has (near) zero signed area, which
+    /// happens on collapsed or vertex-wrapped atlas coordinates. Callers then get
+    /// an orthogonal fallback instead of an `Inf`/`NaN` tangent.
+    fn from_triangle(points: [Vec3; 3], uvs: [Vec2; 3], normal: Vec3) -> Option<Self> {
+        let e1 = points[1] - points[0];
+        let e2 = points[2] - points[0];
+        let d1 = uvs[1] - uvs[0];
+        let d2 = uvs[2] - uvs[0];
+        let det = d1.x * d2.y - d1.y * d2.x;
+        if !det.is_finite() || det.abs() < 1e-9 {
+            return None;
+        }
+        let r = 1.0 / det;
+        let t_raw = (e1 * d2.y - e2 * d1.y) * r;
+        let b_raw = (e2 * d1.x - e1 * d2.x) * r;
+        if !t_raw.is_finite() || !b_raw.is_finite() || t_raw.length_squared() < 1e-12 {
+            return None;
+        }
+        let t = t_raw - normal * normal.dot(t_raw);
+        let tangent = if t.length_squared() > 1e-12 {
+            t.normalize()
+        } else {
+            orthogonal_axis(normal)
+        };
+        Some(Self {
+            tangent,
+            bitangent: b_raw,
+        })
+    }
+
+    fn fallback(normal: Vec3) -> Self {
+        Self {
+            tangent: orthogonal_axis(normal),
+            bitangent: Vec3::ZERO,
+        }
+    }
+}
+
+/// Any unit vector perpendicular to `n`, chosen from the world axis least aligned
+/// with it. Keeps the TBN finite, so a degenerate UV face can never emit `NaN`.
+fn orthogonal_axis(n: Vec3) -> Vec3 {
+    let n = if n.length_squared() > 1e-12 {
+        n.normalize()
+    } else {
+        Vec3::Y
+    };
+    let axis = if n.x.abs() <= n.y.abs() && n.x.abs() <= n.z.abs() {
+        Vec3::X
+    } else if n.y.abs() <= n.z.abs() {
+        Vec3::Y
+    } else {
+        Vec3::Z
+    };
+    let t = axis - n * n.dot(axis);
+    if t.length_squared() > 1e-12 {
+        t.normalize()
+    } else {
+        Vec3::X
+    }
+}
+
 #[derive(Default, Clone)]
-struct MeshBuilder {
+pub(crate) struct MeshBuilder {
     verts: Vec<Vertex>,
     indices: Vec<u32>,
+    /// Faces whose UV gradient was degenerate and received the orthogonal fallback.
+    degenerate_uv_faces: usize,
 }
 
 impl MeshBuilder {
-    fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.indices.is_empty()
     }
 
-    fn tri_count(&self) -> usize {
+    pub(crate) fn tri_count(&self) -> usize {
         self.indices.len() / 3
     }
 
@@ -254,42 +329,94 @@ impl MeshBuilder {
         }
     }
 
-    fn vertex(&mut self, p: Vec3, n: Vec3, uv: Vec2) -> u32 {
+    /// Same as [`Self::into_mesh`] for the frontage kit, which shares this builder.
+    pub(crate) fn into_cpu(self) -> CpuMesh {
+        self.into_mesh()
+    }
+
+    pub(crate) fn vertex_count(&self) -> usize {
+        self.verts.len()
+    }
+
+    /// Pushes one vertex whose tangent is orthogonal to its own (bevel) normal.
+    ///
+    /// Vertices are never shared between faces, so a UV seam or a hard edge is
+    /// split by construction; the handedness sign comes from the face's UV
+    /// bitangent, which is what the PBR vertex path reconstructs as
+    /// `cross(normal, tangent) * w`.
+    fn vertex(&mut self, p: Vec3, n: Vec3, uv: Vec2, frame: FaceFrame) -> u32 {
         let id = self.verts.len() as u32;
         let n = n.normalize_or_zero();
+        let mut t = frame.tangent - n * n.dot(frame.tangent);
+        if t.length_squared() < 1e-12 {
+            t = orthogonal_axis(n);
+        }
+        let t = t.normalize();
+        let w = if frame.bitangent.length_squared() > 1e-12
+            && n.cross(t).dot(frame.bitangent) < 0.0
+        {
+            -1.0
+        } else {
+            1.0
+        };
         self.verts.push(Vertex {
             pos: [p.x, p.y, p.z],
             normal: [n.x, n.y, n.z],
             uv: [uv.x, uv.y],
-            tangent: [1.0, 0.0, 0.0, 1.0],
+            tangent: [t.x, t.y, t.z, w],
         });
         id
     }
 
+    fn face_frame(&mut self, points: [Vec3; 3], uvs: [Vec2; 3], normal: Vec3) -> FaceFrame {
+        match FaceFrame::from_triangle(points, uvs, normal) {
+            Some(frame) => frame,
+            None => {
+                self.degenerate_uv_faces += 1;
+                FaceFrame::fallback(normal)
+            }
+        }
+    }
+
     fn quad(&mut self, points: [Vec3; 4], uvs: [Vec2; 4], normals: [Vec3; 4]) {
-        let a = self.vertex(points[0], normals[0], uvs[0]);
-        let b = self.vertex(points[1], normals[1], uvs[1]);
-        let c = self.vertex(points[2], normals[2], uvs[2]);
-        let d = self.vertex(points[3], normals[3], uvs[3]);
+        let face_normal = (normals[0] + normals[1] + normals[2] + normals[3]).normalize_or_zero();
+        let frame = self.face_frame(
+            [points[0], points[1], points[2]],
+            [uvs[0], uvs[1], uvs[2]],
+            face_normal,
+        );
+        let a = self.vertex(points[0], normals[0], uvs[0], frame);
+        let b = self.vertex(points[1], normals[1], uvs[1], frame);
+        let c = self.vertex(points[2], normals[2], uvs[2], frame);
+        let d = self.vertex(points[3], normals[3], uvs[3], frame);
         self.indices.extend_from_slice(&[a, b, c, a, c, d]);
     }
 
     fn tri(&mut self, points: [Vec3; 3], uvs: [Vec2; 3], normal: Vec3) {
-        let a = self.vertex(points[0], normal, uvs[0]);
-        let b = self.vertex(points[1], normal, uvs[1]);
-        let c = self.vertex(points[2], normal, uvs[2]);
+        let frame = self.face_frame(points, uvs, normal);
+        let a = self.vertex(points[0], normal, uvs[0], frame);
+        let b = self.vertex(points[1], normal, uvs[1], frame);
+        let c = self.vertex(points[2], normal, uvs[2], frame);
         self.indices.extend_from_slice(&[a, b, c]);
     }
 }
 
 #[derive(Clone, Copy)]
-enum UvMode {
+pub(crate) enum UvMode {
     /// Real-world metres divided by the storey module, so a 3.6 m floor always
-    /// lands one tile high on every facade.
+    /// lands one tile high on every facade.  Continuous across faces: a 16 m
+    /// plate spans 16/3.6 tiles instead of wrapping at each vertex.
     Tiled,
-    /// The same storey-snapped mapping compressed into one `4 x 4` atlas cell.
-    Atlas(u8),
+    /// The whole face mapped inside one padded `4 x 4` atlas cell.  Used by the
+    /// HLOD, where the complete elevation should fit in its island (no wrap, no
+    /// bleed into the neighbouring cell at the lowest mip).
+    AtlasIsland(u8),
 }
+
+/// Padding, as a fraction of one atlas cell, kept clear on every side of an
+/// elevation island.  Wide enough for the 128 px companion mips to filter
+/// without sampling the neighbouring family.
+const ATLAS_ISLAND_PAD: f32 = 0.03;
 
 #[inline]
 fn atlas_tile(tile: u8) -> (f32, f32, f32) {
@@ -305,22 +432,52 @@ fn atlas_tile(tile: u8) -> (f32, f32, f32) {
     )
 }
 
+/// Maps one face-local coordinate (metres, centred on the face) to atlas UVs.
+///
+/// `face_extent` is the full width/height of the face in metres.  The island
+/// mapping normalises it into its padded cell, so interpolation stays inside a
+/// single material family even on a 61 m ground plate.
 #[inline]
-fn uv_point(mode: UvMode, base: Vec2) -> Vec2 {
+fn uv_point(mode: UvMode, base: Vec2, face_extent: Vec2) -> Vec2 {
     match mode {
         UvMode::Tiled => Vec2::new(base.x / STOREY_MODULE_M, base.y / STOREY_MODULE_M),
-        UvMode::Atlas(tile) => {
+        UvMode::AtlasIsland(tile) => {
             let (u0, v0, span) = atlas_tile(tile);
+            let extent = face_extent.max(Vec2::splat(0.01));
+            let pad = span * ATLAS_ISLAND_PAD;
+            let inner = span - pad * 2.0;
             Vec2::new(
-                u0 + base.x.rem_euclid(4.0) / 4.0 * span,
-                v0 + base.y.rem_euclid(4.0) / 4.0 * span,
+                u0 + pad + (base.x / extent.x + 0.5) * inner,
+                v0 + pad + (base.y / extent.y + 0.5) * inner,
             )
         }
     }
 }
 
+/// Emits one box face with an outward winding.
+///
+/// The corner order above always winds toward the positive axis, so the negative
+/// side of a box arrives reversed relative to its normal.  The renderer culls
+/// back faces on the opaque pass, and those walls are the ones a player stands
+/// in front of, so the order (and the per-vertex attributes with it) is mirrored
+/// for the `sign == -1` side.
+fn emit_face(
+    out: &mut MeshBuilder,
+    mut p: [Vec3; 4],
+    mut uv: [Vec2; 4],
+    mut n: [Vec3; 4],
+    sign: f32,
+) {
+    if sign < 0.0 {
+        p.reverse();
+        uv.reverse();
+        n.reverse();
+    }
+    out.quad(p, uv, n);
+}
+
 /// Appends one bevel-shaded box with storey-snapped UVs.
-fn push_box(out: &mut MeshBuilder, center: Vec3, half: Vec3, yaw: Quat, mode: UvMode) {
+pub(crate) fn push_box(out: &mut MeshBuilder, center: Vec3, half: Vec3, yaw: Quat, mode: UvMode) {
     let h = half.max(Vec3::splat(0.01));
     let corner_normal = |local: Vec3| {
         let rounded = rounded_box_normal(local / h, 1.0, 0.045);
@@ -344,12 +501,12 @@ fn push_box(out: &mut MeshBuilder, center: Vec3, half: Vec3, yaw: Quat, mode: Uv
             corner_normal(Vec3::new(sx, -h.y, h.z)),
         ];
         let uv = [
-            uv_point(mode, Vec2::new(-h.z, -h.y)),
-            uv_point(mode, Vec2::new(-h.z, h.y)),
-            uv_point(mode, Vec2::new(h.z, h.y)),
-            uv_point(mode, Vec2::new(h.z, -h.y)),
+            uv_point(mode, Vec2::new(-h.z, -h.y), Vec2::new(h.z, h.y) * 2.0),
+            uv_point(mode, Vec2::new(-h.z, h.y), Vec2::new(h.z, h.y) * 2.0),
+            uv_point(mode, Vec2::new(h.z, h.y), Vec2::new(h.z, h.y) * 2.0),
+            uv_point(mode, Vec2::new(h.z, -h.y), Vec2::new(h.z, h.y) * 2.0),
         ];
-        out.quad(p, uv, n);
+        emit_face(out, p, uv, n, sign);
     }
     // +Z / -Z
     for sign in [1.0_f32, -1.0] {
@@ -367,12 +524,12 @@ fn push_box(out: &mut MeshBuilder, center: Vec3, half: Vec3, yaw: Quat, mode: Uv
             corner_normal(Vec3::new(-h.x, h.y, sz)),
         ];
         let uv = [
-            uv_point(mode, Vec2::new(-h.x, -h.y)),
-            uv_point(mode, Vec2::new(h.x, -h.y)),
-            uv_point(mode, Vec2::new(h.x, h.y)),
-            uv_point(mode, Vec2::new(-h.x, h.y)),
+            uv_point(mode, Vec2::new(-h.x, -h.y), Vec2::new(h.x, h.y) * 2.0),
+            uv_point(mode, Vec2::new(h.x, -h.y), Vec2::new(h.x, h.y) * 2.0),
+            uv_point(mode, Vec2::new(h.x, h.y), Vec2::new(h.x, h.y) * 2.0),
+            uv_point(mode, Vec2::new(-h.x, h.y), Vec2::new(h.x, h.y) * 2.0),
         ];
-        out.quad(p, uv, n);
+        emit_face(out, p, uv, n, sign);
     }
     // +Y / -Y
     for sign in [1.0_f32, -1.0] {
@@ -390,12 +547,12 @@ fn push_box(out: &mut MeshBuilder, center: Vec3, half: Vec3, yaw: Quat, mode: Uv
             corner_normal(Vec3::new(h.x, sy, -h.z)),
         ];
         let uv = [
-            uv_point(mode, Vec2::new(-h.x, -h.z)),
-            uv_point(mode, Vec2::new(-h.x, h.z)),
-            uv_point(mode, Vec2::new(h.x, h.z)),
-            uv_point(mode, Vec2::new(h.x, -h.z)),
+            uv_point(mode, Vec2::new(-h.x, -h.z), Vec2::new(h.x, h.z) * 2.0),
+            uv_point(mode, Vec2::new(-h.x, h.z), Vec2::new(h.x, h.z) * 2.0),
+            uv_point(mode, Vec2::new(h.x, h.z), Vec2::new(h.x, h.z) * 2.0),
+            uv_point(mode, Vec2::new(h.x, -h.z), Vec2::new(h.x, h.z) * 2.0),
         ];
-        out.quad(p, uv, n);
+        emit_face(out, p, uv, n, sign);
     }
 }
 
@@ -417,6 +574,12 @@ fn push_prism8(out: &mut MeshBuilder, center: Vec3, half: Vec3, mode: UvMode) {
     ];
     let bottom = center.y - hy;
     let top = center.y + hy;
+    // Cumulative perimeter length: a stable, monotonic U axis for every side
+    // face, including the 45-degree chamfers where `x + z` is constant.
+    let mut perimeter = [0.0f32; 9];
+    for slot in 0..8 {
+        perimeter[slot + 1] = perimeter[slot] + (ring[(slot + 1) % 8] - ring[slot]).length();
+    }
     for slot in 0..8 {
         let a = ring[slot];
         let b = ring[(slot + 1) % 8];
@@ -428,11 +591,18 @@ fn push_prism8(out: &mut MeshBuilder, center: Vec3, half: Vec3, mode: UvMode) {
             center + Vec3::new(b.x, hy, b.y),
             center + Vec3::new(b.x, -hy, b.y),
         ];
+        // Face-local coordinates: `a.x + a.y` is constant along a 45-degree
+        // chamfer edge, which collapsed the UV gradient there.  The perimeter is
+        // monotonic, so every side face keeps a usable tangent frame.
+        let edge = (b - a).length().max(0.01);
+        let side_extent = Vec2::new(edge, hy * 2.0);
+        let u0 = perimeter[slot];
+        let u1 = perimeter[slot + 1];
         let uv = [
-            uv_point(mode, Vec2::new(a.x + a.y, bottom)),
-            uv_point(mode, Vec2::new(a.x + a.y, top)),
-            uv_point(mode, Vec2::new(b.x + b.y, top)),
-            uv_point(mode, Vec2::new(b.x + b.y, bottom)),
+            uv_point(mode, Vec2::new(u0, -hy), side_extent),
+            uv_point(mode, Vec2::new(u0, hy), side_extent),
+            uv_point(mode, Vec2::new(u1, hy), side_extent),
+            uv_point(mode, Vec2::new(u1, -hy), side_extent),
         ];
         out.quad(p, uv, [n0, n0, n1, n1]);
     }
@@ -440,8 +610,9 @@ fn push_prism8(out: &mut MeshBuilder, center: Vec3, half: Vec3, mode: UvMode) {
         let a = ring[0];
         let b = ring[slot];
         let c = ring[slot + 1];
-        // The ring is counter-clockwise in XZ, so a +Y fan needs the reversed
-        // order and the -Y fan keeps it.
+        let cap_extent = Vec2::new(hx, hz) * 2.0;
+        // The ring runs counter-clockwise in XZ with +Y up, which cross-products
+        // as a -Y normal: the +Y fan reverses the loop and the -Y cap keeps it.
         out.tri(
             [
                 center + Vec3::new(a.x, hy - center.y, a.y),
@@ -449,9 +620,9 @@ fn push_prism8(out: &mut MeshBuilder, center: Vec3, half: Vec3, mode: UvMode) {
                 center + Vec3::new(b.x, hy - center.y, b.y),
             ],
             [
-                uv_point(mode, Vec2::new(a.x, a.y)),
-                uv_point(mode, Vec2::new(c.x, c.y)),
-                uv_point(mode, Vec2::new(b.x, b.y)),
+                uv_point(mode, Vec2::new(a.x, a.y), cap_extent),
+                uv_point(mode, Vec2::new(c.x, c.y), cap_extent),
+                uv_point(mode, Vec2::new(b.x, b.y), cap_extent),
             ],
             Vec3::Y,
         );
@@ -462,9 +633,9 @@ fn push_prism8(out: &mut MeshBuilder, center: Vec3, half: Vec3, mode: UvMode) {
                 center + Vec3::new(c.x, bottom - center.y, c.y),
             ],
             [
-                uv_point(mode, Vec2::new(a.x, a.y)),
-                uv_point(mode, Vec2::new(b.x, b.y)),
-                uv_point(mode, Vec2::new(c.x, c.y)),
+                uv_point(mode, Vec2::new(a.x, a.y), cap_extent),
+                uv_point(mode, Vec2::new(b.x, b.y), cap_extent),
+                uv_point(mode, Vec2::new(c.x, c.y), cap_extent),
             ],
             -Vec3::Y,
         );
@@ -513,6 +684,10 @@ pub struct ChunkMesh {
     pub high_batches: Vec<ChunkBatch>,
     pub hlod: CpuMesh,
     pub aabb: Aabb,
+    /// Faces whose UV gradient was degenerate (zero-area or vertex-wrapped UVs)
+    /// and therefore needed the orthogonal tangent fallback.  The offline audit
+    /// reports this; a non-zero value on the generated city is a content bug.
+    pub degenerate_uv_faces: usize,
 }
 
 impl ChunkMesh {
@@ -1270,7 +1445,7 @@ fn paint_waterfront_high(out: &mut LotMaterials) {
 fn paint_hlod_lot(lot: &LotSpec, chunk_origin: Vec3, lot_count: usize, out: &mut MeshBuilder) {
     let frame = LotFrame::new(lot, chunk_origin);
     let tile = lot.archetype.primary_material().atlas_tile();
-    let mode = UvMode::Atlas(tile);
+    let mode = UvMode::AtlasIsland(tile);
     let hx = frame.half.x;
     let hz = frame.half.z;
     let h = frame.half.y;
@@ -1332,7 +1507,10 @@ fn paint_hlod_lot(lot: &LotSpec, chunk_origin: Vec3, lot_count: usize, out: &mut
 /// buildings floating over void at street level next to the generated lots.
 pub fn build_expansion_ground_mesh() -> CpuMesh {
     let mut out = MeshBuilder::default();
-    let paving = UvMode::Atlas(FacadeMaterial::SidewalkPavingBlocks.atlas_tile());
+    // Continuous metre UVs: the plate is up to 122 m across, so vertex-wrapped
+    // atlas coordinates would interpolate across the whole atlas and sample the
+    // wrong family.  It is drawn with the paving *tiling* material instead.
+    let paving = UvMode::Tiled;
     for (center, half) in crate::city_chunks::geography::city_ground_rects() {
         push_box(
             &mut out,
@@ -1346,9 +1524,9 @@ pub fn build_expansion_ground_mesh() -> CpuMesh {
 }
 
 fn paint_hlod_context(waterfront: bool, out: &mut MeshBuilder) {
-    let sidewalk = UvMode::Atlas(FacadeMaterial::SidewalkPavingBlocks.atlas_tile());
-    let asphalt = UvMode::Atlas(FacadeMaterial::WetHkAsphalt.atlas_tile());
-    let granite = UvMode::Atlas(FacadeMaterial::GraniteRetainingWall.atlas_tile());
+    let sidewalk = UvMode::AtlasIsland(FacadeMaterial::SidewalkPavingBlocks.atlas_tile());
+    let asphalt = UvMode::AtlasIsland(FacadeMaterial::WetHkAsphalt.atlas_tile());
+    let granite = UvMode::AtlasIsland(FacadeMaterial::GraniteRetainingWall.atlas_tile());
     let base = Vec3::new(CITY_CHUNK_SIZE_M * 0.5, 0.0, CITY_CHUNK_SIZE_M * 0.5);
     // One block-scale ground plate + two kerb strips.
     push_box(
@@ -1418,7 +1596,7 @@ fn paint_hlod_context(waterfront: bool, out: &mut MeshBuilder) {
 
 fn pad_hlod_budget(out: &mut MeshBuilder) {
     let base = Vec3::new(CITY_CHUNK_SIZE_M * 0.5, 0.0, CITY_CHUNK_SIZE_M * 0.5);
-    let granite = UvMode::Atlas(FacadeMaterial::GraniteRetainingWall.atlas_tile());
+    let granite = UvMode::AtlasIsland(FacadeMaterial::GraniteRetainingWall.atlas_tile());
     let mut slot = 0usize;
     while out.tri_count() < HLOD_MIN_TRIS && slot < 96 {
         let ring = slot / 12;
@@ -1468,6 +1646,12 @@ pub fn build_chunk_mesh(cx: i16, cz: i16, lots: &[LotSpec], waterfront: bool) ->
     paint_hlod_context(waterfront, &mut hlod);
     pad_hlod_budget(&mut hlod);
 
+    let degenerate_uv_faces = materials
+        .builders
+        .iter()
+        .map(|builder| builder.degenerate_uv_faces)
+        .sum::<usize>()
+        + hlod.degenerate_uv_faces;
     let high_batches = materials.into_batches();
     let hlod = hlod.into_mesh();
     let mut min = Vec3::splat(f32::MAX);
@@ -1496,6 +1680,7 @@ pub fn build_chunk_mesh(cx: i16, cz: i16, lots: &[LotSpec], waterfront: bool) ->
         high_batches,
         hlod,
         aabb,
+        degenerate_uv_faces,
     }
 }
 
@@ -1508,6 +1693,35 @@ pub fn is_hero_chunk(cx: i16, cz: i16) -> bool {
     let origin_x = cx as f32 * CITY_CHUNK_SIZE_M;
     let origin_z = cz as f32 * CITY_CHUNK_SIZE_M;
     origin_x >= min_x && origin_x < max_x && origin_z >= min_z && origin_z < max_z
+}
+
+/// Counts triangles whose geometric normal disagrees with their vertex normals.
+///
+/// The opaque pass culls back faces, so a box face that winds the wrong way is an
+/// invisible wall.  This is the regression guard for both the archetypes and the
+/// frontage kit.
+#[cfg(test)]
+pub(crate) fn outward_winding_errors(mesh: &CpuMesh) -> usize {
+    mesh.indices
+        .chunks_exact(3)
+        .filter(|tri| {
+            let p = [
+                Vec3::from(mesh.verts[tri[0] as usize].pos),
+                Vec3::from(mesh.verts[tri[1] as usize].pos),
+                Vec3::from(mesh.verts[tri[2] as usize].pos),
+            ];
+            let n = [
+                Vec3::from(mesh.verts[tri[0] as usize].normal),
+                Vec3::from(mesh.verts[tri[1] as usize].normal),
+                Vec3::from(mesh.verts[tri[2] as usize].normal),
+            ];
+            let geometric = (p[1] - p[0]).cross(p[2] - p[0]);
+            let vertex = n[0] + n[1] + n[2];
+            geometric.length_squared() > 1e-12
+                && vertex.length_squared() > 1e-12
+                && geometric.dot(vertex) <= 0.0
+        })
+        .count()
 }
 
 #[cfg(test)]
@@ -1523,6 +1737,228 @@ mod tests {
             yaw_rad: 0.0,
             floors: 8,
             height_m: height,
+        }
+    }
+
+    /// Re-derives every triangle's tangent frame from its positions and UVs and
+    /// checks the stored attributes against it.
+    fn assert_tangent_frames_match_uv_gradients(mesh: &CpuMesh) -> usize {
+        let mut checked = 0usize;
+        for tri in mesh.indices.chunks_exact(3) {
+            let v = [
+                mesh.verts[tri[0] as usize],
+                mesh.verts[tri[1] as usize],
+                mesh.verts[tri[2] as usize],
+            ];
+            let p = v.map(|x| Vec3::from(x.pos));
+            let n = v.map(|x| Vec3::from(x.normal));
+            let uv = v.map(|x| Vec2::from(x.uv));
+            for i in 0..3 {
+                let t = Vec3::new(v[i].tangent[0], v[i].tangent[1], v[i].tangent[2]);
+                let w = v[i].tangent[3];
+                assert!(t.is_finite(), "non-finite tangent on triangle {tri:?}");
+                assert!((t.length() - 1.0).abs() < 1e-3, "tangent not unit: {t:?}");
+                assert!(w == 1.0 || w == -1.0, "handedness must be ±1, got {w}");
+                assert!(
+                    n[i].dot(t).abs() < 2e-3,
+                    "tangent {t:?} is not orthogonal to normal {:?}",
+                    n[i]
+                );
+            }
+
+            let e1 = p[1] - p[0];
+            let e2 = p[2] - p[0];
+            let d1 = uv[1] - uv[0];
+            let d2 = uv[2] - uv[0];
+            let det = d1.x * d2.y - d1.y * d2.x;
+            if det.abs() < 1e-9 {
+                continue;
+            }
+            let r = 1.0 / det;
+            let t_raw = (e1 * d2.y - e2 * d1.y) * r;
+            let b_raw = (e2 * d1.x - e1 * d2.x) * r;
+            for i in 0..3 {
+                let expected = (t_raw - n[i] * n[i].dot(t_raw)).normalize();
+                let t = Vec3::new(v[i].tangent[0], v[i].tangent[1], v[i].tangent[2]);
+                assert!(
+                    expected.dot(t) > 0.99,
+                    "tangent {t:?} does not follow dP/du {expected:?}"
+                );
+                let w_expected = if n[i].cross(expected).dot(b_raw) < 0.0 {
+                    -1.0
+                } else {
+                    1.0
+                };
+                assert_eq!(v[i].tangent[3], w_expected, "bitangent handedness mismatch");
+            }
+            checked += 1;
+        }
+        checked
+    }
+
+    #[test]
+    fn tangents_follow_uv_gradients_on_rotated_x_and_z_walls() {
+        let mut checked = 0usize;
+        for yaw_deg in [0.0_f32, 37.0, 90.0, 180.0, 271.0] {
+            let mut mesh = MeshBuilder::default();
+            push_box(
+                &mut mesh,
+                Vec3::new(3.0, 4.0, -7.0),
+                Vec3::new(2.5, 3.0, 1.4),
+                Quat::from_rotation_y(yaw_deg.to_radians()),
+                UvMode::Tiled,
+            );
+            let cpu = mesh.into_mesh();
+            checked += assert_tangent_frames_match_uv_gradients(&cpu);
+
+            // The ±X and ±Z walls must not share one hard-coded world tangent.
+            let wall_tangents: Vec<[f32; 4]> = cpu
+                .verts
+                .iter()
+                .filter(|v| Vec3::from(v.normal).y.abs() < 0.7)
+                .map(|v| v.tangent)
+                .collect();
+            assert!(!wall_tangents.is_empty());
+            let first = wall_tangents[0];
+            assert!(
+                wall_tangents.iter().any(|t| {
+                    (t[0] - first[0]).abs() > 0.1
+                        || (t[1] - first[1]).abs() > 0.1
+                        || (t[2] - first[2]).abs() > 0.1
+                }),
+                "every wall at yaw {yaw_deg} kept the same tangent"
+            );
+        }
+        assert!(checked >= 5 * 12, "expected at least one tri per box wall");
+    }
+
+    #[test]
+    fn degenerate_uvs_get_an_orthogonal_fallback_and_are_counted() {
+        let mut mesh = MeshBuilder::default();
+        let p = [
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(1.0, 0.0, 0.0),
+            Vec3::new(1.0, 1.0, 0.0),
+            Vec3::new(0.0, 1.0, 0.0),
+        ];
+        // Every corner shares one atlas coordinate: the UV gradient is zero.
+        let uv = [Vec2::splat(0.25); 4];
+        mesh.quad(p, uv, [Vec3::Z; 4]);
+        assert_eq!(mesh.degenerate_uv_faces, 1);
+        let cpu = mesh.into_mesh();
+        for v in &cpu.verts {
+            assert!(v.tangent.iter().all(|c| c.is_finite()), "fallback emitted NaN");
+            let t = Vec3::new(v.tangent[0], v.tangent[1], v.tangent[2]);
+            let n = Vec3::from(v.normal);
+            assert!((t.length() - 1.0).abs() < 1e-3);
+            assert!(n.dot(t).abs() < 2e-3);
+            assert_eq!(v.tangent[3], 1.0);
+        }
+    }
+
+    #[test]
+    fn metre_uvs_stay_continuous_across_four_eight_and_sixteen_metre_faces() {
+        for extent in [4.0_f32, 8.0, 16.0] {
+            let mut mesh = MeshBuilder::default();
+            push_box(
+                &mut mesh,
+                Vec3::ZERO,
+                Vec3::new(extent * 0.5, 2.0, 0.5),
+                Quat::IDENTITY,
+                UvMode::Tiled,
+            );
+            let cpu = mesh.into_mesh();
+            // The +Z face is the third quad (vertices 8..12): +X, -X, +Z, -Z,
+            // +Y, -Y.
+            let face: Vec<Vec2> = cpu.verts[8..12].iter().map(|v| Vec2::from(v.uv)).collect();
+            let u_min = face.iter().map(|uv| uv.x).fold(f32::MAX, f32::min);
+            let u_max = face.iter().map(|uv| uv.x).fold(f32::MIN, f32::max);
+            let expected = extent / STOREY_MODULE_M;
+            assert!(
+                (u_max - u_min - expected).abs() < 1e-4,
+                "{extent} m face spans {} tiles, expected {expected}",
+                u_max - u_min
+            );
+            // No vertex may wrap: the span is the whole extent, not a fraction.
+            assert!(u_min.abs() < 1e-4 || (u_min.abs() - expected * 0.5).abs() < 1e-4);
+            for uv in &face {
+                assert!(uv.x.is_finite() && uv.y.is_finite());
+            }
+        }
+    }
+
+    #[test]
+    fn hlod_elevation_islands_stay_inside_their_padded_cell() {
+        for tile in 0..12u8 {
+            let mut mesh = MeshBuilder::default();
+            push_box(
+                &mut mesh,
+                Vec3::ZERO,
+                Vec3::new(9.0, 30.0, 6.0),
+                Quat::IDENTITY,
+                UvMode::AtlasIsland(tile),
+            );
+            let cpu = mesh.into_mesh();
+            let (u0, v0, span) = atlas_tile(tile);
+            let pad = span * ATLAS_ISLAND_PAD;
+            let mut varied = false;
+            for v in &cpu.verts {
+                let uv = Vec2::from(v.uv);
+                assert!(
+                    uv.x >= u0 + pad - 1e-5
+                        && uv.x <= u0 + span - pad + 1e-5
+                        && uv.y >= v0 + pad - 1e-5
+                        && uv.y <= v0 + span - pad + 1e-5,
+                    "tile {tile} UV {uv:?} escaped its cell"
+                );
+                if (uv.x - (u0 + pad)).abs() > 1e-4 {
+                    varied = true;
+                }
+            }
+            assert!(varied, "tile {tile} collapsed to one UV");
+        }
+    }
+
+    #[test]
+    fn every_generated_face_winds_outward() {
+        for archetype in Archetype::ALL {
+            let lots = vec![lot(archetype, 64.0)];
+            let mesh = build_chunk_mesh(0, 0, &lots, false);
+            for batch in &mesh.high_batches {
+                assert_eq!(
+                    outward_winding_errors(&batch.mesh),
+                    0,
+                    "{} {} has faces wound against their normals",
+                    archetype.id(),
+                    batch.material.id()
+                );
+            }
+            assert_eq!(
+                outward_winding_errors(&mesh.hlod),
+                0,
+                "{} HLOD has faces wound against their normals",
+                archetype.id()
+            );
+        }
+    }
+
+    #[test]
+    fn generated_chunks_have_no_degenerate_uv_faces() {
+        for archetype in Archetype::ALL {
+            let lots = vec![lot(archetype, 64.0)];
+            let mesh = build_chunk_mesh(0, 0, &lots, false);
+            assert_eq!(
+                mesh.degenerate_uv_faces,
+                0,
+                "{} emitted faces with no UV gradient",
+                archetype.id()
+            );
+            let frames = mesh
+                .high_batches
+                .iter()
+                .map(|batch| assert_tangent_frames_match_uv_gradients(&batch.mesh))
+                .sum::<usize>();
+            assert!(frames > 0, "{} produced no triangles", archetype.id());
         }
     }
 

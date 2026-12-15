@@ -44,6 +44,25 @@ is a generated `1024x1024`, `4x4` tile atlas of the twelve packs (same CC0
 terms) used by the one-mesh chunk HLOD; regenerate it with
 `python3 tools/build_hk_chunks.py --atlas`.
 
+### v0.2.4 H4 additions — missing street surfaces (ambientCG, CC0)
+
+These three families cover surfaces the twelve shipped `hk_facades` packs do not:
+a stained soffit, trench-repaired asphalt and aged enamel sheet metal. They live
+in a separate namespace (`assets/textures/hk_surfaces/`) so the shipped facade set
+is untouched; `assets/textures/hk_surfaces/surfaces_manifest.json` records the
+per-file SHA-256, the upstream zip hash, the physical tile extent and the +Y
+normal convention. Rebuild with `python3 tools/fetch_hk_surfaces.py`; verify with
+`python3 tools/fetch_hk_surfaces.py --check`.
+
+| Pack | Upstream (ambientCG) | Author | License | m per tile | Used for |
+|---|---|---|---|---|---|
+| `stained_soffit` | https://ambientcg.com/view?id=Concrete036 | ambientCG / Lennart Demes | CC0 1.0 | 2.5 | canopy / soffit underside, drip-stained |
+| `asphalt_repair` | https://ambientcg.com/view?id=Asphalt031 | ambientCG / Lennart Demes | CC0 1.0 | 2.0 | patched trench cuts in the tram lane |
+| `aged_enamel` | https://ambientcg.com/view?id=PaintedMetal004 | ambientCG / Lennart Demes | CC0 1.0 | 1.0 | sign housings, brackets, enamel posts |
+
+No borrowed street photography, branded advertising or editorial imagery is used.
+OSM attribution for `assets/maps/hk_downtown/` is unchanged and separate.
+
 ## 3D Props, Weapons & Lights (glTF 2.0, 1K) — Poly Haven (CC0)
 - `assets/models/bolt_action_rifle_7_62/` — Poly Haven (`bolt_action_rifle_7_62`, CC0)
 - `assets/models/service_pistol/` — Poly Haven (`service_pistol`, CC0)

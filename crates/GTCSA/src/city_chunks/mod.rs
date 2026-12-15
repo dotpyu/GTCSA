@@ -17,6 +17,7 @@
 #![allow(dead_code)] // map-build API for phase G
 
 pub mod archetypes;
+pub mod frontage;
 pub mod geography;
 
 use std::sync::OnceLock;
@@ -394,6 +395,8 @@ pub struct HkCityMap {
     pub empty_mesh: usize,
     /// Single paving plate over the whole expansion (hero block excluded).
     pub ground_mesh_id: usize,
+    /// Tiling paving material the ground plate samples with continuous metre UVs.
+    pub ground_material: usize,
     pub stats: HkCityStats,
 }
 
@@ -408,7 +411,7 @@ impl HkCityMap {
         // horizon so the expansion never reads as buildings over void.
         out.push(DrawCmd {
             mesh_id: self.ground_mesh_id,
-            material_id: self.atlas_material,
+            material_id: self.ground_material,
             model: Mat4::IDENTITY,
             tint: Vec3::ONE,
             snow_weight: 0.0,
@@ -580,12 +583,14 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
         &archetypes::build_expansion_ground_mesh(),
     ));
 
+    let ground_material = facade_materials[FacadeMaterial::SidewalkPavingBlocks.index()];
     HkCityMap {
         chunks,
         facade_materials,
         atlas_material,
         empty_mesh,
         ground_mesh_id,
+        ground_material,
         stats,
     }
 }
@@ -903,6 +908,7 @@ mod tests {
             atlas_material: 3,
             empty_mesh: 4,
             ground_mesh_id: 5,
+            ground_material: 1,
             stats: HkCityStats::default(),
         };
         let mut draws = Vec::new();
@@ -911,12 +917,20 @@ mod tests {
         assert_eq!(map.hlod_draw_count(), 2);
         // One paving plate + three batches + two HLODs.
         assert_eq!(draws.len(), 6);
+        // The near paving plate samples the tiling paving family with continuous
+        // metre UVs instead of the atlas.
+        let ground_draw = draws
+            .iter()
+            .find(|draw| draw.mesh_id == map.ground_mesh_id)
+            .expect("one paving plate draw");
+        assert_eq!(ground_draw.material_id, map.ground_material);
         assert_eq!(
             draws
                 .iter()
                 .filter(|draw| draw.material_id == map.atlas_material)
                 .count(),
-            3
+            2,
+            "only the two chunk HLODs sample the atlas"
         );
         assert!(draws.iter().any(|draw| draw.mesh_id == 5));
         assert!(draws.iter().any(|draw| draw.mesh_id == 12));

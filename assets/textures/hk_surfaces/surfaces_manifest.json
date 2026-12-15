@@ -1,0 +1,175 @@
+{
+  "schema_version": 1,
+  "namespace": "assets/textures/hk_surfaces",
+  "generated_by": "tools/fetch_hk_surfaces.py",
+  "license": "CC0-1.0",
+  "author": "ambientCG / Lennart Demes",
+  "note": "Only surfaces missing from assets/textures/hk_facades. Re-run to rebuild; --check verifies the recorded SHA-256 values.",
+  "surfaces": [
+    {
+      "id": "stained_soffit",
+      "upstream_id": "Concrete036",
+      "upstream_url": "https://ambientcg.com/view?id=Concrete036",
+      "upstream_zip": "Concrete036_1K-JPG.zip",
+      "upstream_zip_bytes": 6483208,
+      "upstream_zip_sha256": "fc46d520135bb9c8aec364ea2694a4794facd58bee1c124b3f64f119a9b74603",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "author": "ambientCG / Lennart Demes",
+      "fetched": "2026-12-16",
+      "family": "cast concrete soffit, old and stained",
+      "use": "soffit / canopy underside under the market approach, drip-stained",
+      "metres_per_tile": 2.5,
+      "normal_convention": "OpenGL +Y (green up), tangent space, linear data",
+      "arm_packing": "R=ambient occlusion, G=roughness, B=metallic (all linear)",
+      "source_maps": {
+        "color": "Concrete036_1K-JPG_Color.jpg",
+        "normal": "Concrete036_1K-JPG_NormalGL.jpg",
+        "roughness": "Concrete036_1K-JPG_Roughness.jpg",
+        "ambient_occlusion": "",
+        "metalness": ""
+      },
+      "files": {
+        "albedo.jpg": {
+          "bytes": 292615,
+          "sha256": "145d5682f67334b4e1404a99270b73a37b17e7e0fd620c050c86064b9b156783"
+        },
+        "albedo_low.jpg": {
+          "bytes": 4141,
+          "sha256": "10cd61ec29aba255ef3ec8cfa45bd6d62da3e42bae9adf64a7684b81e0844503"
+        },
+        "normal.jpg": {
+          "bytes": 137132,
+          "sha256": "496aa2ac527b342e0fc1d076fdf97961fda73cddf57b2feecf5a21d4fcff98c2"
+        },
+        "normal_low.jpg": {
+          "bytes": 454,
+          "sha256": "ecbf6a0429f3b406c1ae1e48cf4594c3cc092405482678fb169a187d7eabe558"
+        },
+        "rough.jpg": {
+          "bytes": 47773,
+          "sha256": "4a8a8122ca671c3da37a317cf8ede4bc6e3ac4a24881ca27182385c22e104249"
+        },
+        "rough_low.jpg": {
+          "bytes": 3517,
+          "sha256": "79b71b0057983b4a70721a3838230baec211b04015c4406c44abc74145d8117e"
+        },
+        "roughness.jpg": {
+          "bytes": 193048,
+          "sha256": "37353876eba12bea50345441cd7fcca722cc8f96a3485c56f99d6962f6d5dc24"
+        }
+      },
+      "total_bytes": 678680
+    },
+    {
+      "id": "asphalt_repair",
+      "upstream_id": "Asphalt031",
+      "upstream_url": "https://ambientcg.com/view?id=Asphalt031",
+      "upstream_zip": "Asphalt031_1K-JPG.zip",
+      "upstream_zip_bytes": 8699189,
+      "upstream_zip_sha256": "f98114b8fb083fc65925c3b4568b131e37c9a23357d432a16e59676dbc69f964",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "author": "ambientCG / Lennart Demes",
+      "fetched": "2026-12-16",
+      "family": "patched asphalt, lighter aggregate",
+      "use": "trench repairs and utility cuts across the tram lane",
+      "metres_per_tile": 2.0,
+      "normal_convention": "OpenGL +Y (green up), tangent space, linear data",
+      "arm_packing": "R=ambient occlusion, G=roughness, B=metallic (all linear)",
+      "source_maps": {
+        "color": "Asphalt031_1K-JPG_Color.jpg",
+        "normal": "Asphalt031_1K-JPG_NormalGL.jpg",
+        "roughness": "Asphalt031_1K-JPG_Roughness.jpg",
+        "ambient_occlusion": "Asphalt031_1K-JPG_AmbientOcclusion.jpg",
+        "metalness": ""
+      },
+      "files": {
+        "albedo.jpg": {
+          "bytes": 445328,
+          "sha256": "c929084ff8778272ede20879137a1c4be8db4b9f396d7f99cef1fc5860a576ee"
+        },
+        "albedo_low.jpg": {
+          "bytes": 3830,
+          "sha256": "18779533a6d4b7b181204112942946acc787023cec8b5ce81cc71f4ff2550b2c"
+        },
+        "normal.jpg": {
+          "bytes": 427316,
+          "sha256": "dbfdb363e1135a7c4522ab695d70193fb97329419f7d06585f14e055589dd9f4"
+        },
+        "normal_low.jpg": {
+          "bytes": 1042,
+          "sha256": "968ec8c833b7f5463d1a17e29eb22018431285d2750bd84c2d1b59df6bd93c50"
+        },
+        "rough.jpg": {
+          "bytes": 75400,
+          "sha256": "2139a668ed9c9e050791a02d45f1ddaae584d48b539fa0a47eb13151ea8f1f4a"
+        },
+        "rough_low.jpg": {
+          "bytes": 1828,
+          "sha256": "3d4afb04487d3778e6c669e0e065f7f80d71e481b59fdcd3cafb713310649a27"
+        },
+        "roughness.jpg": {
+          "bytes": 431612,
+          "sha256": "5eed409ad881a0c553e4573c417465ef7f0ea1d51ec18b99fce3679606c6e54c"
+        }
+      },
+      "total_bytes": 1386356
+    },
+    {
+      "id": "aged_enamel",
+      "upstream_id": "PaintedMetal004",
+      "upstream_url": "https://ambientcg.com/view?id=PaintedMetal004",
+      "upstream_zip": "PaintedMetal004_1K-JPG.zip",
+      "upstream_zip_bytes": 8537287,
+      "upstream_zip_sha256": "02c243e8e8441f0ee24e68645f5d8c9bd6d8ee0a3b9bfa3d952840902653f978",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "author": "ambientCG / Lennart Demes",
+      "fetched": "2026-12-16",
+      "family": "painted / enamelled sheet metal",
+      "use": "sign housings, brackets, meter cabinets, enamel posts",
+      "metres_per_tile": 1.0,
+      "normal_convention": "OpenGL +Y (green up), tangent space, linear data",
+      "arm_packing": "R=ambient occlusion, G=roughness, B=metallic (all linear)",
+      "source_maps": {
+        "color": "PaintedMetal004_1K-JPG_Color.jpg",
+        "normal": "PaintedMetal004_1K-JPG_NormalGL.jpg",
+        "roughness": "PaintedMetal004_1K-JPG_Roughness.jpg",
+        "ambient_occlusion": "",
+        "metalness": "PaintedMetal004_1K-JPG_Metalness.jpg"
+      },
+      "files": {
+        "albedo.jpg": {
+          "bytes": 355616,
+          "sha256": "db34e11aaaf192139b704a71f8f29b31a9845bd9d0066ad75d2f82cba86157ee"
+        },
+        "albedo_low.jpg": {
+          "bytes": 7205,
+          "sha256": "b19f626f61b09ec4ed25cb8fd6be4fcbcb0b2d0dc77334a34883611312ce9bf5"
+        },
+        "normal.jpg": {
+          "bytes": 210389,
+          "sha256": "ddd75052f1da91a8fbcb9b80c74f9b8f359fa285993268de553d928c3d9e9b7a"
+        },
+        "normal_low.jpg": {
+          "bytes": 913,
+          "sha256": "587cc48d0b1e5de96ff2aa05c5313a5d34aba148da2d49ad19b4ffdab4d0d66f"
+        },
+        "rough.jpg": {
+          "bytes": 76468,
+          "sha256": "f2e66f0dbac49a9f00d7013976605e78ac3d973798618770d642c5ccb3481aaa"
+        },
+        "rough_low.jpg": {
+          "bytes": 4434,
+          "sha256": "6e4a1e9361de6672b234dc1046feecf866bc3fc8eb6f893ed8ddb45da9c10d6e"
+        },
+        "roughness.jpg": {
+          "bytes": 186885,
+          "sha256": "178634c3e73feda5fc1c0578afa9c9627070b500ea9bb8e952ee58d956992550"
+        }
+      },
+      "total_bytes": 841910
+    }
+  ]
+}
