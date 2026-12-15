@@ -15,3 +15,25 @@ The former engine-test maps and the generic Source 2 map importer have been
 removed from this branch. `cenote/` is kept only as a reference asset export and
 is not loaded by the game. `tools/bsp_to_glb.py` and `tools/port_cs2_map.sh`
 remain as standalone conversion utilities.
+
+## `hk_downtown/` — v0.2.3 city geography (workstream C1)
+
+`hk_downtown/metamap.json` is the schema-v3 `CityMetaMap` for the
+`1,280 m × 768 m` (`10 × 6` chunks of `128 m`) downtown Hong Kong district:
+chunks/districts, the four east-west corridor bands, ten OSM-named cross
+streets, signalised intersections, tramway, parked-vehicle spawns and the
+verbatim v0.2.2 Central hero block. It is embedded at compile time by
+`crates/GTCSA/src/city_chunks/geography.rs` and is **not** loaded by the current
+procedural map yet — C2 (chunk meshes) and phase G (integration) consume it.
+
+Regenerate and validate offline (the OSM cache is committed, no network needed):
+
+```bash
+python3 tools/fetch_osm_hk.py --offline   # verify tools/cache/hk_osm_raw.json
+python3 tools/build_hk_metamap.py         # rebuild assets/maps/hk_downtown/metamap.json
+python3 tools/build_hk_metamap.py --check # self-check the committed file
+cargo test -p GTCSA city_chunks           # schema + anchor-preservation proof
+```
+
+The document is derived from OpenStreetMap and is licensed **ODbL 1.0**, not
+CC0; see [`hk_downtown/ATTRIBUTION.md`](hk_downtown/ATTRIBUTION.md).

@@ -1,6 +1,11 @@
 # Asset Licenses & Attribution Ledger
 
-All external assets downloaded for **CS3** are licensed under Creative Commons Zero (**CC0 1.0 Universal**), except the Caiman MRAP vehicle noted below, which is used under the **CGTrader Royalty Free License (no AI)**.
+All external assets downloaded for **CS3** are licensed under Creative Commons Zero (**CC0 1.0 Universal**), except the Caiman MRAP vehicle noted below, which is used under the **CGTrader Royalty Free License (no AI)**, and the **v0.2.3 `hk_downtown` city geography**, which is derived from OpenStreetMap and is **ODbL 1.0** (not CC0) — see [`maps/hk_downtown/ATTRIBUTION.md`](maps/hk_downtown/ATTRIBUTION.md).
+
+## City Geography — OpenStreetMap (ODbL 1.0, NOT CC0)
+- `assets/maps/hk_downtown/metamap.json` — derived from OpenStreetMap (© OpenStreetMap contributors, **ODbL 1.0**). Street names/longitudes, tram alignment and per-chunk building density are OSM-derived; the v0.2.2 Central hero block inside it is GTCSA's own authored data.
+- `tools/cache/hk_osm_raw.json` — cached raw Overpass response for the WGS84 envelope `22.275 N..22.287 N, 114.152 E..114.178 E`, © OpenStreetMap contributors, **ODbL 1.0**.
+- Obligations: keep the attribution "© OpenStreetMap contributors" with the shipped build, keep the derived database under ODbL, and never re-license these two files as CC0. Full details, projection maths and the regeneration commands live in `assets/maps/hk_downtown/ATTRIBUTION.md`.
 
 ## PBR Materials (1K) — Poly Haven (CC0)
 - `assets/textures/snow_02/` — Poly Haven (`snow_02`, CC0)
