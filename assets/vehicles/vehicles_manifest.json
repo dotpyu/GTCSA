@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "vehicles": [
+    {
+      "id": "caiman",
+      "label": "Caiman MRAP (6x6 SWAT)",
+      "role": "3-star SWAT vehicle (replaces Bearcat in v0.2.2)",
+      "glb": "caiman/caiman.glb",
+      "glb_bytes": 3986820,
+      "albedo": "caiman/albedo.png",
+      "rough": "caiman/rough.png",
+      "license": "CGTrader-Royalty-Free-No-AI",
+      "license_file": "caiman/LICENSE.md",
+      "source_inspection": {
+        "nodes": 136,
+        "geometries": 138,
+        "triangles": 105396,
+        "vertices": 53860,
+        "materials": 7,
+        "material_type": "lambert flat colours",
+        "images": 0,
+        "textures": "none referenced (library_images empty)",
+        "units": "metre (1.0)",
+        "up_axis": "Z_UP",
+        "hierarchy": "flat scene, 136 non-empty nodes, no groups",
+        "wheels": "3 left-hand road wheels (6x6 needs 6)",
+        "body": "left half only; panels end at the centre plane",
+        "bounds_m": [
+          4.361,
+          1.408,
+          1.559
+        ]
+      },
+      "source": {
+        "url": "https://www.cgtrader.com/free-3d-models/military/military-vehicle/caiman-mrap-3d",
+        "author": "soukousya",
+        "file": "soukousya.dae",
+        "format": "COLLADA 1.4.1 / Blender 2.91",
+        "units": "metre",
+        "up_axis": "Z_UP (converted to +Y)",
+        "sha256": "da1d45a1ebc248d428ba59f03340ae34a10980451145818a8001d2f60bfc1bd1"
+      },
+      "conversion": {
+        "tool": "tools/convert_caiman.py",
+        "assimp_crosscheck": "assimpjs 0.0.10 / glb2 (136 nodes, 7 lambert materials, 105,396 tris, no textures/pivots/LOD/collision)",
+        "source_scale": 1.525229,
+        "source_half_model": true,
+        "source_left_wheels": 3,
+        "notes": [
+          "DAE is a left-half build: left-only parts are mirrored across X=0.",
+          "No texture images are referenced (library_images is empty); palette PBR atlas authored in-repo.",
+          "Six wheels rebuilt because the Caiman 6x6 has three axles; the source only ships the three left wheels.",
+          "Two empty geometry nodes were skipped (\u7acb\u65b9\u4f53.068, \u5186\u67f1.026).",
+          "Default glTF scene is Caiman_LOD0; LOD1 and the collision proxy are in separate scenes so they do not draw with LOD0."
+        ]
+      },
+      "dimensions_m": {
+        "length_m": 6.651,
+        "width_m": 2.402,
+        "height_m": 2.51,
+        "wheelbase_m": 3.914,
+        "track_m": 1.666,
+        "ground_clearance_m": 0.344,
+        "wheel_radius_m": 0.48,
+        "wheel_width_m": 0.382,
+        "axle_spacing_m": [
+          2.771,
+          1.143
+        ]
+      },
+      "wheel_hubs": [
+        {
+          "name": "wheel_fl",
+          "axle": "front",
+          "side": "left",
+          "steer": true,
+          "translation": [
+            -0.8329,
+            0.4796,
+            -2.1311
+          ]
+        },
+        {
+          "name": "wheel_fr",
+          "axle": "front",
+          "side": "right",
+          "steer": true,
+          "translation": [
+            0.8329,
+            0.4796,
+            -2.1311
+          ]
+        },
+        {
+          "name": "wheel_ml",
+          "axle": "mid",
+          "side": "left",
+          "steer": false,
+          "translation": [
+            -0.8329,
+            0.4796,
+            0.6399
+          ]
+        },
+        {
+          "name": "wheel_mr",
+          "axle": "mid",
+          "side": "right",
+          "steer": false,
+          "translation": [
+            0.8329,
+            0.4796,
+            0.6399
+          ]
+        },
+        {
+          "name": "wheel_rl",
+          "axle": "rear",
+          "side": "left",
+          "steer": false,
+          "translation": [
+            -0.8329,
+            0.4796,
+            1.783
+          ]
+        },
+        {
+          "name": "wheel_rr",
+          "axle": "rear",
+          "side": "right",
+          "steer": false,
+          "translation": [
+            0.8329,
+            0.4796,
+            1.783
+          ]
+        }
+      ],
+      "triangles": {
+        "lod0": 47719,
+        "lod0_body": 45463,
+        "wheel": 360,
+        "lamps": 96,
+        "lod1": 4233,
+        "collision": 12
+      },
+      "vertices": {
+        "lod0_body": 92186,
+        "wheel": 386,
+        "lamps": 192,
+        "lod1": 9498,
+        "collision": 24
+      },
+      "draw_calls": {
+        "lod0": 8,
+        "lod1": 1,
+        "collision": 1,
+        "total": 10
+      },
+      "textures": {
+        "atlas": "256x256 RGBA, 4x4 tiles",
+        "albedo": "albedo.png (sRGB)",
+        "orm": "rough.png (R=AO, G=roughness, B=metallic)",
+        "emissive": "embedded emissive atlas (lamp tiles only)",
+        "embedded": true
+      },
+      "previews": [
+        "caiman/previews/caiman_front.png",
+        "caiman/previews/caiman_three_quarter.png",
+        "caiman/previews/caiman_rear.png",
+        "caiman/previews/caiman_side.png",
+        "caiman/previews/caiman_lod1.png"
+      ]
+    }
+  ]
+}

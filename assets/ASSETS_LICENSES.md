@@ -1,6 +1,6 @@
 # Asset Licenses & Attribution Ledger
 
-All external assets downloaded for **CS3** are licensed under Creative Commons Zero (**CC0 1.0 Universal**).
+All external assets downloaded for **CS3** are licensed under Creative Commons Zero (**CC0 1.0 Universal**), except the Caiman MRAP vehicle noted below, which is used under the **CGTrader Royalty Free License (no AI)**.
 
 ## PBR Materials (1K) — Poly Haven (CC0)
 - `assets/textures/snow_02/` — Poly Haven (`snow_02`, CC0)
@@ -56,6 +56,15 @@ Each item is a single GLB with one mesh, one primitive and one material (one dra
 call) that samples a 256×256 albedo/ORM atlas. The same PNGs are written next to
 the GLB (`albedo.png`, `rough.png`) so `PbrMaterial::from_dir_or_solid` can load
 them exactly like the weapon folders.
+
+## Vehicles (v0.2.2) — CGTrader Royalty Free (no AI)
+- `assets/vehicles/caiman/` — **Caiman MRAP** by `soukousya`
+  - Source: https://www.cgtrader.com/free-3d-models/military/military-vehicle/caiman-mrap-3d
+  - License: **CGTrader Royalty Free License (no AI)**, as confirmed by the asset uploader.
+  - Integrated game asset only; not redistributed as a standalone 3D model.
+  - Full attribution and modification notes: `assets/vehicles/caiman/LICENSE.md`.
+  - Converted with `tools/convert_caiman.py`; statistics and provenance:
+    `assets/vehicles/vehicles_manifest.json`.
 
 ## Audio
 - Procedural PCM sound effects synthesized in `engine_audio::synth` (engine-native, CC0/MIT).
