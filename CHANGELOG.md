@@ -2,19 +2,48 @@
 
 All notable changes to GTCSA. Dates are the integration dates recorded in the repository.
 
+## v0.2.2 — Phase 5b: Caiman MRAP swap
+
+### Added
+
+- **Caiman MRAP 6x6** (`assets/vehicles/caiman`, merged from `6aef5b5`): the active 3-star SWAT
+  response vehicle, converted from the CGTrader free model by `soukousya` under the CGTrader
+  Royalty Free License (no AI). 47,719 triangles in 8 LOD0 draws, a 4,233-triangle/1-draw LOD1 and
+  the authored 6.651 × 2.402 × 2.510 m collision proxy; license text and attribution ship in
+  `assets/vehicles/caiman/LICENSE.md`.
+- **Six-wheel rigs**: `vehicle_glb.rs` now handles `wheel_fl|fr|ml|mr|rl|rr`, with only the front
+  axle steering, and keeps the `*_spin` children, LOD0/LOD1 and collision scenes generic over 4 or
+  6 wheels (the loader tests cover all three vehicles). When a GLB bakes its lenses into one merged
+  primitive the lamp slots are derived from the body bounds, so the light bar still drives local
+  lights.
+
+### Changed
+
+- 1–2 stars still send the patrol car with two `police` officers; 3+ stars now send the Caiman with
+  four `police_tactical` officers and use its real collision box as cover. The **Bearcat is retired
+  to fallback**: it answers only when the Caiman GLB cannot be loaded, keeping the 3-star response
+  alive on asset-less builds.
+- `--gta-police-demo` accepts `patrol | caiman | bearcat`; the demo pins the vehicle so the
+  fallback path stays capturable.
+- Vehicle licensing record: the Caiman is CGTrader Royalty Free (no AI) with `soukousya`
+  attribution; the Bearcat entry is marked retired/fallback and still holds the pending
+  license/attribution release gate alongside the patrol car.
+
 ## v0.2.2 — Phase 5: police response integration + route cleanup
 
 ### Added
 
 - **Node-aware vehicle loader** (`crates/GTCSA/src/vehicle_glb.rs`): parses the GLB
-  node tree instead of flattening it, keeping the `wheel_fl|fr|rl|rr` steer pivots with their
+  node tree instead of flattening it, keeping the `wheel_fl|fr|rl|rr` (and later `ml|mr`) steer
+  pivots with their
   `*_spin` children, the LOD0/LOD1 scenes and the scene-2 collision proxy. Shared tyre geometry
   uploads once and still draws per wheel; every primitive gets its own model matrix, the lamps are
   read from the authored emissive slots (HDR tint + `LocalLight`) and the frontal `-Z` model axis is
   flipped to the engine's `+Z` forward. `cargo test` asserts the node contract of both GLBs with no
   GPU (4 wheel rigs, 14 draws per LOD, LOD1 lighter than LOD0, collision box, lamp slots).
 - **Police response fleet** (`crates/GTCSA/src/police_response.rs`): 1–2 stars dispatch a patrol car
-  with two `police` officers, 3+ stars the Bearcat with four `police_tactical` officers. The unit
+  with two `police` officers, 3+ stars the 6x6 **Caiman MRAP** with four `police_tactical` officers
+  (the Bearcat answers only when the Caiman GLB is missing). The unit
   plans an A* route over the authored lane graph from the nearest `POLICE_RESPONSE_ENTRIES` point,
   drives it with the same pure-pursuit controller as the armoured van (wheels roll and steer, light
   bar alternates red/blue), stops 14 m out, dismounts the crew and leaves the hull as a static
@@ -23,8 +52,8 @@ All notable changes to GTCSA. Dates are the integration dates recorded in the re
   let the cash route double back inside the junction box. The van route drops from 235.9 m to
   64.8 m and route validation from 19 warnings to 0; the parked-tram links are pruned from the
   drivable graph and reported instead of being driven through.
-- `--gta-police-demo patrol|bearcat` capture harness (parks the unit at the Des Voeux market beat
-  with the crew deployed).
+- `--gta-police-demo patrol|caiman|bearcat` capture harness (parks the unit at the Des Voeux market
+  beat with the crew deployed).
 
 ### Changed
 
@@ -36,7 +65,7 @@ All notable changes to GTCSA. Dates are the integration dates recorded in the re
 ### Verified
 
 - `cargo test --workspace`: 186 GTCSA + 39 engine tests green; debug and release builds.
-- Lavapipe captures: patrol car + officers, Bearcat + tactical crew, the van on the cleaned route,
+- Lavapipe captures: patrol car + officers, Caiman + tactical crew, the van on the cleaned route,
   and the default HK map after the engine-test map deletion (`v0.2.2-shots/`, gitignored).
 
 ## v0.2.2 — Phase 1: live quality presets

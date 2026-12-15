@@ -5,7 +5,8 @@
 //! reuses the authored `map_hk_v022_roads` network instead of a straight line:
 //!
 //! * 1–2 stars dispatch a **patrol car** with two `police` officers,
-//! * 3 stars dispatch the **Bearcat** with `police_tactical` officers,
+//! * 3 stars dispatch the 6x6 **Caiman MRAP** with `police_tactical` officers
+//!   (the Bearcat answers only if the Caiman GLB cannot load),
 //! * the car halts at a sensible distance from the player, the crew dismounts
 //!   and the hull stays behind as cover.
 //!
@@ -31,24 +32,27 @@ pub const GTA_POLICE_TURN_RADIUS: f32 = 4.5;
 pub const GTA_POLICE_LOD_DISTANCE: f32 = 30.0;
 /// Patrol crew (a two-officer sedan).
 pub const GTA_PATROL_OFFICERS: u8 = 2;
-/// Bearcat crew (a tactical team).
+/// Caiman / Bearcat crew (a tactical team).
 pub const GTA_TACTICAL_OFFICERS: u8 = 4;
 
 /// Which vehicle answers the call.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PoliceVehicleKind {
     PatrolCar,
+    /// 6x6 Caiman MRAP, the active 3-star vehicle.
+    Caiman,
+    /// 4x4 Bearcat, kept as the 3-star fallback if the Caiman GLB is missing.
     Bearcat,
 }
 
 impl PoliceVehicleKind {
-    /// Tier → vehicle. 1–2 stars send a patrol car, 3+ stars the Bearcat; a
+    /// Tier → vehicle. 1–2 stars send a patrol car, 3+ stars the Caiman; a
     /// cleared wanted level sends nothing.
     pub const fn from_tier(tier: HeatTier) -> Option<Self> {
         match tier {
             HeatTier::Clear => None,
             HeatTier::PatrolInvestigate => Some(Self::PatrolCar),
-            HeatTier::CyberSwat | HeatTier::ExoResponse => Some(Self::Bearcat),
+            HeatTier::CyberSwat | HeatTier::ExoResponse => Some(Self::Caiman),
         }
     }
 
@@ -56,6 +60,7 @@ impl PoliceVehicleKind {
     pub const fn asset(self) -> &'static str {
         match self {
             Self::PatrolCar => "police_car",
+            Self::Caiman => "caiman",
             Self::Bearcat => "bearcat",
         }
     }
@@ -64,29 +69,42 @@ impl PoliceVehicleKind {
     pub const fn officer_asset(self) -> &'static str {
         match self {
             Self::PatrolCar => "police",
-            Self::Bearcat => "police_tactical",
+            Self::Caiman | Self::Bearcat => "police_tactical",
         }
     }
 
     pub const fn officers(self) -> u8 {
         match self {
             Self::PatrolCar => GTA_PATROL_OFFICERS,
-            Self::Bearcat => GTA_TACTICAL_OFFICERS,
+            Self::Caiman | Self::Bearcat => GTA_TACTICAL_OFFICERS,
         }
     }
 
     pub const fn label(self) -> &'static str {
         match self {
             Self::PatrolCar => "PATROL CAR",
+            Self::Caiman => "CAIMAN MRAP",
             Self::Bearcat => "BEARCAT",
         }
     }
 
     /// Manifest half extents, used when the GLB collision proxy is unavailable.
+    /// The Caiman box is the authored 6.651 × 2.402 × 2.510 m proxy, i.e.
+    /// `(width, height, length) / 2`.
     pub const fn fallback_half(self) -> [f32; 3] {
         match self {
             Self::PatrolCar => [0.8416, 0.6443, 2.2580],
+            Self::Caiman => [1.2010, 1.2550, 3.3255],
             Self::Bearcat => [1.0471, 1.2909, 2.9185],
+        }
+    }
+
+    /// The next vehicle that can answer the same tier when this one's GLB is
+    /// missing. Only the Caiman has a fallback; the patrol car has none.
+    pub const fn fallback(self) -> Option<Self> {
+        match self {
+            Self::Caiman => Some(Self::Bearcat),
+            Self::PatrolCar | Self::Bearcat => None,
         }
     }
 }
@@ -346,21 +364,36 @@ mod tests {
         );
         assert_eq!(
             PoliceVehicleKind::from_tier(HeatTier::CyberSwat),
-            Some(PoliceVehicleKind::Bearcat)
+            Some(PoliceVehicleKind::Caiman)
         );
         assert_eq!(
             PoliceVehicleKind::from_tier(HeatTier::ExoResponse),
-            Some(PoliceVehicleKind::Bearcat)
+            Some(PoliceVehicleKind::Caiman)
         );
         assert_eq!(PoliceVehicleKind::PatrolCar.officers(), 2);
+        assert_eq!(PoliceVehicleKind::Caiman.officers(), 4);
         assert_eq!(PoliceVehicleKind::Bearcat.officers(), 4);
         assert_eq!(PoliceVehicleKind::PatrolCar.officer_asset(), "police");
+        assert_eq!(PoliceVehicleKind::Caiman.officer_asset(), "police_tactical");
         assert_eq!(
             PoliceVehicleKind::Bearcat.officer_asset(),
             "police_tactical"
         );
         assert_eq!(PoliceVehicleKind::PatrolCar.asset(), "police_car");
+        assert_eq!(PoliceVehicleKind::Caiman.asset(), "caiman");
         assert_eq!(PoliceVehicleKind::Bearcat.asset(), "bearcat");
+    }
+
+    #[test]
+    fn the_caiman_is_the_three_star_vehicle_and_the_bearcat_its_fallback() {
+        assert_eq!(PoliceVehicleKind::Caiman.fallback(), Some(PoliceVehicleKind::Bearcat));
+        assert_eq!(PoliceVehicleKind::Bearcat.fallback(), None);
+        assert_eq!(PoliceVehicleKind::PatrolCar.fallback(), None);
+        // The cover box matches the authored 6.651 x 2.402 x 2.510 m proxy.
+        let half = PoliceVehicleKind::Caiman.fallback_half();
+        assert!((half[0] * 2.0 - 2.402).abs() < 1e-3, "width {half:?}");
+        assert!((half[1] * 2.0 - 2.510).abs() < 1e-3, "height {half:?}");
+        assert!((half[2] * 2.0 - 6.651).abs() < 1e-3, "length {half:?}");
     }
 
     #[test]
@@ -380,13 +413,13 @@ mod tests {
     }
 
     #[test]
-    fn the_bearcat_answers_three_stars() {
-        let bearcat = PoliceVehicle::spawn(PoliceVehicleKind::Bearcat, player()).expect("dispatch");
-        assert_eq!(bearcat.officers, GTA_TACTICAL_OFFICERS);
-        assert_eq!(bearcat.kind.asset(), "bearcat");
-        // The Bearcat is far too wide for the tramway, so it still plans a lane
+    fn the_caiman_answers_three_stars() {
+        let caiman = PoliceVehicle::spawn(PoliceVehicleKind::Caiman, player()).expect("dispatch");
+        assert_eq!(caiman.officers, GTA_TACTICAL_OFFICERS);
+        assert_eq!(caiman.kind.asset(), "caiman");
+        // The 6x6 is far too wide for the tramway, so it still plans a lane
         // route rather than cutting across the map.
-        assert!(bearcat.route.length >= 5.0);
+        assert!(caiman.route.length >= 5.0);
     }
 
     #[test]

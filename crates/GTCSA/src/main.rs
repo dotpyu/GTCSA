@@ -89,9 +89,11 @@ enum GtaTransportDemo {
 /// `--gta-police-demo` phases used by the Phase 5 screenshot harness.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum GtaPoliceDemo {
-    /// Patrol car + two officers at the Des Voeux tram stop.
+    /// Patrol car + two officers at the Des Voeux market beat.
     Patrol,
-    /// Bearcat + tactical crew at the Des Voeux tram stop.
+    /// Caiman MRAP + tactical crew at the Des Voeux market beat.
+    Caiman,
+    /// Bearcat + tactical crew (the 3-star fallback path).
     Bearcat,
 }
 
@@ -228,15 +230,19 @@ struct GameApp {
     pending_gta_events: Vec<GtaEvent>,
     /// `--gta-transport-demo <enroute|doors|escort>` stages the armoured van.
     gta_transport_demo: Option<GtaTransportDemo>,
-    /// `--gta-police-demo <patrol|bearcat>` stages a police response.
+    /// `--gta-police-demo <patrol|caiman|bearcat>` stages a police response.
     gta_police_demo: Option<GtaPoliceDemo>,
-    /// v0.2.2 police vehicle GLBs, indexed like [`PoliceVehicleKind`]: patrol car
-    /// then Bearcat. `None` keeps the infantry response as the only answer.
-    police_vehicle_assets: [Option<crate::vehicle_glb::VehicleRenderSet>; 2],
+    /// Forces the response vehicle kind for a demo capture, so the Bearcat
+    /// fallback can be staged even while the Caiman answers real 3-star calls.
+    police_demo_force: Option<crate::police_response::PoliceVehicleKind>,
+    /// v0.2.2 police vehicle GLBs, indexed like [`PoliceVehicleKind`]: patrol
+    /// car, Caiman MRAP, then the Bearcat fallback. `None` keeps the infantry
+    /// response as the only answer for that slot.
+    police_vehicle_assets: [Option<crate::vehicle_glb::VehicleRenderSet>; 3],
     /// Live police units with their cover colliders and officer bot slots.
     police_vehicles: Vec<PoliceVehicleActor>,
     /// `police` / `police_tactical` rig templates for the dismounting crew.
-    police_officer_templates: [Option<RiggedCharacter>; 2],
+    police_officer_templates: [Option<RiggedCharacter>; 3],
     /// `--lobby` opens the multiplayer lobby on boot (screenshot runs).
     lobby_debug_open: bool,
 }
@@ -370,10 +376,11 @@ impl GameApp {
                 "--gta-police-demo" if ai + 1 < args.len() => {
                     gta_police_demo = match args[ai + 1].as_str() {
                         "patrol" | "car" => Some(GtaPoliceDemo::Patrol),
-                        "bearcat" | "tactical" => Some(GtaPoliceDemo::Bearcat),
+                        "caiman" | "mrap" | "tactical" => Some(GtaPoliceDemo::Caiman),
+                        "bearcat" => Some(GtaPoliceDemo::Bearcat),
                         other => {
                             eprintln!(
-                                "Unknown --gta-police-demo '{other}'; expected patrol | bearcat"
+                                "Unknown --gta-police-demo '{other}'; expected patrol | caiman | bearcat"
                             );
                             None
                         }
@@ -693,9 +700,10 @@ impl GameApp {
             gta_disable_demo,
             gta_transport_demo,
             gta_police_demo,
-            police_vehicle_assets: [None, None],
+            police_demo_force: None,
+            police_vehicle_assets: [None, None, None],
             police_vehicles: Vec::new(),
-            police_officer_templates: [None, None],
+            police_officer_templates: [None, None, None],
             pending_gta_events: Vec::new(),
             lobby_debug_open,
         }
@@ -1569,9 +1577,13 @@ impl GameApp {
     /// two officer rigs used by the dismounting crew.
     fn load_police_vehicle_assets(&mut self, renderer: &mut Renderer) {
         use crate::police_response::PoliceVehicleKind;
-        for (index, kind) in [PoliceVehicleKind::PatrolCar, PoliceVehicleKind::Bearcat]
-            .into_iter()
-            .enumerate()
+        for (index, kind) in [
+            PoliceVehicleKind::PatrolCar,
+            PoliceVehicleKind::Caiman,
+            PoliceVehicleKind::Bearcat,
+        ]
+        .into_iter()
+        .enumerate()
         {
             let dir = Path::new("assets/vehicles").join(kind.asset());
             let path = dir.join(format!("{}.glb", kind.asset()));
@@ -1626,18 +1638,36 @@ impl GameApp {
     /// untouched.
     fn sync_gta_police_vehicles(&mut self, tier: crate::modes::HeatTier) {
         use crate::police_response::PoliceVehicleKind;
-        let wanted = PoliceVehicleKind::from_tier(tier);
+        let wanted = self
+            .police_demo_force
+            .or_else(|| PoliceVehicleKind::from_tier(tier));
+        // Resolve the GLB first: the Caiman answers 3-star calls, the Bearcat
+        // only steps in when the Caiman asset is missing from this build.
+        let mut fell_back_from = None;
+        let target = wanted.and_then(|wanted| {
+            if self.police_vehicle_assets[police_kind_index(wanted)].is_some() {
+                Some(wanted)
+            } else {
+                let fallback = wanted
+                    .fallback()
+                    .filter(|kind| self.police_vehicle_assets[police_kind_index(*kind)].is_some());
+                if fallback.is_some() {
+                    fell_back_from = Some(wanted);
+                }
+                fallback
+            }
+        });
         let stale: Vec<usize> = self
             .police_vehicles
             .iter()
             .enumerate()
-            .filter(|(_, actor)| Some(actor.rules.kind) != wanted || !actor.rules.is_live())
+            .filter(|(_, actor)| !actor.rules.is_live() || Some(actor.rules.kind) != target)
             .map(|(index, _)| index)
             .collect();
         for index in stale.into_iter().rev() {
             self.withdraw_police_vehicle(index, "wanted level changed");
         }
-        let Some(kind) = wanted else {
+        let Some(kind) = target else {
             return;
         };
         if self
@@ -1647,8 +1677,12 @@ impl GameApp {
         {
             return;
         }
-        if self.police_vehicle_assets[police_kind_index(kind)].is_none() {
-            return;
+        if let Some(missing) = fell_back_from {
+            println!(
+                "[gta] police {} GLB missing - falling back to {}",
+                missing.label(),
+                kind.label()
+            );
         }
         let player = self.player.controller.pos.to_array();
         let Some(rules) = crate::police_response::PoliceVehicle::spawn(kind, player) else {
@@ -1767,7 +1801,9 @@ impl GameApp {
         use crate::police_response::PoliceVehicleKind;
         let (profile, tint) = match kind {
             PoliceVehicleKind::PatrolCar => (BotProfile::Assault, Vec3::new(0.36, 0.42, 0.62)),
-            PoliceVehicleKind::Bearcat => (BotProfile::CyberSwat, Vec3::new(0.24, 0.27, 0.34)),
+            PoliceVehicleKind::Caiman | PoliceVehicleKind::Bearcat => {
+                (BotProfile::CyberSwat, Vec3::new(0.24, 0.27, 0.34))
+            }
         };
         let mut slots = Vec::new();
         for (n, pos) in positions.iter().enumerate() {
@@ -1785,12 +1821,12 @@ impl GameApp {
             bot.hp = profile.max_hp();
             bot.max_hp = profile.max_hp();
             bot.armor = profile.armor();
-            bot.has_helmet = matches!(kind, PoliceVehicleKind::Bearcat);
+            bot.has_helmet = !matches!(kind, PoliceVehicleKind::PatrolCar);
             bot.body_scale = 1.0;
             bot.tint = tint;
             bot.role = match kind {
                 PoliceVehicleKind::PatrolCar => SquadRole::Flanker,
-                PoliceVehicleKind::Bearcat => SquadRole::Suppressor,
+                PoliceVehicleKind::Caiman | PoliceVehicleKind::Bearcat => SquadRole::Suppressor,
             };
             bot.fire_cooldown = 0.8 + n as f32 * 0.25;
             bot.sync_colliders(&mut self.physics);
@@ -1836,12 +1872,16 @@ impl GameApp {
         }
         let kind = match demo {
             GtaPoliceDemo::Patrol => PoliceVehicleKind::PatrolCar,
+            GtaPoliceDemo::Caiman => PoliceVehicleKind::Caiman,
             GtaPoliceDemo::Bearcat => PoliceVehicleKind::Bearcat,
         };
         let stars = match kind {
             PoliceVehicleKind::PatrolCar => 2,
-            PoliceVehicleKind::Bearcat => 3,
+            _ => 3,
         };
+        // Pin the demo to this vehicle even though the live tier would pick the
+        // Caiman, so the Bearcat fallback path stays capturable.
+        self.police_demo_force = Some(kind);
         if let Some(gta) = self.mode_state.gta_mut() {
             gta.wanted.escalate_stars(stars);
         }
@@ -1855,6 +1895,7 @@ impl GameApp {
             .police_vehicles
             .iter()
             .position(|actor| actor.rules.kind == kind)
+            .or_else(|| self.police_vehicles.iter().position(|actor| actor.rules.is_live()))
         {
             Some(slot) => slot,
             None => {
@@ -1862,6 +1903,9 @@ impl GameApp {
                 return;
             }
         };
+        // The staged unit may be the fallback vehicle when the requested GLB is
+        // missing; use its actual kind for the crew, cover box and log.
+        let kind = self.police_vehicles[slot].rules.kind;
         let waypoints = crate::map_hk_cyberpunk::v022_gta_anchors::cash_route_waypoints();
         // Park between the tram-stop and market beats, clear of the shelter so
         // the capture shows the hull, its wheels and the deployed crew.
@@ -5493,7 +5537,8 @@ fn load_initial_map(
 fn police_kind_index(kind: crate::police_response::PoliceVehicleKind) -> usize {
     match kind {
         crate::police_response::PoliceVehicleKind::PatrolCar => 0,
-        crate::police_response::PoliceVehicleKind::Bearcat => 1,
+        crate::police_response::PoliceVehicleKind::Caiman => 1,
+        crate::police_response::PoliceVehicleKind::Bearcat => 2,
     }
 }
 

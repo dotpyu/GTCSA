@@ -316,7 +316,41 @@ impl VehicleGraph {
             graph.collision_min = graph.bounds_min;
             graph.collision_max = graph.bounds_max;
         }
+        // The Caiman bakes all seven lenses into one merged `lamps` primitive, so
+        // no node or material carries the slot identity. Derive the slots from
+        // the body bounds in that case; documents with authored per-lamp nodes or
+        // lamp materials keep theirs.
+        if graph.lights.is_empty() {
+            graph.synthesize_lamp_slots();
+        }
         Some(graph)
+    }
+
+    /// Places light-bar, head and tail lamps from the model bounds: the bar on
+    /// the roof centreline, the heads at the front corners, the tails at the
+    /// rear. Only used when the GLB does not author per-lamp slots.
+    fn synthesize_lamp_slots(&mut self) {
+        let (min, max) = (self.bounds_min, self.bounds_max);
+        if !min.is_finite() || !max.is_finite() || max.x <= min.x {
+            return;
+        }
+        let center = (min + max) * 0.5;
+        let width = max.x - min.x;
+        let roof = max.y - (max.y - min.y) * 0.06;
+        let lamp_y = min.y + (max.y - min.y) * 0.35;
+        let slots = [
+            (LightKind::BeaconRed, Vec3::new(min.x + width * 0.22, roof, center.z)),
+            (LightKind::BeaconBlue, Vec3::new(max.x - width * 0.22, roof, center.z)),
+            (LightKind::Headlight, Vec3::new(min.x + width * 0.28, lamp_y, min.z + 0.05)),
+            (LightKind::Headlight, Vec3::new(max.x - width * 0.28, lamp_y, min.z + 0.05)),
+            (LightKind::Taillight, Vec3::new(min.x + width * 0.24, lamp_y, max.z - 0.05)),
+            (LightKind::Taillight, Vec3::new(max.x - width * 0.24, lamp_y, max.z - 0.05)),
+        ];
+        self.lights.extend(slots.into_iter().map(|(kind, local)| VehicleLightSlot {
+            kind,
+            local,
+            color: kind.color(),
+        }));
     }
 
     fn collect_node(
