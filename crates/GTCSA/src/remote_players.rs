@@ -1,4 +1,4 @@
-use crate::character_rig::{CharacterAnimState, RiggedCharacter};
+use crate::character_rig::{CharacterAnimState, DEFAULT_CHARACTER_HEIGHT_M, RiggedCharacter};
 use crate::map_de_snow::MapAssets;
 use crate::net_client::{CharacterChoice, PlayerNetState};
 use crate::weapons::WeaponKind;
@@ -8,6 +8,7 @@ use engine_physics::{ColliderHandle, ColliderTag, HybridPhysicsWorld};
 use engine_render::{DrawCmd, Renderer};
 use glam::{Mat4, Vec3};
 use std::collections::HashMap;
+use std::path::Path;
 
 pub const REMOTE_COLLIDER_ID_OFFSET: u32 = 10_000;
 
@@ -15,31 +16,157 @@ pub const REMOTE_COLLIDER_ID_OFFSET: u32 = 10_000;
 /// the rig stays in its unarmed idle pose.
 pub const UNARMED_WEAPON_IDX: u8 = u8::MAX;
 
+/// Collision and aim pivots derived from one character's authored height.
+/// A 1.8 m character matches the historical capsule; the 2.0 m Triads Guard
+/// raises the body/head boxes and the eye/aim pivot by ~0.2 m instead of being
+/// uniformly scaled back down to 1.8 m.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CharacterMetrics {
+    pub height_m: f32,
+    pub body_center: Vec3,
+    pub body_half: Vec3,
+    pub head_center: Vec3,
+    pub head_half: Vec3,
+    pub eye_y: f32,
+}
+
+impl CharacterMetrics {
+    pub fn new(height_m: f32) -> Self {
+        let height_m = height_m.clamp(0.6, 3.0);
+        let delta = height_m - DEFAULT_CHARACTER_HEIGHT_M;
+        let girth = height_m / DEFAULT_CHARACTER_HEIGHT_M;
+        Self {
+            height_m,
+            body_center: Vec3::new(0.0, 0.72 + delta * 0.50, 0.0),
+            body_half: Vec3::new(0.28 * girth, 0.62 + delta * 0.45, 0.24 * girth),
+            // +0.2 m at 2.0 m, matching the requested eye/aim pivot shift.
+            head_center: Vec3::new(0.0, 1.56 + delta, 0.0),
+            head_half: Vec3::splat(0.18 + delta * 0.10),
+            eye_y: 1.54 + delta,
+        }
+    }
+
+    pub const fn height_scale(self) -> f32 {
+        self.height_m / DEFAULT_CHARACTER_HEIGHT_M
+    }
+}
+
+impl Default for CharacterMetrics {
+    fn default() -> Self {
+        Self::new(DEFAULT_CHARACTER_HEIGHT_M)
+    }
+}
+
+/// One instantiable character template plus the height its gameplay metrics
+/// must use. Existing CS3 characters are 1.8 m; the Triads Guard template is
+/// 2.0 m and keeps the authored GLB scale.
+pub struct CharacterTemplate {
+    pub rig: RiggedCharacter,
+    pub height_m: f32,
+}
+
+impl CharacterTemplate {
+    pub fn new(rig: RiggedCharacter, height_m: f32) -> Self {
+        Self {
+            rig: rig.with_height_m(height_m),
+            height_m,
+        }
+    }
+
+    pub fn instantiate(&self, renderer: &mut Renderer) -> RiggedCharacter {
+        self.rig.instantiate(renderer).with_height_m(self.height_m)
+    }
+}
+
 pub struct CharacterTemplates {
-    pub sul: Option<RiggedCharacter>,
-    pub botty: Option<RiggedCharacter>,
-    pub ninja: Option<RiggedCharacter>,
-    pub swat: Option<RiggedCharacter>,
-    pub scifi: Option<RiggedCharacter>,
-    pub punk: Option<RiggedCharacter>,
+    pub sul: Option<CharacterTemplate>,
+    pub botty: Option<CharacterTemplate>,
+    pub ninja: Option<CharacterTemplate>,
+    pub swat: Option<CharacterTemplate>,
+    pub scifi: Option<CharacterTemplate>,
+    pub punk: Option<CharacterTemplate>,
 }
 
 impl CharacterTemplates {
-    pub fn instantiate(
-        &self,
-        renderer: &mut Renderer,
-        ch: CharacterChoice,
-    ) -> Option<RiggedCharacter> {
-        let src = match ch {
+    fn template(&self, ch: CharacterChoice) -> Option<&CharacterTemplate> {
+        match ch {
             CharacterChoice::Sul => self.sul.as_ref(),
             CharacterChoice::Botty => self.botty.as_ref(),
             CharacterChoice::Ninja => self.ninja.as_ref(),
             CharacterChoice::Swat => self.swat.as_ref(),
             CharacterChoice::SciFi => self.scifi.as_ref(),
             CharacterChoice::Punk => self.punk.as_ref(),
-        };
-        src.map(|r| r.instantiate(renderer))
+        }
     }
+
+    pub fn instantiate(
+        &self,
+        renderer: &mut Renderer,
+        ch: CharacterChoice,
+    ) -> Option<RiggedCharacter> {
+        self.template(ch).map(|t| t.instantiate(renderer))
+    }
+
+    /// Height used by `RemotePlayer::build` for this network character slot.
+    pub fn height(&self, ch: CharacterChoice) -> f32 {
+        self.template(ch)
+            .map_or(DEFAULT_CHARACTER_HEIGHT_M, |t| t.height_m)
+    }
+}
+
+/// v0.2.2 GTA character templates. These are NPC-only variants (never lobby
+/// playable choices) with an explicit authored height each:
+/// Silver Fox 1.80 m, Triads Guard 2.00 m, Cyber Runner 1.80 m.
+pub struct GtaCharacterTemplates {
+    pub silver_fox: Option<CharacterTemplate>,
+    pub triad_guard: Option<CharacterTemplate>,
+    pub cyber_runner: Option<CharacterTemplate>,
+}
+
+impl GtaCharacterTemplates {
+    pub fn load(renderer: &mut Renderer) -> Self {
+        let load = |renderer: &mut Renderer, id: &str, height_m: f32| {
+            let path = Path::new("assets/characters")
+                .join(id)
+                .join(format!("{id}.glb"));
+            match RiggedCharacter::load(renderer, &path) {
+                Some(rig) => {
+                    println!(
+                        "[gta] character {id} <- {} ({height_m:.2} m)",
+                        path.display()
+                    );
+                    Some(CharacterTemplate::new(rig, height_m))
+                }
+                None => {
+                    println!("[gta] WARN missing character rig {}", path.display());
+                    None
+                }
+            }
+        };
+        Self {
+            silver_fox: load(renderer, "silver_fox", 1.8),
+            triad_guard: load(renderer, "triad_guard", 2.0),
+            cyber_runner: load(renderer, "cyber_runner", 1.8),
+        }
+    }
+
+    pub fn template(&self, variant: GtaCharacterVariant) -> Option<&CharacterTemplate> {
+        match variant {
+            GtaCharacterVariant::SilverFox => self.silver_fox.as_ref(),
+            GtaCharacterVariant::TriadGuard => self.triad_guard.as_ref(),
+            GtaCharacterVariant::CyberRunner => self.cyber_runner.as_ref(),
+            GtaCharacterVariant::FactionDefault => None,
+        }
+    }
+}
+
+/// Which v0.2.2 character rig a GTA cohort slot should use.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GtaCharacterVariant {
+    FactionDefault,
+    SilverFox,
+    TriadGuard,
+    CyberRunner,
 }
 
 pub struct RemotePlayer {
@@ -65,6 +192,8 @@ pub struct RemotePlayer {
     pub rig: Option<RiggedCharacter>,
     pub body_col: ColliderHandle,
     pub head_col: ColliderHandle,
+    pub height_m: f32,
+    pub metrics: CharacterMetrics,
 }
 
 impl RemotePlayer {
@@ -81,8 +210,9 @@ impl RemotePlayer {
             .as_ref()
             .map(|s| Vec3::from(s.pos))
             .unwrap_or(Vec3::new(0.0, 0.1, -20.0));
+        let height_m = templates.height(character);
         let rig = templates.instantiate(renderer, character);
-        Self::build(world, id, name, character, rig, pos, init_state)
+        Self::build(world, id, name, character, rig, pos, init_state, height_m)
     }
 
     /// Spawns a pre-rigged NPC (the four v0.2.2 Fixers) so the GLB template is
@@ -96,7 +226,37 @@ impl RemotePlayer {
         pos: Vec3,
         body_yaw: f32,
     ) -> Self {
-        let mut rp = Self::build(world, id, name, CharacterChoice::Sul, rig, pos, None);
+        Self::spawn_character(
+            world,
+            rig,
+            id,
+            name,
+            pos,
+            body_yaw,
+            DEFAULT_CHARACTER_HEIGHT_M,
+        )
+    }
+
+    /// Spawns a pre-rigged NPC at an explicit authored height.
+    pub fn spawn_character(
+        world: &mut HybridPhysicsWorld,
+        rig: Option<RiggedCharacter>,
+        id: u32,
+        name: String,
+        pos: Vec3,
+        body_yaw: f32,
+        height_m: f32,
+    ) -> Self {
+        let mut rp = Self::build(
+            world,
+            id,
+            name,
+            CharacterChoice::Sul,
+            rig,
+            pos,
+            None,
+            height_m,
+        );
         rp.body_yaw = body_yaw;
         rp.prev_body_yaw = body_yaw;
         rp.weapon_idx = UNARMED_WEAPON_IDX;
@@ -111,11 +271,13 @@ impl RemotePlayer {
         rig: Option<RiggedCharacter>,
         pos: Vec3,
         init_state: Option<PlayerNetState>,
+        height_m: f32,
     ) -> Self {
         let col_id = REMOTE_COLLIDER_ID_OFFSET + id;
+        let metrics = CharacterMetrics::new(height_m);
         let body_col = world.add_static_box(
-            pos + Vec3::Y * 0.72,
-            Vec3::new(0.28, 0.62, 0.24),
+            pos + metrics.body_center,
+            metrics.body_half,
             ColliderTag {
                 kind: ColliderKind::BotBody,
                 id: col_id,
@@ -123,8 +285,8 @@ impl RemotePlayer {
             },
         );
         let head_col = world.add_static_box(
-            pos + Vec3::Y * 1.56,
-            Vec3::splat(0.18),
+            pos + metrics.head_center,
+            metrics.head_half,
             ColliderTag {
                 kind: ColliderKind::BotHead,
                 id: col_id,
@@ -153,6 +315,8 @@ impl RemotePlayer {
             rig,
             body_col,
             head_col,
+            height_m: metrics.height_m,
+            metrics,
         };
         if let Some(st) = init_state {
             rp.apply_state(&st);
@@ -185,6 +349,8 @@ impl RemotePlayer {
     ) {
         if self.character != ch || self.rig.is_none() {
             self.character = ch;
+            self.height_m = templates.height(ch);
+            self.metrics = CharacterMetrics::new(self.height_m);
             self.rig = templates.instantiate(renderer, ch);
         }
     }
@@ -211,11 +377,19 @@ impl RemotePlayer {
         };
         world.set_collider_position(
             self.body_col,
-            self.pos + Vec3::Y * (0.72 - self.crouch_t * 0.18) + off,
+            self.pos
+                + Vec3::Y
+                    * (self.metrics.body_center.y
+                        - self.crouch_t * 0.18 * self.metrics.height_scale())
+                + off,
         );
         world.set_collider_position(
             self.head_col,
-            self.pos + Vec3::Y * (1.56 - self.crouch_t * 0.40) + off,
+            self.pos
+                + Vec3::Y
+                    * (self.metrics.head_center.y
+                        - self.crouch_t * 0.40 * self.metrics.height_scale())
+                + off,
         );
 
         if dt > 1e-4 {
@@ -343,5 +517,48 @@ pub fn remove_remote_player(
     if let Some(rp) = map.remove(&id) {
         world.set_collider_position(rp.body_col, Vec3::new(0.0, -200.0, 0.0));
         world.set_collider_position(rp.head_col, Vec3::new(0.0, -200.0, 0.0));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn metrics_preserve_the_1_8m_capsule() {
+        let m = CharacterMetrics::new(1.8);
+        assert!((m.body_center.y - 0.72).abs() < 1e-5);
+        assert!((m.body_half.y - 0.62).abs() < 1e-5);
+        assert!((m.head_center.y - 1.56).abs() < 1e-5);
+        assert!((m.head_half.x - 0.18).abs() < 1e-5);
+        assert!((m.eye_y - 1.54).abs() < 1e-5);
+    }
+
+    #[test]
+    fn two_metre_guard_raises_capsule_and_aim_pivot_without_shrinking() {
+        let tall = CharacterMetrics::new(2.0);
+        let base = CharacterMetrics::new(1.8);
+        assert!((tall.eye_y - base.eye_y - 0.2).abs() < 1e-5);
+        assert!((tall.head_center.y - base.head_center.y - 0.2).abs() < 1e-5);
+        assert!(tall.body_half.y > base.body_half.y);
+        assert!(tall.body_half.x > base.body_half.x);
+        assert!(tall.height_scale() > 1.1);
+    }
+
+    #[test]
+    fn remote_player_build_honours_template_height() {
+        let mut world = HybridPhysicsWorld::new(1.0 / 128.0);
+        let rp = RemotePlayer::build(
+            &mut world,
+            7,
+            String::from("TRIAD GUARD"),
+            CharacterChoice::Punk,
+            None,
+            Vec3::ZERO,
+            None,
+            2.0,
+        );
+        assert!((rp.height_m - 2.0).abs() < 1e-5);
+        assert!((rp.metrics.eye_y - 1.74).abs() < 1e-5);
     }
 }

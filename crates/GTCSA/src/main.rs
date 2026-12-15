@@ -60,7 +60,8 @@ use crate::modes::{
 use crate::net_client::{CharacterChoice, DEFAULT_SFU_URL, NetClient, NetInbound, PlayerNetState};
 use crate::player::{CameraMode, LocalPlayer};
 use crate::remote_players::{
-    CharacterTemplates, RemotePlayer, remove_remote_player, weapon_from_idx, weapon_to_idx,
+    CharacterTemplate, CharacterTemplates, GtaCharacterTemplates, GtaCharacterVariant,
+    RemotePlayer, remove_remote_player, weapon_from_idx, weapon_to_idx,
 };
 use crate::state::{MatchState, RoundPhase};
 use crate::weapons::{
@@ -110,6 +111,19 @@ enum GtaPoliceDemo {
     Bearcat,
 }
 
+/// `--gta-characters` staging for the v0.2.2 character screenshots.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CharacterDemo {
+    /// Silver Fox, bodyguards, nameplate and boss health bar on the rooftop.
+    SilverFox,
+    /// 2.0 m Triads Guard beside a 1.8 m cohort member.
+    Height,
+    /// Cyber Runner sprinting across the street.
+    Runner,
+    /// Aimed shot at Silver Fox's raised 1.8 m head box.
+    Aim,
+}
+
 /// One live police response: the driving rules, its cover collider and the bot
 /// slots the dismounted crew occupies.
 struct PoliceVehicleActor {
@@ -134,6 +148,10 @@ struct GameApp {
     char_templates: Option<CharacterTemplates>,
     /// Four v0.2.2 Fixer NPC templates, ordered like [`crate::modes::FixerId::ALL`].
     fixer_templates: Option<[Option<RiggedCharacter>; 4]>,
+    /// Silver Fox / Triads Guard / Cyber Runner NPC templates (not lobby choices).
+    gta_character_templates: Option<GtaCharacterTemplates>,
+    /// Live Silver Fox boss slot for the health bar, nameplate and payout.
+    gta_boss: Option<GtaBoss>,
     selected_char: Option<CharacterChoice>,
     net: Option<NetClient>,
     lobby_mode: GameMode,
@@ -253,6 +271,9 @@ struct GameApp {
     gta_transport_demo: Option<GtaTransportDemo>,
     /// `--gta-police-demo <patrol|caiman|bearcat>` stages a police response.
     gta_police_demo: Option<GtaPoliceDemo>,
+    /// `--gta-characters <silver_fox|height|runner|aim>` stages the three
+    /// v0.2.2 characters for in-engine screenshots.
+    character_demo: Option<CharacterDemo>,
     /// Forces the response vehicle kind for a demo capture, so the Bearcat
     /// fallback can be staged even while the Caiman answers real 3-star calls.
     police_demo_force: Option<crate::police_response::PoliceVehicleKind>,
@@ -332,6 +353,7 @@ impl GameApp {
         let mut gta_disable_demo = false;
         let mut gta_transport_demo: Option<GtaTransportDemo> = None;
         let mut gta_police_demo: Option<GtaPoliceDemo> = None;
+        let mut character_demo: Option<CharacterDemo> = None;
         let mut gta_view_debug: Option<String> = None;
         let mut gta_event_debug: Option<crate::modes::StreetEventKind> = None;
         let mut lobby_debug_open = false;
@@ -407,6 +429,22 @@ impl GameApp {
                         other => {
                             eprintln!(
                                 "Unknown --gta-police-demo '{other}'; expected patrol | caiman | bearcat"
+                            );
+                            None
+                        }
+                    };
+                    mode = GameMode::Gta;
+                    ai += 2;
+                }
+                "--gta-characters" if ai + 1 < args.len() => {
+                    character_demo = match args[ai + 1].as_str() {
+                        "silver_fox" | "boss" => Some(CharacterDemo::SilverFox),
+                        "height" | "guard" => Some(CharacterDemo::Height),
+                        "runner" | "cyber_runner" => Some(CharacterDemo::Runner),
+                        "aim" | "damage" => Some(CharacterDemo::Aim),
+                        other => {
+                            eprintln!(
+                                "Unknown --gta-characters '{other}'; expected silver_fox | height | runner | aim"
                             );
                             None
                         }
@@ -692,6 +730,8 @@ impl GameApp {
             character_rig: None,
             char_templates: None,
             fixer_templates: None,
+            gta_character_templates: None,
+            gta_boss: None,
             selected_char: None,
             net: None,
             lobby_mode: GameMode::FreeForAll,
@@ -789,6 +829,7 @@ impl GameApp {
             gta_disable_demo,
             gta_transport_demo,
             gta_police_demo,
+            character_demo,
             police_demo_force: None,
             police_vehicle_assets: [None, None, None],
             police_vehicles: Vec::new(),
@@ -1008,6 +1049,7 @@ impl GameApp {
         self.gta_hold = None;
         self.gta_gang_bots.clear();
         self.gta_spawned_cohorts.clear();
+        self.gta_boss = None;
         self.gta_save_accum = 0.0;
         self.match_state.phase = RoundPhase::Live;
         self.match_state.timer = 0.0;
@@ -1023,6 +1065,7 @@ impl GameApp {
         self.force_gta_event_debug();
         self.sync_gta_response();
         self.apply_gta_demo_setup();
+        self.stage_character_demo();
     }
 
     /// Samples the generated lane route against the live map and logs the
@@ -1445,6 +1488,187 @@ impl GameApp {
         }
     }
 
+    /// v0.2.2 screenshot harness: stages the three new characters with a fixed
+    /// camera so height, silhouette and boss HUD can be compared in-engine.
+    fn stage_character_demo(&mut self) {
+        use crate::map_hk_cyberpunk::v022_gta_anchors as anchors;
+        let Some(demo) = self.character_demo else {
+            return;
+        };
+        let anchor_id = match demo {
+            CharacterDemo::SilverFox | CharacterDemo::Aim => "mission_inspection_rooftop",
+            CharacterDemo::Height | CharacterDemo::Runner => "event_turf_war_des_voeux_tramway",
+        };
+        let Some(anchor) = anchors::anchor_by_id(anchor_id) else {
+            return;
+        };
+        for bot in &mut self.bots {
+            bot.alive = false;
+            bot.sync_colliders(&mut self.physics);
+        }
+        self.gta_boss = None;
+        let base = anchor.pos;
+        let (camera, target) = match demo {
+            CharacterDemo::SilverFox => {
+                let boss = self.spawn_demo_bot(
+                    "SILVER FOX",
+                    BotProfile::SilverFox,
+                    GtaCharacterVariant::SilverFox,
+                    CharacterChoice::Swat,
+                    base,
+                    std::f32::consts::PI,
+                    1.8,
+                );
+                self.gta_boss = Some(GtaBoss {
+                    bot_index: boss,
+                    cohort_id: 0,
+                    defeated: false,
+                });
+                for x in [-2.2f32, 0.0, 2.2] {
+                    self.spawn_demo_bot(
+                        "LOTUS BODYGUARD",
+                        BotProfile::BlackLotus,
+                        GtaCharacterVariant::FactionDefault,
+                        CharacterChoice::Swat,
+                        base + Vec3::new(x, 0.05, 1.6),
+                        std::f32::consts::PI,
+                        1.8,
+                    );
+                }
+                (base + Vec3::new(0.0, 2.4, 6.4), base + Vec3::Y * 1.15)
+            }
+            CharacterDemo::Height => {
+                self.spawn_demo_bot(
+                    "TRIAD GUARD",
+                    BotProfile::TriadGuard,
+                    GtaCharacterVariant::TriadGuard,
+                    CharacterChoice::Punk,
+                    base + Vec3::new(-0.9, 0.05, 0.0),
+                    std::f32::consts::PI,
+                    2.0,
+                );
+                self.spawn_demo_bot(
+                    "DRAGON LT",
+                    BotProfile::NeonDragon,
+                    GtaCharacterVariant::FactionDefault,
+                    CharacterChoice::Punk,
+                    base + Vec3::new(0.9, 0.05, 0.0),
+                    std::f32::consts::PI,
+                    1.8,
+                );
+                (base + Vec3::new(0.0, 1.30, 3.9), base + Vec3::Y * 1.0)
+            }
+            CharacterDemo::Runner => {
+                let runner = self.spawn_demo_bot(
+                    "CYBER RUNNER",
+                    BotProfile::CyberRunner,
+                    GtaCharacterVariant::CyberRunner,
+                    CharacterChoice::Punk,
+                    base + Vec3::new(2.0, 0.05, 0.0),
+                    std::f32::consts::FRAC_PI_2,
+                    1.8,
+                );
+                if let Some(bot) = self.bots.get_mut(runner) {
+                    bot.alert = crate::bots::AlertState::Combat;
+                    bot.last_seen = Some(base + Vec3::new(-14.0, 0.0, 0.0));
+                    bot.investigate_timer = 12.0;
+                }
+                (base + Vec3::new(0.0, 1.45, 5.2), base + Vec3::Y * 1.0)
+            }
+            CharacterDemo::Aim => {
+                let boss = self.spawn_demo_bot(
+                    "SILVER FOX",
+                    BotProfile::SilverFox,
+                    GtaCharacterVariant::SilverFox,
+                    CharacterChoice::Swat,
+                    base,
+                    std::f32::consts::PI,
+                    1.8,
+                );
+                if let Some(bot) = self.bots.get_mut(boss) {
+                    // Show the damage state the boss bar reads after two bursts.
+                    bot.hp = 540.0;
+                }
+                self.gta_boss = Some(GtaBoss {
+                    bot_index: boss,
+                    cohort_id: 0,
+                    defeated: false,
+                });
+                let camera = base + Vec3::new(0.0, 1.62, 5.0);
+                let head = self
+                    .bots
+                    .get(boss)
+                    .map(|bot| bot.pos + Vec3::Y * bot.metrics.head_center.y)
+                    .unwrap_or(base + Vec3::Y * 1.76);
+                (camera, head)
+            }
+        };
+        // Keep the local player out of the staged frame; the demo camera owns
+        // the composition and the third-person avatar would occlude the group.
+        let player_stand = base + Vec3::new(0.0, -30.0, 0.0);
+        self.player.respawn(player_stand);
+        let (yaw, pitch) = look_at_ypr(camera, target);
+        self.player.yaw = yaw;
+        self.player.pitch = pitch;
+        self.player.body_yaw = yaw + std::f32::consts::PI;
+        if self.cam_override.is_none() {
+            self.cam_override = Some((camera, yaw, pitch));
+        }
+        println!(
+            "[gta] character demo {:?} at {} camera=({:.1},{:.1},{:.1})",
+            demo, anchor_id, camera.x, camera.y, camera.z
+        );
+    }
+
+    fn spawn_demo_bot(
+        &mut self,
+        name: &str,
+        profile: BotProfile,
+        variant: GtaCharacterVariant,
+        choice: CharacterChoice,
+        pos: Vec3,
+        yaw: f32,
+        height_m: f32,
+    ) -> usize {
+        let index = self.bots.len();
+        let mut bot = Bot::spawn(
+            &mut self.physics,
+            index as u32,
+            name.to_string(),
+            Team::T,
+            pos,
+            0,
+        );
+        bot.profile = profile;
+        bot.weapon = profile.default_weapon();
+        bot.hp = profile.max_hp();
+        bot.max_hp = profile.max_hp();
+        bot.armor = profile.armor();
+        bot.has_helmet = true;
+        bot.set_height_m(height_m);
+        bot.yaw = yaw;
+        bot.body_scale = 1.0;
+        bot.tint = Vec3::ONE;
+        bot.sync_colliders(&mut self.physics);
+        self.bots.push(bot);
+        let char_templates = self.char_templates.as_ref();
+        let gta_templates = self.gta_character_templates.as_ref();
+        if let Some(renderer) = self.renderer.as_mut() {
+            let rig = match variant {
+                GtaCharacterVariant::FactionDefault => {
+                    char_templates.and_then(|t| t.instantiate(renderer, choice))
+                }
+                _ => gta_templates
+                    .and_then(|t| t.template(variant))
+                    .map(|t| t.instantiate(renderer)),
+            };
+            if let Some(rig) = rig {
+                self.bots[index].set_rig(rig);
+            }
+        }
+        index
+    }
+
     /// Registers and spawns the five Phase 4a patrol cohorts at their catalogue
     /// anchors (Neon Dragon den, Des Voeux contraband, L2 skybridge, rooftop
     /// relay and the tramway turf-war patch).
@@ -1467,6 +1691,7 @@ impl GameApp {
                 spec.lieutenants,
                 Vec3::from(spec.pos) + Vec3::new(0.0, 0.0, 1.8),
                 0.0,
+                Some(spec.anchor_id),
             );
             self.gta_spawned_cohorts.push(id);
         }
@@ -1515,9 +1740,10 @@ impl GameApp {
         lieutenants: u8,
         base: Vec3,
         side: f32,
+        anchor_id: Option<&str>,
     ) -> usize {
-        let (profile, choice, tint, scale) = gang_bot_setup(faction);
-        let role = match faction {
+        let (default_profile, choice, default_tint, default_scale) = gang_bot_setup(faction);
+        let default_role = match faction {
             GangFaction::NeonDragons => SquadRole::Flanker,
             GangFaction::KowloonChrome => SquadRole::Suppressor,
             GangFaction::BlackLotus => SquadRole::Leader,
@@ -1527,19 +1753,64 @@ impl GameApp {
             GangFaction::KowloonChrome => "CHROME",
             GangFaction::BlackLotus => "LOTUS",
         };
-        let mut indices = Vec::new();
+        let mut spawned: Vec<(usize, GtaCharacterVariant, String)> = Vec::new();
         for n in 0..size {
             let index = self.bots.len();
             let offset = cohort_offset(n, side);
-            let name = if n < lieutenants {
-                format!("{short} LT")
-            } else {
-                format!("{short} {}", index)
+            let variant = gta_character_variant(faction, n, size, anchor_id);
+            let (profile, tint, scale, height, name, role, helmet) = match variant {
+                GtaCharacterVariant::SilverFox => (
+                    BotProfile::SilverFox,
+                    Vec3::new(0.86, 0.90, 1.0),
+                    1.0,
+                    1.8,
+                    String::from("SILVER FOX"),
+                    SquadRole::Leader,
+                    true,
+                ),
+                GtaCharacterVariant::TriadGuard => (
+                    BotProfile::TriadGuard,
+                    Vec3::new(1.0, 0.58, 0.32),
+                    1.0,
+                    2.0,
+                    String::from("TRIAD GUARD"),
+                    SquadRole::Suppressor,
+                    true,
+                ),
+                GtaCharacterVariant::CyberRunner => (
+                    BotProfile::CyberRunner,
+                    Vec3::new(0.30, 1.0, 0.86),
+                    1.0,
+                    1.8,
+                    String::from("CYBER RUNNER"),
+                    SquadRole::Flanker,
+                    false,
+                ),
+                GtaCharacterVariant::FactionDefault => {
+                    let name = if n < lieutenants {
+                        format!("{short} LT")
+                    } else {
+                        format!("{short} {}", index)
+                    };
+                    (
+                        default_profile,
+                        default_tint,
+                        default_scale,
+                        1.8,
+                        name,
+                        if n == 0 {
+                            SquadRole::Leader
+                        } else {
+                            default_role
+                        },
+                        n < lieutenants || faction == GangFaction::BlackLotus,
+                    )
+                }
             };
             let mut bot = Bot::spawn(
                 &mut self.physics,
                 index as u32,
-                name,
+                name.clone(),
                 Team::T,
                 base + offset,
                 0,
@@ -1549,33 +1820,65 @@ impl GameApp {
             bot.hp = profile.max_hp();
             bot.max_hp = profile.max_hp();
             bot.armor = profile.armor();
-            bot.has_helmet = n < lieutenants || faction == GangFaction::BlackLotus;
+            bot.has_helmet = helmet;
             bot.body_scale = scale;
+            bot.set_height_m(height);
             bot.tint = tint;
-            bot.role = if n == 0 { SquadRole::Leader } else { role };
+            bot.role = role;
             bot.suppressed = faction.profile().suppressed;
             bot.fire_cooldown = 1.1 + index as f32 * 0.15;
             bot.sync_colliders(&mut self.physics);
             self.bots.push(bot);
-            indices.push(index);
+            if variant == GtaCharacterVariant::SilverFox {
+                self.gta_boss = Some(GtaBoss {
+                    bot_index: index,
+                    cohort_id,
+                    defeated: false,
+                });
+                println!(
+                    "[gta] boss SILVER FOX spawned at ({:.1},{:.1},{:.1}) hp={} armor={} bodyguards={}",
+                    base.x,
+                    base.y,
+                    base.z,
+                    profile.max_hp(),
+                    profile.armor(),
+                    size.saturating_sub(1)
+                );
+            }
             self.gta_gang_bots.push(GtaGangBot {
                 cohort_id,
                 bot_index: index,
                 faction,
-                lieutenant: n < lieutenants,
+                lieutenant: n < lieutenants || variant == GtaCharacterVariant::SilverFox,
                 reported: false,
             });
+            spawned.push((index, variant, name));
         }
-        if let (Some(renderer), Some(templates)) =
-            (self.renderer.as_mut(), self.char_templates.as_ref())
-        {
-            for index in &indices {
-                if let Some(rig) = templates.instantiate(renderer, choice) {
-                    self.bots[*index].set_rig(rig);
+        let char_templates = self.char_templates.as_ref();
+        let gta_templates = self.gta_character_templates.as_ref();
+        if let Some(renderer) = self.renderer.as_mut() {
+            for (index, variant, name) in &spawned {
+                let rig = match variant {
+                    GtaCharacterVariant::FactionDefault => {
+                        char_templates.and_then(|templates| templates.instantiate(renderer, choice))
+                    }
+                    _ => gta_templates
+                        .and_then(|templates| templates.template(*variant))
+                        .map(|template| template.instantiate(renderer)),
+                };
+                match rig {
+                    Some(rig) => {
+                        println!(
+                            "[gta] rig {name} variant={variant:?} height={:.2} m draw_calls=1",
+                            rig.height_m
+                        );
+                        self.bots[*index].set_rig(rig);
+                    }
+                    None => println!("[gta] WARN missing rig for {name} ({variant:?})"),
                 }
             }
         }
-        indices.len()
+        spawned.len()
     }
 
     /// Spawns bodied bots for cohort ids that the rules registered on the last
@@ -1612,7 +1915,7 @@ impl GameApp {
             let Some(area) = anchors::event_areas().get(anchor) else {
                 continue;
             };
-            self.spawn_gta_cohort_bots(id, faction, size, 0, area.anchor.pos, side);
+            self.spawn_gta_cohort_bots(id, faction, size, 0, area.anchor.pos, side, None);
             self.gta_spawned_cohorts.push(id);
             println!(
                 "[gta] event cohort {} {} {} bots anchored {}",
@@ -1666,7 +1969,7 @@ impl GameApp {
         }
         for (id, faction, size, base, side, van) in requests {
             let before = self.bots.len();
-            self.spawn_gta_cohort_bots(id, faction, size, 0, base, side * 1.4);
+            self.spawn_gta_cohort_bots(id, faction, size, 0, base, side * 1.4, None);
             for bot in self.bots.iter_mut().skip(before) {
                 bot.hear_noise(van, 60.0);
             }
@@ -2075,6 +2378,12 @@ impl GameApp {
     /// advances the linked contract.
     fn step_gta_gang_casualties(&mut self, before: &[bool]) {
         let mut killed = Vec::new();
+        let mut boss_killed = false;
+        if let Some(boss) = self.gta_boss.as_ref().filter(|boss| !boss.defeated) {
+            let was = before.get(boss.bot_index).copied().unwrap_or(false);
+            let now = self.bots.get(boss.bot_index).is_some_and(|bot| bot.alive);
+            boss_killed = was && !now;
+        }
         for tracked in &mut self.gta_gang_bots {
             if tracked.reported {
                 continue;
@@ -2088,6 +2397,9 @@ impl GameApp {
                 tracked.reported = true;
                 killed.push((tracked.cohort_id, tracked.lieutenant, tracked.faction));
             }
+        }
+        if boss_killed {
+            self.defeat_gta_boss();
         }
         for (cohort, lieutenant, faction) in killed {
             let events = self
@@ -2105,6 +2417,79 @@ impl GameApp {
                 4.0,
             ));
         }
+    }
+
+    /// One-shot Silver Fox payout: wallet/stash reward plus a crackable vault
+    /// safe dropped where the boss fell.
+    fn defeat_gta_boss(&mut self) {
+        let Some(boss_index) = self.gta_boss.as_ref().map(|boss| boss.bot_index) else {
+            return;
+        };
+        if self.gta_boss.as_ref().is_some_and(|boss| boss.defeated) {
+            return;
+        }
+        if let Some(boss) = &mut self.gta_boss {
+            boss.defeated = true;
+        }
+        let pos = self
+            .bots
+            .get(boss_index)
+            .map(|bot| bot.pos)
+            .unwrap_or(Vec3::ZERO);
+        let loot_pos = pos + Vec3::new(0.0, 0.05, 0.9);
+        if let Some(gta) = self.mode_state.gta_mut() {
+            gta.cash += GtaBoss::CASH;
+            gta.stash.credits += GtaBoss::STASH;
+            gta.reputation += GtaBoss::REPUTATION;
+        }
+        self.player.money = self.mode_state.gta().map_or(0, |gta| gta.cash);
+        let spec = crate::modes::RobberySpec {
+            kind: RobberyPropKind::Safe,
+            anchor: 0,
+            anchor_id: String::from("boss_silver_fox_vault"),
+            store: None,
+            cash: 5_000,
+            label: String::from("SILVER FOX VAULT"),
+            pos: loot_pos.to_array(),
+            mount_height: 0.55,
+        };
+        let loot_id = self.mode_state.gta_mut().and_then(|gta| {
+            gta.register_specs(std::slice::from_ref(&spec))
+                .into_iter()
+                .next()
+        });
+        if let Some(id) = loot_id {
+            self.gta_prop_sites.push(GtaPropSite {
+                id,
+                kind: spec.kind,
+                anchor_id: spec.anchor_id,
+                label: spec.label,
+                pos: loot_pos,
+                mount_height: spec.mount_height,
+                cash: spec.cash,
+            });
+        }
+        self.match_state.killfeed.push((
+            format!(
+                "SILVER FOX DOWN  +${} CASH  +${} STASH  +{} REP  VAULT DROPPED",
+                GtaBoss::CASH,
+                GtaBoss::STASH,
+                GtaBoss::REPUTATION
+            ),
+            9.0,
+        ));
+        self.audio.play_2d(SoundId::HitmarkerHead, -2.0);
+        self.flush_gta_profile();
+        println!(
+            "[gta] boss payout cohort={} cash={} stash={} rep={} vault=({:.1},{:.1},{:.1})",
+            self.gta_boss.as_ref().map_or(0, |boss| boss.cohort_id),
+            GtaBoss::CASH,
+            GtaBoss::STASH,
+            GtaBoss::REPUTATION,
+            loot_pos.x,
+            loot_pos.y,
+            loot_pos.z
+        );
     }
 
     /// Drops bodies and tracking for cohorts that were wiped or whose event
@@ -4278,15 +4663,22 @@ impl GameApp {
             let mut reports: Vec<(String, Vec3)> = Vec::new();
             let mut flashes: Vec<(Vec3, Vec3)> = Vec::new();
             let mut frags: Vec<(Vec3, Vec3)> = Vec::new();
+            let runner_demo = self.character_demo == Some(CharacterDemo::Runner);
+            let demo_freeze = self.character_demo.is_some();
             for bot in &mut self.bots {
-                if let Some((origin, dir)) = bot.update(
-                    &mut self.physics,
-                    &map.bot_waypoints,
-                    p_pos,
-                    p_vel,
-                    p_alive,
-                    sim_dt,
-                ) {
+                let shot = if demo_freeze {
+                    None
+                } else {
+                    bot.update(
+                        &mut self.physics,
+                        &map.bot_waypoints,
+                        p_pos,
+                        p_vel,
+                        p_alive,
+                        sim_dt,
+                    )
+                };
+                if let Some((origin, dir)) = shot {
                     self.ballistics.spawn_bullet_scaled(
                         origin,
                         dir,
@@ -4318,6 +4710,11 @@ impl GameApp {
                     let origin = bot.pos + Vec3::Y * 1.5;
                     let dir = (p_pos + Vec3::Y * 1.0 - origin).normalize_or_zero();
                     frags.push((origin, dir));
+                }
+                if runner_demo && bot.profile == BotProfile::CyberRunner {
+                    // Fixed-step frames are too few to spool the gait naturally;
+                    // force the authored sprint velocity for the capture.
+                    bot.vel = Vec3::new(-6.1, 0.0, 0.0);
                 }
                 bot.step_animation(renderer, self.timestep.total_sim_time, sim_dt);
             }
@@ -5338,12 +5735,12 @@ impl ApplicationHandler for GameApp {
             }
         }
         let templates = CharacterTemplates {
-            sul: sul_tpl,
-            botty: bot_robot,
-            ninja: bot_ninja,
-            swat: bot_swat,
-            scifi: bot_scifi,
-            punk: bot_punk,
+            sul: sul_tpl.map(|r| CharacterTemplate::new(r, 1.8)),
+            botty: bot_robot.map(|r| CharacterTemplate::new(r, 1.8)),
+            ninja: bot_ninja.map(|r| CharacterTemplate::new(r, 1.8)),
+            swat: bot_swat.map(|r| CharacterTemplate::new(r, 1.8)),
+            scifi: bot_scifi.map(|r| CharacterTemplate::new(r, 1.8)),
+            punk: bot_punk.map(|r| CharacterTemplate::new(r, 1.8)),
         };
         let initial_character = self.start_character.unwrap_or(CharacterChoice::Sul);
         self.character_rig = templates.instantiate(&mut renderer, initial_character);
@@ -5370,6 +5767,9 @@ impl ApplicationHandler for GameApp {
             }
         }
         self.fixer_templates = Some(fixer_templates);
+        // v0.2.2 GTA character variants: Silver Fox 1.80 m, Triads Guard 2.00 m,
+        // Cyber Runner 1.80 m. NPC-only; never added to CharacterChoice.
+        self.gta_character_templates = Some(GtaCharacterTemplates::load(&mut renderer));
         // v0.2.2 Phase 5 police vehicles + crew rigs. The GLBs keep their node
         // tree (wheel pivots, LOD0/LOD1, collision scene), so they go through the
         // node-aware loader instead of `GpuMesh::load_gltf_cpu`.
@@ -5724,6 +6124,20 @@ struct GtaGangBot {
     reported: bool,
 }
 
+/// One live Silver Fox boss slot. The health bar reads the bot, and the
+/// one-shot payout/loot drop fires when this slot dies.
+struct GtaBoss {
+    bot_index: usize,
+    cohort_id: u32,
+    defeated: bool,
+}
+
+impl GtaBoss {
+    const CASH: i32 = 8_500;
+    const STASH: i32 = 4_000;
+    const REPUTATION: i32 = 150;
+}
+
 impl GtaPropSite {
     /// Shot target: floor anchor raised to the physical mount.
     fn shot_center(&self) -> Vec3 {
@@ -5767,6 +6181,32 @@ fn cohort_offset(index: u8, side: f32) -> Vec3 {
     const RING: [[f32; 2]; 4] = [[1.6, 0.4], [-1.4, 1.2], [0.4, -1.6], [-0.8, -1.2]];
     let [x, z] = RING[index as usize % RING.len()];
     Vec3::new(x + side, 0.05, z)
+}
+
+/// Selects the v0.2.2 character variants from the existing cohort slots:
+/// the rooftop Black-Lotus watch gets Silver Fox plus bodyguards, while the
+/// Neon Dragons pool fields a 2.0 m guard and a Cyber Runner courier.
+fn gta_character_variant(
+    faction: GangFaction,
+    member: u8,
+    size: u8,
+    anchor_id: Option<&str>,
+) -> GtaCharacterVariant {
+    if faction == GangFaction::BlackLotus
+        && anchor_id == Some("mission_inspection_rooftop")
+        && member == 0
+    {
+        return GtaCharacterVariant::SilverFox;
+    }
+    if faction == GangFaction::NeonDragons {
+        if member == 1 {
+            return GtaCharacterVariant::TriadGuard;
+        }
+        if member == 2 && size >= 3 {
+            return GtaCharacterVariant::CyberRunner;
+        }
+    }
+    GtaCharacterVariant::FactionDefault
 }
 
 /// Stand-off used by `--gta-view` for the gang/event screenshot anchors.
@@ -6170,6 +6610,52 @@ fn gta_objective_anchor(mission: MissionId, stage: u32) -> Option<Vec3> {
     }
     stages.sort_by_key(|anchor| anchor.stage);
     Some(stages[(stage as usize).min(stages.len() - 1)].anchor.pos)
+}
+
+#[cfg(test)]
+mod character_demo_tests {
+    use super::*;
+
+    #[test]
+    fn rooftop_black_lotus_slot_hosts_silver_fox_and_bodyguards() {
+        assert_eq!(
+            gta_character_variant(
+                GangFaction::BlackLotus,
+                0,
+                4,
+                Some("mission_inspection_rooftop")
+            ),
+            GtaCharacterVariant::SilverFox
+        );
+        // The three bodyguard slots stay on the existing Black-Lotus rig.
+        for member in 1..4 {
+            assert_eq!(
+                gta_character_variant(
+                    GangFaction::BlackLotus,
+                    member,
+                    4,
+                    Some("mission_inspection_rooftop")
+                ),
+                GtaCharacterVariant::FactionDefault
+            );
+        }
+    }
+
+    #[test]
+    fn neon_dragon_pool_fields_guard_and_runner_variants() {
+        assert_eq!(
+            gta_character_variant(GangFaction::NeonDragons, 1, 3, None),
+            GtaCharacterVariant::TriadGuard
+        );
+        assert_eq!(
+            gta_character_variant(GangFaction::NeonDragons, 2, 3, None),
+            GtaCharacterVariant::CyberRunner
+        );
+        assert_eq!(
+            gta_character_variant(GangFaction::NeonDragons, 0, 3, None),
+            GtaCharacterVariant::FactionDefault
+        );
+    }
 }
 
 fn main() {

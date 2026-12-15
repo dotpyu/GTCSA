@@ -1250,7 +1250,7 @@ pub fn gang_cohort_specs() -> Vec<CohortSpec> {
             GangFaction::BlackLotus,
             "mission_inspection_rooftop",
             "ROOFTOP RELAY WATCH",
-            2,
+            4,
             1,
             Some(MissionId::CanalCourier),
         ),

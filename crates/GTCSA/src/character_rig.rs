@@ -6,6 +6,11 @@ use std::path::Path;
 
 pub const BONE_COUNT: usize = 17;
 
+/// Reference height the AnimGraph2 pose and weapon-IK offsets were authored
+/// against. Per-character heights feed the collision capsule, eye pivot and
+/// weapon reach without shrinking the authored GLB.
+pub const DEFAULT_CHARACTER_HEIGHT_M: f32 = 1.8;
+
 // Bone indices matching sul_rigged.glb skeleton
 pub const BONE_HIPS: usize = 0;
 pub const BONE_SPINE: usize = 1;
@@ -95,6 +100,9 @@ pub struct RiggedCharacter {
     pub severed_bones: [bool; BONE_COUNT],
     weapon_char_mat: Mat4,
     graph: AnimGraphState,
+    /// Authored character height in metres. Keep the GLB visual scale; only
+    /// gameplay metrics and weapon reach derive from this value.
+    pub height_m: f32,
 }
 
 fn smoothstep01(t: f32) -> f32 {
@@ -420,6 +428,7 @@ impl RiggedCharacter {
             severed_bones: [false; BONE_COUNT],
             weapon_char_mat: Mat4::IDENTITY,
             graph: AnimGraphState::default(),
+            height_m: DEFAULT_CHARACTER_HEIGHT_M,
         })
     }
 
@@ -449,13 +458,24 @@ impl RiggedCharacter {
             severed_bones: [false; BONE_COUNT],
             weapon_char_mat: Mat4::IDENTITY,
             graph: AnimGraphState::default(),
+            height_m: self.height_m,
         }
+    }
+
+    /// Sets the authored height used by collision, eye and weapon-reach maths.
+    pub fn with_height_m(mut self, height_m: f32) -> Self {
+        self.height_m = height_m.max(0.5);
+        self
     }
 
     pub fn update_and_skin(&mut self, renderer: &Renderer, anim: &CharacterAnimState) {
         let mut rots = [Quat::IDENTITY; BONE_COUNT];
         let mut hip_offset = Vec3::ZERO;
         let dt = anim.dt.clamp(0.0005, 0.05);
+        // Taller skeletons keep their authored scale, so the chest-local weapon
+        // offset and wrist IK targets are pushed out by the same ratio. This is
+        // the weapon-IK reach adjustment for the 2.0 m Triads Guard.
+        let reach = (self.height_m / DEFAULT_CHARACTER_HEIGHT_M).clamp(0.75, 1.35);
 
         // Project world velocity into character-local ground frame (+Z fwd, +X left, -X right)
         let body_fwd = Vec3::new(anim.body_yaw.sin(), 0.0, anim.body_yaw.cos());
@@ -664,13 +684,18 @@ impl RiggedCharacter {
             };
         }
 
-        // Prevent shoes (heel/mid/toe sole points) from clipping below ground when crouching or landing
+        // Prevent shoes (heel/mid/toe sole points) from clipping below ground when crouching or landing.
+        // The sole offset scales with authored height so the 2.0 m guard's longer
+        // shoe still plants on the floor instead of hovering.
         if anim.grounded {
             let mut min_sole_y = f32::INFINITY;
             for fi in [BONE_FOOT_L, BONE_FOOT_R] {
                 let m = self.global_mats[fi];
                 for z in [-0.05_f32, 0.04, 0.14] {
-                    min_sole_y = min_sole_y.min(m.transform_point3(Vec3::new(0.0, -0.095, z)).y);
+                    min_sole_y = min_sole_y.min(
+                        m.transform_point3(Vec3::new(0.0, -0.095 * reach, z * reach))
+                            .y,
+                    );
                 }
             }
             if min_sole_y < 0.0 {
@@ -723,7 +748,7 @@ impl RiggedCharacter {
             let w_pos = carry_pos.lerp(act_pos, anim.aim_blend);
             let w_dir = idle_dir.lerp(act_dir, anim.aim_blend).normalize();
             let w_mat = weapon_basis(
-                w_pos,
+                w_pos * reach,
                 w_dir,
                 Vec3::Y,
                 if anim.holding_knife { 1.05 } else { 0.92 },
@@ -752,7 +777,7 @@ impl RiggedCharacter {
             let base_dir = idle_dir.lerp(run_dir, move_blend).normalize();
             let w_pos = base_pos.lerp(aim_pos, anim.aim_blend);
             let w_dir = base_dir.lerp(aim_dir, anim.aim_blend).normalize();
-            let w_mat = weapon_basis(w_pos, w_dir, Vec3::Y, 0.95);
+            let w_mat = weapon_basis(w_pos * reach, w_dir, Vec3::Y, 0.95);
 
             let tgt_r = w_mat.transform_point3(Vec3::new(-0.06, -0.04, -0.02));
             let tgt_l = w_mat.transform_point3(Vec3::new(-0.05, -0.05, 0.03));
@@ -782,7 +807,7 @@ impl RiggedCharacter {
             let base_dir = idle_dir.lerp(run_dir, move_blend).normalize();
             let w_pos = base_pos.lerp(aim_pos, anim.aim_blend);
             let w_dir = base_dir.lerp(aim_dir, anim.aim_blend).normalize();
-            let w_mat = weapon_basis(w_pos, w_dir, Vec3::Y, 1.08);
+            let w_mat = weapon_basis(w_pos * reach, w_dir, Vec3::Y, 1.08);
 
             // Offset IK wrist targets slightly under receiver/foregrip so palms & fingers wrap the rifle
             let tgt_r = w_mat.transform_point3(Vec3::new(-0.17, -0.05, -0.025));
@@ -952,9 +977,23 @@ mod tests {
     /// per-character target height.
     fn assert_cs3_character_contract(relative_path: &str, height: f32) {
         let expected = [
-            "Hips", "Spine", "Chest", "Neck", "Head",
-            "UpperArmL", "ForeArmL", "HandL", "UpperArmR", "ForeArmR", "HandR",
-            "ThighL", "ShinL", "ThighR", "ShinR", "FootL", "FootR",
+            "Hips",
+            "Spine",
+            "Chest",
+            "Neck",
+            "Head",
+            "UpperArmL",
+            "ForeArmL",
+            "HandL",
+            "UpperArmR",
+            "ForeArmR",
+            "HandR",
+            "ThighL",
+            "ShinL",
+            "ThighR",
+            "ShinR",
+            "FootL",
+            "FootR",
         ];
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(relative_path);
         let (doc, buffers, imgs) =
@@ -966,7 +1005,9 @@ mod tests {
         for joint in skin.joints() {
             let (_, rot, scale) = joint.transform().decomposed();
             assert!(
-                rot[0].abs() < 1e-6 && rot[1].abs() < 1e-6 && rot[2].abs() < 1e-6
+                rot[0].abs() < 1e-6
+                    && rot[1].abs() < 1e-6
+                    && rot[2].abs() < 1e-6
                     && (rot[3].abs() - 1.0).abs() < 1e-6,
                 "{}: rest rotation must be identity",
                 joint.name().unwrap_or("")
@@ -979,11 +1020,20 @@ mod tests {
         }
         assert_eq!(doc.meshes().count(), 1, "{relative_path}: one mesh");
         let mesh = doc.meshes().next().unwrap();
-        assert_eq!(mesh.primitives().count(), 1, "{relative_path}: one primitive / draw call");
+        assert_eq!(
+            mesh.primitives().count(),
+            1,
+            "{relative_path}: one primitive / draw call"
+        );
         assert_eq!(doc.materials().count(), 1, "{relative_path}: one material");
-        assert_eq!(imgs.len(), 2, "{relative_path}: palette albedo + metal/rough images");
+        assert_eq!(
+            imgs.len(),
+            2,
+            "{relative_path}: palette albedo + metal/rough images"
+        );
         assert!(
-            doc.nodes().any(|n| n.mesh().is_some() && n.skin().is_some()),
+            doc.nodes()
+                .any(|n| n.mesh().is_some() && n.skin().is_some()),
             "{relative_path}: skinned mesh node"
         );
 
@@ -995,14 +1045,20 @@ mod tests {
             min_y = min_y.min(p[1]);
             max_y = max_y.max(p[1]);
         }
-        assert!(min_y.abs() < 0.01, "{relative_path}: feet at y=0, got {min_y}");
+        assert!(
+            min_y.abs() < 0.01,
+            "{relative_path}: feet at y=0, got {min_y}"
+        );
         assert!(
             (max_y - height).abs() < 0.01,
             "{relative_path}: {height}m tall, got {max_y}"
         );
         for w in reader.read_weights(0).unwrap().into_f32() {
             let sum = w[0] + w[1] + w[2] + w[3];
-            assert!((sum - 1.0).abs() < 1e-3, "{relative_path}: weights sum to 1, got {sum}");
+            assert!(
+                (sum - 1.0).abs() < 1e-3,
+                "{relative_path}: weights sum to 1, got {sum}"
+            );
         }
         for j in reader.read_joints(0).unwrap().into_u16() {
             assert!(
@@ -1024,7 +1080,10 @@ mod tests {
 
     #[test]
     fn cyber_runner_matches_cs3_17_bone_contract() {
-        assert_cs3_character_contract("../../assets/characters/cyber_runner/cyber_runner.glb", 1.80);
+        assert_cs3_character_contract(
+            "../../assets/characters/cyber_runner/cyber_runner.glb",
+            1.80,
+        );
     }
 
     #[test]

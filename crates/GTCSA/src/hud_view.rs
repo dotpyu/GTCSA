@@ -1677,6 +1677,71 @@ pub fn build_hud(
                 ui.marker(sx, sy, label, 1.2, [0.04, 0.06, 0.09, 0.72], col);
             }
 
+            // Silver Fox boss bar: a 900 HP / 350 armour Black-Lotus master.
+            if let Some(boss) = bots
+                .iter()
+                .find(|bot| bot.alive && bot.profile.is_silver_fox())
+            {
+                let frac = (boss.hp / boss.max_hp.max(1.0)).clamp(0.0, 1.0);
+                let bar = ui.layout.rect(UiAnchor::TopCenter, 0.0, 52.0, 440.0, 38.0);
+                ui.fill(bar, [0.07, 0.05, 0.08, 0.88]);
+                ui.text_in(bar, 12.0, 5.0, 2.05, "SILVER FOX", [0.92, 0.95, 1.0, 1.0]);
+                ui.text_right_in(
+                    bar,
+                    12.0,
+                    6.0,
+                    1.5,
+                    &format!(
+                        "ARMOR {:.0}   HP {:.0}/{:.0}",
+                        boss.armor.max(0.0),
+                        boss.hp.max(0.0),
+                        boss.max_hp
+                    ),
+                    [1.0, 0.72, 0.42, 1.0],
+                );
+                let track = UiRect {
+                    x: bar.x + ui.layout.px(12.0),
+                    y: bar.y + ui.layout.px(25.0),
+                    w: bar.w - ui.layout.px(24.0),
+                    h: ui.layout.px(7.0),
+                };
+                ui.fill(track, [0.18, 0.10, 0.12, 0.95]);
+                ui.fill(
+                    UiRect {
+                        w: (track.w * frac).round(),
+                        ..track
+                    },
+                    [0.92, 0.20, 0.24, 1.0],
+                );
+            }
+
+            // Silver Fox world nameplate (the boss bar above is screen-space).
+            for bot in bots {
+                if !bot.alive || !bot.profile.is_silver_fox() {
+                    continue;
+                }
+                let world = bot.pos + Vec3::Y * (bot.height_m + 0.35);
+                let clip = gta.view_proj * Vec4::from((world, 1.0));
+                if clip.w <= 0.2 {
+                    continue;
+                }
+                let ndc = clip.truncate() / clip.w;
+                if ndc.x.abs() > 0.96 || ndc.y.abs() > 0.96 || ndc.z <= 0.0 || ndc.z >= 1.0 {
+                    continue;
+                }
+                let sx = (ndc.x * 0.5 + 0.5) * w;
+                let sy = (0.5 - ndc.y * 0.5) * h;
+                let label = format!("SILVER FOX  {:.0}m", gta.player_pos.distance(bot.pos));
+                ui.marker(
+                    sx,
+                    sy,
+                    &label,
+                    1.45,
+                    [0.10, 0.04, 0.06, 0.82],
+                    [0.95, 0.30, 0.34, 0.98],
+                );
+            }
+
             // Phase 4a gang markers: faction label + live strength, red when aggro.
             for (world, label, aggro) in gta.gang_markers {
                 let clip = gta.view_proj * Vec4::from((*world, 1.0));

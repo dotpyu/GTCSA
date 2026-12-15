@@ -1,9 +1,10 @@
 use crate::character_rig::{
     BONE_CHEST, BONE_FOOT_L, BONE_FOOT_R, BONE_FORE_ARM_L, BONE_FORE_ARM_R, BONE_HEAD, BONE_HIPS,
     BONE_SHIN_L, BONE_SHIN_R, BONE_SPINE, BONE_THIGH_L, BONE_THIGH_R, BONE_UPPER_ARM_L,
-    BONE_UPPER_ARM_R, CharacterAnimState, RiggedCharacter,
+    BONE_UPPER_ARM_R, CharacterAnimState, DEFAULT_CHARACTER_HEIGHT_M, RiggedCharacter,
 };
 use crate::map_de_snow::MapAssets;
+use crate::remote_players::CharacterMetrics;
 use crate::weapons::WeaponKind;
 use engine_core::MaterialKind;
 use engine_physics::world::ColliderKind;
@@ -37,6 +38,12 @@ pub enum BotProfile {
     KowloonChrome,
     /// Phase 4a Black-Lotus: suppressed M4/AWP marksman with laser and flashes.
     BlackLotus,
+    /// v0.2.2 boss: Black-Lotus Gang Master, heavy armour, laser and flashbang.
+    SilverFox,
+    /// v0.2.2 Neon Dragons 2.0 m elite guard variant.
+    TriadGuard,
+    /// v0.2.2 fast, low-armour courier/runner scout.
+    CyberRunner,
 }
 
 /// Squad job assigned by the spawner. Flankers swing wide, suppressors hold
@@ -68,6 +75,9 @@ impl BotProfile {
             Self::NeonDragon => WeaponKind::Mp9,
             Self::KowloonChrome => WeaponKind::Ak47,
             Self::BlackLotus => WeaponKind::M4A4,
+            Self::SilverFox => WeaponKind::M4A4,
+            Self::TriadGuard => WeaponKind::M4A4,
+            Self::CyberRunner => WeaponKind::Mp9,
         }
     }
 
@@ -82,6 +92,9 @@ impl BotProfile {
             Self::NeonDragon => 34.0,
             Self::KowloonChrome => 46.0,
             Self::BlackLotus => 58.0,
+            Self::SilverFox => 64.0,
+            Self::TriadGuard => 48.0,
+            Self::CyberRunner => 40.0,
         }
     }
 
@@ -96,6 +109,9 @@ impl BotProfile {
             Self::NeonDragon => 9.0,
             Self::KowloonChrome => 24.0,
             Self::BlackLotus => 38.0,
+            Self::SilverFox => 26.0,
+            Self::TriadGuard => 16.0,
+            Self::CyberRunner => 11.0,
         }
     }
 
@@ -110,6 +126,9 @@ impl BotProfile {
             Self::NeonDragon => 4.4,
             Self::KowloonChrome => 2.9,
             Self::BlackLotus => 3.1,
+            Self::SilverFox => 3.3,
+            Self::TriadGuard => 2.6,
+            Self::CyberRunner => 6.1,
         }
     }
 
@@ -124,6 +143,9 @@ impl BotProfile {
             Self::NeonDragon => 0.38,
             Self::KowloonChrome => 0.28,
             Self::BlackLotus => 0.42,
+            Self::SilverFox => 0.24,
+            Self::TriadGuard => 0.36,
+            Self::CyberRunner => 0.55,
         }
     }
 
@@ -138,6 +160,9 @@ impl BotProfile {
             Self::NeonDragon => 1.15,
             Self::KowloonChrome => 0.85,
             Self::BlackLotus => 0.45,
+            Self::SilverFox => 0.35,
+            Self::TriadGuard => 0.65,
+            Self::CyberRunner => 1.35,
         }
     }
 
@@ -152,6 +177,9 @@ impl BotProfile {
             Self::NeonDragon => 95.0,
             Self::KowloonChrome => 135.0,
             Self::BlackLotus => 115.0,
+            Self::SilverFox => 900.0,
+            Self::TriadGuard => 260.0,
+            Self::CyberRunner => 70.0,
         }
     }
 
@@ -164,12 +192,22 @@ impl BotProfile {
             Self::NeonDragon => 50.0,
             Self::KowloonChrome => 140.0,
             Self::BlackLotus => 100.0,
+            Self::SilverFox => 350.0,
+            Self::TriadGuard => 130.0,
+            Self::CyberRunner => 20.0,
             _ => 80.0,
         }
     }
 
     pub const fn is_boss(self) -> bool {
-        matches!(self, Self::CyberSwat | Self::TriadEnforcer)
+        matches!(
+            self,
+            Self::CyberSwat | Self::TriadEnforcer | Self::SilverFox
+        )
+    }
+
+    pub const fn is_silver_fox(self) -> bool {
+        matches!(self, Self::SilverFox)
     }
 
     /// Gang archetypes the Phase 4a cohorts spawn.
@@ -187,6 +225,9 @@ impl BotProfile {
             Self::NeonDragon => 0.45,
             Self::KowloonChrome => 0.15,
             Self::BlackLotus => 0.30,
+            Self::SilverFox => 0.12,
+            Self::TriadGuard => 0.22,
+            Self::CyberRunner => 0.55,
             _ => 0.40,
         }
     }
@@ -197,6 +238,7 @@ impl BotProfile {
             Self::BlackLotus => 10.0,
             Self::KowloonChrome => 8.0,
             Self::NeonDragon => 6.0,
+            Self::SilverFox => 12.0,
             _ => 8.0,
         }
     }
@@ -204,12 +246,12 @@ impl BotProfile {
     pub const fn uses_laser(self) -> bool {
         matches!(
             self,
-            Self::CyberSwat | Self::TriadEnforcer | Self::BlackLotus
+            Self::CyberSwat | Self::TriadEnforcer | Self::BlackLotus | Self::SilverFox
         )
     }
 
     pub const fn throws_flash(self) -> bool {
-        matches!(self, Self::CyberSwat | Self::BlackLotus)
+        matches!(self, Self::CyberSwat | Self::BlackLotus | Self::SilverFox)
     }
 
     pub const fn throws_frag(self) -> bool {
@@ -224,6 +266,9 @@ impl BotProfile {
             Self::BlackLotus => 1.10,
             Self::KowloonChrome => 1.05,
             Self::NeonDragon => 0.90,
+            Self::SilverFox => 1.30,
+            Self::TriadGuard => 1.10,
+            Self::CyberRunner => 0.85,
             _ => 1.0,
         }
     }
@@ -266,6 +311,9 @@ pub struct Bot {
     pub has_helmet: bool,
     pub alive: bool,
     pub body_scale: f32,
+    /// Authored character height; drives the collision capsule and aim pivot.
+    pub height_m: f32,
+    pub metrics: CharacterMetrics,
     pub tint: Vec3,
     pub flinch_timer: f32,
     pub fire_cooldown: f32,
@@ -326,9 +374,10 @@ impl Bot {
         waypoint_idx: usize,
         profile: BotProfile,
     ) -> Self {
+        let metrics = CharacterMetrics::new(DEFAULT_CHARACTER_HEIGHT_M);
         let body_col = world.add_static_box(
-            pos + Vec3::Y * 0.72,
-            Vec3::new(0.28, 0.62, 0.24),
+            pos + metrics.body_center,
+            metrics.body_half,
             ColliderTag {
                 kind: ColliderKind::BotBody,
                 id,
@@ -336,8 +385,8 @@ impl Bot {
             },
         );
         let head_col = world.add_static_box(
-            pos + Vec3::Y * 1.56,
-            Vec3::splat(0.18),
+            pos + metrics.head_center,
+            metrics.head_half,
             ColliderTag {
                 kind: ColliderKind::BotHead,
                 id,
@@ -358,6 +407,8 @@ impl Bot {
             has_helmet: true,
             alive: true,
             body_scale: 1.0,
+            height_m: metrics.height_m,
+            metrics,
             tint: Vec3::ONE,
             flinch_timer: 0.0,
             fire_cooldown: 0.8 + (id as f32 * 0.35),
@@ -390,7 +441,18 @@ impl Bot {
     }
 
     pub fn set_rig(&mut self, rig: RiggedCharacter) {
+        self.height_m = rig.height_m;
+        self.metrics = CharacterMetrics::new(self.height_m);
         self.rig = Some(rig);
+    }
+
+    /// Applies a per-character authored height before colliders are synced.
+    pub fn set_height_m(&mut self, height_m: f32) {
+        self.height_m = height_m.max(0.6);
+        self.metrics = CharacterMetrics::new(self.height_m);
+        if let Some(rig) = &mut self.rig {
+            rig.height_m = self.height_m;
+        }
     }
 
     pub fn respawn(&mut self, world: &mut HybridPhysicsWorld, spawn_pos: Vec3) {
@@ -403,6 +465,8 @@ impl Bot {
         self.profile = BotProfile::Assault;
         self.weapon = BotProfile::Assault.default_weapon();
         self.body_scale = 1.0;
+        self.height_m = DEFAULT_CHARACTER_HEIGHT_M;
+        self.metrics = CharacterMetrics::new(DEFAULT_CHARACTER_HEIGHT_M);
         self.tint = Vec3::ONE;
         self.flinch_timer = 0.0;
         self.alert = AlertState::Patrol;
@@ -554,8 +618,8 @@ impl Bot {
         } else {
             Vec3::new(0.0, -50.0, 0.0)
         };
-        world.set_collider_position(self.body_col, self.pos + Vec3::Y * 0.72 + off);
-        world.set_collider_position(self.head_col, self.pos + Vec3::Y * 1.56 + off);
+        world.set_collider_position(self.body_col, self.pos + self.metrics.body_center + off);
+        world.set_collider_position(self.head_col, self.pos + self.metrics.head_center + off);
     }
 
     /// Updates perception, squad tactics and combat. Returns the optional fired
@@ -582,7 +646,7 @@ impl Bot {
 
         let profile = self.profile;
         let role = self.role;
-        let eye = self.pos + Vec3::Y * 1.54;
+        let eye = self.pos + Vec3::Y * self.metrics.eye_y;
         let target_chest = target_pos + Vec3::Y * 1.35;
         let to_target = target_chest - eye;
         let dist = to_target.length();
@@ -711,6 +775,28 @@ impl Bot {
                     } else {
                         right * strafe_sign * 0.4
                     }
+                }
+                // Silver Fox pushes the vault/rooftop while keeping a marksman lane.
+                (_, BotProfile::SilverFox) => {
+                    if dist > profile.preferred_range() + 5.0 {
+                        flat_to_target
+                    } else if dist < profile.preferred_range() - 6.0 {
+                        -flat_to_target
+                    } else {
+                        right * strafe_sign * 0.55
+                    }
+                }
+                // The 2.0 m guard holds the doorway and body-blocks the lane.
+                (_, BotProfile::TriadGuard) => {
+                    if dist > profile.preferred_range() + 4.0 {
+                        flat_to_target
+                    } else {
+                        right * strafe_sign * 0.5
+                    }
+                }
+                // Cyber Runner is a hit-and-run flanker: swing wide, never hold.
+                (_, BotProfile::CyberRunner) => {
+                    (flat_to_target + right * strafe_sign * 1.35).normalize_or_zero()
                 }
             };
             // Wounded bots break line of sight and look for cover. Faction
@@ -1067,6 +1153,79 @@ mod tests {
 
     fn world() -> HybridPhysicsWorld {
         HybridPhysicsWorld::new(1.0 / 128.0)
+    }
+
+    #[test]
+    fn v022_character_profiles_match_their_roles() {
+        let fox = BotProfile::SilverFox;
+        assert!(fox.is_boss() && fox.is_silver_fox());
+        assert!(fox.max_hp() >= 900.0 && fox.armor() >= 350.0);
+        assert!(fox.uses_laser() && fox.throws_flash());
+
+        let guard = BotProfile::TriadGuard;
+        assert!(!guard.is_boss());
+        assert!(guard.max_hp() > BotProfile::NeonDragon.max_hp());
+        assert!(guard.armor() > BotProfile::NeonDragon.armor());
+        assert!(guard.move_speed() < BotProfile::NeonDragon.move_speed());
+
+        let runner = BotProfile::CyberRunner;
+        assert!(runner.move_speed() > BotProfile::NeonDragon.move_speed());
+        assert!(runner.armor() < BotProfile::NeonDragon.armor());
+        assert!(runner.max_hp() < BotProfile::NeonDragon.max_hp());
+        assert!(runner.retreat_at() > BotProfile::NeonDragon.retreat_at());
+    }
+
+    #[test]
+    fn bot_height_drives_collider_and_eye_metrics() {
+        let mut world = world();
+        let mut bot = Bot::spawn_with_profile(
+            &mut world,
+            1,
+            String::from("TRIAD GUARD"),
+            Team::T,
+            Vec3::ZERO,
+            0,
+            BotProfile::TriadGuard,
+        );
+        bot.set_height_m(2.0);
+        assert!((bot.height_m - 2.0).abs() < 1e-5);
+        assert!((bot.metrics.eye_y - 1.74).abs() < 1e-5);
+        assert!((bot.metrics.head_center.y - 1.76).abs() < 1e-5);
+        assert!(bot.metrics.body_half.y > CharacterMetrics::new(1.8).body_half.y);
+        bot.sync_colliders(&mut world);
+    }
+
+    #[test]
+    fn v022_character_heights_are_authored_per_variant() {
+        assert!((CharacterMetrics::new(1.8).height_m - 1.8).abs() < 1e-5);
+        assert!((CharacterMetrics::new(2.0).height_m - 2.0).abs() < 1e-5);
+        assert!((CharacterMetrics::new(2.0).eye_y - 1.74).abs() < 1e-5);
+    }
+
+    #[test]
+    fn two_metre_guard_head_box_is_hittable_at_the_raised_pivot() {
+        let mut world = world();
+        let mut bot = Bot::spawn_with_profile(
+            &mut world,
+            2,
+            String::from("TRIAD GUARD"),
+            Team::T,
+            Vec3::ZERO,
+            0,
+            BotProfile::TriadGuard,
+        );
+        bot.set_height_m(2.0);
+        bot.sync_colliders(&mut world);
+        world.step();
+        let origin = Vec3::new(0.0, 1.76, 6.0);
+        let hit = engine_physics::cast_ray(&world, origin, Vec3::new(0.0, 0.0, -1.0), 12.0, true)
+            .expect("head ray should hit the 2.0 m guard");
+        assert_eq!(hit.tag.kind, ColliderKind::BotHead);
+        assert!(
+            (hit.pos.y - 1.76).abs() < 0.25,
+            "head hit at {:.2} m, expected ~1.76 m",
+            hit.pos.y
+        );
     }
 
     #[test]

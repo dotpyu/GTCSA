@@ -2,6 +2,28 @@
 
 All notable changes to GTCSA. Dates are the integration dates recorded in the repository.
 
+## v0.2.2 — Character integration: Silver Fox, Triads Guard, Cyber Runner
+
+### Added
+
+- **Per-character height** on `CharacterTemplate` / `RiggedCharacter` / `Bot` / `RemotePlayer`:
+  collision body and head boxes, eye/aim pivot and weapon-IK reach now derive from the authored
+  height instead of assuming 1.80 m. Silver Fox and Cyber Runner are 1.80 m; the Triads Guard keeps
+  his authored 2.00 m silhouette with a raised capsule, +0.20 m eye/aim pivot and 1.11× weapon reach.
+- **Silver Fox boss** at the rooftop relay Black-Lotus watch: 900 HP / 350 armour, M4A4, laser and
+  flashbang pushes, three Black-Lotus bodyguards, a `SILVER FOX` nameplate, a boss health/armour bar
+  on `UiLayout`, and a one-shot $8,500 + $4,000 stash + 150 REP payout with a crackable vault safe.
+- **Triads Guard** as the 2.00 m Neon Dragons elite/guard variant, and **Cyber Runner** as the fast
+  low-armour 1.80 m courier/flanker in the same cohort pool. Neither is a lobby playable choice.
+- `--gta-characters silver_fox | height | runner | aim` stages the three characters with a fixed
+  camera for reproducible in-engine captures.
+
+### Verified
+
+- `cargo test --workspace` passes, including the 17-bone GLB contract, 2.00 m head-box raycast,
+  cohort variant selection and profile-stat tests. Debug/release builds and lavapipe captures are
+  recorded under `screenshots/v022-characters/`.
+
 ## v0.2.2 — Phase 5b: Caiman MRAP swap
 
 ### Added
