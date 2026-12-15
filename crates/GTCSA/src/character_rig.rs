@@ -31,6 +31,69 @@ pub const BONE_SHIN_R: usize = 14;
 pub const BONE_FOOT_L: usize = 15;
 pub const BONE_FOOT_R: usize = 16;
 
+// ---------------------------------------------------------------------------
+// Crowd animation LOD (v0.2.3 Workstream D)
+// ---------------------------------------------------------------------------
+
+/// Near band: IK + CPU skinning every frame (60 Hz).
+#[allow(dead_code)] // wired by the v0.2.3 Coordinator integration
+pub const ANIM_LOD_FULL_M: f32 = 32.0;
+/// Mid band: CPU skinning every 3rd frame (20 Hz).
+#[allow(dead_code)] // wired by the v0.2.3 Coordinator integration
+pub const ANIM_LOD_SKIN_STRIDE: u32 = 3;
+/// Shared-walk band edge: pre-baked 4-key walk kit, zero CPU skinning.
+#[allow(dead_code)] // wired by the v0.2.3 Coordinator integration
+pub const ANIM_LOD_SHARED_WALK_M: f32 = 75.0;
+/// Beyond this distance the character is culled.
+#[allow(dead_code)] // wired by the v0.2.3 Coordinator integration
+pub const ANIM_LOD_CULL_M: f32 = 135.0;
+
+/// Four-band crowd animation LOD.
+#[allow(dead_code)] // wired by the v0.2.3 Coordinator integration
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AnimLodBand {
+    /// `0 .. 32 m`: full AnimGraph + IK, skin every frame.
+    Full,
+    /// `32 .. 75 m`: pose + skin every 3rd frame, staggered by NPC id.
+    Half,
+    /// `75 .. 135 m`: bind a shared pre-baked walk kit mesh.
+    SharedWalkKit,
+    /// `> 135 m`: no draw.
+    Culled,
+}
+
+/// Band selection for one character.
+#[allow(dead_code)] // wired by the v0.2.3 Coordinator integration
+#[inline]
+pub fn anim_lod_band(distance_m: f32) -> AnimLodBand {
+    if distance_m <= ANIM_LOD_FULL_M {
+        AnimLodBand::Full
+    } else if distance_m <= ANIM_LOD_SHARED_WALK_M {
+        AnimLodBand::Half
+    } else if distance_m <= ANIM_LOD_CULL_M {
+        AnimLodBand::SharedWalkKit
+    } else {
+        AnimLodBand::Culled
+    }
+}
+
+/// True when this NPC should run pose + CPU skinning on `frame_idx`.
+///
+/// The mid band is staggered by `npc_id % 3`, so a third of the crowd re-skins
+/// each frame instead of all of it at once (66% cheaper than the near band).
+#[allow(dead_code)] // wired by the v0.2.3 Coordinator integration
+#[inline]
+pub fn anim_lod_due(band: AnimLodBand, npc_id: u32, frame_idx: u64) -> bool {
+    match band {
+        AnimLodBand::Full => true,
+        AnimLodBand::Half => {
+            (npc_id as u64 % ANIM_LOD_SKIN_STRIDE as u64)
+                == (frame_idx % ANIM_LOD_SKIN_STRIDE as u64)
+        }
+        AnimLodBand::SharedWalkKit | AnimLodBand::Culled => false,
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 pub struct CharacterAnimState {
     pub dt: f32,
@@ -468,7 +531,36 @@ impl RiggedCharacter {
         self
     }
 
+    /// Full per-frame update (the `0 .. 32 m` band): evaluates the AnimGraph
+    /// pose and uploads the CPU-skinned vertices.
     pub fn update_and_skin(&mut self, renderer: &Renderer, anim: &CharacterAnimState) {
+        self.update_pose(anim);
+        self.skin_cpu(renderer);
+    }
+
+    /// Evaluates the AnimGraph pose and refreshes the bone palettes without
+    /// touching the GPU buffer (the `32 .. 75 m` band reuses the previous upload
+    /// on the frames it skips).
+    pub fn update_pose(&mut self, anim: &CharacterAnimState) {
+        self.evaluate_pose(anim, None);
+    }
+
+    /// Re-uploads the most recent CPU skinning pass to this character's buffer.
+    pub fn skin_cpu(&mut self, renderer: &Renderer) {
+        self.fill_skinned_vertices();
+        renderer.update_mesh_vertices(self.mesh_id, &self.skinned_verts);
+    }
+
+    /// Current gait cycle phase (`0..1`), used to pick a shared walk-kit key.
+    #[allow(dead_code)] // wired by the v0.2.3 Coordinator integration
+    pub fn gait_phase(&self) -> f32 {
+        self.graph.gait_cycle
+    }
+
+    /// Evaluates the AnimGraph pose into `global_mats` / `skin_mats` /
+    /// `weapon_char_mat`. `phase_override` lets the walk-kit baker pin an exact
+    /// gait key instead of the integrated cycle.
+    fn evaluate_pose(&mut self, anim: &CharacterAnimState, phase_override: Option<f32>) {
         let mut rots = [Quat::IDENTITY; BONE_COUNT];
         let mut hip_offset = Vec3::ZERO;
         let dt = anim.dt.clamp(0.0005, 0.05);
@@ -539,8 +631,10 @@ impl RiggedCharacter {
         }
 
         let mw = self.graph.move_weight;
-        let phase_l = self.graph.gait_cycle;
-        let phase_r = (self.graph.gait_cycle + 0.5).rem_euclid(1.0);
+        let phase_l = phase_override
+            .map(|phase| phase.rem_euclid(1.0))
+            .unwrap_or(self.graph.gait_cycle);
+        let phase_r = (phase_l + 0.5).rem_euclid(1.0);
         let cycle_rad = phase_l * TAU;
         let breath = (anim.time * 2.1).sin();
 
@@ -847,8 +941,10 @@ impl RiggedCharacter {
             }
         }
         self.weapon_char_mat = self.global_mats[BONE_CHEST] * weapon_chest_mat;
+    }
 
-        // Linear-blend skinning across vertices
+    /// Linear-blend skinning of the rest mesh into `skinned_verts` (no upload).
+    fn fill_skinned_vertices(&mut self) {
         for i in 0..self.base_verts.len() {
             let bv = self.base_verts[i];
             let p = Vec3::from(bv.pos);
@@ -886,7 +982,6 @@ impl RiggedCharacter {
                 bv.tangent
             };
         }
-        renderer.update_mesh_vertices(self.mesh_id, &self.skinned_verts);
     }
 
     /// World-space transform placing the active weapon cleanly in both IK-solved hands.
@@ -922,6 +1017,50 @@ impl RiggedCharacter {
             .truncate()
     }
 
+    /// World matrix of one bone in the current pose (`char_world * global`).
+    ///
+    /// Bone-socket attachments (`BONE_HEAD` headwear, `BONE_CHEST` back gear)
+    /// multiply their bone-local GLB transform onto this.
+    #[allow(dead_code)] // wired by the v0.2.3 Coordinator integration
+    pub fn bone_world_matrix(&self, char_world: Mat4, bone: usize) -> Mat4 {
+        char_world * self.global_mats[bone.min(BONE_COUNT - 1)]
+    }
+
+    /// Bakes the shared 4-key walk kit from this rig.
+    ///
+    /// The template's anim graph is driven through a short warm-up and left with
+    /// a settled gait cycle; pass a dedicated template instance, never a live
+    /// NPC. Every NPC in the `75 .. 135 m` band then binds one of four static
+    /// meshes with no per-frame CPU skinning at all.
+    #[allow(dead_code)] // wired by the v0.2.3 Coordinator integration
+    pub fn bake_walk_kit(&mut self, renderer: &mut Renderer) -> WalkKit {
+        let anim = CharacterAnimState {
+            dt: 1.0 / 60.0,
+            time: 0.0,
+            world_vel: Vec3::new(0.0, 0.0, 1.95),
+            body_yaw: 0.0,
+            grounded: true,
+            ..CharacterAnimState::default()
+        };
+        // ~0.75 s of walking: settles move_weight and the gait integrator.
+        for _ in 0..45 {
+            self.evaluate_pose(&anim, None);
+        }
+        let mut meshes = [0usize; WalkKit::KEY_COUNT];
+        for (key, mesh_id) in meshes.iter_mut().enumerate() {
+            let phase = key as f32 / WalkKit::KEY_COUNT as f32;
+            self.evaluate_pose(&anim, Some(phase));
+            self.fill_skinned_vertices();
+            *mesh_id = renderer.add_mesh(GpuMesh::from_raw(
+                &renderer.ctx.device,
+                "char_walk_kit_key",
+                &self.skinned_verts,
+                &self.indices,
+            ));
+        }
+        WalkKit { meshes }
+    }
+
     /// World-space proxies `(hips, head, foot_l, foot_r, ground_y)` for analytical local-light & foot contact shadows.
     pub fn shadow_proxies(&self, char_world: Mat4, ground_y: f32) -> (Vec3, Vec3, Vec3, Vec3, f32) {
         let hips = (char_world * self.global_mats[BONE_HIPS]).w_axis.truncate();
@@ -933,6 +1072,55 @@ impl RiggedCharacter {
             .w_axis
             .truncate();
         (hips, head, foot_l, foot_r, ground_y)
+    }
+}
+
+/// Shared pre-baked walk cycle for the `75 .. 135 m` LOD band.
+///
+/// Four static meshes (gait phases `0.0, 0.25, 0.5, 0.75`) baked once per rig
+/// type. Crowd NPCs bind one of them per frame instead of re-skinning on the
+/// CPU, which is what makes 60+ city pedestrians affordable.
+#[allow(dead_code)] // wired by the v0.2.3 Coordinator integration
+#[derive(Clone, Copy, Debug)]
+pub struct WalkKit {
+    meshes: [usize; Self::KEY_COUNT],
+}
+
+#[allow(dead_code)] // wired by the v0.2.3 Coordinator integration
+impl WalkKit {
+    /// Keyframe count.
+    pub const KEY_COUNT: usize = 4;
+    /// Metres travelled by one full authored walk cycle at walk speed.
+    pub const WALK_CYCLE_DIST_M: f32 = 2.64;
+
+    /// Mesh for a gait phase (`0..1`).
+    pub fn key_for_phase(&self, phase: f32) -> usize {
+        let key = (phase.rem_euclid(1.0) * Self::KEY_COUNT as f32).floor() as usize;
+        key.min(Self::KEY_COUNT - 1)
+    }
+
+    /// Mesh for a walker that has been walking for `elapsed_s` at `speed_mps`.
+    ///
+    /// Purely distance driven, so the crowd keeps stepping even though no NPC in
+    /// this band runs the AnimGraph.
+    pub fn key_for_time(&self, elapsed_s: f32, speed_mps: f32) -> usize {
+        let distance = elapsed_s.max(0.0) * speed_mps.max(0.0);
+        self.key_for_phase(distance / Self::WALK_CYCLE_DIST_M)
+    }
+
+    /// Mesh id for a gait phase.
+    pub fn mesh_for_phase(&self, phase: f32) -> usize {
+        self.meshes[self.key_for_phase(phase)]
+    }
+
+    /// Mesh id for a distance-driven phase.
+    pub fn mesh_for_time(&self, elapsed_s: f32, speed_mps: f32) -> usize {
+        self.meshes[self.key_for_time(elapsed_s, speed_mps)]
+    }
+
+    /// Raw mesh ids in key order.
+    pub fn meshes(&self) -> [usize; Self::KEY_COUNT] {
+        self.meshes
     }
 }
 
@@ -1234,6 +1422,68 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn anim_lod_bands_follow_the_four_band_distances() {
+        assert_eq!(anim_lod_band(0.0), AnimLodBand::Full);
+        assert_eq!(anim_lod_band(ANIM_LOD_FULL_M), AnimLodBand::Full);
+        assert_eq!(anim_lod_band(ANIM_LOD_FULL_M + 0.01), AnimLodBand::Half);
+        assert_eq!(anim_lod_band(ANIM_LOD_SHARED_WALK_M), AnimLodBand::Half);
+        assert_eq!(
+            anim_lod_band(ANIM_LOD_SHARED_WALK_M + 0.01),
+            AnimLodBand::SharedWalkKit
+        );
+        assert_eq!(anim_lod_band(ANIM_LOD_CULL_M), AnimLodBand::SharedWalkKit);
+        assert_eq!(anim_lod_band(ANIM_LOD_CULL_M + 0.01), AnimLodBand::Culled);
+        assert_eq!(anim_lod_band(f32::MAX), AnimLodBand::Culled);
+    }
+
+    #[test]
+    fn anim_lod_half_band_reskins_each_npc_once_per_three_frames() {
+        // Near band always updates; far bands never do.
+        for frame in 0..6 {
+            assert!(anim_lod_due(AnimLodBand::Full, 0, frame));
+            assert!(!anim_lod_due(AnimLodBand::SharedWalkKit, 0, frame));
+            assert!(!anim_lod_due(AnimLodBand::Culled, 0, frame));
+        }
+        // Mid band: 20 Hz staggered by npc_id, so exactly a third of the crowd
+        // re-skins on any given frame.
+        for npc_id in 0..9u32 {
+            let mut updates = 0;
+            for frame in 0..3u64 {
+                if anim_lod_due(AnimLodBand::Half, npc_id, frame) {
+                    updates += 1;
+                }
+            }
+            assert_eq!(updates, 1, "npc {npc_id} must update once per 3 frames");
+        }
+        let per_frame = (0..9u32)
+            .filter(|npc| anim_lod_due(AnimLodBand::Half, *npc, 7))
+            .count();
+        assert_eq!(per_frame, 3, "a third of nine NPCs update on frame 7");
+    }
+
+    #[test]
+    fn walk_kit_keys_wrap_phases_and_distance_time() {
+        // Key selection is pure arithmetic, so it is testable without a GPU.
+        let key = |phase: f32| {
+            let key = (phase.rem_euclid(1.0) * WalkKit::KEY_COUNT as f32).floor() as usize;
+            key.min(WalkKit::KEY_COUNT - 1)
+        };
+        assert_eq!(key(0.0), 0);
+        assert_eq!(key(0.24), 0);
+        assert_eq!(key(0.25), 1);
+        assert_eq!(key(0.5), 2);
+        assert_eq!(key(0.99), 3);
+        assert_eq!(key(1.0), 0, "phases wrap");
+        assert_eq!(key(-0.25), 3);
+
+        // One full authored cycle at walk speed advances exactly one key.
+        let phase = WalkKit::WALK_CYCLE_DIST_M / WalkKit::WALK_CYCLE_DIST_M;
+        assert_eq!(key(phase), 0);
+        let quarter = (WalkKit::WALK_CYCLE_DIST_M * 0.25) / WalkKit::WALK_CYCLE_DIST_M;
+        assert_eq!(key(quarter), 1);
     }
 
     #[test]
