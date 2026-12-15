@@ -13,6 +13,8 @@ const MIN_PROTOCOL_VERSION = 1;
 const RAID_MIN_PROTOCOL = 3;
 /** Protocol that introduced the GTA free-roam room and the `gta_state` channel. */
 const GTA_MIN_PROTOCOL = 3;
+/** Protocol that introduced appearance mirrors, vehicle snapshots and vehicle locks. */
+const VEHICLE_MIN_PROTOCOL = 3;
 
 const VALID_CHARS = new Set(["sul", "botty", "ninja", "swat", "scifi", "punk"]);
 
@@ -40,6 +42,18 @@ const MAX_DROPS = 16;
 const MAX_GTA_PLAYERS = 4;
 const MAX_GTA_HEAT = 100;
 const MAX_GTA_TEXT = 64;
+
+/** v0.2.3 appearance mirror: 10 slots, mirrors `engine_core::APPEARANCE_SLOT_MAX`. */
+const APPEARANCE_SLOTS = 10;
+const APPEARANCE_SLOT_MAX = [1, 8, 6, 8, 16, 12, 8, 5, 3, 3];
+/** v0.2.3 vehicle snapshot bounds. */
+const MAX_VEHICLE_ID = 65_535;
+const MAX_VEHICLE_KIND = 32;
+const MAX_VEHICLE_HP = 1_000_000;
+const VEHICLE_FLAG_KNOWN = 0x1f;
+const MAX_VEHICLE_SEAT = 7;
+/** Upper bound on concurrent driver-seat locks per room. */
+const MAX_VEHICLE_LOCKS = 64;
 
 export type ModeId = "DEATHMATCH" | "GUNRACE" | "COOP_SIEGE" | "RAID" | "GTA";
 
@@ -163,6 +177,8 @@ interface PeerMeta {
   protocol: number;
   /** Stable stash key (protocol 3+); empty for legacy peers. */
   pid: string;
+  /** v0.2.3 appearance mirror (10 bytes) reported through `char_select`. */
+  appearance?: number[];
   state?: Record<string, unknown>;
 }
 
@@ -440,6 +456,97 @@ function normalizeGtaData(
   return { data };
 }
 
+/**
+ * Validates the v0.2.3 appearance mirror. Slot 0 is the layout version, slots
+ * 1..9 are the character selectors; the table mirrors
+ * `engine_core::APPEARANCE_SLOT_MAX`, so anything relayed here is guaranteed to
+ * deserialize on the Rust side. Returns the normalised 10 byte array or `null`.
+ */
+function sanitizeAppearance(raw: unknown): number[] | null {
+  if (!Array.isArray(raw) || raw.length !== APPEARANCE_SLOTS) return null;
+  const slots: number[] = [];
+  for (let i = 0; i < APPEARANCE_SLOTS; i += 1) {
+    const value = raw[i];
+    if (!isFiniteNumber(value) || !Number.isInteger(value)) return null;
+    if (value < 0 || value > APPEARANCE_SLOT_MAX[i]) return null;
+    slots.push(value);
+  }
+  return slots;
+}
+
+/**
+ * Validates a `vehicle` payload (`engine_core::NetVehicleState`). Every field
+ * is optional, so a peer that predates v0.2.3 keeps sending bare `state`
+ * frames; unknown keys are preserved so gameplay can extend the snapshot
+ * without a protocol bump.
+ */
+function normalizeVehicleState(
+  raw: unknown
+): { vehicle: Record<string, unknown> } | { error: string } {
+  if (!isPlainObject(raw)) return { error: "vehicle must be an object" };
+  const vehicle: Record<string, unknown> = { ...raw };
+
+  if (raw.id !== undefined) {
+    if (!isFiniteNumber(raw.id) || !Number.isInteger(raw.id) || raw.id < 0 || raw.id > MAX_VEHICLE_ID) {
+      return { error: `vehicle id must be an integer between 0 and ${MAX_VEHICLE_ID}` };
+    }
+    vehicle.id = raw.id;
+  }
+  if (raw.kind !== undefined) {
+    if (typeof raw.kind !== "string") return { error: "vehicle kind must be a string" };
+    vehicle.kind = raw.kind.trim().slice(0, MAX_VEHICLE_KIND);
+  }
+  for (const field of ["position", "velocity"] as const) {
+    if (raw[field] === undefined) continue;
+    const value = Array.isArray(raw[field]) ? raw[field] : [];
+    if (value.length !== 3 || !value.every(isFiniteNumber)) {
+      return { error: `vehicle ${field} must be three numbers` };
+    }
+    vehicle[field] = value.map((entry) => clampNumber(entry, -100_000, 100_000, 0));
+  }
+  if (raw.yaw !== undefined) {
+    if (!isFiniteNumber(raw.yaw)) return { error: "vehicle yaw must be a number" };
+    vehicle.yaw = clampNumber(raw.yaw, -100_000, 100_000, 0);
+  }
+  if (raw.hp !== undefined) {
+    if (!isFiniteNumber(raw.hp)) return { error: "vehicle hp must be a number" };
+    vehicle.hp = clampNumber(raw.hp, 0, MAX_VEHICLE_HP, 0);
+  }
+  if (raw.flags !== undefined) {
+    if (!isFiniteNumber(raw.flags)) return { error: "vehicle flags must be a number" };
+    const flags = Math.trunc(raw.flags);
+    if (flags < 0 || flags > 255 || (flags & ~VEHICLE_FLAG_KNOWN) !== 0) {
+      return { error: "vehicle flags must be a bit field inside 0x1f" };
+    }
+    vehicle.flags = flags;
+  }
+  return { vehicle };
+}
+
+/**
+ * Validates the additive parts of a player `state` frame. Everything else is
+ * forwarded untouched, so protocol v1/v2 frames stay byte-compatible.
+ */
+function normalizeStateFrame(
+  raw: Record<string, unknown>
+): { frame: Record<string, unknown> } | { error: string } {
+  const frame: Record<string, unknown> = { ...raw };
+
+  if (raw.vehicle !== undefined && raw.vehicle !== null) {
+    const normalized = normalizeVehicleState(raw.vehicle);
+    if ("error" in normalized) return { error: normalized.error };
+    frame.vehicle = normalized.vehicle;
+  }
+  if (raw.appearance !== undefined && raw.appearance !== null) {
+    const appearance = sanitizeAppearance(raw.appearance);
+    if (!appearance) {
+      return { error: "appearance must be a 10 byte array inside the slot table" };
+    }
+    frame.appearance = appearance;
+  }
+  return { frame };
+}
+
 export class LobbyRoom extends DurableObject<Env> {
   private nextId = 1;
   private peers = new Map<WebSocket, PeerMeta>();
@@ -451,6 +558,8 @@ export class LobbyRoom extends DurableObject<Env> {
   private raidStateSeq = 0;
   private gtaState: StoredGtaState | null = null;
   private gtaStateSeq = 0;
+  /** v0.2.3 driver-seat ownership: vehicle id -> peer id. Session scoped. */
+  private vehicleLocks = new Map<number, number>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -569,6 +678,7 @@ export class LobbyRoom extends DurableObject<Env> {
       this.raidSession = null;
       this.gtaState = null;
       this.gtaStateSeq = 0;
+      this.vehicleLocks.clear();
       const stored: StoredRoom = { mode, created_at: Date.now() };
       await this.ctx.storage.put(ROOM_KEY, stored);
     }
@@ -599,6 +709,7 @@ export class LobbyRoom extends DurableObject<Env> {
         id: p.id,
         name: p.name,
         character: p.character,
+        appearance: p.appearance ?? null,
         state: p.state ?? null,
       }));
 
@@ -623,6 +734,9 @@ export class LobbyRoom extends DurableObject<Env> {
       welcome.gta_state = this.gtaState;
       welcome.stash = pid ? await this.loadStash(pid) : null;
     }
+    if (protocol >= VEHICLE_MIN_PROTOCOL) {
+      welcome.vehicle_locks = this.vehicleLockView();
+    }
 
     server.send(JSON.stringify(welcome));
 
@@ -645,6 +759,7 @@ export class LobbyRoom extends DurableObject<Env> {
       name: p.name,
       character: p.character,
       protocol: p.protocol,
+      appearance: p.appearance ?? null,
     }));
     return Response.json({
       service: "gtcsa-sfu",
@@ -655,9 +770,25 @@ export class LobbyRoom extends DurableObject<Env> {
       raid_session: this.raidSession ? this.raidSessionView() : null,
       raid_state: this.raidState,
       gta_state: this.gtaState,
+      vehicle_locks: this.vehicleLockView(),
       count: roster.length,
       peers: roster,
     });
+  }
+
+  /** Current driver-seat locks, readable by `/info` and late joiners. */
+  private vehicleLockView(): { vehicle_id: number; id: number; name: string }[] {
+    const byId = new Map<number, string>();
+    for (const peer of this.peers.values()) {
+      byId.set(peer.id, peer.name);
+    }
+    return Array.from(this.vehicleLocks.entries())
+      .map(([vehicleId, peerId]) => ({
+        vehicle_id: vehicleId,
+        id: peerId,
+        name: byId.get(peerId) ?? "",
+      }))
+      .sort((a, b) => a.vehicle_id - b.vehicle_id);
   }
 
   private modeDescriptor(mode: ModeId): ModeDef & { player_count: number } {
@@ -792,10 +923,19 @@ export class LobbyRoom extends DurableObject<Env> {
     } else if (msgType === "raid_extract") {
       await this.handleRaidExtract(ws, meta, parsed);
     } else if (msgType === "state") {
-      meta.state = parsed;
+      const normalized = normalizeStateFrame(parsed);
+      if ("error" in normalized) {
+        this.sendTo(ws, {
+          type: "error",
+          code: "state_invalid",
+          message: normalized.error,
+        });
+        return;
+      }
+      meta.state = normalized.frame;
       this.broadcast(
         {
-          ...parsed,
+          ...normalized.frame,
           type: "state",
           id: meta.id,
           name: meta.name,
@@ -806,15 +946,33 @@ export class LobbyRoom extends DurableObject<Env> {
     } else if (msgType === "char_select") {
       const ch = String(parsed.character || "").toLowerCase();
       if (VALID_CHARS.has(ch)) {
-        meta.character = ch;
-        ws.serializeAttachment(meta);
-        this.broadcast({
+        const frame: Record<string, unknown> = {
           type: "char_select",
           id: meta.id,
           name: meta.name,
           character: ch,
-        });
+        };
+        if (parsed.appearance !== undefined && parsed.appearance !== null) {
+          const appearance = sanitizeAppearance(parsed.appearance);
+          if (!appearance) {
+            this.sendTo(ws, {
+              type: "error",
+              code: "char_select_invalid",
+              message: "appearance must be a 10 byte array inside the slot table",
+            });
+            return;
+          }
+          meta.appearance = appearance;
+          frame.appearance = appearance;
+        }
+        meta.character = ch;
+        ws.serializeAttachment(meta);
+        this.broadcast(frame);
       }
+    } else if (msgType === "vehicle_claim") {
+      this.handleVehicleClaim(ws, meta, parsed);
+    } else if (msgType === "vehicle_release") {
+      this.handleVehicleRelease(ws, meta, parsed);
     } else if (msgType === "fire" || msgType === "hit" || msgType === "respawn") {
       this.broadcast(
         {
@@ -1012,6 +1170,137 @@ export class LobbyRoom extends DurableObject<Env> {
     this.broadcastGtaState(snapshot);
   }
 
+  /**
+   * Driver-seat claim. The first protocol-3 peer to claim a vehicle owns its
+   * driver seat until it releases the seat or disconnects. Passenger seats
+   * (`seat >= 1`) are not locked: the driver lock already owns the car.
+   */
+  private handleVehicleClaim(ws: WebSocket, meta: PeerMeta, parsed: Record<string, unknown>) {
+    if ((meta.protocol ?? 1) < VEHICLE_MIN_PROTOCOL) {
+      this.sendTo(ws, {
+        type: "error",
+        code: "protocol_too_old",
+        message: `vehicle_claim requires protocol ${VEHICLE_MIN_PROTOCOL}`,
+      });
+      return;
+    }
+    const vehicleId = parsed.vehicle_id;
+    if (
+      !isFiniteNumber(vehicleId) ||
+      !Number.isInteger(vehicleId) ||
+      vehicleId < 0 ||
+      vehicleId > MAX_VEHICLE_ID
+    ) {
+      this.sendTo(ws, {
+        type: "error",
+        code: "vehicle_invalid",
+        message: `vehicle_id must be an integer between 0 and ${MAX_VEHICLE_ID}`,
+      });
+      return;
+    }
+    const seat = parsed.seat === undefined ? 0 : parsed.seat;
+    if (!isFiniteNumber(seat) || !Number.isInteger(seat) || seat < 0 || seat > MAX_VEHICLE_SEAT) {
+      this.sendTo(ws, {
+        type: "error",
+        code: "vehicle_invalid",
+        message: `seat must be an integer between 0 and ${MAX_VEHICLE_SEAT}`,
+      });
+      return;
+    }
+
+    if (seat !== 0) {
+      this.sendTo(ws, {
+        type: "vehicle_claim",
+        vehicle_id: vehicleId,
+        seat,
+        ok: true,
+        id: meta.id,
+      });
+      return;
+    }
+
+    const holder = this.vehicleLocks.get(vehicleId);
+    if (holder !== undefined && holder !== meta.id) {
+      const holderName =
+        Array.from(this.peers.values()).find((peer) => peer.id === holder)?.name ?? "";
+      this.sendTo(ws, {
+        type: "vehicle_claim",
+        vehicle_id: vehicleId,
+        seat: 0,
+        ok: false,
+        id: meta.id,
+        holder,
+        holder_name: holderName,
+        code: "vehicle_locked",
+      });
+      return;
+    }
+    if (holder === undefined) {
+      if (this.vehicleLocks.size >= MAX_VEHICLE_LOCKS) {
+        this.sendTo(ws, {
+          type: "error",
+          code: "vehicle_locks_full",
+          message: `at most ${MAX_VEHICLE_LOCKS} vehicles can be claimed at once`,
+        });
+        return;
+      }
+      this.vehicleLocks.set(vehicleId, meta.id);
+      this.broadcast({ type: "vehicle_lock", vehicle_id: vehicleId, id: meta.id, name: meta.name }, ws);
+    }
+    this.sendTo(ws, {
+      type: "vehicle_claim",
+      vehicle_id: vehicleId,
+      seat: 0,
+      ok: true,
+      id: meta.id,
+    });
+  }
+
+  /** Releases a driver-seat lock owned by the sender. */
+  private handleVehicleRelease(ws: WebSocket, meta: PeerMeta, parsed: Record<string, unknown>) {
+    if ((meta.protocol ?? 1) < VEHICLE_MIN_PROTOCOL) {
+      this.sendTo(ws, {
+        type: "error",
+        code: "protocol_too_old",
+        message: `vehicle_release requires protocol ${VEHICLE_MIN_PROTOCOL}`,
+      });
+      return;
+    }
+    const vehicleId = parsed.vehicle_id;
+    if (
+      !isFiniteNumber(vehicleId) ||
+      !Number.isInteger(vehicleId) ||
+      vehicleId < 0 ||
+      vehicleId > MAX_VEHICLE_ID
+    ) {
+      this.sendTo(ws, {
+        type: "error",
+        code: "vehicle_invalid",
+        message: `vehicle_id must be an integer between 0 and ${MAX_VEHICLE_ID}`,
+      });
+      return;
+    }
+    if (this.vehicleLocks.get(vehicleId) !== meta.id) {
+      this.sendTo(ws, {
+        type: "error",
+        code: "vehicle_not_holder",
+        message: "You do not hold that driver seat",
+      });
+      return;
+    }
+    this.vehicleLocks.delete(vehicleId);
+    this.broadcast({ type: "vehicle_unlock", vehicle_id: vehicleId, id: meta.id, name: meta.name });
+  }
+
+  /** Drops every lock held by a leaving peer so the seat becomes claimable. */
+  private releaseVehicleLocks(peerId: number, exclude?: WebSocket) {
+    for (const [vehicleId, holder] of Array.from(this.vehicleLocks.entries())) {
+      if (holder !== peerId) continue;
+      this.vehicleLocks.delete(vehicleId);
+      this.broadcast({ type: "vehicle_unlock", vehicle_id: vehicleId, id: peerId }, exclude);
+    }
+  }
+
   private vault(pid: string) {
     return this.env.PLAYER_VAULT.get(this.env.PLAYER_VAULT.idFromName(pid));
   }
@@ -1192,6 +1481,7 @@ export class LobbyRoom extends DurableObject<Env> {
     const meta = this.peers.get(ws);
     this.peers.delete(ws);
     if (meta) {
+      this.releaseVehicleLocks(meta.id, ws);
       this.broadcast({
         type: "peer_leave",
         id: meta.id,
@@ -1210,6 +1500,7 @@ export class LobbyRoom extends DurableObject<Env> {
       this.raidStateSeq = 0;
       this.gtaState = null;
       this.gtaStateSeq = 0;
+      this.vehicleLocks.clear();
       this.nextId = 1;
       this.ctx.storage
         .delete([ROOM_KEY, MODE_STATE_KEY, RAID_SESSION_KEY, RAID_STATE_KEY, GTA_STATE_KEY])

@@ -9,7 +9,7 @@ shared types in `crates/engine_core/src/net_protocol.rs`) and this Worker.
 | --- | --- | --- |
 | 1 | supported (legacy) | 4-digit lobby, `state` / `fire` / `hit` / `respawn`, character select |
 | 2 | supported | `protocol`, room `mode`, `mode_state` channel, per-mode capacity |
-| 3 | current | `RAID` room (1-4 co-op), server-anchored 25 min raid clock, `raid_state` channel, extraction points / signal smoke / drops, durable stash vault, `GTA` room with the `gta_state` channel |
+| 3 | current | `RAID` room (1-4 co-op), server-anchored 25 min raid clock, `raid_state` channel, extraction points / signal smoke / drops, durable stash vault, `GTA` room with the `gta_state` channel, v0.2.3 appearance mirror on `char_select` / `state`, `vehicle` snapshots on `state`, `vehicle_claim` / `vehicle_release` driver-seat locks |
 
 The Worker speaks v1..v3. Clients send `v=3`; omitting `v` means v1.
 
@@ -28,6 +28,11 @@ Compatibility rules:
 - v3 clients talking to a v2 Worker simply get no `raid_session`, `raid_state`,
   `stash` or `gta_state`; the client treats them as `None` and stays in v2 mode
   (degrade gracefully, do not fail the join).
+- v0.2.3 appearance and vehicle fields are additive on v3 and never bump the
+  version: `appearance` is only present when a client sends it, `vehicle` rides
+  inside `state`, and `vehicle_claim` / `vehicle_release` are new message types
+  that v1/v2 sockets never send and never receive. A v0.2.2 client keeps
+  parsing every frame because both new keys are optional.
 
 ## Connection
 
@@ -311,6 +316,152 @@ The broadcast frame is the persisted snapshot plus a `type` discriminator:
   `raid_state`, `mode_state` and the stash frames are unaffected inside a GTA
   room.
 
+## Character appearance (v0.2.3, additive on v3)
+
+`CharacterAppearance` is a gameplay type that lives in `crates/GTCSA`. The wire
+only carries a fixed **10 byte mirror**, `engine_core::CharacterAppearanceNet`,
+so `engine_core` never depends on `GTCSA`. On the wire it is a JSON array of ten
+integers:
+
+```json
+[1, 4, 3, 6, 9, 2, 1, 3, 2, 1]
+```
+
+| Slot | Field | Range | Meaning |
+| --- | --- | --- | --- |
+| 0 | `version` | `0..1` | layout version, `1` = v0.2.3; `0` is a legacy all-zero array |
+| 1 | `base_rig` | `0..8` | `0=Sul, 1=Botty, 2=Ninja, 3=Punk, 4=Swat, 5=Scifi, 6=Runner, 7=TriadGuard, 8=Police` |
+| 2 | `skin` | `0..6` | skin tone index |
+| 3 | `hair` | `0..8` | hair colour index |
+| 4 | `top` | `0..16` | top palette / fabric colourway |
+| 5 | `bottom` | `0..12` | bottom palette |
+| 6 | `accent` | `0..8` | neon trim / badge / tie |
+| 7 | `headwear` | `0..5` | `0=None, 1=BaseballCap, 2=MotorcycleHelmet, 3=RiotHelmet, 4=CyberVisor, 5=Beanie` |
+| 8 | `back_gear` | `0..3` | `0=None, 1=CourierBackpack, 2=TacticalSling, 3=ShoulderHolster` |
+| 9 | `build` | `0..3` | `0=Lean, 1=Standard, 2=Stocky, 3=Tall` |
+
+The table is `engine_core::APPEARANCE_SLOT_MAX`; the Worker checks the exact
+same bounds and rejects anything else, so every relayed array is guaranteed to
+deserialize on the Rust side. Appearance travels on two frames:
+
+- `char_select` (client -> server -> all peers), set once per outfit change and
+  on join:
+
+```json
+{ "type": "char_select", "character": "swat", "appearance": [1, 4, 3, 6, 9, 2, 1, 3, 2, 1] }
+```
+
+  The Worker stores it on the peer, so `welcome.peers[]` and `GET /lobby/:code`
+  show the current look of every peer (`appearance: null` for peers that never
+  sent one). The broadcast frame gains `appearance` only when the sender
+  supplied it, so v1/v2 peers keep receiving the old 4 key frame.
+- `state` (optional, ignored if absent): a client may repeat its appearance on
+  the per-frame state message; the Worker validates and forwards it untouched.
+
+## Vehicle snapshots (v0.2.3, additive on v3)
+
+A player driving a vehicle adds an optional `vehicle` object to the existing
+`state` frame. The Worker validates it, then relays the frame to the other
+peers exactly as before. `engine_core::NetVehicleState` defaults every field, so
+a peer that predates v0.2.3 keeps sending bare `state` frames and a v0.2.2
+client ignores the extra key.
+
+```json
+{
+  "type": "state",
+  "pos": [12.5, 0.6, -8.0],
+  "vel": [3.0, 0.0, 4.0],
+  "yaw": 1.25,
+  "hp": 100.0,
+  "vehicle": {
+    "id": 12,
+    "kind": "hk_taxi",
+    "position": [12.5, 0.6, -8.0],
+    "yaw": 1.25,
+    "velocity": [3.0, 0.0, 4.0],
+    "hp": 880.0,
+    "flags": 5
+  }
+}
+```
+
+| Field | Type | Bounds | Notes |
+| --- | --- | --- | --- |
+| `id` | integer | `0..65535` | room-stable vehicle id |
+| `kind` | string | 32 chars | archetype id owned by gameplay (`hk_taxi`, `minibus_red`, `cyber_coupe`, `delivery_van`, `police_car`, ...); not pinned by the Worker |
+| `position` | `[x, y, z]` | `-1e5..1e5` each | chassis position in metres |
+| `yaw` | number | `-1e5..1e5` | chassis heading, radians |
+| `velocity` | `[x, y, z]` | `-1e5..1e5` each | linear velocity in m/s |
+| `hp` | number | `0..1e6` | chassis hit points |
+| `flags` | integer | `0..0x1f` | bit field, see below |
+
+`flags` bits (`engine_core::vehicle_flags`): `0x01` engine on, `0x02` siren on,
+`0x04` occupied, `0x08` wrecked, `0x10` braking. Bits outside `0x1f` are
+reserved and rejected, so the vocabulary can grow without ambiguity.
+
+Validation failures produce `state_invalid` and the frame is **not** broadcast;
+the rest of the frame is never altered.
+
+## Vehicle locks (v0.2.3, v3 only)
+
+`LobbyRoom` keeps `vehicle_locks: Map<number, number>` (vehicle id -> peer id) so
+two co-op players cannot claim the driver seat of the same car. Locks live in
+Durable Object memory: they are session scoped, are **not** persisted, and are
+rebuilt by the clients re-claiming after a Durable Object restart or a room
+reset. `MAX_VEHICLE_LOCKS` caps the map at 64 vehicles per room.
+
+`vehicle_claim` (client -> server):
+
+```json
+{ "type": "vehicle_claim", "vehicle_id": 12, "seat": 0 }
+```
+
+- `vehicle_id` integer `0..65535`, `seat` integer `0..7`, default `0` (driver).
+- `seat = 0` is a **lock**: granted when the vehicle is free or already held by
+  the sender. The sender receives its result frame and the other peers receive
+  `vehicle_lock`:
+
+```json
+{ "type": "vehicle_claim", "vehicle_id": 12, "seat": 0, "ok": true, "id": 1 }
+{ "type": "vehicle_lock", "vehicle_id": 12, "id": 1, "name": "Alpha" }
+```
+
+- A second player claiming the same driver seat is refused, and only that
+  player sees the denial:
+
+```json
+{ "type": "vehicle_claim", "vehicle_id": 12, "seat": 0, "ok": false, "id": 2,
+  "holder": 1, "holder_name": "Alpha", "code": "vehicle_locked" }
+```
+
+- `seat >= 1` (passenger) is answered with `ok: true` and does **not** touch the
+  map: the driver lock already owns the car, so a second player can ride along
+  as a passenger and shoot out of the window.
+
+`vehicle_release` (client -> server):
+
+```json
+{ "type": "vehicle_release", "vehicle_id": 12 }
+```
+
+Releases the caller's own driver seat and broadcasts
+`{ "type": "vehicle_unlock", "vehicle_id": 12, "id": 1, "name": "Alpha" }` to the
+room. Releasing a seat held by someone else yields the `vehicle_not_holder`
+error and changes nothing.
+
+Contract notes:
+
+- Disconnecting releases every seat held by that peer and broadcasts one
+  `vehicle_unlock` per released vehicle, so a crashed driver never leaves a car
+  permanently claimed.
+- Emptied rooms clear the map together with the mode and snapshots, so a reused
+  4-digit code starts with no claims.
+- `welcome.vehicle_locks` (v3 only) and `GET /lobby/:code` expose the current
+  claims as `[{ "vehicle_id": 12, "id": 1, "name": "Alpha" }]`, so a late joiner
+  never needs to probe a taken car.
+- The Worker does not move vehicles, own physics or arbitrate damage: locks are
+  a fairness hint, and gameplay remains authoritative on the owning client.
+
 ## Stash vault (v3)
 
 Stash and equipment persistence lives in a second Durable Object,
@@ -388,7 +539,7 @@ WebSocket `error` frames are non-fatal and only sent to the offending socket:
 
 | `code` | Cause |
 | --- | --- |
-| `protocol_too_old` | v1 socket sent `mode_state`, or a v<3 socket sent a raid/stash frame |
+| `protocol_too_old` | v1 socket sent `mode_state`, or a v<3 socket sent a raid/stash/vehicle frame |
 | `mode_unset` | `mode_state` before the room has a mode |
 | `mode_mismatch` | `mode_state` payload `mode` differs from the room mode, or a raid/gta frame outside its room |
 | `mode_state_invalid` | `data` is not a JSON object |
@@ -401,12 +552,18 @@ WebSocket `error` frames are non-fatal and only sent to the offending socket:
 | `stash_invalid` | `stash_save.revision` is not a non-negative integer |
 | `extract_invalid` | unknown `raid_extract.extraction` |
 | `vault_unavailable` | the `PlayerVault` Durable Object could not be reached |
+| `state_invalid` | a `state` frame carried a malformed `vehicle` snapshot or appearance mirror |
+| `char_select_invalid` | `char_select.appearance` is not a 10 byte array inside the slot table |
+| `vehicle_invalid` | `vehicle_claim` / `vehicle_release` has an out of range `vehicle_id` or `seat` |
+| `vehicle_locked` | not an error frame: the `vehicle_claim` reply with `ok: false` for a taken driver seat |
+| `vehicle_not_holder` | `vehicle_release` for a seat the sender does not hold |
+| `vehicle_locks_full` | the room already holds `MAX_VEHICLE_LOCKS` (64) driver seats |
 
 ## Endpoints
 
 - `GET /health` -> `{ ok, service, protocol: 3 }`
 - `GET /lobby/:code` -> mode descriptor, `mode_state`, `raid_session`,
-  `raid_state`, `gta_state`, roster size
+  `raid_state`, `gta_state`, `vehicle_locks`, roster size
 - `GET /vault/:pid` -> durable stash record for that profile (debug helper)
 - `GET /ws?...` -> WebSocket upgrade
 
@@ -415,6 +572,10 @@ WebSocket `error` frames are non-fatal and only sent to the offending socket:
 - `engine_core::{RoomMode, RaidSessionNet, RaidStateSnapshot, RaidNetState,
   ExtractionPointNet, ExtractionState, RaidDropNet, StashNet, StashItemNet,
   RAID_MODE_ID, RAID_DURATION_SECS, RAID_EXTRACTIONS}`
+- v0.2.3 wire types:
+  `engine_core::{CharacterAppearanceNet, APPEARANCE_SLOT_MAX,
+  APPEARANCE_SCHEMA_VERSION, APPEARANCE_WIRE_LEN, NetVehicleState,
+  vehicle_flags, PeerPresenceNet}`
 - `NetClient::connect_raid(...)` / `NetClient::connect_room(..., RoomMode::Raid)`
 - `NetClient::send_raid_state(&RaidNetState)`
 - `NetClient::send_extract(extraction, credits, &items) -> request_id`
@@ -426,6 +587,13 @@ WebSocket `error` frames are non-fatal and only sent to the offending socket:
 
 Gameplay rules (which point opens when, smoke color, drop contents, raid
 success/failure) are implemented in `crates/GTCSA`, not in this Worker.
+
+The v0.2.3 client wiring (`CharacterAppearance` <-> `CharacterAppearanceNet`,
+`vehicle` on `PlayerNetState`, `vehicle_claim` / `vehicle_release` senders) and
+the `character_custom` / `vehicles` gameplay modules are separate workstreams.
+This Worker and `engine_core::net_protocol` define and enforce the contract
+above; a room can be driven with any protocol-3 WebSocket client until the
+client wiring lands.
 
 GTA client wiring (`RoomMode::Gta`, a `gta_state` serializer / inbound variant)
 is the separate client-side Phase 2a task; this Worker only defines and
@@ -456,4 +624,17 @@ Manual GTA smoke against `wrangler dev` (Node 22+ has a global `WebSocket`):
 const ws = new WebSocket("ws://127.0.0.1:8787/ws?lobby=4321&name=Alpha&char=sul&v=3&mode=GTA&pid=Alpha");
 ws.onmessage = (e) => console.log(e.data);
 ws.onopen = () => ws.send(JSON.stringify({ type: "gta_state", data: { heat: 2, cash: 500, mission_phase: "active" } }));
+```
+
+Manual v0.2.3 appearance / vehicle smoke (open the car in two tabs to watch the
+second claim being refused):
+
+```js
+const ws = new WebSocket("ws://127.0.0.1:8787/ws?lobby=4321&name=Alpha&char=swat&v=3&mode=GTA&pid=Alpha");
+ws.onmessage = (e) => console.log(e.data);
+ws.onopen = () => {
+  ws.send(JSON.stringify({ type: "char_select", character: "swat", appearance: [1, 4, 3, 6, 9, 2, 1, 3, 2, 1] }));
+  ws.send(JSON.stringify({ type: "state", pos: [0, 0, 0], hp: 100, vehicle: { id: 12, kind: "hk_taxi", position: [0, 0, 0], yaw: 0, velocity: [0, 0, 0], hp: 880, flags: 5 } }));
+  ws.send(JSON.stringify({ type: "vehicle_claim", vehicle_id: 12 }));
+};
 ```
