@@ -117,6 +117,53 @@ pub fn parked_spawns_in_chunk(
     })
 }
 
+/// Ground plates that cover the city envelope around the authored hero block.
+///
+/// Returned as `(center, half)` boxes whose **top face sits at `y = 0`**, so the
+/// player and vehicles stand at street level exactly like inside the hero.  The
+/// four rectangles tile the envelope without ever overlapping the hero block,
+/// which keeps the authored `map_hk_cyberpunk` geometry and collision untouched.
+pub fn expansion_ground_rects() -> [(Vec3, Vec3); 4] {
+    let half_y = 0.5;
+    let center_y = -half_y;
+    let hero_min = HERO_ENVELOPE_MIN;
+    let hero_max = HERO_ENVELOPE_MAX;
+    let min = CITY_BOUNDS_MIN;
+    let max = CITY_BOUNDS_MAX;
+    let half_x = (max.x - min.x) * 0.5;
+    let hero_row_half_z = (hero_max.z - hero_min.z) * 0.5;
+    [
+        // South strip (below the hero block).
+        (
+            Vec3::new((min.x + max.x) * 0.5, center_y, (min.z + hero_min.z) * 0.5),
+            Vec3::new(half_x, half_y, (hero_min.z - min.z) * 0.5),
+        ),
+        // North strip (above the hero block).
+        (
+            Vec3::new((min.x + max.x) * 0.5, center_y, (hero_max.z + max.z) * 0.5),
+            Vec3::new(half_x, half_y, (max.z - hero_max.z) * 0.5),
+        ),
+        // West strip, hero row only.
+        (
+            Vec3::new(
+                (min.x + hero_min.x) * 0.5,
+                center_y,
+                (hero_min.z + hero_max.z) * 0.5,
+            ),
+            Vec3::new((hero_min.x - min.x) * 0.5, half_y, hero_row_half_z),
+        ),
+        // East strip, hero row only.
+        (
+            Vec3::new(
+                (hero_max.x + max.x) * 0.5,
+                center_y,
+                (hero_min.z + hero_max.z) * 0.5,
+            ),
+            Vec3::new((max.x - hero_max.x) * 0.5, half_y, hero_row_half_z),
+        ),
+    ]
+}
+
 /// One-line census for the boot log / phase report.
 pub fn city_summary() -> String {
     let stats = city_metamap().stats();

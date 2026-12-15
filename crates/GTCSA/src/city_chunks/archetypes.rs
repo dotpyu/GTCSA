@@ -1322,6 +1322,22 @@ fn paint_hlod_lot(lot: &LotSpec, chunk_origin: Vec3, lot_count: usize, out: &mut
     }
 }
 
+/// One flat paving plate covering the city envelope minus the authored hero
+/// block, as a single draw.
+///
+/// The top face sits at `y = 0` so it lines up with the hero street level.  The
+/// chunk HLOD owns a block-scale ground plate too, but that plate is culled
+/// inside the high-detail radius — without this mesh the expansion reads as
+/// buildings floating over void at street level next to the generated lots.
+pub fn build_expansion_ground_mesh() -> CpuMesh {
+    let mut out = MeshBuilder::default();
+    let paving = UvMode::Atlas(FacadeMaterial::SidewalkPavingBlocks.atlas_tile());
+    for (center, half) in crate::city_chunks::geography::expansion_ground_rects() {
+        push_box(&mut out, center, half, Quat::IDENTITY, paving);
+    }
+    out.into_mesh()
+}
+
 fn paint_hlod_context(waterfront: bool, out: &mut MeshBuilder) {
     let sidewalk = UvMode::Atlas(FacadeMaterial::SidewalkPavingBlocks.atlas_tile());
     let asphalt = UvMode::Atlas(FacadeMaterial::WetHkAsphalt.atlas_tile());

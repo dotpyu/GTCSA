@@ -12,6 +12,7 @@
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
+use crate::character_custom::CharacterAppearance;
 use crate::lane_graph::{AuthoredRoadSource, LaneGraph, LaneRoute, PurePursuit, plan_lane_route};
 
 // ---------------------------------------------------------------------------
@@ -1705,8 +1706,8 @@ pub struct GtaStash {
     pub items: Vec<String>,
 }
 
-/// Everything that must survive a restart: wallet, reputation and stash.
-/// Persisted through [`GtaStashStore::save_profile`].
+/// Everything that must survive a restart: wallet, reputation, stash and the
+/// player's outfit. Persisted through [`GtaStashStore::save_profile`].
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GtaProfile {
     pub cash: i32,
@@ -1716,6 +1717,10 @@ pub struct GtaProfile {
     pub missions_completed: u32,
     #[serde(default)]
     pub events_claimed: u32,
+    /// `None` for profiles written before v0.2.3, so the boot path can fall back
+    /// to [`CharacterAppearance::player_default`] instead of the all-zero look.
+    #[serde(default)]
+    pub appearance: Option<CharacterAppearance>,
 }
 
 impl Default for GtaProfile {
@@ -1726,6 +1731,7 @@ impl Default for GtaProfile {
             stash: GtaStash::default(),
             missions_completed: 0,
             events_claimed: 0,
+            appearance: None,
         }
     }
 }
@@ -3065,6 +3071,7 @@ impl GtaState {
             stash: self.stash.clone(),
             missions_completed: self.missions_completed,
             events_claimed: self.events_claimed,
+            appearance: None,
         }
     }
 

@@ -288,6 +288,18 @@ impl CharacterAppearance {
         build_preset: 0,
     };
 
+    /// The look the local player boots with (and the fallback when the profile
+    /// has never stored an appearance): the default Sul rig wearing a baseball
+    /// cap and a courier backpack, so the attachment sockets are populated out
+    /// of the box instead of reading as a bare mannequin.
+    pub fn player_default() -> Self {
+        Self {
+            headwear_id: 1,
+            back_gear_id: 1,
+            ..Self::DEFAULT
+        }
+    }
+
     /// Base rig registry entry for this appearance.
     pub fn base_rig(&self) -> &'static BaseRig {
         base_rig(self.base_rig_id)

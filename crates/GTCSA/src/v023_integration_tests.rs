@@ -205,3 +205,246 @@ fn minimap_document_is_bounded() {
     // `budget_hit`, so the HUD pool can never overflow.
     assert_eq!(engine_render::MINIMAP_VERTEX_BUDGET, 4096);
 }
+
+// ---------------------------------------------------------------------------
+// G2: expansion collision, draw budget and player outfit
+// ---------------------------------------------------------------------------
+
+/// A carriageway midpoint near `x` inside the expansion (away from the hero).
+fn expansion_road_point(around_x: f32) -> Vec3 {
+    let map = city_metamap();
+    let mut best: Option<(f32, Vec3)> = None;
+    for lane in &map.lanes {
+        if lane.lane_kind == LaneKindTag::Junction {
+            continue;
+        }
+        let Some((start, end)) = map.lane_ends(lane.id) else {
+            continue;
+        };
+        let mid = (start + end) * 0.5;
+        if crate::city_chunks::geography::hero_envelope_contains(mid) {
+            continue;
+        }
+        let score = (mid.x - around_x).abs();
+        if best.is_none_or(|(best_score, _)| score < best_score) {
+            best = Some((score, mid));
+        }
+    }
+    best.map(|(_, mid)| mid).expect("expansion lane")
+}
+
+#[test]
+fn expansion_colliders_cover_ground_and_buildings_without_touching_hero() {
+    use crate::city_chunks::{ExpansionColliderKind, expansion_colliders};
+    let colliders = expansion_colliders();
+    let ground = colliders
+        .iter()
+        .filter(|c| c.kind == ExpansionColliderKind::Ground)
+        .count();
+    let buildings = colliders
+        .iter()
+        .filter(|c| c.kind == ExpansionColliderKind::Building)
+        .count();
+    assert_eq!(ground, 4, "four ground plates around the hero block");
+    assert_eq!(buildings, 241, "one envelope box per generated lot");
+    assert_eq!(colliders.len(), 245);
+
+    // The ground plates stop at the hero envelope: the authored block keeps its
+    // own collision, so no expansion box may overlap it.
+    let hero_min = Vec3::new(-128.0, 0.0, -128.0);
+    let hero_max = Vec3::new(128.0, 20.0, 128.0);
+    for collider in &colliders {
+        if collider.kind != ExpansionColliderKind::Ground {
+            continue;
+        }
+        let min = collider.center - collider.half;
+        let max = collider.center + collider.half;
+        let overlaps =
+            min.x < hero_max.x && max.x > hero_min.x && min.z < hero_max.z && max.z > hero_min.z;
+        assert!(!overlaps, "ground plate {min:?}..{max:?} overlaps the hero");
+        assert!(
+            (max.y - 0.0).abs() < 1e-3,
+            "ground plate top must be street level"
+        );
+    }
+    // Buildings stand on the ground, never float or sink.
+    for collider in &colliders {
+        if collider.kind != ExpansionColliderKind::Building {
+            continue;
+        }
+        let min = collider.center - collider.half;
+        assert!(min.y.abs() < 1e-3, "building box starts at y = 0");
+    }
+}
+
+#[test]
+fn expansion_walk_and_drive_do_not_fall_at_x400() {
+    use engine_physics::{ColliderKind, ColliderTag, CsMovementInput, CsPlayerController};
+    let mut world = engine_physics::HybridPhysicsWorld::new(1.0 / 128.0);
+    for collider in crate::city_chunks::expansion_colliders() {
+        world.add_static_box(
+            collider.center,
+            collider.half,
+            ColliderTag {
+                kind: ColliderKind::StaticWorld,
+                id: 0,
+                material: engine_core::MaterialKind::Concrete,
+            },
+        );
+    }
+
+    let road = expansion_road_point(400.0);
+    assert!(road.x > 300.0, "probe must be well outside the hero block");
+
+    // Walking: a standing controller must settle on the paving, not fall.
+    let mut player = CsPlayerController::new(road + Vec3::Y * 2.0);
+    let idle = CsMovementInput {
+        wish_dir: Vec3::ZERO,
+        jump: false,
+        crouch: false,
+        walk: false,
+        sprint: false,
+    };
+    for _ in 0..512 {
+        player.step(&world, idle, 1.0 / 128.0);
+        world.step();
+    }
+    assert!(
+        player.pos.y > -0.25 && player.pos.y < 0.6,
+        "player fell to y = {} at x = {}",
+        player.pos.y,
+        player.pos.x
+    );
+    assert!(player.grounded, "player never grounded in the expansion");
+
+    // Driving: a car-sized dynamic body dropped over the road must rest on it.
+    let (body, _collider) = world.add_dynamic_box(
+        road + Vec3::Y * 1.5,
+        Vec3::new(0.9, 0.45, 2.2),
+        Vec3::ZERO,
+        0.05,
+        ColliderTag {
+            kind: ColliderKind::Vehicle,
+            id: 1,
+            material: engine_core::MaterialKind::Metal,
+        },
+    );
+    for _ in 0..512 {
+        world.step();
+    }
+    let car = world.body_kinematics(body).expect("car body");
+    assert!(
+        car.pos.y > 0.1 && car.pos.y < 1.2,
+        "car chassis settled at y = {} (fell out of the world?)",
+        car.pos.y
+    );
+}
+
+#[test]
+fn expansion_high_detail_switches_before_the_street_budget_breaks() {
+    use crate::city_chunks::{
+        CITY_BATCH_LOD1_DIST, CITY_HIGH_DETAIL_DIST, city_chunk_plans, high_batch_lod_group,
+        hlod_lod_group,
+    };
+    // The expansion collapses to one HLOD draw well before the engine's 220 m
+    // chunk switch, and the LOD0 tier is narrower still.
+    assert_eq!(CITY_HIGH_DETAIL_DIST, 130.0);
+    assert_eq!(CITY_BATCH_LOD1_DIST, 48.0);
+    assert!(CITY_HIGH_DETAIL_DIST < engine_render::CHUNK_HLOD_DIST);
+    assert!(CITY_BATCH_LOD1_DIST < CITY_HIGH_DETAIL_DIST);
+
+    let plans = city_chunk_plans();
+    let aabb = engine_core::Aabb::from_center_half(Vec3::ZERO, Vec3::splat(8.0));
+    let batch = high_batch_lod_group(1, 2, aabb);
+    assert_eq!(batch.max_dist, CITY_HIGH_DETAIL_DIST);
+    assert_eq!(batch.d1, CITY_BATCH_LOD1_DIST);
+    let hlod = hlod_lod_group(3, 4, aabb);
+    assert_eq!(hlod.d1, CITY_HIGH_DETAIL_DIST);
+    assert_eq!(hlod.max_dist, engine_render::BUILDING_MAX_DIST);
+
+    // Worst case over every chunk centre: facade batches still submitted inside
+    // a radius. The early switch must keep the expansion bounded, and it must
+    // be at least twice as cheap as the engine's 220 m chunk switch.
+    let worst_at = |radius: f32| {
+        let mut worst = 0usize;
+        for probe in &plans {
+            let center = Vec3::new(
+                probe.cx as f32 * 128.0 + 64.0,
+                0.0,
+                probe.cz as f32 * 128.0 + 64.0,
+            );
+            let mut submitted = 0usize;
+            for other in &plans {
+                let min = Vec3::new(other.cx as f32 * 128.0, 0.0, other.cz as f32 * 128.0);
+                let max = min + Vec3::new(128.0, 40.0, 128.0);
+                if center.clamp(min, max).distance(center) <= radius {
+                    submitted += other.mesh.high_batches.len();
+                }
+            }
+            worst = worst.max(submitted);
+        }
+        worst
+    };
+    let worst = worst_at(CITY_HIGH_DETAIL_DIST);
+    let legacy = worst_at(engine_render::CHUNK_HLOD_DIST);
+    println!(
+        "[draw-budget] worst high-batch submissions: {CITY_HIGH_DETAIL_DIST} m = {worst}, 220 m = {legacy}"
+    );
+    assert!(
+        worst <= 64,
+        "worst-case high-batch submissions inside the radius = {worst}"
+    );
+    assert!(
+        legacy >= worst * 2,
+        "the early HLOD switch must at least halve the street batches ({legacy} -> {worst})"
+    );
+}
+
+#[test]
+fn player_default_outfit_fills_both_attachment_sockets() {
+    let appearance = CharacterAppearance::player_default();
+    assert_eq!(appearance.headwear_id, 1);
+    assert_eq!(appearance.back_gear_id, 1);
+    assert!(appearance.headwear().label() != "None");
+    assert!(appearance.back_gear().label() != "None");
+    assert_eq!(appearance.sanitized(), appearance);
+    // The legacy all-zero look still round-trips for old peers / saves.
+    assert_eq!(CharacterAppearance::DEFAULT.to_net()[7], 0);
+    assert_eq!(CharacterAppearance::DEFAULT.to_net()[8], 0);
+}
+
+#[test]
+fn outfit_selection_persists_through_the_player_profile() {
+    use crate::modes::GtaStashStore;
+    let mut path = std::env::temp_dir();
+    path.push(format!(
+        "gtcsa-outfit-{}-{}.json",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    ));
+    let chosen = CharacterAppearance {
+        headwear_id: 4,
+        back_gear_id: 2,
+        top_palette_idx: 6,
+        ..CharacterAppearance::player_default()
+    };
+    {
+        let mut store = crate::gta_persist::FileGtaStash::at(&path);
+        let mut profile = store.load_profile();
+        assert!(profile.appearance.is_none(), "fresh profiles store nothing");
+        profile.appearance = Some(chosen);
+        store.save_profile(&profile).expect("save outfit");
+    }
+    let reopened = crate::gta_persist::FileGtaStash::at(&path);
+    let profile = reopened.load_profile();
+    let restored = profile
+        .appearance
+        .unwrap_or_else(CharacterAppearance::player_default);
+    assert_eq!(restored, chosen);
+    assert_eq!(restored.headwear_id, 4);
+    assert_eq!(restored.back_gear_id, 2);
+    let _ = std::fs::remove_file(&path);
+}

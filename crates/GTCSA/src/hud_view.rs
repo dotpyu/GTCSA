@@ -28,9 +28,23 @@ const NEON_MAGENTA: [f32; 4] = [0.95, 0.25, 0.62, 1.0];
 const MUTED_TEXT: [f32; 4] = [0.62, 0.72, 0.82, 1.0];
 
 /// Menu / lobby row describing the selected outfit, headwear and back gear.
+///
+/// `[C]` / `[H]` / `[B]` are live in the splash menu and the lobby (see
+/// `GameApp::cycle_player_*`), which is where this row is drawn.
 pub fn outfit_line(appearance: &CharacterAppearance) -> String {
     format!(
-        "[C] OUTFIT {}/{}   [H] {}   [B] {}",
+        "[C] OUTFIT {}/{}   [H] HEADWEAR {}   [B] BACK GEAR {}",
+        appearance.top_palette_idx,
+        appearance.bottom_palette_idx,
+        appearance.headwear().label(),
+        appearance.back_gear().label(),
+    )
+}
+
+/// Keyless variant for the gameplay HUD, where the outfit keys are not bound.
+pub fn outfit_summary(appearance: &CharacterAppearance) -> String {
+    format!(
+        "OUTFIT {}/{}   {}   {}",
         appearance.top_palette_idx,
         appearance.bottom_palette_idx,
         appearance.headwear().label(),
@@ -2184,7 +2198,7 @@ pub fn build_hud(
         && let Some(appearance) = extras.appearance
         && let Some(radar) = panel_of(HudPanel::Radar)
     {
-        let outfit = outfit_line(appearance);
+        let outfit = outfit_summary(appearance);
         ui.text_at(
             radar.x + ui.layout.px(6.0),
             radar.bottom() + ui.layout.px(22.0),

@@ -994,6 +994,21 @@ impl GameApp {
             attachments: None,
             vehicle_locks: HashMap::new(),
         };
+        // The stored outfit seeds the local player; profiles written before
+        // v0.2.3 fall back to the default cap + courier backpack look.
+        app.player_appearance = app
+            .gta_stash
+            .load_profile()
+            .appearance
+            .unwrap_or_else(CharacterAppearance::player_default)
+            .sanitized();
+        println!(
+            "[appearance] local headwear={} back_gear={} outfit={}/{}",
+            app.player_appearance.headwear_id,
+            app.player_appearance.back_gear_id,
+            app.player_appearance.top_palette_idx,
+            app.player_appearance.bottom_palette_idx
+        );
         // `--menu-screen` opens a splash page or modal for screenshot runs.
         if app.screenshot_path.is_some() {
             match app.menu_debug {
@@ -1099,6 +1114,23 @@ impl GameApp {
     }
 
     fn handle_menu_input(&mut self, event_loop: &ActiveEventLoop, code: KeyCode) {
+        // Outfit row keys: `[C]` cycles the colourway, `[H]` the headwear and
+        // `[B]` the back gear, matching the hint the splash row prints.
+        match code {
+            KeyCode::KeyC => {
+                self.cycle_player_outfit();
+                return;
+            }
+            KeyCode::KeyH => {
+                self.cycle_player_headwear();
+                return;
+            }
+            KeyCode::KeyB => {
+                self.cycle_player_back_gear();
+                return;
+            }
+            _ => {}
+        }
         let nav = match code {
             KeyCode::ArrowUp | KeyCode::KeyW => MenuNav::Up,
             KeyCode::ArrowDown | KeyCode::KeyS => MenuNav::Down,
@@ -2325,6 +2357,33 @@ impl GameApp {
         println!("[city] {}", city.stats.summary());
         self.city_map = Some(city);
 
+        // Expansion collision (G2): the C2 chunks are visual-only, so without
+        // these boxes the player and vehicles fall out of the world outside the
+        // hero block. Four ground plates (top face at y = 0) plus one envelope
+        // box per generated building lot; the hero set stays untouched.
+        let colliders = crate::city_chunks::expansion_colliders();
+        let mut ground_colliders = 0usize;
+        let mut building_colliders = 0usize;
+        for collider in &colliders {
+            let _ = self.physics.add_static_box(
+                collider.center,
+                collider.half,
+                engine_physics::ColliderTag {
+                    kind: engine_physics::ColliderKind::StaticWorld,
+                    id: 0,
+                    material: engine_core::MaterialKind::Concrete,
+                },
+            );
+            match collider.kind {
+                crate::city_chunks::ExpansionColliderKind::Ground => ground_colliders += 1,
+                crate::city_chunks::ExpansionColliderKind::Building => building_colliders += 1,
+            }
+        }
+        println!(
+            "[city] expansion colliders ground={ground_colliders} buildings={building_colliders} total={}",
+            colliders.len()
+        );
+
         let meta = crate::city_chunks::geography::city_metamap();
         self.lane_index = Some(LaneSpatialIndex::build(meta));
         self.lane_network = Some(LaneNetwork::from_metamap(meta));
@@ -2532,6 +2591,52 @@ impl GameApp {
                 appearance.to_net(),
             ));
         }
+    }
+
+    /// `C` in the menu / lobby: next jacket + trouser colourway as one outfit.
+    fn cycle_player_outfit(&mut self) {
+        let top = crate::character_custom::TOP_PALETTE_COUNT.max(1);
+        let bottom = crate::character_custom::BOTTOM_PALETTE_COUNT.max(1);
+        self.player_appearance.top_palette_idx = (self.player_appearance.top_palette_idx + 1) % top;
+        self.player_appearance.bottom_palette_idx =
+            (self.player_appearance.bottom_palette_idx + 1) % bottom;
+        self.commit_player_appearance("outfit");
+    }
+
+    /// `H` in the menu / lobby: next headwear attachment.
+    fn cycle_player_headwear(&mut self) {
+        let count = crate::character_custom::attachments::HEADWEAR_COUNT.max(1);
+        self.player_appearance.headwear_id = (self.player_appearance.headwear_id + 1) % count;
+        self.commit_player_appearance("headwear");
+    }
+
+    /// `B` in the menu / lobby: next back-gear attachment.
+    fn cycle_player_back_gear(&mut self) {
+        let count = crate::character_custom::attachments::BACK_GEAR_COUNT.max(1);
+        self.player_appearance.back_gear_id = (self.player_appearance.back_gear_id + 1) % count;
+        self.commit_player_appearance("back gear");
+    }
+
+    /// Applies the edited outfit to the rig, publishes it to peers and writes it
+    /// back into the player profile so a restart keeps it.
+    fn commit_player_appearance(&mut self, reason: &str) {
+        self.player_appearance = self.player_appearance.sanitized();
+        if let Some(mut renderer) = self.renderer.take() {
+            self.apply_player_appearance(&mut renderer);
+            self.renderer = Some(renderer);
+        }
+        let mut profile = self.gta_stash.load_profile();
+        profile.appearance = Some(self.player_appearance);
+        if let Err(err) = self.gta_stash.save_profile(&profile) {
+            eprintln!("[appearance] profile save failed: {err}");
+        }
+        println!(
+            "[appearance] {reason} -> outfit={}/{} headwear={} back_gear={}",
+            self.player_appearance.top_palette_idx,
+            self.player_appearance.bottom_palette_idx,
+            self.player_appearance.headwear().label(),
+            self.player_appearance.back_gear().label(),
+        );
     }
 
     /// `F` while driving exits, `F` next to a drivable car enters. Returns
@@ -3871,7 +3976,10 @@ impl GameApp {
         let Some(gta) = self.mode_state.gta() else {
             return;
         };
-        let profile = gta.profile();
+        let mut profile = gta.profile();
+        // The live outfit is the truth: wallet flushes must never wipe the
+        // appearance the player picked in the menu / lobby.
+        profile.appearance = Some(self.player_appearance.sanitized());
         if let Err(err) = self.gta_stash.save_profile(&profile) {
             eprintln!("[gta] profile save failed: {err}");
         }
@@ -4281,6 +4389,17 @@ impl GameApp {
             self.toggle_cursor_lock(!self.lobby_open);
         }
         if self.lobby_open {
+            // Lobby outfit editing (the row under the character cards prints the
+            // same keys): `[C]` colourway, `[H]` headwear, `[B]` back gear.
+            if self.input.was_key_pressed(KeyCode::KeyC) {
+                self.cycle_player_outfit();
+            }
+            if self.input.was_key_pressed(KeyCode::KeyH) {
+                self.cycle_player_headwear();
+            }
+            if self.input.was_key_pressed(KeyCode::KeyB) {
+                self.cycle_player_back_gear();
+            }
             return;
         }
         // v0.2.3 [Z] swaps the minimap between the follow radar and the full
@@ -5939,12 +6058,14 @@ impl GameApp {
 
         let mut world_draws = Vec::with_capacity(512);
         map.append_world_draws(&self.destruction, &self.physics, &mut world_draws);
+        let hero_draws = world_draws.len();
         // v0.2.3 C2 expansion city: 56 generated chunks (LOD0/LOD1 inside
-        // 220 m, one HLOD draw per chunk beyond it). The four authored hero
+        // 130 m, one HLOD draw per chunk beyond it). The four authored hero
         // chunks stay in `map` untouched.
         if let Some(city) = &self.city_map {
             city.append_world_draws(&mut world_draws);
         }
+        let city_draws = world_draws.len() - hero_draws;
         // v0.2.3 drivable fleet + ambient traffic, culled to 180 m so the
         // expanded map keeps `visible_draws <= 650` from street level.
         let vehicle_light_budget = 8usize;
@@ -6008,6 +6129,7 @@ impl GameApp {
                 set.append_draws(base, &pose, &mut world_draws);
             }
         }
+        let vehicle_draws = world_draws.len() - hero_draws - city_draws;
         // Phase 4b armoured van actor: body, cab, wheels and rear doors.
         if let Some(transport) = self.mode_state.gta().and_then(|gta| gta.transport()) {
             append_transport_draws(&map.assets, transport, &mut world_draws);
@@ -6805,6 +6927,18 @@ impl GameApp {
                         .as_ref()
                         .map_or(0, |pool| pool.vehicles().len()),
                     self.vehicles.actors.len(),
+                );
+                println!(
+                    "[capture-budget] hero_draws={hero_draws} city_draws={city_draws} fleet_traffic_draws={vehicle_draws} world_draws={} visible_draws={}",
+                    renderer.stats.world_draws, renderer.stats.visible_draws
+                );
+                println!(
+                    "[capture-hero] static_boxes={} prop_visuals={} voxel_walls={} fracture_props={} mesh_batches={}",
+                    map.static_boxes.len(),
+                    map.prop_visuals.len(),
+                    self.destruction.voxel_walls.len(),
+                    self.destruction.fracture_props.len(),
+                    self.destruction.mesh_batches.len(),
                 );
                 println!(
                     "[capture-cam] cam={:?} player={:?} driven={:?} car={:?}",

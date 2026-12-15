@@ -24,8 +24,8 @@ use std::sync::OnceLock;
 
 use engine_core::Aabb;
 use engine_render::{
-    BUILDING_MAX_DIST, CHUNK_HLOD_DIST, CpuMesh, DrawCmd, GpuMesh, LOD1_DIVISIONS, LOW_MIP_SIZE,
-    LodGroup, PbrMaterial, Renderer, simplify_cpu_mesh,
+    BUILDING_MAX_DIST, CpuMesh, DrawCmd, GpuMesh, LOD1_DIVISIONS, LOW_MIP_SIZE, LodGroup,
+    PbrMaterial, Renderer, simplify_cpu_mesh,
 };
 use glam::{Mat4, Vec2, Vec3};
 use serde::Deserialize;
@@ -181,6 +181,65 @@ pub fn building_lot_aabbs() -> Vec<Aabb> {
 }
 
 // ---------------------------------------------------------------------------
+// Expansion collision (phase G2)
+// ---------------------------------------------------------------------------
+
+/// Which part of the expansion a static collider stands in for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExpansionColliderKind {
+    /// Street-level ground slab (top face at `y = 0`).
+    Ground,
+    /// Building envelope box.
+    Building,
+}
+
+/// One static box the expansion city needs so the player and vehicles stand on
+/// generated ground instead of falling out of the world.
+///
+/// Buildings use the axis-aligned envelope of their rotated footprint, exactly
+/// like the authored hero lots, because the C2 high-detail meshes are boxes too.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ExpansionCollider {
+    pub center: Vec3,
+    pub half: Vec3,
+    pub kind: ExpansionColliderKind,
+}
+
+/// Static collision for the 56 generated chunks: the four ground plates plus
+/// one envelope box per authored building lot.
+///
+/// The four hero chunks contribute nothing here — their collision stays the
+/// authored `map_hk_cyberpunk` set.
+pub fn expansion_colliders() -> Vec<ExpansionCollider> {
+    let mut out = Vec::new();
+    for (center, half) in geography::expansion_ground_rects() {
+        out.push(ExpansionCollider {
+            center,
+            half,
+            kind: ExpansionColliderKind::Ground,
+        });
+    }
+    for chunk in building_lots().generated_chunks() {
+        for lot in &chunk.lots {
+            let (sin, cos) = lot.yaw_rad.sin_cos();
+            let hx = lot.size[0].abs() * 0.5;
+            let hz = lot.size[1].abs() * 0.5;
+            let half = Vec3::new(
+                (hx * cos.abs() + hz * sin.abs()).max(0.25),
+                (lot.height_m.max(1.0) * 0.5).max(0.5),
+                (hx * sin.abs() + hz * cos.abs()).max(0.25),
+            );
+            out.push(ExpansionCollider {
+                center: Vec3::new(lot.center[0], half.y, lot.center[1]),
+                half,
+                kind: ExpansionColliderKind::Building,
+            });
+        }
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
 // CPU chunk plan (testable without a GPU)
 // ---------------------------------------------------------------------------
 
@@ -213,34 +272,46 @@ pub fn city_chunk_plans() -> Vec<CityChunkPlan> {
         .collect()
 }
 
+/// High-detail (`LOD0`/`LOD1`) radius for the generated chunks.
+///
+/// Past this distance a chunk collapses to its single HLOD draw.  The engine's
+/// default chunk switch (`CHUNK_HLOD_DIST`, `220 m`) put roughly twice as many
+/// facade batches in the street-level frustum as the draw budget allows, so the
+/// expansion switches early while the authored hero block keeps its own radii
+/// untouched.
+pub const CITY_HIGH_DETAIL_DIST: f32 = 130.0;
+/// `LOD0 -> LOD1` switch for one facade batch.
+pub const CITY_BATCH_LOD1_DIST: f32 = 48.0;
+
 /// Shared LOD ladder for one chunk facade batch.
 ///
 /// LOD0 is full detail, LOD1 is the generated `24`-grid decimation, and the
-/// batch culls exactly at [`CHUNK_HLOD_DIST`] so the separate HLOD draw is the
-/// only submission beyond `220 m`.
+/// batch culls exactly at [`CITY_HIGH_DETAIL_DIST`] so the separate HLOD draw is
+/// the only submission beyond it.
 pub fn high_batch_lod_group(lod0: usize, lod1: usize, aabb: Aabb) -> LodGroup {
     LodGroup {
         lod0,
         lod1,
         lod2: lod1,
         lod2_is_hlod: false,
-        d1: 60.0,
-        d2: CHUNK_HLOD_DIST,
-        max_dist: CHUNK_HLOD_DIST,
+        d1: CITY_BATCH_LOD1_DIST,
+        d2: CITY_HIGH_DETAIL_DIST,
+        max_dist: CITY_HIGH_DETAIL_DIST,
         local_aabb: aabb,
     }
 }
 
-/// LOD ladder for the chunk HLOD draw: empty meshes until [`CHUNK_HLOD_DIST`],
-/// then the single combined atlas mesh out to the building horizon.
+/// LOD ladder for the chunk HLOD draw: empty meshes until
+/// [`CITY_HIGH_DETAIL_DIST`], then the single combined atlas mesh out to the
+/// building horizon.
 pub fn hlod_lod_group(empty_mesh: usize, hlod_mesh: usize, aabb: Aabb) -> LodGroup {
     LodGroup {
         lod0: empty_mesh,
         lod1: empty_mesh,
         lod2: hlod_mesh,
         lod2_is_hlod: false,
-        d1: CHUNK_HLOD_DIST,
-        d2: CHUNK_HLOD_DIST,
+        d1: CITY_HIGH_DETAIL_DIST,
+        d2: CITY_HIGH_DETAIL_DIST,
         max_dist: BUILDING_MAX_DIST,
         local_aabb: aabb,
     }
@@ -302,16 +373,28 @@ pub struct HkCityMap {
     pub facade_materials: Vec<usize>,
     pub atlas_material: usize,
     pub empty_mesh: usize,
+    /// Single paving plate over the whole expansion (hero block excluded).
+    pub ground_mesh_id: usize,
     pub stats: HkCityStats,
 }
 
 impl HkCityMap {
     /// Appends one draw per high batch plus the single chunk HLOD draw.
     ///
-    /// The renderer's [`LodGroup`] then selects LOD0/LOD1 inside `220 m`, culls
-    /// the batch at `220 m`, and selects the HLOD beyond it, so the far field is
-    /// exactly one draw call per chunk.
+    /// The renderer's [`LodGroup`] then selects LOD0/LOD1 inside
+    /// [`CITY_HIGH_DETAIL_DIST`], culls the batch there, and selects the HLOD
+    /// beyond it, so the far field is exactly one draw call per chunk.
     pub fn append_world_draws(&self, out: &mut Vec<DrawCmd>) {
+        // One draw for the street-level paving, visible out to the building
+        // horizon so the expansion never reads as buildings over void.
+        out.push(DrawCmd {
+            mesh_id: self.ground_mesh_id,
+            material_id: self.atlas_material,
+            model: Mat4::IDENTITY,
+            tint: Vec3::ONE,
+            snow_weight: 0.0,
+            cast_shadow: false,
+        });
         for chunk in &self.chunks {
             let model = Mat4::from_translation(Vec3::new(
                 chunk.cx as f32 * CITY_CHUNK_SIZE_M,
@@ -429,8 +512,9 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
                 .expect("add_mesh_with_lods registers the batch ladder");
             group.lod2 = group.lod1;
             group.lod2_is_hlod = false;
-            group.d2 = CHUNK_HLOD_DIST;
-            group.max_dist = CHUNK_HLOD_DIST;
+            group.d1 = CITY_BATCH_LOD1_DIST;
+            group.d2 = CITY_HIGH_DETAIL_DIST;
+            group.max_dist = CITY_HIGH_DETAIL_DIST;
             renderer.set_lod_group(lod0, group);
             high_batches.push(HkBatchDraw {
                 material_id: facade_materials[batch.material.index()],
@@ -468,11 +552,20 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
     }
     stats.authored_chunks = building_lots().authored_chunks().count();
 
+    // One paving plate over the expansion; the four hero chunks keep their
+    // authored roads, so the plate stops at the hero envelope.
+    let ground_mesh_id = renderer.add_mesh(GpuMesh::from_cpu(
+        &renderer.ctx.device,
+        "hk_city_expansion_ground",
+        &archetypes::build_expansion_ground_mesh(),
+    ));
+
     HkCityMap {
         chunks,
         facade_materials,
         atlas_material,
         empty_mesh,
+        ground_mesh_id,
         stats,
     }
 }
@@ -674,7 +767,7 @@ mod tests {
     }
 
     #[test]
-    fn chunk_hlod_is_one_draw_call_beyond_two_hundred_twenty_metres() {
+    fn chunk_hlod_is_one_draw_call_beyond_the_high_detail_radius() {
         let plans = city_chunk_plans();
         let mut registry = LodRegistry::new();
         let aabb = Aabb::from_center_half(Vec3::ZERO, Vec3::new(64.0, 120.0, 64.0));
@@ -692,7 +785,7 @@ mod tests {
                 let lod1 = lod0 + 1;
                 registry.set(lod0, high_batch_lod_group(lod0, lod1, aabb));
                 assert!(registry.resolve(lod0, 300.0, 1.0).is_none());
-                assert!(registry.resolve(lod0, 150.0, 1.0).is_some());
+                assert!(registry.resolve(lod0, 100.0, 1.0).is_some());
                 batches += 1;
             }
             assert!(batches > 0);
@@ -747,20 +840,23 @@ mod tests {
             facade_materials: vec![1, 2],
             atlas_material: 3,
             empty_mesh: 4,
+            ground_mesh_id: 5,
             stats: HkCityStats::default(),
         };
         let mut draws = Vec::new();
         map.append_world_draws(&mut draws);
         assert_eq!(map.high_draw_count(), 3);
         assert_eq!(map.hlod_draw_count(), 2);
-        assert_eq!(draws.len(), 5);
+        // One paving plate + three batches + two HLODs.
+        assert_eq!(draws.len(), 6);
         assert_eq!(
             draws
                 .iter()
                 .filter(|draw| draw.material_id == map.atlas_material)
                 .count(),
-            2
+            3
         );
+        assert!(draws.iter().any(|draw| draw.mesh_id == 5));
         assert!(draws.iter().any(|draw| draw.mesh_id == 12));
         assert!(draws.iter().any(|draw| draw.mesh_id == 21));
     }
