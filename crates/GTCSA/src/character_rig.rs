@@ -846,6 +846,81 @@ mod tests {
         }
     }
 
+    /// Shared CS3 contract check: one skin, canonical 17 joints with identity
+    /// rest rotations, one mesh/primitive/material, feet on y=0 and an explicit
+    /// per-character target height.
+    fn assert_cs3_character_contract(relative_path: &str, height: f32) {
+        let expected = [
+            "Hips", "Spine", "Chest", "Neck", "Head",
+            "UpperArmL", "ForeArmL", "HandL", "UpperArmR", "ForeArmR", "HandR",
+            "ThighL", "ShinL", "ThighR", "ShinR", "FootL", "FootR",
+        ];
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(relative_path);
+        let (doc, buffers, imgs) =
+            gltf::import(&path).unwrap_or_else(|e| panic!("load {relative_path}: {e}"));
+        assert_eq!(doc.skins().count(), 1, "{relative_path}: one skin");
+        let skin = doc.skins().next().unwrap();
+        let joints: Vec<&str> = skin.joints().map(|j| j.name().unwrap_or("")).collect();
+        assert_eq!(joints, expected, "{relative_path}: canonical joint order");
+        for joint in skin.joints() {
+            let (_, rot, scale) = joint.transform().decomposed();
+            assert!(
+                rot[0].abs() < 1e-6 && rot[1].abs() < 1e-6 && rot[2].abs() < 1e-6
+                    && (rot[3].abs() - 1.0).abs() < 1e-6,
+                "{}: rest rotation must be identity",
+                joint.name().unwrap_or("")
+            );
+            assert!(
+                (Vec3::from(scale) - Vec3::ONE).length() < 1e-6,
+                "{}: unit rest scale",
+                joint.name().unwrap_or("")
+            );
+        }
+        assert_eq!(doc.meshes().count(), 1, "{relative_path}: one mesh");
+        let mesh = doc.meshes().next().unwrap();
+        assert_eq!(mesh.primitives().count(), 1, "{relative_path}: one primitive / draw call");
+        assert_eq!(doc.materials().count(), 1, "{relative_path}: one material");
+        assert_eq!(imgs.len(), 2, "{relative_path}: palette albedo + metal/rough images");
+        assert!(
+            doc.nodes().any(|n| n.mesh().is_some() && n.skin().is_some()),
+            "{relative_path}: skinned mesh node"
+        );
+
+        let prim = mesh.primitives().next().unwrap();
+        let reader = prim.reader(|b| Some(&buffers[b.index()]));
+        let mut min_y = f32::MAX;
+        let mut max_y = f32::MIN;
+        for p in reader.read_positions().unwrap() {
+            min_y = min_y.min(p[1]);
+            max_y = max_y.max(p[1]);
+        }
+        assert!(min_y.abs() < 0.01, "{relative_path}: feet at y=0, got {min_y}");
+        assert!(
+            (max_y - height).abs() < 0.01,
+            "{relative_path}: {height}m tall, got {max_y}"
+        );
+        for w in reader.read_weights(0).unwrap().into_f32() {
+            let sum = w[0] + w[1] + w[2] + w[3];
+            assert!((sum - 1.0).abs() < 1e-3, "{relative_path}: weights sum to 1, got {sum}");
+        }
+        for j in reader.read_joints(0).unwrap().into_u16() {
+            assert!(
+                j.iter().all(|&b| (b as usize) < BONE_COUNT),
+                "{relative_path}: joint index in range"
+            );
+        }
+    }
+
+    #[test]
+    fn silver_fox_matches_cs3_17_bone_contract() {
+        assert_cs3_character_contract("../../assets/characters/silver_fox/silver_fox.glb", 1.80);
+    }
+
+    #[test]
+    fn triad_guard_matches_cs3_17_bone_contract() {
+        assert_cs3_character_contract("../../assets/characters/triad_guard/triad_guard.glb", 2.00);
+    }
+
     #[test]
     fn converted_cc0_characters_match_cs3_17_bone_contract() {
         let expected = [

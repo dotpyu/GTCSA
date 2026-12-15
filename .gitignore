@@ -18,3 +18,10 @@ assets/characters/*.glb
 
 # Exceeds GitHub 100 MB file size limit
 assets/maps/cenote/cenote.glb
+
+# Uploaded task attachments (raw source scans) are workspace inputs, not release assets
+.attachments/
+
+# Local CPU character previews, never part of the release history
+v0.2.2-silver-fox-preview/
+v0.2.2-triad-guard-preview/
