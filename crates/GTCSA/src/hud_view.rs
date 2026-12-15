@@ -461,7 +461,9 @@ pub fn build_splash_menu(
         footer,
         [0.55, 0.66, 0.78, 1.0],
     );
-    let ver = "GTCSA 0.2.3 - CS3";
+    // The footer tracks the workspace version, so a release bump can never
+    // leave the splash advertising a stale build.
+    let ver = concat!("GTCSA ", env!("CARGO_PKG_VERSION"), " - CS3");
     ui.text_right(
         UiAnchor::BottomRight,
         -x,

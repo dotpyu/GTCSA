@@ -2364,6 +2364,7 @@ impl GameApp {
         let colliders = crate::city_chunks::expansion_colliders();
         let mut ground_colliders = 0usize;
         let mut building_colliders = 0usize;
+        let mut backstop_colliders = 0usize;
         for collider in &colliders {
             let _ = self.physics.add_static_box(
                 collider.center,
@@ -2377,10 +2378,11 @@ impl GameApp {
             match collider.kind {
                 crate::city_chunks::ExpansionColliderKind::Ground => ground_colliders += 1,
                 crate::city_chunks::ExpansionColliderKind::Building => building_colliders += 1,
+                crate::city_chunks::ExpansionColliderKind::Backstop => backstop_colliders += 1,
             }
         }
         println!(
-            "[city] expansion colliders ground={ground_colliders} buildings={building_colliders} total={}",
+            "[city] ground colliders ground={ground_colliders} backstop={backstop_colliders} buildings={building_colliders} total={}",
             colliders.len()
         );
 
@@ -2572,15 +2574,19 @@ impl GameApp {
     }
 
     /// Applies the local appearance to the player rig through the capped cache.
+    ///
+    /// Palette-UV rigs get the baked outfit material; authored GLB rigs keep
+    /// their scanned PBR set (see [`crate::character_rig::RiggedCharacter::uses_palette_uvs`]).
     fn apply_player_appearance(&mut self, renderer: &mut Renderer) {
         let appearance = self.player_appearance.sanitized();
-        let mut uploader =
-            crate::character_custom::palette_baker::RendererTextureUploader::new(renderer);
-        let material_id = self
-            .appearance_cache
-            .material_for(&appearance, &mut uploader);
-        if let Some(rig) = self.character_rig.as_mut() {
-            rig.material_id = material_id;
+        if let Some(rig) = self.character_rig.as_mut()
+            && rig.uses_palette_uvs
+        {
+            let mut uploader =
+                crate::character_custom::palette_baker::RendererTextureUploader::new(renderer);
+            rig.material_id = self
+                .appearance_cache
+                .material_for(&appearance, &mut uploader);
         }
         // Publish the sanitised 10-byte appearance so peers render the same
         // outfit (the worker sanitises it again and keeps old peers working).
@@ -6243,24 +6249,32 @@ impl GameApp {
         self.explosives
             .append_draws(&map.assets, &self.physics, &mut world_draws);
 
-        // v0.2.3 appearance: player, bots and remotes get palette materials from
-        // the cache capped at 64 variants (32 MiB), then their sockets.
+        // v0.2.3 appearance: only palette-UV procedural rigs take the cached
+        // palette material. Scanned GLB characters (the player roster, the GTA
+        // NPCs) keep their authored base colour / normal / ORM set - the palette
+        // atlas has a different UV layout and would scramble their texture.
         {
             let mut uploader =
                 crate::character_custom::palette_baker::RendererTextureUploader::new(renderer);
             let app = self.player_appearance.sanitized();
-            if let Some(rig) = self.character_rig.as_mut() {
+            if let Some(rig) = self.character_rig.as_mut()
+                && rig.uses_palette_uvs
+            {
                 rig.material_id = self.appearance_cache.material_for(&app, &mut uploader);
             }
             for bot in &mut self.bots {
                 let app = appearance_for_seed(bot.id);
-                if let Some(rig) = bot.rig.as_mut() {
+                if let Some(rig) = bot.rig.as_mut()
+                    && rig.uses_palette_uvs
+                {
                     rig.material_id = self.appearance_cache.material_for(&app, &mut uploader);
                 }
             }
             for rp in self.remotes.values_mut() {
                 let app = CharacterAppearance::from_net(rp.appearance.to_bytes()).sanitized();
-                if let Some(rig) = rp.rig.as_mut() {
+                if let Some(rig) = rp.rig.as_mut()
+                    && rig.uses_palette_uvs
+                {
                     rig.material_id = self.appearance_cache.material_for(&app, &mut uploader);
                 }
             }

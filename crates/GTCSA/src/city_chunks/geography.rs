@@ -117,51 +117,87 @@ pub fn parked_spawns_in_chunk(
     })
 }
 
-/// Ground plates that cover the city envelope around the authored hero block.
+/// How far the stitched ground reaches into the authored playable block.
+///
+/// The plates stop inside the playable rectangle by this much, so the seam can
+/// never open a sliver: the authored roads and the generated paving overlap for
+/// two metres and the player walks across without a step or a hole.
+pub const GROUND_STITCH_OVERLAP_M: f32 = 2.0;
+
+/// Ground plates that stitch the generated city to the authored hero block.
 ///
 /// Returned as `(center, half)` boxes whose **top face sits at `y = 0`**, so the
 /// player and vehicles stand at street level exactly like inside the hero.  The
-/// four rectangles tile the envelope without ever overlapping the hero block,
-/// which keeps the authored `map_hk_cyberpunk` geometry and collision untouched.
-pub fn expansion_ground_rects() -> [(Vec3, Vec3); 4] {
+/// four rectangles tile the whole city envelope except the authored playable
+/// rectangle, which the plates enter by [`GROUND_STITCH_OVERLAP_M`] only; the
+/// authored `map_hk_cyberpunk` geometry, anchors and collision never move.
+pub fn city_ground_rects() -> [(Vec3, Vec3); 4] {
     let half_y = 0.5;
     let center_y = -half_y;
-    let hero_min = HERO_ENVELOPE_MIN;
-    let hero_max = HERO_ENVELOPE_MAX;
     let min = CITY_BOUNDS_MIN;
     let max = CITY_BOUNDS_MAX;
+    let play_min = crate::map_hk_cyberpunk::PLAYABLE_BOUNDS_MIN;
+    let play_max = crate::map_hk_cyberpunk::PLAYABLE_BOUNDS_MAX;
+    // Shrink the hole by the stitch width so the plates slide *into* the
+    // authored block instead of butting against it: the seam then has two metres
+    // of shared floor and cannot crack open.
+    let inner_min = Vec3::new(
+        play_min.x + GROUND_STITCH_OVERLAP_M,
+        0.0,
+        play_min.z + GROUND_STITCH_OVERLAP_M,
+    );
+    let inner_max = Vec3::new(
+        play_max.x - GROUND_STITCH_OVERLAP_M,
+        0.0,
+        play_max.z - GROUND_STITCH_OVERLAP_M,
+    );
     let half_x = (max.x - min.x) * 0.5;
-    let hero_row_half_z = (hero_max.z - hero_min.z) * 0.5;
+    let inner_half_z = (inner_max.z - inner_min.z) * 0.5;
     [
         // South strip (below the hero block).
         (
-            Vec3::new((min.x + max.x) * 0.5, center_y, (min.z + hero_min.z) * 0.5),
-            Vec3::new(half_x, half_y, (hero_min.z - min.z) * 0.5),
+            Vec3::new((min.x + max.x) * 0.5, center_y, (min.z + inner_min.z) * 0.5),
+            Vec3::new(half_x, half_y, (inner_min.z - min.z) * 0.5),
         ),
         // North strip (above the hero block).
         (
-            Vec3::new((min.x + max.x) * 0.5, center_y, (hero_max.z + max.z) * 0.5),
-            Vec3::new(half_x, half_y, (max.z - hero_max.z) * 0.5),
+            Vec3::new((min.x + max.x) * 0.5, center_y, (inner_max.z + max.z) * 0.5),
+            Vec3::new(half_x, half_y, (max.z - inner_max.z) * 0.5),
         ),
         // West strip, hero row only.
         (
             Vec3::new(
-                (min.x + hero_min.x) * 0.5,
+                (min.x + inner_min.x) * 0.5,
                 center_y,
-                (hero_min.z + hero_max.z) * 0.5,
+                (inner_min.z + inner_max.z) * 0.5,
             ),
-            Vec3::new((hero_min.x - min.x) * 0.5, half_y, hero_row_half_z),
+            Vec3::new((inner_min.x - min.x) * 0.5, half_y, inner_half_z),
         ),
         // East strip, hero row only.
         (
             Vec3::new(
-                (hero_max.x + max.x) * 0.5,
+                (inner_max.x + max.x) * 0.5,
                 center_y,
-                (hero_min.z + hero_max.z) * 0.5,
+                (inner_min.z + inner_max.z) * 0.5,
             ),
-            Vec3::new((max.x - hero_max.x) * 0.5, half_y, hero_row_half_z),
+            Vec3::new((max.x - inner_max.x) * 0.5, half_y, inner_half_z),
         ),
     ]
+}
+
+/// Collider height at `(x, z)` for the stitched ground, or `None` when the
+/// authored playable block owns that spot.
+pub fn city_ground_height_at(x: f32, z: f32) -> Option<f32> {
+    for (center, half) in city_ground_rects() {
+        if x >= center.x - half.x
+            && x <= center.x + half.x
+            && z >= center.z - half.z
+            && z <= center.z + half.z
+        {
+            return Some(center.y + half.y);
+        }
+    }
+    None
 }
 
 /// One-line census for the boot log / phase report.

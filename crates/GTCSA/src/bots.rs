@@ -345,7 +345,18 @@ pub struct Bot {
     prev_body_yaw: f32,
     body_yaw_vel: f32,
     blocked_timer: f32,
+    /// Seconds left in the planted firing hold; set on every shot.
+    fire_hold_t: f32,
+    /// Smoothed locomotion multiplier for the fire / reposition cycle.
+    fire_move_scale: f32,
 }
+
+/// Hard cap on locomotion while the bot is shooting: 20% of its walk speed.
+const FIRE_HOLD_MOVE_CAP: f32 = 0.2;
+/// Reposition speed between bursts, as a fraction of the walk speed.
+const FIRE_REPOSITION_SCALE: f32 = 0.6;
+/// Share of the burst interval spent planted on the trigger.
+const FIRE_HOLD_INTERVAL_FRACTION: f32 = 0.55;
 
 impl Bot {
     pub fn spawn(
@@ -441,6 +452,8 @@ impl Bot {
             prev_body_yaw: std::f32::consts::PI,
             body_yaw_vel: 0.0,
             blocked_timer: 0.0,
+            fire_hold_t: 0.0,
+            fire_move_scale: 1.0,
         }
     }
 
@@ -649,6 +662,7 @@ impl Bot {
         self.frag_cooldown = (self.frag_cooldown - dt).max(0.0);
         self.report_timer = (self.report_timer - dt).max(0.0);
         self.recoil_kick = (self.recoil_kick - dt * 6.5).max(0.0);
+        self.fire_hold_t = (self.fire_hold_t - dt).max(0.0);
 
         let profile = self.profile;
         let role = self.role;
@@ -704,11 +718,36 @@ impl Bot {
             .normalize_or_zero();
         let mut shot_out = None;
 
+        if !can_see && self.alert != AlertState::Combat {
+            // Out of the fight: ease back to full locomotion instead of snapping.
+            self.fire_move_scale += (1.0 - self.fire_move_scale) * (3.0 * dt).min(1.0);
+        }
+
         if can_see {
             let dir = to_target.normalize_or_zero();
             let target_yaw = (-dir.x).atan2(-dir.z);
             self.turn_to_yaw(target_yaw, dt, 12.0);
             self.blocked_timer = 0.0;
+
+            // Firing state: the bot plants its feet on the trigger (at most 20%
+            // walk speed) and repositions between bursts. The multiplier eases
+            // in hard and out softly so the gait never snaps or jitters.
+            let target_scale = if self.fire_hold_t > 0.0 {
+                0.0
+            } else {
+                FIRE_REPOSITION_SCALE
+            };
+            let rate = if target_scale < self.fire_move_scale {
+                18.0
+            } else {
+                4.0
+            };
+            self.fire_move_scale += (target_scale - self.fire_move_scale) * (rate * dt).min(1.0);
+            let move_scale = if self.fire_hold_t > 0.0 {
+                self.fire_move_scale.min(FIRE_HOLD_MOVE_CAP)
+            } else {
+                self.fire_move_scale
+            };
 
             let right = Vec3::new(self.yaw.cos(), 0.0, -self.yaw.sin());
             let strafe_sign = ((self.id as f32 + self.fire_cooldown * 3.0).sin()).signum();
@@ -817,7 +856,7 @@ impl Bot {
                 1.8 * profile.strafe_scale() * dt
             } else {
                 profile.move_speed() * dt
-            };
+            } * move_scale;
             if desired.length_squared() > 0.01 {
                 self.try_step(world, desired, step);
             }
@@ -841,6 +880,8 @@ impl Bot {
                     profile.fire_interval()
                 };
                 self.fire_cooldown = interval + (self.id as f32 * 0.05);
+                // Plant for most of the burst interval, then reposition.
+                self.fire_hold_t = (interval * FIRE_HOLD_INTERVAL_FRACTION).clamp(0.2, 0.65);
                 self.recoil_kick = 1.0;
                 let travel_t = dist / self.weapon.spec().muzzle_speed.max(1.0);
                 let aim_pt = target_pos + Vec3::Y * 1.25 + target_vel * travel_t * 0.65;
@@ -858,16 +899,25 @@ impl Bot {
                     self.try_step(
                         world,
                         delta.normalize_or_zero(),
-                        profile.move_speed() * 1.2 * dt,
+                        profile.move_speed() * 1.2 * dt * self.fire_move_scale,
                     );
                 }
             } else if flat_to_memory.length_squared() > 0.01 && dist > 4.0 {
-                self.try_step(world, flat_to_memory, profile.move_speed() * dt);
+                self.try_step(
+                    world,
+                    flat_to_memory,
+                    profile.move_speed() * dt * self.fire_move_scale,
+                );
             }
+            // No line of sight: release the trigger hold and ease back to full
+            // speed so the bot repositions for the next burst.
+            self.fire_hold_t = 0.0;
+            self.fire_move_scale += (1.0 - self.fire_move_scale) * (3.0 * dt).min(1.0);
             self.turn_to_yaw((-flat_to_memory.x).atan2(-flat_to_memory.z), dt, 8.0);
             self.sync_colliders(world);
             if profile.is_boss() && self.fire_cooldown <= 0.0 {
                 self.fire_cooldown = profile.fire_interval() * 1.4;
+                self.fire_hold_t = (profile.fire_interval() * 1.4 * 0.5).clamp(0.2, 0.7);
                 self.recoil_kick = 1.0;
                 let spread = Vec3::new(
                     ((self.id as f32 * 2.1) % 1.0 - 0.5) * 0.10,
@@ -1226,6 +1276,78 @@ mod tests {
             bot.pos.y
         );
         assert_eq!(bot.vertical_velocity, 0.0);
+    }
+
+    #[test]
+    fn firing_bot_plants_and_repositions_between_bursts() {
+        let mut world = world();
+        world.add_static_box(
+            Vec3::new(0.0, -0.25, 0.0),
+            Vec3::new(40.0, 0.25, 40.0),
+            ColliderTag {
+                kind: ColliderKind::StaticWorld,
+                id: 0,
+                material: MaterialKind::Concrete,
+            },
+        );
+        world.step();
+        let mut bot = Bot::spawn_with_profile(
+            &mut world,
+            2,
+            String::from("TRIGGER"),
+            Team::T,
+            Vec3::new(0.0, 0.0, 0.0),
+            0,
+            BotProfile::Assault,
+        );
+        let walk = bot.profile.move_speed();
+        let target = Vec3::new(0.0, 0.0, -9.0);
+        let dt = 1.0 / 128.0;
+
+        // Run until the first shot comes out.
+        let mut fired = false;
+        for _ in 0..512 {
+            if bot
+                .update(&mut world, &[], target, Vec3::ZERO, true, dt)
+                .is_some()
+            {
+                fired = true;
+                break;
+            }
+        }
+        assert!(fired, "bot never fired at a visible target");
+        assert!(bot.fire_hold_t > 0.0, "the shot must open a firing hold");
+
+        // While firing, displacement must stay under 20% of walk speed.
+        let start = bot.pos;
+        for _ in 0..16 {
+            bot.update(&mut world, &[], target, Vec3::ZERO, true, dt);
+        }
+        let seconds = 16.0 * dt;
+        let moved = Vec3::new(bot.pos.x - start.x, 0.0, bot.pos.z - start.z).length() / seconds;
+        assert!(
+            moved <= walk * FIRE_HOLD_MOVE_CAP + 0.05,
+            "moved {moved} m/s while firing (walk {walk})"
+        );
+
+        // After the hold expires the bot repositions between bursts.
+        for _ in 0..96 {
+            bot.update(&mut world, &[], target, Vec3::ZERO, true, dt);
+        }
+        let reposition_start = bot.pos;
+        for _ in 0..32 {
+            bot.update(&mut world, &[], target, Vec3::ZERO, true, dt);
+        }
+        let reposition = Vec3::new(
+            bot.pos.x - reposition_start.x,
+            0.0,
+            bot.pos.z - reposition_start.z,
+        )
+        .length();
+        assert!(
+            reposition > 0.02,
+            "bot never repositioned between bursts ({reposition} m)"
+        );
     }
 
     #[test]

@@ -153,6 +153,11 @@ impl Default for AnimGraphState {
 pub struct RiggedCharacter {
     pub mesh_id: usize,
     pub material_id: usize,
+    /// `true` only for rigs whose UV layout was authored against the appearance
+    /// palette atlas. Scanned GLB characters (Sul, the lobby roster, the GTA
+    /// NPCs) keep their own PBR set, so swapping in the palette material would
+    /// sample the wrong texels and scramble the texture.
+    pub uses_palette_uvs: bool,
     base_verts: Vec<Vertex>,
     skinned_verts: Vec<Vertex>,
     indices: Vec<u32>,
@@ -491,6 +496,8 @@ impl RiggedCharacter {
         Some(Self {
             mesh_id,
             material_id,
+            // Authored GLB: keep the scanned base colour / normal / ORM set.
+            uses_palette_uvs: false,
             base_verts,
             skinned_verts,
             indices,
@@ -521,6 +528,7 @@ impl RiggedCharacter {
         Self {
             mesh_id,
             material_id: self.material_id,
+            uses_palette_uvs: self.uses_palette_uvs,
             base_verts: self.base_verts.clone(),
             skinned_verts,
             indices: self.indices.clone(),

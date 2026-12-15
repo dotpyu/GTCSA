@@ -187,10 +187,12 @@ pub fn building_lot_aabbs() -> Vec<Aabb> {
 /// Which part of the expansion a static collider stands in for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExpansionColliderKind {
-    /// Street-level ground slab (top face at `y = 0`).
+    /// Street-level ground slab (top face at `y = 0`), stitched into the hero.
     Ground,
     /// Building envelope box.
     Building,
+    /// Envelope-wide catch floor below the street, so nothing can fall forever.
+    Backstop,
 }
 
 /// One static box the expansion city needs so the player and vehicles stand on
@@ -205,20 +207,32 @@ pub struct ExpansionCollider {
     pub kind: ExpansionColliderKind,
 }
 
-/// Static collision for the 56 generated chunks: the four ground plates plus
-/// one envelope box per authored building lot.
+/// Static collision for the generated city: the four stitched ground plates,
+/// one envelope box per authored building lot and a single catch floor.
 ///
-/// The four hero chunks contribute nothing here — their collision stays the
-/// authored `map_hk_cyberpunk` set.
+/// The four hero chunks contribute nothing here - their collision stays the
+/// authored `map_hk_cyberpunk` set - but the ground plates overlap that block by
+/// two metres so there is no moat between Central and the expansion.
 pub fn expansion_colliders() -> Vec<ExpansionCollider> {
     let mut out = Vec::new();
-    for (center, half) in geography::expansion_ground_rects() {
+    for (center, half) in geography::city_ground_rects() {
         out.push(ExpansionCollider {
             center,
             half,
             kind: ExpansionColliderKind::Ground,
         });
     }
+    // Catch floor: 60 cm below the street, covering the whole city envelope.
+    // The authored playable block owns its own ground, so anything that slips
+    // through a hole (or off the harbour quay) lands here instead of falling
+    // out of the world.
+    let city_center = (geography::CITY_BOUNDS_MIN + geography::CITY_BOUNDS_MAX) * 0.5;
+    let city_half = (geography::CITY_BOUNDS_MAX - geography::CITY_BOUNDS_MIN) * 0.5;
+    out.push(ExpansionCollider {
+        center: Vec3::new(city_center.x, -3.0, city_center.z),
+        half: Vec3::new(city_half.x, 2.4, city_half.z),
+        kind: ExpansionColliderKind::Backstop,
+    });
     for chunk in building_lots().generated_chunks() {
         for lot in &chunk.lots {
             let (sin, cos) = lot.yaw_rad.sin_cos();
@@ -237,6 +251,12 @@ pub fn expansion_colliders() -> Vec<ExpansionCollider> {
         }
     }
     out
+}
+
+/// Ground collider height at `(x, z)`, or `None` where the authored Central
+/// block owns the floor. Used by the boundary tests.
+pub fn ground_height_at(x: f32, z: f32) -> Option<f32> {
+    geography::city_ground_height_at(x, z)
 }
 
 // ---------------------------------------------------------------------------

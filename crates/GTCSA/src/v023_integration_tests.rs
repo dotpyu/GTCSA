@@ -237,43 +237,157 @@ fn expansion_road_point(around_x: f32) -> Vec3 {
 fn expansion_colliders_cover_ground_and_buildings_without_touching_hero() {
     use crate::city_chunks::{ExpansionColliderKind, expansion_colliders};
     let colliders = expansion_colliders();
-    let ground = colliders
-        .iter()
-        .filter(|c| c.kind == ExpansionColliderKind::Ground)
-        .count();
-    let buildings = colliders
-        .iter()
-        .filter(|c| c.kind == ExpansionColliderKind::Building)
-        .count();
-    assert_eq!(ground, 4, "four ground plates around the hero block");
-    assert_eq!(buildings, 241, "one envelope box per generated lot");
-    assert_eq!(colliders.len(), 245);
+    let count = |kind| colliders.iter().filter(|c| c.kind == kind).count();
+    assert_eq!(
+        count(ExpansionColliderKind::Ground),
+        4,
+        "four stitched plates"
+    );
+    assert_eq!(
+        count(ExpansionColliderKind::Backstop),
+        1,
+        "one catch floor under the city"
+    );
+    assert_eq!(
+        count(ExpansionColliderKind::Building),
+        241,
+        "one envelope box per generated lot"
+    );
+    assert_eq!(colliders.len(), 246);
 
-    // The ground plates stop at the hero envelope: the authored block keeps its
-    // own collision, so no expansion box may overlap it.
-    let hero_min = Vec3::new(-128.0, 0.0, -128.0);
-    let hero_max = Vec3::new(128.0, 20.0, 128.0);
+    // Every plate is a street-level surface (top face at y = 0).
     for collider in &colliders {
         if collider.kind != ExpansionColliderKind::Ground {
             continue;
         }
-        let min = collider.center - collider.half;
-        let max = collider.center + collider.half;
-        let overlaps =
-            min.x < hero_max.x && max.x > hero_min.x && min.z < hero_max.z && max.z > hero_min.z;
-        assert!(!overlaps, "ground plate {min:?}..{max:?} overlaps the hero");
-        assert!(
-            (max.y - 0.0).abs() < 1e-3,
-            "ground plate top must be street level"
-        );
+        let top = collider.center.y + collider.half.y;
+        assert!(top.abs() < 1e-3, "ground plate top must be street level");
     }
-    // Buildings stand on the ground, never float or sink.
+    // Families stand on the ground, never float or sink.
     for collider in &colliders {
         if collider.kind != ExpansionColliderKind::Building {
             continue;
         }
         let min = collider.center - collider.half;
         assert!(min.y.abs() < 1e-3, "building box starts at y = 0");
+    }
+}
+
+#[test]
+fn ground_is_continuous_across_every_hero_boundary() {
+    // The old G2 plates stopped at +/-128 and left a moat between the authored
+    // playable block and the expansion. Sample points inside that moat, on the
+    // hero envelope corners and out in the generated city: all must be covered
+    // by a street-level collider.
+    let stitch = crate::city_chunks::geography::GROUND_STITCH_OVERLAP_M;
+    let samples = [
+        // East / west / north / south moat bands.
+        (PLAYABLE_BOUNDS_MAX.x + 8.0, 0.0),
+        (PLAYABLE_BOUNDS_MIN.x - 8.0, -20.0),
+        (0.0, PLAYABLE_BOUNDS_MAX.z + 16.0),
+        (-20.0, PLAYABLE_BOUNDS_MIN.z - 6.0),
+        // Hero envelope corners, previously ground-free.
+        (120.0, 120.0),
+        (-120.0, 120.0),
+        (120.0, -120.0),
+        (-120.0, -120.0),
+        // Deep expansion.
+        (400.0, 40.0),
+        (-300.0, 200.0),
+        (880.0, 500.0),
+        // The seam itself, two metres outside the authored block.
+        (PLAYABLE_BOUNDS_MAX.x + 0.5, 10.0),
+        (PLAYABLE_BOUNDS_MIN.x - 0.5, 10.0),
+        (10.0, PLAYABLE_BOUNDS_MAX.z + 0.5),
+        (10.0, PLAYABLE_BOUNDS_MIN.z - 0.5),
+    ];
+    for (x, z) in samples {
+        let height = crate::city_chunks::ground_height_at(x, z)
+            .unwrap_or_else(|| panic!("no ground collider at ({x}, {z})"));
+        assert!(height.abs() < 1e-3, "ground at ({x}, {z}) is y = {height}");
+    }
+    // The plates are allowed to bite `stitch` metres into the authored block so
+    // the seam cannot crack, but no further.
+    let inside = PLAYABLE_BOUNDS_MAX.x - stitch - 1.0;
+    assert!(
+        crate::city_chunks::ground_height_at(inside, 0.0).is_none(),
+        "the authored Central block keeps its own ground"
+    );
+    assert!(
+        crate::city_chunks::ground_height_at(PLAYABLE_BOUNDS_MAX.x - stitch + 0.5, 0.0).is_some(),
+        "the stitch skirt must cover the seam"
+    );
+}
+
+#[test]
+fn walking_across_the_hero_boundary_never_drops_below_street_level() {
+    use engine_physics::{ColliderKind, ColliderTag, CsMovementInput, CsPlayerController};
+    let mut world = engine_physics::HybridPhysicsWorld::new(1.0 / 128.0);
+    // Stand-in for the authored Central ground: the real map owns this slab, the
+    // expansion plates are not allowed to replace it.
+    world.add_static_box(
+        Vec3::new(
+            (PLAYABLE_BOUNDS_MIN.x + PLAYABLE_BOUNDS_MAX.x) * 0.5,
+            -0.5,
+            (PLAYABLE_BOUNDS_MIN.z + PLAYABLE_BOUNDS_MAX.z) * 0.5,
+        ),
+        Vec3::new(
+            (PLAYABLE_BOUNDS_MAX.x - PLAYABLE_BOUNDS_MIN.x) * 0.5,
+            0.5,
+            (PLAYABLE_BOUNDS_MAX.z - PLAYABLE_BOUNDS_MIN.z) * 0.5,
+        ),
+        ColliderTag {
+            kind: ColliderKind::StaticWorld,
+            id: 1,
+            material: engine_core::MaterialKind::Concrete,
+        },
+    );
+    for collider in crate::city_chunks::expansion_colliders() {
+        world.add_static_box(
+            collider.center,
+            collider.half,
+            ColliderTag {
+                kind: ColliderKind::StaticWorld,
+                id: 0,
+                material: engine_core::MaterialKind::Concrete,
+            },
+        );
+    }
+    for (start, wish) in [
+        // Walk west from the eastern moat into Central.
+        (
+            Vec3::new(PLAYABLE_BOUNDS_MAX.x + 6.0, 0.3, 0.0),
+            Vec3::new(-1.0, 0.0, 0.0),
+        ),
+        // Walk south from the northern moat into Central.
+        (
+            Vec3::new(0.0, 0.3, PLAYABLE_BOUNDS_MAX.z + 6.0),
+            Vec3::new(0.0, 0.0, -1.0),
+        ),
+    ] {
+        let mut player = CsPlayerController::new(start);
+        let input = CsMovementInput {
+            wish_dir: wish,
+            jump: false,
+            crouch: false,
+            walk: false,
+            sprint: false,
+        };
+        let mut lowest = f32::MAX;
+        for _ in 0..256 {
+            player.step(&world, input, 1.0 / 128.0);
+            world.step();
+            lowest = lowest.min(player.pos.y);
+        }
+        assert!(
+            lowest > -0.3,
+            "walking across the seam dropped to y = {lowest}"
+        );
+        assert!(
+            player.pos.y > -0.25 && player.pos.y < 0.6,
+            "ended at y = {} from {start:?}",
+            player.pos.y
+        );
     }
 }
 
