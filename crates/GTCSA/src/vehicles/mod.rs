@@ -28,7 +28,7 @@ pub mod prop_impact;
 use std::path::Path;
 
 use engine_physics::{BodyKinematics, ColliderHandle, HybridPhysicsWorld, RigidBodyHandle};
-use glam::Vec3;
+use glam::{Quat, Vec3};
 
 use crate::vehicle_glb::{VehicleGraph, WheelCorner};
 
@@ -591,6 +591,44 @@ pub enum VehicleEvent {
     },
 }
 
+/// Slab test of a world-space segment against a body-local box.
+///
+/// Returns `(t, point)` with `t` in `0..=1` along `from → to`.
+fn segment_hits_box(
+    from: Vec3,
+    to: Vec3,
+    center: Vec3,
+    rot: Quat,
+    half: Vec3,
+) -> Option<(f32, Vec3)> {
+    let inv = rot.inverse();
+    let local_from = inv * (from - center);
+    let local_to = inv * (to - center);
+    let delta = local_to - local_from;
+    let mut t_min = 0.0f32;
+    let mut t_max = 1.0f32;
+    for axis in 0..3 {
+        let origin = local_from[axis];
+        let direction = delta[axis];
+        let extent = half[axis];
+        if direction.abs() < 1e-6 {
+            if origin < -extent || origin > extent {
+                return None;
+            }
+            continue;
+        }
+        let t1 = (-extent - origin) / direction;
+        let t2 = (extent - origin) / direction;
+        let (near, far) = if t1 < t2 { (t1, t2) } else { (t2, t1) };
+        t_min = t_min.max(near);
+        t_max = t_max.min(far);
+        if t_min > t_max {
+            return None;
+        }
+    }
+    Some((t_min, from + (to - from) * t_min))
+}
+
 /// Owns every spawned vehicle, the active driver and the event queue.
 #[derive(Default)]
 pub struct VehicleManager {
@@ -778,12 +816,47 @@ impl VehicleManager {
                 VehicleInput::NEUTRAL
             };
             let mut wheels = self.actors[index].wheels;
+            let speed_before = self.actors[index].last_speed.abs();
             let step = step_raycast_vehicle(world, body, &rig, &spec, wheel_input, dt, &mut wheels);
             let mut events = Vec::new();
             {
                 let actor = &mut self.actors[index];
                 actor.wheels = wheels;
                 actor.last_speed = step.forward_speed;
+                // A wall / barrier / other car stops the hull under throttle:
+                // route it through `apply_solid_impact` so dents, hull damage
+                // and the 4 s engine fire all behave like a prop-smash hit.
+                let speed_after = step.forward_speed.abs();
+                if driven
+                    && !actor.destroyed
+                    && input.throttle.abs() > 0.15
+                    && speed_before > prop_impact::SOLID_IMPACT_SPEED
+                    && speed_after < speed_before * 0.5
+                    && let Some(kin) = world.body_kinematics(body)
+                {
+                    let impact = SolidImpact {
+                        point: kin.pos + kin.forward() * rig.collision_half.z,
+                        normal: -kin.forward(),
+                        relative_speed: speed_before,
+                        damage: hull_damage(speed_before),
+                    };
+                    let started_fire = actor.apply_solid_impact(&kin, &impact);
+                    events.push(VehicleEvent::Dent {
+                        id,
+                        kind: actor.kind,
+                        position: impact.point,
+                        severity: (impact.damage / 200.0).clamp(0.05, 1.0),
+                        damage: impact.damage,
+                    });
+                    if started_fire {
+                        events.push(VehicleEvent::EngineFire {
+                            id,
+                            kind: actor.kind,
+                            position: kin.pos,
+                            seconds: ENGINE_FIRE_SECS,
+                        });
+                    }
+                }
                 actor.horn_secs = (actor.horn_secs - dt).max(0.0);
                 actor.door_lock_secs = (actor.door_lock_secs - dt).max(0.0);
                 let just_started_fire =
@@ -813,6 +886,65 @@ impl VehicleManager {
             }
             self.events.extend(events);
         }
+    }
+
+    /// Small-arms segment test against every live hull. Returns the nearest
+    /// `(vehicle id, impact point)` and applies `damage` to that hull.
+    pub fn bullet_hit(
+        &mut self,
+        world: &HybridPhysicsWorld,
+        from: Vec3,
+        to: Vec3,
+        damage: f32,
+    ) -> Option<(u32, Vec3)> {
+        let mut best: Option<(f32, u32, Vec3)> = None;
+        for actor in &self.actors {
+            if actor.destroyed {
+                continue;
+            }
+            let Some(kin) = actor.body_kinematics(world) else {
+                continue;
+            };
+            let Some((t, point)) =
+                segment_hits_box(from, to, kin.pos, kin.rot, actor.rig.collision_half)
+            else {
+                continue;
+            };
+            if best.is_none_or(|(best_t, _, _)| t < best_t) {
+                best = Some((t, actor.id, point));
+            }
+        }
+        let (_, id, point) = best?;
+        self.actor_mut(id)?.apply_damage(damage);
+        Some((id, point))
+    }
+
+    /// Radial explosion damage with linear falloff. Returns the hulls hit.
+    pub fn apply_blast(
+        &mut self,
+        world: &HybridPhysicsWorld,
+        center: Vec3,
+        radius: f32,
+        max_damage: f32,
+    ) -> Vec<(u32, Vec3)> {
+        let mut hits = Vec::new();
+        for index in 0..self.actors.len() {
+            let Some(kin) = self.actors[index].body_kinematics(world) else {
+                continue;
+            };
+            let distance = kin.pos.distance(center);
+            if distance > radius {
+                continue;
+            }
+            let damage = max_damage * (1.0 - distance / radius).clamp(0.0, 1.0);
+            if damage <= 0.0 {
+                continue;
+            }
+            let id = self.actors[index].id;
+            self.actors[index].apply_damage(damage);
+            hits.push((id, kin.pos));
+        }
+        hits
     }
 
     /// Sweeps the driven vehicle's hull through the street props, applying the

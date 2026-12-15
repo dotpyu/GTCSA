@@ -158,6 +158,28 @@ pub fn building_lots_json() -> &'static str {
     BUILDING_LOTS_DOCUMENT
 }
 
+/// World-space bounding box of every authored lot, used by the minimap adapter
+/// and by vehicle spawn clearance checks.
+pub fn building_lot_aabbs() -> Vec<Aabb> {
+    let mut out = Vec::new();
+    for chunk in &building_lots().chunks {
+        for lot in &chunk.lots {
+            let (sin, cos) = lot.yaw_rad.sin_cos();
+            let hx = lot.size[0].abs() * 0.5;
+            let hz = lot.size[1].abs() * 0.5;
+            // Axis-aligned envelope of the rotated footprint.
+            let ex = hx * cos.abs() + hz * sin.abs();
+            let ez = hx * sin.abs() + hz * cos.abs();
+            let half_y = (lot.height_m.max(1.0) * 0.5).max(0.5);
+            out.push(Aabb::from_center_half(
+                Vec3::new(lot.center[0], half_y, lot.center[1]),
+                Vec3::new(ex, half_y, ez),
+            ));
+        }
+    }
+    out
+}
+
 // ---------------------------------------------------------------------------
 // CPU chunk plan (testable without a GPU)
 // ---------------------------------------------------------------------------

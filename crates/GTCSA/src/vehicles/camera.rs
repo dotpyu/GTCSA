@@ -6,7 +6,7 @@
 //! [raycast](engine_physics::cast_ray_world) uses world geometry only, so vehicles,
 //! debris and bots never make the camera snap around.
 
-use engine_physics::{HybridPhysicsWorld, cast_ray_world};
+use engine_physics::{ColliderKind, HybridPhysicsWorld, cast_ray_world};
 use glam::Vec3;
 
 /// Seconds without mouse input before the camera drifts back behind the car.
@@ -52,6 +52,10 @@ pub struct ChaseCamera {
     pub target: Vec3,
     /// Damage / explosion camera shake amount (decays).
     pub shake: f32,
+    /// Actor id of the hull being driven. Only that vehicle is pierced by the
+    /// occlusion probe; every other vehicle is a solid occluder so the boom
+    /// never parks inside a parked car.
+    pub pierce_vehicle: Option<u32>,
     fov_deg: f32,
     time: f32,
     initialized: bool,
@@ -67,6 +71,7 @@ impl ChaseCamera {
             position: vehicle_pos,
             target: vehicle_pos,
             shake: 0.0,
+            pierce_vehicle: None,
             fov_deg: 74.0,
             time: 0.0,
             initialized: false,
@@ -140,9 +145,31 @@ impl ChaseCamera {
         .normalize_or_zero();
 
         // Occlusion: shorten the boom until the wall is behind the near plane.
+        // The driven hull is pierced (the probe starts above its roof, so it
+        // only matters when the boom dips), every other vehicle counts as an
+        // occluder: the boom must not park inside a parked car.
         let mut distance = base_distance;
-        if let Some(hit) = cast_ray_world(world, target, dir, base_distance + 0.2) {
-            distance = (hit.distance - 0.42).clamp(CHASE_CAMERA_MIN_DISTANCE, base_distance);
+        let mut probe = target;
+        let mut travelled = 0.0f32;
+        let mut remaining = base_distance + 0.2;
+        for _ in 0..3 {
+            let Some(hit) = cast_ray_world(world, probe, dir, remaining) else {
+                break;
+            };
+            let pierce =
+                hit.tag.kind == ColliderKind::Vehicle && self.pierce_vehicle == Some(hit.tag.id);
+            if !pierce {
+                distance = (travelled + hit.distance - 0.42)
+                    .clamp(CHASE_CAMERA_MIN_DISTANCE, base_distance);
+                break;
+            }
+            let step = hit.distance + 0.05;
+            if step >= remaining {
+                break;
+            }
+            probe += dir * step;
+            travelled += step;
+            remaining -= step;
         }
         self.distance += (distance - self.distance) * (dt * 14.0).min(1.0);
 

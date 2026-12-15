@@ -174,6 +174,8 @@ pub struct RemotePlayer {
     pub id: u32,
     pub name: String,
     pub character: CharacterChoice,
+    /// v0.2.3 appearance published by the peer (default look for v0.2.2 peers).
+    pub appearance: engine_core::CharacterAppearanceNet,
     pub pos: Vec3,
     pub target_pos: Vec3,
     pub vel: Vec3,
@@ -297,6 +299,7 @@ impl RemotePlayer {
             id,
             name,
             character,
+            appearance: engine_core::CharacterAppearanceNet::default(),
             pos,
             target_pos: pos,
             vel: Vec3::ZERO,

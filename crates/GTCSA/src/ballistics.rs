@@ -240,7 +240,9 @@ impl BallisticsSystem {
         net: Option<&NetClient>,
         killfeed: &mut Vec<(String, f32)>,
         dt: f32,
+        vehicles: Option<&mut crate::vehicles::VehicleManager>,
     ) {
+        let mut vehicles = vehicles;
         for ml in &mut self.muzzle_lights {
             ml.1 -= dt;
         }
@@ -422,6 +424,21 @@ impl BallisticsSystem {
                                 self.spawn_sparks_hit(&hit.pos, Vec3::new(0.95, 0.12, 0.12), 10);
                             }
                         }
+                        self.bullets.swap_remove(i);
+                        continue;
+                    }
+                    ColliderKind::Vehicle => {
+                        // v0.2.3 drivable fleet: small arms chew the hull and
+                        // leave bullet holes without piercing the chassis.
+                        if let Some(vehicles) = vehicles.as_deref_mut()
+                            && let Some(actor) = vehicles.actor_mut(hit.tag.id)
+                        {
+                            actor.apply_damage(b.damage);
+                        }
+                        push_sparks(&mut self.particles, hit.pos, Vec3::new(1.25, 0.72, 0.22), 7);
+                        audio.play_3d(SoundId::CasingBounce, hit.pos, -6.0);
+                        let h_sz = (b.carve_radius * 0.28).clamp(0.05, 0.10);
+                        b_hole_queue.push((hit.pos, hit.normal, MaterialKind::Metal, h_sz));
                         self.bullets.swap_remove(i);
                         continue;
                     }

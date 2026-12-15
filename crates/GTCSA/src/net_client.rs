@@ -1,3 +1,4 @@
+use engine_core::{CharacterAppearanceNet, NetVehicleState};
 use engine_core::{
     GameMode, GtaNetState, GtaStateSnapshot, ModeConfig, ModeStateData, ModeStateSnapshot,
     PROTOCOL_VERSION, RaidNetState, RaidSessionNet, RaidStateSnapshot, RoomMode, StashItemNet,
@@ -79,7 +80,7 @@ impl CharacterChoice {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PlayerNetState {
     pub pos: [f32; 3],
     pub vel: [f32; 3],
@@ -92,6 +93,13 @@ pub struct PlayerNetState {
     pub aim_blend: f32,
     pub weapon_idx: u8,
     pub hp: f32,
+    /// v0.2.3 custom character mirror. Defaults for v0.2.2 peers that omit it.
+    #[serde(default)]
+    pub appearance: CharacterAppearanceNet,
+    /// v0.2.3 driven-vehicle snapshot; omitted entirely while on foot so old
+    /// peers keep parsing the frame.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vehicle: Option<NetVehicleState>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -126,6 +134,8 @@ pub enum NetInbound {
         id: u32,
         name: String,
         character: CharacterChoice,
+        /// v0.2.3 appearance mirror relayed by the Worker.
+        appearance: CharacterAppearanceNet,
     },
     PeerLeave {
         id: u32,
@@ -133,6 +143,7 @@ pub enum NetInbound {
     CharSelect {
         id: u32,
         character: CharacterChoice,
+        appearance: CharacterAppearanceNet,
     },
     State {
         id: u32,
@@ -169,6 +180,23 @@ pub enum NetInbound {
     GtaState {
         snapshot: GtaStateSnapshot,
     },
+    /// v0.2.3 driver-seat lock broadcast when a peer claims a vehicle.
+    VehicleLock {
+        vehicle_id: u32,
+        holder: u32,
+        name: String,
+    },
+    /// v0.2.3 reply to this peer's `vehicle_claim`.
+    VehicleClaimResult {
+        vehicle_id: u32,
+        ok: bool,
+        holder: Option<u32>,
+    },
+    /// v0.2.3 driver-seat release (explicit or on disconnect).
+    VehicleRelease {
+        vehicle_id: u32,
+        holder: u32,
+    },
     /// Authoritative stash after a load, save or extraction payout.
     Stash {
         stash: StashNet,
@@ -199,7 +227,17 @@ pub enum NetInbound {
 
 enum NetOutbound {
     State(PlayerNetState),
-    CharSelect(CharacterChoice),
+    CharSelect {
+        character: CharacterChoice,
+        appearance: CharacterAppearanceNet,
+    },
+    VehicleClaim {
+        vehicle_id: u32,
+        seat: u8,
+    },
+    VehicleRelease {
+        vehicle_id: u32,
+    },
     Fire {
         origin: [f32; 3],
         dir: [f32; 3],
@@ -240,6 +278,8 @@ pub struct NetClient {
     #[allow(dead_code)]
     pub username: String,
     pub character: CharacterChoice,
+    /// v0.2.3 appearance published through `char_select` and every `state`.
+    pub appearance: CharacterAppearanceNet,
     /// Room requested on join; v3 adds [`RoomMode::Raid`].
     pub room_mode: RoomMode,
     /// Room mode descriptor negotiated on join, if the Worker speaks v2+.
@@ -322,6 +362,7 @@ impl NetClient {
             lobby: lobby.to_string(),
             username: clean_name,
             character,
+            appearance: CharacterAppearanceNet::default(),
             room_mode,
             mode_config: None,
             raid_session: None,
@@ -389,7 +430,33 @@ impl NetClient {
 
     pub fn send_char_select(&mut self, ch: CharacterChoice) {
         self.character = ch;
-        let _ = self.tx_out.send(NetOutbound::CharSelect(ch));
+        let _ = self.tx_out.send(NetOutbound::CharSelect {
+            character: ch,
+            appearance: self.appearance,
+        });
+    }
+
+    /// Publishes the v0.2.3 appearance through `char_select` so peers (and the
+    /// lobby preview) see the new outfit immediately.
+    pub fn send_appearance(&mut self, appearance: CharacterAppearanceNet) {
+        self.appearance = appearance;
+        let _ = self.tx_out.send(NetOutbound::CharSelect {
+            character: self.character,
+            appearance,
+        });
+    }
+
+    /// Claims the driver seat of `vehicle_id` (0 is the only locked seat).
+    pub fn send_vehicle_claim(&self, vehicle_id: u32) {
+        let _ = self.tx_out.send(NetOutbound::VehicleClaim {
+            vehicle_id,
+            seat: 0,
+        });
+    }
+
+    /// Releases a previously claimed driver seat.
+    pub fn send_vehicle_release(&self, vehicle_id: u32) {
+        let _ = self.tx_out.send(NetOutbound::VehicleRelease { vehicle_id });
     }
 
     pub fn send_fire(&self, origin: [f32; 3], dir: [f32; 3], weapon_idx: u8) {
@@ -553,24 +620,49 @@ fn run_ws_loop(url: &str, rx_out: Receiver<NetOutbound>, tx_in: Sender<NetInboun
                     let _ = tx_in.send(NetInbound::Disconnected("Disconnected".into()));
                     return;
                 }
-                NetOutbound::State(s) => serde_json::json!({
-                    "type": "state",
-                    "pos": s.pos,
-                    "vel": s.vel,
-                    "yaw": s.yaw,
-                    "pitch": s.pitch,
-                    "body_yaw": s.body_yaw,
-                    "crouch_t": s.crouch_t,
-                    "pre_jump_t": s.pre_jump_t,
-                    "grounded": s.grounded,
-                    "aim_blend": s.aim_blend,
-                    "weapon_idx": s.weapon_idx,
-                    "hp": s.hp,
+                NetOutbound::State(s) => {
+                    let mut frame = serde_json::json!({
+                        "type": "state",
+                        "pos": s.pos,
+                        "vel": s.vel,
+                        "yaw": s.yaw,
+                        "pitch": s.pitch,
+                        "body_yaw": s.body_yaw,
+                        "crouch_t": s.crouch_t,
+                        "pre_jump_t": s.pre_jump_t,
+                        "grounded": s.grounded,
+                        "aim_blend": s.aim_blend,
+                        "weapon_idx": s.weapon_idx,
+                        "hp": s.hp,
+                        "appearance": s.appearance.to_bytes(),
+                    });
+                    // Omit the vehicle payload entirely while on foot so a
+                    // v0.2.2 peer's frame stays byte-identical.
+                    if let Some(vehicle) = s.vehicle
+                        && let Ok(value) = serde_json::to_value(&vehicle)
+                    {
+                        frame["vehicle"] = value;
+                    }
+                    frame.to_string()
+                }
+                NetOutbound::CharSelect {
+                    character,
+                    appearance,
+                } => serde_json::json!({
+                    "type": "char_select",
+                    "character": character.as_str(),
+                    "appearance": appearance.to_bytes(),
                 })
                 .to_string(),
-                NetOutbound::CharSelect(ch) => serde_json::json!({
-                    "type": "char_select",
-                    "character": ch.as_str(),
+                NetOutbound::VehicleClaim { vehicle_id, seat } => serde_json::json!({
+                    "type": "vehicle_claim",
+                    "vehicle_id": vehicle_id,
+                    "seat": seat,
+                })
+                .to_string(),
+                NetOutbound::VehicleRelease { vehicle_id } => serde_json::json!({
+                    "type": "vehicle_release",
+                    "vehicle_id": vehicle_id,
                 })
                 .to_string(),
                 NetOutbound::Fire {
@@ -666,6 +758,14 @@ fn run_ws_loop(url: &str, rx_out: Receiver<NetOutbound>, tx_in: Sender<NetInboun
     }
 }
 
+/// v0.2.3 appearance mirror from a relayed presence frame; absent or malformed
+/// values fall back to the default look so old peers never break parsing.
+fn parse_appearance(value: Option<&serde_json::Value>) -> CharacterAppearanceNet {
+    value
+        .and_then(|v| serde_json::from_value(v.clone()).ok())
+        .unwrap_or_default()
+}
+
 fn parse_inbound(txt: &str) -> Option<NetInbound> {
     let v: serde_json::Value = serde_json::from_str(txt).ok()?;
     let t = v.get("type")?.as_str()?;
@@ -710,6 +810,7 @@ fn parse_inbound(txt: &str) -> Option<NetInbound> {
             id: v.get("id")?.as_u64()? as u32,
             name: v.get("name")?.as_str()?.to_string(),
             character: CharacterChoice::from_str(v.get("character")?.as_str()?),
+            appearance: parse_appearance(v.get("appearance")),
         }),
         "peer_leave" => Some(NetInbound::PeerLeave {
             id: v.get("id")?.as_u64()? as u32,
@@ -717,6 +818,25 @@ fn parse_inbound(txt: &str) -> Option<NetInbound> {
         "char_select" => Some(NetInbound::CharSelect {
             id: v.get("id")?.as_u64()? as u32,
             character: CharacterChoice::from_str(v.get("character")?.as_str()?),
+            appearance: parse_appearance(v.get("appearance")),
+        }),
+        "vehicle_lock" => Some(NetInbound::VehicleLock {
+            vehicle_id: v.get("vehicle_id")?.as_u64()? as u32,
+            holder: v.get("id")?.as_u64()? as u32,
+            name: v
+                .get("name")
+                .and_then(|s| s.as_str())
+                .unwrap_or("Player")
+                .to_string(),
+        }),
+        "vehicle_claim" => Some(NetInbound::VehicleClaimResult {
+            vehicle_id: v.get("vehicle_id")?.as_u64()? as u32,
+            ok: v.get("ok").and_then(|b| b.as_bool()).unwrap_or(false),
+            holder: v.get("holder").and_then(|h| h.as_u64()).map(|h| h as u32),
+        }),
+        "vehicle_release" => Some(NetInbound::VehicleRelease {
+            vehicle_id: v.get("vehicle_id")?.as_u64()? as u32,
+            holder: v.get("id").and_then(|h| h.as_u64()).unwrap_or(0) as u32,
         }),
         "state" => {
             let id = v.get("id")?.as_u64()? as u32;
