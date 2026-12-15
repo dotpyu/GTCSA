@@ -17,6 +17,7 @@ Exit status is non-zero when any check fails.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import struct
@@ -143,6 +144,10 @@ def validate(path, manifest_entry=None, quiet=False):
         return ck
 
     # --- asset / structure ------------------------------------------------
+    with open(path, "rb") as handle:
+        ck.stats["sha256"] = hashlib.sha256(handle.read()).hexdigest()
+    skins = doc.get("skins", [])
+    ck.stats["bones"] = len(skins[0].get("joints", [])) if skins else 0
     asset = doc.get("asset", {})
     if asset.get("version") != "2.0":
         ck.fail("asset.version is not 2.0")
@@ -404,6 +409,11 @@ def validate(path, manifest_entry=None, quiet=False):
             ck.fail("manifest vertices does not match GLB")
         if manifest_entry.get("draw_calls") != prim_count:
             ck.fail("manifest draw_calls does not match primitive count")
+        if "sha256" in manifest_entry and manifest_entry["sha256"] != ck.stats.get("sha256"):
+            ck.fail("manifest sha256 does not match GLB")
+        if "bones" in manifest_entry and manifest_entry["bones"] != ck.stats.get("bones", 0):
+            ck.fail(f"manifest bones {manifest_entry['bones']} does not match "
+                    f"{ck.stats.get('bones', 0)} skin joints")
 
     return ck
 
@@ -412,14 +422,22 @@ def collect_targets(argv):
     targets = []
     for arg in argv:
         if os.path.isdir(arg):
-            for name in sorted(os.listdir(arg)):
+            names = sorted(os.listdir(arg))
+            # A folder that ships its own albedo/rough pair is one asset folder
+            # (e.g. assets/characters/fallback, assets/characters/attachments),
+            # so its GLBs are direct children. Container folders keep the
+            # <dir>/<name>/<name>.glb layout.
+            material_dir = "albedo.png" in names and "rough.png" in names
+            for name in names:
                 sub = os.path.join(arg, name)
                 if os.path.isdir(sub):
                     candidate = os.path.join(sub, name + ".glb")
                     if os.path.isfile(candidate):
                         targets.append(candidate)
+                elif material_dir and name.endswith(".glb"):
+                    targets.append(sub)
             # any `<set>_manifest.json` next to the asset folders is cross-checked
-            for name in sorted(os.listdir(arg)):
+            for name in names:
                 if name.endswith("_manifest.json"):
                     targets.append(os.path.join(arg, name))
         elif arg.endswith(".glb"):
