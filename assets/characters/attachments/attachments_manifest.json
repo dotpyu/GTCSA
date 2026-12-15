@@ -54,12 +54,12 @@
       "materials": 1,
       "glb_bytes": 53736,
       "bbox_m": [
-        0.216,
-        0.144,
-        0.296
+        0.248,
+        0.096,
+        0.3135
       ],
-      "min_y": 0.033,
-      "max_y": 0.177,
+      "min_y": 0.122,
+      "max_y": 0.218,
       "license": "CC0-1.0",
       "source": "procedural (tools/gen_character_attachments.py)",
       "notes": "Six-panel cloth crown, forward brim and button; street-hawker and courier look."
@@ -75,13 +75,13 @@
       "draw_calls": 1,
       "primitives": 1,
       "materials": 1,
-      "glb_bytes": 58456,
+      "glb_bytes": 58452,
       "bbox_m": [
-        0.25,
-        0.28,
-        0.2744
+        0.26,
+        0.22,
+        0.2791
       ],
-      "min_y": -0.06,
+      "min_y": 0.0,
       "max_y": 0.22,
       "license": "CC0-1.0",
       "source": "procedural (tools/gen_character_attachments.py)",
@@ -98,14 +98,14 @@
       "draw_calls": 1,
       "primitives": 1,
       "materials": 1,
-      "glb_bytes": 58832,
+      "glb_bytes": 58828,
       "bbox_m": [
-        0.276,
-        0.263,
-        0.2627
+        0.28,
+        0.216,
+        0.2725
       ],
-      "min_y": -0.036,
-      "max_y": 0.227,
+      "min_y": 0.015,
+      "max_y": 0.231,
       "license": "CC0-1.0",
       "source": "procedural (tools/gen_character_attachments.py)",
       "notes": "Police tactical dome with face shield, jaw guard, side rails and NVG mount."
@@ -123,12 +123,12 @@
       "materials": 1,
       "glb_bytes": 52092,
       "bbox_m": [
-        0.242,
-        0.063,
-        0.2457
+        0.274,
+        0.045,
+        0.2803
       ],
-      "min_y": 0.061,
-      "max_y": 0.124,
+      "min_y": 0.096,
+      "max_y": 0.141,
       "license": "CC0-1.0",
       "source": "procedural (tools/gen_character_attachments.py)",
       "notes": "Neon bar visor band with temple arms; cyberpunk Hong Kong street look."
@@ -146,12 +146,12 @@
       "materials": 1,
       "glb_bytes": 52472,
       "bbox_m": [
-        0.232,
-        0.114,
-        0.232
+        0.26,
+        0.126,
+        0.26
       ],
-      "min_y": 0.076,
-      "max_y": 0.19,
+      "min_y": 0.108,
+      "max_y": 0.234,
       "license": "CC0-1.0",
       "source": "procedural (tools/gen_character_attachments.py)",
       "notes": "Canvas knit dome with folded cuff and pom; Wan Chai market night outfit."
@@ -162,22 +162,22 @@
       "glb": "assets/characters/attachments/courier_backpack.glb",
       "socket_bone": 2,
       "socket_name": "Chest",
-      "triangles": 96,
-      "vertices": 288,
+      "triangles": 132,
+      "vertices": 396,
       "draw_calls": 1,
       "primitives": 1,
       "materials": 1,
-      "glb_bytes": 55388,
+      "glb_bytes": 59068,
       "bbox_m": [
-        0.322,
-        0.438,
-        0.219
+        0.356,
+        0.469,
+        0.188
       ],
-      "min_y": -0.223,
-      "max_y": 0.215,
+      "min_y": -0.231,
+      "max_y": 0.238,
       "license": "CC0-1.0",
       "source": "procedural (tools/gen_character_attachments.py)",
-      "notes": "Boxy canvas courier pack with leather straps, flap buckle and side pockets."
+      "notes": "Dark canvas courier pack with a leather buckle flap, side pockets and webbing straps."
     },
     {
       "id": "tactical_sling",

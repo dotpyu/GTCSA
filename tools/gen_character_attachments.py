@@ -174,62 +174,73 @@ class Mesh:
 # ---------------------------------------------------------------------------
 def baseball_cap():
     m = Mesh()
-    m.dome((0.0, 0.10, 0.0), (0.108, 0.072, 0.108), 8, 3, CLOTH_MAIN, squash_bottom=0.004)
-    m.band((0.0, 0.10, 0.0), 0.108, 0.108, -0.006, 0.012, 8, CLOTH_MAIN)
-    m.box((0.0, 0.040, 0.128), (0.190, 0.014, 0.120), CLOTH_SECOND)  # brim
-    m.box((0.0, 0.170, 0.0), (0.022, 0.014, 0.022), DETAIL)  # top button
+    # The head bone origin is at the neck: the skull mesh spans y 0.02..0.18 and
+    # the eyes sit near y 0.11, so the crown rides above the brow (y 0.14+).
+    m.dome((0.0, 0.140, 0.0), (0.124, 0.070, 0.124), 8, 3, CLOTH_MAIN, squash_bottom=0.006)
+    m.band((0.0, 0.140, 0.0), 0.124, 0.124, -0.018, 0.004, 8, CLOTH_MAIN)
+    m.box((0.0, 0.132, 0.132), (0.190, 0.012, 0.115), CLOTH_SECOND)  # brim
+    m.box((0.0, 0.212, 0.0), (0.020, 0.012, 0.020), DETAIL)  # top button
     return m
 
 
 def motorcycle_helmet():
     m = Mesh()
-    m.dome((0.0, 0.105, 0.0), (0.125, 0.135, 0.135), 10, 4, DARK_METAL, squash_bottom=0.02)
-    m.band((0.0, 0.105, 0.0), 0.125, 0.135, -0.058, -0.020, 10, DARK_METAL)
-    m.box((0.0, 0.055, 0.128), (0.170, 0.070, 0.036), CHROME)  # visor
-    m.box((0.0, -0.030, 0.102), (0.150, 0.060, 0.055), DARK_METAL)  # chin bar
-    m.box((0.0, 0.020, -0.098), (0.120, 0.040, 0.020), CLOTH_ACCENT)  # rear spoiler
+    m.dome((0.0, 0.105, 0.0), (0.130, 0.135, 0.140), 10, 4, DARK_METAL, squash_bottom=0.02)
+    m.band((0.0, 0.105, 0.0), 0.130, 0.140, -0.058, -0.020, 10, DARK_METAL)
+    m.box((0.0, 0.100, 0.128), (0.170, 0.080, 0.036), CHROME)  # visor over the eyes
+    m.box((0.0, 0.030, 0.104), (0.150, 0.060, 0.055), DARK_METAL)  # chin bar
+    m.box((0.0, 0.020, -0.100), (0.120, 0.040, 0.020), CLOTH_ACCENT)  # rear spoiler
     return m
 
 
 def riot_helmet():
     m = Mesh()
-    m.dome((0.0, 0.112, 0.0), (0.118, 0.120, 0.128), 10, 3, DARK_METAL, squash_bottom=0.01)
-    m.band((0.0, 0.112, 0.0), 0.118, 0.128, -0.030, -0.006, 10, RUBBER)
-    m.box((0.0, 0.070, 0.126), (0.180, 0.052, 0.030), CHROME)  # face shield
-    m.box((0.0, -0.012, 0.112), (0.160, 0.048, 0.048), DARK_METAL)  # jaw guard
+    m.dome((0.0, 0.112, 0.0), (0.126, 0.120, 0.132), 10, 3, DARK_METAL, squash_bottom=0.01)
+    m.band((0.0, 0.112, 0.0), 0.126, 0.132, -0.032, -0.006, 10, RUBBER)
+    m.box((0.0, 0.108, 0.132), (0.180, 0.058, 0.030), CHROME)  # face shield
+    m.box((0.0, 0.040, 0.118), (0.160, 0.050, 0.048), DARK_METAL)  # jaw guard
     for side in (-1.0, 1.0):
-        m.box((side * 0.128, 0.108, 0.0), (0.020, 0.048, 0.150), DETAIL)  # rails
-    m.box((0.0, 0.216, 0.010), (0.052, 0.022, 0.030), CHROME)  # NVG mount
+        m.box((side * 0.130, 0.108, 0.0), (0.020, 0.048, 0.150), DETAIL)  # rails
+    m.box((0.0, 0.220, 0.010), (0.052, 0.022, 0.030), CHROME)  # NVG mount
     return m
 
 
 def cyber_visor():
     m = Mesh()
-    m.band((0.0, 0.098, 0.0), 0.112, 0.116, -0.016, 0.026, 8, DARK_METAL, phase=0.2)
-    m.box((0.0, 0.078, 0.122), (0.196, 0.034, 0.020), NEON_A)  # glow bar
+    m.band((0.0, 0.118, 0.0), 0.128, 0.134, -0.020, 0.018, 8, DARK_METAL, phase=0.2)
+    m.box((0.0, 0.112, 0.140), (0.200, 0.032, 0.018), NEON_A)  # glow bar across the eyes
     for side in (-1.0, 1.0):
-        m.box((side * 0.112, 0.086, 0.030), (0.018, 0.026, 0.090), DARK_METAL)  # temple arms
-    m.box((0.0, 0.106, 0.118), (0.090, 0.010, 0.012), NEON_B)  # accent line
+        m.box((side * 0.128, 0.112, 0.030), (0.018, 0.026, 0.090), DARK_METAL)  # temple arms
+    m.box((0.0, 0.136, 0.136), (0.090, 0.010, 0.014), NEON_B)  # accent line
     return m
 
 
 def beanie():
     m = Mesh()
-    m.dome((0.0, 0.096, 0.0), (0.112, 0.088, 0.112), 8, 3, FABRIC, squash_bottom=0.002)
-    m.band((0.0, 0.096, 0.0), 0.116, 0.116, -0.020, 0.016, 8, CLOTH_SECOND)  # folded cuff
-    m.box((0.0, 0.180, 0.0), (0.032, 0.020, 0.032), DETAIL)  # pom
+    m.dome((0.0, 0.148, 0.0), (0.126, 0.070, 0.126), 8, 3, FABRIC, squash_bottom=0.004)
+    m.band((0.0, 0.148, 0.0), 0.130, 0.130, -0.040, -0.006, 8, CLOTH_SECOND)  # folded cuff
+    m.box((0.0, 0.224, 0.0), (0.032, 0.020, 0.032), DETAIL)  # pom
     return m
 
 
 def courier_backpack():
     m = Mesh()
-    m.box((0.0, -0.020, -0.150), (0.310, 0.360, 0.150), FABRIC, tile_top=CLOTH_SECOND)
-    m.box((0.0, 0.140, -0.155), (0.290, 0.090, 0.130), CLOTH_ACCENT)  # top flap
-    m.box((0.0, 0.096, -0.075), (0.040, 0.040, 0.020), CHROME)  # buckle
+    # Dark canvas courier pack, 0.36 x 0.47 x 0.19 m on the 1.80 m rig. The
+    # chest bone origin sits on the spine, and the torso back surface is at
+    # z ~= -0.10..-0.13 m, so every front face lands at z = -0.09 m: buried a
+    # few centimetres in the torso instead of hovering behind it.
+    m.box((0.0, -0.005, -0.175), (0.320, 0.420, 0.170), CLOTH_MAIN)  # body
+    m.box((0.0, -0.165, -0.177), (0.300, 0.100, 0.174), CLOTH_SECOND)  # lower panel
+    m.box((0.0, 0.198, -0.177), (0.300, 0.052, 0.166), CLOTH_SECOND)  # top roll
+    m.box((0.0, 0.225, -0.177), (0.240, 0.026, 0.140), CLOTH_SECOND)  # roll cap
+    m.box((0.0, 0.100, -0.180), (0.300, 0.085, 0.180), LEATHER)  # flap
+    m.box((0.0, 0.048, -0.272), (0.036, 0.032, 0.012), CHROME)  # flap buckle
     for side in (-1.0, 1.0):
-        m.box((side * 0.085, 0.100, -0.030), (0.046, 0.230, 0.048), LEATHER)  # straps
-        m.box((side * 0.150, -0.080, -0.150), (0.022, 0.200, 0.110), CLOTH_SECOND)  # side pockets
-    m.box((0.0, -0.210, -0.150), (0.220, 0.026, 0.110), LEATHER)  # base panel
+        # Side pockets tucked under the flap.
+        m.box((side * 0.168, -0.075, -0.175), (0.020, 0.150, 0.130), CLOTH_SECOND)
+        # Webbing strap down the rear face under the flap.
+        m.box((side * 0.088, -0.060, -0.270), (0.030, 0.260, 0.010), CLOTH_ACCENT)
+    m.box((0.0, -0.222, -0.175), (0.300, 0.018, 0.160), RUBBER)  # base panel
     return m
 
 
@@ -266,7 +277,7 @@ ATTACHMENTS = [
     ("beanie", "Beanie", BONE_HEAD, 5, "headwear", beanie,
      "Canvas knit dome with folded cuff and pom; Wan Chai market night outfit."),
     ("courier_backpack", "Courier Backpack", BONE_CHEST, 1, "back_gear", courier_backpack,
-     "Boxy canvas courier pack with leather straps, flap buckle and side pockets."),
+     "Dark canvas courier pack with a leather buckle flap, side pockets and webbing straps."),
     ("tactical_sling", "Tactical Sling", BONE_CHEST, 2, "back_gear", tactical_sling,
      "Cross-chest leather sling with a single mag pouch and buckle."),
     ("shoulder_holster", "Shoulder Holster", BONE_CHEST, 3, "back_gear", shoulder_holster,

@@ -582,8 +582,8 @@ mod tests {
         let root = attachment_root();
         for spec in HEADWEAR_SPECS.iter().flatten() {
             let stats = read_attachment_stats(&root.join(format!("{}.glb", spec.key))).unwrap();
-            // The head bone origin is at y=1.62 m; the skull spans roughly
-            // +0.00 .. +0.20 m in bone-local space.
+            // The head bone origin is at the neck (y=1.62 m); the skull mesh
+            // spans roughly +0.02 .. +0.18 m in bone-local space.
             assert!(
                 stats.bbox_max[1] <= 0.30 && stats.bbox_min[1] >= -0.10,
                 "{}: headwear bbox y {}..{}",
@@ -661,5 +661,120 @@ mod tests {
         assert_eq!(BONE_HEAD, 4);
         assert_eq!(BONE_CHEST, 2);
         assert!(BONE_HEAD < BONE_COUNT && BONE_CHEST < BONE_COUNT);
+    }
+
+    /// World-space box of one attachment on the reference skeleton: the socket
+    /// origin at the documented chest / head height, scaled by
+    /// `CharacterAppearance::socket_scale()` exactly like the renderer does.
+    fn world_bbox(spec: &AttachmentSpec, bone_y: f32, scale: f32) -> (Vec3, Vec3) {
+        let stats = read_attachment_stats(&attachment_root().join(format!("{}.glb", spec.key)))
+            .expect("attachment GLB parses");
+        let socket = socket_transform(Mat4::from_translation(Vec3::new(0.0, bone_y, 0.0)), scale);
+        let mut min = Vec3::splat(f32::MAX);
+        let mut max = Vec3::splat(f32::MIN);
+        for corner in 0..8 {
+            let point = Vec3::new(
+                if corner & 1 == 0 {
+                    stats.bbox_min[0]
+                } else {
+                    stats.bbox_max[0]
+                },
+                if corner & 2 == 0 {
+                    stats.bbox_min[1]
+                } else {
+                    stats.bbox_max[1]
+                },
+                if corner & 4 == 0 {
+                    stats.bbox_min[2]
+                } else {
+                    stats.bbox_max[2]
+                },
+            );
+            let world = socket.transform_point3(point);
+            min = min.min(world);
+            max = max.max(world);
+        }
+        (min, max)
+    }
+
+    #[test]
+    fn attachment_world_boxes_stay_human_scale_on_the_reference_rig() {
+        let scale = CharacterAppearance::DEFAULT.socket_scale();
+        assert!((scale - 1.0).abs() < 1e-6, "1.80 m rig scale {scale}");
+
+        // The default outfit the player boots with must include a real pack.
+        let default = CharacterAppearance::player_default();
+        assert_eq!(default.back_gear(), BackGearId::CourierBackpack);
+
+        // Back gear: a real backpack silhouette (0.35-0.45 w, 0.45-0.55 h,
+        // 0.15-0.25 d) that hangs behind the spine and stays on the torso band.
+        for spec in BACK_GEAR_SPECS.iter().flatten() {
+            let (min, max) = world_bbox(spec, 1.30, scale);
+            let size = max - min;
+            assert!(
+                size.x <= 0.45 && size.y <= 0.55 && size.z <= 0.25,
+                "{}: world box {:.3} x {:.3} x {:.3} m",
+                spec.key,
+                size.x,
+                size.y,
+                size.z
+            );
+            assert!(
+                min.y >= 0.85 && max.y <= 1.60,
+                "{}: back gear y {:.3}..{:.3}",
+                spec.key,
+                min.y,
+                max.y
+            );
+            assert!(
+                min.z >= -0.40 && max.z <= 0.06,
+                "{}: back gear z {:.3}..{:.3}",
+                spec.key,
+                min.z,
+                max.z
+            );
+        }
+
+        // The courier pack is the one the player sees by default: flush against
+        // the upper back (front face just behind the torso surface) and inside
+        // the shoulder width, never a socket-scaled slab.
+        let spec = back_gear_spec(BackGearId::CourierBackpack).unwrap();
+        let (min, max) = world_bbox(spec, 1.30, scale);
+        let size = max - min;
+        assert!(
+            (0.35..=0.45).contains(&size.x)
+                && (0.45..=0.55).contains(&size.y)
+                && (0.15..=0.20).contains(&size.z),
+            "courier backpack {:.3} x {:.3} x {:.3} m",
+            size.x,
+            size.y,
+            size.z
+        );
+        assert!(
+            max.z <= -0.08,
+            "courier backpack front face {:.3} m is inside the torso",
+            max.z
+        );
+
+        // Headwear: sits on the skull without a socket-scale blowup.
+        for spec in HEADWEAR_SPECS.iter().flatten() {
+            let (min, max) = world_bbox(spec, 1.62, scale);
+            let size = max - min;
+            assert!(
+                size.x <= 0.40 && size.y <= 0.34 && size.z <= 0.40,
+                "{}: headwear world box {:.3} x {:.3} x {:.3} m",
+                spec.key,
+                size.x,
+                size.y,
+                size.z
+            );
+            assert!(
+                min.y >= 1.50 && max.y <= 1.90,
+                "{}: headwear y {:.3}..{:.3}",
+                spec.key,
+                min.y,
+                max.y
+            );
+        }
     }
 }
