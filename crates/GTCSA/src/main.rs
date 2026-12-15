@@ -11,6 +11,7 @@ mod lane_graph;
 mod map_de_snow;
 mod map_hk_cyberpunk;
 mod menu;
+mod metamap;
 mod modes;
 mod net_client;
 mod player;
