@@ -262,3 +262,12 @@ Regenerate with `python3 tools/gen_character_attachments.py`.
 
 ## Audio
 - Procedural PCM sound effects synthesized in `engine_audio::synth` (engine-native, CC0/MIT).
+
+## Vehicles (v0.2.3 Workstream E)
+- `assets/vehicles/hk_taxi/`, `minibus_red/`, `cyber_coupe/`, `delivery_van/`
+  — procedural low-poly geometry + 256×256 palette atlas authored in-repo by
+  `tools/build_civilian_vehicles.py`, released CC0 1.0 (no third-party art).
+- `assets/vehicles/police_car/`, `bearcat/` — team-supplied free models (see
+  `assets/vehicles/vehicles_manifest.json` provenance; license text pending).
+- `assets/vehicles/caiman/` — CGTrader Royalty Free License (no AI), attribution
+  in `assets/vehicles/caiman/LICENSE.md`.
