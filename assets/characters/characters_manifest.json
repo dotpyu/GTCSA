@@ -73,6 +73,42 @@
       "provenance": "user-supplied",
       "license": "license pending",
       "integration_note": "Authored at 2.0 m while gameplay/remote-player code still assumes 1.8 m. Keep the authored 2.0 m visual scale and raise the collision capsule (2.0 m), eye/aim pivot (+0.2 m) and weapon-IK reach for this character; alternatively apply a 0.9 uniform root scale as a stopgap, which shrinks him to 1.8 m. The FootL/FootR bones stay at y=0.095 so the existing sole-contact offset remains valid. Not changed in this asset task."
+    },
+    {
+      "id": "cyber_runner",
+      "display_name": "Cyber Runner",
+      "role": "Cyber runner / courier",
+      "glb": "cyber_runner/cyber_runner.glb",
+      "textures": [
+        "cyber_runner/albedo.png",
+        "cyber_runner/rough.png"
+      ],
+      "rig": {
+        "contract": "CS3_17_BONE",
+        "bones": 17,
+        "bone_names": [
+          "Hips", "Spine", "Chest", "Neck", "Head",
+          "UpperArmL", "ForeArmL", "HandL",
+          "UpperArmR", "ForeArmR", "HandR",
+          "ThighL", "ShinL", "ThighR", "ShinR",
+          "FootL", "FootR"
+        ],
+        "rest_rotations": "identity",
+        "bind_pose": "relaxed A-pose",
+        "anim_graph": "AnimGraph2 procedural locomotion"
+      },
+      "height_m": 1.8,
+      "feet_y": 0.0,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "draw_calls": 1,
+      "vertices": 39770,
+      "triangles": 92342,
+      "glb_bytes": 3183552,
+      "source": "user-supplied Cyber Runner GLB (task attachment, 2026-12-15)",
+      "provenance": "user-supplied",
+      "license": "license pending"
     }
   ]
 }

@@ -922,6 +922,11 @@ mod tests {
     }
 
     #[test]
+    fn cyber_runner_matches_cs3_17_bone_contract() {
+        assert_cs3_character_contract("../../assets/characters/cyber_runner/cyber_runner.glb", 1.80);
+    }
+
+    #[test]
     fn converted_cc0_characters_match_cs3_17_bone_contract() {
         let expected = [
             "Hips", "Spine", "Chest", "Neck", "Head",

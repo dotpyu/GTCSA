@@ -100,5 +100,24 @@ them exactly like the weapon folders.
   that hardcode 1.8 m. FootL/FootR stay at y = 0.095 so the existing sole-contact offset is
   unchanged. Gameplay/remote-player code was not modified in this asset task.
 
+## Cyber Runner (v0.2.2) — user-supplied, license pending
+- `assets/characters/cyber_runner/cyber_runner.glb` — supplied directly by the project owner as a
+  task attachment (`Cyber Runner GLB`, 2026-12-15). **No license has been provided yet.**
+  Recorded as *user-supplied, license pending*; the asset is not cleared for redistribution
+  and no specific license is claimed for it.
+- Source inspection: a single static, unrigged photogrammetry-style mesh — 1 node, 1 mesh,
+  1 primitive, 374,438 vertices / 496,828 triangles, 3 embedded 4096² JPEG maps, no skin,
+  no skeleton and no animations. Source units are arbitrary (1.1622 m tall, Y-up, facing +Z).
+- Retargeted with `tools/retarget_character.py --autorig --height 1.8` and the palette in
+  `tools/palettes/cyber_runner.json`: position weld at UV-chart seams, adaptive decimation,
+  the canonical 17-bone CS3 skeleton, procedural normalized weights and an authored palette
+  PBR (navy technical long-sleeve jacket with high collar, teal zip placket, charcoal cargo
+  trousers, black boots, brown quiff, exposed hands and face). The scan's JPEG maps are
+  **not** shipped.
+- Stats: 1 mesh / 1 primitive / 1 material / 1 draw call, 39,770 vertices, 92,342 triangles,
+  3.18 MB GLB, 1.80 m tall, feet at y = 0, 17 joints in canonical order, identity rest
+  rotations.
+- Gameplay code was not modified in this asset task.
+
 ## Audio
 - Procedural PCM sound effects synthesized in `engine_audio::synth` (engine-native, CC0/MIT).
