@@ -45,8 +45,11 @@ pub use prop_impact::{
     StreetPropKind, VehicleMotion, hull_damage, npc_impact, sweep_props,
 };
 
-/// Centre-to-driver-door range at which the enter prompt appears.
-pub const DRIVE_DOOR_RANGE: f32 = 2.6;
+/// Horizontal hull-to-player range at which the enter prompt appears.
+pub const DRIVE_DOOR_RANGE: f32 = 3.4;
+/// Vertical window for the prompt: a player on a roof or a low quay cannot
+/// enter a car parked on the street below.
+pub const DRIVE_HEIGHT_RANGE: f32 = 2.2;
 /// Leaving above this speed tumbles the player and scrapes 15 health.
 pub const EXIT_TUMBLE_SPEED: f32 = 12.0;
 pub const EXIT_SCRAPE_DAMAGE: f32 = 15.0;
@@ -439,6 +442,17 @@ impl VehicleActor {
         kin.pos - kin.right() * (half.x + 0.40) - kin.forward() * (half.z * 0.18) + kin.up() * 0.55
     }
 
+    /// Horizontal distance from `player` to the vehicle footprint, in metres
+    /// (`0` while standing over the hull). The vertical term is handled apart so
+    /// a tall van's collider centre cannot hide a player standing beside it.
+    pub fn hull_distance_xz(&self, kin: &BodyKinematics, player: Vec3) -> f32 {
+        let half = self.rig.collision_half;
+        let local = kin.rot.inverse() * (player - kin.pos);
+        let dx = (local.x.abs() - half.x).max(0.0);
+        let dz = (local.z.abs() - half.z).max(0.0);
+        (dx * dx + dz * dz).sqrt()
+    }
+
     /// Horn / siren blink phase for the renderer, driven by a host clock.
     pub fn siren_beacon(phase: f32) -> [f32; 2] {
         if (phase * 2.4) % 2.0 < 1.0 {
@@ -695,7 +709,9 @@ impl VehicleManager {
         std::mem::take(&mut self.events)
     }
 
-    /// Nearest empty (or civilian) driver door within [`DRIVE_DOOR_RANGE`].
+    /// Nearest empty (or civilian) car whose hull is within
+    /// [`DRIVE_DOOR_RANGE`] horizontally and whose cabin is near the player's
+    /// height. `[E]` and `[F]` both enter.
     pub fn drive_prompt(
         &self,
         world: &HybridPhysicsWorld,
@@ -710,15 +726,18 @@ impl VehicleManager {
                 continue;
             };
             let door = actor.driver_door(&kin);
-            let distance = door.distance(player_pos);
-            if distance > DRIVE_DOOR_RANGE {
+            // Horizontal hull gap, not the 3-D distance to one door point: the
+            // passenger side is as valid an entry as the driver side.
+            let distance = actor.hull_distance_xz(&kin, player_pos);
+            if distance > DRIVE_DOOR_RANGE || (player_pos.y - kin.pos.y).abs() > DRIVE_HEIGHT_RANGE
+            {
                 continue;
             }
             let prompt = DrivePrompt {
                 vehicle_id: actor.id,
                 kind: actor.kind,
                 door,
-                prompt: format!("[F] DRIVE {}", actor.kind.label()),
+                prompt: format!("[E] DRIVE {}", actor.kind.label()),
             };
             if best.as_ref().is_none_or(|(best, _)| distance < *best) {
                 best = Some((distance, prompt));
@@ -1063,7 +1082,8 @@ mod tests {
         let mut min = Vec3::splat(f32::MAX);
         let mut max = Vec3::splat(f32::MIN);
         for point in &body.positions {
-            let p = Vec3::from(*point);
+            // Parts store node-local geometry; `rest` brings them to model space.
+            let p = body.rest.transform_point3(Vec3::from(*point));
             min = min.min(p);
             max = max.max(p);
         }
@@ -1368,7 +1388,7 @@ mod tests {
                 let mut wheel_min = Vec3::splat(f32::MAX);
                 let mut wheel_max = Vec3::splat(f32::MIN);
                 for point in &spin.positions {
-                    let p = Vec3::from(*point);
+                    let p = spin.rest.transform_point3(Vec3::from(*point));
                     wheel_min = wheel_min.min(p);
                     wheel_max = wheel_max.max(p);
                 }
@@ -1427,6 +1447,187 @@ mod tests {
             manager.drive_prompt(&world, exit.position).is_none(),
             "door lock must block an instant re-entry"
         );
+    }
+
+    #[test]
+    fn drive_prompt_accepts_both_flanks_and_rejects_a_distant_player() {
+        let (world, mut manager, id) = setup(VehicleKind::HkTaxi);
+        let actor = manager.actor(id).expect("actor");
+        let kin = world.body_kinematics(actor.body).expect("kinematics");
+        let half = actor.rig.collision_half;
+        for side in [-1.0f32, 1.0] {
+            let beside = kin.pos + kin.right() * side * (half.x + 0.9);
+            let player = Vec3::new(beside.x, 0.0, beside.z);
+            assert!(
+                manager.drive_prompt(&world, player).is_some(),
+                "{side:+.0} side must offer the prompt"
+            );
+        }
+        // 4 m off the flank is outside the 3.4 m hull range.
+        let far = kin.pos + kin.right() * (half.x + 4.0);
+        assert!(
+            manager
+                .drive_prompt(&world, Vec3::new(far.x, 0.0, far.z))
+                .is_none(),
+            "4 m away must not offer the prompt"
+        );
+        // Entering works from the passenger side, which the old door-point
+        // distance rejected.
+        let passenger = kin.pos - kin.right() * (half.x + 0.9);
+        assert_eq!(
+            manager.enter_nearest(&world, Vec3::new(passenger.x, 0.0, passenger.z)),
+            Some(id)
+        );
+        assert_eq!(manager.driven, Some(id));
+    }
+
+    #[test]
+    fn glb_draw_sits_every_tyre_on_the_contact_patch() {
+        for kind in VehicleKind::ALL {
+            let graph = load_vehicle_graph(kind).unwrap_or_else(|| panic!("{kind:?} GLB"));
+            let rig = VehicleRig::from_graph(&graph).expect("rig");
+            // The draw lowers the collider centre to the GLB contact-patch
+            // origin: ride height minus the model-space collider centre.
+            let base_y = rig.collision_half.y - rig.collision_center.y;
+            for corner in WheelCorner::ALL {
+                if !rig.active[corner.index()] {
+                    continue;
+                }
+                let mut lowest = f32::MAX;
+                for part in graph.parts.iter().filter(|p| p.lod == 0) {
+                    if part.wheel != Some(corner) {
+                        continue;
+                    }
+                    for point in &part.positions {
+                        let model = part.rest.transform_point3(Vec3::from(*point));
+                        lowest = lowest.min(model.y);
+                    }
+                }
+                assert!(lowest < f32::MAX, "{kind:?}: no mesh for {}", corner.name());
+                let bottom = base_y + lowest;
+                assert!(
+                    bottom.abs() < 0.05,
+                    "{kind:?}: {} tyre bottom {bottom} m off the ground",
+                    corner.name()
+                );
+            }
+        }
+    }
+
+    /// Roadmap §7 driving gate: top speed, a handbrake turn, and a bollard that
+    /// costs the hull only a little speed.
+    #[test]
+    fn section7_taxi_drives_turns_and_shrugs_off_a_bollard() {
+        fn driven_taxi() -> (HybridPhysicsWorld, VehicleManager, u32) {
+            let (world, mut manager, id) = setup(VehicleKind::HkTaxi);
+            manager.actor_mut(id).expect("actor").occupant = Occupant::Player;
+            manager.driven = Some(id);
+            (world, manager, id)
+        }
+        fn speed(world: &HybridPhysicsWorld, manager: &VehicleManager, id: u32) -> f32 {
+            world
+                .body_kinematics(manager.actor(id).expect("actor").body)
+                .expect("kinematics")
+                .linvel
+                .length()
+        }
+
+        // (a) straight line: the taxi must clear 20 m/s on the flat pad.
+        {
+            let (mut world, mut manager, id) = driven_taxi();
+            let go = VehicleInput {
+                throttle: 1.0,
+                ..VehicleInput::NEUTRAL
+            };
+            let mut top = 0.0f32;
+            for _ in 0..900 {
+                tick(&mut world, &mut manager, go);
+                top = top.max(speed(&world, &manager, id));
+            }
+            assert!(top > 20.0, "taxi topped out at {top:.1} m/s");
+        }
+
+        // (b) Des Voeux -> Pedder style 90 degree handbrake turn.
+        {
+            let (mut world, mut manager, id) = driven_taxi();
+            let go = VehicleInput {
+                throttle: 1.0,
+                ..VehicleInput::NEUTRAL
+            };
+            for _ in 0..420 {
+                tick(&mut world, &mut manager, go);
+            }
+            let yaw = |world: &HybridPhysicsWorld, manager: &VehicleManager| {
+                world
+                    .body_kinematics(manager.actor(id).expect("actor").body)
+                    .expect("kinematics")
+                    .rot
+                    .to_euler(glam::EulerRot::YXZ)
+                    .0
+            };
+            let entry_speed = speed(&world, &manager, id);
+            assert!(entry_speed > 12.0, "turn entry speed {entry_speed:.1} m/s");
+            let yaw0 = yaw(&world, &manager);
+            let pull = VehicleInput {
+                throttle: 0.25,
+                steer: 1.0,
+                brake: false,
+                handbrake: true,
+            };
+            for _ in 0..150 {
+                tick(&mut world, &mut manager, pull);
+            }
+            let delta = (yaw(&world, &manager) - yaw0).rem_euclid(std::f32::consts::TAU);
+            let turned = delta.min(std::f32::consts::TAU - delta).to_degrees();
+            assert!(
+                (60.0..=150.0).contains(&turned),
+                "handbrake pulled {turned:.0} deg through the corner"
+            );
+        }
+
+        // (c) bollard strike: a 5.5 kN.s post may cost at most 15% of the speed.
+        {
+            let (mut world, mut manager, id) = driven_taxi();
+            let go = VehicleInput {
+                throttle: 1.0,
+                ..VehicleInput::NEUTRAL
+            };
+            for _ in 0..420 {
+                tick(&mut world, &mut manager, go);
+            }
+            let kin = world
+                .body_kinematics(manager.actor(id).expect("actor").body)
+                .expect("kinematics");
+            let heading = kin.linvel.normalize_or_zero();
+            assert!(heading.length() > 0.5, "the taxi is not rolling");
+            let mut props = [BreakableStreetProp::new(
+                1,
+                StreetPropKind::Bollard,
+                kin.pos + heading * 7.0,
+                Vec3::new(0.15, 0.55, 0.15),
+            )];
+            let mut before = 0.0f32;
+            let mut after = 0.0f32;
+            for _ in 0..60 {
+                let prev = speed(&world, &manager, id);
+                tick(&mut world, &mut manager, go);
+                let sweep = manager.sweep_street_props(&mut world, &mut props);
+                // A bollard is above the smash threshold at speed, so it breaks;
+                // accept the solid path too in case the momentum check changes.
+                if !props[0].intact || sweep.solid.is_some() {
+                    before = prev;
+                    after = speed(&world, &manager, id);
+                    break;
+                }
+            }
+            assert!(after > 0.0, "the taxi never reached the bollard");
+            let loss = 1.0 - after / before;
+            assert!(
+                loss < 0.15,
+                "bollard cost {:.1}% of the speed ({before:.1} -> {after:.1} m/s)",
+                loss * 100.0
+            );
+        }
     }
 
     #[test]

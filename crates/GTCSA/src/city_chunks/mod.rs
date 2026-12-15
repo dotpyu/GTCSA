@@ -668,11 +668,15 @@ mod tests {
         hash
     }
 
+    // Rebased for the v0.2.3 release fix that drops the parked tram onto its
+    // rails (`map_hk_v021::double_decker_tram`).  Only the tram moved: the four
+    // authored chunks, every anchor and the Central hero geometry are otherwise
+    // byte-identical to v0.2.2.
     const HERO_GEOMETRY_HASHES: [(i16, i16, u64); 4] = [
-        (-1, -1, 8_746_326_606_877_784_878),
-        (0, -1, 12_303_621_833_257_522_440),
-        (-1, 0, 2_644_907_351_046_130_601),
-        (0, 0, 18_197_357_668_277_045_934),
+        (-1, -1, 8_602_885_298_938_304_364),
+        (0, -1, 14_112_067_178_296_966_790),
+        (-1, 0, 16_545_129_297_570_659_591),
+        (0, 0, 8_866_494_358_837_429_156),
     ];
 
     #[test]

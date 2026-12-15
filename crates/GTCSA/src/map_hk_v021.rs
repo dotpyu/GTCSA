@@ -751,6 +751,17 @@ fn steel_glass_skybridge(ctx: &mut DistrictCtx, a: Vec3, b: Vec3, width: f32, cl
     );
 }
 
+/// Rail head height of the tram track mesh (`y = 0.055` centre, `0.035` tall).
+const TRAM_RAIL_HEAD_Y: f32 = 0.0725;
+/// Unit cylinder radius `0.5` scaled by `0.55` on the bogie wheel mesh.
+const TRAM_WHEEL_R: f32 = 0.275;
+/// Bogie axle height above the tram origin.
+const TRAM_BOGIE_Y: f32 = 0.42;
+/// Half of the `1.435 m` rail gauge: the rail pair sits at `track_z +/- this`.
+const TRAM_GAUGE_HALF: f32 = 0.7175;
+/// Parked tram origin: the bogie wheels land exactly on the rail head.
+const TRAM_PARKED_Y: f32 = TRAM_RAIL_HEAD_Y + TRAM_WHEEL_R - TRAM_BOGIE_Y;
+
 /// Parked double-decker tram built from solid body masses + destructible glazing.
 fn double_decker_tram(ctx: &mut DistrictCtx, center: Vec3, yaw: f32) {
     let base = Mat4::from_translation(center) * rot_y(yaw);
@@ -758,9 +769,9 @@ fn double_decker_tram(ctx: &mut DistrictCtx, center: Vec3, yaw: f32) {
     let body_tint = Vec3::new(0.18, 0.42, 0.28);
     // Bogies / wheels
     for &ox in &[-4.4f32, 4.4] {
-        for &sz in &[-1.0f32, 1.0] {
+        for &sz in &[-TRAM_GAUGE_HALF, TRAM_GAUGE_HALF] {
             let m = base
-                * Mat4::from_translation(Vec3::new(ox, 0.42, sz))
+                * Mat4::from_translation(Vec3::new(ox, TRAM_BOGIE_Y, sz))
                 * Mat4::from_rotation_x(FRAC_PI_2)
                 * Mat4::from_scale(Vec3::new(0.55, 0.22, 0.55));
             ctx.prim_d(
@@ -1924,8 +1935,10 @@ pub(super) fn build_des_voeux(ctx: &mut DistrictCtx) {
         );
     }
 
-    // Parked double-decker tram on the eastbound track.
-    double_decker_tram(ctx, Vec3::new(-74.0, 0.2, -9.2), 0.0);
+    // Parked double-decker tram on the eastbound track.  The bogies sit
+    // `TRAM_BOGIE_Y` above the origin with `TRAM_WHEEL_R` tyres, so the origin
+    // must be `rail head - bogie + radius` for the wheels to touch the rail.
+    double_decker_tram(ctx, Vec3::new(-74.0, TRAM_PARKED_Y, -9.2), 0.0);
 
     // Tram stop island with shelter and curb-cut wedges onto both tracks.
     ctx.solid(
@@ -3469,5 +3482,23 @@ mod glass_module_tests {
                 "h={h} storey={storey_h:.2}"
             );
         }
+    }
+
+    #[test]
+    fn parked_tram_wheels_sit_on_the_rail_head() {
+        // The previous placement used y = 0.2, floating the tyres 0.27 m above
+        // the rail head because the bogie height and wheel radius were ignored.
+        assert!(
+            (TRAM_PARKED_Y - -0.0725).abs() < 1e-6,
+            "parked tram origin {}",
+            TRAM_PARKED_Y
+        );
+        let wheel_bottom = TRAM_PARKED_Y + TRAM_BOGIE_Y - TRAM_WHEEL_R;
+        assert!(
+            (wheel_bottom - TRAM_RAIL_HEAD_Y).abs() < 1e-6,
+            "tyre bottom {wheel_bottom} vs rail head {TRAM_RAIL_HEAD_Y}"
+        );
+        // Bogies must straddle the rail pair, not the 2 m track slab.
+        assert!((TRAM_GAUGE_HALF - 1.435 * 0.5).abs() < 1e-4);
     }
 }

@@ -2465,6 +2465,10 @@ impl GameApp {
 
     /// Spawns the parked civilian fleet: the 24 authored parking slots closest
     /// to the hero spawn, cycling the four E vehicle archetypes.
+    ///
+    /// Anchors that sit inside a building footprint are skipped (the car would
+    /// spawn buried in a facade) and the authored anchor height is replaced with
+    /// the actual floor under the car, so nothing spawns floating or sunk.
     fn spawn_civilian_fleet(&mut self) {
         let meta = crate::city_chunks::geography::city_metamap();
         let focus = crate::map_hk_cyberpunk::gta_spawn_point()
@@ -2476,17 +2480,33 @@ impl GameApp {
                 .distance_squared(focus)
                 .total_cmp(&b.position().distance_squared(focus))
         });
+        let lots = crate::city_chunks::building_lot_aabbs();
         let mut spawned = 0usize;
-        for (index, spawn) in spawns.into_iter().take(24).enumerate() {
+        let mut skipped = 0usize;
+        for spawn in spawns {
+            if spawned >= 24 {
+                break;
+            }
+            let mut position = spawn.position();
+            // 0.6 m above the anchor: inside the ground floor of any footprint
+            // the car would clip into.
+            if lots
+                .iter()
+                .any(|lot| lot.contains_point(Vec3::new(position.x, 0.6, position.z)))
+            {
+                skipped += 1;
+                continue;
+            }
+            position.y = self.fleet_ground_y(position.x, position.z);
             let kind = spawn
                 .allowed_archetypes
                 .iter()
                 .find_map(|asset| vehicle_kind_from_asset(asset))
-                .unwrap_or(VehicleKind::CIVILIAN[index % VehicleKind::CIVILIAN.len()]);
+                .unwrap_or(VehicleKind::CIVILIAN[spawned % VehicleKind::CIVILIAN.len()]);
             let Some(rig) = crate::vehicles::load_vehicle_rig(kind) else {
                 continue;
             };
-            let occupant = if index % 3 == 0 {
+            let occupant = if spawned % 3 == 0 {
                 Occupant::Civilian
             } else {
                 Occupant::Empty
@@ -2495,13 +2515,30 @@ impl GameApp {
                 &mut self.physics,
                 kind,
                 rig,
-                spawn.position(),
+                position,
                 spawn.yaw_rad,
                 occupant,
             );
             spawned += 1;
         }
-        println!("[vehicle] civilian fleet spawned={spawned}");
+        println!("[vehicle] civilian fleet spawned={spawned} blocked_anchors={skipped}");
+    }
+
+    /// Floor height under a fleet spawn. Expansion plates report `0.0`; inside
+    /// the hero block the authored street slab is `3.6 cm` above the datum.
+    fn fleet_ground_y(&self, x: f32, z: f32) -> f32 {
+        if let Some(hit) =
+            engine_physics::cast_ray_world(&self.physics, Vec3::new(x, 12.0, z), Vec3::NEG_Y, 24.0)
+        {
+            return hit.pos.y;
+        }
+        let lo = crate::map_hk_cyberpunk::PLAYABLE_BOUNDS_MIN;
+        let hi = crate::map_hk_cyberpunk::PLAYABLE_BOUNDS_MAX;
+        if x >= lo.x && x <= hi.x && z >= lo.z && z <= hi.z {
+            0.036
+        } else {
+            0.0
+        }
     }
 
     /// Places breakable bollards / bins / carts along the closest hero lanes.
@@ -4509,6 +4546,11 @@ impl GameApp {
                 return;
             }
             if self.input.was_key_pressed(KeyCode::KeyE) {
+                // E is the interact key, but a car within reach wins so the
+                // GTA prompt never swallows the drive action. F stays an alias.
+                if self.try_vehicle_toggle() {
+                    return;
+                }
                 self.gta_interact();
                 return;
             }
@@ -6087,7 +6129,11 @@ impl GameApp {
                 continue;
             }
             let yaw = kin.rot.to_euler(glam::EulerRot::YXZ).0;
-            let base = Mat4::from_translation(kin.pos) * Mat4::from_rotation_y(yaw);
+            // `kin.pos` is the collider centre while the GLB origin is the tyre
+            // contact patch, so drop the model by the collider's model-space
+            // height instead of adding the ride height twice.
+            let base = Mat4::from_translation(kin.pos - kin.up() * set.collision_center().y)
+                * Mat4::from_rotation_y(yaw);
             let pose = crate::vehicle_glb::VehiclePose {
                 steer: actor.wheels.steer,
                 spin: actor.wheels.spin_angle[crate::vehicle_glb::WheelCorner::FrontLeft.index()],
@@ -6122,6 +6168,8 @@ impl GameApp {
                 };
                 let tangent = (lane.end - lane.start).normalize_or_zero();
                 let yaw = tangent.x.atan2(tangent.z);
+                // Lane samples are already at ground level, matching the GLB's
+                // contact-patch origin, so no collider-centre offset applies.
                 let base = Mat4::from_translation(position) * Mat4::from_rotation_y(yaw);
                 let pose = crate::vehicle_glb::VehiclePose {
                     steer: 0.0,

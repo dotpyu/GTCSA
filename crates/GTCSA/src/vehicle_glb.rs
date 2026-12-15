@@ -425,7 +425,6 @@ impl VehicleGraph {
                 let mut max = Vec3::splat(f32::MIN);
                 let mut local_min = Vec3::splat(f32::MAX);
                 let mut local_max = Vec3::splat(f32::MIN);
-                let mut world_positions = Vec::with_capacity(positions.len());
                 for p in &positions {
                     let local = Vec3::from(*p);
                     local_min = local_min.min(local);
@@ -433,19 +432,10 @@ impl VehicleGraph {
                     let world_pos = world.transform_point3(local);
                     min = min.min(world_pos);
                     max = max.max(world_pos);
-                    world_positions.push(world_pos.to_array());
                 }
                 let normals: Vec<[f32; 3]> = reader
                     .read_normals()
-                    .map(|n| {
-                        n.map(|v| {
-                            world
-                                .transform_vector3(Vec3::from(v))
-                                .normalize_or_zero()
-                                .to_array()
-                        })
-                        .collect()
-                    })
+                    .map(|n| n.map(|v| v).collect())
                     .unwrap_or_else(|| vec![[0.0, 1.0, 0.0]; positions.len()]);
                 let uvs: Vec<[f32; 2]> = reader
                     .read_tex_coords(0)
@@ -498,7 +488,9 @@ impl VehicleGraph {
                     rest: world,
                     mesh_key: (mesh.index(), prim_index),
                     material,
-                    positions: world_positions,
+                    // Node-local geometry: `rest` re-applies the node transform at
+                    // draw time, so baking it here would transform wheels twice.
+                    positions,
                     normals,
                     uvs,
                     indices,
@@ -763,6 +755,12 @@ impl VehicleRenderSet {
     pub fn collision_box(&self) -> (Vec3, Vec3) {
         let center = (self.graph.collision_min + self.graph.collision_max) * 0.5;
         (center, self.graph.collision_half())
+    }
+
+    /// Model-space collider centre. The GLB origin is the tyre contact patch, so
+    /// draws lift the model down by `center.y` from the collider centre.
+    pub fn collision_center(&self) -> Vec3 {
+        self.collision_box().0
     }
 }
 
