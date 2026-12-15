@@ -89,8 +89,10 @@ pub fn hero_envelope_contains(pos: Vec3) -> bool {
 /// Chunk column / row indices the city covers (`cx`, `cz` inclusive ranges).
 pub fn city_chunk_range() -> (std::ops::RangeInclusive<i16>, std::ops::RangeInclusive<i16>) {
     (
-        (CITY_BOUNDS_MIN.x / CITY_CHUNK_SIZE_M) as i16..=(CITY_BOUNDS_MAX.x / CITY_CHUNK_SIZE_M) as i16 - 1,
-        (CITY_BOUNDS_MIN.z / CITY_CHUNK_SIZE_M) as i16..=(CITY_BOUNDS_MAX.z / CITY_CHUNK_SIZE_M) as i16 - 1,
+        (CITY_BOUNDS_MIN.x / CITY_CHUNK_SIZE_M) as i16
+            ..=(CITY_BOUNDS_MAX.x / CITY_CHUNK_SIZE_M) as i16 - 1,
+        (CITY_BOUNDS_MIN.z / CITY_CHUNK_SIZE_M) as i16
+            ..=(CITY_BOUNDS_MAX.z / CITY_CHUNK_SIZE_M) as i16 - 1,
     )
 }
 
@@ -105,14 +107,14 @@ pub fn city_district_at(pos: Vec3) -> Option<DistrictId> {
 }
 
 /// Parked-vehicle anchors inside one chunk (workstream E fills them).
-pub fn parked_spawns_in_chunk(cx: i16, cz: i16) -> impl Iterator<Item = &'static ParkedVehicleSpawn> {
-    city_metamap()
-        .parked_vehicles
-        .iter()
-        .filter(move |spawn| {
-            let chunk = crate::metamap::schema::ChunkCoord::from_position(spawn.position());
-            chunk.cx == cx && chunk.cz == cz
-        })
+pub fn parked_spawns_in_chunk(
+    cx: i16,
+    cz: i16,
+) -> impl Iterator<Item = &'static ParkedVehicleSpawn> {
+    city_metamap().parked_vehicles.iter().filter(move |spawn| {
+        let chunk = crate::metamap::schema::ChunkCoord::from_position(spawn.position());
+        chunk.cx == cx && chunk.cz == cz
+    })
 }
 
 /// One-line census for the boot log / phase report.
@@ -139,8 +141,8 @@ mod tests {
     use crate::map_hk_cyberpunk::{
         AnchorKind, EXTRACTION_ANCHORS, EventKind, GTA_ANCHOR_COUNT, HIGH_VALUE_LOOT_ANCHORS,
         PLAYABLE_BOUNDS_MAX, PLAYABLE_BOUNDS_MIN, all_anchors, anchor_by_id, anchor_counts,
-        cash_route_waypoints, event_areas, extraction_anchor, fixers, loot_anchor,
-        mission_anchors, security_device, stores,
+        cash_route_waypoints, event_areas, extraction_anchor, fixers, loot_anchor, mission_anchors,
+        security_device, stores,
     };
     use crate::metamap::schema::{
         CHUNK_SIZE_M, CITY_SCHEMA_VERSION, LaneKindTag, RoadClass, central_v022_fixture,
@@ -149,7 +151,8 @@ mod tests {
     #[test]
     fn city_document_is_a_contiguous_ten_by_six_chunk_grid() {
         let map = city_metamap();
-        map.validate().expect("city document must stay schema-valid");
+        map.validate()
+            .expect("city document must stay schema-valid");
         assert_eq!(map.schema_version, CITY_SCHEMA_VERSION);
         assert_eq!(map.chunk_size_m, CHUNK_SIZE_M);
         assert_eq!(map.chunks.len() as i16, CITY_CHUNKS_X * CITY_CHUNKS_Z);
@@ -183,8 +186,16 @@ mod tests {
                 );
             }
         }
-        assert!(map.lanes.len() > 600, "city lane census {}", map.lanes.len());
-        assert!(map.nodes.len() > 400, "city node census {}", map.nodes.len());
+        assert!(
+            map.lanes.len() > 600,
+            "city lane census {}",
+            map.lanes.len()
+        );
+        assert!(
+            map.nodes.len() > 400,
+            "city node census {}",
+            map.nodes.len()
+        );
         assert!(map.intersections.len() >= 44);
         assert!(map.parked_vehicles.len() >= 80);
         assert!(map.stats().lane_length_m > 20_000.0);
@@ -242,7 +253,10 @@ mod tests {
 
     #[test]
     fn v021_extraction_and_loot_anchors_resolve_inside_the_city() {
-        for anchor in EXTRACTION_ANCHORS.iter().chain(HIGH_VALUE_LOOT_ANCHORS.iter()) {
+        for anchor in EXTRACTION_ANCHORS
+            .iter()
+            .chain(HIGH_VALUE_LOOT_ANCHORS.iter())
+        {
             let resolved = extraction_anchor(anchor.id)
                 .or_else(|| loot_anchor(anchor.id))
                 .unwrap_or_else(|| panic!("{} no longer resolves", anchor.id));
@@ -260,9 +274,11 @@ mod tests {
         }
         assert_eq!(EXTRACTION_ANCHORS.len(), 3);
         assert_eq!(HIGH_VALUE_LOOT_ANCHORS.len(), 8);
-        assert!(EXTRACTION_ANCHORS
-            .iter()
-            .all(|anchor| anchor.kind == AnchorKind::Extraction));
+        assert!(
+            EXTRACTION_ANCHORS
+                .iter()
+                .all(|anchor| anchor.kind == AnchorKind::Extraction)
+        );
     }
 
     #[test]
@@ -306,8 +322,16 @@ mod tests {
             );
         }
         for area in event_areas() {
-            assert!(city_bounds_contain(area.min()), "{} min escapes", area.anchor.id);
-            assert!(city_bounds_contain(area.max()), "{} max escapes", area.anchor.id);
+            assert!(
+                city_bounds_contain(area.min()),
+                "{} min escapes",
+                area.anchor.id
+            );
+            assert!(
+                city_bounds_contain(area.max()),
+                "{} max escapes",
+                area.anchor.id
+            );
             assert!(area.event == EventKind::TurfWar || area.event == EventKind::VipCashDrop);
         }
     }
@@ -372,18 +396,26 @@ mod tests {
             .collect();
         cycles.sort_by(f32::total_cmp);
         cycles.dedup();
-        assert!(cycles.len() >= 4, "expected several signal cycles, got {cycles:?}");
+        assert!(
+            cycles.len() >= 4,
+            "expected several signal cycles, got {cycles:?}"
+        );
         assert!(cycles.iter().all(|cycle| (30.0..=90.0).contains(cycle)));
 
         for intersection in &map.intersections {
             assert!(intersection.radius_m > 0.0);
-            assert!(!intersection.incoming_lanes.is_empty() || !intersection.outgoing_lanes.is_empty());
+            assert!(
+                !intersection.incoming_lanes.is_empty() || !intersection.outgoing_lanes.is_empty()
+            );
             for lane in intersection
                 .incoming_lanes
                 .iter()
                 .chain(intersection.outgoing_lanes.iter())
             {
-                assert!(map.lane(*lane).is_some(), "intersection lane {lane} dangles");
+                assert!(
+                    map.lane(*lane).is_some(),
+                    "intersection lane {lane} dangles"
+                );
             }
         }
     }
@@ -414,7 +446,11 @@ mod tests {
                 "street {name} is missing from the city"
             );
         }
-        assert!(map.lanes.iter().any(|lane| lane.street_name == "Rumsey Street Flyover"));
+        assert!(
+            map.lanes
+                .iter()
+                .any(|lane| lane.street_name == "Rumsey Street Flyover")
+        );
     }
 
     #[test]
@@ -439,7 +475,10 @@ mod tests {
         );
         assert!(city_chunk_at(Vec3::new(0.0, 0.0, -400.0)).is_none());
         let spawns: Vec<_> = parked_spawns_in_chunk(0, 0).collect();
-        assert!(!spawns.is_empty(), "hero chunk should keep its parked anchors");
+        assert!(
+            !spawns.is_empty(),
+            "hero chunk should keep its parked anchors"
+        );
         assert!(city_summary().contains("hk_downtown"));
     }
 }

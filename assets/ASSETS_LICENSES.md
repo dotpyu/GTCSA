@@ -14,6 +14,36 @@ All external assets downloaded for **CS3** are licensed under Creative Commons Z
 - `assets/textures/brick_wall_001/` — Poly Haven (`brick_wall_001`, CC0)
 - `assets/textures/blue_metal_plate/` — Poly Haven (`blue_metal_plate`, CC0)
 
+## HK Facade Packs (v0.2.3 C2) — ambientCG (CC0 1.0)
+All twelve 1K architectural facade packs now live under
+`assets/textures/hk_facades/<id>/` (moved out of `roadmaps/hk_facades/`, not
+duplicated). Author: **ambientCG / Lennart Demes**. License: **CC0 1.0
+Universal** (<https://creativecommons.org/publicdomain/zero/1.0/>); the upstream
+asset page for each pack is listed below and in
+`assets/textures/hk_facades/facades_manifest.json`.
+
+| Pack | Upstream (ambientCG) | Author | License |
+|---|---|---|---|
+| `curtain_glass_modern` | https://ambientcg.com/view?id=Facade005 | ambientCG / Lennart Demes | CC0 1.0 |
+| `curtain_glass_warm` | https://ambientcg.com/view?id=Facade011 | ambientCG / Lennart Demes | CC0 1.0 |
+| `office_concrete_grid` | https://ambientcg.com/view?id=Facade006 | ambientCG / Lennart Demes | CC0 1.0 |
+| `brutalist_board_concrete` | https://ambientcg.com/view?id=Concrete034 | ambientCG / Lennart Demes | CC0 1.0 |
+| `hk_mosaic_tile_teal` | https://ambientcg.com/view?id=Tiles074 | ambientCG / Lennart Demes | CC0 1.0 |
+| `hk_mosaic_tile_cream` | https://ambientcg.com/view?id=Tiles093 | ambientCG / Lennart Demes | CC0 1.0 |
+| `terrazzo_podium_stone` | https://ambientcg.com/view?id=Terrazzo013 | ambientCG / Lennart Demes | CC0 1.0 |
+| `corrugated_roll_shutter` | https://ambientcg.com/view?id=CorrugatedSteel005 | ambientCG / Lennart Demes | CC0 1.0 |
+| `weathered_red_brick` | https://ambientcg.com/view?id=Bricks055 | ambientCG / Lennart Demes | CC0 1.0 |
+| `granite_retaining_wall` | https://ambientcg.com/view?id=Bricks090 | ambientCG / Lennart Demes | CC0 1.0 |
+| `wet_hk_asphalt` | https://ambientcg.com/view?id=Asphalt012 | ambientCG / Lennart Demes | CC0 1.0 |
+| `sidewalk_paving_blocks` | https://ambientcg.com/view?id=PavingStones130 | ambientCG / Lennart Demes | CC0 1.0 |
+
+Each pack keeps the pre-staged `albedo.jpg` / `normal.jpg` (OpenGL +Y) /
+`rough.jpg` (`R=AO, G=Roughness, B=Metalness`) CHL maps plus the `128x128`
+`*_low.jpg` residency thumbnails. `assets/textures/hk_facades/atlas/albedo.jpg`
+is a generated `1024x1024`, `4x4` tile atlas of the twelve packs (same CC0
+terms) used by the one-mesh chunk HLOD; regenerate it with
+`python3 tools/build_hk_chunks.py --atlas`.
+
 ## 3D Props, Weapons & Lights (glTF 2.0, 1K) — Poly Haven (CC0)
 - `assets/models/bolt_action_rifle_7_62/` — Poly Haven (`bolt_action_rifle_7_62`, CC0)
 - `assets/models/service_pistol/` — Poly Haven (`service_pistol`, CC0)
