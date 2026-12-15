@@ -1,0 +1,221 @@
+{
+  "version": "v0.2.3",
+  "license": "CC0-1.0 (Public Domain)",
+  "source_provider": "ambientCG (https://ambientcg.com)",
+  "convention": {
+    "albedo.jpg": "1024x1024 sRGB base color (ready for PbrMaterial::from_dir_or_solid)",
+    "normal.jpg": "1024x1024 linear OpenGL tangent-space normal (+Y up, wgpu ready)",
+    "roughness.jpg": "1024x1024 linear scalar roughness",
+    "ao.jpg": "1024x1024 linear ambient occlusion (if authored)",
+    "metalness.jpg": "1024x1024 linear metallic mask (if authored)",
+    "emission.jpg": "1024x1024 sRGB night window emission mask (if authored)",
+    "albedo_low.jpg": "128x128 LowMip resident thumbnail for v0.2.3 proximity texture streamer",
+    "normal_low.jpg": "128x128 LowMip resident normal map for v0.2.3 proximity texture streamer",
+    "rough.jpg": "512x512 linear packed ARM (R=AO, G=Roughness, B=Metalness) ready for PbrMaterial::from_dir_or_solid",
+    "rough_low.jpg": "128x128 LowMip packed ARM for v0.2.3 proximity texture streamer"
+  },
+  "materials": [
+    {
+      "id": "curtain_glass_modern",
+      "upstream_id": "Facade005",
+      "upstream_url": "https://ambientcg.com/view?id=Facade005",
+      "license": "CC0-1.0",
+      "description": "Modern HK reflective blue-green glass office curtain wall",
+      "files": [
+        "albedo.jpg",
+        "albedo_low.jpg",
+        "metalness.jpg",
+        "normal.jpg",
+        "normal_low.jpg",
+        "rough.jpg",
+        "rough_low.jpg",
+        "roughness.jpg"
+      ]
+    },
+    {
+      "id": "curtain_glass_warm",
+      "upstream_id": "Facade011",
+      "upstream_url": "https://ambientcg.com/view?id=Facade011",
+      "license": "CC0-1.0",
+      "description": "Warm-lit commercial office tower window facade",
+      "files": [
+        "albedo.jpg",
+        "albedo_low.jpg",
+        "emission.jpg",
+        "metalness.jpg",
+        "normal.jpg",
+        "normal_low.jpg",
+        "rough.jpg",
+        "rough_low.jpg",
+        "roughness.jpg"
+      ]
+    },
+    {
+      "id": "office_concrete_grid",
+      "upstream_id": "Facade006",
+      "upstream_url": "https://ambientcg.com/view?id=Facade006",
+      "license": "CC0-1.0",
+      "description": "Precast concrete spandrel & recessed office window grid",
+      "files": [
+        "albedo.jpg",
+        "albedo_low.jpg",
+        "metalness.jpg",
+        "normal.jpg",
+        "normal_low.jpg",
+        "rough.jpg",
+        "rough_low.jpg",
+        "roughness.jpg"
+      ]
+    },
+    {
+      "id": "brutalist_board_concrete",
+      "upstream_id": "Concrete034",
+      "upstream_url": "https://ambientcg.com/view?id=Concrete034",
+      "license": "CC0-1.0",
+      "description": "Weathered architectural concrete for podiums & flyover pillars",
+      "files": [
+        "albedo.jpg",
+        "albedo_low.jpg",
+        "normal.jpg",
+        "normal_low.jpg",
+        "rough.jpg",
+        "rough_low.jpg",
+        "roughness.jpg"
+      ]
+    },
+    {
+      "id": "hk_mosaic_tile_teal",
+      "upstream_id": "Tiles074",
+      "upstream_url": "https://ambientcg.com/view?id=Tiles074",
+      "license": "CC0-1.0",
+      "description": "Classic 1970s Hong Kong ceramic mosaic residential facade tile",
+      "files": [
+        "albedo.jpg",
+        "albedo_low.jpg",
+        "normal.jpg",
+        "normal_low.jpg",
+        "rough.jpg",
+        "rough_low.jpg",
+        "roughness.jpg"
+      ]
+    },
+    {
+      "id": "hk_mosaic_tile_cream",
+      "upstream_id": "Tiles093",
+      "upstream_url": "https://ambientcg.com/view?id=Tiles093",
+      "license": "CC0-1.0",
+      "description": "Warm ceramic Tong Lau & commercial podium mosaic tile",
+      "files": [
+        "albedo.jpg",
+        "albedo_low.jpg",
+        "ao.jpg",
+        "normal.jpg",
+        "normal_low.jpg",
+        "rough.jpg",
+        "rough_low.jpg",
+        "roughness.jpg"
+      ]
+    },
+    {
+      "id": "terrazzo_podium_stone",
+      "upstream_id": "Terrazzo013",
+      "upstream_url": "https://ambientcg.com/view?id=Terrazzo013",
+      "license": "CC0-1.0",
+      "description": "Polished terrazzo stone for bank arcades & lobby columns",
+      "files": [
+        "albedo.jpg",
+        "albedo_low.jpg",
+        "normal.jpg",
+        "normal_low.jpg",
+        "rough.jpg",
+        "rough_low.jpg",
+        "roughness.jpg"
+      ]
+    },
+    {
+      "id": "corrugated_roll_shutter",
+      "upstream_id": "CorrugatedSteel005",
+      "upstream_url": "https://ambientcg.com/view?id=CorrugatedSteel005",
+      "license": "CC0-1.0",
+      "description": "Street-level rolled steel shop & market shutters",
+      "files": [
+        "albedo.jpg",
+        "albedo_low.jpg",
+        "ao.jpg",
+        "metalness.jpg",
+        "normal.jpg",
+        "normal_low.jpg",
+        "rough.jpg",
+        "rough_low.jpg",
+        "roughness.jpg"
+      ]
+    },
+    {
+      "id": "weathered_red_brick",
+      "upstream_id": "Bricks055",
+      "upstream_url": "https://ambientcg.com/view?id=Bricks055",
+      "license": "CC0-1.0",
+      "description": "Colonial Sheung Wan / Western Market heritage brick masonry",
+      "files": [
+        "albedo.jpg",
+        "albedo_low.jpg",
+        "ao.jpg",
+        "normal.jpg",
+        "normal_low.jpg",
+        "rough.jpg",
+        "rough_low.jpg",
+        "roughness.jpg"
+      ]
+    },
+    {
+      "id": "granite_retaining_wall",
+      "upstream_id": "Bricks090",
+      "upstream_url": "https://ambientcg.com/view?id=Bricks090",
+      "license": "CC0-1.0",
+      "description": "Mid-Levels sloped masonry retaining walls & stepped alleys",
+      "files": [
+        "albedo.jpg",
+        "albedo_low.jpg",
+        "ao.jpg",
+        "normal.jpg",
+        "normal_low.jpg",
+        "rough.jpg",
+        "rough_low.jpg",
+        "roughness.jpg"
+      ]
+    },
+    {
+      "id": "wet_hk_asphalt",
+      "upstream_id": "Asphalt012",
+      "upstream_url": "https://ambientcg.com/view?id=Asphalt012",
+      "license": "CC0-1.0",
+      "description": "Downtown HK carriageway tarmac with aggregate detail",
+      "files": [
+        "albedo.jpg",
+        "albedo_low.jpg",
+        "normal.jpg",
+        "normal_low.jpg",
+        "rough.jpg",
+        "rough_low.jpg",
+        "roughness.jpg"
+      ]
+    },
+    {
+      "id": "sidewalk_paving_blocks",
+      "upstream_id": "PavingStones130",
+      "upstream_url": "https://ambientcg.com/view?id=PavingStones130",
+      "license": "CC0-1.0",
+      "description": "Iconic Hong Kong interlocking brick pedestrian pavement",
+      "files": [
+        "albedo.jpg",
+        "albedo_low.jpg",
+        "ao.jpg",
+        "normal.jpg",
+        "normal_low.jpg",
+        "rough.jpg",
+        "rough_low.jpg",
+        "roughness.jpg"
+      ]
+    }
+  ]
+}
