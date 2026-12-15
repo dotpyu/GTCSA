@@ -43,6 +43,7 @@ impl Vertex {
     }
 }
 
+#[derive(Clone)]
 pub struct CpuMesh {
     pub verts: Vec<Vertex>,
     pub indices: Vec<u32>,

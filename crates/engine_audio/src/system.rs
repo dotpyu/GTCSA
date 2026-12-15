@@ -209,9 +209,7 @@ impl RadioHandle {
 
     fn resume(&mut self) {
         match self {
-            Self::Streaming(handle) => {
-                handle.resume_at(StartTime::Immediate, Tween::default())
-            }
+            Self::Streaming(handle) => handle.resume_at(StartTime::Immediate, Tween::default()),
             Self::Static(handle) => handle.resume_at(StartTime::Immediate, Tween::default()),
         }
     }
@@ -416,8 +414,9 @@ impl AudioSystem {
     pub fn radio_previous(&mut self) {
         let index = self.radio_history.pop().or_else(|| {
             if self.radio_tracks.len() > 1 {
-                self.radio_current
-                    .map(|current| (current + self.radio_tracks.len() - 1) % self.radio_tracks.len())
+                self.radio_current.map(|current| {
+                    (current + self.radio_tracks.len() - 1) % self.radio_tracks.len()
+                })
             } else {
                 self.radio_current
             }
@@ -473,11 +472,10 @@ impl AudioSystem {
                 .map(RadioHandle::Streaming)
                 .map_err(|error| error.to_string()),
             Err(stream_error) => {
-                eprintln!(
-                    "[radio] {title} needs static fallback: {stream_error}"
-                );
+                eprintln!("[radio] {title} needs static fallback: {stream_error}");
                 match load_radio_audio(&path)
-                    .and_then(|bytes| StaticSoundData::from_cursor(Cursor::new(bytes))) {
+                    .and_then(|bytes| StaticSoundData::from_cursor(Cursor::new(bytes)))
+                {
                     Ok(data) => manager
                         .play(data.volume(-10.0))
                         .map(RadioHandle::Static)
@@ -706,10 +704,11 @@ mod tests {
                     .is_some_and(|ext| ext.eq_ignore_ascii_case("mp3"))
             );
             let bytes = load_radio_audio(&track.path).unwrap();
-            if let Err(stream_error) =
-                StreamingSoundData::from_cursor(Cursor::new(bytes.clone()))
-            {
-                eprintln!("[radio-test] static fallback for {}: {stream_error}", track.title);
+            if let Err(stream_error) = StreamingSoundData::from_cursor(Cursor::new(bytes.clone())) {
+                eprintln!(
+                    "[radio-test] static fallback for {}: {stream_error}",
+                    track.title
+                );
                 let data = StaticSoundData::from_cursor(Cursor::new(bytes))
                     .unwrap_or_else(|error| panic!("decode {}: {error}", track.path.display()));
                 assert!(!data.duration().is_zero());

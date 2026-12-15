@@ -135,6 +135,7 @@ impl BallisticsSystem {
     ) {
         self.spawn_bullet_core(
             origin,
+            None,
             dir,
             weapon,
             WeaponMods::default(),
@@ -153,12 +154,35 @@ impl BallisticsSystem {
         mods: WeaponMods,
         shooter_is_player: bool,
     ) {
-        self.spawn_bullet_core(origin, dir, weapon, mods, 1.0, shooter_is_player);
+        self.spawn_bullet_core(origin, None, dir, weapon, mods, 1.0, shooter_is_player);
+    }
+
+    /// Spawns a round whose visual tracer starts at `tracer_origin` (the weapon
+    /// muzzle tip) while the simulated/hitscan path still starts at `origin`.
+    pub fn spawn_bullet_mods_from_muzzle(
+        &mut self,
+        origin: Vec3,
+        tracer_origin: Vec3,
+        dir: Vec3,
+        weapon: WeaponKind,
+        mods: WeaponMods,
+        shooter_is_player: bool,
+    ) {
+        self.spawn_bullet_core(
+            origin,
+            Some(tracer_origin),
+            dir,
+            weapon,
+            mods,
+            1.0,
+            shooter_is_player,
+        );
     }
 
     fn spawn_bullet_core(
         &mut self,
         origin: Vec3,
+        tracer_origin: Option<Vec3>,
         dir: Vec3,
         weapon: WeaponKind,
         mods: WeaponMods,
@@ -182,10 +206,11 @@ impl BallisticsSystem {
             damage *= 0.90;
             struct_damage *= 1.05;
         }
+        let tracer_start = tracer_origin.unwrap_or(origin);
         self.bullets.push(ActiveBullet {
             pos: origin,
             prev_pos: origin,
-            trail: vec![origin],
+            trail: vec![tracer_start],
             vel: dir.normalize() * spec.muzzle_speed,
             damage,
             struct_damage,
@@ -197,7 +222,8 @@ impl BallisticsSystem {
             ttl: 2.2,
             whizzed: false,
         });
-        self.muzzle_lights.push((origin + dir * 0.4, 0.06));
+        // Muzzle flash sits on the barrel end, not at the eye/camera origin.
+        self.muzzle_lights.push((tracer_start + dir * 0.15, 0.06));
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -214,7 +240,9 @@ impl BallisticsSystem {
         net: Option<&NetClient>,
         killfeed: &mut Vec<(String, f32)>,
         dt: f32,
+        vehicles: Option<&mut crate::vehicles::VehicleManager>,
     ) {
+        let mut vehicles = vehicles;
         for ml in &mut self.muzzle_lights {
             ml.1 -= dt;
         }
@@ -396,6 +424,21 @@ impl BallisticsSystem {
                                 self.spawn_sparks_hit(&hit.pos, Vec3::new(0.95, 0.12, 0.12), 10);
                             }
                         }
+                        self.bullets.swap_remove(i);
+                        continue;
+                    }
+                    ColliderKind::Vehicle => {
+                        // v0.2.3 drivable fleet: small arms chew the hull and
+                        // leave bullet holes without piercing the chassis.
+                        if let Some(vehicles) = vehicles.as_deref_mut()
+                            && let Some(actor) = vehicles.actor_mut(hit.tag.id)
+                        {
+                            actor.apply_damage(b.damage);
+                        }
+                        push_sparks(&mut self.particles, hit.pos, Vec3::new(1.25, 0.72, 0.22), 7);
+                        audio.play_3d(SoundId::CasingBounce, hit.pos, -6.0);
+                        let h_sz = (b.carve_radius * 0.28).clamp(0.05, 0.10);
+                        b_hole_queue.push((hit.pos, hit.normal, MaterialKind::Metal, h_sz));
                         self.bullets.swap_remove(i);
                         continue;
                     }
@@ -689,7 +732,7 @@ impl BallisticsSystem {
                 material_id: assets.mat_tracer,
                 model: Mat4::from_translation(mid)
                     * Mat4::from_quat(rot)
-                    * Mat4::from_scale(Vec3::new(0.022, 0.022, len)),
+                    * Mat4::from_scale(Vec3::new(0.011, 0.011, len)),
                 tint: Vec3::new(4.8, 2.8, 0.85),
                 snow_weight: -2.0,
                 cast_shadow: false,

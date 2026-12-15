@@ -1,5 +1,5 @@
 use glam::Vec3;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProceduralSurface {
@@ -17,8 +17,59 @@ pub enum ProceduralSurface {
     ClothTarp,
 }
 
+/// Channel textures kept alive next to the bind group so the residency system
+/// can swap a material between its low mips and its streamed high-resolution set
+/// without reloading anything.
+pub struct MaterialTextures {
+    pub albedo: wgpu::Texture,
+    pub normal: wgpu::Texture,
+    pub arm: wgpu::Texture,
+}
+
+impl MaterialTextures {
+    /// Builds a bind group over three channel textures.
+    pub fn bind_group(
+        device: &wgpu::Device,
+        layout: &wgpu::BindGroupLayout,
+        textures: &MaterialTextures,
+    ) -> wgpu::BindGroup {
+        let av = textures
+            .albedo
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let nv = textures
+            .normal
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let rv = textures
+            .arm
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("pbr_mat_bg"),
+            layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&av),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&nv),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(&rv),
+                },
+            ],
+        })
+    }
+}
+
 pub struct PbrMaterial {
     pub bind_group: wgpu::BindGroup,
+    /// Retained channel textures for world materials; `None` for procedural /
+    /// solid-colour materials.
+    pub textures: Option<MaterialTextures>,
+    /// Source texture directory, used by proximity texture streaming.
+    pub source_dir: Option<PathBuf>,
 }
 
 impl PbrMaterial {
@@ -38,6 +89,58 @@ impl PbrMaterial {
         rough: f32,
         metallic: f32,
     ) -> Self {
+        Self::build_from_dir(
+            device,
+            queue,
+            layout,
+            dir,
+            fallback_rgb,
+            rough,
+            metallic,
+            None,
+        )
+    }
+
+    /// Builds a proximity-streamable world material.
+    ///
+    /// The bind group starts on `low_size` (128 texel) mipmapped channel sets —
+    /// the always-resident `LowMip` state — and the texture directory is recorded
+    /// so the residency system can promote it to a streamed high-resolution set
+    /// when the camera comes within `high_res_tex_radius`. Register the result
+    /// through `Renderer::add_streaming_material`.
+    pub fn from_dir_streaming(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        layout: &wgpu::BindGroupLayout,
+        dir: Option<&Path>,
+        fallback_rgb: Vec3,
+        rough: f32,
+        metallic: f32,
+        low_size: u32,
+    ) -> Self {
+        Self::build_from_dir(
+            device,
+            queue,
+            layout,
+            dir,
+            fallback_rgb,
+            rough,
+            metallic,
+            Some(low_size.clamp(8, 512)),
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn build_from_dir(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        layout: &wgpu::BindGroupLayout,
+        dir: Option<&Path>,
+        fallback_rgb: Vec3,
+        rough: f32,
+        metallic: f32,
+        max_size: Option<u32>,
+    ) -> Self {
         let albedo_tex = dir
             .and_then(|d| {
                 load_tex_from_candidates(
@@ -45,6 +148,7 @@ impl PbrMaterial {
                     queue,
                     &[d.join("albedo.jpg"), d.join("albedo.png")],
                     true,
+                    max_size,
                 )
             })
             .unwrap_or_else(|| {
@@ -65,6 +169,7 @@ impl PbrMaterial {
                     queue,
                     &[d.join("normal.jpg"), d.join("normal.png")],
                     false,
+                    max_size,
                 )
             })
             .unwrap_or_else(|| solid_tex(device, queue, "flat_nrm", [128, 128, 255, 255], false));
@@ -76,6 +181,7 @@ impl PbrMaterial {
                     queue,
                     &[d.join("rough.jpg"), d.join("rough.png")],
                     false,
+                    max_size,
                 )
             })
             .unwrap_or_else(|| {
@@ -84,30 +190,17 @@ impl PbrMaterial {
                 solid_tex(device, queue, "solid_arm", [255, r, m, 255], false)
             });
 
-        let av = albedo_tex.create_view(&wgpu::TextureViewDescriptor::default());
-        let nv = normal_tex.create_view(&wgpu::TextureViewDescriptor::default());
-        let rv = arm_tex.create_view(&wgpu::TextureViewDescriptor::default());
-
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("pbr_mat_bg"),
-            layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&av),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&nv),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&rv),
-                },
-            ],
-        });
-
-        Self { bind_group }
+        let textures = MaterialTextures {
+            albedo: albedo_tex,
+            normal: normal_tex,
+            arm: arm_tex,
+        };
+        let bind_group = MaterialTextures::bind_group(device, layout, &textures);
+        Self {
+            bind_group,
+            textures: Some(textures),
+            source_dir: dir.map(Path::to_path_buf),
+        }
     }
 
     /// Generates a Matrix-lobby-inspired dark emerald-teal veined marble/ceramic slab PBR material.
@@ -188,7 +281,11 @@ impl PbrMaterial {
                 },
             ],
         });
-        Self { bind_group }
+        Self {
+            bind_group,
+            textures: None,
+            source_dir: None,
+        }
     }
 
     /// Generates a clean, tileable procedural PBR material without repetitive polka-dot patterns.
@@ -437,7 +534,11 @@ impl PbrMaterial {
                 },
             ],
         });
-        Self { bind_group }
+        Self {
+            bind_group,
+            textures: None,
+            source_dir: None,
+        }
     }
 
     /// Creates a PBR material directly from decoded RGBA8 images (used by CS2 glTF/GLB importer).
@@ -498,7 +599,11 @@ impl PbrMaterial {
                 },
             ],
         });
-        Self { bind_group }
+        Self {
+            bind_group,
+            textures: None,
+            source_dir: None,
+        }
     }
 
     /// Loads unpacked albedo/normal image files directly (used when workshop VPKs extract sidecar `.png` textures).
@@ -747,11 +852,23 @@ fn load_tex_from_candidates(
     queue: &wgpu::Queue,
     paths: &[std::path::PathBuf],
     srgb: bool,
+    max_size: Option<u32>,
 ) -> Option<wgpu::Texture> {
     for p in paths {
         if let Ok(img) = image::open(p) {
-            let rgba = img.to_rgba8();
-            let (w, h) = rgba.dimensions();
+            let mut rgba = img.to_rgba8();
+            let (mut w, mut h) = rgba.dimensions();
+            if let Some(limit) = max_size {
+                if w > limit || h > limit {
+                    rgba = image::imageops::resize(
+                        &rgba,
+                        w.min(limit),
+                        h.min(limit),
+                        image::imageops::FilterType::Triangle,
+                    );
+                    (w, h) = rgba.dimensions();
+                }
+            }
             return Some(upload_rgba(
                 device,
                 queue,
@@ -869,13 +986,13 @@ fn mip_level_count(w: u32, h: u32) -> u32 {
 }
 
 /// 8-bit sRGB transfer tables so gamma-correct box filtering stays cheap on the CPU.
-struct GammaTables {
+pub(crate) struct GammaTables {
     to_linear: [f32; 256],
     to_encoded: Vec<u8>,
 }
 
 impl GammaTables {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let mut to_linear = [0.0f32; 256];
         for (i, slot) in to_linear.iter_mut().enumerate() {
             *slot = (i as f32 / 255.0).powf(2.2);
@@ -900,7 +1017,7 @@ impl GammaTables {
 
 /// Box-filter 2x2 downsample with wrap-around addressing, matching the Repeat sampler
 /// so tileable procedural surfaces never seam at coarse mip levels.
-fn downsample_wrapped(
+pub(crate) fn downsample_wrapped(
     src: &[u8],
     sw: u32,
     sh: u32,

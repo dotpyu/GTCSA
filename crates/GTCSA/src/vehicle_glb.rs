@@ -65,6 +65,18 @@ impl WheelCorner {
     pub const fn steers(self) -> bool {
         matches!(self, Self::FrontLeft | Self::FrontRight)
     }
+
+    /// Index into the per-corner wheel arrays (`0..6`, matching [`Self::ALL`]).
+    pub const fn index(self) -> usize {
+        match self {
+            Self::FrontLeft => 0,
+            Self::FrontRight => 1,
+            Self::MidLeft => 2,
+            Self::MidRight => 3,
+            Self::RearLeft => 4,
+            Self::RearRight => 5,
+        }
+    }
 }
 
 /// Emissive slots the vehicles author on their lamp materials.
@@ -672,10 +684,32 @@ impl VehicleRenderSet {
     /// Emits one draw per primitive, composing the wheel pose into the model
     /// matrix. `base` is the vehicle's world transform (position + yaw).
     pub fn append_draws(&self, base: Mat4, pose: &VehiclePose, out: &mut Vec<DrawCmd>) {
+        self.append_draws_with_suspension(base, pose, &[0.0; 6], out);
+    }
+
+    /// Same as [`Self::append_draws`] but lifts each tyre along the chassis up
+    /// axis by the per-corner suspension travel (indexed by
+    /// [`WheelCorner::index`]). Zero travel keeps the authored wheel pivot, which
+    /// is what the static / full-bump / full-rebound tests assert.
+    #[allow(dead_code)] // Workstream G wires the drivable fleet's draws.
+    pub fn append_draws_with_suspension(
+        &self,
+        base: Mat4,
+        pose: &VehiclePose,
+        wheel_travel: &[f32; 6],
+        out: &mut Vec<DrawCmd>,
+    ) {
         let lod = pose.lod.min(1);
         let base = base * Mat4::from_rotation_y(MODEL_FORWARD_FIX);
         for part in self.parts.iter().filter(|part| part.lod == lod) {
             let mut model = base * part.rest;
+            let travel = part
+                .wheel
+                .map(|wheel| wheel_travel[wheel.index()].clamp(-1.0, 1.0))
+                .unwrap_or(0.0);
+            if travel.abs() > 1e-6 {
+                model *= Mat4::from_translation(Vec3::Y * travel);
+            }
             match part.phase {
                 PartPhase::Body => {}
                 PartPhase::Steer => model *= Mat4::from_rotation_y(pose.steer),

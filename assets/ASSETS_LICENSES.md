@@ -1,6 +1,11 @@
 # Asset Licenses & Attribution Ledger
 
-All external assets downloaded for **CS3** are licensed under Creative Commons Zero (**CC0 1.0 Universal**), except the Caiman MRAP vehicle noted below, which is used under the **CGTrader Royalty Free License (no AI)**.
+All external assets downloaded for **CS3** are licensed under Creative Commons Zero (**CC0 1.0 Universal**), except the Caiman MRAP vehicle noted below, which is used under the **CGTrader Royalty Free License (no AI)**, and the **v0.2.3 `hk_downtown` city geography**, which is derived from OpenStreetMap and is **ODbL 1.0** (not CC0) — see [`maps/hk_downtown/ATTRIBUTION.md`](maps/hk_downtown/ATTRIBUTION.md).
+
+## City Geography — OpenStreetMap (ODbL 1.0, NOT CC0)
+- `assets/maps/hk_downtown/metamap.json` — derived from OpenStreetMap (© OpenStreetMap contributors, **ODbL 1.0**). Street names/longitudes, tram alignment and per-chunk building density are OSM-derived; the v0.2.2 Central hero block inside it is GTCSA's own authored data.
+- `tools/cache/hk_osm_raw.json` — cached raw Overpass response for the WGS84 envelope `22.275 N..22.287 N, 114.152 E..114.178 E`, © OpenStreetMap contributors, **ODbL 1.0**.
+- Obligations: keep the attribution "© OpenStreetMap contributors" with the shipped build, keep the derived database under ODbL, and never re-license these two files as CC0. Full details, projection maths and the regeneration commands live in `assets/maps/hk_downtown/ATTRIBUTION.md`.
 
 ## PBR Materials (1K) — Poly Haven (CC0)
 - `assets/textures/snow_02/` — Poly Haven (`snow_02`, CC0)
@@ -8,6 +13,36 @@ All external assets downloaded for **CS3** are licensed under Creative Commons Z
 - `assets/textures/brown_planks_03/` — Poly Haven (`brown_planks_03`, CC0)
 - `assets/textures/brick_wall_001/` — Poly Haven (`brick_wall_001`, CC0)
 - `assets/textures/blue_metal_plate/` — Poly Haven (`blue_metal_plate`, CC0)
+
+## HK Facade Packs (v0.2.3 C2) — ambientCG (CC0 1.0)
+All twelve 1K architectural facade packs now live under
+`assets/textures/hk_facades/<id>/` (moved out of `roadmaps/hk_facades/`, not
+duplicated). Author: **ambientCG / Lennart Demes**. License: **CC0 1.0
+Universal** (<https://creativecommons.org/publicdomain/zero/1.0/>); the upstream
+asset page for each pack is listed below and in
+`assets/textures/hk_facades/facades_manifest.json`.
+
+| Pack | Upstream (ambientCG) | Author | License |
+|---|---|---|---|
+| `curtain_glass_modern` | https://ambientcg.com/view?id=Facade005 | ambientCG / Lennart Demes | CC0 1.0 |
+| `curtain_glass_warm` | https://ambientcg.com/view?id=Facade011 | ambientCG / Lennart Demes | CC0 1.0 |
+| `office_concrete_grid` | https://ambientcg.com/view?id=Facade006 | ambientCG / Lennart Demes | CC0 1.0 |
+| `brutalist_board_concrete` | https://ambientcg.com/view?id=Concrete034 | ambientCG / Lennart Demes | CC0 1.0 |
+| `hk_mosaic_tile_teal` | https://ambientcg.com/view?id=Tiles074 | ambientCG / Lennart Demes | CC0 1.0 |
+| `hk_mosaic_tile_cream` | https://ambientcg.com/view?id=Tiles093 | ambientCG / Lennart Demes | CC0 1.0 |
+| `terrazzo_podium_stone` | https://ambientcg.com/view?id=Terrazzo013 | ambientCG / Lennart Demes | CC0 1.0 |
+| `corrugated_roll_shutter` | https://ambientcg.com/view?id=CorrugatedSteel005 | ambientCG / Lennart Demes | CC0 1.0 |
+| `weathered_red_brick` | https://ambientcg.com/view?id=Bricks055 | ambientCG / Lennart Demes | CC0 1.0 |
+| `granite_retaining_wall` | https://ambientcg.com/view?id=Bricks090 | ambientCG / Lennart Demes | CC0 1.0 |
+| `wet_hk_asphalt` | https://ambientcg.com/view?id=Asphalt012 | ambientCG / Lennart Demes | CC0 1.0 |
+| `sidewalk_paving_blocks` | https://ambientcg.com/view?id=PavingStones130 | ambientCG / Lennart Demes | CC0 1.0 |
+
+Each pack keeps the pre-staged `albedo.jpg` / `normal.jpg` (OpenGL +Y) /
+`rough.jpg` (`R=AO, G=Roughness, B=Metalness`) CHL maps plus the `128x128`
+`*_low.jpg` residency thumbnails. `assets/textures/hk_facades/atlas/albedo.jpg`
+is a generated `1024x1024`, `4x4` tile atlas of the twelve packs (same CC0
+terms) used by the one-mesh chunk HLOD; regenerate it with
+`python3 tools/build_hk_chunks.py --atlas`.
 
 ## 3D Props, Weapons & Lights (glTF 2.0, 1K) — Poly Haven (CC0)
 - `assets/models/bolt_action_rifle_7_62/` — Poly Haven (`bolt_action_rifle_7_62`, CC0)
@@ -83,7 +118,7 @@ Both follow the CS3 character contract: 1 mesh / 1 primitive / 1 material
 written beside it. The sidearm is holstered on the belt with the grip up so both
 hands stay free for the existing weapon IK; neither GLB models a gun in hand.
 Per-asset geometry and texture statistics live in
-`assets/characters/character_manifest.json`.
+`assets/characters/characters_manifest.json` (the single character manifest since v0.2.3).
 
 Regenerate (writes the GLBs, the palette PNGs and the manifest):
 ```
@@ -233,5 +268,41 @@ The complete OFL 1.1 text is kept alongside the font in
   rotations.
 - Gameplay code was not modified in this asset task.
 
+## Character Attachments (v0.2.3) — procedural, CC0 1.0
+The eight bone-socket attachments are authored in-repo by
+`tools/gen_character_attachments.py` (pure Python geometry, a shared palette
+atlas and the GLB writer; no external meshes, textures or fonts) and are
+released as **CC0 1.0 Universal** with the rest of the project's art.
+
+- `assets/characters/attachments/baseball_cap.glb` — 80 tris (headwear slot 1)
+- `assets/characters/attachments/motorcycle_helmet.glb` — 126 tris (headwear slot 2)
+- `assets/characters/attachments/riot_helmet.glb` — 130 tris (headwear slot 3)
+- `assets/characters/attachments/cyber_visor.glb` — 64 tris (headwear slot 4)
+- `assets/characters/attachments/beanie.glb` — 68 tris (headwear slot 5)
+- `assets/characters/attachments/courier_backpack.glb` — 96 tris (back gear slot 1)
+- `assets/characters/attachments/tactical_sling.glb` — 60 tris (back gear slot 2)
+- `assets/characters/attachments/shoulder_holster.glb` — 60 tris (back gear slot 3)
+- `assets/characters/attachments/albedo.png` + `rough.png` — one shared 256×256
+  16-tile palette atlas (sRGB albedo + ORM `R=AO G=roughness B=metallic`) sampled
+  by all eight meshes, so a customised character costs one extra material.
+
+Contract: 1 mesh / 1 primitive / 1 material per GLB, ≤ 250 triangles and ≤ 400
+vertices, unit normals, UVs inside `[0, 1]`, authored in bone-local space for the
+CS3 17-bone rig (`BONE_HEAD` = 4 for headwear, `BONE_CHEST` = 2 for back gear) and
+scaled at runtime by `rig height / 1.80`, so the same helmet fits the 2.00 m
+Triads Guard. `tools/validate_glb.py` validates every GLB; per-asset statistics
+live in `assets/characters/attachments/attachments_manifest.json` and are rolled
+up into `assets/characters/characters_manifest.json`.
+Regenerate with `python3 tools/gen_character_attachments.py`.
+
 ## Audio
 - Procedural PCM sound effects synthesized in `engine_audio::synth` (engine-native, CC0/MIT).
+
+## Vehicles (v0.2.3 Workstream E)
+- `assets/vehicles/hk_taxi/`, `minibus_red/`, `cyber_coupe/`, `delivery_van/`
+  — procedural low-poly geometry + 256×256 palette atlas authored in-repo by
+  `tools/build_civilian_vehicles.py`, released CC0 1.0 (no third-party art).
+- `assets/vehicles/police_car/`, `bearcat/` — team-supplied free models (see
+  `assets/vehicles/vehicles_manifest.json` provenance; license text pending).
+- `assets/vehicles/caiman/` — CGTrader Royalty Free License (no AI), attribution
+  in `assets/vehicles/caiman/LICENSE.md`.

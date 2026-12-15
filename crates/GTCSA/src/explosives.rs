@@ -96,7 +96,9 @@ impl ExplosivesSystem {
         occluders: &[Aabb],
         killfeed: &mut Vec<(String, f32)>,
         dt: f32,
+        vehicles: Option<&mut crate::vehicles::VehicleManager>,
     ) -> bool {
+        let mut vehicles = vehicles;
         for fl in &mut self.flash_lights {
             fl.1 -= dt;
         }
@@ -129,6 +131,9 @@ impl ExplosivesSystem {
                             bots,
                             killfeed,
                         );
+                        if let Some(vehicles) = vehicles.as_deref_mut() {
+                            vehicles.apply_blast(world, pos, 8.5, 115.0 * 0.55);
+                        }
                         self.flash_lights.push((pos + Vec3::Y * 0.4, 0.35));
                     }
                     GrenadeKind::Smoke => {
@@ -172,6 +177,9 @@ impl ExplosivesSystem {
                     bots,
                     killfeed,
                 );
+                if let Some(vehicles) = vehicles.as_deref_mut() {
+                    vehicles.apply_blast(world, pos, 14.0, 220.0 * 0.55);
+                }
                 self.flash_lights.push((pos + Vec3::Y * 0.8, 0.65));
             }
         }

@@ -49,6 +49,28 @@ pub struct DestructibleBatch {
 const MAX_BATCH_LIVE_TRIS: usize = 36_000;
 const COMPOUND_TRI_THRESH: usize = 12_000;
 const MAX_COMPOUND_CELLS: usize = 160;
+/// Only rounds landing inside the same 18 cm spot stack toward a breach, so
+/// spraying across a wall leaves a line of bullet-hole decals instead of
+/// deleting the whole wall.
+const ACCUM_DAMAGE_RADIUS: f32 = 0.18;
+/// Kinetic bonus from penetration power. Kept small so a single small-arms
+/// round can never trip a breach threshold on its own.
+const PEN_ENERGY_BONUS: f32 = 1.5;
+/// Thick solid exteriors only open a structural pocket for blast-scale craters
+/// (grenades, C4, vehicle impacts); small-arms chips never qualify.
+const OPEN_POCKET_MIN_RADIUS: f32 = 0.22;
+
+/// Sustained-damage threshold before a surface opens up (breach or pocket).
+fn breach_threshold(style: SurfaceDamageStyle, strength: f32) -> f32 {
+    match style {
+        SurfaceDamageStyle::Shatter => 8.0, // glass still pops on one pistol round
+        SurfaceDamageStyle::Splinter => 42.0, // thin wood boards need 3-4 rifle rounds
+        SurfaceDamageStyle::Crumble => 115.0, // plaster/brick needs ~10 AK rounds
+        SurfaceDamageStyle::ChipAndBreach => 185.0 * strength, // reinforced concrete
+        SurfaceDamageStyle::DentAndSpark => 240.0, // sheet metal tears only under sustained fire
+        SurfaceDamageStyle::Organic => 999.0,
+    }
+}
 
 impl DestructibleBatch {
     #[allow(clippy::too_many_arguments)]
@@ -214,34 +236,42 @@ impl DestructibleBatch {
         };
         let is_clean_thin_wall = wall_thickness.is_some();
 
-        let breach_thresh = match props.style {
-            SurfaceDamageStyle::Shatter => 10.0,
-            SurfaceDamageStyle::Crumble => 24.0,
-            SurfaceDamageStyle::Splinter => 28.0,
-            SurfaceDamageStyle::ChipAndBreach => 44.0 * props.strength,
-            SurfaceDamageStyle::DentAndSpark => 88.0,
-            SurfaceDamageStyle::Organic => 999.0,
-        };
+        let breach_thresh = breach_threshold(props.style, props.strength);
 
-        let strong_enough = (accum + pen_energy * 8.0) >= breach_thresh;
+        let strong_enough = (accum + pen_energy * PEN_ENERGY_BONUS) >= breach_thresh;
         let shatter_open = matches!(props.style, SurfaceDamageStyle::Shatter) && strong_enough;
         let can_breach = (is_clean_thin_wall && strong_enough) || shatter_open;
         let eff_r = match props.style {
-            SurfaceDamageStyle::Shatter => (radius * 1.65).clamp(0.28, 0.85),
+            SurfaceDamageStyle::Shatter => (radius * 4.2).clamp(0.24, 0.85),
             SurfaceDamageStyle::Splinter => {
-                if can_breach {
-                    radius * 1.25
-                } else {
-                    radius * 0.82
-                }
+                (radius * if can_breach { 1.8 } else { 1.1 }).clamp(0.04, 0.45)
             }
-            SurfaceDamageStyle::Crumble => (radius * 1.35).clamp(0.22, 0.75),
+            SurfaceDamageStyle::Crumble => (radius * 1.15).clamp(0.04, 0.55),
             SurfaceDamageStyle::ChipAndBreach => {
-                (radius * (1.02 / props.strength.max(0.8))).clamp(0.20, 0.72)
+                (radius * (1.0 / props.strength.max(0.8))).clamp(0.035, 0.55)
             }
-            SurfaceDamageStyle::DentAndSpark => (radius * 0.88).clamp(0.18, 0.52),
-            SurfaceDamageStyle::Organic => 0.12,
+            SurfaceDamageStyle::DentAndSpark => (radius * 0.95).clamp(0.035, 0.38),
+            SurfaceDamageStyle::Organic => 0.04,
         };
+
+        // Single non-breaching small-arms rounds skip mesh subdivision and crater
+        // deformation entirely: the parallax bullet-hole decals already render a
+        // crisp 3D hole at zero mesh/Rapier-collider cost.
+        let open_pocket =
+            !is_floor_or_roof && !can_breach && strong_enough && radius >= OPEN_POCKET_MIN_RADIUS;
+        let needs_mesh_deform =
+            can_breach || open_pocket || radius >= 0.11 || accum >= breach_thresh * 0.45;
+        if !needs_mesh_deform {
+            return BatchImpactResult {
+                mat_id: self.material_id,
+                tint: self.tint,
+                material: self.material,
+                breached: false,
+                smashed: false,
+                debris_points: vec![hit_pos],
+                debris_shards: Vec::new(),
+            };
+        }
 
         // Conforming adaptive subdivision near impact for lower-poly architectural surfaces
         if self.indices.len() / 3 < MAX_BATCH_LIVE_TRIS {
@@ -263,8 +293,7 @@ impl DestructibleBatch {
             ^ (((hit_pos.y * 197.0).round() as i32 as usize) << 8)
             ^ (((hit_pos.z * 251.0).round() as i32 as usize) << 16);
 
-        // Carve triangles when glass shatters, thin walls breach, or sustained damage rips open walls/sheet metal
-        let open_pocket = !is_floor_or_roof && !can_breach && strong_enough;
+        // Carve triangles when glass shatters, thin walls breach, or a blast rips open a pocket
         if can_breach || open_pocket {
             let shot_dir = hit_dir.normalize_or_zero();
             let carve_depth = if can_breach { 1.1 } else { 0.42 };
@@ -389,7 +418,7 @@ impl DestructibleBatch {
 
     fn accumulate_damage(&mut self, pos: Vec3, dmg: f32) -> f32 {
         for (spot_pos, spot_dmg) in &mut self.damage_spots {
-            if spot_pos.distance_squared(pos) < 0.75 * 0.75 {
+            if spot_pos.distance_squared(pos) < ACCUM_DAMAGE_RADIUS * ACCUM_DAMAGE_RADIUS {
                 *spot_dmg += dmg;
                 return *spot_dmg;
             }
@@ -1075,8 +1104,17 @@ mod tests {
             dent_res.smashed && !dent_res.breached,
             "first metal hit should dent without breaching"
         );
-        let mut torn = false;
+        let mut torn_early = false;
         for _ in 0..4 {
+            let r = metal.apply_impact(&world, mh.pos, mh.normal, Vec3::Z, 0.30, 32.0, 1.0);
+            torn_early |= r.breached;
+        }
+        assert!(
+            !torn_early,
+            "four rifle rounds must dent sheet metal without tearing it open"
+        );
+        let mut torn = false;
+        for _ in 0..8 {
             let r = metal.apply_impact(&world, mh.pos, mh.normal, Vec3::Z, 0.30, 32.0, 1.0);
             if r.breached {
                 torn = true;
@@ -1148,13 +1186,180 @@ mod tests {
 
         let hit = cast_ray(&world, Vec3::new(0.0, 1.0, -2.5), Vec3::Z, 5.0, true)
             .expect("compound collider should register ray hit");
-        let res = batch.apply_impact(&world, hit.pos, hit.normal, Vec3::Z, 0.45, 95.0, 4.0);
+        // Blast-scale impact (HE grenade / C4 class): the only thing that opens a
+        // structural pocket in solid concrete after the v0.2.3 recalibration.
+        let res = batch.apply_impact(&world, hit.pos, hit.normal, Vec3::Z, 0.45, 260.0, 4.5);
         assert!(res.breached && res.smashed && !res.debris_shards.is_empty());
         batch.rebuild_collider(&mut world);
         world.step();
         assert!(
             cast_ray(&world, Vec3::new(0.0, 1.0, -2.5), Vec3::Z, 5.0, true).is_none(),
             "compound cells should open after breach"
+        );
+    }
+
+    /// 4 m x 3 m wall slab centred 1.5 m above the floor, `half_t` metres thick.
+    fn slab(
+        world: &mut HybridPhysicsWorld,
+        id: u32,
+        x: f32,
+        mat: MaterialKind,
+        half_t: f32,
+    ) -> DestructibleBatch {
+        let (v, i) = box_mesh(Vec3::new(x, 1.5, 0.0), Vec3::new(2.0, 1.5, half_t));
+        DestructibleBatch::new(world, id, mat, 0, 0, Vec3::ONE, 0.0, v, i)
+    }
+
+    #[test]
+    fn breach_threshold_ladder_matches_ballistic_recalibration() {
+        let close = |a: f32, b: f32| (a - b).abs() < 1e-3;
+        assert!(close(
+            breach_threshold(SurfaceDamageStyle::Shatter, 0.18),
+            8.0
+        ));
+        assert!(close(
+            breach_threshold(SurfaceDamageStyle::Splinter, 0.65),
+            42.0
+        ));
+        assert!(close(
+            breach_threshold(SurfaceDamageStyle::Crumble, 0.45),
+            115.0
+        ));
+        assert!(close(
+            breach_threshold(SurfaceDamageStyle::ChipAndBreach, 1.0),
+            185.0
+        ));
+        assert!(close(
+            breach_threshold(SurfaceDamageStyle::ChipAndBreach, 1.15),
+            212.75
+        ));
+        assert!(close(
+            breach_threshold(SurfaceDamageStyle::DentAndSpark, 2.8),
+            240.0
+        ));
+        assert!(close(
+            breach_threshold(SurfaceDamageStyle::Organic, 1.0),
+            999.0
+        ));
+    }
+
+    #[test]
+    fn single_small_arms_round_leaves_solid_concrete_intact_while_one_round_shatters_glass() {
+        let mut world = HybridPhysicsWorld::new(1.0 / 128.0);
+        let mut concrete = slab(&mut world, 0, 0.0, MaterialKind::Concrete, 1.1);
+        let mut glass = slab(&mut world, 1, 6.0, MaterialKind::Glass, 0.03);
+        world.step();
+
+        let ch = cast_ray(&world, Vec3::new(0.0, 1.5, -3.0), Vec3::Z, 6.0, true).unwrap();
+        let tris_before = concrete.indices.len();
+
+        // Deagle .50 AE: carve_radius 0.060 m, struct_damage 14.0, pen 2.8.
+        let dres = concrete.apply_impact(&world, ch.pos, ch.normal, Vec3::Z, 0.060, 14.0, 2.8);
+        assert!(
+            !dres.breached && !dres.smashed,
+            "one Deagle round must not open a structural concrete pocket"
+        );
+        assert_eq!(
+            concrete.indices.len(),
+            tris_before,
+            "one Deagle round must remove zero triangles"
+        );
+
+        // AK-47 7.62x39: carve_radius 0.065 m, struct_damage 12.5, pen 2.6.
+        let ares = concrete.apply_impact(&world, ch.pos, ch.normal, Vec3::Z, 0.065, 12.5, 2.6);
+        assert!(
+            !ares.breached && !ares.smashed,
+            "one AK round must not open a structural concrete pocket"
+        );
+        assert_eq!(
+            concrete.indices.len(),
+            tris_before,
+            "small-arms burst below the breach threshold must remove zero triangles"
+        );
+
+        let gh = cast_ray(&world, Vec3::new(6.0, 1.5, -3.0), Vec3::Z, 6.0, true).unwrap();
+        let gres = glass.apply_impact(&world, gh.pos, gh.normal, Vec3::Z, 0.060, 14.0, 2.8);
+        assert!(
+            gres.breached && gres.smashed && glass.has_hole,
+            "one Deagle round must shatter glass"
+        );
+    }
+
+    #[test]
+    fn sixteen_ak47_rounds_in_18cm_cluster_breach_thin_partition() {
+        let mut world = HybridPhysicsWorld::new(1.0 / 128.0);
+        // 0.20 m plasterboard / timber stud partition (Splinter style).
+        let mut partition = slab(&mut world, 0, 0.0, MaterialKind::Wood, 0.10);
+        world.step();
+        let hit = cast_ray(&world, Vec3::new(0.0, 1.5, -3.0), Vec3::Z, 6.0, true).unwrap();
+
+        let tris_before = partition.indices.len();
+        let first = partition.apply_impact(&world, hit.pos, hit.normal, Vec3::Z, 0.065, 12.5, 2.6);
+        assert!(
+            !first.breached && !first.smashed,
+            "a single AK round must only chip the partition"
+        );
+        assert_eq!(
+            partition.indices.len(),
+            tris_before,
+            "a single AK round must remove zero triangles"
+        );
+
+        // 15 further rounds, all inside one 18 cm cluster around the same aim point.
+        let spread = [
+            Vec3::new(0.06, 0.0, 0.0),
+            Vec3::new(-0.06, 0.0, 0.0),
+            Vec3::new(0.0, 0.06, 0.0),
+            Vec3::new(0.0, -0.06, 0.0),
+        ];
+        let mut breached = false;
+        for k in 0..15 {
+            let off = spread[k % spread.len()];
+            let r = partition.apply_impact(
+                &world,
+                hit.pos + off,
+                hit.normal,
+                Vec3::Z,
+                0.065,
+                12.5,
+                2.6,
+            );
+            breached |= r.breached;
+        }
+        assert!(
+            breached && partition.has_hole,
+            "16 AK rounds in an 18 cm cluster must breach the 0.20 m partition"
+        );
+
+        partition.rebuild_collider(&mut world);
+        world.step();
+        assert!(
+            cast_ray(&world, Vec3::new(0.0, 1.5, -3.0), Vec3::Z, 6.0, true).is_none(),
+            "breached partition must let rays pass through"
+        );
+    }
+
+    #[test]
+    fn concrete_partition_needs_seventeen_ak47_rounds_at_strength_ladder() {
+        let mut world = HybridPhysicsWorld::new(1.0 / 128.0);
+        // 185 * 1.15 = 212.75 breach threshold; each AK round adds 12.5 + 2.6 * 1.5 = 16.4,
+        // so 16 rounds (203.9) stay short and the 17th (216.4) tips the partition over.
+        let mut partition = slab(&mut world, 0, 0.0, MaterialKind::Concrete, 0.10);
+        world.step();
+        let hit = cast_ray(&world, Vec3::new(0.0, 1.5, -3.0), Vec3::Z, 6.0, true).unwrap();
+
+        let mut breached_at = None;
+        for round in 1..=17 {
+            let r = partition.apply_impact(&world, hit.pos, hit.normal, Vec3::Z, 0.065, 12.5, 2.6);
+            if r.breached {
+                breached_at = Some(round);
+                break;
+            }
+        }
+        assert_eq!(
+            breached_at,
+            Some(17),
+            "a 0.20 m concrete partition must survive 16 AK rounds and breach on the 17th"
         );
     }
 }

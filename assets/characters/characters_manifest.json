@@ -1,8 +1,9 @@
 {
-  "version": "v0.2.2",
-  "generated_by": "tools/gen_fixer_characters.py",
+  "version": "v0.2.3",
+  "generated_by": "tools/gen_fixer_characters.py + tools/gen_police_character.py + tools/gen_character_attachments.py",
   "license": "CC0-1.0",
   "author": "GTCSA team (procedural)",
+  "single_source_of_truth": "assets/characters/character_manifest.json (the v0.2.2 police-only manifest) was merged into this file in v0.2.3; there is exactly one character manifest now.",
   "rig": {
     "bones": [
       "Hips",
@@ -61,6 +62,350 @@
     "material_dir": "assets/characters/<id>/ (albedo.png + rough.png for PbrMaterial::from_dir_or_solid)",
     "engine_load": "RiggedCharacter::load -> gltf::import",
     "units": "metres, +Y up, front +Z, +X character-left, pivot bottom-centre"
+  },
+  "base_rigs": [
+    {
+      "id": 0,
+      "key": "sul",
+      "label": "Sul",
+      "glb": "assets/characters/sul_rigged.glb",
+      "height_m": 1.8
+    },
+    {
+      "id": 1,
+      "key": "botty",
+      "label": "Botty",
+      "glb": "assets/characters/ai_robot_rigged.glb",
+      "height_m": 1.8
+    },
+    {
+      "id": 2,
+      "key": "ninja",
+      "label": "Cyber Ninja",
+      "glb": "assets/characters/cyber_ninja_rigged.glb",
+      "height_m": 1.8
+    },
+    {
+      "id": 3,
+      "key": "punk",
+      "label": "Punk",
+      "glb": "assets/characters/punk_rigged.glb",
+      "height_m": 1.8
+    },
+    {
+      "id": 4,
+      "key": "swat",
+      "label": "SWAT",
+      "glb": "assets/characters/swat_rigged.glb",
+      "height_m": 1.8
+    },
+    {
+      "id": 5,
+      "key": "scifi",
+      "label": "Sci-Fi",
+      "glb": "assets/characters/scifi_rigged.glb",
+      "height_m": 1.8
+    },
+    {
+      "id": 6,
+      "key": "runner",
+      "label": "Cyber Runner",
+      "glb": "assets/characters/cyber_runner/cyber_runner.glb",
+      "height_m": 1.8
+    },
+    {
+      "id": 7,
+      "key": "triad_guard",
+      "label": "Triads Guard",
+      "glb": "assets/characters/triad_guard/triad_guard.glb",
+      "height_m": 2.0
+    },
+    {
+      "id": 8,
+      "key": "police",
+      "label": "Police Patrol",
+      "glb": "assets/characters/police/police.glb",
+      "height_m": 1.8
+    }
+  ],
+  "appearance": {
+    "container": "crates/GTCSA/src/character_custom/mod.rs (CharacterAppearance)",
+    "baker": "crates/GTCSA/src/character_custom/palette_baker.rs (runtime 256x256 / 16-tile palette, 128 variant cache)",
+    "wire": {
+      "len": 10,
+      "schema_version": 1,
+      "slots": [
+        "version",
+        "base_rig",
+        "skin",
+        "hair",
+        "top",
+        "bottom",
+        "accent",
+        "headwear",
+        "back_gear",
+        "build"
+      ],
+      "slot_max": [
+        1,
+        8,
+        6,
+        8,
+        16,
+        12,
+        8,
+        5,
+        3,
+        3
+      ],
+      "engine_core_mirror": "engine_core::net_protocol::CharacterAppearanceNet",
+      "helpers": "CharacterAppearance::to_net / from_net"
+    },
+    "selectors": {
+      "base_rig_id": {
+        "count": 9,
+        "values": [
+          "sul",
+          "botty",
+          "ninja",
+          "punk",
+          "swat",
+          "scifi",
+          "runner",
+          "triad_guard",
+          "police"
+        ]
+      },
+      "skin_tone_idx": {
+        "count": 7,
+        "values": [
+          "porcelain",
+          "fair",
+          "medium",
+          "warm_olive",
+          "tan",
+          "brown",
+          "deep"
+        ]
+      },
+      "hair_color_idx": {
+        "count": 9,
+        "values": [
+          "black",
+          "dark_brown",
+          "brown",
+          "auburn",
+          "silver",
+          "bleached",
+          "neon_cyan",
+          "magenta",
+          "violet"
+        ]
+      },
+      "top_palette_idx": {
+        "count": 17,
+        "values": [
+          "leather_black",
+          "leather_oxblood",
+          "leather_tan",
+          "leather_cobalt",
+          "nylon_olive",
+          "nylon_navy",
+          "nylon_grey",
+          "hivis_orange",
+          "cotton_white",
+          "cotton_cream",
+          "cotton_teal",
+          "cotton_burgundy",
+          "hivis_lime_vest",
+          "tactical_black",
+          "denim_jacket",
+          "cyber_neon_shell",
+          "market_print"
+        ]
+      },
+      "bottom_palette_idx": {
+        "count": 13,
+        "values": [
+          "cargo_black",
+          "cargo_charcoal",
+          "denim_indigo",
+          "denim_faded",
+          "chino_khaki",
+          "tactical_olive",
+          "urban_camo",
+          "slacks_grey",
+          "slacks_navy",
+          "hawker_shorts",
+          "runner_leggings",
+          "cream_chinos",
+          "triad_camo"
+        ]
+      },
+      "accent_idx": {
+        "count": 9,
+        "values": [
+          "steel",
+          "neon_cyan",
+          "neon_magenta",
+          "gold_trim",
+          "silver_chrome",
+          "police_badge",
+          "hivis_lime",
+          "oxblood_tie",
+          "jade_green"
+        ]
+      },
+      "headwear_id": {
+        "count": 6,
+        "values": [
+          "none",
+          "baseball_cap",
+          "motorcycle_helmet",
+          "riot_helmet",
+          "cyber_visor",
+          "beanie"
+        ]
+      },
+      "back_gear_id": {
+        "count": 4,
+        "values": [
+          "none",
+          "courier_backpack",
+          "tactical_sling",
+          "shoulder_holster"
+        ]
+      },
+      "build_preset": {
+        "count": 4,
+        "values": [
+          "lean",
+          "standard",
+          "stocky",
+          "tall"
+        ]
+      }
+    },
+    "build_presets": {
+      "lean": {
+        "width_scale": 0.95,
+        "height_scale": 1.0
+      },
+      "standard": {
+        "width_scale": 1.0,
+        "height_scale": 1.0
+      },
+      "stocky": {
+        "width_scale": 1.08,
+        "height_scale": 1.0
+      },
+      "tall": {
+        "width_scale": 1.0,
+        "height_scale": 1.05
+      }
+    }
+  },
+  "attachments": {
+    "dir": "assets/characters/attachments",
+    "manifest": "assets/characters/attachments/attachments_manifest.json",
+    "generated_by": "tools/gen_character_attachments.py",
+    "atlas": {
+      "albedo": "assets/characters/attachments/albedo.png",
+      "orm": "assets/characters/attachments/rough.png",
+      "size": [
+        256,
+        256
+      ],
+      "note": "one shared palette atlas for all eight attachment meshes"
+    },
+    "sockets": {
+      "Head": 4,
+      "Chest": 2
+    },
+    "max_draws_per_character": 2,
+    "tri_budget": 250,
+    "items": [
+      {
+        "id": "baseball_cap",
+        "label": "Baseball Cap",
+        "glb": "assets/characters/attachments/baseball_cap.glb",
+        "socket_bone": 4,
+        "socket_name": "Head",
+        "triangles": 80,
+        "vertices": 240,
+        "glb_bytes": 53736
+      },
+      {
+        "id": "motorcycle_helmet",
+        "label": "Motorcycle Helmet",
+        "glb": "assets/characters/attachments/motorcycle_helmet.glb",
+        "socket_bone": 4,
+        "socket_name": "Head",
+        "triangles": 126,
+        "vertices": 378,
+        "glb_bytes": 58456
+      },
+      {
+        "id": "riot_helmet",
+        "label": "Riot Helmet",
+        "glb": "assets/characters/attachments/riot_helmet.glb",
+        "socket_bone": 4,
+        "socket_name": "Head",
+        "triangles": 130,
+        "vertices": 390,
+        "glb_bytes": 58832
+      },
+      {
+        "id": "cyber_visor",
+        "label": "Cyber Visor",
+        "glb": "assets/characters/attachments/cyber_visor.glb",
+        "socket_bone": 4,
+        "socket_name": "Head",
+        "triangles": 64,
+        "vertices": 192,
+        "glb_bytes": 52092
+      },
+      {
+        "id": "beanie",
+        "label": "Beanie",
+        "glb": "assets/characters/attachments/beanie.glb",
+        "socket_bone": 4,
+        "socket_name": "Head",
+        "triangles": 68,
+        "vertices": 204,
+        "glb_bytes": 52472
+      },
+      {
+        "id": "courier_backpack",
+        "label": "Courier Backpack",
+        "glb": "assets/characters/attachments/courier_backpack.glb",
+        "socket_bone": 2,
+        "socket_name": "Chest",
+        "triangles": 96,
+        "vertices": 288,
+        "glb_bytes": 55388
+      },
+      {
+        "id": "tactical_sling",
+        "label": "Tactical Sling",
+        "glb": "assets/characters/attachments/tactical_sling.glb",
+        "socket_bone": 2,
+        "socket_name": "Chest",
+        "triangles": 60,
+        "vertices": 180,
+        "glb_bytes": 51688
+      },
+      {
+        "id": "shoulder_holster",
+        "label": "Shoulder Holster",
+        "glb": "assets/characters/attachments/shoulder_holster.glb",
+        "socket_bone": 2,
+        "socket_name": "Chest",
+        "triangles": 60,
+        "vertices": 180,
+        "glb_bytes": 51716
+      }
+    ]
   },
   "items": [
     {
@@ -275,6 +620,78 @@
       "license": "license pending",
       "source": "user-supplied Cyber Runner GLB (task attachment, 2026-12-15)",
       "notes": "Retargeted with tools/retarget_character.py --autorig --height 1.8; CS3 17-bone rig, identity rest rotations, feet at y=0, one draw call."
+    },
+    {
+      "id": "police",
+      "label": "Police Patrol Officer",
+      "role": "Police patrol officer",
+      "glb": "assets/characters/police/police.glb",
+      "glb_bytes": 664712,
+      "draw_calls": 1,
+      "triangles": 5029,
+      "vertices": 10627,
+      "bbox_m": [
+        0.86,
+        1.8,
+        0.3275
+      ],
+      "height": 1.8,
+      "feet_y": 0.0,
+      "material_dir": "assets/characters/police",
+      "skeleton": "CS3-17",
+      "joints": 17,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "bones": 17,
+      "materials": 1,
+      "textures": {
+        "albedo": "assets/characters/police/albedo.png",
+        "orm": "assets/characters/police/rough.png",
+        "size": [
+          256,
+          256
+        ]
+      },
+      "license": "CC0-1.0",
+      "source": "procedural, tools/gen_police_character.py (self-authored)",
+      "notes": "GTA/HK patrol officer: navy short-sleeve uniform shirt, dark navy trousers, peaked cap with gold badge, shoulder patches, duty belt with pouches, radio and a grip-up holstered sidearm, black boots."
+    },
+    {
+      "id": "police_tactical",
+      "label": "Police Tactical Officer",
+      "role": "Police tactical officer",
+      "glb": "assets/characters/police_tactical/police_tactical.glb",
+      "glb_bytes": 793900,
+      "draw_calls": 1,
+      "triangles": 6101,
+      "vertices": 12915,
+      "bbox_m": [
+        0.86,
+        1.8,
+        0.3435
+      ],
+      "height": 1.8,
+      "feet_y": 0.0,
+      "material_dir": "assets/characters/police_tactical",
+      "skeleton": "CS3-17",
+      "joints": 17,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "bones": 17,
+      "materials": 1,
+      "textures": {
+        "albedo": "assets/characters/police_tactical/albedo.png",
+        "orm": "assets/characters/police_tactical/rough.png",
+        "size": [
+          256,
+          256
+        ]
+      },
+      "license": "CC0-1.0",
+      "source": "procedural, tools/gen_police_character.py (self-authored)",
+      "notes": "Tactical variant of the police rig: black BDU shirt, dark trousers, plate carrier with mag pouches, ballistic helmet with rails and NVG mount."
     }
   ]
 }

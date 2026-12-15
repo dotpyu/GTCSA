@@ -1453,6 +1453,23 @@ def main():
                 print(f"  preview {path}")
 
     manifest_path = os.path.join(args.out, "characters_manifest.json")
+    # v0.2.3: `characters_manifest.json` is the single character manifest. Keep
+    # the sections and items owned by the police/attachment generators so a
+    # fixer re-run never drops them.
+    if os.path.isfile(manifest_path):
+        with open(manifest_path, encoding="utf-8") as handle:
+            existing = json.load(handle)
+        fresh_ids = {item["id"] for item in manifest["items"]}
+        kept = [item for item in existing.get("items", []) if item["id"] not in fresh_ids]
+        manifest["items"] = kept + manifest["items"]
+        for key in ("base_rigs", "appearance", "attachments", "single_source_of_truth"):
+            if key in existing:
+                manifest[key] = existing[key]
+        if "version" in existing:
+            manifest["version"] = existing["version"]
+        manifest["generated_by"] = (existing.get("generated_by") or "") + \
+            ("" if "gen_fixer_characters.py" in (existing.get("generated_by") or "")
+             else " + tools/gen_fixer_characters.py")
     with open(manifest_path, "w", encoding="utf-8") as handle:
         json.dump(manifest, handle, indent=2)
         handle.write("\n")

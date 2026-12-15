@@ -1,0 +1,229 @@
+{
+  "version": "v0.2.3",
+  "generated_by": "tools/gen_character_attachments.py",
+  "license": "CC0-1.0",
+  "author": "GTCSA team (procedural)",
+  "atlas": {
+    "size": [
+      256,
+      256
+    ],
+    "tile_size": 64,
+    "tiles": {
+      "0": "skin",
+      "1": "stubble",
+      "2": "hair",
+      "3": "eye",
+      "4": "garment_main",
+      "5": "garment_secondary",
+      "6": "garment_accent",
+      "7": "leather",
+      "8": "chrome",
+      "9": "dark_metal",
+      "10": "neon_cyan",
+      "11": "neon_magenta",
+      "12": "canvas_fabric",
+      "13": "trouser_denim",
+      "14": "rubber",
+      "15": "detail_trim"
+    },
+    "albedo": "albedo.png (sRGB, shared by every attachment)",
+    "orm": "rough.png (linear, R=AO G=roughness B=metallic)"
+  },
+  "pipeline": {
+    "space": "bone-local metres, +Y up, character front +Z, origin at the socket bone",
+    "sockets": {
+      "Head": 4,
+      "Chest": 2
+    },
+    "height_scale": "runtime scales the socket by rig height_m / 1.80",
+    "engine_load": "character_custom::attachments::AttachmentLibrary::load",
+    "tri_budget": 250
+  },
+  "items": [
+    {
+      "id": "baseball_cap",
+      "label": "Baseball Cap",
+      "glb": "assets/characters/attachments/baseball_cap.glb",
+      "socket_bone": 4,
+      "socket_name": "Head",
+      "triangles": 80,
+      "vertices": 240,
+      "draw_calls": 1,
+      "primitives": 1,
+      "materials": 1,
+      "glb_bytes": 53736,
+      "bbox_m": [
+        0.216,
+        0.144,
+        0.296
+      ],
+      "min_y": 0.033,
+      "max_y": 0.177,
+      "license": "CC0-1.0",
+      "source": "procedural (tools/gen_character_attachments.py)",
+      "notes": "Six-panel cloth crown, forward brim and button; street-hawker and courier look."
+    },
+    {
+      "id": "motorcycle_helmet",
+      "label": "Motorcycle Helmet",
+      "glb": "assets/characters/attachments/motorcycle_helmet.glb",
+      "socket_bone": 4,
+      "socket_name": "Head",
+      "triangles": 126,
+      "vertices": 378,
+      "draw_calls": 1,
+      "primitives": 1,
+      "materials": 1,
+      "glb_bytes": 58456,
+      "bbox_m": [
+        0.25,
+        0.28,
+        0.2744
+      ],
+      "min_y": -0.06,
+      "max_y": 0.22,
+      "license": "CC0-1.0",
+      "source": "procedural (tools/gen_character_attachments.py)",
+      "notes": "Full-face dark-metal shell, chrome visor and chin bar; courier rider silhouette."
+    },
+    {
+      "id": "riot_helmet",
+      "label": "Riot Helmet",
+      "glb": "assets/characters/attachments/riot_helmet.glb",
+      "socket_bone": 4,
+      "socket_name": "Head",
+      "triangles": 130,
+      "vertices": 390,
+      "draw_calls": 1,
+      "primitives": 1,
+      "materials": 1,
+      "glb_bytes": 58832,
+      "bbox_m": [
+        0.276,
+        0.263,
+        0.2627
+      ],
+      "min_y": -0.036,
+      "max_y": 0.227,
+      "license": "CC0-1.0",
+      "source": "procedural (tools/gen_character_attachments.py)",
+      "notes": "Police tactical dome with face shield, jaw guard, side rails and NVG mount."
+    },
+    {
+      "id": "cyber_visor",
+      "label": "Cyber Visor",
+      "glb": "assets/characters/attachments/cyber_visor.glb",
+      "socket_bone": 4,
+      "socket_name": "Head",
+      "triangles": 64,
+      "vertices": 192,
+      "draw_calls": 1,
+      "primitives": 1,
+      "materials": 1,
+      "glb_bytes": 52092,
+      "bbox_m": [
+        0.242,
+        0.063,
+        0.2457
+      ],
+      "min_y": 0.061,
+      "max_y": 0.124,
+      "license": "CC0-1.0",
+      "source": "procedural (tools/gen_character_attachments.py)",
+      "notes": "Neon bar visor band with temple arms; cyberpunk Hong Kong street look."
+    },
+    {
+      "id": "beanie",
+      "label": "Beanie",
+      "glb": "assets/characters/attachments/beanie.glb",
+      "socket_bone": 4,
+      "socket_name": "Head",
+      "triangles": 68,
+      "vertices": 204,
+      "draw_calls": 1,
+      "primitives": 1,
+      "materials": 1,
+      "glb_bytes": 52472,
+      "bbox_m": [
+        0.232,
+        0.114,
+        0.232
+      ],
+      "min_y": 0.076,
+      "max_y": 0.19,
+      "license": "CC0-1.0",
+      "source": "procedural (tools/gen_character_attachments.py)",
+      "notes": "Canvas knit dome with folded cuff and pom; Wan Chai market night outfit."
+    },
+    {
+      "id": "courier_backpack",
+      "label": "Courier Backpack",
+      "glb": "assets/characters/attachments/courier_backpack.glb",
+      "socket_bone": 2,
+      "socket_name": "Chest",
+      "triangles": 96,
+      "vertices": 288,
+      "draw_calls": 1,
+      "primitives": 1,
+      "materials": 1,
+      "glb_bytes": 55388,
+      "bbox_m": [
+        0.322,
+        0.438,
+        0.219
+      ],
+      "min_y": -0.223,
+      "max_y": 0.215,
+      "license": "CC0-1.0",
+      "source": "procedural (tools/gen_character_attachments.py)",
+      "notes": "Boxy canvas courier pack with leather straps, flap buckle and side pockets."
+    },
+    {
+      "id": "tactical_sling",
+      "label": "Tactical Sling",
+      "glb": "assets/characters/attachments/tactical_sling.glb",
+      "socket_bone": 2,
+      "socket_name": "Chest",
+      "triangles": 60,
+      "vertices": 180,
+      "draw_calls": 1,
+      "primitives": 1,
+      "materials": 1,
+      "glb_bytes": 51688,
+      "bbox_m": [
+        0.3,
+        0.215,
+        0.116
+      ],
+      "min_y": -0.141,
+      "max_y": 0.074,
+      "license": "CC0-1.0",
+      "source": "procedural (tools/gen_character_attachments.py)",
+      "notes": "Cross-chest leather sling with a single mag pouch and buckle."
+    },
+    {
+      "id": "shoulder_holster",
+      "label": "Shoulder Holster",
+      "glb": "assets/characters/attachments/shoulder_holster.glb",
+      "socket_bone": 2,
+      "socket_name": "Chest",
+      "triangles": 60,
+      "vertices": 180,
+      "draw_calls": 1,
+      "primitives": 1,
+      "materials": 1,
+      "glb_bytes": 51716,
+      "bbox_m": [
+        0.098,
+        0.331,
+        0.22
+      ],
+      "min_y": -0.27,
+      "max_y": 0.061,
+      "license": "CC0-1.0",
+      "source": "procedural (tools/gen_character_attachments.py)",
+      "notes": "Shoulder yoke, vertical strap and dark-metal holster shell under the left arm."
+    }
+  ]
+}

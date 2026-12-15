@@ -89,6 +89,8 @@ impl QualityPreset {
                 debris_cap: 64,
                 fxaa: false,
                 rcas: true,
+                lod_bias: 0.70,
+                high_res_tex_radius: 55.0,
             },
             Self::Standard => QualitySettings {
                 render_scale: 1.0,
@@ -109,6 +111,8 @@ impl QualityPreset {
                 debris_cap: 140,
                 fxaa: true,
                 rcas: true,
+                lod_bias: 1.0,
+                high_res_tex_radius: 95.0,
             },
             Self::Ultra => QualitySettings {
                 render_scale: 1.0,
@@ -129,6 +133,8 @@ impl QualityPreset {
                 debris_cap: 220,
                 fxaa: true,
                 rcas: true,
+                lod_bias: 1.35,
+                high_res_tex_radius: 150.0,
             },
         }
     }
@@ -149,6 +155,12 @@ impl QualityPreset {
 /// - `particle_fraction`: share of `SNOW_PARTICLES` drawn.
 /// - `debris_cap`: engine_physics debris chunk budget.
 /// - `fxaa` / `rcas`: LDR anti-aliasing and sharpening.
+/// - `lod_bias`: scales every LOD switch distance and the prop distance tiers
+///   (`0.70` performance .. `1.35` ultra). Buildings keep their hard `1,400 m`
+///   horizon so a high preset can never request unstreamed geometry.
+/// - `high_res_tex_radius`: proximity radius (metres) inside which a streamable
+///   material is promoted from its always-resident `128 x 128` mips to the
+///   streamed high-resolution channel set.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct QualitySettings {
     pub render_scale: f32,
@@ -169,6 +181,8 @@ pub struct QualitySettings {
     pub debris_cap: u32,
     pub fxaa: bool,
     pub rcas: bool,
+    pub lod_bias: f32,
+    pub high_res_tex_radius: f32,
 }
 
 impl Default for QualitySettings {
@@ -203,6 +217,8 @@ impl QualitySettings {
             debris_cap: self.debris_cap.clamp(0, 512),
             fxaa: self.fxaa,
             rcas: self.rcas,
+            lod_bias: finite(self.lod_bias, 1.0).clamp(0.5, 2.0),
+            high_res_tex_radius: finite(self.high_res_tex_radius, 95.0).clamp(0.0, 400.0),
         }
     }
 
@@ -474,5 +490,29 @@ mod tests {
             QualityPreset::Performance.settings().render_size(1, 1),
             (1, 1)
         );
+    }
+
+    #[test]
+    fn lod_bias_and_high_res_radius_follow_the_preset_ladder() {
+        let perf = QualityPreset::Performance.settings();
+        let std = QualityPreset::Standard.settings();
+        let ultra = QualityPreset::Ultra.settings();
+
+        assert_eq!((perf.lod_bias, perf.high_res_tex_radius), (0.70, 55.0));
+        assert_eq!((std.lod_bias, std.high_res_tex_radius), (1.0, 95.0));
+        assert_eq!((ultra.lod_bias, ultra.high_res_tex_radius), (1.35, 150.0));
+        assert!(perf.lod_bias < std.lod_bias && std.lod_bias < ultra.lod_bias);
+        assert!(
+            perf.high_res_tex_radius < std.high_res_tex_radius
+                && std.high_res_tex_radius < ultra.high_res_tex_radius
+        );
+
+        // A streamed-material radius change must not rebuild shadow/post targets:
+        // it is read per frame by the residency system.
+        let tighter = QualitySettings {
+            high_res_tex_radius: 48.0,
+            ..std
+        };
+        assert!(!std.change_to(&tighter).any());
     }
 }

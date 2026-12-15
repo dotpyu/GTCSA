@@ -1,0 +1,3282 @@
+{
+ "schema_version": 3,
+ "generated_by": "v0.2.3 workstream B: migrated from map_hk_v022_roads NODE_SPECS/EDGE_SPECS",
+ "chunk_size_m": 128.0,
+ "chunks": [
+  {
+   "coord": {
+    "cx": -1,
+    "cz": -1
+   },
+   "district": "central",
+   "lane_count": 32,
+   "building_lots": 0
+  },
+  {
+   "coord": {
+    "cx": 0,
+    "cz": -1
+   },
+   "district": "central",
+   "lane_count": 44,
+   "building_lots": 0
+  },
+  {
+   "coord": {
+    "cx": 0,
+    "cz": 0
+   },
+   "district": "central",
+   "lane_count": 5,
+   "building_lots": 0
+  },
+  {
+   "coord": {
+    "cx": -1,
+    "cz": 0
+   },
+   "district": "central",
+   "lane_count": 1,
+   "building_lots": 0
+  }
+ ],
+ "nodes": [
+  {
+   "id": 0,
+   "name": "dv_e_west",
+   "pos": [
+    -87.0,
+    0.1,
+    -14.95
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 1,
+   "name": "dv_e_depot",
+   "pos": [
+    -86.0,
+    0.1,
+    -14.95
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": "cash_route_tram_depot_gate"
+  },
+  {
+   "id": 2,
+   "name": "dv_e_pickup",
+   "pos": [
+    -74.0,
+    0.1,
+    -14.95
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": "cash_route_armored_pickup"
+  },
+  {
+   "id": 3,
+   "name": "dv_e_platform",
+   "pos": [
+    -62.0,
+    0.1,
+    -14.95
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": "cash_route_tram_stop_transfer"
+  },
+  {
+   "id": 4,
+   "name": "dv_e_market",
+   "pos": [
+    -50.0,
+    0.1,
+    -14.95
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": "cash_route_market_curve"
+  },
+  {
+   "id": 5,
+   "name": "dv_e_east",
+   "pos": [
+    -39.0,
+    0.1,
+    -14.95
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": "cash_route_final_drop"
+  },
+  {
+   "id": 6,
+   "name": "dv_w_east",
+   "pos": [
+    -39.0,
+    0.1,
+    -9.05
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 7,
+   "name": "dv_w_switch",
+   "pos": [
+    -42.0,
+    0.1,
+    -9.05
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": "cash_route_east_switch"
+  },
+  {
+   "id": 8,
+   "name": "dv_w_market",
+   "pos": [
+    -50.0,
+    0.1,
+    -9.05
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 9,
+   "name": "dv_w_platform",
+   "pos": [
+    -62.0,
+    0.1,
+    -9.05
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 10,
+   "name": "dv_w_west",
+   "pos": [
+    -87.0,
+    0.1,
+    -9.05
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 11,
+   "name": "dv_tram_e_a",
+   "pos": [
+    -86.0,
+    0.1,
+    -14.8
+   ],
+   "junction_id": null,
+   "width_m": 2.6,
+   "lane_kind": "tram",
+   "stop": null
+  },
+  {
+   "id": 12,
+   "name": "dv_tram_e_stop",
+   "pos": [
+    -62.0,
+    0.1,
+    -14.8
+   ],
+   "junction_id": null,
+   "width_m": 2.6,
+   "lane_kind": "tram",
+   "stop": "tram_stop_island"
+  },
+  {
+   "id": 13,
+   "name": "dv_tram_e_b",
+   "pos": [
+    -50.0,
+    0.1,
+    -14.8
+   ],
+   "junction_id": null,
+   "width_m": 2.6,
+   "lane_kind": "tram",
+   "stop": null
+  },
+  {
+   "id": 14,
+   "name": "dv_tram_w_b",
+   "pos": [
+    -50.0,
+    0.1,
+    -9.2
+   ],
+   "junction_id": null,
+   "width_m": 2.6,
+   "lane_kind": "tram",
+   "stop": null
+  },
+  {
+   "id": 15,
+   "name": "dv_tram_w_stop",
+   "pos": [
+    -62.0,
+    0.1,
+    -9.2
+   ],
+   "junction_id": null,
+   "width_m": 2.6,
+   "lane_kind": "tram",
+   "stop": "tram_stop_island"
+  },
+  {
+   "id": 16,
+   "name": "dv_tram_w_a",
+   "pos": [
+    -86.0,
+    0.1,
+    -9.2
+   ],
+   "junction_id": null,
+   "width_m": 2.6,
+   "lane_kind": "tram",
+   "stop": null
+  },
+  {
+   "id": 17,
+   "name": "sc_e_a",
+   "pos": [
+    -34.0,
+    0.1,
+    -14.95
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 18,
+   "name": "sc_e_central",
+   "pos": [
+    0.0,
+    0.1,
+    -14.95
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 19,
+   "name": "sc_e_market",
+   "pos": [
+    28.0,
+    0.1,
+    -14.95
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 20,
+   "name": "sc_e_east",
+   "pos": [
+    37.0,
+    0.1,
+    -14.95
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 21,
+   "name": "sc_w_east",
+   "pos": [
+    37.0,
+    0.1,
+    -9.05
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 22,
+   "name": "sc_w_market",
+   "pos": [
+    28.0,
+    0.1,
+    -9.05
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 23,
+   "name": "sc_w_central",
+   "pos": [
+    0.0,
+    0.1,
+    -9.05
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 24,
+   "name": "sc_w_a",
+   "pos": [
+    -34.0,
+    0.1,
+    -9.05
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 25,
+   "name": "cb_s_n",
+   "pos": [
+    3.4,
+    0.1,
+    26.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 26,
+   "name": "cb_s_m",
+   "pos": [
+    3.4,
+    0.1,
+    0.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 27,
+   "name": "cb_s_b",
+   "pos": [
+    3.4,
+    0.1,
+    -12.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 28,
+   "name": "cb_s_a",
+   "pos": [
+    3.4,
+    0.1,
+    -40.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 29,
+   "name": "cb_n_a",
+   "pos": [
+    -3.4,
+    0.1,
+    -40.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 30,
+   "name": "cb_n_b",
+   "pos": [
+    -3.4,
+    0.1,
+    -12.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 31,
+   "name": "cb_n_m",
+   "pos": [
+    -3.4,
+    0.1,
+    0.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 32,
+   "name": "cb_n_n",
+   "pos": [
+    -3.4,
+    0.1,
+    26.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 33,
+   "name": "qr_e_w",
+   "pos": [
+    -34.0,
+    0.1,
+    -74.5
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 34,
+   "name": "qr_e_c",
+   "pos": [
+    0.0,
+    0.1,
+    -74.5
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 35,
+   "name": "qr_e_e",
+   "pos": [
+    30.0,
+    0.1,
+    -74.5
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 36,
+   "name": "qr_w_e",
+   "pos": [
+    30.0,
+    0.1,
+    -69.5
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 37,
+   "name": "qr_w_c",
+   "pos": [
+    0.0,
+    0.1,
+    -69.5
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 38,
+   "name": "qr_w_w",
+   "pos": [
+    -34.0,
+    0.1,
+    -69.5
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 39,
+   "name": "qx_s_n",
+   "pos": [
+    3.4,
+    0.1,
+    -46.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 40,
+   "name": "qx_s_m",
+   "pos": [
+    3.4,
+    0.1,
+    -72.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 41,
+   "name": "qx_s_s",
+   "pos": [
+    3.4,
+    0.1,
+    -84.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 42,
+   "name": "qx_n_s",
+   "pos": [
+    -3.4,
+    0.1,
+    -84.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 43,
+   "name": "qx_n_m",
+   "pos": [
+    -3.4,
+    0.1,
+    -72.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 44,
+   "name": "qx_n_n",
+   "pos": [
+    -3.4,
+    0.1,
+    -46.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 45,
+   "name": "lkf_entry",
+   "pos": [
+    8.9,
+    0.2,
+    -82.6
+   ],
+   "junction_id": null,
+   "width_m": 3.4,
+   "lane_kind": "service",
+   "stop": null
+  },
+  {
+   "id": 46,
+   "name": "lkf_bend",
+   "pos": [
+    11.6,
+    0.2,
+    -84.4
+   ],
+   "junction_id": null,
+   "width_m": 3.4,
+   "lane_kind": "service",
+   "stop": null
+  },
+  {
+   "id": 47,
+   "name": "lkf_mtr",
+   "pos": [
+    16.0,
+    0.2,
+    -84.45
+   ],
+   "junction_id": null,
+   "width_m": 3.4,
+   "lane_kind": "service",
+   "stop": "exfil_mtr_emergency_exit"
+  },
+  {
+   "id": 48,
+   "name": "em_s_n",
+   "pos": [
+    26.6,
+    0.1,
+    28.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 49,
+   "name": "em_s_m",
+   "pos": [
+    26.6,
+    0.1,
+    -12.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 50,
+   "name": "em_s_s",
+   "pos": [
+    26.6,
+    0.1,
+    -37.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 51,
+   "name": "em_n_s",
+   "pos": [
+    29.4,
+    0.1,
+    -37.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 52,
+   "name": "em_n_m",
+   "pos": [
+    29.4,
+    0.1,
+    -12.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 53,
+   "name": "em_n_n",
+   "pos": [
+    29.4,
+    0.1,
+    28.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 54,
+   "name": "ms_e_w",
+   "pos": [
+    33.0,
+    0.1,
+    -38.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 55,
+   "name": "ms_e_m",
+   "pos": [
+    41.0,
+    0.1,
+    -38.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": "fixer_big_fai"
+  },
+  {
+   "id": 56,
+   "name": "ms_e_e",
+   "pos": [
+    51.0,
+    0.1,
+    -38.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": "midlevels_mall_dock"
+  },
+  {
+   "id": 57,
+   "name": "ms_w_e",
+   "pos": [
+    51.0,
+    0.1,
+    -42.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 58,
+   "name": "ms_w_m",
+   "pos": [
+    41.0,
+    0.1,
+    -42.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  },
+  {
+   "id": 59,
+   "name": "ms_w_w",
+   "pos": [
+    33.0,
+    0.1,
+    -42.0
+   ],
+   "junction_id": null,
+   "width_m": 4.0,
+   "lane_kind": "road",
+   "stop": null
+  }
+ ],
+ "lanes": [
+  {
+   "id": 0,
+   "street_name": "Des Voeux Road Central",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 0,
+   "to_node": 1,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 11.1111,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -87.0,
+     0.1,
+     -14.95
+    ],
+    [
+     -86.0,
+     0.1,
+     -14.95
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 1,
+   "street_name": "Des Voeux Road Central",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 1,
+   "to_node": 2,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 11.1111,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -86.0,
+     0.1,
+     -14.95
+    ],
+    [
+     -74.0,
+     0.1,
+     -14.95
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 2,
+   "street_name": "Des Voeux Road Central",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 2,
+   "to_node": 3,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 11.1111,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -74.0,
+     0.1,
+     -14.95
+    ],
+    [
+     -62.0,
+     0.1,
+     -14.95
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 3,
+   "street_name": "Des Voeux Road Central",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 3,
+   "to_node": 4,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 11.1111,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -62.0,
+     0.1,
+     -14.95
+    ],
+    [
+     -50.0,
+     0.1,
+     -14.95
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 4,
+   "street_name": "Des Voeux Road Central",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 4,
+   "to_node": 5,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 11.1111,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -50.0,
+     0.1,
+     -14.95
+    ],
+    [
+     -39.0,
+     0.1,
+     -14.95
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 5,
+   "street_name": "Des Voeux Road Central",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 6,
+   "to_node": 7,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 11.1111,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -39.0,
+     0.1,
+     -9.05
+    ],
+    [
+     -42.0,
+     0.1,
+     -9.05
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 6,
+   "street_name": "Des Voeux Road Central",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 7,
+   "to_node": 8,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 11.1111,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -42.0,
+     0.1,
+     -9.05
+    ],
+    [
+     -50.0,
+     0.1,
+     -9.05
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 7,
+   "street_name": "Des Voeux Road Central",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 8,
+   "to_node": 9,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 11.1111,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -50.0,
+     0.1,
+     -9.05
+    ],
+    [
+     -62.0,
+     0.1,
+     -9.05
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 8,
+   "street_name": "Des Voeux Road Central",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 9,
+   "to_node": 10,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 11.1111,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -62.0,
+     0.1,
+     -9.05
+    ],
+    [
+     -87.0,
+     0.1,
+     -9.05
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 9,
+   "street_name": "Des Voeux Road Central Tramway",
+   "district": "central",
+   "class": "tram_arterial",
+   "from_node": 11,
+   "to_node": 12,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 2.6,
+   "speed_limit_mps": 6.9444,
+   "is_tram_track": true,
+   "control_points": [
+    [
+     -86.0,
+     0.1,
+     -14.8
+    ],
+    [
+     -62.0,
+     0.1,
+     -14.8
+    ]
+   ],
+   "lane_kind": "tram",
+   "two_way": false,
+   "stop_label": "tram_stop_island"
+  },
+  {
+   "id": 10,
+   "street_name": "Des Voeux Road Central Tramway",
+   "district": "central",
+   "class": "tram_arterial",
+   "from_node": 12,
+   "to_node": 13,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 2.6,
+   "speed_limit_mps": 6.9444,
+   "is_tram_track": true,
+   "control_points": [
+    [
+     -62.0,
+     0.1,
+     -14.8
+    ],
+    [
+     -50.0,
+     0.1,
+     -14.8
+    ]
+   ],
+   "lane_kind": "tram",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 11,
+   "street_name": "Des Voeux Road Central Tramway",
+   "district": "central",
+   "class": "tram_arterial",
+   "from_node": 14,
+   "to_node": 15,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 2.6,
+   "speed_limit_mps": 6.9444,
+   "is_tram_track": true,
+   "control_points": [
+    [
+     -50.0,
+     0.1,
+     -9.2
+    ],
+    [
+     -62.0,
+     0.1,
+     -9.2
+    ]
+   ],
+   "lane_kind": "tram",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 12,
+   "street_name": "Des Voeux Road Central Tramway",
+   "district": "central",
+   "class": "tram_arterial",
+   "from_node": 15,
+   "to_node": 16,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 2.6,
+   "speed_limit_mps": 6.9444,
+   "is_tram_track": true,
+   "control_points": [
+    [
+     -62.0,
+     0.1,
+     -9.2
+    ],
+    [
+     -86.0,
+     0.1,
+     -9.2
+    ]
+   ],
+   "lane_kind": "tram",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 13,
+   "street_name": "Des Voeux Road Central",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 5,
+   "to_node": 17,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 11.1111,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -39.0,
+     0.1,
+     -14.95
+    ],
+    [
+     -34.0,
+     0.1,
+     -14.95
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 14,
+   "street_name": "South Cross Avenue",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 24,
+   "to_node": 6,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 11.1111,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -34.0,
+     0.1,
+     -9.05
+    ],
+    [
+     -39.0,
+     0.1,
+     -9.05
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 15,
+   "street_name": "South Cross Avenue",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 17,
+   "to_node": 18,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 13.8889,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -34.0,
+     0.1,
+     -14.95
+    ],
+    [
+     0.0,
+     0.1,
+     -14.95
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 16,
+   "street_name": "South Cross Avenue",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 18,
+   "to_node": 19,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 13.8889,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     0.0,
+     0.1,
+     -14.95
+    ],
+    [
+     28.0,
+     0.1,
+     -14.95
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 17,
+   "street_name": "South Cross Avenue",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 19,
+   "to_node": 20,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 13.8889,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     28.0,
+     0.1,
+     -14.95
+    ],
+    [
+     37.0,
+     0.1,
+     -14.95
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 18,
+   "street_name": "South Cross Avenue",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 21,
+   "to_node": 22,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 13.8889,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     37.0,
+     0.1,
+     -9.05
+    ],
+    [
+     28.0,
+     0.1,
+     -9.05
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 19,
+   "street_name": "South Cross Avenue",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 22,
+   "to_node": 23,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 13.8889,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     28.0,
+     0.1,
+     -9.05
+    ],
+    [
+     0.0,
+     0.1,
+     -9.05
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 20,
+   "street_name": "South Cross Avenue",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 23,
+   "to_node": 24,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 13.8889,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     0.0,
+     0.1,
+     -9.05
+    ],
+    [
+     -34.0,
+     0.1,
+     -9.05
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 21,
+   "street_name": "Central Boulevard",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 25,
+   "to_node": 26,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 11.1111,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     3.4,
+     0.1,
+     26.0
+    ],
+    [
+     3.4,
+     0.1,
+     0.0
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 22,
+   "street_name": "Central Boulevard",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 26,
+   "to_node": 27,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 11.1111,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     3.4,
+     0.1,
+     0.0
+    ],
+    [
+     3.4,
+     0.1,
+     -12.0
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 23,
+   "street_name": "Central Boulevard",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 27,
+   "to_node": 28,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 11.1111,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     3.4,
+     0.1,
+     -12.0
+    ],
+    [
+     3.4,
+     0.1,
+     -40.0
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 24,
+   "street_name": "Central Boulevard",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 29,
+   "to_node": 30,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 11.1111,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -3.4,
+     0.1,
+     -40.0
+    ],
+    [
+     -3.4,
+     0.1,
+     -12.0
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 25,
+   "street_name": "Central Boulevard",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 30,
+   "to_node": 31,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 11.1111,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -3.4,
+     0.1,
+     -12.0
+    ],
+    [
+     -3.4,
+     0.1,
+     0.0
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 26,
+   "street_name": "Central Boulevard",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 31,
+   "to_node": 32,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 11.1111,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -3.4,
+     0.1,
+     0.0
+    ],
+    [
+     -3.4,
+     0.1,
+     26.0
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 27,
+   "street_name": "Queen's Road",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 33,
+   "to_node": 34,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 9.7222,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -34.0,
+     0.1,
+     -74.5
+    ],
+    [
+     0.0,
+     0.1,
+     -74.5
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 28,
+   "street_name": "Queen's Road",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 34,
+   "to_node": 35,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 9.7222,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     0.0,
+     0.1,
+     -74.5
+    ],
+    [
+     30.0,
+     0.1,
+     -74.5
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 29,
+   "street_name": "Queen's Road",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 36,
+   "to_node": 37,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 9.7222,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     30.0,
+     0.1,
+     -69.5
+    ],
+    [
+     0.0,
+     0.1,
+     -69.5
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 30,
+   "street_name": "Queen's Road",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 37,
+   "to_node": 38,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 9.7222,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     0.0,
+     0.1,
+     -69.5
+    ],
+    [
+     -34.0,
+     0.1,
+     -69.5
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 31,
+   "street_name": "Queen's Road Extension",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 39,
+   "to_node": 40,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 9.7222,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     3.4,
+     0.1,
+     -46.0
+    ],
+    [
+     3.4,
+     0.1,
+     -72.0
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 32,
+   "street_name": "Queen's Road Extension",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 40,
+   "to_node": 41,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 8.3333,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     3.4,
+     0.1,
+     -72.0
+    ],
+    [
+     3.4,
+     0.1,
+     -84.0
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 33,
+   "street_name": "Queen's Road Extension",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 42,
+   "to_node": 43,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 8.3333,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -3.4,
+     0.1,
+     -84.0
+    ],
+    [
+     -3.4,
+     0.1,
+     -72.0
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 34,
+   "street_name": "Queen's Road Extension",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 43,
+   "to_node": 44,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 9.7222,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -3.4,
+     0.1,
+     -72.0
+    ],
+    [
+     -3.4,
+     0.1,
+     -46.0
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 35,
+   "street_name": "South Cross Avenue",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 18,
+   "to_node": 27,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 5.5556,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     0.0,
+     0.1,
+     -14.95
+    ],
+    [
+     3.4,
+     0.1,
+     -12.0
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 36,
+   "street_name": "South Cross Avenue",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 23,
+   "to_node": 30,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 5.5556,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     0.0,
+     0.1,
+     -9.05
+    ],
+    [
+     -3.4,
+     0.1,
+     -12.0
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 37,
+   "street_name": "South Cross Avenue",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 18,
+   "to_node": 30,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 5.5556,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     0.0,
+     0.1,
+     -14.95
+    ],
+    [
+     -3.4,
+     0.1,
+     -12.0
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 38,
+   "street_name": "South Cross Avenue",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 23,
+   "to_node": 27,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 5.5556,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     0.0,
+     0.1,
+     -9.05
+    ],
+    [
+     3.4,
+     0.1,
+     -12.0
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 39,
+   "street_name": "Central Boulevard",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 28,
+   "to_node": 39,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 6.9444,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     3.4,
+     0.1,
+     -40.0
+    ],
+    [
+     3.4,
+     0.1,
+     -46.0
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 40,
+   "street_name": "Queen's Road Extension",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 44,
+   "to_node": 29,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 6.9444,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -3.4,
+     0.1,
+     -46.0
+    ],
+    [
+     -3.4,
+     0.1,
+     -40.0
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 41,
+   "street_name": "Central Boulevard",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 28,
+   "to_node": 44,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 5.5556,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     3.4,
+     0.1,
+     -40.0
+    ],
+    [
+     -3.4,
+     0.1,
+     -46.0
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 42,
+   "street_name": "Queen's Road Extension",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 40,
+   "to_node": 34,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 5.5556,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     3.4,
+     0.1,
+     -72.0
+    ],
+    [
+     0.0,
+     0.1,
+     -74.5
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 43,
+   "street_name": "Queen's Road Extension",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 43,
+   "to_node": 37,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 5.5556,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -3.4,
+     0.1,
+     -72.0
+    ],
+    [
+     0.0,
+     0.1,
+     -69.5
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 44,
+   "street_name": "Queen's Road Extension",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 40,
+   "to_node": 37,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 5.5556,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     3.4,
+     0.1,
+     -72.0
+    ],
+    [
+     0.0,
+     0.1,
+     -69.5
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 45,
+   "street_name": "Queen's Road Extension",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 43,
+   "to_node": 34,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 5.5556,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -3.4,
+     0.1,
+     -72.0
+    ],
+    [
+     0.0,
+     0.1,
+     -74.5
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 46,
+   "street_name": "Queen's Road Extension",
+   "district": "central",
+   "class": "steep_alley",
+   "from_node": 41,
+   "to_node": 45,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 3.4,
+   "speed_limit_mps": 4.1667,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     3.4,
+     0.1,
+     -84.0
+    ],
+    [
+     8.9,
+     0.2,
+     -82.6
+    ]
+   ],
+   "lane_kind": "service",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 47,
+   "street_name": "Lan Kwai Fong Lane",
+   "district": "central",
+   "class": "steep_alley",
+   "from_node": 45,
+   "to_node": 46,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 3.4,
+   "speed_limit_mps": 3.3333,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     8.9,
+     0.2,
+     -82.6
+    ],
+    [
+     11.6,
+     0.2,
+     -84.4
+    ]
+   ],
+   "lane_kind": "service",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 48,
+   "street_name": "Lan Kwai Fong Lane",
+   "district": "central",
+   "class": "steep_alley",
+   "from_node": 46,
+   "to_node": 47,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 3.4,
+   "speed_limit_mps": 3.3333,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     11.6,
+     0.2,
+     -84.4
+    ],
+    [
+     16.0,
+     0.2,
+     -84.45
+    ]
+   ],
+   "lane_kind": "service",
+   "two_way": false,
+   "stop_label": "exfil_mtr_emergency_exit"
+  },
+  {
+   "id": 49,
+   "street_name": "Lan Kwai Fong Lane",
+   "district": "central",
+   "class": "steep_alley",
+   "from_node": 47,
+   "to_node": 46,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 3.4,
+   "speed_limit_mps": 3.3333,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     16.0,
+     0.2,
+     -84.45
+    ],
+    [
+     11.6,
+     0.2,
+     -84.4
+    ]
+   ],
+   "lane_kind": "service",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 50,
+   "street_name": "Lan Kwai Fong Lane",
+   "district": "central",
+   "class": "steep_alley",
+   "from_node": 46,
+   "to_node": 45,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 3.4,
+   "speed_limit_mps": 3.3333,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     11.6,
+     0.2,
+     -84.4
+    ],
+    [
+     8.9,
+     0.2,
+     -82.6
+    ]
+   ],
+   "lane_kind": "service",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 51,
+   "street_name": "South Cross Avenue",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 19,
+   "to_node": 49,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 5.5556,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     28.0,
+     0.1,
+     -14.95
+    ],
+    [
+     26.6,
+     0.1,
+     -12.0
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 52,
+   "street_name": "South Cross Avenue",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 22,
+   "to_node": 52,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 5.5556,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     28.0,
+     0.1,
+     -9.05
+    ],
+    [
+     29.4,
+     0.1,
+     -12.0
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 53,
+   "street_name": "South Cross Avenue",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 19,
+   "to_node": 52,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 5.5556,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     28.0,
+     0.1,
+     -14.95
+    ],
+    [
+     29.4,
+     0.1,
+     -12.0
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 54,
+   "street_name": "South Cross Avenue",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 22,
+   "to_node": 49,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 5.5556,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     28.0,
+     0.1,
+     -9.05
+    ],
+    [
+     26.6,
+     0.1,
+     -12.0
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 55,
+   "street_name": "East Market Avenue",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 48,
+   "to_node": 49,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 9.7222,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     26.6,
+     0.1,
+     28.0
+    ],
+    [
+     26.6,
+     0.1,
+     -12.0
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 56,
+   "street_name": "East Market Avenue",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 49,
+   "to_node": 50,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 8.3333,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     26.6,
+     0.1,
+     -12.0
+    ],
+    [
+     26.6,
+     0.1,
+     -37.0
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 57,
+   "street_name": "East Market Avenue",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 51,
+   "to_node": 52,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 8.3333,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     29.4,
+     0.1,
+     -37.0
+    ],
+    [
+     29.4,
+     0.1,
+     -12.0
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 58,
+   "street_name": "East Market Avenue",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 52,
+   "to_node": 53,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 9.7222,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     29.4,
+     0.1,
+     -12.0
+    ],
+    [
+     29.4,
+     0.1,
+     28.0
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 59,
+   "street_name": "East Market Avenue",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 50,
+   "to_node": 54,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 5.5556,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     26.6,
+     0.1,
+     -37.0
+    ],
+    [
+     33.0,
+     0.1,
+     -38.0
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 60,
+   "street_name": "East Market Avenue",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 51,
+   "to_node": 59,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 5.5556,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     29.4,
+     0.1,
+     -37.0
+    ],
+    [
+     33.0,
+     0.1,
+     -42.0
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 61,
+   "street_name": "East Market Avenue",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 50,
+   "to_node": 59,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 5.5556,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     26.6,
+     0.1,
+     -37.0
+    ],
+    [
+     33.0,
+     0.1,
+     -42.0
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 62,
+   "street_name": "East Market Avenue",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 51,
+   "to_node": 54,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 5.5556,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     29.4,
+     0.1,
+     -37.0
+    ],
+    [
+     33.0,
+     0.1,
+     -38.0
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 63,
+   "street_name": "Mid-Levels Service Ramp",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 54,
+   "to_node": 55,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 6.9444,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     33.0,
+     0.1,
+     -38.0
+    ],
+    [
+     41.0,
+     0.1,
+     -38.0
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 64,
+   "street_name": "Mid-Levels Service Ramp",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 55,
+   "to_node": 56,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 6.9444,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     41.0,
+     0.1,
+     -38.0
+    ],
+    [
+     51.0,
+     0.1,
+     -38.0
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 65,
+   "street_name": "Mid-Levels Service Ramp",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 57,
+   "to_node": 58,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 6.9444,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     51.0,
+     0.1,
+     -42.0
+    ],
+    [
+     41.0,
+     0.1,
+     -42.0
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 66,
+   "street_name": "Mid-Levels Service Ramp",
+   "district": "central",
+   "class": "urban_main",
+   "from_node": 58,
+   "to_node": 59,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 6.9444,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     41.0,
+     0.1,
+     -42.0
+    ],
+    [
+     33.0,
+     0.1,
+     -42.0
+    ]
+   ],
+   "lane_kind": "road",
+   "two_way": false,
+   "stop_label": null
+  },
+  {
+   "id": 67,
+   "street_name": "Mid-Levels Service Ramp",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 56,
+   "to_node": 57,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 4.1667,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     51.0,
+     0.1,
+     -38.0
+    ],
+    [
+     51.0,
+     0.1,
+     -42.0
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 68,
+   "street_name": "Mid-Levels Service Ramp",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 59,
+   "to_node": 54,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 4.1667,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     33.0,
+     0.1,
+     -42.0
+    ],
+    [
+     33.0,
+     0.1,
+     -38.0
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 69,
+   "street_name": "Des Voeux Road Central",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 0,
+   "to_node": 10,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 4.1667,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -87.0,
+     0.1,
+     -14.95
+    ],
+    [
+     -87.0,
+     0.1,
+     -9.05
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 70,
+   "street_name": "Des Voeux Road Central",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 0,
+   "to_node": 11,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 3.0,
+   "speed_limit_mps": 4.1667,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -87.0,
+     0.1,
+     -14.95
+    ],
+    [
+     -86.0,
+     0.1,
+     -14.8
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 71,
+   "street_name": "Des Voeux Road Central",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 4,
+   "to_node": 13,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 3.0,
+   "speed_limit_mps": 4.1667,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -50.0,
+     0.1,
+     -14.95
+    ],
+    [
+     -50.0,
+     0.1,
+     -14.8
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 72,
+   "street_name": "Des Voeux Road Central",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 10,
+   "to_node": 16,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 3.0,
+   "speed_limit_mps": 4.1667,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -87.0,
+     0.1,
+     -9.05
+    ],
+    [
+     -86.0,
+     0.1,
+     -9.2
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 73,
+   "street_name": "Des Voeux Road Central",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 8,
+   "to_node": 14,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 3.0,
+   "speed_limit_mps": 4.1667,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -50.0,
+     0.1,
+     -9.05
+    ],
+    [
+     -50.0,
+     0.1,
+     -9.2
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 74,
+   "street_name": "South Cross Avenue",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 20,
+   "to_node": 21,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 4.1667,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     37.0,
+     0.1,
+     -14.95
+    ],
+    [
+     37.0,
+     0.1,
+     -9.05
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 75,
+   "street_name": "Des Voeux Road Central",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 5,
+   "to_node": 6,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 4.1667,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -39.0,
+     0.1,
+     -14.95
+    ],
+    [
+     -39.0,
+     0.1,
+     -9.05
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 76,
+   "street_name": "Des Voeux Road Central",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 7,
+   "to_node": 6,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 4.1667,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -42.0,
+     0.1,
+     -9.05
+    ],
+    [
+     -39.0,
+     0.1,
+     -9.05
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 77,
+   "street_name": "Central Boulevard",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 25,
+   "to_node": 32,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 4.1667,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     3.4,
+     0.1,
+     26.0
+    ],
+    [
+     -3.4,
+     0.1,
+     26.0
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 78,
+   "street_name": "Queen's Road",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 33,
+   "to_node": 38,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 4.1667,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     -34.0,
+     0.1,
+     -74.5
+    ],
+    [
+     -34.0,
+     0.1,
+     -69.5
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 79,
+   "street_name": "Queen's Road",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 35,
+   "to_node": 36,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 4.1667,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     30.0,
+     0.1,
+     -74.5
+    ],
+    [
+     30.0,
+     0.1,
+     -69.5
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 80,
+   "street_name": "East Market Avenue",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 48,
+   "to_node": 53,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 4.1667,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     26.6,
+     0.1,
+     28.0
+    ],
+    [
+     29.4,
+     0.1,
+     28.0
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  },
+  {
+   "id": 81,
+   "street_name": "Queen's Road Extension",
+   "district": "central",
+   "class": "side_street",
+   "from_node": 41,
+   "to_node": 42,
+   "left_adjacent_lane": null,
+   "right_adjacent_lane": null,
+   "width_m": 4.0,
+   "speed_limit_mps": 4.1667,
+   "is_tram_track": false,
+   "control_points": [
+    [
+     3.4,
+     0.1,
+     -84.0
+    ],
+    [
+     -3.4,
+     0.1,
+     -84.0
+    ]
+   ],
+   "lane_kind": "junction",
+   "two_way": true,
+   "stop_label": null
+  }
+ ],
+ "intersections": [
+  {
+   "id": 0,
+   "name": "central_boulevard_south_cross",
+   "center": [
+    0.0,
+    0.1,
+    -12.0
+   ],
+   "radius_m": 8.0,
+   "incoming_lanes": [
+    15,
+    19,
+    22,
+    24,
+    35,
+    36,
+    37,
+    38
+   ],
+   "outgoing_lanes": [
+    16,
+    20,
+    23,
+    25,
+    35,
+    36,
+    37,
+    38
+   ],
+   "has_traffic_light": true,
+   "cycle_secs": 56.0,
+   "signal_offset_secs": 0.0
+  },
+  {
+   "id": 1,
+   "name": "queens_road_extension_junction",
+   "center": [
+    0.0,
+    0.1,
+    -72.0
+   ],
+   "radius_m": 7.0,
+   "incoming_lanes": [
+    27,
+    29,
+    31,
+    33,
+    42,
+    43,
+    44,
+    45
+   ],
+   "outgoing_lanes": [
+    28,
+    30,
+    32,
+    34,
+    42,
+    43,
+    44,
+    45
+   ],
+   "has_traffic_light": true,
+   "cycle_secs": 48.0,
+   "signal_offset_secs": 6.0
+  },
+  {
+   "id": 2,
+   "name": "east_market_south_cross",
+   "center": [
+    28.0,
+    0.1,
+    -12.0
+   ],
+   "radius_m": 8.0,
+   "incoming_lanes": [
+    16,
+    18,
+    51,
+    52,
+    53,
+    54,
+    55,
+    57
+   ],
+   "outgoing_lanes": [
+    17,
+    19,
+    51,
+    52,
+    53,
+    54,
+    56,
+    58
+   ],
+   "has_traffic_light": true,
+   "cycle_secs": 56.0,
+   "signal_offset_secs": 14.0
+  },
+  {
+   "id": 3,
+   "name": "midlevels_dock_apron",
+   "center": [
+    47.0,
+    0.1,
+    -40.0
+   ],
+   "radius_m": 6.0,
+   "incoming_lanes": [
+    64,
+    67
+   ],
+   "outgoing_lanes": [
+    65,
+    67
+   ],
+   "has_traffic_light": false,
+   "cycle_secs": 0.0,
+   "signal_offset_secs": 0.0
+  }
+ ],
+ "parked_vehicles": [
+  {
+   "pos": [
+    6.8,
+    0.1,
+    20.0
+   ],
+   "yaw_rad": 0.0,
+   "allowed_archetypes": [
+    "hk_taxi",
+    "delivery_van"
+   ]
+  },
+  {
+   "pos": [
+    6.8,
+    0.1,
+    4.0
+   ],
+   "yaw_rad": 0.0,
+   "allowed_archetypes": [
+    "cyber_coupe"
+   ]
+  },
+  {
+   "pos": [
+    -6.8,
+    0.1,
+    12.0
+   ],
+   "yaw_rad": 3.1416,
+   "allowed_archetypes": [
+    "minibus_red",
+    "hk_taxi"
+   ]
+  }
+ ]
+}

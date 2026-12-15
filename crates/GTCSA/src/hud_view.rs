@@ -1,4 +1,5 @@
 use crate::bots::Bot;
+use crate::character_custom::CharacterAppearance;
 use crate::explosives::ExplosivesSystem;
 use crate::menu::{
     PauseItem, PauseMenu, SINGLE_PLAYER_MODES, SettingsItem, SettingsValues, SplashItem,
@@ -14,7 +15,10 @@ use crate::player::LocalPlayer;
 use crate::remote_players::RemotePlayer;
 use crate::state::{MatchState, RoundPhase};
 use engine_core::{GameMode, ModeConfig, ModeStateSnapshot};
-use engine_render::{Hud2d, UiAnchor, UiLayout, UiRect};
+use engine_render::{
+    Hud2d, MinimapData, MinimapIcon, MinimapPose, MinimapRenderer, MinimapView, UiAnchor, UiLayout,
+    UiRect,
+};
 use glam::{Mat4, Vec3, Vec4};
 use std::collections::HashMap;
 
@@ -22,6 +26,31 @@ const NEON_TEAL: [f32; 4] = [0.25, 1.0, 0.65, 1.0];
 const NEON_AMBER: [f32; 4] = [1.0, 0.78, 0.28, 1.0];
 const NEON_MAGENTA: [f32; 4] = [0.95, 0.25, 0.62, 1.0];
 const MUTED_TEXT: [f32; 4] = [0.62, 0.72, 0.82, 1.0];
+
+/// Menu / lobby row describing the selected outfit, headwear and back gear.
+///
+/// `[C]` / `[H]` / `[B]` are live in the splash menu and the lobby (see
+/// `GameApp::cycle_player_*`), which is where this row is drawn.
+pub fn outfit_line(appearance: &CharacterAppearance) -> String {
+    format!(
+        "[C] OUTFIT {}/{}   [H] HEADWEAR {}   [B] BACK GEAR {}",
+        appearance.top_palette_idx,
+        appearance.bottom_palette_idx,
+        appearance.headwear().label(),
+        appearance.back_gear().label(),
+    )
+}
+
+/// Keyless variant for the gameplay HUD, where the outfit keys are not bound.
+pub fn outfit_summary(appearance: &CharacterAppearance) -> String {
+    format!(
+        "OUTFIT {}/{}   {}   {}",
+        appearance.top_palette_idx,
+        appearance.bottom_palette_idx,
+        appearance.headwear().label(),
+        appearance.back_gear().label(),
+    )
+}
 
 /// Thin wrapper that turns reference-unit layout into snapped physical pixels
 /// and scalable text. Every panel in this file is authored in the 1920x1080
@@ -337,6 +366,7 @@ pub fn build_splash_menu(
     layout: &UiLayout,
     menu: &SplashMenu,
     settings: &SettingsValues,
+    appearance: Option<&CharacterAppearance>,
 ) {
     hud.clear();
     let mut ui = Ui::new(hud, layout);
@@ -385,6 +415,34 @@ pub fn build_splash_menu(
         SplashScreen::Main => draw_splash_main(&mut ui, menu, x),
         SplashScreen::ModeSelect => draw_mode_select_page(&mut ui, menu, x),
         SplashScreen::Settings => draw_settings_page(&mut ui, menu, settings, x),
+    }
+
+    // v0.2.3 outfit row: the lobby / menu preview of the appearance the player
+    // will spawn and publish through `char_select`.
+    if let Some(appearance) = appearance {
+        let row = ui.layout.rect(
+            UiAnchor::BottomLeft,
+            x,
+            -62.0,
+            560.0_f32.min(dw - 32.0 - x * 2.0),
+            22.0,
+        );
+        ui.fill(row, [0.03, 0.05, 0.08, 0.88]);
+        ui.fill(
+            UiRect {
+                w: ui.layout.px(3.0),
+                ..row
+            },
+            NEON_MAGENTA,
+        );
+        ui.text_in(
+            row,
+            12.0,
+            4.0,
+            1.3,
+            &outfit_line(appearance),
+            [0.82, 0.90, 1.0, 1.0],
+        );
     }
 
     let footer_h = ui.layout.px(42.0);
@@ -899,6 +957,8 @@ pub struct LobbyHudState<'a> {
     pub mode: Option<&'a ModeConfig>,
     pub mode_state: Option<&'a ModeStateSnapshot>,
     pub my_id: u32,
+    /// v0.2.3 customisation previewed / published by this peer.
+    pub appearance: Option<&'a CharacterAppearance>,
 }
 
 pub struct ModeHudState<'a> {
@@ -907,6 +967,36 @@ pub struct ModeHudState<'a> {
     pub gunrace: Option<&'a GunRaceState>,
     pub siege: Option<&'a CoopSiegeState>,
     pub gta: Option<GtaHudState<'a>>,
+}
+
+/// v0.2.3 minimap layer: the renderer owns the static vertex cache, `data` is
+/// the baked city document and `icons` refresh every frame.
+pub struct MinimapHud<'a> {
+    pub renderer: &'a mut MinimapRenderer,
+    pub data: &'a MinimapData,
+    pub pose: MinimapPose,
+    pub view: MinimapView,
+    pub icons: &'a [MinimapIcon],
+}
+
+/// Drivable-vehicle readout and the `[F] DRIVE` prompt.
+pub struct VehicleHud<'a> {
+    pub driving: bool,
+    pub name: &'a str,
+    pub speed_kmh: f32,
+    pub hp: f32,
+    pub max_hp: f32,
+    /// Prompt shown next to the nearest drivable vehicle while on foot.
+    pub prompt: Option<&'a str>,
+}
+
+/// Optional v0.2.3 HUD layers. Every field is `None` on the v0.2.2 paths, so
+/// modes without city traffic or a minimap render exactly as before.
+#[derive(Default)]
+pub struct HudExtras<'a> {
+    pub minimap: Option<MinimapHud<'a>>,
+    pub vehicle: Option<VehicleHud<'a>>,
+    pub appearance: Option<&'a CharacterAppearance>,
 }
 
 /// Open-city HUD inputs: rule state plus the journal selection and the
@@ -1091,6 +1181,7 @@ pub fn build_hud(
     raid: Option<&RaidState>,
     stash_credits: i32,
     acoustic_label: &str,
+    mut extras: HudExtras<'_>,
 ) {
     hud.clear();
     let mut ui = Ui::new(hud, layout);
@@ -1115,6 +1206,15 @@ pub fn build_hud(
         HudMode::detect(mode, raid)
     };
     let vis = HudVisibility::for_mode(hud_mode);
+    // The shared panel table drives both the draw path and the layout tests, so
+    // the radar rect below is exactly the one the tests measure.
+    let panels = layout_panels(layout, hud_mode);
+    let panel_of = |panel: HudPanel| -> Option<UiRect> {
+        panels
+            .iter()
+            .find(|entry| entry.panel == panel)
+            .map(|entry| entry.rect)
+    };
     if summary_only {
         if !match_state.status_banner.is_empty() {
             let banner = ui.layout.rect(UiAnchor::Center, 0.0, -40.0, 420.0, 42.0);
@@ -1992,71 +2092,119 @@ pub fn build_hud(
         }
     }
 
-    // 5. Mini-Radar (Top-Left)
+    // 5. Mini-map (Top-Left) — v0.2.3 `MinimapRenderer` replaces the v0.2.2 dot
+    // radar. The renderer caps itself to the remaining `Hud2d` vertex pool, so
+    // the map can never truncate text or weapon panels queued earlier.
     if vis.radar {
-        let radar = panel_rect(layout, hud_mode, HudPanel::Radar);
-        ui.fill(radar, [0.04, 0.06, 0.09, 0.75]);
-        let dot = ui.layout.px(6.0);
-        ui.hud.push_rect(
-            radar.x + radar.w * 0.5 - dot * 0.5,
-            radar.y + radar.h * 0.5 - dot * 0.5,
-            dot,
-            dot,
-            [0.2, 1.0, 0.4, 1.0],
-        );
-        let marker = ui.layout.px(5.0);
-        let scale = radar.w / 136.0;
-        if lobby.connected {
-            for rp in lobby.remotes.values() {
-                if rp.hp <= 0.0 {
-                    continue;
+        if let Some(radar) = panel_of(HudPanel::Radar) {
+            if let Some(minimap) = extras.minimap.as_mut() {
+                // The full map fits `CITY_BOUNDS` into the panel aspect so the
+                // Fixed view stays centred at 1080p and 4K.
+                let view = match minimap.view {
+                    MinimapView::Fixed(_) => {
+                        MinimapView::Fixed(crate::minimap_data::fixed_projection(radar).bounds)
+                    }
+                    follow => follow,
+                };
+                let stats = minimap.renderer.draw_into_hud(
+                    &mut *ui.hud,
+                    minimap.data,
+                    minimap.pose,
+                    view,
+                    minimap.icons,
+                    layout,
+                    radar,
+                );
+                if stats.budget_hit {
+                    ui.text_in(radar, 6.0, 4.0, 1.2, "MAP CLIPPED", NEON_AMBER);
                 }
-                let rel = (rp.pos - player.controller.pos) * 2.1 * scale;
-                let bx = (radar.x + radar.w * 0.5 + rel.x).clamp(
-                    radar.x + ui.layout.px(4.0),
-                    radar.right() - ui.layout.px(6.0),
-                );
-                let by = (radar.y + radar.h * 0.5 + rel.z).clamp(
-                    radar.y + ui.layout.px(4.0),
-                    radar.bottom() - ui.layout.px(6.0),
-                );
-                ui.hud.push_rect(
-                    bx - marker * 0.5,
-                    by - marker * 0.5,
-                    marker,
-                    marker,
-                    [1.0, 0.35, 0.25, 0.95],
-                );
+            } else {
+                // No renderer (e.g. a headless HUD test): keep the frame chrome
+                // so the panel still reads as a map.
+                ui.fill(radar, [0.04, 0.06, 0.09, 0.75]);
             }
-        } else {
-            for bot in bots {
-                if !bot.alive {
-                    continue;
-                }
-                let rel = (bot.pos - player.controller.pos) * 2.1 * scale;
-                let bx = (radar.x + radar.w * 0.5 + rel.x).clamp(
-                    radar.x + ui.layout.px(4.0),
-                    radar.right() - ui.layout.px(6.0),
-                );
-                let by = (radar.y + radar.h * 0.5 + rel.z).clamp(
-                    radar.y + ui.layout.px(4.0),
-                    radar.bottom() - ui.layout.px(6.0),
-                );
-                ui.hud.push_rect(
-                    bx - marker * 0.5,
-                    by - marker * 0.5,
-                    marker,
-                    marker,
-                    [1.0, 0.25, 0.2, 0.95],
-                );
-            }
+            ui.text_at(
+                radar.x + ui.layout.px(6.0),
+                radar.bottom() + ui.layout.px(4.0),
+                1.6,
+                &match_state.map_name,
+                [0.8, 0.9, 1.0, 0.9],
+            );
         }
+    }
+
+    // 5b. v0.2.3 drivable vehicle: enter prompt on foot, speed / hull while
+    // driving. Mode-gated because only the open city spawns a fleet.
+    if vis.gta_panels
+        && let Some(vehicle) = extras.vehicle.as_ref()
+    {
+        if vehicle.driving {
+            let panel = ui
+                .layout
+                .rect(UiAnchor::BottomCenter, 0.0, -54.0, 268.0, 44.0);
+            ui.fill(panel, [0.04, 0.07, 0.10, 0.86]);
+            ui.fill(
+                UiRect {
+                    w: ui.layout.px(3.0),
+                    ..panel
+                },
+                NEON_TEAL,
+            );
+            ui.text_in(panel, 12.0, 6.0, 1.6, vehicle.name, NEON_TEAL);
+            let speed = format!("{:.0} KM/H", vehicle.speed_kmh.max(0.0));
+            ui.text_right_in(panel, 12.0, 6.0, 1.8, &speed, [0.9, 0.96, 1.0, 1.0]);
+            let hp_frac = if vehicle.max_hp > 0.0 {
+                (vehicle.hp / vehicle.max_hp).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let bar = UiRect {
+                x: panel.x + ui.layout.px(12.0),
+                y: panel.y + ui.layout.px(28.0),
+                w: panel.w - ui.layout.px(24.0),
+                h: ui.layout.px(7.0),
+            };
+            ui.fill(bar, [0.10, 0.12, 0.15, 0.95]);
+            ui.fill(
+                UiRect {
+                    w: (bar.w * hp_frac).max(1.0),
+                    ..bar
+                },
+                if hp_frac > 0.35 {
+                    [0.30, 0.95, 0.55, 1.0]
+                } else {
+                    [1.0, 0.42, 0.22, 1.0]
+                },
+            );
+            ui.text_at(
+                bar.right() + ui.layout.px(6.0),
+                bar.y - ui.layout.px(3.0),
+                1.2,
+                &format!("HP {:.0}", vehicle.hp.max(0.0)),
+                MUTED_TEXT,
+            );
+        } else if let Some(prompt) = vehicle.prompt {
+            let w = (ui.text_w(prompt, 1.5) + 22.0)
+                .min(ui.design().0 - 32.0)
+                .max(140.0);
+            let panel = ui.layout.rect(UiAnchor::BottomCenter, 0.0, -146.0, w, 24.0);
+            ui.fill(panel, [0.06, 0.09, 0.05, 0.88]);
+            ui.text_in(panel, 11.0, 5.0, 1.5, prompt, NEON_AMBER);
+        }
+    }
+
+    // 5c. Appearance summary (outfit / headwear / back gear) under the radar.
+    if vis.radar
+        && let Some(appearance) = extras.appearance
+        && let Some(radar) = panel_of(HudPanel::Radar)
+    {
+        let outfit = outfit_summary(appearance);
         ui.text_at(
             radar.x + ui.layout.px(6.0),
-            radar.bottom() + ui.layout.px(6.0),
-            1.8,
-            &match_state.map_name,
-            [0.8, 0.9, 1.0, 0.9],
+            radar.bottom() + ui.layout.px(22.0),
+            1.25,
+            &outfit,
+            [0.72, 0.85, 0.95, 0.95],
         );
     }
 
@@ -2878,6 +3026,19 @@ fn push_lobby_overlay(ui: &mut Ui<'_>, lobby: &LobbyHudState<'_>) {
         };
         ui.fill(card, card_col);
         ui.text_in(card, 14.0, 13.0, 2.0, label, txt_col);
+    }
+
+    // v0.2.3 outfit row: [C] cycles the top colourway, [H] the headwear and
+    // [B] the back gear. The same bytes travel in `char_select`.
+    if let Some(appearance) = lobby.appearance {
+        ui.text_in(
+            panel,
+            24.0,
+            bh - 22.0,
+            1.3,
+            &outfit_line(appearance),
+            [0.78, 0.88, 1.0, 1.0],
+        );
     }
 
     // Mode selection (room mode is fixed on first join)

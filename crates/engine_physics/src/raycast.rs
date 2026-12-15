@@ -91,3 +91,49 @@ pub fn cast_ray_world(
         tag: ColliderTag::unpack(col.user_data),
     })
 }
+
+/// Downward suspension probe for a raycast vehicle wheel.
+///
+/// The ray starts at the wheel hub/mount and ignores every collider attached to
+/// `ignore_body` (the vehicle's own hull), so the wheel can never rest on its own
+/// chassis. Debris is ignored as well: a scrap of shrapnel must not lift a 2-ton
+/// car. Static world geometry, buildings, props and other vehicles all count.
+pub fn cast_vehicle_wheel_ray(
+    world: &HybridPhysicsWorld,
+    origin: Vec3,
+    dir: Vec3,
+    max_dist: f32,
+    ignore_body: RigidBodyHandle,
+) -> Option<RayHit> {
+    let d = dir.normalize_or_zero();
+    if d.length_squared() < 0.5 {
+        return None;
+    }
+    let ray = Ray::new(to_rapier(origin), to_rapier(d));
+    let pred = |_: ColliderHandle, c: &Collider| -> bool {
+        !matches!(
+            ColliderTag::unpack(c.user_data).kind,
+            crate::world::ColliderKind::DynamicDebris
+                | crate::world::ColliderKind::BotBody
+                | crate::world::ColliderKind::BotHead
+        )
+    };
+    let filter = QueryFilter::default()
+        .exclude_rigid_body(ignore_body)
+        .predicate(&pred);
+    let qp = world.inner.broad_phase.as_query_pipeline(
+        world.inner.narrow_phase.query_dispatcher(),
+        &world.inner.bodies,
+        &world.inner.colliders,
+        filter,
+    );
+    let (handle, hit) = qp.cast_ray_and_get_normal(&ray, max_dist, true)?;
+    let col = world.inner.colliders.get(handle)?;
+    Some(RayHit {
+        pos: origin + d * hit.time_of_impact,
+        normal: Vec3::new(hit.normal.x, hit.normal.y, hit.normal.z),
+        distance: hit.time_of_impact,
+        collider: handle,
+        tag: ColliderTag::unpack(col.user_data),
+    })
+}

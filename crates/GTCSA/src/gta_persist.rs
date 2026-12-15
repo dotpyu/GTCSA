@@ -129,6 +129,11 @@ mod tests {
                     },
                     missions_completed: 1,
                     events_claimed: 2,
+                    appearance: Some(crate::character_custom::CharacterAppearance {
+                        headwear_id: 2,
+                        back_gear_id: 3,
+                        ..crate::character_custom::CharacterAppearance::DEFAULT
+                    }),
                 })
                 .expect("save profile");
         }
@@ -140,6 +145,10 @@ mod tests {
         assert_eq!(profile.stash.items, vec!["safehouse_key".to_string()]);
         assert_eq!(profile.missions_completed, 1);
         assert_eq!(profile.events_claimed, 2);
+        // The outfit survives the reopen with its headwear / back gear intact.
+        let appearance = profile.appearance.expect("stored appearance");
+        assert_eq!(appearance.headwear_id, 2);
+        assert_eq!(appearance.back_gear_id, 3);
         // Stash-only saves keep the wallet half intact.
         let mut store = FileGtaStash::at(&path);
         store

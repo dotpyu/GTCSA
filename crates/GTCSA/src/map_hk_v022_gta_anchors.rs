@@ -811,7 +811,9 @@ pub const MISSION_ANCHORS: [MissionAnchor; 11] = [
             id: "mission_neon_dragon_cashier",
             name: "Neon Dragon Cashier",
             kind: AnchorKind::Mission,
-            pos: Vec3::new(14.2, 0.20, -80.10),
+            // Upper storey of the den (see `v022_interiors::ROOMS`), not the
+            // pavement below: the tribute is collected at the upper-floor cage.
+            pos: Vec3::new(12.60, 3.55, -75.20),
             radius: 1.6,
             layer: 0,
         },
@@ -927,6 +929,168 @@ pub const MISSION_ANCHORS: [MissionAnchor; 11] = [
         stage: 3,
     },
 ];
+
+/// Storefront the GTA sandbox starts and respawns at.
+///
+/// The 7-Cyber Des Voeux West shop fronts the Central pavement the v0.2.2
+/// sandbox was authored around, so a wasted player wakes inside the open city
+/// instead of the v0.2.0 CT plaza. Pinned by id so reordering [`STORES`] cannot
+/// silently move the spawn.
+pub const GTA_SPAWN_STORE_ID: &str = "store_7cyber_des_voeux_west";
+
+/// GTA-mode spawn point: the [`GTA_SPAWN_STORE_ID`] pavement anchor, lifted onto
+/// the modelled walking surface (feet height).
+pub fn gta_spawn_point() -> Option<Vec3> {
+    let store = STORES
+        .iter()
+        .find(|store| store.anchor.id == GTA_SPAWN_STORE_ID)?;
+    let pos = store.anchor.pos + Vec3::new(0.0, 0.05, 0.0);
+    inside_playable_bounds(pos).then_some(pos)
+}
+
+/// A diegetic objective prop placed at a mission anchor.
+///
+/// `item` is a `loot_manifest.json` id so every prop reuses the shipped
+/// `assets/models/loot/<id>/<id>.glb` crate/terminal geometry — no bespoke
+/// mission geometry is invented here.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MissionPropSite {
+    /// Mission beat the prop marks (a [`MISSION_ANCHORS`] anchor id).
+    pub anchor_id: &'static str,
+    /// `assets/models/loot` item id from the manifest.
+    pub item: &'static str,
+    /// Floor-relative placement offset from the anchor, metres.
+    pub offset: Vec3,
+    pub yaw: f32,
+    pub scale: f32,
+}
+
+/// One prop per mission beat, so every objective venue has diegetic geometry.
+/// The cash-route and fixer anchors are included because two contracts stage
+/// objectives there rather than at a [`MISSION_ANCHORS`] beat.
+///
+/// `loot_manifest.json` only ships crates, tags and weapon mods; missions that
+/// would want a bespoke model (the Neon Dragon cashier cage, the data-core
+/// shrine terminal, the harbour manifest board) reuse the closest crate/terminal
+/// case and are listed in the build report as a known prop gap.
+pub const MISSION_PROPS: [MissionPropSite; 14] = [
+    MissionPropSite {
+        anchor_id: "mission_neon_dragon_entry",
+        item: "tech_crate_01",
+        offset: Vec3::new(1.10, 0.0, 0.40),
+        yaw: 0.35,
+        scale: 1.0,
+    },
+    MissionPropSite {
+        anchor_id: "mission_neon_dragon_cashier",
+        item: "intel_crate_01",
+        offset: Vec3::new(0.90, 0.0, -0.60),
+        yaw: 1.20,
+        scale: 1.0,
+    },
+    MissionPropSite {
+        anchor_id: "mission_inspection_l2_skybridge",
+        item: "tech_crate_02",
+        offset: Vec3::new(0.90, 0.0, -0.80),
+        yaw: 0.0,
+        scale: 1.0,
+    },
+    MissionPropSite {
+        anchor_id: "mission_inspection_l3_skybridge",
+        item: "tech_crate_02",
+        offset: Vec3::new(0.80, 0.0, -0.70),
+        yaw: 0.0,
+        scale: 1.0,
+    },
+    MissionPropSite {
+        anchor_id: "mission_inspection_rooftop",
+        item: "tech_crate_01",
+        offset: Vec3::new(-0.80, 0.0, 0.90),
+        yaw: 0.70,
+        scale: 1.0,
+    },
+    MissionPropSite {
+        anchor_id: "mission_warehouse_contraband_crates",
+        item: "tech_crate_01",
+        offset: Vec3::new(1.80, 0.0, 0.40),
+        yaw: 0.20,
+        scale: 1.15,
+    },
+    MissionPropSite {
+        anchor_id: "mission_warehouse_loading_shutter",
+        item: "intel_crate_01",
+        offset: Vec3::new(-1.40, 0.0, 0.60),
+        yaw: 1.90,
+        scale: 1.0,
+    },
+    MissionPropSite {
+        anchor_id: "mission_tram_heist_tram_stop",
+        item: "intel_crate_01",
+        offset: Vec3::new(1.60, 0.0, 0.80),
+        yaw: 0.45,
+        scale: 1.0,
+    },
+    MissionPropSite {
+        anchor_id: "mission_tram_heist_east_switch",
+        item: "tech_crate_02",
+        offset: Vec3::new(0.0, 0.0, 1.40),
+        yaw: 2.30,
+        scale: 1.0,
+    },
+    MissionPropSite {
+        anchor_id: "mission_tram_heist_lkf_junction",
+        item: "tech_crate_01",
+        offset: Vec3::new(1.20, 0.0, 0.60),
+        yaw: 0.90,
+        scale: 1.0,
+    },
+    MissionPropSite {
+        anchor_id: "mission_tram_heist_mtr_exit",
+        item: "intel_crate_01",
+        offset: Vec3::new(-1.20, 0.0, 0.50),
+        yaw: 0.10,
+        scale: 1.0,
+    },
+    // Canal Courier stages two objectives on the tramway beats and hands off to
+    // Kieran at his bank underpass.
+    MissionPropSite {
+        anchor_id: "cash_route_armored_pickup",
+        item: "intel_crate_01",
+        offset: Vec3::new(1.40, 0.0, 0.60),
+        yaw: 0.55,
+        scale: 1.0,
+    },
+    MissionPropSite {
+        anchor_id: "cash_route_tram_stop_transfer",
+        item: "tech_crate_02",
+        offset: Vec3::new(-1.20, 0.0, 0.80),
+        yaw: 1.40,
+        scale: 1.0,
+    },
+    MissionPropSite {
+        anchor_id: "fixer_kieran_vance",
+        item: "intel_crate_01",
+        offset: Vec3::new(1.00, 0.0, 0.50),
+        yaw: 0.30,
+        scale: 1.0,
+    },
+];
+
+/// World placement of one mission prop: anchor floor plus its offset.
+pub fn mission_prop_position(site: &MissionPropSite) -> Option<Vec3> {
+    anchor_by_id(site.anchor_id).map(|anchor| anchor.pos + site.offset)
+}
+
+pub fn mission_props() -> &'static [MissionPropSite] {
+    &MISSION_PROPS
+}
+
+/// Props placed at `anchor_id` (usually one).
+pub fn mission_props_for(anchor_id: &str) -> impl Iterator<Item = &'static MissionPropSite> {
+    MISSION_PROPS
+        .iter()
+        .filter(move |site| site.anchor_id == anchor_id)
+}
 
 /// Turf War and VIP Cash Drop volumes. The Mid-Levels plaza is the Phase 4a
 /// drone-drop stage; the LKF terrace stays as a second drop venue.
@@ -1142,7 +1306,7 @@ mod tests {
 
     /// Modelled walkable surfaces used by this catalogue.  The tolerance covers
     /// the existing anchor convention of sitting ~0.15 m above a deck top.
-    const WALKABLE_FLOOR_LEVELS: [f32; 7] = [0.10, 0.20, 0.25, 6.20, 10.95, 16.25, 18.10];
+    const WALKABLE_FLOOR_LEVELS: [f32; 8] = [0.10, 0.20, 0.25, 3.55, 6.20, 10.95, 16.25, 18.10];
     const FLOOR_TOLERANCE: f32 = 0.20;
 
     #[test]
@@ -1316,5 +1480,101 @@ mod tests {
             AnchorKind::Fixer
         );
         assert_eq!(all_anchors().count(), counts.total());
+    }
+
+    #[test]
+    fn every_mission_anchor_has_a_loot_prop_from_the_manifest() {
+        #[derive(serde::Deserialize)]
+        struct Manifest {
+            items: Vec<Item>,
+        }
+        #[derive(serde::Deserialize)]
+        struct Item {
+            id: String,
+            glb: String,
+        }
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../assets/models/loot/loot_manifest.json");
+        let raw = std::fs::read_to_string(&path)
+            .unwrap_or_else(|err| panic!("{} is unreadable: {err}", path.display()));
+        let manifest: Manifest = serde_json::from_str(&raw).expect("loot manifest parses");
+        let ids: Vec<&str> = manifest.items.iter().map(|item| item.id.as_str()).collect();
+
+        for anchor in mission_anchors() {
+            let sites: Vec<&MissionPropSite> = mission_props_for(anchor.anchor.id).collect();
+            assert_eq!(
+                sites.len(),
+                1,
+                "{} should host exactly one objective prop",
+                anchor.anchor.id
+            );
+            let site = sites[0];
+            assert!(
+                ids.contains(&site.item),
+                "{} uses {} which is not a loot_manifest item",
+                anchor.anchor.id,
+                site.item
+            );
+            let item = manifest
+                .items
+                .iter()
+                .find(|item| item.id == site.item)
+                .expect("checked above");
+            assert!(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../..")
+                    .join(&item.glb)
+                    .exists(),
+                "{} prop GLB {} is missing",
+                anchor.anchor.id,
+                item.glb
+            );
+            let pos = mission_prop_position(site).expect("anchor resolves");
+            assert!(
+                inside_playable_bounds(pos),
+                "{} prop at {pos:?} escapes the playable bounds",
+                anchor.anchor.id
+            );
+            assert!(
+                WALKABLE_FLOOR_LEVELS
+                    .iter()
+                    .any(|level| (pos.y - level).abs() <= FLOOR_TOLERANCE),
+                "{} prop at y={:.2} is not on a walkable floor",
+                anchor.anchor.id,
+                pos.y
+            );
+            assert!(
+                pos.distance(anchor.anchor.pos) <= 2.5,
+                "{} prop drifted away from its objective anchor",
+                anchor.anchor.id
+            );
+        }
+    }
+
+    #[test]
+    fn gta_spawn_is_the_storefront_pavement_not_the_ct_plaza() {
+        let spawn = gta_spawn_point().expect("GTA spawn resolves on the HK map");
+        assert!(
+            inside_playable_bounds(spawn),
+            "GTA spawn {spawn:?} escapes the playable bounds"
+        );
+        let store = store(GTA_SPAWN_STORE_ID).expect("spawn storefront exists");
+        assert!(
+            spawn.distance(store.anchor.pos) <= 0.5,
+            "GTA spawn {spawn:?} drifted off the {GTA_SPAWN_STORE_ID} pavement"
+        );
+        // The v0.2.0 CT plaza must never be the GTA respawn again.
+        let ct_plaza = Vec3::new(-0.8, 0.25, -42.0);
+        assert!(
+            spawn.distance(ct_plaza) > 20.0,
+            "GTA spawn {spawn:?} is still the CT plaza"
+        );
+        assert!(
+            WALKABLE_FLOOR_LEVELS
+                .iter()
+                .any(|level| (spawn.y - level).abs() <= FLOOR_TOLERANCE),
+            "GTA spawn stands at y={:.2}, not on a walkable floor",
+            spawn.y
+        );
     }
 }

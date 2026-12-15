@@ -1,7 +1,9 @@
 mod acoustics;
 mod ballistics;
 mod bots;
+mod character_custom;
 mod character_rig;
+mod city_chunks;
 mod cs2_map_import;
 mod explosives;
 mod gta_persist;
@@ -11,13 +13,18 @@ mod lane_graph;
 mod map_de_snow;
 mod map_hk_cyberpunk;
 mod menu;
+mod metamap;
+mod minimap_data;
 mod modes;
 mod net_client;
 mod player;
 mod police_response;
 mod remote_players;
 mod state;
+#[cfg(test)]
+mod v023_integration_tests;
 mod vehicle_glb;
+mod vehicles;
 mod weapons;
 
 use glam::{Mat4, Vec3};
@@ -43,19 +50,26 @@ use engine_render::{
 
 use crate::ballistics::BallisticsSystem;
 use crate::bots::{Bot, BotProfile, SquadRole, Team};
+use crate::character_custom::{AppearanceMaterialCache, AttachmentLibrary, CharacterAppearance};
 use crate::character_rig::{CharacterAnimState, RiggedCharacter};
+use crate::city_chunks::HkCityMap;
 use crate::explosives::{ExplosivesSystem, GrenadeKind};
 use crate::gta_persist::FileGtaStash;
 use crate::map_de_snow::{DeSnowMap, MapAssets};
 use crate::menu::{
     MenuAction, MenuNav, PauseAction, PauseMenu, SettingsValues, SplashMenu, SplashScreen,
 };
+use crate::metamap::spatial_index::{LaneObstacle, LaneSpatialIndex};
+use crate::metamap::traffic_ai::{
+    AmbientArchetype, AmbientContext, AmbientTrafficPool, LaneNetwork, TrafficQuality,
+};
+use crate::minimap_data::{DistrictPolygon, MapMarker, build_minimap_data};
 use crate::modes::{
-    AlarmKind, ArmoredTransport, FixerId, GangFaction, GtaEvent, GtaResponse, GtaStashStore,
-    GtaState, HUNT_STAGE_BREAK_SECS, HUNT_STARTING_BOUNTY, HoldTimer, HuntEvent, HuntPhase,
-    HuntState, HuntTargetKind, MemoryStash, MissionId, ModeState, RaidPhase, RaidState,
+    AlarmKind, ArmoredTransport, CohortSpec, FixerId, GangFaction, GtaEvent, GtaResponse,
+    GtaStashStore, GtaState, HUNT_STAGE_BREAK_SECS, HUNT_STARTING_BOUNTY, HoldTimer, HuntEvent,
+    HuntPhase, HuntState, HuntTargetKind, MemoryStash, MissionId, ModeState, RaidPhase, RaidState,
     ResponseUnit, RobberyPropKind, StashStore, StreetEventKind, TransportLootKind, TransportPhase,
-    CohortSpec, escape_zone_at, gang_cohort_specs,
+    escape_zone_at, gang_cohort_specs,
 };
 use crate::net_client::{CharacterChoice, DEFAULT_SFU_URL, NetClient, NetInbound, PlayerNetState};
 use crate::player::{CameraMode, LocalPlayer};
@@ -64,12 +78,17 @@ use crate::remote_players::{
     RemotePlayer, remove_remote_player, weapon_from_idx, weapon_to_idx,
 };
 use crate::state::{MatchState, RoundPhase};
+use crate::vehicles::{
+    ChaseCamera, ChaseCameraInput, Occupant, VehicleInput, VehicleKind, VehicleManager,
+};
 use crate::weapons::{
     FireResult, WeaponEvent, WeaponInstance, WeaponKind, WeaponMods, viewmodel_matrix,
 };
 
 const GTA_PATROL_SPAWN_RADIUS: f32 = 32.0;
 const GTA_PATROL_NEARBY_BOT_CAP: usize = 4;
+/// A patrol body this close to the player counts toward the nearby cap.
+const GTA_PATROL_NEARBY_RADIUS: f32 = 60.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ScreenshotPose {
@@ -201,6 +220,8 @@ struct GameApp {
     screenshot_pose: Option<ScreenshotPose>,
     test_shatter: bool,
     test_bullet_time: bool,
+    /// `--test-tracer`: pulls the trigger during a capture so a tracer is in flight.
+    test_tracer: bool,
     start_character: Option<CharacterChoice>,
     warmup_frames: u32,
     render_options: ContextOptions,
@@ -253,11 +274,20 @@ struct GameApp {
     gta_gang_bots: Vec<GtaGangBot>,
     /// Static patrols activate when the player approaches their anchor.
     pending_gta_patrols: Vec<CohortSpec>,
-    gta_patrol_cohort_ids: Vec<u32>,
+    /// Active catalogue patrols with the spec they were spawned from.
+    gta_patrols: Vec<GtaActivePatrol>,
     /// Cohort ids already spawned as bodied bots (patrols + event guards).
     gta_spawned_cohorts: Vec<u32>,
     /// `--gta-view <anchor_id>` teleports the player to any Phase 3a anchor.
     gta_view_debug: Option<String>,
+    /// `--drive <hk_taxi|…>` spawns and enters a car on boot (v0.2.3 captures).
+    drive_debug: Option<VehicleKind>,
+    /// `--at x,y,z` teleports the player for expanded-map street captures.
+    at_debug: Option<Vec3>,
+    /// `--at-yaw <rad>` camera yaw used with `--at`.
+    at_yaw_debug: Option<f32>,
+    /// `--warmup <frames>` extends the screenshot warm-up for traffic/vehicle QA.
+    warmup_override: Option<u32>,
     /// `--gta-event <turf_war|vip_cash_drop>` forces a street event on boot.
     gta_event_debug: Option<crate::modes::StreetEventKind>,
     /// Active hold-to-crack/bribe progress.
@@ -293,6 +323,42 @@ struct GameApp {
     police_officer_templates: [Option<RiggedCharacter>; 3],
     /// `--lobby` opens the multiplayer lobby on boot (screenshot runs).
     lobby_debug_open: bool,
+    // ------------------------------------------------------------------
+    // v0.2.3 integration (workstream G)
+    // ------------------------------------------------------------------
+    /// C2 expansion city: 56 generated chunks + 4 authored hero chunks.
+    city_map: Option<HkCityMap>,
+    /// 16 m lane hash grid over the committed metamap.
+    lane_index: Option<LaneSpatialIndex>,
+    /// Lane graph + A* used by the ambient traffic pool.
+    lane_network: Option<LaneNetwork>,
+    /// Recycled ambient traffic (8 / 16 / 24 for performance / standard / ultra).
+    ambient_traffic: Option<AmbientTrafficPool>,
+    /// Player-drivable and parked vehicles.
+    vehicles: VehicleManager,
+    /// Uploaded civilian / police GLBs keyed by kind.
+    vehicle_sets: HashMap<VehicleKind, crate::vehicle_glb::VehicleRenderSet>,
+    /// Breakable roadside furniture the driven car plows through.
+    street_props: Vec<crate::vehicles::BreakableStreetProp>,
+    /// Chase camera while driving.
+    chase_camera: Option<ChaseCamera>,
+    /// Held vehicle input for the next fixed tick.
+    vehicle_input: VehicleInput,
+    /// Minimap renderer (built once) and its immutable city document.
+    minimap_renderer: engine_render::MinimapRenderer,
+    minimap_data: engine_render::MinimapData,
+    /// Coarse document for the `Fixed` full-map view.
+    minimap_overview: engine_render::MinimapData,
+    /// Full-map overlay toggled with [M].
+    minimap_full: bool,
+    /// Local customisation: outfit / headwear / back gear.
+    player_appearance: CharacterAppearance,
+    /// Runtime palette bake cache, capped at 64 variants (32 MiB).
+    appearance_cache: AppearanceMaterialCache,
+    /// Headwear / back-gear GLB library (8 attachments).
+    attachments: Option<AttachmentLibrary>,
+    /// v0.2.3 driver-seat claims mirrored from the Worker.
+    vehicle_locks: HashMap<u32, u32>,
 }
 
 impl GameApp {
@@ -336,6 +402,7 @@ impl GameApp {
         let mut screenshot_pose = None;
         let mut test_shatter = false;
         let mut test_bullet_time = false;
+        let mut test_tracer = false;
         let mut test_hp = false;
         let mut render_options = ContextOptions::default();
         let mut fps_cap = None;
@@ -362,6 +429,11 @@ impl GameApp {
         let mut gta_police_demo: Option<GtaPoliceDemo> = None;
         let mut character_demo: Option<CharacterDemo> = None;
         let mut gta_view_debug: Option<String> = None;
+        let mut drive_debug: Option<VehicleKind> = None;
+        let mut at_debug: Option<Vec3> = None;
+        let mut at_yaw_debug: Option<f32> = None;
+        let mut minimap_full = false;
+        let mut warmup_override: Option<u32> = None;
         let mut gta_event_debug: Option<crate::modes::StreetEventKind> = None;
         let mut lobby_debug_open = false;
         let mut screenshot_size: Option<(u32, u32)> = None;
@@ -464,6 +536,48 @@ impl GameApp {
                     mode = GameMode::Gta;
                     ai += 2;
                 }
+                "--drive" if ai + 1 < args.len() => {
+                    drive_debug = match args[ai + 1].as_str() {
+                        "taxi" | "hk_taxi" => Some(VehicleKind::HkTaxi),
+                        "minibus" | "minibus_red" => Some(VehicleKind::MinibusRed),
+                        "coupe" | "cyber_coupe" => Some(VehicleKind::CyberCoupe),
+                        "van" | "delivery_van" => Some(VehicleKind::DeliveryVan),
+                        "patrol" | "police_car" => Some(VehicleKind::PatrolCar),
+                        "caiman" => Some(VehicleKind::Caiman),
+                        "bearcat" => Some(VehicleKind::Bearcat),
+                        other => {
+                            eprintln!(
+                                "Unknown --drive '{other}'; expected taxi | minibus | coupe | van | patrol | caiman | bearcat"
+                            );
+                            None
+                        }
+                    };
+                    mode = GameMode::Gta;
+                    ai += 2;
+                }
+                "--warmup" if ai + 1 < args.len() => {
+                    warmup_override = args[ai + 1].parse().ok();
+                    ai += 2;
+                }
+                "--at" if ai + 1 < args.len() => {
+                    let parts: Vec<f32> = args[ai + 1]
+                        .split(',')
+                        .filter_map(|s| s.trim().parse().ok())
+                        .collect();
+                    if parts.len() == 3 {
+                        at_debug = Some(Vec3::new(parts[0], parts[1], parts[2]));
+                        mode = GameMode::Gta;
+                    }
+                    ai += 2;
+                }
+                "--at-yaw" if ai + 1 < args.len() => {
+                    at_yaw_debug = args[ai + 1].parse().ok();
+                    ai += 2;
+                }
+                "--minimap-full" => {
+                    minimap_full = true;
+                    ai += 1;
+                }
                 "--gta-event" if ai + 1 < args.len() => {
                     gta_event_debug = StreetEventKind::from_wire(&args[ai + 1]);
                     if gta_event_debug.is_none() {
@@ -547,6 +661,10 @@ impl GameApp {
                 }
                 "--bullet-time" => {
                     test_bullet_time = true;
+                    ai += 1;
+                }
+                "--test-tracer" => {
+                    test_tracer = true;
                     ai += 1;
                 }
                 "--test-hp" => {
@@ -790,6 +908,7 @@ impl GameApp {
             screenshot_pose,
             test_shatter,
             test_bullet_time,
+            test_tracer,
             start_character,
             warmup_frames: 0,
             render_options,
@@ -835,9 +954,13 @@ impl GameApp {
             gta_prop_sites: Vec::new(),
             gta_gang_bots: Vec::new(),
             pending_gta_patrols: Vec::new(),
-            gta_patrol_cohort_ids: Vec::new(),
+            gta_patrols: Vec::new(),
             gta_spawned_cohorts: Vec::new(),
             gta_view_debug,
+            drive_debug,
+            at_debug,
+            at_yaw_debug,
+            warmup_override,
             gta_event_debug,
             gta_hold: None,
             gta_prop_debug,
@@ -853,7 +976,39 @@ impl GameApp {
             police_officer_templates: [None, None, None],
             pending_gta_events: Vec::new(),
             lobby_debug_open,
+            city_map: None,
+            lane_index: None,
+            lane_network: None,
+            ambient_traffic: None,
+            vehicles: VehicleManager::new(),
+            vehicle_sets: HashMap::new(),
+            street_props: Vec::new(),
+            chase_camera: None,
+            vehicle_input: VehicleInput::NEUTRAL,
+            minimap_renderer: engine_render::MinimapRenderer::new(Default::default()),
+            minimap_data: engine_render::MinimapData::default(),
+            minimap_overview: engine_render::MinimapData::default(),
+            minimap_full,
+            player_appearance: CharacterAppearance::default(),
+            appearance_cache: AppearanceMaterialCache::new(64),
+            attachments: None,
+            vehicle_locks: HashMap::new(),
         };
+        // The stored outfit seeds the local player; profiles written before
+        // v0.2.3 fall back to the default cap + courier backpack look.
+        app.player_appearance = app
+            .gta_stash
+            .load_profile()
+            .appearance
+            .unwrap_or_else(CharacterAppearance::player_default)
+            .sanitized();
+        println!(
+            "[appearance] local headwear={} back_gear={} outfit={}/{}",
+            app.player_appearance.headwear_id,
+            app.player_appearance.back_gear_id,
+            app.player_appearance.top_palette_idx,
+            app.player_appearance.bottom_palette_idx
+        );
         // `--menu-screen` opens a splash page or modal for screenshot runs.
         if app.screenshot_path.is_some() {
             match app.menu_debug {
@@ -959,6 +1114,23 @@ impl GameApp {
     }
 
     fn handle_menu_input(&mut self, event_loop: &ActiveEventLoop, code: KeyCode) {
+        // Outfit row keys: `[C]` cycles the colourway, `[H]` the headwear and
+        // `[B]` the back gear, matching the hint the splash row prints.
+        match code {
+            KeyCode::KeyC => {
+                self.cycle_player_outfit();
+                return;
+            }
+            KeyCode::KeyH => {
+                self.cycle_player_headwear();
+                return;
+            }
+            KeyCode::KeyB => {
+                self.cycle_player_back_gear();
+                return;
+            }
+            _ => {}
+        }
         let nav = match code {
             KeyCode::ArrowUp | KeyCode::KeyW => MenuNav::Up,
             KeyCode::ArrowDown | KeyCode::KeyS => MenuNav::Down,
@@ -1067,7 +1239,7 @@ impl GameApp {
         self.gta_hold = None;
         self.gta_gang_bots.clear();
         self.pending_gta_patrols.clear();
-        self.gta_patrol_cohort_ids.clear();
+        self.gta_patrols.clear();
         self.gta_spawned_cohorts.clear();
         self.gta_boss = None;
         self.gta_save_accum = 0.0;
@@ -1435,9 +1607,46 @@ impl GameApp {
         alert_bots(&mut self.bots, pos, radius);
     }
 
-    /// Uses the level's safe CT/safehouse spawn rather than a storefront beside
-    /// the Des Voeux gang patrol.
+    /// World-space barrel tip of the locally held weapon. First person uses the
+    /// viewmodel transform, third person the rigged hand/weapon matrix; both are
+    /// the actual gun model, never the camera.
+    fn player_muzzle_tip(
+        player: &LocalPlayer,
+        rig: Option<&RiggedCharacter>,
+        kind: WeaponKind,
+    ) -> Option<Vec3> {
+        let local = kind.muzzle_tip();
+        if player.camera_mode == CameraMode::FirstPerson {
+            let model = viewmodel_matrix(
+                player.controller.eye_pos(),
+                player.yaw + player.recoil_yaw,
+                player.pitch + player.recoil_pitch,
+                player.viewmodel_kick,
+                player.walk_phase,
+                kind,
+            );
+            return Some(model.transform_point3(local));
+        }
+        let rig = rig?;
+        let char_world =
+            Mat4::from_translation(player.controller.pos) * Mat4::from_rotation_y(player.body_yaw);
+        let weapon = rig.weapon_hand_matrix(
+            char_world,
+            kind == WeaponKind::Knife,
+            kind == WeaponKind::Deagle,
+        );
+        Some(weapon.transform_point3(local))
+    }
+
+    /// GTA sandbox spawn: the Des Voeux storefront pavement on the HK map, so a
+    /// wasted player wakes inside the open city instead of the v0.2.0 CT plaza.
+    /// Imported levels keep their own CT spawn.
     fn gta_spawn_point(&self, fallback: &Vec3) -> Vec3 {
+        if self.match_state.map_name == "HK CYBERPUNK" {
+            if let Some(spawn) = crate::map_hk_cyberpunk::gta_spawn_point() {
+                return spawn;
+            }
+        }
         *fallback
     }
 
@@ -1680,8 +1889,9 @@ impl GameApp {
         index
     }
 
-    /// Queues the catalogue patrols; `sync_gta_gang_spawns` activates them only
-    /// when the player approaches an anchor.
+    /// Queues the catalogue patrols. `sync_gta_gang_spawns` activates one when
+    /// the player approaches its anchor, immediately when it guards the active
+    /// contract, and replaces the farthest nearby patrol if the body cap is full.
     fn spawn_gta_gang_patrols(&mut self) {
         let specs = gang_cohort_specs();
         self.pending_gta_patrols = specs.clone();
@@ -1878,25 +2088,77 @@ impl GameApp {
     fn sync_gta_gang_spawns(&mut self) {
         use crate::map_hk_cyberpunk::v022_gta_anchors as anchors;
         let player_pos = self.player.controller.pos;
-        let mut nearby_patrol_bots = self
-            .gta_gang_bots
+        let contract = self
+            .mode_state
+            .gta()
+            .and_then(|gta| gta.active_mission().map(|mission| mission.id));
+        let active: Vec<(u32, CohortSpec, usize, Vec3)> = self
+            .gta_patrols
             .iter()
-            .filter(|tracked| self.gta_patrol_cohort_ids.contains(&tracked.cohort_id))
-            .filter_map(|tracked| self.bots.get(tracked.bot_index))
-            .filter(|bot| bot.alive && bot.pos.distance(player_pos) <= 60.0)
-            .count();
-        let mut pending_index = 0;
-        while pending_index < self.pending_gta_patrols.len() {
-            let spec = &self.pending_gta_patrols[pending_index];
-            let base = Vec3::from(spec.pos) + Vec3::new(0.0, 0.0, 1.8);
-            if base.distance(player_pos) > GTA_PATROL_SPAWN_RADIUS
-                || nearby_patrol_bots + spec.size as usize > GTA_PATROL_NEARBY_BOT_CAP
-            {
-                pending_index += 1;
-                continue;
-            }
+            .map(|patrol| {
+                let bots = self
+                    .gta_gang_bots
+                    .iter()
+                    .filter(|tracked| tracked.cohort_id == patrol.cohort_id)
+                    .filter_map(|tracked| self.bots.get(tracked.bot_index))
+                    .filter(|bot| bot.alive)
+                    .count();
+                (
+                    patrol.cohort_id,
+                    patrol.spec.clone(),
+                    bots,
+                    Vec3::from(patrol.spec.pos),
+                )
+            })
+            .collect();
+        let plan = plan_gta_patrols(&self.pending_gta_patrols, &active, player_pos, contract);
 
-            let spec = self.pending_gta_patrols.remove(pending_index);
+        // Retire the patrols the plan replaces; their spec goes back to the tail
+        // of the queue so the venue can reactivate when the player returns.
+        for cohort_id in &plan.dismiss {
+            if let Some(index) = self
+                .gta_patrols
+                .iter()
+                .position(|patrol| patrol.cohort_id == *cohort_id)
+            {
+                let patrol = self.gta_patrols.remove(index);
+                self.pending_gta_patrols.push(patrol.spec);
+            }
+            if let Some(gta) = self.mode_state.gta_mut() {
+                gta.retire_cohort(*cohort_id);
+            }
+            let bodies: Vec<usize> = self
+                .gta_gang_bots
+                .iter()
+                .filter(|tracked| tracked.cohort_id == *cohort_id)
+                .map(|tracked| tracked.bot_index)
+                .collect();
+            for index in bodies {
+                if let Some(bot) = self.bots.get_mut(index) {
+                    if bot.alive {
+                        bot.alive = false;
+                        bot.sync_colliders(&mut self.physics);
+                    }
+                }
+            }
+            println!("[gta] patrol cohort {cohort_id} retired for a nearer venue");
+        }
+
+        // Resolve the specs before the queue shifts, then drop the queued rows
+        // from the back so the earlier indices stay valid.
+        let specs: Vec<CohortSpec> = plan
+            .spawn
+            .iter()
+            .filter_map(|index| self.pending_gta_patrols.get(*index).cloned())
+            .collect();
+        let mut queued = plan.spawn.clone();
+        queued.sort_unstable();
+        queued.dedup();
+        for index in queued.into_iter().rev() {
+            self.pending_gta_patrols.remove(index);
+        }
+        for spec in specs {
+            let base = Vec3::from(spec.pos) + Vec3::new(0.0, 0.0, 1.8);
             let Some(cohort_id) = self
                 .mode_state
                 .gta_mut()
@@ -1914,12 +2176,18 @@ impl GameApp {
                 Some(spec.anchor_id),
             );
             self.gta_spawned_cohorts.push(cohort_id);
-            self.gta_patrol_cohort_ids.push(cohort_id);
-            nearby_patrol_bots += spawned;
             println!(
-                "[gta] patrol {} spawned {} bots within {:.0} m",
-                spec.label, spawned, GTA_PATROL_SPAWN_RADIUS
+                "[gta] patrol {} spawned {} bots at {:.1} m{}",
+                spec.label,
+                spawned,
+                base.distance(player_pos),
+                if contract.is_some() && spec.mission == contract {
+                    " (contract guard)"
+                } else {
+                    ""
+                }
             );
+            self.gta_patrols.push(GtaActivePatrol { cohort_id, spec });
         }
 
         let mut requests: Vec<(u32, GangFaction, u8, usize, f32)> = Vec::new();
@@ -2081,10 +2349,476 @@ impl GameApp {
         }
     }
 
-    /// Reconciles the police vehicles with the current wanted tier: 1–2 stars a
-    /// patrol car, 3+ stars the Bearcat, cleared heat withdraws them. A unit that
-    /// cannot route (or whose GLB is missing) leaves the infantry response
-    /// untouched.
+    /// Builds the v0.2.3 city expansion, lane graph, ambient traffic pool,
+    /// civilian fleet, breakable street furniture, minimap document and
+    /// attachment library. Called once per renderer, after the map exists.
+    fn init_v023_city(&mut self, renderer: &mut Renderer) {
+        let city = crate::city_chunks::build_hk_city_map(renderer);
+        println!("[city] {}", city.stats.summary());
+        self.city_map = Some(city);
+
+        // Expansion collision (G2): the C2 chunks are visual-only, so without
+        // these boxes the player and vehicles fall out of the world outside the
+        // hero block. Four ground plates (top face at y = 0) plus one envelope
+        // box per generated building lot; the hero set stays untouched.
+        let colliders = crate::city_chunks::expansion_colliders();
+        let mut ground_colliders = 0usize;
+        let mut building_colliders = 0usize;
+        for collider in &colliders {
+            let _ = self.physics.add_static_box(
+                collider.center,
+                collider.half,
+                engine_physics::ColliderTag {
+                    kind: engine_physics::ColliderKind::StaticWorld,
+                    id: 0,
+                    material: engine_core::MaterialKind::Concrete,
+                },
+            );
+            match collider.kind {
+                crate::city_chunks::ExpansionColliderKind::Ground => ground_colliders += 1,
+                crate::city_chunks::ExpansionColliderKind::Building => building_colliders += 1,
+            }
+        }
+        println!(
+            "[city] expansion colliders ground={ground_colliders} buildings={building_colliders} total={}",
+            colliders.len()
+        );
+
+        let meta = crate::city_chunks::geography::city_metamap();
+        self.lane_index = Some(LaneSpatialIndex::build(meta));
+        self.lane_network = Some(LaneNetwork::from_metamap(meta));
+        let quality = match self.quality_preset {
+            QualityPreset::Performance => TrafficQuality::Performance,
+            QualityPreset::Standard => TrafficQuality::Standard,
+            QualityPreset::Ultra => TrafficQuality::Ultra,
+        };
+        self.ambient_traffic = Some(AmbientTrafficPool::new(quality, 0x5EED_2023));
+        println!(
+            "[traffic] lanes={} junctions={} pool={} quality={}",
+            meta.lanes.len(),
+            meta.intersections.len(),
+            quality.pool_size(),
+            quality.label()
+        );
+
+        // Minimap document: metamap lanes + C2 lots + anchor markers, baked once.
+        let mut markers: Vec<MapMarker> = crate::map_hk_cyberpunk::extraction_anchors()
+            .iter()
+            .map(|anchor| MapMarker {
+                pos: anchor.pos,
+                kind: engine_render::MinimapMarkerKind::Extraction,
+            })
+            .collect();
+        for fixer in crate::map_hk_cyberpunk::v022_gta_anchors::fixers() {
+            markers.push(MapMarker {
+                pos: fixer.anchor.pos,
+                kind: engine_render::MinimapMarkerKind::Poi,
+            });
+        }
+        let districts: Vec<DistrictPolygon> = crate::minimap_data::city_district_polygons(meta);
+        let lots = crate::city_chunks::building_lot_aabbs();
+        self.minimap_data = build_minimap_data(meta, &lots, &districts, &markers);
+        // The `Fixed` full map draws a coarse document so the 136 px panel stays
+        // inside the renderer's vertex budget instead of clipping.
+        self.minimap_overview = crate::minimap_data::build_minimap_overview(&self.minimap_data);
+        self.minimap_renderer =
+            engine_render::MinimapRenderer::new(engine_render::MinimapStyle::default());
+        println!(
+            "[minimap] roads={} buildings={} districts={} markers={} overview_roads={}",
+            self.minimap_data.roads.len(),
+            self.minimap_data.buildings.len(),
+            self.minimap_data.districts.len(),
+            self.minimap_data.markers.len(),
+            self.minimap_overview.roads.len()
+        );
+
+        // Civilian GLBs (the police fleet keeps its own v0.2.2 upload path).
+        for kind in VehicleKind::CIVILIAN {
+            let dir = Path::new("assets/vehicles").join(kind.asset());
+            let path = dir.join(format!("{}.glb", kind.asset()));
+            if let Some(graph) = crate::vehicle_glb::VehicleGraph::parse(&path) {
+                let set = crate::vehicle_glb::VehicleRenderSet::upload(renderer, graph, &dir);
+                self.vehicle_sets.insert(kind, set);
+            } else {
+                println!("[vehicle] WARN missing {}", path.display());
+            }
+        }
+        self.spawn_civilian_fleet();
+
+        // Breakable street furniture along the hero-block carriageways so the
+        // driven car has something to plow through.
+        let focus = self.player.controller.pos;
+        self.build_street_props(focus);
+
+        // 8 headwear / back-gear GLBs share one palette material.
+        let dir = crate::character_custom::attachments::attachment_root();
+        self.attachments = AttachmentLibrary::load(renderer, &dir);
+        println!(
+            "[appearance] attachments={} cache_cap={}",
+            self.attachments.is_some(),
+            self.appearance_cache.capacity()
+        );
+        self.apply_player_appearance(renderer);
+    }
+
+    /// Spawns the parked civilian fleet: the 24 authored parking slots closest
+    /// to the hero spawn, cycling the four E vehicle archetypes.
+    fn spawn_civilian_fleet(&mut self) {
+        let meta = crate::city_chunks::geography::city_metamap();
+        let focus = crate::map_hk_cyberpunk::gta_spawn_point()
+            .unwrap_or_else(|| self.player.controller.pos);
+        let mut spawns: Vec<&crate::metamap::schema::ParkedVehicleSpawn> =
+            meta.parked_vehicles.iter().collect();
+        spawns.sort_by(|a, b| {
+            a.position()
+                .distance_squared(focus)
+                .total_cmp(&b.position().distance_squared(focus))
+        });
+        let mut spawned = 0usize;
+        for (index, spawn) in spawns.into_iter().take(24).enumerate() {
+            let kind = spawn
+                .allowed_archetypes
+                .iter()
+                .find_map(|asset| vehicle_kind_from_asset(asset))
+                .unwrap_or(VehicleKind::CIVILIAN[index % VehicleKind::CIVILIAN.len()]);
+            let Some(rig) = crate::vehicles::load_vehicle_rig(kind) else {
+                continue;
+            };
+            let occupant = if index % 3 == 0 {
+                Occupant::Civilian
+            } else {
+                Occupant::Empty
+            };
+            self.vehicles.spawn(
+                &mut self.physics,
+                kind,
+                rig,
+                spawn.position(),
+                spawn.yaw_rad,
+                occupant,
+            );
+            spawned += 1;
+        }
+        println!("[vehicle] civilian fleet spawned={spawned}");
+    }
+
+    /// Places breakable bollards / bins / carts along the closest hero lanes.
+    fn build_street_props(&mut self, focus: Vec3) {
+        use crate::vehicles::{BreakableStreetProp, StreetPropKind};
+        const KINDS: [StreetPropKind; 8] = [
+            StreetPropKind::Bollard,
+            StreetPropKind::TrashBin,
+            StreetPropKind::FoodCart,
+            StreetPropKind::Streetlamp,
+            StreetPropKind::CardboardStack,
+            StreetPropKind::UmbrellaTable,
+            StreetPropKind::FenceRailing,
+            StreetPropKind::TrafficLightPole,
+        ];
+        let meta = crate::city_chunks::geography::city_metamap();
+        let mut id = 0u32;
+        for lane in &meta.lanes {
+            if lane.lane_kind == crate::metamap::schema::LaneKindTag::Junction {
+                continue;
+            }
+            let Some((start, end)) = meta.lane_ends(lane.id) else {
+                continue;
+            };
+            let mid = (start + end) * 0.5;
+            if mid.distance(focus) > 90.0 {
+                continue;
+            }
+            let dir = (end - start).normalize_or_zero();
+            let side = dir.cross(Vec3::Y).normalize_or_zero();
+            if side.length_squared() < 0.5 {
+                continue;
+            }
+            let pos = mid + side * (lane.width_m * 0.5 + 0.9) + Vec3::Y * 0.45;
+            let kind = KINDS[id as usize % KINDS.len()];
+            self.street_props.push(BreakableStreetProp::new(
+                id,
+                kind,
+                pos,
+                Vec3::new(0.32, 0.45, 0.32),
+            ));
+            id += 1;
+            if id >= 64 {
+                break;
+            }
+        }
+        println!(
+            "[vehicle] breakable street props={}",
+            self.street_props.len()
+        );
+    }
+
+    /// Lane blockages refreshed every fixed tick from parked / stopped / wrecked
+    /// vehicles, so A* traffic routes around them.
+    fn lane_obstacles(&self) -> Vec<LaneObstacle> {
+        let mut out = Vec::new();
+        for actor in &self.vehicles.actors {
+            let Some(kin) = actor.body_kinematics(&self.physics) else {
+                continue;
+            };
+            if actor.destroyed {
+                out.push(LaneObstacle::wreck(kin.pos));
+            } else if kin.linvel.length() < 0.6 {
+                out.push(LaneObstacle::parked(kin.pos));
+            } else if kin.linvel.length() < 3.0 {
+                out.push(LaneObstacle::stopped(kin.pos));
+            }
+        }
+        out
+    }
+
+    /// Applies the local appearance to the player rig through the capped cache.
+    fn apply_player_appearance(&mut self, renderer: &mut Renderer) {
+        let appearance = self.player_appearance.sanitized();
+        let mut uploader =
+            crate::character_custom::palette_baker::RendererTextureUploader::new(renderer);
+        let material_id = self
+            .appearance_cache
+            .material_for(&appearance, &mut uploader);
+        if let Some(rig) = self.character_rig.as_mut() {
+            rig.material_id = material_id;
+        }
+        // Publish the sanitised 10-byte appearance so peers render the same
+        // outfit (the worker sanitises it again and keeps old peers working).
+        if let Some(net) = self.net.as_mut()
+            && net.connected
+        {
+            net.send_appearance(engine_core::CharacterAppearanceNet::from_bytes(
+                appearance.to_net(),
+            ));
+        }
+    }
+
+    /// `C` in the menu / lobby: next jacket + trouser colourway as one outfit.
+    fn cycle_player_outfit(&mut self) {
+        let top = crate::character_custom::TOP_PALETTE_COUNT.max(1);
+        let bottom = crate::character_custom::BOTTOM_PALETTE_COUNT.max(1);
+        self.player_appearance.top_palette_idx = (self.player_appearance.top_palette_idx + 1) % top;
+        self.player_appearance.bottom_palette_idx =
+            (self.player_appearance.bottom_palette_idx + 1) % bottom;
+        self.commit_player_appearance("outfit");
+    }
+
+    /// `H` in the menu / lobby: next headwear attachment.
+    fn cycle_player_headwear(&mut self) {
+        let count = crate::character_custom::attachments::HEADWEAR_COUNT.max(1);
+        self.player_appearance.headwear_id = (self.player_appearance.headwear_id + 1) % count;
+        self.commit_player_appearance("headwear");
+    }
+
+    /// `B` in the menu / lobby: next back-gear attachment.
+    fn cycle_player_back_gear(&mut self) {
+        let count = crate::character_custom::attachments::BACK_GEAR_COUNT.max(1);
+        self.player_appearance.back_gear_id = (self.player_appearance.back_gear_id + 1) % count;
+        self.commit_player_appearance("back gear");
+    }
+
+    /// Applies the edited outfit to the rig, publishes it to peers and writes it
+    /// back into the player profile so a restart keeps it.
+    fn commit_player_appearance(&mut self, reason: &str) {
+        self.player_appearance = self.player_appearance.sanitized();
+        if let Some(mut renderer) = self.renderer.take() {
+            self.apply_player_appearance(&mut renderer);
+            self.renderer = Some(renderer);
+        }
+        let mut profile = self.gta_stash.load_profile();
+        profile.appearance = Some(self.player_appearance);
+        if let Err(err) = self.gta_stash.save_profile(&profile) {
+            eprintln!("[appearance] profile save failed: {err}");
+        }
+        println!(
+            "[appearance] {reason} -> outfit={}/{} headwear={} back_gear={}",
+            self.player_appearance.top_palette_idx,
+            self.player_appearance.bottom_palette_idx,
+            self.player_appearance.headwear().label(),
+            self.player_appearance.back_gear().label(),
+        );
+    }
+
+    /// `F` while driving exits, `F` next to a drivable car enters. Returns
+    /// `true` when the key was consumed so the flashlight toggle is skipped.
+    fn try_vehicle_toggle(&mut self) -> bool {
+        if self.mode_state.mode() != GameMode::Gta {
+            return false;
+        }
+        if self.vehicles.driven.is_some() {
+            let driven = self.vehicles.driven;
+            if let Some(exit) = self
+                .vehicles
+                .exit_driven(&self.physics, self.player.controller.pos)
+            {
+                if let (Some(net), Some(id)) = (&self.net, driven)
+                    && net.connected
+                {
+                    net.send_vehicle_release(id);
+                }
+                self.player.controller.pos = exit.position;
+                self.player.controller.vel = Vec3::ZERO;
+                if exit.scrape_damage > 0.0 {
+                    self.player.take_damage(exit.scrape_damage, exit.position);
+                }
+                self.chase_camera = None;
+                self.vehicle_input = VehicleInput::NEUTRAL;
+                self.process_vehicle_events();
+                return true;
+            }
+            return false;
+        }
+        if self
+            .vehicles
+            .enter_nearest(&self.physics, self.player.controller.pos)
+            .is_some()
+        {
+            self.vehicle_input = VehicleInput::NEUTRAL;
+            if let Some(id) = self.vehicles.driven {
+                if let Some(net) = &self.net
+                    && net.connected
+                {
+                    net.send_vehicle_claim(id);
+                }
+            }
+            self.process_vehicle_events();
+            return true;
+        }
+        false
+    }
+
+    /// Drains the drivable-fleet event queue into audio, camera shake, damage
+    /// and the open-city wanted system.
+    fn process_vehicle_events(&mut self) {
+        use crate::vehicles::VehicleEvent;
+        let events = self.vehicles.take_events();
+        for event in events {
+            match event {
+                VehicleEvent::Entered { id, kind } => {
+                    if let Some(kin) = self
+                        .vehicles
+                        .actor(id)
+                        .and_then(|actor| actor.body_kinematics(&self.physics))
+                    {
+                        let yaw = kin.rot.to_euler(glam::EulerRot::YXZ).0;
+                        self.chase_camera = Some(ChaseCamera::new(kin.pos, yaw));
+                    }
+                    self.match_state
+                        .killfeed
+                        .push((format!("DRIVING {}", kind.label()), 3.0));
+                }
+                VehicleEvent::Exited(placement) => {
+                    self.chase_camera = None;
+                    self.match_state
+                        .killfeed
+                        .push(("VEHICLE EXIT".to_string(), 2.0));
+                    self.player.controller.pos = placement.position;
+                }
+                VehicleEvent::Exploded {
+                    kind,
+                    position,
+                    radius,
+                    damage,
+                    ..
+                } => {
+                    self.audio.play_3d(SoundId::Explosion, position, 2.0);
+                    self.ballistics
+                        .spawn_sparks(position, Vec3::new(1.6, 0.8, 0.2), 26);
+                    if let Some(cam) = self.chase_camera.as_mut() {
+                        cam.add_shake(0.85);
+                    }
+                    let player_pos = self.player.controller.pos;
+                    let dist = player_pos.distance(position);
+                    if dist < radius && self.player.hp > 0.0 {
+                        let falloff = (1.0 - dist / radius).clamp(0.0, 1.0);
+                        self.player.take_damage(damage * falloff * 0.6, position);
+                    }
+                    for bot in &mut self.bots {
+                        if !bot.alive {
+                            continue;
+                        }
+                        let dist = bot.pos.distance(position);
+                        if dist >= radius {
+                            continue;
+                        }
+                        let falloff = (1.0 - dist / radius).clamp(0.0, 1.0);
+                        bot.hp -= damage * falloff * 0.6;
+                        if bot.hp <= 0.0 {
+                            bot.alive = false;
+                        }
+                    }
+                    self.match_state
+                        .killfeed
+                        .push((format!("{} EXPLODED", kind.label()), 4.0));
+                }
+                VehicleEvent::EngineFire { position, .. } => {
+                    self.ballistics
+                        .spawn_sparks(position, Vec3::new(1.4, 0.45, 0.12), 10);
+                }
+                VehicleEvent::Dent {
+                    position, severity, ..
+                } => {
+                    self.ballistics
+                        .spawn_sparks(position, Vec3::new(0.9, 0.8, 0.5), 6);
+                    if let Some(cam) = self.chase_camera.as_mut() {
+                        cam.add_shake(severity * 0.35);
+                    }
+                }
+                VehicleEvent::SmashedProp(smash) => {
+                    let color = if smash.sparks {
+                        Vec3::new(1.5, 1.15, 0.45)
+                    } else {
+                        Vec3::new(0.85, 0.78, 0.62)
+                    };
+                    self.ballistics
+                        .spawn_sparks(smash.position, color, smash.shards as usize * 2);
+                    let sound = match smash.sound {
+                        crate::vehicles::PropImpactSound::GlassShatter => SoundId::GlassBreak,
+                        crate::vehicles::PropImpactSound::WoodCrack => SoundId::WoodBreak,
+                        crate::vehicles::PropImpactSound::MetalCrunch => SoundId::CasingBounce,
+                    };
+                    self.audio.play_3d(sound, smash.position, -2.0);
+                }
+                VehicleEvent::CivilianEjected { .. } => {
+                    if let Some(gta) = self.mode_state.gta_mut() {
+                        gta.wanted.escalate_stars(1);
+                    }
+                }
+                VehicleEvent::HitNpc { .. } => {}
+                VehicleEvent::Horn { id } => {
+                    if let Some(kin) = self
+                        .vehicles
+                        .actor(id)
+                        .and_then(|actor| actor.body_kinematics(&self.physics))
+                    {
+                        self.audio.play_3d(SoundId::NeonBuzz, kin.pos, -4.0);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Advances the ambient traffic pool and refreshes the lane blockage grid.
+    fn step_ambient_traffic(&mut self, dt: f32) {
+        if self.mode_state.mode() != GameMode::Gta {
+            return;
+        }
+        let player = self.player.controller.pos;
+        let forward = self.player.forward();
+        let now = self.timestep.total_sim_time;
+        let obstacles = self.lane_obstacles();
+        let blocked = if let Some(index) = self.lane_index.as_mut() {
+            index.update_dynamic_blockages(&obstacles, now);
+            index.blocked_lanes(now)
+        } else {
+            Vec::new()
+        };
+        if let (Some(net), Some(pool)) = (self.lane_network.as_ref(), self.ambient_traffic.as_mut())
+        {
+            pool.update(net, AmbientContext::new(player, forward, now, dt), &blocked);
+        }
+    }
+
     fn sync_gta_police_vehicles(&mut self, tier: crate::modes::HeatTier) {
         use crate::police_response::PoliceVehicleKind;
         let wanted = self
@@ -2555,8 +3289,8 @@ impl GameApp {
             .retain(|tracked| live.contains(&tracked.cohort_id));
         self.gta_spawned_cohorts
             .retain(|cohort| live.contains(cohort));
-        self.gta_patrol_cohort_ids
-            .retain(|cohort| live.contains(cohort));
+        self.gta_patrols
+            .retain(|patrol| live.contains(&patrol.cohort_id));
     }
 
     /// Street anchors the wanted response force can spawn on.
@@ -3242,7 +3976,10 @@ impl GameApp {
         let Some(gta) = self.mode_state.gta() else {
             return;
         };
-        let profile = gta.profile();
+        let mut profile = gta.profile();
+        // The live outfit is the truth: wallet flushes must never wipe the
+        // appearance the player picked in the menu / lobby.
+        profile.appearance = Some(self.player_appearance.sanitized());
         if let Err(err) = self.gta_stash.save_profile(&profile) {
             eprintln!("[gta] profile save failed: {err}");
         }
@@ -3652,7 +4389,23 @@ impl GameApp {
             self.toggle_cursor_lock(!self.lobby_open);
         }
         if self.lobby_open {
+            // Lobby outfit editing (the row under the character cards prints the
+            // same keys): `[C]` colourway, `[H]` headwear, `[B]` back gear.
+            if self.input.was_key_pressed(KeyCode::KeyC) {
+                self.cycle_player_outfit();
+            }
+            if self.input.was_key_pressed(KeyCode::KeyH) {
+                self.cycle_player_headwear();
+            }
+            if self.input.was_key_pressed(KeyCode::KeyB) {
+                self.cycle_player_back_gear();
+            }
             return;
+        }
+        // v0.2.3 [Z] swaps the minimap between the follow radar and the full
+        // fixed downtown map.
+        if self.input.was_key_pressed(KeyCode::KeyZ) {
+            self.minimap_full = !self.minimap_full;
         }
         // Esc opens the pause overlay; it is the only in-game modal besides the
         // lobby and it owns the quality row. F4 is left to the lobby below.
@@ -3805,6 +4558,9 @@ impl GameApp {
             self.settings.fxaa_enabled = self.settings.quality.settings().fxaa;
             self.apply_quality_from_settings();
         }
+        // v0.2.3 F: enter the nearest drivable car / exit the driven one. When
+        // neither applies, F stays the flashlight toggle below.
+        let vehicle_key = self.input.was_key_pressed(KeyCode::KeyF) && self.try_vehicle_toggle();
         if let Some(r) = &mut self.renderer {
             if self.input.was_key_pressed(KeyCode::F1) {
                 self.match_state.auto_daylight = false;
@@ -3822,7 +4578,7 @@ impl GameApp {
             if self.input.was_key_pressed(KeyCode::KeyL) {
                 self.laser_mode = (self.laser_mode + 1) % 3;
             }
-            if self.input.was_key_pressed(KeyCode::KeyF) {
+            if !vehicle_key && self.input.was_key_pressed(KeyCode::KeyF) {
                 self.flashlight_on = !self.flashlight_on;
             }
             if self.input.was_key_pressed(KeyCode::KeyN) {
@@ -3939,6 +4695,7 @@ impl GameApp {
         let mut lock_cursor_on_join = false;
         let mut join_gta_room = false;
         let gta_room = self.mode_state.mode() == GameMode::Gta;
+        let my_net_id = self.net.as_ref().map_or(0, |net| net.my_id);
         if let Some(nc) = &mut self.net {
             let events = nc.poll();
             for ev in events {
@@ -4028,13 +4785,14 @@ impl GameApp {
                         id,
                         name,
                         character,
+                        appearance,
                     } => {
                         self.match_state.killfeed.push((
                             format!("{} JOINED ({})", name, character.display_name()),
                             4.0,
                         ));
                         if let Some(tpls) = &self.char_templates {
-                            let rp = RemotePlayer::spawn(
+                            let mut rp = RemotePlayer::spawn(
                                 &mut self.physics,
                                 renderer,
                                 tpls,
@@ -4043,6 +4801,7 @@ impl GameApp {
                                 character,
                                 None,
                             );
+                            rp.appearance = appearance;
                             self.remotes.insert(id, rp);
                         }
                     }
@@ -4054,11 +4813,16 @@ impl GameApp {
                         }
                         remove_remote_player(&mut self.physics, &mut self.remotes, id);
                     }
-                    NetInbound::CharSelect { id, character } => {
+                    NetInbound::CharSelect {
+                        id,
+                        character,
+                        appearance,
+                    } => {
                         if let (Some(rp), Some(tpls)) =
                             (self.remotes.get_mut(&id), &self.char_templates)
                         {
                             rp.set_character(renderer, tpls, character);
+                            rp.appearance = appearance;
                         }
                     }
                     NetInbound::State {
@@ -4200,6 +4964,45 @@ impl GameApp {
                             .killfeed
                             .push((format!("{name} EXTRACTED AT {label}{suffix}"), 5.0));
                     }
+                    NetInbound::VehicleLock {
+                        vehicle_id,
+                        holder,
+                        name,
+                    } => {
+                        self.vehicle_locks.insert(vehicle_id, holder);
+                        if holder != my_net_id {
+                            self.match_state
+                                .killfeed
+                                .push((format!("{name} TOOK VEHICLE {vehicle_id}"), 3.0));
+                        }
+                    }
+                    NetInbound::VehicleClaimResult {
+                        vehicle_id,
+                        ok,
+                        holder,
+                    } => {
+                        if ok {
+                            if my_net_id != 0 {
+                                self.vehicle_locks.insert(vehicle_id, my_net_id);
+                            }
+                        } else {
+                            if let Some(holder) = holder {
+                                self.vehicle_locks.insert(vehicle_id, holder);
+                            }
+                            self.lobby_status = format!("VEHICLE {vehicle_id} LOCKED");
+                        }
+                    }
+                    NetInbound::VehicleRelease { vehicle_id, holder } => {
+                        // Only the holder can release a claim; a stale release
+                        // from another peer must not unlock the seat.
+                        if self
+                            .vehicle_locks
+                            .get(&vehicle_id)
+                            .is_none_or(|locked| *locked == holder)
+                        {
+                            self.vehicle_locks.remove(&vehicle_id);
+                        }
+                    }
                     NetInbound::Rejected { code, message } => {
                         self.lobby_status = format!("SERVER {code}: {message}");
                     }
@@ -4251,6 +5054,11 @@ impl GameApp {
             self.queued_fire_click = false;
             return;
         }
+
+        // v0.2.3 vehicle events + ambient traffic run before the renderer
+        // borrow so they can touch the whole `GameApp` (audio, killfeed, bots).
+        self.process_vehicle_events();
+        self.step_ambient_traffic(dt);
 
         let (Some(map), Some(renderer)) = (&self.map, &mut self.renderer) else {
             return;
@@ -4334,7 +5142,8 @@ impl GameApp {
         let fwd_flat = Vec3::new(-self.player.yaw.sin(), 0.0, -self.player.yaw.cos());
         let right_flat = Vec3::new(self.player.yaw.cos(), 0.0, -self.player.yaw.sin());
         let mut wish = Vec3::ZERO;
-        if self.input.cursor_locked && self.player.hp > 0.0 {
+        let driving_tick = self.vehicles.driven.is_some();
+        if !driving_tick && self.input.cursor_locked && self.player.hp > 0.0 {
             if self.input.is_key_down(KeyCode::KeyW) {
                 wish += fwd_flat;
             }
@@ -4350,10 +5159,17 @@ impl GameApp {
         }
         let move_in = CsMovementInput {
             wish_dir: wish,
-            jump: self.input.cursor_locked && self.input.is_key_down(KeyCode::Space),
-            crouch: self.input.cursor_locked && self.input.is_key_down(KeyCode::ControlLeft),
-            walk: self.input.cursor_locked && self.input.is_key_down(KeyCode::AltLeft),
-            sprint: self.input.cursor_locked
+            jump: !driving_tick
+                && self.input.cursor_locked
+                && self.input.is_key_down(KeyCode::Space),
+            crouch: !driving_tick
+                && self.input.cursor_locked
+                && self.input.is_key_down(KeyCode::ControlLeft),
+            walk: !driving_tick
+                && self.input.cursor_locked
+                && self.input.is_key_down(KeyCode::AltLeft),
+            sprint: !driving_tick
+                && self.input.cursor_locked
                 && self.input.is_key_down(KeyCode::ShiftLeft)
                 && !aiming_now,
         };
@@ -4450,7 +5266,7 @@ impl GameApp {
         let weap_dt = dt * (0.45 + 0.55 * time_scale);
         let click_now = self.queued_fire_click;
         self.queued_fire_click = false;
-        let can_shoot = (self.input.cursor_locked || self.window_focused)
+        let can_shoot = (self.input.cursor_locked || self.window_focused || self.test_tracer)
             && !self.match_state.buy_menu_open
             && self.player.hp > 0.0;
         let fire_down = can_shoot && self.input.is_mouse_down(MouseButton::Left);
@@ -4545,6 +5361,12 @@ impl GameApp {
             } else {
                 self.player.last_hand_pos + dir * 0.25
             };
+            // The tracer is drawn from the barrel tip of the held weapon model.
+            // Only the visual start moves: the shot rays below stay on the
+            // crosshair/eye path, so hitscan and aim are unchanged.
+            let tracer_from =
+                Self::player_muzzle_tip(&self.player, self.character_rig.as_ref(), kind)
+                    .unwrap_or(muzzle);
             if kind.is_grenade() {
                 let gkind = match kind {
                     WeaponKind::HeGrenade => GrenadeKind::He,
@@ -4578,18 +5400,11 @@ impl GameApp {
                                 dir,
                             );
                         }
-                        engine_physics::world::ColliderKind::DestructibleWorldBatch => {
-                            self.destruction.damage_mesh_batch(
-                                &mut self.physics,
-                                hit.tag.id,
-                                hit.pos,
-                                hit.normal,
-                                s.carve_radius,
-                                s.struct_damage,
-                                0.8,
-                                dir,
-                            );
-                        }
+                        // Knife policy (v0.2.3 ballistics recalibration): melee keeps its
+                        // full strength against voxel boards, fracture pieces, props and
+                        // characters, but a blade never carves structural world geometry.
+                        // Structural damage is reserved for firearms and explosives.
+                        engine_physics::world::ColliderKind::DestructibleWorldBatch => {}
                         _ => {
                             self.destruction.damage_collider(
                                 &mut self.physics,
@@ -4624,8 +5439,14 @@ impl GameApp {
                         rng.random_range(-spread..spread),
                     );
                     let shot_dir = (dir + jitter).normalize();
-                    self.ballistics
-                        .spawn_bullet_mods(muzzle, shot_dir, kind, fired_mods, true);
+                    self.ballistics.spawn_bullet_mods_from_muzzle(
+                        muzzle,
+                        tracer_from,
+                        shot_dir,
+                        kind,
+                        fired_mods,
+                        true,
+                    );
                     if let Some(nc) = &self.net {
                         if nc.connected {
                             nc.send_fire(muzzle.to_array(), shot_dir.to_array(), w_idx);
@@ -4824,6 +5645,10 @@ impl GameApp {
                         aim_blend: self.player.aim_blend,
                         weapon_idx: w_idx,
                         hp: self.player.hp,
+                        appearance: engine_core::CharacterAppearanceNet::from_bytes(
+                            self.player_appearance.to_net(),
+                        ),
+                        vehicle: net_vehicle_state(&self.vehicles, &self.physics),
                     });
                 }
                 // Publish the GUNRACE / COOP_SIEGE rule snapshot at 10 Hz; the
@@ -4853,8 +5678,35 @@ impl GameApp {
             rp.step(&mut self.physics, sim_dt);
         }
 
+        // v0.2.3 vehicles + traffic. The suspension/tyre solver runs every
+        // 128 Hz tick before `physics.step()`, then the driven hull sweeps the
+        // breakable street furniture. Ambient traffic runs on the lane network
+        // with the parked / wrecked fleet feeding the lane blockages.
+        self.vehicle_input = vehicle_input_from_input(&self.input, self.vehicles.driven.is_some());
+        self.vehicles
+            .step(&mut self.physics, sim_dt, self.vehicle_input);
+        if self.vehicles.driven.is_some() {
+            self.vehicles
+                .sweep_street_props(&mut self.physics, &mut self.street_props);
+        }
+
         // Physics, Destruction, Ballistics, Explosives (scaled by 10x bullet-time slowdown)
         self.physics.step();
+        // Seat the on-foot player in the driven cabin so the camera, HUD and
+        // objective beacon all read the real vehicle position.
+        if let Some(id) = self.vehicles.driven
+            && let Some(kin) = self
+                .vehicles
+                .actor(id)
+                .and_then(|actor| actor.body_kinematics(&self.physics))
+        {
+            self.player.controller.pos = kin.pos + Vec3::Y * 0.85;
+            // Keep the on-foot controller at rest: the chassis carries the
+            // motion, and feeding its velocity into the walk anim would stretch
+            // the seated character's bones.
+            self.player.controller.vel = Vec3::ZERO;
+            self.player.body_yaw = kin.rot.to_euler(glam::EulerRot::YXZ).0;
+        }
         self.destruction.step_debris(&mut self.physics, sim_dt);
 
         let mut occluders = map.static_aabbs.clone();
@@ -4874,6 +5726,7 @@ impl GameApp {
             self.net.as_ref(),
             &mut self.match_state.killfeed,
             sim_dt,
+            Some(&mut self.vehicles),
         );
 
         let c4_boom = self.explosives.step(
@@ -4888,6 +5741,7 @@ impl GameApp {
             &occluders,
             &mut self.match_state.killfeed,
             sim_dt,
+            Some(&mut self.vehicles),
         );
 
         if self.destruction.structure_changed {
@@ -5109,10 +5963,44 @@ impl GameApp {
 
         let third_person =
             self.player.camera_mode != CameraMode::FirstPerson || self.show_player_in_screenshot;
+        // v0.2.3 chase camera while driving: spring-damped, aligns behind the
+        // velocity vector after 1.1 s and widens the FOV with speed.
+        let mut chase_fov: Option<f32> = None;
+        let mut chase_shot = None;
+        if let Some(id) = self.vehicles.driven
+            && let Some(actor) = self.vehicles.actor(id)
+            && let Some(kin) = actor.body_kinematics(&self.physics)
+        {
+            let yaw = kin.rot.to_euler(glam::EulerRot::YXZ).0;
+            let length = actor.rig.collision_half.z * 2.0;
+            let max_speed = actor.spec.max_speed_mps;
+            let cam = self
+                .chase_camera
+                .get_or_insert_with(|| ChaseCamera::new(kin.pos, yaw));
+            cam.pierce_vehicle = Some(id);
+            let shot = cam.update(
+                &self.physics,
+                kin.pos,
+                kin.linvel,
+                yaw,
+                length,
+                74.0,
+                max_speed,
+                ChaseCameraInput {
+                    mouse_dx: self.input.mouse_delta.0 * 0.0024,
+                    mouse_dy: self.input.mouse_delta.1 * 0.0024,
+                    dt: frame_dt,
+                },
+            );
+            chase_fov = Some(shot.fov_deg);
+            chase_shot = Some(shot);
+        }
         // Projection matches the internal render resolution so a scaled preset
         // keeps the same aspect ratio as the swapchain image.
         let (w, h) = renderer.render_size();
-        let fov = if self.player.scoped && !third_person {
+        let fov = if let Some(chase) = chase_fov {
+            chase
+        } else if self.player.scoped && !third_person {
             32.0f32
         } else if third_person {
             let base_fov = if self.player.aiming { 54.0f32 } else { 76.0f32 };
@@ -5125,7 +6013,7 @@ impl GameApp {
             fov,
             w as f32 / h.max(1) as f32,
             0.08,
-            220.0,
+            1200.0,
         );
         let (cam_pos, cam_view) = if let Some((cpos, cyaw, cpitch)) = self.cam_override {
             let fwd = Vec3::new(
@@ -5138,6 +6026,11 @@ impl GameApp {
                 cpos,
                 glam::camera::rh::view::look_at_mat4(cpos, cpos + fwd, Vec3::Y),
             )
+        } else if let Some(shot) = chase_shot {
+            (
+                shot.position,
+                glam::camera::rh::view::look_at_mat4(shot.position, shot.target, Vec3::Y),
+            )
         } else if self.player.camera_mode == CameraMode::FirstPerson {
             (self.player.controller.eye_pos(), self.player.view_matrix())
         } else {
@@ -5146,15 +6039,97 @@ impl GameApp {
         };
 
         let anim_dt = frame_dt.clamp(0.0005, 0.05);
-        for bot in &mut self.bots {
-            bot.step_animation(renderer, self.timestep.total_sim_time, anim_dt);
+        // Crowd animation LOD (v0.2.3): 0-32 m skins every frame, 32-75 m every
+        // third frame staggered by NPC id, 75-135 m reuses the last skinned pose
+        // (no CPU skinning) and beyond 135 m the character is not drawn.
+        let anim_frame = (self.timestep.total_sim_time * 60.0) as u64;
+        for (index, bot) in self.bots.iter_mut().enumerate() {
+            let band = crate::character_rig::anim_lod_band(bot.pos.distance(cam_pos));
+            if crate::character_rig::anim_lod_due(band, index as u32, anim_frame) {
+                bot.step_animation(renderer, self.timestep.total_sim_time, anim_dt);
+            }
         }
-        for remote in self.remotes.values_mut() {
-            remote.step_animation(renderer, self.timestep.total_sim_time, anim_dt);
+        for (id, remote) in self.remotes.iter_mut() {
+            let band = crate::character_rig::anim_lod_band(remote.pos.distance(cam_pos));
+            if crate::character_rig::anim_lod_due(band, *id, anim_frame) {
+                remote.step_animation(renderer, self.timestep.total_sim_time, anim_dt);
+            }
         }
 
         let mut world_draws = Vec::with_capacity(512);
         map.append_world_draws(&self.destruction, &self.physics, &mut world_draws);
+        let hero_draws = world_draws.len();
+        // v0.2.3 C2 expansion city: 56 generated chunks (LOD0/LOD1 inside
+        // 130 m, one HLOD draw per chunk beyond it). The four authored hero
+        // chunks stay in `map` untouched.
+        if let Some(city) = &self.city_map {
+            city.append_world_draws(&mut world_draws);
+        }
+        let city_draws = world_draws.len() - hero_draws;
+        // v0.2.3 drivable fleet + ambient traffic, culled to 180 m so the
+        // expanded map keeps `visible_draws <= 650` from street level.
+        let vehicle_light_budget = 8usize;
+        let mut vehicle_lights: Vec<LocalLightGpu> = Vec::new();
+        for actor in &self.vehicles.actors {
+            let Some(set) = self.vehicle_sets.get(&actor.kind) else {
+                continue;
+            };
+            let Some(kin) = actor.body_kinematics(&self.physics) else {
+                continue;
+            };
+            if kin.pos.distance(cam_pos) > 180.0 {
+                continue;
+            }
+            let yaw = kin.rot.to_euler(glam::EulerRot::YXZ).0;
+            let base = Mat4::from_translation(kin.pos) * Mat4::from_rotation_y(yaw);
+            let pose = crate::vehicle_glb::VehiclePose {
+                steer: actor.wheels.steer,
+                spin: actor.wheels.spin_angle[crate::vehicle_glb::WheelCorner::FrontLeft.index()],
+                lod: u8::from(kin.pos.distance(cam_pos) > 80.0),
+                beacon: if actor.siren_on {
+                    crate::vehicles::VehicleActor::siren_beacon(self.vehicles.siren_clock)
+                } else {
+                    [0.0, 0.0]
+                },
+                lamps: if actor.lights_on { 1.0 } else { 0.0 },
+            };
+            set.append_draws_with_suspension(base, &pose, &actor.wheels.travel, &mut world_draws);
+            if vehicle_lights.len() < vehicle_light_budget {
+                set.append_lights(base, &pose, &mut vehicle_lights);
+            }
+        }
+        if let (Some(net), Some(pool)) = (self.lane_network.as_ref(), self.ambient_traffic.as_ref())
+        {
+            for car in pool.vehicles() {
+                let Some(set) = self.vehicle_sets.get(&ambient_vehicle_kind(car.archetype)) else {
+                    continue;
+                };
+                let Some(position) = pool.vehicle_position(net, car) else {
+                    continue;
+                };
+                let distance = position.distance(cam_pos);
+                if distance > 180.0 {
+                    continue;
+                }
+                let Some(lane) = net.lane(car.lane) else {
+                    continue;
+                };
+                let tangent = (lane.end - lane.start).normalize_or_zero();
+                let yaw = tangent.x.atan2(tangent.z);
+                let base = Mat4::from_translation(position) * Mat4::from_rotation_y(yaw);
+                let pose = crate::vehicle_glb::VehiclePose {
+                    steer: 0.0,
+                    spin: (self.timestep.total_sim_time * car.speed_mps
+                        / car.archetype.length_m().max(1.0))
+                    .rem_euclid(std::f32::consts::TAU),
+                    lod: u8::from(distance > 80.0),
+                    beacon: [0.0, 0.0],
+                    lamps: 1.0,
+                };
+                set.append_draws(base, &pose, &mut world_draws);
+            }
+        }
+        let vehicle_draws = world_draws.len() - hero_draws - city_draws;
         // Phase 4b armoured van actor: body, cab, wheels and rear doors.
         if let Some(transport) = self.mode_state.gta().and_then(|gta| gta.transport()) {
             append_transport_draws(&map.assets, transport, &mut world_draws);
@@ -5241,6 +6216,11 @@ impl GameApp {
         }
         if !self.net.as_ref().is_some_and(|n| n.connected) {
             for bot in &self.bots {
+                if crate::character_rig::anim_lod_band(bot.pos.distance(cam_pos))
+                    == crate::character_rig::AnimLodBand::Culled
+                {
+                    continue;
+                }
                 if self.screenshot_path.is_none()
                     || self.test_bullet_time
                     || self.raid.is_some()
@@ -5251,6 +6231,11 @@ impl GameApp {
             }
         }
         for rp in self.remotes.values() {
+            if crate::character_rig::anim_lod_band(rp.pos.distance(cam_pos))
+                == crate::character_rig::AnimLodBand::Culled
+            {
+                continue;
+            }
             rp.append_draws(&map.assets, self.player.bullet_time_blend, &mut world_draws);
         }
         self.ballistics
@@ -5258,8 +6243,78 @@ impl GameApp {
         self.explosives
             .append_draws(&map.assets, &self.physics, &mut world_draws);
 
+        // v0.2.3 appearance: player, bots and remotes get palette materials from
+        // the cache capped at 64 variants (32 MiB), then their sockets.
+        {
+            let mut uploader =
+                crate::character_custom::palette_baker::RendererTextureUploader::new(renderer);
+            let app = self.player_appearance.sanitized();
+            if let Some(rig) = self.character_rig.as_mut() {
+                rig.material_id = self.appearance_cache.material_for(&app, &mut uploader);
+            }
+            for bot in &mut self.bots {
+                let app = appearance_for_seed(bot.id);
+                if let Some(rig) = bot.rig.as_mut() {
+                    rig.material_id = self.appearance_cache.material_for(&app, &mut uploader);
+                }
+            }
+            for rp in self.remotes.values_mut() {
+                let app = CharacterAppearance::from_net(rp.appearance.to_bytes()).sanitized();
+                if let Some(rig) = rp.rig.as_mut() {
+                    rig.material_id = self.appearance_cache.material_for(&app, &mut uploader);
+                }
+            }
+        }
+        if let Some(library) = &self.attachments {
+            for bot in &self.bots {
+                if !bot.alive {
+                    continue;
+                }
+                let Some(rig) = &bot.rig else {
+                    continue;
+                };
+                let app = appearance_for_seed(bot.id);
+                let world = Mat4::from_translation(bot.pos)
+                    * Mat4::from_rotation_y(bot.yaw + std::f32::consts::PI)
+                    * Mat4::from_scale(Vec3::splat(bot.body_scale.max(0.1)));
+                for attachment in library.draws(&app, rig, world).iter() {
+                    world_draws.push(DrawCmd {
+                        mesh_id: attachment.mesh_id,
+                        material_id: attachment.material_id,
+                        model: attachment.transform,
+                        tint: bot.tint,
+                        snow_weight: 0.0,
+                        cast_shadow: true,
+                    });
+                }
+            }
+            for rp in self.remotes.values() {
+                if rp.hp <= 0.0 {
+                    continue;
+                }
+                let Some(rig) = &rp.rig else {
+                    continue;
+                };
+                let app = CharacterAppearance::from_net(rp.appearance.to_bytes()).sanitized();
+                let world = Mat4::from_translation(rp.pos) * Mat4::from_rotation_y(rp.body_yaw);
+                for attachment in library.draws(&app, rig, world).iter() {
+                    world_draws.push(DrawCmd {
+                        mesh_id: attachment.mesh_id,
+                        material_id: attachment.material_id,
+                        model: attachment.transform,
+                        tint: Vec3::ONE,
+                        snow_weight: 0.0,
+                        cast_shadow: true,
+                    });
+                }
+            }
+        }
+
         let mut player_shadow = None;
-        if third_person && self.player.hp > 0.0 {
+        // While driving the chassis is the avatar: the seated body is hidden by
+        // the car, and the third-person rig would otherwise be skinned from the
+        // seated pose the chase camera sits inside.
+        if third_person && self.player.hp > 0.0 && self.vehicles.driven.is_none() {
             if let Some(rig) = &mut self.character_rig {
                 let w_kind = self.player.active_weapon().map(|w| w.kind);
                 let cam_face_yaw = (-self.player.yaw.sin()).atan2(-self.player.yaw.cos());
@@ -5278,6 +6333,7 @@ impl GameApp {
                     Some(ScreenshotPose::Aim) => (Vec3::ZERO, 1.0),
                     Some(ScreenshotPose::Run) => (body_fwd * 4.8, 0.0),
                     Some(ScreenshotPose::Sprint) => (body_fwd * 7.6, 0.0),
+                    None if self.vehicles.driven.is_some() => (Vec3::ZERO, 0.0),
                     None => (self.player.controller.vel, self.player.aim_blend),
                 };
                 let anim = CharacterAnimState {
@@ -5311,6 +6367,23 @@ impl GameApp {
                     snow_weight: 0.0,
                     cast_shadow: true,
                 });
+
+                // v0.2.3 headwear / back-gear sockets ride the skinned bones.
+                if let Some(library) = &self.attachments {
+                    for attachment in library
+                        .draws(&self.player_appearance, rig, char_world)
+                        .iter()
+                    {
+                        world_draws.push(DrawCmd {
+                            mesh_id: attachment.mesh_id,
+                            material_id: attachment.material_id,
+                            model: attachment.transform,
+                            tint: Vec3::ONE,
+                            snow_weight: 0.0,
+                            cast_shadow: true,
+                        });
+                    }
+                }
 
                 if let Some(kind) = w_kind {
                     let (mesh_id, material_id) = weapon_mesh_and_mat(&map.assets, kind);
@@ -5361,6 +6434,7 @@ impl GameApp {
         let mut lights: Vec<LocalLightGpu> = map.map_lamps.clone();
         lights.extend(raid_lights);
         lights.extend(police_lights);
+        lights.extend(vehicle_lights);
         self.ballistics.append_lights(&mut lights);
         self.explosives.append_lights(&mut lights);
 
@@ -5521,6 +6595,99 @@ impl GameApp {
             self.settings.ui_scale,
         );
 
+        // v0.2.3 minimap icons: player, police, objective, extraction, fixers
+        // and every nearby vehicle.
+        let mut minimap_icons: Vec<engine_render::MinimapIcon> = Vec::with_capacity(32);
+        let mut push_icon = |kind: engine_render::MinimapIconKind, pos: Vec3, yaw: f32| {
+            minimap_icons.push(engine_render::MinimapIcon {
+                kind,
+                pos: glam::Vec2::new(pos.x, pos.z),
+                yaw,
+            });
+        };
+        push_icon(
+            engine_render::MinimapIconKind::Player,
+            self.player.controller.pos,
+            self.player.body_yaw,
+        );
+        for actor in &self.police_vehicles {
+            push_icon(
+                engine_render::MinimapIconKind::Police,
+                Vec3::from(actor.rules.pos),
+                actor.rules.yaw,
+            );
+        }
+        for actor in &self.vehicles.actors {
+            if let Some(kin) = actor.body_kinematics(&self.physics) {
+                push_icon(
+                    engine_render::MinimapIconKind::Vehicle,
+                    kin.pos,
+                    kin.rot.to_euler(glam::EulerRot::YXZ).0,
+                );
+            }
+        }
+        if let Some(gta) = self.mode_state.gta() {
+            if let Some(target) = gta
+                .active_mission()
+                .and_then(|mission| gta_objective_anchor(mission.id, mission.objective))
+            {
+                push_icon(engine_render::MinimapIconKind::Objective, target, 0.0);
+            }
+        }
+        for fixer in crate::map_hk_cyberpunk::v022_gta_anchors::fixers() {
+            push_icon(engine_render::MinimapIconKind::Fixer, fixer.anchor.pos, 0.0);
+        }
+        if let Some(extraction) = crate::map_hk_cyberpunk::extraction_anchors()
+            .get(self.raid.as_ref().map_or(0, |raid| raid.extraction.active))
+        {
+            push_icon(
+                engine_render::MinimapIconKind::Extraction,
+                extraction.pos,
+                0.0,
+            );
+        }
+        let minimap_pose = engine_render::MinimapPose {
+            position: glam::Vec2::new(self.player.controller.pos.x, self.player.controller.pos.z),
+            yaw: self.player.body_yaw,
+        };
+        let minimap_view = if self.minimap_full {
+            engine_render::MinimapView::Fixed(crate::minimap_data::city_bounds())
+        } else {
+            engine_render::MinimapView::Follow
+        };
+        // Vehicle readout: speed / hull while driving, `[F] DRIVE` while on foot.
+        let drive_prompt =
+            if self.mode_state.mode() == GameMode::Gta && self.vehicles.driven.is_none() {
+                self.vehicles
+                    .drive_prompt(&self.physics, self.player.controller.pos)
+            } else {
+                None
+            };
+        let driven_vehicle = self.vehicles.driven.and_then(|id| {
+            self.vehicles.actor(id).map(|actor| {
+                let speed = actor.last_speed.abs() * 3.6;
+                (actor.kind.label(), speed, actor.hp, actor.max_hp())
+            })
+        });
+        let vehicle_hud = driven_vehicle.map(|(name, speed, hp, max_hp)| hud_view::VehicleHud {
+            driving: true,
+            name,
+            speed_kmh: speed,
+            hp,
+            max_hp,
+            prompt: None,
+        });
+        let vehicle_hud = vehicle_hud.or_else(|| {
+            drive_prompt.as_ref().map(|prompt| hud_view::VehicleHud {
+                driving: false,
+                name: prompt.kind.label(),
+                speed_kmh: 0.0,
+                hp: 0.0,
+                max_hp: 0.0,
+                prompt: Some(prompt.prompt.as_str()),
+            })
+        });
+
         if self.no_hud || (self.screenshot_path.is_some() && !self.screenshot_hud) {
             renderer.hud.clear();
         } else if self.pause_open {
@@ -5531,8 +6698,25 @@ impl GameApp {
                 &self.settings,
             );
         } else if self.menu.is_open() {
-            hud_view::build_splash_menu(&mut renderer.hud, &layout, &self.menu, &self.settings);
+            hud_view::build_splash_menu(
+                &mut renderer.hud,
+                &layout,
+                &self.menu,
+                &self.settings,
+                Some(&self.player_appearance),
+            );
         } else {
+            let minimap_hud = hud_view::MinimapHud {
+                renderer: &mut self.minimap_renderer,
+                data: if self.minimap_full {
+                    &self.minimap_overview
+                } else {
+                    &self.minimap_data
+                },
+                pose: minimap_pose,
+                view: minimap_view,
+                icons: &minimap_icons,
+            };
             hud_view::build_hud(
                 &mut renderer.hud,
                 &layout,
@@ -5560,10 +6744,16 @@ impl GameApp {
                     mode: self.net_mode.as_ref(),
                     mode_state: self.net_mode_state.as_ref(),
                     my_id: self.net.as_ref().map_or(0, |n| n.my_id),
+                    appearance: Some(&self.player_appearance),
                 },
                 self.raid.as_ref(),
                 self.raid_stash_credits,
                 self.audio.acoustic_zone().label(),
+                hud_view::HudExtras {
+                    minimap: Some(minimap_hud),
+                    vehicle: vehicle_hud,
+                    appearance: Some(&self.player_appearance),
+                },
             );
         }
 
@@ -5575,6 +6765,11 @@ impl GameApp {
 
         if let Some(ref out_path) = self.screenshot_path {
             self.warmup_frames += 1;
+            if self.test_tracer {
+                // Hold the trigger so the captured frame always has a round in
+                // flight with its trail.
+                self.queued_fire_click = true;
+            }
             if self.test_shatter && self.warmup_frames == 2 {
                 // Fire direct bursts + an HE blast against hero car rear/window/roof, asphalt & road barrier
                 self.physics.step();
@@ -5695,12 +6890,17 @@ impl GameApp {
                     true,
                 );
             }
-            let needed =
-                if self.screenshot_pose.is_some() || self.test_shatter || self.test_bullet_time {
-                    18
-                } else {
-                    4
-                };
+            let needed = if let Some(override_frames) = self.warmup_override {
+                override_frames
+            } else if self.screenshot_pose.is_some()
+                || self.test_shatter
+                || self.test_bullet_time
+                || self.test_tracer
+            {
+                18
+            } else {
+                4
+            };
             if self.warmup_frames >= needed {
                 renderer.capture_frame_png(
                     &cam,
@@ -5714,7 +6914,7 @@ impl GameApp {
                 // Draw-call proxy for automated quality captures.
                 println!("[font] {}", renderer.hud.font_report());
                 println!(
-                    "[capture-stats] quality={} hud_verts={}/{} font_missing={} world_draws={} visible_draws={} shadow_draws={} viewmodel_draws={}",
+                    "[capture-stats] quality={} hud_verts={}/{} font_missing={} world_draws={} visible_draws={} shadow_draws={} viewmodel_draws={} ambient={} fleet={}",
                     self.settings.quality.label(),
                     renderer.hud.vertex_count(),
                     renderer.hud.max_verts(),
@@ -5723,6 +6923,33 @@ impl GameApp {
                     renderer.stats.visible_draws,
                     renderer.stats.shadow_draws,
                     renderer.stats.viewmodel_draws,
+                    self.ambient_traffic
+                        .as_ref()
+                        .map_or(0, |pool| pool.vehicles().len()),
+                    self.vehicles.actors.len(),
+                );
+                println!(
+                    "[capture-budget] hero_draws={hero_draws} city_draws={city_draws} fleet_traffic_draws={vehicle_draws} world_draws={} visible_draws={}",
+                    renderer.stats.world_draws, renderer.stats.visible_draws
+                );
+                println!(
+                    "[capture-hero] static_boxes={} prop_visuals={} voxel_walls={} fracture_props={} mesh_batches={}",
+                    map.static_boxes.len(),
+                    map.prop_visuals.len(),
+                    self.destruction.voxel_walls.len(),
+                    self.destruction.fracture_props.len(),
+                    self.destruction.mesh_batches.len(),
+                );
+                println!(
+                    "[capture-cam] cam={:?} player={:?} driven={:?} car={:?}",
+                    cam_pos,
+                    self.player.controller.pos,
+                    self.vehicles.driven,
+                    self.vehicles
+                        .driven
+                        .and_then(|id| self.vehicles.actor(id))
+                        .and_then(|actor| actor.body_kinematics(&self.physics))
+                        .map(|kin| kin.pos),
                 );
                 return true;
             }
@@ -5767,7 +6994,7 @@ impl ApplicationHandler for GameApp {
             &mut self.destruction,
             &mut self.match_state,
         );
-        // Map load picks its own hour (19:05 blue hour); the debug override wins after it.
+        // Map load picks its own hour (pre-sunset 17:48); the debug override wins after it.
         if let Some(tod) = self.tod_override {
             renderer.weather.time_of_day = tod;
         }
@@ -5854,6 +7081,9 @@ impl ApplicationHandler for GameApp {
         // tree (wheel pivots, LOD0/LOD1, collision scene), so they go through the
         // node-aware loader instead of `GpuMesh::load_gltf_cpu`.
         self.load_police_vehicle_assets(&mut renderer);
+        // v0.2.3 phase G: city expansion, traffic, civilian fleet, minimap and
+        // character customisation all hang off the live renderer.
+        self.init_v023_city(&mut renderer);
         if self.match_state.map_name == "HK CYBERPUNK" {
             self.audio.play_2d(SoundId::CityAmbience, -26.0);
         }
@@ -5876,6 +7106,45 @@ impl ApplicationHandler for GameApp {
         self.destruction
             .set_debris_cap(self.quality_preset.settings().debris_cap as usize);
         self.setup_mode_world();
+        // `--at x,y,z` teleport staging for expansion-street captures.
+        if let Some(at) = self.at_debug {
+            self.player.respawn(at);
+            if let Some(yaw) = self.at_yaw_debug {
+                self.player.yaw = yaw;
+                self.player.body_yaw = yaw + std::f32::consts::PI;
+            }
+        }
+        // `--drive` capture staging: spawn the requested body in front of the
+        // player and take the wheel so the chase camera and HUD read a real car.
+        if let Some(kind) = self.drive_debug {
+            // Spawn close enough that the driver door is inside
+            // `DRIVE_DOOR_RANGE` once the suspension settles (~1.9 m).
+            let spawn = self.player.controller.pos + self.player.forward() * 0.7 + Vec3::Y * 0.45;
+            if let Some(rig) = crate::vehicles::load_vehicle_rig(kind) {
+                self.vehicles.spawn(
+                    &mut self.physics,
+                    kind,
+                    rig,
+                    spawn,
+                    self.player.body_yaw,
+                    Occupant::Empty,
+                );
+                self.physics.step();
+                let entered = self
+                    .vehicles
+                    .enter_nearest(&self.physics, self.player.controller.pos)
+                    .is_some();
+                println!(
+                    "[drive] kind={} spawn={:?} entered={entered}",
+                    kind.label(),
+                    spawn
+                );
+                if entered {
+                    self.vehicle_input = VehicleInput::NEUTRAL;
+                    self.process_vehicle_events();
+                }
+            }
+        }
         if self.raid_auto_start {
             self.raid_auto_start = false;
             self.start_raid();
@@ -6165,6 +7434,103 @@ fn police_kind_index(kind: crate::police_response::PoliceVehicleKind) -> usize {
     }
 }
 
+/// Metamap parking-slot archetype id (`hk_taxi`, …) to a drivable kind.
+fn vehicle_kind_from_asset(asset: &str) -> Option<VehicleKind> {
+    VehicleKind::ALL
+        .iter()
+        .copied()
+        .find(|kind| kind.asset() == asset)
+}
+
+/// Deterministic appearance for AI characters. Base rigs stay on the 1.80 m
+/// bodies and `build_preset` stays 0 so the 17-bone sockets and capsule heights
+/// never drift.
+fn appearance_for_seed(seed: u32) -> CharacterAppearance {
+    CharacterAppearance {
+        base_rig_id: (seed % 7) as u8,
+        skin_tone_idx: (seed % 8) as u8,
+        hair_color_idx: ((seed >> 3) % 6) as u8,
+        top_palette_idx: ((seed >> 5) % 17) as u8,
+        bottom_palette_idx: ((seed >> 9) % 13) as u8,
+        accent_idx: ((seed >> 12) % 9) as u8,
+        headwear_id: ((seed >> 15) % 6) as u8,
+        back_gear_id: ((seed >> 18) % 4) as u8,
+        build_preset: 0,
+    }
+    .sanitized()
+}
+
+/// NetVehicleState snapshot of the locally driven car (`None` on foot).
+fn net_vehicle_state(
+    manager: &VehicleManager,
+    physics: &HybridPhysicsWorld,
+) -> Option<engine_core::NetVehicleState> {
+    let id = manager.driven?;
+    let actor = manager.actor(id)?;
+    let kin = actor.body_kinematics(physics)?;
+    let mut flags = engine_core::vehicle_flags::OCCUPIED;
+    if actor.lights_on {
+        flags |= engine_core::vehicle_flags::ENGINE_ON;
+    }
+    if actor.siren_on {
+        flags |= engine_core::vehicle_flags::SIREN_ON;
+    }
+    if actor.destroyed {
+        flags |= engine_core::vehicle_flags::WRECKED;
+    }
+    Some(engine_core::NetVehicleState {
+        id,
+        kind: actor.kind.asset().to_string(),
+        position: kin.pos.to_array(),
+        yaw: kin.rot.to_euler(glam::EulerRot::YXZ).0,
+        velocity: kin.linvel.to_array(),
+        hp: actor.hp,
+        flags,
+    })
+}
+
+/// Ambient lane archetype to the uploaded civilian render set.
+fn ambient_vehicle_kind(archetype: AmbientArchetype) -> VehicleKind {
+    match archetype {
+        AmbientArchetype::Taxi => VehicleKind::HkTaxi,
+        AmbientArchetype::MinibusRed => VehicleKind::MinibusRed,
+        AmbientArchetype::CyberCoupe => VehicleKind::CyberCoupe,
+        AmbientArchetype::DeliveryVan => VehicleKind::DeliveryVan,
+    }
+}
+
+/// WASD / Space mapped onto the raycast vehicle solver.
+fn vehicle_input_from_input(input: &InputState, driving: bool) -> VehicleInput {
+    if !driving {
+        return VehicleInput::NEUTRAL;
+    }
+    let mut throttle = 0.0;
+    let mut steer = 0.0;
+    let mut brake = false;
+    if input.cursor_locked {
+        if input.is_key_down(KeyCode::KeyW) {
+            throttle += 1.0;
+        }
+        if input.is_key_down(KeyCode::KeyS) {
+            throttle -= 1.0;
+            brake = true;
+        }
+        if input.is_key_down(KeyCode::KeyA) {
+            steer += 1.0;
+        }
+        if input.is_key_down(KeyCode::KeyD) {
+            steer -= 1.0;
+        }
+    }
+    VehicleInput {
+        throttle,
+        steer,
+        brake,
+        handbrake: input.cursor_locked && input.is_key_down(KeyCode::Space),
+    }
+    .sanitized()
+}
+
 fn weapon_mesh_and_mat(assets: &crate::map_de_snow::MapAssets, kind: WeaponKind) -> (usize, usize) {
     match kind {
         WeaponKind::Ak47 => (assets.ak47_mesh, assets.mat_ak47),
@@ -6216,6 +7582,109 @@ impl GtaBoss {
     const CASH: i32 = 8_500;
     const STASH: i32 = 4_000;
     const REPUTATION: i32 = 150;
+}
+
+/// One live catalogue patrol and the spec it spawned from, so a retired patrol
+/// can be re-queued without rebuilding the catalogue.
+#[derive(Clone, Debug)]
+struct GtaActivePatrol {
+    cohort_id: u32,
+    spec: CohortSpec,
+}
+
+/// What [`plan_gta_patrols`] decides for one tick.
+#[derive(Debug, Default, PartialEq)]
+struct GtaPatrolPlan {
+    /// Cohorts the host retires to free room under the nearby body cap.
+    dismiss: Vec<u32>,
+    /// Indices into the pending queue, in activation order.
+    spawn: Vec<usize>,
+}
+
+/// Deterministic patrol activation.
+///
+/// Rules, in order:
+/// 1. The active contract's linked patrol always activates, even when the player
+///    is farther than [`GTA_PATROL_SPAWN_RADIUS`]; an empty venue could never pay
+///    the wipe. Contract guards are also never dismissed.
+/// 2. Other patrols activate once the player is within the activation radius and
+///    the nearby body budget allows them.
+/// 3. When the budget is full, a queued patrol whose venue is at least 1 m
+///    nearer than the farthest active patrol retires that patrol and takes its
+///    place. Because a replacement must be nearer than its victim, the queue
+///    cannot ping-pong on the same tick and a nearby venue cannot be starved.
+fn plan_gta_patrols(
+    pending: &[CohortSpec],
+    active: &[(u32, CohortSpec, usize, Vec3)],
+    player_pos: Vec3,
+    contract: Option<MissionId>,
+) -> GtaPatrolPlan {
+    let mut plan = GtaPatrolPlan::default();
+    let mut nearby_bots: usize = active
+        .iter()
+        .filter(|(_, _, bots, pos)| {
+            *bots > 0 && pos.distance(player_pos) <= GTA_PATROL_NEARBY_RADIUS
+        })
+        .map(|(_, _, bots, _)| *bots)
+        .sum();
+    for (index, spec) in pending.iter().enumerate() {
+        let base = Vec3::from(spec.pos) + Vec3::new(0.0, 0.0, 1.8);
+        let distance = base.distance(player_pos);
+        let required = contract.is_some() && spec.mission == contract;
+        if !required && distance > GTA_PATROL_SPAWN_RADIUS {
+            continue;
+        }
+        let size = spec.size.max(1) as usize;
+        if nearby_bots + size <= GTA_PATROL_NEARBY_BOT_CAP {
+            plan.spawn.push(index);
+            if distance <= GTA_PATROL_NEARBY_RADIUS {
+                nearby_bots += size;
+            }
+            continue;
+        }
+        let mut victim: Option<(usize, f32)> = None;
+        for (slot, (cohort_id, active_spec, bots, pos)) in active.iter().enumerate() {
+            if plan.dismiss.contains(cohort_id) || *bots == 0 {
+                continue;
+            }
+            if contract.is_some() && active_spec.mission == contract {
+                continue;
+            }
+            let active_distance = pos.distance(player_pos);
+            if active_distance > GTA_PATROL_NEARBY_RADIUS {
+                continue; // its bodies are outside the nearby budget
+            }
+            if active_distance < distance + 1.0 {
+                continue;
+            }
+            if *bots + GTA_PATROL_NEARBY_BOT_CAP < nearby_bots + size {
+                continue;
+            }
+            if victim.is_none_or(|(_, farthest)| active_distance > farthest) {
+                victim = Some((slot, active_distance));
+            }
+        }
+        match victim {
+            Some((slot, _)) => {
+                let (cohort_id, _, bots, pos) = &active[slot];
+                plan.dismiss.push(*cohort_id);
+                if pos.distance(player_pos) <= GTA_PATROL_NEARBY_RADIUS {
+                    nearby_bots = nearby_bots.saturating_sub(*bots);
+                }
+                plan.spawn.push(index);
+                if distance <= GTA_PATROL_NEARBY_RADIUS {
+                    nearby_bots += size;
+                }
+            }
+            // Mandatory contract guard: the venue may never stay empty.
+            None if required => {
+                plan.spawn.push(index);
+                nearby_bots += size;
+            }
+            None => {}
+        }
+    }
+    plan
 }
 
 impl GtaPropSite {
@@ -6674,22 +8143,61 @@ fn fixer_id_for_index(index: usize) -> MissionId {
     .mission()
 }
 
+/// Contract objective destinations, one Phase 3a anchor id per objective.
+///
+/// The table is explicit because the venue catalogue has fewer beats than a
+/// contract has objectives (the Neon Dragon has two), and clamping the last
+/// objective onto the last beat could leave "leave the street" or "hand off to
+/// Kieran" pointing at the wrong venue. Every id below resolves to an existing
+/// anchor on a modelled walkable deck that the GTA spawn can reach.
+const GTA_OBJECTIVE_ANCHORS: [(MissionId, [&str; 3]); 4] = [
+    (
+        MissionId::NeonShakedown,
+        [
+            "mission_neon_dragon_entry",
+            "mission_neon_dragon_cashier",
+            "mission_tram_heist_mtr_exit",
+        ],
+    ),
+    (
+        MissionId::CanalCourier,
+        [
+            "cash_route_armored_pickup",
+            "cash_route_tram_stop_transfer",
+            "fixer_kieran_vance",
+        ],
+    ),
+    (
+        MissionId::DataCathedral,
+        [
+            "mission_inspection_l2_skybridge",
+            "mission_inspection_l3_skybridge",
+            "mission_inspection_rooftop",
+        ],
+    ),
+    (
+        MissionId::HarbourHaul,
+        [
+            "mission_warehouse_contraband_crates",
+            "mission_warehouse_loading_shutter",
+            "mission_tram_heist_east_switch",
+        ],
+    ),
+];
+
+/// Anchor id a contract objective resolves to.
+fn gta_objective_anchor_id(mission: MissionId, stage: u32) -> Option<&'static str> {
+    let (_, anchors) = GTA_OBJECTIVE_ANCHORS
+        .iter()
+        .find(|(id, _)| *id == mission)?;
+    anchors.get(stage as usize).copied()
+}
+
 /// Maps a Phase 2 contract objective onto a Phase 3a mission anchor (the four
 /// catalogue missions stand in for the Fixer GLB vignettes until Phase 3).
 fn gta_objective_anchor(mission: MissionId, stage: u32) -> Option<Vec3> {
-    use crate::map_hk_cyberpunk::v022_gta_anchors as anchors;
-    let mapped = match mission {
-        MissionId::NeonShakedown => anchors::MissionId::NeonDragon,
-        MissionId::CanalCourier => anchors::MissionId::DesVoeuxWarehouse,
-        MissionId::DataCathedral => anchors::MissionId::MidLevelsInspection,
-        MissionId::HarbourHaul => anchors::MissionId::TramHeist,
-    };
-    let mut stages: Vec<&anchors::MissionAnchor> = anchors::mission_anchors_for(mapped).collect();
-    if stages.is_empty() {
-        return None;
-    }
-    stages.sort_by_key(|anchor| anchor.stage);
-    Some(stages[(stage as usize).min(stages.len() - 1)].anchor.pos)
+    let id = gta_objective_anchor_id(mission, stage)?;
+    crate::map_hk_cyberpunk::v022_gta_anchors::anchor_by_id(id).map(|anchor| anchor.pos)
 }
 
 #[cfg(test)]
@@ -6697,16 +8205,165 @@ mod character_demo_tests {
     use super::*;
 
     #[test]
-    fn every_contract_objective_has_a_map_destination() {
+    fn every_contract_objective_is_reachable_from_the_gta_spawn() {
+        use crate::map_hk_cyberpunk as hk;
+        let spawn = hk::gta_spawn_point().expect("HK map exposes a GTA storefront spawn");
         for mission in MissionId::ALL {
-            for stage in 0..mission.objectives().len() as u32 {
+            let objectives = mission.objectives();
+            for stage in 0..objectives.len() as u32 {
+                let id = gta_objective_anchor_id(mission, stage).unwrap_or_else(|| {
+                    panic!("{} objective {stage} has no anchor id", mission.title())
+                });
+                let anchor = hk::anchor_by_id(id).unwrap_or_else(|| {
+                    panic!(
+                        "{} objective {stage} points at unknown anchor {id}",
+                        mission.title()
+                    )
+                });
                 assert!(
-                    gta_objective_anchor(mission, stage).is_some(),
-                    "{} objective {stage} should resolve to a map anchor",
+                    hk::inside_playable_bounds(anchor.pos),
+                    "{} objective {stage} ({id}) escapes PLAYABLE_BOUNDS",
+                    mission.title()
+                );
+                assert!(
+                    hk::gta_deck_is_reachable(anchor.pos, 0.20),
+                    "{} objective {stage} ({id}) at {:.2} m is on a deck the GTA spawn cannot reach",
+                    mission.title(),
+                    anchor.pos.y
+                );
+                let props: Vec<_> = hk::mission_props_for(id).collect();
+                assert_eq!(
+                    props.len(),
+                    1,
+                    "{} objective {stage} ({id}) has no objective prop",
+                    mission.title()
+                );
+                let prop = hk::mission_prop_position(props[0]).expect("prop anchor resolves");
+                assert!(
+                    prop.distance(anchor.pos) <= 2.5,
+                    "{} objective {stage} prop is not at its anchor",
+                    mission.title()
+                );
+                // Objective distances are measured from the GTA spawn, not from
+                // the v0.2.0 CT plaza.
+                let from_spawn = spawn.distance(anchor.pos);
+                assert!(
+                    from_spawn <= 160.0,
+                    "{} objective {stage} ({id}) is {from_spawn:.1} m from the GTA spawn",
+                    mission.title()
+                );
+                let from_ct = Vec3::new(-0.8, 0.25, -42.0).distance(anchor.pos);
+                assert!(
+                    (from_spawn - from_ct).abs() > 1.0,
+                    "{} objective {stage} still measures from the CT plaza",
                     mission.title()
                 );
             }
         }
+    }
+
+    #[test]
+    fn contract_guards_spawn_without_a_nearby_patrol() {
+        let pending = gang_cohort_specs();
+        // The player stands at the storefront spawn, far from every venue.
+        let spawn = crate::map_hk_cyberpunk::gta_spawn_point().expect("GTA spawn");
+        for mission in MissionId::ALL {
+            let plan = plan_gta_patrols(&pending, &[], spawn, Some(mission));
+            let spec = plan
+                .spawn
+                .iter()
+                .map(|index| &pending[*index])
+                .find(|spec| spec.mission == Some(mission))
+                .unwrap_or_else(|| {
+                    panic!(
+                        "{} accepted away from its venue got no patrol",
+                        mission.title()
+                    )
+                });
+            let distance = Vec3::from(spec.pos).distance(spawn);
+            assert!(
+                distance > GTA_PATROL_SPAWN_RADIUS,
+                "{} guard is only {distance:.1} m away; the test needs a far venue",
+                mission.title()
+            );
+
+            // The rules must be able to pay the wipe for that cohort.
+            let mut gta = crate::modes::GtaState::new();
+            assert!(!gta.accept_mission(mission).is_empty());
+            let cohort = gta.register_cohort_spec(spec);
+            assert!(
+                gta.apply_cohort_casualties(cohort, spec.size.max(1)),
+                "{} cohort could not be wiped",
+                mission.title()
+            );
+        }
+    }
+
+    #[test]
+    fn nearby_cap_replaces_the_farthest_patrol_deterministically() {
+        let spec = |label: &'static str, z: f32| CohortSpec {
+            faction: GangFaction::NeonDragons,
+            anchor: 0,
+            anchor_id: "mission_neon_dragon_entry",
+            label,
+            pos: [0.0, 0.2, z],
+            size: 2,
+            lieutenants: 0,
+            mission: None,
+        };
+        let pending = vec![spec("NEAR", 5.0), spec("MID", 20.0)];
+        // A full budget of four nearby patrol bodies already stands 15 m away.
+        let active = vec![(
+            7u32,
+            CohortSpec {
+                faction: GangFaction::KowloonChrome,
+                anchor: 0,
+                anchor_id: "mission_warehouse_contraband_crates",
+                label: "OLD",
+                pos: [0.0, 0.2, 15.0],
+                size: 4,
+                lieutenants: 0,
+                mission: None,
+            },
+            4usize,
+            Vec3::new(0.0, 0.2, 15.0),
+        )];
+        let player = Vec3::ZERO;
+
+        let plan = plan_gta_patrols(&pending, &active, player, None);
+        assert_eq!(
+            plan,
+            plan_gta_patrols(&pending, &active, player, None),
+            "patrol activation must be deterministic"
+        );
+        assert_eq!(plan.dismiss, vec![7], "the farthest patrol steps aside");
+        assert_eq!(
+            plan.spawn,
+            vec![0, 1],
+            "both nearby patrols activate instead of one queueing forever"
+        );
+
+        // The contract's own guards are never dismissed for a queued patrol.
+        let contract = vec![(
+            9u32,
+            CohortSpec {
+                faction: GangFaction::NeonDragons,
+                anchor: 0,
+                anchor_id: "mission_neon_dragon_entry",
+                label: "CONTRACT",
+                pos: [0.0, 0.2, 15.0],
+                size: 4,
+                lieutenants: 0,
+                mission: Some(MissionId::NeonShakedown),
+            },
+            4usize,
+            Vec3::new(0.0, 0.2, 15.0),
+        )];
+        let guarded = plan_gta_patrols(&pending, &contract, player, Some(MissionId::NeonShakedown));
+        assert!(
+            guarded.dismiss.is_empty(),
+            "the active contract's guards must never be retired"
+        );
     }
 
     #[test]

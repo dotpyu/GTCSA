@@ -34,6 +34,10 @@ mod v022_interiors;
 #[allow(dead_code)] // lane-graph query API for vehicles / police response, exercised by tests
 pub(crate) mod v022_roads;
 
+/// Deck audit helper for the GTA objective reachability tests.
+#[allow(unused_imports)]
+pub(crate) use v022_interiors::on_reachable_deck as gta_deck_is_reachable;
+
 /// Named extraction anchors (Mid-Levels Helipad / Star Ferry Pier Tunnel / MTR Emergency Exit).
 #[allow(unused_imports)]
 pub use v021_anchors::{
@@ -47,12 +51,13 @@ pub use v021_anchors::{
 #[allow(unused_imports)]
 pub use v022_gta_anchors::{
     ARMORED_CASH_ROUTE, AnchorCounts, CASH_ROUTE_WAYPOINTS, CashRouteAction, EVENT_AREAS,
-    EventArea, EventKind, FIXERS, FixerAnchor, FixerRole, GTA_ANCHOR_COUNT, MISSION_ANCHORS,
-    MissionAnchor, MissionId, RouteWaypoint, SECURITY_DEVICES, STORES, SecurityDeviceAnchor,
-    SecurityDeviceKind, StoreAnchor, StoreBrand, all_anchors, anchor_by_id, anchor_counts,
-    cash_route_waypoint, cash_route_waypoints, event_area, event_areas, fixer, fixers,
-    inside_playable_bounds, mission_anchor, mission_anchors, mission_anchors_for, security_device,
-    security_devices, store, store_by_anchor, stores,
+    EventArea, EventKind, FIXERS, FixerAnchor, FixerRole, GTA_ANCHOR_COUNT, GTA_SPAWN_STORE_ID,
+    MISSION_ANCHORS, MISSION_PROPS, MissionAnchor, MissionId, MissionPropSite, RouteWaypoint,
+    SECURITY_DEVICES, STORES, SecurityDeviceAnchor, SecurityDeviceKind, StoreAnchor, StoreBrand,
+    all_anchors, anchor_by_id, anchor_counts, cash_route_waypoint, cash_route_waypoints,
+    event_area, event_areas, fixer, fixers, gta_spawn_point, inside_playable_bounds,
+    mission_anchor, mission_anchors, mission_anchors_for, mission_prop_position, mission_props,
+    mission_props_for, security_device, security_devices, store, store_by_anchor, stores,
 };
 
 struct PrefabPart {
@@ -4782,7 +4787,9 @@ pub fn build_hk_cyberpunk_map(
         max: Vec3::new(16.0, 4.5, 45.0),
     });
 
-    renderer.weather.time_of_day = 21.35;
+    // Default world hour: pre-sunset golden light with a low, sideways sun so the
+    // volumetric pass throws long godrays between the facades. `--tod` overrides it.
+    renderer.weather.time_of_day = 17.8;
     renderer.weather.snow_intensity = 0.0;
     renderer
         .weather
@@ -4792,6 +4799,8 @@ pub fn build_hk_cyberpunk_map(
     // v0.2.1 raid loot: manifest-driven GLB props on the high-value anchors so
     // raid containers have diegetic geometry.
     add_loot_anchor_props(renderer, &mut prop_visuals);
+    // GTA objective props: the same loot GLBs now mark every mission beat.
+    add_mission_objective_props(renderer, &mut prop_visuals);
 
     // Bot patrol graph: the v0.2.1 street waypoints plus the Phase 3b interior
     // and route points, so bots can walk the new venues.
@@ -4888,4 +4897,87 @@ fn add_loot_anchor_props(renderer: &mut Renderer, prop_visuals: &mut Vec<PropMes
             snow_weight: 0.0,
         });
     }
+}
+
+/// Places one objective prop at every mission beat from [`MISSION_PROPS`].
+///
+/// The catalogue reuses the shipped `assets/models/loot` crate / case GLBs
+/// because no bespoke mission geometry exists yet (cashier cage, data-core
+/// terminal, harbour manifest board). Missing manifest rows or GLBs are logged
+/// as a prop gap and skipped rather than faked with engine primitives.
+fn add_mission_objective_props(renderer: &mut Renderer, prop_visuals: &mut Vec<PropMeshInstance>) {
+    #[derive(serde::Deserialize)]
+    struct LootManifest {
+        items: Vec<LootManifestItem>,
+    }
+    #[derive(serde::Deserialize)]
+    struct LootManifestItem {
+        id: String,
+        glb: String,
+        material_dir: String,
+        target_extent_m: f32,
+    }
+
+    let Ok(raw) = std::fs::read_to_string("assets/models/loot/loot_manifest.json") else {
+        eprintln!("[gta] WARN loot manifest missing - mission props skipped");
+        return;
+    };
+    let Ok(manifest) = serde_json::from_str::<LootManifest>(&raw) else {
+        eprintln!("[gta] WARN loot manifest unparsable - mission props skipped");
+        return;
+    };
+
+    let mut placed = 0usize;
+    let mut missing: Vec<&'static str> = Vec::new();
+    for site in mission_props() {
+        let Some(pos) = mission_prop_position(site) else {
+            eprintln!(
+                "[gta] WARN mission prop anchor {} is not in the catalogue",
+                site.anchor_id
+            );
+            continue;
+        };
+        let Some(item) = manifest.items.iter().find(|item| item.id == site.item) else {
+            if !missing.contains(&site.item) {
+                missing.push(site.item);
+            }
+            continue;
+        };
+        let Some(cpu) =
+            GpuMesh::load_gltf_cpu(Path::new(&item.glb), item.target_extent_m * site.scale)
+        else {
+            if !missing.contains(&site.item) {
+                missing.push(site.item);
+            }
+            continue;
+        };
+        let mesh_id = renderer.add_mesh(GpuMesh::from_cpu(
+            &renderer.ctx.device,
+            "gta_objective_prop",
+            &cpu,
+        ));
+        let gpu_mat = PbrMaterial::from_dir_or_solid(
+            &renderer.ctx.device,
+            &renderer.ctx.queue,
+            &renderer.mat_layout,
+            Some(Path::new(&item.material_dir)),
+            Vec3::splat(0.6),
+            0.55,
+            0.1,
+        );
+        let material_id = renderer.add_material(gpu_mat);
+        prop_visuals.push(PropMeshInstance {
+            mesh_id,
+            material_id,
+            model: Mat4::from_translation(pos) * Mat4::from_rotation_y(site.yaw),
+            tint: Vec3::splat(1.0),
+            snow_weight: 0.0,
+        });
+        placed += 1;
+    }
+    println!(
+        "[gta] mission objective props {placed}/{} from loot GLBs (missing: {:?})",
+        mission_props().len(),
+        missing
+    );
 }
