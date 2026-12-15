@@ -57,6 +57,7 @@ This document covers the **v0.2.1** release line, whose baseline consolidates th
 
 - **HDR Rendering & Audio (`crates/engine_render`, `crates/engine_audio`)**
   - **v0.2.1 weather regimes:** one switch drives the particle compute pass, sky haze, wetness and surface shading across `CLEAR` → `SNOW` → `MONSOON` (`F2`, `--weather clear|snow|rain`). The HUD telemetry now reports **precipitation intensity** instead of a snow-only percentage.
+  - **v0.2.2 resolution-scaled HUD:** every panel and menu is authored at 1920×1080, anchored to nine safe-area anchors and multiplied by `clamp(min(w/1920, h/1080), 0.6, 2.0)`; DPI is divided out first so 4K at 200% is not double-scaled, and ultrawide keeps the centre cluster reference-sized. `--ui-scale` or the Settings row pins 0.75×–1.5×, text uses the bundled Sansation face (OFL 1.1) with per-codepoint system CJK fallback, and `--font-diag` reports atlas/missing-glyph state.
   - **v0.2.1 tactical optics:** flashlight spot light with volumetric cone (`F`), visible / IR laser sight (`L`), night-vision overlay (`N`, first step) and thermal palette (`N`, second step), plus `--flashlight`, `--laser`, `--nvg` and `--thermal` launch flags.
   - **Debug-build fix (v0.1.2):** `engine_render/material.rs` no longer overflows `u32` while packing material/mip metadata, so debug runs match release behaviour.
   - **Mipmapped textures:** full mip chains are generated for PBR textures, with trilinear/anisotropic sampling and a CPU-side mip fallback.
@@ -163,6 +164,9 @@ Useful command-line flags:
 | `--map <path.glb>` / `--map-scale <f32>` | Load an imported Source 2 map |
 | `--screenshot <out.png>` / `--hud` / `--no-hud` / `--show-player` / `--pose` | Offline capture mode (`--hud` keeps the HUD in captures) |
 | `--fps-cap <fps>` / `--present-mode <mode>` / `--max-frame-latency <n>` | Frame pacing controls |
+| `--ui-scale auto\|0.75\|1.0\|1.25\|1.5` | HUD/menu scale; `auto` derives it from the window resolution |
+| `--font-diag` | Draw the Latin + CJK font sample and log the glyph atlas report |
+| `--screenshot-size <WxH>` / `--ui-dpi <n>` / `--menu-screen <page>` | Capture harness: physical size, simulated DPI and menu page |
 | `--no-postfx` / `--tod <hour>` / `--stats` | Post-processing, time-of-day and stats overrides |
 | `--test-shatter` / `--bullet-time` | Destruction and slow-motion test harnesses |
 

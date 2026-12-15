@@ -14,7 +14,7 @@ use crate::player::LocalPlayer;
 use crate::remote_players::RemotePlayer;
 use crate::state::{MatchState, RoundPhase};
 use engine_core::{GameMode, ModeConfig, ModeStateSnapshot};
-use engine_render::Hud2d;
+use engine_render::{Hud2d, UiAnchor, UiLayout, UiRect};
 use glam::{Mat4, Vec3, Vec4};
 use std::collections::HashMap;
 
@@ -23,59 +23,351 @@ const NEON_AMBER: [f32; 4] = [1.0, 0.78, 0.28, 1.0];
 const NEON_MAGENTA: [f32; 4] = [0.95, 0.25, 0.62, 1.0];
 const MUTED_TEXT: [f32; 4] = [0.62, 0.72, 0.82, 1.0];
 
-fn text_width(text: &str, scale: f32) -> f32 {
-    text.chars().count() as f32 * 6.0 * scale
+/// Thin wrapper that turns reference-unit layout into snapped physical pixels
+/// and scalable text. Every panel in this file is authored in the 1920x1080
+/// reference space and anchored, so the same numbers work at 720p and 4K.
+struct Ui<'a> {
+    hud: &'a mut Hud2d,
+    layout: UiLayout,
+}
+
+impl<'a> Ui<'a> {
+    fn new(hud: &'a mut Hud2d, layout: &UiLayout) -> Self {
+        Self {
+            hud,
+            layout: *layout,
+        }
+    }
+
+    fn design(&self) -> (f32, f32) {
+        self.layout.design
+    }
+
+    fn fill(&mut self, r: UiRect, color: [f32; 4]) {
+        self.hud.push_rect(r.x, r.y, r.w, r.h, color);
+    }
+
+    fn text(
+        &mut self,
+        anchor: UiAnchor,
+        dx: f32,
+        dy: f32,
+        scale: f32,
+        text: &str,
+        color: [f32; 4],
+    ) {
+        let (ax, ay) = self.layout.anchor(anchor);
+        let x = ax + dx * self.layout.unit;
+        let y = ay + dy * self.layout.unit;
+        self.text_at(x, y, scale, text, color);
+    }
+
+    /// Text at an already-resolved physical position.
+    fn text_at(&mut self, x: f32, y: f32, scale: f32, text: &str, color: [f32; 4]) {
+        self.hud.push_text(
+            x.round(),
+            y.round(),
+            self.layout.text_em(scale),
+            text,
+            color,
+        );
+    }
+
+    fn text_in(&mut self, r: UiRect, dx: f32, dy: f32, scale: f32, text: &str, color: [f32; 4]) {
+        self.text_at(
+            r.x + self.layout.px(dx),
+            r.y + self.layout.px(dy),
+            scale,
+            text,
+            color,
+        );
+    }
+
+    fn text_right_in(
+        &mut self,
+        r: UiRect,
+        right_pad: f32,
+        dy: f32,
+        scale: f32,
+        text: &str,
+        color: [f32; 4],
+    ) {
+        let width = self.text_w(text, scale);
+        self.text_in(
+            r,
+            r.w / self.layout.unit - right_pad - width,
+            dy,
+            scale,
+            text,
+            color,
+        )
+    }
+
+    /// Text whose *right* edge sits at `anchor + dx`.
+    fn text_right(
+        &mut self,
+        anchor: UiAnchor,
+        dx: f32,
+        dy: f32,
+        scale: f32,
+        text: &str,
+        color: [f32; 4],
+    ) {
+        let width = self.text_w(text, scale);
+        self.text(anchor, dx - width, dy, scale, text, color);
+    }
+
+    /// Measured text width in reference units.
+    fn text_w(&mut self, text: &str, scale: f32) -> f32 {
+        let em = self.layout.text_em(scale);
+        self.hud.measure_text(text, em) / self.layout.unit
+    }
+
+    /// World-projected label pill centred on a physical pixel position.
+    fn marker(&mut self, sx: f32, sy: f32, text: &str, scale: f32, bg: [f32; 4], fg: [f32; 4]) {
+        let em = self.layout.text_em(scale);
+        let tw = self.hud.measure_text(text, em);
+        let w = tw + self.layout.px(10.0);
+        let h = self.layout.px(16.0);
+        let x = (sx - w * 0.5).round();
+        let y = (sy - h * 0.5).round();
+        self.hud.push_rect(x, y, w, h, bg);
+        self.hud.push_text(
+            x + self.layout.px(5.0),
+            y + self.layout.px(2.0),
+            em,
+            text,
+            fg,
+        );
+    }
+}
+
+/// Panels that the layout tests treat as "main" and check for overlap/clipping.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HudPanel {
+    Radar,
+    TopBar,
+    TargetBar,
+    Telemetry,
+    Killfeed,
+    Health,
+    BodyParts,
+    Weapon,
+    Objective,
+    RaidStatus,
+    ModeBadge,
+    CenterPrompt,
+    BuyMenu,
+    InteractionPrompt,
+}
+
+pub struct PanelRect {
+    pub panel: HudPanel,
+    pub rect: UiRect,
+}
+
+fn top_bar_width(mode: HudMode) -> f32 {
+    match mode {
+        HudMode::Gta => 460.0,
+        HudMode::Raid => 340.0,
+        HudMode::Hunt => 300.0,
+        HudMode::GunRace => 340.0,
+        HudMode::CoopSiege => 360.0,
+        _ => 220.0,
+    }
+}
+
+/// Shared anchor layout for a panel. Both the draw path and the layout tests
+/// call this, so the tested geometry is the drawn geometry.
+pub fn panel_rect(layout: &UiLayout, mode: HudMode, panel: HudPanel) -> UiRect {
+    match panel {
+        HudPanel::Radar => layout.rect(UiAnchor::TopLeft, 2.0, 2.0, 136.0, 136.0),
+        HudPanel::TopBar => {
+            // Keep the centre bar clear of the top-right telemetry card on
+            // narrow/HiDPI windows where the design space shrinks below 1080p.
+            let w =
+                top_bar_width(mode).min((layout.design.0 - 2.0 * (294.0 + 12.0 + 16.0)).max(160.0));
+            layout.rect(UiAnchor::TopCenter, 0.0, 0.0, w, 38.0)
+        }
+        HudPanel::TargetBar => {
+            let w = if mode == HudMode::CoopSiege {
+                340.0
+            } else {
+                300.0
+            };
+            layout.rect(UiAnchor::TopCenter, 0.0, 40.0, w, 34.0)
+        }
+        HudPanel::Telemetry => layout.rect(UiAnchor::TopRight, 0.0, 0.0, 294.0, 44.0),
+        HudPanel::Killfeed => layout.rect(UiAnchor::TopRight, 0.0, 54.0, 264.0, 68.0),
+        HudPanel::Health => layout.rect(UiAnchor::BottomLeft, 2.0, 0.0, 270.0, 54.0),
+        HudPanel::BodyParts => layout.rect(UiAnchor::BottomLeft, 284.0, 0.0, 250.0, 140.0),
+        HudPanel::Weapon => layout.rect(UiAnchor::BottomRight, 0.0, 0.0, 244.0, 100.0),
+        HudPanel::Objective => layout.rect(UiAnchor::TopLeft, 0.0, 178.0, 330.0, 96.0),
+        HudPanel::RaidStatus => layout.rect(UiAnchor::TopLeft, 0.0, 178.0, 304.0, 108.0),
+        HudPanel::ModeBadge => {
+            let w = match mode {
+                HudMode::Gta => 250.0,
+                HudMode::Hunt => 250.0,
+                HudMode::GunRace | HudMode::CoopSiege => 250.0,
+                _ => 300.0,
+            };
+            layout.rect(UiAnchor::TopLeft, 0.0, 150.0, w, 22.0)
+        }
+        HudPanel::CenterPrompt => layout.rect(UiAnchor::Center, 0.0, 48.0, 340.0, 34.0),
+        HudPanel::BuyMenu => {
+            // Centre the buy menu in the whole safe area; on a short design
+            // space (HiDPI laptop) lift it above the body-part panel so the
+            // two never overlap.
+            let mut r = layout.rect(UiAnchor::Center, 0.0, 0.0, 420.0, 325.0);
+            if mode == HudMode::BombDefusal {
+                let body = layout.rect(UiAnchor::BottomLeft, 284.0, 0.0, 250.0, 140.0);
+                let limit = body.y - layout.px(8.0) - r.h;
+                if r.y > limit {
+                    r.y = limit.max(layout.safe().y);
+                }
+            }
+            r
+        }
+        HudPanel::InteractionPrompt => {
+            layout.rect(UiAnchor::BottomCenter, 0.0, -174.0, 460.0, 24.0)
+        }
+    }
+}
+
+/// All main panels a mode can show, for the 720p/1080p/1440p/ultrawide/4K
+/// layout tests.
+pub fn layout_panels(layout: &UiLayout, mode: HudMode) -> Vec<PanelRect> {
+    let vis = HudVisibility::for_mode(mode);
+    let mut panels = Vec::new();
+    let mut push = |panel: HudPanel| {
+        panels.push(PanelRect {
+            panel,
+            rect: panel_rect(layout, mode, panel),
+        });
+    };
+    if vis.radar {
+        push(HudPanel::Radar);
+    }
+    if vis.top_bar {
+        push(HudPanel::TopBar);
+    }
+    if vis.target_bars || vis.gta_panels {
+        if vis.target_bars {
+            push(HudPanel::TargetBar);
+        }
+    }
+    if vis.telemetry {
+        push(HudPanel::Telemetry);
+    }
+    if vis.killfeed {
+        push(HudPanel::Killfeed);
+    }
+    if vis.health_compact {
+        push(HudPanel::Health);
+    }
+    if vis.body_parts {
+        push(HudPanel::BodyParts);
+    }
+    if vis.weapon {
+        push(HudPanel::Weapon);
+    }
+    if vis.gta_panels {
+        push(HudPanel::Objective);
+        push(HudPanel::InteractionPrompt);
+    }
+    if vis.raid_panels {
+        push(HudPanel::RaidStatus);
+    }
+    if vis.buy_menu {
+        push(HudPanel::BuyMenu);
+    }
+    // Every gameplay mode draws the top-left mode badge strip.
+    push(HudPanel::ModeBadge);
+    // The click-to-lock prompt shares the centre with the crosshair but is not
+    // shown while the buy menu is open.
+    if vis.crosshair && !vis.buy_menu {
+        push(HudPanel::CenterPrompt);
+    }
+    panels
 }
 
 /// Full-screen pre-game splash menu (Single Player / Multiplayer / Settings).
 pub fn build_splash_menu(
     hud: &mut Hud2d,
-    size: (u32, u32),
+    layout: &UiLayout,
     menu: &SplashMenu,
     settings: &SettingsValues,
 ) {
     hud.clear();
-    let w = size.0 as f32;
-    let h = size.1 as f32;
+    let mut ui = Ui::new(hud, layout);
+    let (w, h) = ui.layout.physical;
+    let (dw, _dh) = ui.design();
 
-    hud.push_rect(0.0, 0.0, w, h, [0.012, 0.018, 0.030, 0.94]);
-    hud.push_rect(0.0, 0.0, 6.0, h, [0.10, 0.90, 0.70, 0.90]);
-    hud.push_rect(0.0, h - 4.0, w, 4.0, NEON_MAGENTA);
+    ui.hud
+        .push_rect(0.0, 0.0, w, h, [0.012, 0.018, 0.030, 0.94]);
+    ui.hud
+        .push_rect(0.0, 0.0, ui.layout.px(6.0), h, [0.10, 0.90, 0.70, 0.90]);
+    ui.hud.push_rect(
+        0.0,
+        h - ui.layout.px(4.0),
+        w,
+        ui.layout.px(4.0),
+        NEON_MAGENTA,
+    );
 
-    let x = (w * 0.10).clamp(56.0, 180.0);
-    hud.push_text(x, 64.0, 8.0, "GTCSA", [0.95, 0.98, 1.0, 1.0]);
-    hud.push_text(
+    let x = (dw * 0.10).clamp(56.0, 180.0) - 16.0;
+    ui.text(
+        UiAnchor::TopLeft,
+        x,
+        48.0,
+        8.0,
+        "GTCSA",
+        [0.95, 0.98, 1.0, 1.0],
+    );
+    ui.text(
+        UiAnchor::TopLeft,
         x + 6.0,
-        132.0,
+        116.0,
         2.2,
         "CYBERPUNK HONG KONG TACTICAL SHOOTER",
         NEON_TEAL,
     );
-    hud.push_text(
+    ui.text(
+        UiAnchor::TopLeft,
         x + 6.0,
-        160.0,
+        144.0,
         1.6,
         "CS3 ENGINE - RUST + WGPU - 128 HZ FIXED STEP",
         MUTED_TEXT,
     );
 
     match menu.screen() {
-        SplashScreen::Main => draw_splash_main(hud, size, menu, x),
-        SplashScreen::ModeSelect => draw_mode_select_page(hud, size, menu, x),
-        SplashScreen::Settings => draw_settings_page(hud, size, menu, settings, x),
+        SplashScreen::Main => draw_splash_main(&mut ui, menu, x),
+        SplashScreen::ModeSelect => draw_mode_select_page(&mut ui, menu, x),
+        SplashScreen::Settings => draw_settings_page(&mut ui, menu, settings, x),
     }
 
-    hud.push_rect(0.0, h - 42.0, w, 42.0, [0.03, 0.05, 0.08, 0.92]);
+    let footer_h = ui.layout.px(42.0);
+    ui.hud
+        .push_rect(0.0, h - footer_h, w, footer_h, [0.03, 0.05, 0.08, 0.92]);
     let footer = match menu.screen() {
         SplashScreen::Main => "UP/DOWN SELECT   ENTER CONFIRM   ESC QUIT",
         SplashScreen::ModeSelect => "UP/DOWN SELECT MODE   ENTER START   ESC BACK",
         SplashScreen::Settings => "UP/DOWN SELECT   LEFT/RIGHT ADJUST   [R] RESET   ENTER/ESC BACK",
     };
-    hud.push_text(x, h - 27.0, 1.6, footer, [0.55, 0.66, 0.78, 1.0]);
+    ui.text(
+        UiAnchor::BottomLeft,
+        x,
+        -11.0,
+        1.6,
+        footer,
+        [0.55, 0.66, 0.78, 1.0],
+    );
     let ver = "GTCSA 0.2.2 - CS3";
-    hud.push_text(
-        w - x - text_width(ver, 1.4),
-        h - 25.0,
+    ui.text_right(
+        UiAnchor::BottomRight,
+        -x,
+        -9.0,
         1.4,
         ver,
         [0.45, 0.55, 0.66, 1.0],
@@ -86,28 +378,50 @@ pub fn build_splash_menu(
 /// preset to the live renderer immediately; `Resume` or Esc closes the overlay.
 pub fn build_pause_menu(
     hud: &mut Hud2d,
-    size: (u32, u32),
+    layout: &UiLayout,
     pause: &PauseMenu,
     settings: &SettingsValues,
 ) {
     hud.clear();
-    let w = size.0 as f32;
-    let h = size.1 as f32;
-    hud.push_rect(0.0, 0.0, w, h, [0.008, 0.012, 0.020, 0.72]);
-    hud.push_rect(0.0, 0.0, 6.0, h, [0.10, 0.90, 0.70, 0.90]);
+    let mut ui = Ui::new(hud, layout);
+    let (w, h) = ui.layout.physical;
+    let (dw, dh) = ui.design();
+    ui.hud
+        .push_rect(0.0, 0.0, w, h, [0.008, 0.012, 0.020, 0.72]);
+    ui.hud
+        .push_rect(0.0, 0.0, ui.layout.px(6.0), h, [0.10, 0.90, 0.70, 0.90]);
 
-    let panel_w = 620.0_f32.min(w - 80.0).max(380.0);
-    let panel_h = 360.0;
-    let px = (w - panel_w) * 0.5;
-    let py = (h - panel_h) * 0.5;
-    hud.push_rect(px, py, panel_w, panel_h, [0.025, 0.040, 0.065, 0.96]);
-    hud.push_rect(px, py, panel_w, 3.0, NEON_TEAL);
-    hud.push_rect(px, py + panel_h - 3.0, panel_w, 3.0, NEON_MAGENTA);
+    let panel_w = 620.0_f32.min(dw - 80.0).max(380.0);
+    let panel_h = 360.0_f32.min(dh - 60.0);
+    let panel = ui.layout.rect(
+        UiAnchor::Center,
+        -panel_w * 0.5,
+        -panel_h * 0.5,
+        panel_w,
+        panel_h,
+    );
+    ui.fill(panel, [0.025, 0.040, 0.065, 0.96]);
+    ui.fill(
+        UiRect {
+            h: ui.layout.px(3.0),
+            ..panel
+        },
+        NEON_TEAL,
+    );
+    ui.fill(
+        UiRect {
+            y: panel.bottom() - ui.layout.px(3.0),
+            h: ui.layout.px(3.0),
+            ..panel
+        },
+        NEON_MAGENTA,
+    );
 
-    hud.push_text(px + 34.0, py + 30.0, 4.2, "PAUSED", [0.95, 0.98, 1.0, 1.0]);
-    hud.push_text(
-        px + 36.0,
-        py + 86.0,
+    ui.text_in(panel, 34.0, 30.0, 4.2, "PAUSED", [0.95, 0.98, 1.0, 1.0]);
+    ui.text_in(
+        panel,
+        36.0,
+        86.0,
         1.6,
         "CHANGES APPLY TO THE LIVE RENDERER",
         MUTED_TEXT,
@@ -115,15 +429,18 @@ pub fn build_pause_menu(
 
     let row_w = panel_w - 68.0;
     let row_h = 56.0;
-    let row_x = px + 34.0;
     for (idx, item) in PauseItem::ALL.iter().enumerate() {
-        let y = py + 124.0 + idx as f32 * (row_h + 12.0);
-        let selected = idx == pause.index();
-        hud.push_rect(
-            row_x,
-            y,
+        let y = 124.0 + idx as f32 * (row_h + 12.0);
+        let row = ui.layout.rect(
+            UiAnchor::TopLeft,
+            panel.x / ui.layout.unit + 34.0,
+            panel.y / ui.layout.unit + y,
             row_w,
             row_h,
+        );
+        let selected = idx == pause.index();
+        ui.fill(
+            row,
             if selected {
                 [0.06, 0.20, 0.17, 0.96]
             } else {
@@ -131,68 +448,75 @@ pub fn build_pause_menu(
             },
         );
         if selected {
-            hud.push_rect(row_x, y, 6.0, row_h, NEON_TEAL);
+            ui.fill(
+                UiRect {
+                    w: ui.layout.px(6.0),
+                    ..row
+                },
+                NEON_TEAL,
+            );
         }
         let label_col = if selected {
             [0.85, 1.0, 0.92, 1.0]
         } else {
             [0.80, 0.86, 0.94, 1.0]
         };
-        hud.push_text(row_x + 24.0, y + 16.0, 2.2, item.label(), label_col);
+        ui.text_in(row, 24.0, 16.0, 2.2, item.label(), label_col);
         if *item == PauseItem::Quality {
             let value = settings.quality.label();
-            hud.push_text(
-                row_x + row_w - 24.0 - text_width(value, 2.2),
-                y + 16.0,
+            ui.text_right_in(
+                row,
+                24.0,
+                16.0,
                 2.2,
                 value,
                 if selected { NEON_AMBER } else { MUTED_TEXT },
             );
-            if selected {
-                let value_x = row_x + row_w - 24.0 - text_width(value, 2.2);
-                hud.push_text(value_x - 22.0, y + 16.0, 2.0, "<", NEON_TEAL);
-            }
         }
     }
 
-    hud.push_text(
-        px + 34.0,
-        py + panel_h - 66.0,
+    ui.text_in(
+        panel,
+        34.0,
+        panel_h - 66.0,
         1.5,
         settings.quality.summary(),
         [0.62, 0.76, 0.88, 1.0],
     );
-    hud.push_text(
-        px + 34.0,
-        py + panel_h - 36.0,
+    ui.text_in(
+        panel,
+        34.0,
+        panel_h - 36.0,
         1.6,
         "UP/DOWN SELECT   LEFT/RIGHT CHANGE QUALITY   ENTER/ESC RESUME",
         [0.55, 0.66, 0.78, 1.0],
     );
 }
 
-fn draw_splash_main(hud: &mut Hud2d, size: (u32, u32), menu: &SplashMenu, x: f32) {
-    let w = size.0 as f32;
-    let h = size.1 as f32;
-    let row_w = 560.0_f32.min(w - x * 2.0).max(340.0);
+fn draw_splash_main(ui: &mut Ui<'_>, menu: &SplashMenu, x: f32) {
+    let (dw, dh) = ui.design();
+    let row_w = 560.0_f32.min(dw - 32.0 - x * 2.0).max(340.0);
     let row_h = 58.0;
     let gap = 16.0;
-    let list_y = (h * 0.34).max(196.0);
+    let list_y = (dh * 0.34).max(196.0);
 
     for (idx, item) in SplashItem::ALL.iter().enumerate() {
         let y = list_y + idx as f32 * (row_h + gap);
+        let row = ui.layout.rect(UiAnchor::TopLeft, x, y, row_w, row_h);
         let selected = idx == menu.splash_index();
-        let bg = if selected {
-            [0.06, 0.20, 0.17, 0.96]
-        } else {
-            [0.035, 0.055, 0.085, 0.86]
-        };
-        hud.push_rect(x, y, row_w, row_h, bg);
-        hud.push_rect(
-            x,
-            y,
-            row_w,
-            2.0,
+        ui.fill(
+            row,
+            if selected {
+                [0.06, 0.20, 0.17, 0.96]
+            } else {
+                [0.035, 0.055, 0.085, 0.86]
+            },
+        );
+        ui.fill(
+            UiRect {
+                h: ui.layout.px(2.0),
+                ..row
+            },
             if selected {
                 NEON_TEAL
             } else {
@@ -200,18 +524,25 @@ fn draw_splash_main(hud: &mut Hud2d, size: (u32, u32), menu: &SplashMenu, x: f32
             },
         );
         if selected {
-            hud.push_rect(x, y, 6.0, row_h, NEON_TEAL);
+            ui.fill(
+                UiRect {
+                    w: ui.layout.px(6.0),
+                    ..row
+                },
+                NEON_TEAL,
+            );
         }
         let label_col = if selected {
             [0.85, 1.0, 0.92, 1.0]
         } else {
             [0.80, 0.86, 0.94, 1.0]
         };
-        hud.push_text(x + 26.0, y + 16.0, 3.0, item.label(), label_col);
+        ui.text_in(row, 26.0, 16.0, 3.0, item.label(), label_col);
         let num = format!("[{}]", idx + 1);
-        hud.push_text(
-            x + row_w - 20.0 - text_width(&num, 1.9),
-            y + 22.0,
+        ui.text_right_in(
+            row,
+            20.0,
+            22.0,
             1.9,
             &num,
             if selected { NEON_AMBER } else { MUTED_TEXT },
@@ -219,24 +550,32 @@ fn draw_splash_main(hud: &mut Hud2d, size: (u32, u32), menu: &SplashMenu, x: f32
     }
 
     let desc_y = list_y + 3.0 * (row_h + gap) + 6.0;
-    if desc_y + 44.0 < h - 46.0 {
+    if desc_y + 44.0 < dh - 46.0 {
         let desc = menu.selected_item().description();
-        hud.push_rect(x, desc_y, row_w, 34.0, [0.03, 0.05, 0.08, 0.88]);
-        hud.push_rect(x, desc_y, 3.0, 34.0, NEON_AMBER);
-        hud.push_text(x + 16.0, desc_y + 11.0, 1.7, desc, [0.90, 0.94, 1.0, 1.0]);
+        let row = ui.layout.rect(UiAnchor::TopLeft, x, desc_y, row_w, 34.0);
+        ui.fill(row, [0.03, 0.05, 0.08, 0.88]);
+        ui.fill(
+            UiRect {
+                w: ui.layout.px(3.0),
+                ..row
+            },
+            NEON_AMBER,
+        );
+        ui.text_in(row, 16.0, 11.0, 1.7, desc, [0.90, 0.94, 1.0, 1.0]);
     }
 
     // Right-hand info column: engine/session summary.
     let panel_x = x + row_w + 48.0;
-    if panel_x + 220.0 < w {
-        hud.push_rect(
+    if panel_x + 220.0 < dw {
+        let panel = ui.layout.rect(
+            UiAnchor::TopLeft,
             panel_x,
             list_y,
             300.0,
             3.0 * (row_h + gap) - gap,
-            [0.03, 0.05, 0.08, 0.80],
         );
-        hud.push_text(panel_x + 20.0, list_y + 18.0, 2.0, "SESSION", NEON_MAGENTA);
+        ui.fill(panel, [0.03, 0.05, 0.08, 0.80]);
+        ui.text_in(panel, 20.0, 18.0, 2.0, "SESSION", NEON_MAGENTA);
         let lines = [
             "MODE  OFFLINE OR ONLINE",
             "MAP   HK CYBERPUNK",
@@ -244,24 +583,21 @@ fn draw_splash_main(hud: &mut Hud2d, size: (u32, u32), menu: &SplashMenu, x: f32
             "INPUT 3RD PERSON TACTICAL",
         ];
         for (i, line) in lines.iter().enumerate() {
-            hud.push_text(
-                panel_x + 20.0,
-                list_y + 54.0 + i as f32 * 26.0,
-                1.5,
-                line,
-                MUTED_TEXT,
-            );
+            ui.text_in(panel, 20.0, 54.0 + i as f32 * 26.0, 1.5, line, MUTED_TEXT);
         }
-        hud.push_rect(
-            panel_x + 20.0,
-            list_y + 180.0,
-            260.0,
-            2.0,
+        ui.fill(
+            UiRect {
+                x: panel.x + ui.layout.px(20.0),
+                y: panel.y + ui.layout.px(180.0),
+                w: ui.layout.px(260.0),
+                h: ui.layout.px(2.0),
+            },
             [0.10, 0.18, 0.24, 1.0],
         );
-        hud.push_text(
-            panel_x + 20.0,
-            list_y + 200.0,
+        ui.text_in(
+            panel,
+            20.0,
+            200.0,
             1.5,
             "SELECT A MODE TO BEGIN",
             [0.55, 0.95, 0.72, 1.0],
@@ -269,17 +605,25 @@ fn draw_splash_main(hud: &mut Hud2d, size: (u32, u32), menu: &SplashMenu, x: f32
     }
 }
 
-fn draw_mode_select_page(hud: &mut Hud2d, size: (u32, u32), menu: &SplashMenu, x: f32) {
-    let w = size.0 as f32;
-    let h = size.1 as f32;
-    let row_w = 560.0_f32.min(w - x * 2.0).max(340.0);
+fn draw_mode_select_page(ui: &mut Ui<'_>, menu: &SplashMenu, x: f32) {
+    let (dw, dh) = ui.design();
+    let row_w = 560.0_f32.min(dw - 32.0 - x * 2.0).max(340.0);
     let row_h = 58.0;
     let gap = 16.0;
-    let list_y = (h * 0.34).max(210.0);
+    let list_y = (dh * 0.34).max(210.0);
 
-    hud.push_text(x, list_y - 42.0, 2.3, "SINGLE PLAYER", NEON_AMBER);
-    hud.push_text(
-        x + text_width("SINGLE PLAYER", 2.3) + 18.0,
+    ui.text(
+        UiAnchor::TopLeft,
+        x,
+        list_y - 42.0,
+        2.3,
+        "SINGLE PLAYER",
+        NEON_AMBER,
+    );
+    let heading_w = ui.text_w("SINGLE PLAYER", 2.3);
+    ui.text(
+        UiAnchor::TopLeft,
+        x + heading_w + 18.0,
         list_y - 38.0,
         1.5,
         "OFFLINE MATCH AGAINST TACTICAL BOTS",
@@ -292,18 +636,21 @@ fn draw_mode_select_page(hud: &mut Hud2d, size: (u32, u32), menu: &SplashMenu, x
     ];
     for (idx, mode) in SINGLE_PLAYER_MODES.iter().enumerate() {
         let y = list_y + idx as f32 * (row_h + gap);
+        let row = ui.layout.rect(UiAnchor::TopLeft, x, y, row_w, row_h);
         let selected = idx == menu.mode_index();
-        let bg = if selected {
-            [0.06, 0.20, 0.17, 0.96]
-        } else {
-            [0.035, 0.055, 0.085, 0.86]
-        };
-        hud.push_rect(x, y, row_w, row_h, bg);
-        hud.push_rect(
-            x,
-            y,
-            row_w,
-            2.0,
+        ui.fill(
+            row,
+            if selected {
+                [0.06, 0.20, 0.17, 0.96]
+            } else {
+                [0.035, 0.055, 0.085, 0.86]
+            },
+        );
+        ui.fill(
+            UiRect {
+                h: ui.layout.px(2.0),
+                ..row
+            },
             if selected {
                 NEON_TEAL
             } else {
@@ -311,25 +658,33 @@ fn draw_mode_select_page(hud: &mut Hud2d, size: (u32, u32), menu: &SplashMenu, x
             },
         );
         if selected {
-            hud.push_rect(x, y, 6.0, row_h, NEON_TEAL);
+            ui.fill(
+                UiRect {
+                    w: ui.layout.px(6.0),
+                    ..row
+                },
+                NEON_TEAL,
+            );
         }
         let label_col = if selected {
             [0.85, 1.0, 0.92, 1.0]
         } else {
             [0.80, 0.86, 0.94, 1.0]
         };
-        hud.push_text(x + 26.0, y + 14.0, 2.6, mode.display_name(), label_col);
-        hud.push_text(
-            x + 26.0,
-            y + 40.0,
+        ui.text_in(row, 26.0, 14.0, 2.6, mode.display_name(), label_col);
+        ui.text_in(
+            row,
+            26.0,
+            40.0,
             1.5,
             descriptions[idx],
             [0.62, 0.72, 0.82, 1.0],
         );
         let num = format!("[{}]", idx + 1);
-        hud.push_text(
-            x + row_w - 20.0 - text_width(&num, 1.9),
-            y + 22.0,
+        ui.text_right_in(
+            row,
+            20.0,
+            22.0,
             1.9,
             &num,
             if selected { NEON_AMBER } else { MUTED_TEXT },
@@ -338,22 +693,17 @@ fn draw_mode_select_page(hud: &mut Hud2d, size: (u32, u32), menu: &SplashMenu, x
 
     // Right-hand panel: the selected mode's rule summary.
     let panel_x = x + row_w + 48.0;
-    if panel_x + 220.0 < w {
+    if panel_x + 220.0 < dw {
         let mode = menu.selected_single_mode();
-        hud.push_rect(
+        let panel = ui.layout.rect(
+            UiAnchor::TopLeft,
             panel_x,
             list_y,
             300.0,
             2.0 * (row_h + gap) - gap,
-            [0.03, 0.05, 0.08, 0.80],
         );
-        hud.push_text(
-            panel_x + 20.0,
-            list_y + 18.0,
-            2.0,
-            mode.label(),
-            NEON_MAGENTA,
-        );
+        ui.fill(panel, [0.03, 0.05, 0.08, 0.80]);
+        ui.text_in(panel, 20.0, 18.0, 2.0, mode.label(), NEON_MAGENTA);
         let lines: [&str; 4] = match mode {
             GameMode::Hunt => [
                 "TARGETS 3 HIGH VALUE BOTS",
@@ -369,24 +719,21 @@ fn draw_mode_select_page(hud: &mut Hud2d, size: (u32, u32), menu: &SplashMenu, x
             ],
         };
         for (i, line) in lines.iter().enumerate() {
-            hud.push_text(
-                panel_x + 20.0,
-                list_y + 54.0 + i as f32 * 26.0,
-                1.5,
-                line,
-                MUTED_TEXT,
-            );
+            ui.text_in(panel, 20.0, 54.0 + i as f32 * 26.0, 1.5, line, MUTED_TEXT);
         }
-        hud.push_rect(
-            panel_x + 20.0,
-            list_y + 176.0,
-            260.0,
-            2.0,
+        ui.fill(
+            UiRect {
+                x: panel.x + ui.layout.px(20.0),
+                y: panel.y + ui.layout.px(176.0),
+                w: ui.layout.px(260.0),
+                h: ui.layout.px(2.0),
+            },
             [0.10, 0.18, 0.24, 1.0],
         );
-        hud.push_text(
-            panel_x + 20.0,
-            list_y + 196.0,
+        ui.text_in(
+            panel,
+            20.0,
+            196.0,
             1.5,
             "PRESS ENTER TO DEPLOY",
             [0.55, 0.95, 0.72, 1.0],
@@ -394,24 +741,25 @@ fn draw_mode_select_page(hud: &mut Hud2d, size: (u32, u32), menu: &SplashMenu, x
     }
 }
 
-fn draw_settings_page(
-    hud: &mut Hud2d,
-    size: (u32, u32),
-    menu: &SplashMenu,
-    settings: &SettingsValues,
-    x: f32,
-) {
-    let w = size.0 as f32;
-    let h = size.1 as f32;
-    let row_w = 760.0_f32.min(w - x * 2.0).max(420.0);
+fn draw_settings_page(ui: &mut Ui<'_>, menu: &SplashMenu, settings: &SettingsValues, x: f32) {
+    let (dw, dh) = ui.design();
+    let row_w = 760.0_f32.min(dw - 32.0 - x * 2.0).max(420.0);
     let row_h = 52.0;
     let gap = 10.0;
-    let list_y = (h * 0.32).max(200.0);
+    let list_y = (dh * 0.32).max(200.0);
 
-    hud.push_text(x, list_y - 38.0, 2.3, "SETTINGS", NEON_AMBER);
-    let sub_x = x + text_width("SETTINGS", 2.3) + 18.0;
-    hud.push_text(
-        sub_x,
+    ui.text(
+        UiAnchor::TopLeft,
+        x,
+        list_y - 38.0,
+        2.3,
+        "SETTINGS",
+        NEON_AMBER,
+    );
+    let heading_w = ui.text_w("SETTINGS", 2.3);
+    ui.text(
+        UiAnchor::TopLeft,
+        x + heading_w + 18.0,
         list_y - 34.0,
         1.5,
         "APPLIED LIVE TO THE RENDERER",
@@ -420,18 +768,21 @@ fn draw_settings_page(
 
     for (idx, item) in SettingsItem::ALL.iter().enumerate() {
         let y = list_y + idx as f32 * (row_h + gap);
+        let row = ui.layout.rect(UiAnchor::TopLeft, x, y, row_w, row_h);
         let selected = idx == menu.settings_index();
-        let bg = if selected {
-            [0.06, 0.20, 0.17, 0.96]
-        } else {
-            [0.035, 0.055, 0.085, 0.86]
-        };
-        hud.push_rect(x, y, row_w, row_h, bg);
-        hud.push_rect(
-            x,
-            y,
-            row_w,
-            2.0,
+        ui.fill(
+            row,
+            if selected {
+                [0.06, 0.20, 0.17, 0.96]
+            } else {
+                [0.035, 0.055, 0.085, 0.86]
+            },
+        );
+        ui.fill(
+            UiRect {
+                h: ui.layout.px(2.0),
+                ..row
+            },
             if selected {
                 NEON_TEAL
             } else {
@@ -439,35 +790,42 @@ fn draw_settings_page(
             },
         );
         if selected {
-            hud.push_rect(x, y, 6.0, row_h, NEON_TEAL);
+            ui.fill(
+                UiRect {
+                    w: ui.layout.px(6.0),
+                    ..row
+                },
+                NEON_TEAL,
+            );
         }
         let label_col = if selected {
             [0.85, 1.0, 0.92, 1.0]
         } else {
             [0.80, 0.86, 0.94, 1.0]
         };
-        hud.push_text(x + 26.0, y + 15.0, 2.2, item.label(), label_col);
+        ui.text_in(row, 26.0, 15.0, 2.2, item.label(), label_col);
 
         let value = settings.value_text(*item);
         let value_scale = 2.4;
-        let value_x = x + row_w - 30.0 - text_width(&value, value_scale);
         let value_col = if selected {
             NEON_AMBER
         } else {
             [0.70, 0.80, 0.90, 1.0]
         };
-        hud.push_text(value_x, y + 13.0, value_scale, &value, value_col);
-
-        if selected {
-            hud.push_text(value_x - 26.0, y + 18.0, 2.0, "-", NEON_TEAL);
-            hud.push_text(x + row_w - 18.0, y + 18.0, 2.0, "+", NEON_TEAL);
-        }
+        ui.text_right_in(row, 30.0, 13.0, value_scale, &value, value_col);
     }
 
     let hint_y = list_y + SettingsItem::ALL.len() as f32 * (row_h + gap) + 4.0;
-    hud.push_rect(x, hint_y, row_w, 34.0, [0.03, 0.05, 0.08, 0.88]);
-    hud.push_rect(x, hint_y, 3.0, 34.0, NEON_AMBER);
-    let hint = match menu.selected_setting() {
+    let hint = ui.layout.rect(UiAnchor::TopLeft, x, hint_y, row_w, 34.0);
+    ui.fill(hint, [0.03, 0.05, 0.08, 0.88]);
+    ui.fill(
+        UiRect {
+            w: ui.layout.px(3.0),
+            ..hint
+        },
+        NEON_AMBER,
+    );
+    let text = match menu.selected_setting() {
         SettingsItem::Quality => format!(
             "{} - {}",
             menu.selected_setting().hint(),
@@ -475,7 +833,7 @@ fn draw_settings_page(
         ),
         other => other.hint().to_string(),
     };
-    hud.push_text(x + 16.0, hint_y + 11.0, 1.7, &hint, [0.90, 0.94, 1.0, 1.0]);
+    ui.text_in(hint, 16.0, 11.0, 1.7, &text, [0.90, 0.94, 1.0, 1.0]);
 }
 
 pub struct LobbyHudState<'a> {
@@ -667,7 +1025,7 @@ impl HudVisibility {
 #[allow(clippy::too_many_arguments)]
 pub fn build_hud(
     hud: &mut Hud2d,
-    size: (u32, u32),
+    layout: &UiLayout,
     player: &LocalPlayer,
     bots: &[Bot],
     match_state: &MatchState,
@@ -683,16 +1041,16 @@ pub fn build_hud(
     acoustic_label: &str,
 ) {
     hud.clear();
-    let w = size.0 as f32;
-    let h = size.1 as f32;
+    let mut ui = Ui::new(hud, layout);
+    let (w, h) = ui.layout.physical;
     let cx = w * 0.5;
     let cy = h * 0.5;
 
     // The lobby is a modal overlay: skip the busy in-game HUD so its many text
     // quads do not exhaust the fixed HUD vertex buffer before the 6th card.
     if lobby.open {
-        hud.push_rect(0.0, 0.0, w, h, [0.02, 0.03, 0.05, 0.45]);
-        push_lobby_overlay(hud, size, lobby);
+        ui.hud.push_rect(0.0, 0.0, w, h, [0.02, 0.03, 0.05, 0.45]);
+        push_lobby_overlay(&mut ui, lobby);
         return;
     }
 
@@ -707,10 +1065,12 @@ pub fn build_hud(
     let vis = HudVisibility::for_mode(hud_mode);
     if summary_only {
         if !match_state.status_banner.is_empty() {
-            hud.push_rect(cx - 210.0, cy - 40.0, 420.0, 42.0, [0.05, 0.07, 0.10, 0.82]);
-            hud.push_text(
-                cx - 195.0,
-                cy - 28.0,
+            let banner = ui.layout.rect(UiAnchor::Center, 0.0, -40.0, 420.0, 42.0);
+            ui.fill(banner, [0.05, 0.07, 0.10, 0.82]);
+            ui.text_in(
+                banner,
+                15.0,
+                10.0,
                 2.2,
                 &match_state.status_banner,
                 [1.0, 0.9, 0.3, 1.0],
@@ -722,18 +1082,43 @@ pub fn build_hud(
     // 1. Dynamic CS Crosshair (or AWP Scope overlay)
     if vis.crosshair {
         if player.scoped {
-            hud.push_rect(0.0, cy - 1.0, w, 2.0, [0.05, 0.05, 0.05, 0.9]);
-            hud.push_rect(cx - 1.0, 0.0, 2.0, h, [0.05, 0.05, 0.05, 0.9]);
-            hud.push_rect(cx - 3.0, cy - 3.0, 6.0, 6.0, [1.0, 0.15, 0.15, 0.95]);
+            ui.hud.push_rect(
+                0.0,
+                cy - ui.layout.px(1.0),
+                w,
+                ui.layout.px(2.0),
+                [0.05, 0.05, 0.05, 0.9],
+            );
+            ui.hud.push_rect(
+                cx - ui.layout.px(1.0),
+                0.0,
+                ui.layout.px(2.0),
+                h,
+                [0.05, 0.05, 0.05, 0.9],
+            );
+            ui.hud.push_rect(
+                cx - ui.layout.px(3.0),
+                cy - ui.layout.px(3.0),
+                ui.layout.px(6.0),
+                ui.layout.px(6.0),
+                [1.0, 0.15, 0.15, 0.95],
+            );
         } else {
             let speed = Vec3::new(player.controller.vel.x, 0.0, player.controller.vel.z).length();
-            let spread_px = 5.0 + speed * 2.2 + player.recoil_pitch * 260.0;
-            let len = 8.0;
+            let spread = ui
+                .layout
+                .px(5.0 + speed * 2.2 + player.recoil_pitch * 260.0);
+            let len = ui.layout.px(8.0);
+            let thick = ui.layout.px(2.0);
             let col = [0.2, 1.0, 0.35, 0.92];
-            hud.push_rect(cx - spread_px - len, cy - 1.0, len, 2.0, col);
-            hud.push_rect(cx + spread_px, cy - 1.0, len, 2.0, col);
-            hud.push_rect(cx - 1.0, cy - spread_px - len, 2.0, len, col);
-            hud.push_rect(cx - 1.0, cy + spread_px, 2.0, len, col);
+            ui.hud
+                .push_rect(cx - spread - len, cy - thick * 0.5, len, thick, col);
+            ui.hud
+                .push_rect(cx + spread, cy - thick * 0.5, len, thick, col);
+            ui.hud
+                .push_rect(cx - thick * 0.5, cy - spread - len, thick, len, col);
+            ui.hud
+                .push_rect(cx - thick * 0.5, cy + spread, thick, len, col);
         }
     }
 
@@ -748,23 +1133,36 @@ pub fn build_hud(
             } else {
                 [1.0, 1.0, 1.0, alpha]
             };
-            let d0 = 6.0;
-            let d1 = if hm.headshot { 16.0 } else { 13.0 };
-            let thick = if hm.killed { 3.2 } else { 2.2 };
-            hud.push_line(cx - d0, cy - d0, cx - d1, cy - d1, thick, col);
-            hud.push_line(cx + d0, cy - d0, cx + d1, cy - d1, thick, col);
-            hud.push_line(cx - d0, cy + d0, cx - d1, cy + d1, thick, col);
-            hud.push_line(cx + d0, cy + d0, cx + d1, cy + d1, thick, col);
+            let d0 = ui.layout.px(6.0);
+            let d1 = ui.layout.px(if hm.headshot { 16.0 } else { 13.0 });
+            let thick = ui.layout.px(if hm.killed { 3.2 } else { 2.2 });
+            ui.hud
+                .push_line(cx - d0, cy - d0, cx - d1, cy - d1, thick, col);
+            ui.hud
+                .push_line(cx + d0, cy - d0, cx + d1, cy - d1, thick, col);
+            ui.hud
+                .push_line(cx - d0, cy + d0, cx - d1, cy + d1, thick, col);
+            ui.hud
+                .push_line(cx + d0, cy + d0, cx + d1, cy + d1, thick, col);
             if hm.headshot {
-                hud.push_text(
-                    cx - 42.0,
-                    cy + 26.0,
+                let label = if hm.killed { "HEADSHOT!" } else { "DINK!" };
+                let tw = ui.text_w(label, 2.0);
+                ui.text_at(
+                    cx - tw * 0.5 * ui.layout.unit,
+                    cy + ui.layout.px(26.0),
                     2.0,
-                    if hm.killed { "HEADSHOT!" } else { "DINK!" },
+                    label,
                     col,
                 );
             } else if hm.killed {
-                hud.push_text(cx - 24.0, cy + 26.0, 2.0, "KILL", col);
+                let tw = ui.text_w("KILL", 2.0);
+                ui.text_at(
+                    cx - tw * 0.5 * ui.layout.unit,
+                    cy + ui.layout.px(26.0),
+                    2.0,
+                    "KILL",
+                    col,
+                );
             }
         }
     }
@@ -773,60 +1171,73 @@ pub fn build_hud(
     if vis.damage_arcs {
         let fwd = player.forward();
         let right = player.right();
+        let radius = ui.layout.px(82.0);
+        let size = ui.layout.px(20.0);
         for dmg in &player.damage_arcs {
             let to_src = (dmg.source_pos - player.controller.pos).normalize_or_zero();
             let angle = to_src.dot(right).atan2(to_src.dot(fwd));
-            let r = 82.0;
-            let px = cx + angle.sin() * r;
-            let py = cy - angle.cos() * r;
+            let px = cx + angle.sin() * radius;
+            let py = cy - angle.cos() * radius;
             let a = (dmg.timer / 1.4).clamp(0.0, 1.0);
-            hud.push_rect(px - 10.0, py - 10.0, 20.0, 20.0, [1.0, 0.1, 0.1, a * 0.85]);
+            ui.hud.push_rect(
+                px - size * 0.5,
+                py - size * 0.5,
+                size,
+                size,
+                [1.0, 0.1, 0.1, a * 0.85],
+            );
         }
     }
 
     // 4. Top Match Bar (mode-specific clock vs Deathmatch vs CT/T rounds)
     let secs = match_state.timer.max(0.0) as u32;
     if vis.top_bar {
+        let bar = panel_rect(layout, hud_mode, HudPanel::TopBar);
         if let Some(raid) = raid {
             let secs = raid.time_left.max(0.0) as u32;
-            hud.push_rect(cx - 170.0, 12.0, 340.0, 38.0, [0.05, 0.07, 0.10, 0.80]);
-            hud.push_text(
-                cx - 156.0,
-                22.0,
+            ui.fill(bar, [0.05, 0.07, 0.10, 0.80]);
+            ui.text_in(
+                bar,
+                14.0,
+                8.0,
                 2.2,
                 &format!("RAID {:02}:{:02}", secs / 60, secs % 60),
                 [1.0, 0.82, 0.30, 1.0],
             );
-            hud.push_text(
-                cx + 18.0,
-                22.0,
+            ui.text_right_in(
+                bar,
+                14.0,
+                8.0,
                 1.9,
                 &format!("LOOT ${}", raid.carried_value()),
                 [0.45, 1.0, 0.70, 1.0],
             );
         } else if let Some(hunt) = mode.hunt {
             let secs = hunt.time_left.max(0.0) as u32;
-            hud.push_rect(cx - 150.0, 12.0, 300.0, 38.0, [0.05, 0.07, 0.10, 0.78]);
-            hud.push_text(
-                cx - 136.0,
-                22.0,
+            ui.fill(bar, [0.05, 0.07, 0.10, 0.78]);
+            ui.text_in(
+                bar,
+                14.0,
+                8.0,
                 2.3,
                 &format!("HUNT {:02}:{:02}", secs / 60, secs % 60),
                 [1.0, 0.82, 0.30, 1.0],
             );
-            hud.push_text(
-                cx + 22.0,
-                22.0,
+            ui.text_right_in(
+                bar,
+                14.0,
+                8.0,
                 2.1,
                 &format!("TARGET {}/{}", hunt.stage_number(), HUNT_TARGET_COUNT),
                 [1.0, 1.0, 1.0, 1.0],
             );
         } else if let Some(race) = mode.gunrace {
             let secs = race.time_left.max(0.0) as u32;
-            hud.push_rect(cx - 170.0, 12.0, 340.0, 38.0, [0.05, 0.07, 0.10, 0.78]);
-            hud.push_text(
-                cx - 156.0,
-                22.0,
+            ui.fill(bar, [0.05, 0.07, 0.10, 0.78]);
+            ui.text_in(
+                bar,
+                14.0,
+                8.0,
                 2.2,
                 &format!("GUNRACE {:02}:{:02}", secs / 60, secs % 60),
                 [0.55, 0.90, 1.0, 1.0],
@@ -835,12 +1246,13 @@ pub fn build_hud(
                 .leader()
                 .map(|id| format!("LEAD P{id}"))
                 .unwrap_or_else(|| String::from("NO PLAYERS"));
-            hud.push_text(cx + 28.0, 22.0, 2.0, &leader, [1.0, 1.0, 1.0, 1.0]);
+            ui.text_right_in(bar, 14.0, 8.0, 2.0, &leader, [1.0, 1.0, 1.0, 1.0]);
         } else if let Some(siege) = mode.siege {
-            hud.push_rect(cx - 180.0, 12.0, 360.0, 38.0, [0.05, 0.07, 0.10, 0.78]);
-            hud.push_text(
-                cx - 166.0,
-                22.0,
+            ui.fill(bar, [0.05, 0.07, 0.10, 0.78]);
+            ui.text_in(
+                bar,
+                14.0,
+                8.0,
                 2.2,
                 &format!("SIEGE W{}/{}", siege.wave, SIEGE_WAVES),
                 [1.0, 0.65, 0.35, 1.0],
@@ -850,13 +1262,14 @@ pub fn build_hud(
             } else {
                 format!("{} BOTS LEFT", siege.bots_remaining)
             };
-            hud.push_text(cx + 22.0, 22.0, 1.9, &status, [1.0, 1.0, 1.0, 1.0]);
+            ui.text_right_in(bar, 14.0, 8.0, 1.9, &status, [1.0, 1.0, 1.0, 1.0]);
         } else if let Some(gta) = &mode.gta {
             let snap = gta.state.snapshot();
-            hud.push_rect(cx - 230.0, 12.0, 460.0, 38.0, [0.05, 0.07, 0.10, 0.80]);
-            hud.push_text(
-                cx - 218.0,
-                20.0,
+            ui.fill(bar, [0.05, 0.07, 0.10, 0.80]);
+            ui.text_in(
+                bar,
+                12.0,
+                8.0,
                 1.8,
                 &format!("{}  ${}", snap.phase.label(), snap.cash),
                 [1.0, 0.82, 0.30, 1.0],
@@ -864,9 +1277,11 @@ pub fn build_hud(
             let stars: String = (0..GTA_MAX_HEAT_STARS)
                 .map(|i| if i < snap.stars { '*' } else { '-' })
                 .collect();
-            hud.push_text(
-                cx - 38.0,
-                19.0,
+            let stars_w = ui.text_w(&stars, 2.1);
+            ui.text_in(
+                bar,
+                top_bar_width(HudMode::Gta) * 0.5 - stars_w * 0.5,
+                7.0,
                 2.1,
                 &stars,
                 if snap.stars > 0 {
@@ -875,9 +1290,10 @@ pub fn build_hud(
                     [0.55, 0.62, 0.72, 1.0]
                 },
             );
-            hud.push_text(
-                cx - 218.0,
-                36.0,
+            ui.text_in(
+                bar,
+                12.0,
+                24.0,
                 1.3,
                 &format!(
                     "REP {}  STASH ${}  {}",
@@ -887,54 +1303,54 @@ pub fn build_hud(
                 ),
                 [0.55, 0.95, 0.72, 1.0],
             );
-            // Right-align the countdown so long wanted tiers on the left row
-            // ("PATROL INVESTIGATING") cannot run into it.
             let event_txt = format!("NEXT EVENT {:.0}s", snap.next_event_in);
-            let event_w = text_width(&event_txt, 1.3);
-            hud.push_text(
-                cx + 218.0 - event_w,
-                36.0,
-                1.3,
-                &event_txt,
-                [0.75, 0.88, 1.0, 1.0],
-            );
+            ui.text_right_in(bar, 12.0, 24.0, 1.3, &event_txt, [0.75, 0.88, 1.0, 1.0]);
         } else if lobby.connected {
             let mode_label = lobby.mode.map(|m| m.label.as_str()).unwrap_or("DEATHMATCH");
-            hud.push_rect(cx - 150.0, 12.0, 300.0, 38.0, [0.05, 0.07, 0.10, 0.78]);
-            hud.push_text(cx - 136.0, 22.0, 1.8, mode_label, [0.45, 0.95, 0.72, 1.0]);
-            hud.push_text(
-                cx - 18.0,
-                22.0,
+            ui.fill(bar, [0.05, 0.07, 0.10, 0.78]);
+            ui.text_in(bar, 14.0, 10.0, 1.8, mode_label, [0.45, 0.95, 0.72, 1.0]);
+            let clock = format!("{:02}:{:02}", secs / 60, secs % 60);
+            let clock_w = ui.text_w(&clock, 2.2);
+            ui.text_in(
+                bar,
+                top_bar_width(HudMode::BombDefusal) * 0.5 - clock_w * 0.5,
+                8.0,
                 2.2,
-                &format!("{:02}:{:02}", secs / 60, secs % 60),
+                &clock,
                 [1.0, 1.0, 1.0, 1.0],
             );
-            hud.push_text(
-                cx + 48.0,
-                23.0,
+            ui.text_right_in(
+                bar,
+                14.0,
+                9.0,
                 1.8,
                 &format!("K:{} D:{}", player.kills, player.deaths),
                 [1.0, 1.0, 1.0, 1.0],
             );
         } else {
-            hud.push_rect(cx - 110.0, 12.0, 220.0, 38.0, [0.05, 0.07, 0.10, 0.72]);
-            hud.push_text(
-                cx - 96.0,
-                22.0,
+            ui.fill(bar, [0.05, 0.07, 0.10, 0.72]);
+            ui.text_in(
+                bar,
+                14.0,
+                8.0,
                 2.5,
                 &format!("CT {}", match_state.ct_score),
                 [0.4, 0.75, 1.0, 1.0],
             );
-            hud.push_text(
-                cx - 26.0,
-                22.0,
+            let clock = format!("{:02}:{:02}", secs / 60, secs % 60);
+            let clock_w = ui.text_w(&clock, 2.5);
+            ui.text_in(
+                bar,
+                top_bar_width(HudMode::BombDefusal) * 0.5 - clock_w * 0.5,
+                8.0,
                 2.5,
-                &format!("{:02}:{:02}", secs / 60, secs % 60),
+                &clock,
                 [1.0, 1.0, 1.0, 1.0],
             );
-            hud.push_text(
-                cx + 46.0,
-                22.0,
+            ui.text_right_in(
+                bar,
+                14.0,
+                8.0,
                 2.5,
                 &format!("T {}", match_state.t_score),
                 [1.0, 0.45, 0.3, 1.0],
@@ -981,18 +1397,21 @@ pub fn build_hud(
                     },
                     _ => ("MODE STATE SYNCING...".to_string(), [0.72, 0.78, 0.88, 1.0]),
                 };
-                hud.push_rect(cx - 168.0, 54.0, 336.0, 24.0, [0.05, 0.07, 0.11, 0.80]);
-                hud.push_text(cx - 158.0, 60.0, 1.7, &line, col);
+                let relay = ui.layout.rect(UiAnchor::TopCenter, 0.0, 38.0, 336.0, 24.0);
+                ui.fill(relay, [0.05, 0.07, 0.11, 0.80]);
+                ui.text_in(relay, 10.0, 6.0, 1.7, &line, col);
             }
         }
     }
 
     if vis.c4 {
         if let Some(c4) = &explosives.planted_c4 {
-            hud.push_rect(cx - 88.0, 86.0, 176.0, 26.0, [0.55, 0.08, 0.08, 0.85]);
-            hud.push_text(
-                cx - 72.0,
-                92.0,
+            let panel = ui.layout.rect(UiAnchor::TopCenter, 0.0, 70.0, 176.0, 26.0);
+            ui.fill(panel, [0.55, 0.08, 0.08, 0.85]);
+            ui.text_in(
+                panel,
+                16.0,
+                6.0,
                 2.2,
                 &format!("C4 ARMED {:.1}", c4.timer),
                 [1.0, 0.9, 0.2, 1.0],
@@ -1002,13 +1421,15 @@ pub fn build_hud(
 
     // HUNT target health / intermission bar, or COOP SIEGE shared core bar.
     if vis.target_bars {
+        let bar = panel_rect(layout, hud_mode, HudPanel::TargetBar);
         if let Some(hunt) = mode.hunt {
             if let Some(kind) = hunt.current_target() {
                 let frac = (hunt.target_hp / hunt.target_max_hp.max(1.0)).clamp(0.0, 1.0);
-                hud.push_rect(cx - 150.0, 56.0, 300.0, 34.0, [0.07, 0.05, 0.05, 0.80]);
-                hud.push_text(
-                    cx - 140.0,
-                    61.0,
+                ui.fill(bar, [0.07, 0.05, 0.05, 0.80]);
+                ui.text_in(
+                    bar,
+                    10.0,
+                    5.0,
                     1.7,
                     &format!(
                         "{}  {:.0}/{:.0}",
@@ -1018,13 +1439,27 @@ pub fn build_hud(
                     ),
                     [1.0, 0.72, 0.42, 1.0],
                 );
-                hud.push_rect(cx - 140.0, 80.0, 280.0, 5.0, [0.16, 0.10, 0.10, 0.95]);
-                hud.push_rect(cx - 140.0, 80.0, 280.0 * frac, 5.0, [0.95, 0.24, 0.18, 1.0]);
+                let track = UiRect {
+                    x: bar.x + ui.layout.px(10.0),
+                    y: bar.y + ui.layout.px(24.0),
+                    w: bar.w - ui.layout.px(20.0),
+                    h: ui.layout.px(5.0),
+                };
+                ui.fill(track, [0.16, 0.10, 0.10, 0.95]);
+                ui.fill(
+                    UiRect {
+                        w: (track.w * frac).round(),
+                        ..track
+                    },
+                    [0.95, 0.24, 0.18, 1.0],
+                );
             } else if hunt.phase == HuntPhase::TargetDown {
-                hud.push_rect(cx - 150.0, 56.0, 300.0, 28.0, [0.07, 0.08, 0.10, 0.82]);
-                hud.push_text(
-                    cx - 138.0,
-                    62.0,
+                let panel = ui.layout.rect(UiAnchor::TopCenter, 0.0, 40.0, 300.0, 28.0);
+                ui.fill(panel, [0.07, 0.08, 0.10, 0.82]);
+                ui.text_in(
+                    panel,
+                    12.0,
+                    6.0,
                     1.8,
                     &format!("NEXT TARGET IN {:.1}s", hunt.stage_break),
                     [1.0, 0.88, 0.40, 1.0],
@@ -1032,10 +1467,11 @@ pub fn build_hud(
             }
         } else if let Some(siege) = mode.siege {
             let frac = (siege.core_hp / SIEGE_CORE_MAX_HP).clamp(0.0, 1.0);
-            hud.push_rect(cx - 170.0, 56.0, 340.0, 34.0, [0.05, 0.07, 0.10, 0.80]);
-            hud.push_text(
-                cx - 160.0,
-                61.0,
+            ui.fill(bar, [0.05, 0.07, 0.10, 0.80]);
+            ui.text_in(
+                bar,
+                10.0,
+                5.0,
                 1.7,
                 &format!(
                     "CORE {:.0}/{:.0}  DOWNED {}",
@@ -1045,23 +1481,35 @@ pub fn build_hud(
                 ),
                 [0.55, 0.90, 1.0, 1.0],
             );
-            hud.push_rect(cx - 160.0, 80.0, 320.0, 5.0, [0.10, 0.12, 0.16, 0.95]);
-            hud.push_rect(cx - 160.0, 80.0, 320.0 * frac, 5.0, [0.25, 0.75, 1.0, 1.0]);
+            let track = UiRect {
+                x: bar.x + ui.layout.px(10.0),
+                y: bar.y + ui.layout.px(24.0),
+                w: bar.w - ui.layout.px(20.0),
+                h: ui.layout.px(5.0),
+            };
+            ui.fill(track, [0.10, 0.12, 0.16, 0.95]);
+            ui.fill(
+                UiRect {
+                    w: (track.w * frac).round(),
+                    ..track
+                },
+                [0.25, 0.75, 1.0, 1.0],
+            );
         }
     }
 
     // v0.2.2 open city: active contract, objective progress and event markers.
     if vis.gta_panels {
         if let Some(gta) = &mode.gta {
-            let px = 14.0;
-            let py = 186.0;
-            hud.push_rect(px, py, 330.0, 96.0, [0.05, 0.06, 0.09, 0.82]);
+            let panel = panel_rect(layout, HudMode::Gta, HudPanel::Objective);
+            ui.fill(panel, [0.05, 0.06, 0.09, 0.82]);
             let mission = gta.state.active_mission();
             match mission {
                 Some(mission) => {
-                    hud.push_text(
-                        px + 10.0,
-                        py + 7.0,
+                    ui.text_in(
+                        panel,
+                        10.0,
+                        7.0,
                         1.5,
                         &format!(
                             "{}  -  {}",
@@ -1070,9 +1518,10 @@ pub fn build_hud(
                         ),
                         NEON_AMBER,
                     );
-                    hud.push_text(
-                        px + 10.0,
-                        py + 27.0,
+                    ui.text_in(
+                        panel,
+                        10.0,
+                        27.0,
                         1.35,
                         &format!(
                             "OBJ {}/{}  {}",
@@ -1082,17 +1531,24 @@ pub fn build_hud(
                         ),
                         [1.0, 0.9, 0.65, 1.0],
                     );
-                    hud.push_rect(px + 10.0, py + 48.0, 300.0, 7.0, [0.12, 0.12, 0.15, 1.0]);
-                    hud.push_rect(
-                        px + 10.0,
-                        py + 48.0,
-                        300.0 * mission.progress.clamp(0.0, 1.0),
-                        7.0,
+                    let track = UiRect {
+                        x: panel.x + ui.layout.px(10.0),
+                        y: panel.y + ui.layout.px(48.0),
+                        w: panel.w - ui.layout.px(20.0),
+                        h: ui.layout.px(7.0),
+                    };
+                    ui.fill(track, [0.12, 0.12, 0.15, 1.0]);
+                    ui.fill(
+                        UiRect {
+                            w: (track.w * mission.progress.clamp(0.0, 1.0)).round(),
+                            ..track
+                        },
                         NEON_TEAL,
                     );
-                    hud.push_text(
-                        px + 10.0,
-                        py + 63.0,
+                    ui.text_in(
+                        panel,
+                        10.0,
+                        63.0,
                         1.25,
                         &format!(
                             "PAYOUT ${}  REP {}  STASH ${}   [E] OBJECTIVE  [X] ABANDON",
@@ -1102,26 +1558,29 @@ pub fn build_hud(
                     );
                 }
                 None => {
-                    hud.push_text(px + 10.0, py + 7.0, 1.5, "FREE ROAM", NEON_AMBER);
-                    hud.push_text(
-                        px + 10.0,
-                        py + 27.0,
+                    ui.text_in(panel, 10.0, 7.0, 1.5, "FREE ROAM", NEON_AMBER);
+                    ui.text_in(
+                        panel,
+                        10.0,
+                        27.0,
                         1.35,
                         "NO ACTIVE CONTRACT - FIND A FIXER OR OPEN THE JOURNAL",
                         [0.80, 0.86, 0.95, 1.0],
                     );
-                    hud.push_text(
-                        px + 10.0,
-                        py + 47.0,
+                    ui.text_in(
+                        panel,
+                        10.0,
+                        47.0,
                         1.25,
                         "FIXERS: AUNTIE MEI / KIERAN VANCE / ZERO-NINE / BIG FAI",
                         [0.55, 0.95, 0.72, 1.0],
                     );
                 }
             }
-            hud.push_text(
-                px + 10.0,
-                py + 81.0,
+            ui.text_in(
+                panel,
+                10.0,
+                81.0,
                 1.2,
                 &format!(
                     "WANTED {}  HEAT {:.0}%  COHORTS {}  [J] JOURNAL",
@@ -1157,14 +1616,12 @@ pub fn build_hud(
                 } else {
                     format!("{}  LOOT READY  {:.0}m", event.kind.label(), dist)
                 };
-                let tw = label.len() as f32 * 7.4 + 10.0;
                 let col = if event.kind == crate::modes::StreetEventKind::TurfWar {
                     [1.0, 0.45, 0.30, 0.95]
                 } else {
                     [1.0, 0.85, 0.30, 0.95]
                 };
-                hud.push_rect(sx - tw * 0.5, sy - 12.0, tw, 16.0, [0.04, 0.06, 0.10, 0.72]);
-                hud.push_text(sx - tw * 0.5 + 5.0, sy - 9.0, 1.3, &label, col);
+                ui.marker(sx, sy, &label, 1.3, [0.04, 0.06, 0.10, 0.72], col);
             }
 
             // Fixer nameplates at the four catalogue anchors (v0.2.2 GLB NPCs).
@@ -1187,17 +1644,10 @@ pub fn build_hud(
                     .active_mission()
                     .is_some_and(|mission| mission.fixer == id);
                 let label = format!("[E] {}", id.display_name());
-                let tw = label.len() as f32 * 7.6 + 12.0;
                 let sx = (ndc.x * 0.5 + 0.5) * w;
                 let sy = (0.5 - ndc.y * 0.5) * h;
-                hud.push_rect(sx - tw * 0.5, sy - 11.0, tw, 16.0, [0.04, 0.06, 0.09, 0.78]);
-                hud.push_text(
-                    sx - tw * 0.5 + 6.0,
-                    sy - 8.0,
-                    1.3,
-                    &label,
-                    if active { NEON_AMBER } else { NEON_TEAL },
-                );
+                let col = if active { NEON_AMBER } else { NEON_TEAL };
+                ui.marker(sx, sy, &label, 1.3, [0.04, 0.06, 0.09, 0.78], col);
             }
 
             // Phase 3b prop markers: register/safe/CCTV/box/breaker/bribe state.
@@ -1212,14 +1662,12 @@ pub fn build_hud(
                 }
                 let sx = (ndc.x * 0.5 + 0.5) * w;
                 let sy = (0.5 - ndc.y * 0.5) * h;
-                let tw = label.len() as f32 * 7.0 + 10.0;
                 let col = if *disabled {
                     [0.42, 0.95, 0.68, 0.95]
                 } else {
                     [1.0, 0.78, 0.35, 0.95]
                 };
-                hud.push_rect(sx - tw * 0.5, sy - 11.0, tw, 15.0, [0.04, 0.06, 0.09, 0.72]);
-                hud.push_text(sx - tw * 0.5 + 5.0, sy - 8.0, 1.2, label, col);
+                ui.marker(sx, sy, label, 1.2, [0.04, 0.06, 0.09, 0.72], col);
             }
 
             // Phase 4a gang markers: faction label + live strength, red when aggro.
@@ -1234,14 +1682,12 @@ pub fn build_hud(
                 }
                 let sx = (ndc.x * 0.5 + 0.5) * w;
                 let sy = (0.5 - ndc.y * 0.5) * h;
-                let tw = label.len() as f32 * 7.0 + 10.0;
                 let col = if *aggro {
                     [1.0, 0.32, 0.28, 0.96]
                 } else {
                     [1.0, 0.62, 0.30, 0.95]
                 };
-                hud.push_rect(sx - tw * 0.5, sy - 11.0, tw, 15.0, [0.10, 0.04, 0.05, 0.74]);
-                hud.push_text(sx - tw * 0.5 + 5.0, sy - 8.0, 1.2, label, col);
+                ui.marker(sx, sy, label, 1.2, [0.10, 0.04, 0.05, 0.74], col);
             }
 
             // Phase 4b armoured transport marker + door/health state.
@@ -1256,15 +1702,15 @@ pub fn build_hud(
                         let escorts = gta.state.transport_escorts_alive();
                         let label = match transport.phase {
                             crate::modes::TransportPhase::EnRoute => format!(
-                            "ARMORED TRANSPORT  DOORS {:.0}%  BEAT {} / {}",
-                            transport.doors_fraction() * 100.0,
-                            transport.beat.min(
+                                "ARMORED TRANSPORT  DOORS {:.0}%  BEAT {} / {}",
+                                transport.doors_fraction() * 100.0,
+                                transport.beat.min(
+                                    crate::map_hk_cyberpunk::v022_gta_anchors::cash_route_waypoints()
+                                        .len()
+                                ),
                                 crate::map_hk_cyberpunk::v022_gta_anchors::cash_route_waypoints()
                                     .len()
                             ),
-                            crate::map_hk_cyberpunk::v022_gta_anchors::cash_route_waypoints()
-                                .len()
-                        ),
                             crate::modes::TransportPhase::Ambushed => format!(
                                 "ARMORED TRANSPORT  AMBUSH  ESCORTS {}  DOORS {:.0}%",
                                 escorts,
@@ -1282,7 +1728,6 @@ pub fn build_hud(
                                 String::from("ARMORED TRANSPORT  ESCAPED")
                             }
                         };
-                        let tw = label.len() as f32 * 7.0 + 12.0;
                         let col = match transport.phase {
                             crate::modes::TransportPhase::EnRoute => NEON_AMBER,
                             crate::modes::TransportPhase::Ambushed => [1.0, 0.30, 0.24, 0.98],
@@ -1290,23 +1735,20 @@ pub fn build_hud(
                             crate::modes::TransportPhase::HaulSecured => NEON_TEAL,
                             crate::modes::TransportPhase::Escaped => MUTED_TEXT,
                         };
-                        hud.push_rect(sx - tw * 0.5, sy - 12.0, tw, 16.0, [0.08, 0.05, 0.04, 0.78]);
-                        hud.push_text(sx - tw * 0.5 + 6.0, sy - 9.0, 1.25, &label, col);
+                        ui.marker(sx, sy, &label, 1.25, [0.08, 0.05, 0.04, 0.78], col);
                         // Door-health bar under the label.
-                        let bar_w = 132.0;
-                        hud.push_rect(
-                            sx - bar_w * 0.5,
-                            sy + 6.0,
-                            bar_w,
-                            5.0,
-                            [0.05, 0.06, 0.08, 0.86],
-                        );
+                        let bar_w = ui.layout.px(132.0);
+                        let bar_h = ui.layout.px(5.0);
+                        let bx = (sx - bar_w * 0.5).round();
+                        let by = (sy + ui.layout.px(6.0)).round();
+                        ui.hud
+                            .push_rect(bx, by, bar_w, bar_h, [0.05, 0.06, 0.08, 0.86]);
                         let fraction = transport.doors_fraction();
-                        hud.push_rect(
-                            sx - bar_w * 0.5,
-                            sy + 6.0,
-                            bar_w * fraction,
-                            5.0,
+                        ui.hud.push_rect(
+                            bx,
+                            by,
+                            (bar_w * fraction).round(),
+                            bar_h,
                             if fraction > 0.5 {
                                 NEON_TEAL
                             } else if fraction > 0.0 {
@@ -1330,15 +1772,10 @@ pub fn build_hud(
                         transport.stars_added,
                         transport.doors_fraction() * 100.0
                     );
-                    let tw = line.len() as f32 * 8.0 + 22.0;
-                    hud.push_rect(cx - tw * 0.5, 94.0, tw, 26.0, [0.20, 0.03, 0.03, 0.88]);
-                    hud.push_text(
-                        cx - tw * 0.5 + 11.0,
-                        101.0,
-                        1.55,
-                        &line,
-                        [1.0, 0.42, 0.30, 1.0],
-                    );
+                    let tw = ui.text_w(&line, 1.55) + 22.0;
+                    let banner = ui.layout.rect(UiAnchor::TopCenter, 0.0, 78.0, tw, 26.0);
+                    ui.fill(banner, [0.20, 0.03, 0.03, 0.88]);
+                    ui.text_in(banner, 11.0, 7.0, 1.55, &line, [1.0, 0.42, 0.30, 1.0]);
                 }
             }
 
@@ -1354,32 +1791,43 @@ pub fn build_hud(
                         [1.0, 0.35, 0.25, 1.0],
                     ),
                 };
-                let tw = line.len() as f32 * 8.0 + 20.0;
-                hud.push_rect(cx - tw * 0.5, 64.0, tw, 24.0, [0.10, 0.04, 0.05, 0.86]);
-                hud.push_text(cx - tw * 0.5 + 10.0, 70.0, 1.6, &line, col);
+                let tw = ui.text_w(&line, 1.6) + 20.0;
+                let banner = ui.layout.rect(UiAnchor::TopCenter, 0.0, 48.0, tw, 24.0);
+                ui.fill(banner, [0.10, 0.04, 0.05, 0.86]);
+                ui.text_in(banner, 10.0, 5.0, 1.6, &line, col);
             }
 
             // Fixer / objective interaction prompt.
             if let Some(prompt) = &gta.prompt {
-                let tw = prompt.len() as f32 * 7.8 + 22.0;
-                hud.push_rect(cx - tw * 0.5, h - 214.0, tw, 24.0, [0.05, 0.09, 0.07, 0.88]);
-                hud.push_text(cx - tw * 0.5 + 11.0, h - 207.0, 1.5, prompt, NEON_TEAL);
+                let prompt_w = (ui.text_w(prompt, 1.5) + 22.0)
+                    .min(ui.design().0 - 32.0)
+                    .max(120.0);
+                let panel = ui
+                    .layout
+                    .rect(UiAnchor::BottomCenter, 0.0, -174.0, prompt_w, 24.0);
+                ui.fill(panel, [0.05, 0.09, 0.07, 0.88]);
+                ui.text_in(panel, 11.0, 5.0, 1.5, prompt, NEON_TEAL);
             }
 
             // Hold-to-crack / bribe progress bar.
             if let Some(progress) = gta.hold_progress {
                 let bw = 300.0;
-                hud.push_rect(cx - bw * 0.5, h - 184.0, bw, 12.0, [0.04, 0.07, 0.06, 0.90]);
-                hud.push_rect(
-                    cx - bw * 0.5 + 2.0,
-                    h - 182.0,
-                    (bw - 4.0) * progress.clamp(0.0, 1.0),
-                    8.0,
+                let bar = ui
+                    .layout
+                    .rect(UiAnchor::BottomCenter, 0.0, -156.0, bw, 12.0);
+                ui.fill(bar, [0.04, 0.07, 0.06, 0.90]);
+                ui.fill(
+                    UiRect {
+                        x: bar.x + ui.layout.px(2.0),
+                        y: bar.y + ui.layout.px(2.0),
+                        w: ((bar.w - ui.layout.px(4.0)) * progress.clamp(0.0, 1.0)).round(),
+                        h: (bar.h - ui.layout.px(4.0)).max(1.0),
+                    },
                     NEON_TEAL,
                 );
-                hud.push_text(
-                    cx + bw * 0.5 + 8.0,
-                    h - 184.0,
+                ui.text_at(
+                    bar.right() + ui.layout.px(8.0),
+                    bar.y,
                     1.4,
                     &format!("{:.0}%", progress * 100.0),
                     [0.55, 1.0, 0.72, 1.0],
@@ -1390,41 +1838,66 @@ pub fn build_hud(
 
     // 5. Mini-Radar (Top-Left)
     if vis.radar {
-        let r_size = 136.0;
-        let rx = 18.0;
-        let ry = 18.0;
-        hud.push_rect(rx, ry, r_size, r_size, [0.04, 0.06, 0.09, 0.75]);
-        hud.push_rect(
-            rx + r_size * 0.5 - 3.0,
-            ry + r_size * 0.5 - 3.0,
-            6.0,
-            6.0,
+        let radar = panel_rect(layout, hud_mode, HudPanel::Radar);
+        ui.fill(radar, [0.04, 0.06, 0.09, 0.75]);
+        let dot = ui.layout.px(6.0);
+        ui.hud.push_rect(
+            radar.x + radar.w * 0.5 - dot * 0.5,
+            radar.y + radar.h * 0.5 - dot * 0.5,
+            dot,
+            dot,
             [0.2, 1.0, 0.4, 1.0],
         );
+        let marker = ui.layout.px(5.0);
+        let scale = radar.w / 136.0;
         if lobby.connected {
             for rp in lobby.remotes.values() {
                 if rp.hp <= 0.0 {
                     continue;
                 }
-                let rel = (rp.pos - player.controller.pos) * 2.1;
-                let bx = (rx + r_size * 0.5 + rel.x).clamp(rx + 4.0, rx + r_size - 6.0);
-                let by = (ry + r_size * 0.5 + rel.z).clamp(ry + 4.0, ry + r_size - 6.0);
-                hud.push_rect(bx - 2.5, by - 2.5, 5.0, 5.0, [1.0, 0.35, 0.25, 0.95]);
+                let rel = (rp.pos - player.controller.pos) * 2.1 * scale;
+                let bx = (radar.x + radar.w * 0.5 + rel.x).clamp(
+                    radar.x + ui.layout.px(4.0),
+                    radar.right() - ui.layout.px(6.0),
+                );
+                let by = (radar.y + radar.h * 0.5 + rel.z).clamp(
+                    radar.y + ui.layout.px(4.0),
+                    radar.bottom() - ui.layout.px(6.0),
+                );
+                ui.hud.push_rect(
+                    bx - marker * 0.5,
+                    by - marker * 0.5,
+                    marker,
+                    marker,
+                    [1.0, 0.35, 0.25, 0.95],
+                );
             }
         } else {
             for bot in bots {
                 if !bot.alive {
                     continue;
                 }
-                let rel = (bot.pos - player.controller.pos) * 2.1;
-                let bx = (rx + r_size * 0.5 + rel.x).clamp(rx + 4.0, rx + r_size - 6.0);
-                let by = (ry + r_size * 0.5 + rel.z).clamp(ry + 4.0, ry + r_size - 6.0);
-                hud.push_rect(bx - 2.5, by - 2.5, 5.0, 5.0, [1.0, 0.25, 0.2, 0.95]);
+                let rel = (bot.pos - player.controller.pos) * 2.1 * scale;
+                let bx = (radar.x + radar.w * 0.5 + rel.x).clamp(
+                    radar.x + ui.layout.px(4.0),
+                    radar.right() - ui.layout.px(6.0),
+                );
+                let by = (radar.y + radar.h * 0.5 + rel.z).clamp(
+                    radar.y + ui.layout.px(4.0),
+                    radar.bottom() - ui.layout.px(6.0),
+                );
+                ui.hud.push_rect(
+                    bx - marker * 0.5,
+                    by - marker * 0.5,
+                    marker,
+                    marker,
+                    [1.0, 0.25, 0.2, 0.95],
+                );
             }
         }
-        hud.push_text(
-            rx + 6.0,
-            ry + r_size + 6.0,
+        ui.text_at(
+            radar.x + ui.layout.px(6.0),
+            radar.bottom() + ui.layout.px(6.0),
             1.8,
             &match_state.map_name,
             [0.8, 0.9, 1.0, 0.9],
@@ -1434,20 +1907,21 @@ pub fn build_hud(
     // v0.2.1 raid: clock, carried loot, stash and rotating extraction state.
     if vis.raid_panels {
         if let Some(raid) = raid {
-            let px = 14.0;
-            let py = 186.0;
-            hud.push_rect(px, py, 304.0, 108.0, [0.05, 0.06, 0.09, 0.80]);
-            hud.push_text(px + 10.0, py + 7.0, 1.6, "RAID", NEON_AMBER);
-            hud.push_text(
-                px + 10.0,
-                py + 26.0,
+            let panel = panel_rect(layout, HudMode::Raid, HudPanel::RaidStatus);
+            ui.fill(panel, [0.05, 0.06, 0.09, 0.80]);
+            ui.text_in(panel, 10.0, 7.0, 1.6, "RAID", NEON_AMBER);
+            ui.text_in(
+                panel,
+                10.0,
+                26.0,
                 1.4,
                 &raid.status_line(),
                 [1.0, 0.88, 0.55, 1.0],
             );
-            hud.push_text(
-                px + 10.0,
-                py + 44.0,
+            ui.text_in(
+                panel,
+                10.0,
+                44.0,
                 1.3,
                 &format!(
                     "LOOT ${}   STASH ${}   KILLS {}",
@@ -1467,9 +1941,10 @@ pub fn build_hud(
             } else {
                 format!("EXTRACT {} OPENS IN {:.0}s", ex.active + 1, ex.opens_in())
             };
-            hud.push_text(
-                px + 10.0,
-                py + 62.0,
+            ui.text_in(
+                panel,
+                10.0,
+                62.0,
                 1.3,
                 &ex_line,
                 if ex.is_open() {
@@ -1479,9 +1954,10 @@ pub fn build_hud(
                 },
             );
             let searched = raid.containers.iter().filter(|c| c.searched).count();
-            hud.push_text(
-                px + 10.0,
-                py + 80.0,
+            ui.text_in(
+                panel,
+                10.0,
+                80.0,
                 1.2,
                 &format!(
                     "SQUAD {}/{}  LOOTED {}/{}  [E]SEARCH [F6]NEW RAID",
@@ -1492,17 +1968,18 @@ pub fn build_hud(
                 ),
                 [0.72, 0.82, 0.95, 1.0],
             );
-            hud.push_text(
-                px + 10.0,
-                py + 94.0,
+            ui.text_in(
+                panel,
+                10.0,
+                94.0,
                 1.2,
                 &format!("ACOUSTICS: {acoustic_label}"),
                 [0.55, 0.85, 1.0, 1.0],
             );
         } else {
-            hud.push_text(
-                20.0,
-                156.0,
+            ui.text_at(
+                ui.layout.px(20.0),
+                ui.layout.px(156.0),
                 1.3,
                 &format!("ACOUSTICS: {acoustic_label}"),
                 [0.55, 0.85, 1.0, 0.9],
@@ -1515,16 +1992,25 @@ pub fn build_hud(
         if let Some(raid) = raid {
             if raid.phase == RaidPhase::Infil && raid.extraction.progress > 0.01 {
                 let frac = raid.extraction.progress.clamp(0.0, 1.0);
-                hud.push_rect(cx - 130.0, h - 148.0, 260.0, 26.0, [0.04, 0.08, 0.06, 0.85]);
-                hud.push_rect(cx - 120.0, h - 136.0, 240.0, 6.0, [0.10, 0.16, 0.12, 1.0]);
-                hud.push_rect(cx - 120.0, h - 136.0, 240.0 * frac, 6.0, NEON_TEAL);
-                hud.push_text(
-                    cx - 118.0,
-                    h - 128.0,
-                    1.4,
-                    "EXTRACTING",
-                    [0.55, 1.0, 0.72, 1.0],
+                let panel = ui
+                    .layout
+                    .rect(UiAnchor::BottomCenter, 0.0, -132.0, 260.0, 26.0);
+                ui.fill(panel, [0.04, 0.08, 0.06, 0.85]);
+                let track = UiRect {
+                    x: panel.x + ui.layout.px(10.0),
+                    y: panel.y + ui.layout.px(12.0),
+                    w: panel.w - ui.layout.px(20.0),
+                    h: ui.layout.px(6.0),
+                };
+                ui.fill(track, [0.10, 0.16, 0.12, 1.0]);
+                ui.fill(
+                    UiRect {
+                        w: (track.w * frac).round(),
+                        ..track
+                    },
+                    NEON_TEAL,
                 );
+                ui.text_in(panel, 12.0, 2.0, 1.4, "EXTRACTING", [0.55, 1.0, 0.72, 1.0]);
             }
         }
     }
@@ -1536,9 +2022,10 @@ pub fn build_hud(
         snow_intensity * 100.0,
         if fxaa_on { "ON" } else { "OFF" }
     );
+    let telemetry = panel_rect(layout, hud_mode, HudPanel::Telemetry);
     if vis.telemetry {
-        hud.push_rect(w - 310.0, 16.0, 294.0, 44.0, [0.04, 0.06, 0.09, 0.65]);
-        hud.push_text(w - 300.0, 22.0, 1.7, &env_txt, [0.75, 0.92, 1.0, 0.95]);
+        ui.fill(telemetry, [0.04, 0.06, 0.09, 0.65]);
+        ui.text_in(telemetry, 10.0, 6.0, 1.7, &env_txt, [0.75, 0.92, 1.0, 0.95]);
     }
     let controls = if mode.gta.is_some() {
         // The open-city top bar is wider than the other modes, so the hint
@@ -1555,10 +2042,17 @@ pub fn build_hud(
         if mode.gta.is_some() {
             // Centered under the wide open-city top bar: the right column is
             // occupied by the telemetry card and the killfeed.
-            let cw = text_width(controls, 1.45);
-            hud.push_text(cx - cw * 0.5, 54.0, 1.45, controls, [0.7, 0.75, 0.82, 0.9]);
+            let cw = ui.text_w(controls, 1.45);
+            ui.text(
+                UiAnchor::TopCenter,
+                -cw * 0.5,
+                44.0,
+                1.45,
+                controls,
+                [0.7, 0.75, 0.82, 0.9],
+            );
         } else {
-            hud.push_text(w - 300.0, 40.0, 1.45, controls, [0.7, 0.75, 0.82, 0.9]);
+            ui.text_right_in(telemetry, 6.0, 24.0, 1.45, controls, [0.7, 0.75, 0.82, 0.9]);
         }
     }
 
@@ -1566,43 +2060,42 @@ pub fn build_hud(
     if vis.killfeed {
         for (idx, (msg, ttl)) in match_state.killfeed.iter().enumerate() {
             let a = (*ttl).min(1.0);
-            hud.push_rect(
-                w - 280.0,
-                70.0 + idx as f32 * 24.0,
+            let row = ui.layout.rect(
+                UiAnchor::TopRight,
+                0.0,
+                54.0 + idx as f32 * 24.0,
                 264.0,
                 20.0,
-                [0.05, 0.05, 0.08, a * 0.65],
             );
-            hud.push_text(
-                w - 272.0,
-                74.0 + idx as f32 * 24.0,
-                1.6,
-                msg,
-                [1.0, 0.88, 0.6, a],
-            );
+            ui.fill(row, [0.05, 0.05, 0.08, a * 0.65]);
+            ui.text_in(row, 8.0, 4.0, 1.6, msg, [1.0, 0.88, 0.6, a]);
         }
     }
 
     // 7. Bottom-Left HP, Armor, Money
     if vis.health_compact {
-        hud.push_rect(18.0, h - 72.0, 270.0, 54.0, [0.04, 0.06, 0.09, 0.78]);
-        hud.push_text(
-            30.0,
-            h - 56.0,
+        let hp_panel = panel_rect(layout, hud_mode, HudPanel::Health);
+        ui.fill(hp_panel, [0.04, 0.06, 0.09, 0.78]);
+        ui.text_in(
+            hp_panel,
+            12.0,
+            16.0,
             3.0,
             &format!("HP {:3.0}", player.hp),
             [0.3, 1.0, 0.5, 1.0],
         );
-        hud.push_text(
-            155.0,
-            h - 56.0,
+        ui.text_in(
+            hp_panel,
+            137.0,
+            16.0,
             2.5,
             &format!("AR {:3.0}", player.armor),
             [0.45, 0.8, 1.0, 1.0],
         );
-        hud.push_text(
-            30.0,
-            h - 98.0,
+        ui.text_in(
+            hp_panel,
+            12.0,
+            -26.0,
             2.5,
             &format!(
                 "{}${}",
@@ -1620,15 +2113,14 @@ pub fn build_hud(
     }
 
     // v0.2.1 localized body health + medical status panel (raid / bomb only).
-    let bp_x = 300.0;
-    let bp_y = h - 158.0;
     if vis.body_parts {
-        hud.push_rect(bp_x, bp_y, 250.0, 140.0, [0.04, 0.06, 0.09, 0.78]);
-        hud.push_text(bp_x + 10.0, bp_y + 7.0, 1.5, "BODY", MUTED_TEXT);
+        let bp = panel_rect(layout, hud_mode, HudPanel::BodyParts);
+        ui.fill(bp, [0.04, 0.06, 0.09, 0.78]);
+        ui.text_in(bp, 10.0, 7.0, 1.5, "BODY", MUTED_TEXT);
         let rows = player.body.hud_rows();
         let row_labels = ["HEAD", "THORAX", "STOMACH", "ARMS", "LEGS"];
         for (i, label) in row_labels.iter().enumerate() {
-            let y = bp_y + 25.0 + i as f32 * 16.0;
+            let y = 25.0 + i as f32 * 16.0;
             let frac = rows[i].clamp(0.0, 1.0);
             let col = if frac > 0.6 {
                 [0.30, 1.0, 0.52, 1.0]
@@ -1637,13 +2129,26 @@ pub fn build_hud(
             } else {
                 [1.0, 0.25, 0.20, 1.0]
             };
-            hud.push_text(bp_x + 10.0, y, 1.25, label, MUTED_TEXT);
-            hud.push_rect(bp_x + 72.0, y + 2.0, 118.0, 8.0, [0.11, 0.13, 0.17, 1.0]);
-            hud.push_rect(bp_x + 72.0, y + 2.0, 118.0 * frac, 8.0, col);
-            hud.push_text(bp_x + 196.0, y, 1.15, &format!("{:.0}", frac * 100.0), col);
+            ui.text_in(bp, 10.0, y, 1.25, label, MUTED_TEXT);
+            let track = UiRect {
+                x: bp.x + ui.layout.px(72.0),
+                y: bp.y + ui.layout.px(y + 2.0),
+                w: ui.layout.px(118.0),
+                h: ui.layout.px(8.0),
+            };
+            ui.fill(track, [0.11, 0.13, 0.17, 1.0]);
+            ui.fill(
+                UiRect {
+                    w: (track.w * frac).round(),
+                    ..track
+                },
+                col,
+            );
+            ui.text_in(bp, 196.0, y, 1.15, &format!("{:.0}", frac * 100.0), col);
         }
     }
     if vis.medical {
+        let bp = panel_rect(layout, hud_mode, HudPanel::BodyParts);
         let mut status: Vec<String> = Vec::new();
         if player.is_bleeding() {
             status.push(format!("BLEED x{}", player.bleed_stacks));
@@ -1665,9 +2170,10 @@ pub fn build_hud(
         } else {
             status.join("  ")
         };
-        hud.push_text(
-            bp_x + 10.0,
-            bp_y + 112.0,
+        ui.text_in(
+            bp,
+            10.0,
+            112.0,
             1.2,
             &status_line,
             if status.is_empty() {
@@ -1676,9 +2182,10 @@ pub fn build_hud(
                 [1.0, 0.42, 0.32, 1.0]
             },
         );
-        hud.push_text(
-            bp_x + 10.0,
-            bp_y + 126.0,
+        ui.text_in(
+            bp,
+            10.0,
+            126.0,
             1.2,
             &format!(
                 "[5] BANDAGE {}   [6] SPLINT {}   ARMOR {:.0}%",
@@ -1692,21 +2199,24 @@ pub fn build_hud(
 
     // 8. Bottom-Right Weapon, ammo, fire mode, heat, jam and reload stages
     if vis.weapon {
-        hud.push_rect(w - 262.0, h - 118.0, 244.0, 100.0, [0.04, 0.06, 0.09, 0.78]);
+        let weapon = panel_rect(layout, hud_mode, HudPanel::Weapon);
+        ui.fill(weapon, [0.04, 0.06, 0.09, 0.78]);
         if let Some(weap) = player.active_weapon() {
             let spec = weap.kind.spec();
-            hud.push_text(w - 248.0, h - 108.0, 2.0, spec.name, [0.95, 0.9, 0.65, 1.0]);
-            hud.push_text(
-                w - 120.0,
-                h - 106.0,
+            ui.text_in(weapon, 12.0, 10.0, 2.0, spec.name, [0.95, 0.9, 0.65, 1.0]);
+            ui.text_right_in(
+                weapon,
+                12.0,
+                12.0,
                 1.6,
                 weap.fire_mode.label(),
                 [0.55, 0.9, 1.0, 1.0],
             );
             if weap.jammed {
-                hud.push_text(
-                    w - 248.0,
-                    h - 84.0,
+                ui.text_in(
+                    weapon,
+                    12.0,
+                    34.0,
                     2.2,
                     if weap.jam_timer > 0.0 {
                         "CLEARING JAM..."
@@ -1716,37 +2226,51 @@ pub fn build_hud(
                     [1.0, 0.35, 0.25, 1.0],
                 );
             } else if weap.is_reloading() {
-                hud.push_text(
-                    w - 248.0,
-                    h - 84.0,
+                ui.text_in(
+                    weapon,
+                    12.0,
+                    34.0,
                     1.9,
                     &format!("RELOAD {}", weap.reload_stage_label()),
                     [1.0, 0.6, 0.25, 1.0],
                 );
-                hud.push_rect(w - 248.0, h - 68.0, 200.0, 5.0, [0.14, 0.11, 0.08, 1.0]);
-                hud.push_rect(
-                    w - 248.0,
-                    h - 68.0,
-                    200.0 * weap.reload_progress(),
-                    5.0,
+                let track = UiRect {
+                    x: weapon.x + ui.layout.px(12.0),
+                    y: weapon.y + ui.layout.px(50.0),
+                    w: ui.layout.px(200.0),
+                    h: ui.layout.px(5.0),
+                };
+                ui.fill(track, [0.14, 0.11, 0.08, 1.0]);
+                ui.fill(
+                    UiRect {
+                        w: (track.w * weap.reload_progress()).round(),
+                        ..track
+                    },
                     [1.0, 0.6, 0.25, 1.0],
                 );
             } else if spec.mag_size > 0 {
-                hud.push_text(
-                    w - 248.0,
-                    h - 86.0,
+                ui.text_in(
+                    weapon,
+                    12.0,
+                    32.0,
                     2.5,
                     &format!("{}/{}", weap.ammo_in_mag, weap.reserve),
                     [1.0, 1.0, 1.0, 1.0],
                 );
             }
             let heat = weap.heat_ratio();
-            hud.push_rect(w - 248.0, h - 58.0, 200.0, 5.0, [0.12, 0.13, 0.17, 1.0]);
-            hud.push_rect(
-                w - 248.0,
-                h - 58.0,
-                200.0 * heat,
-                5.0,
+            let track = UiRect {
+                x: weapon.x + ui.layout.px(12.0),
+                y: weapon.y + ui.layout.px(60.0),
+                w: ui.layout.px(200.0),
+                h: ui.layout.px(5.0),
+            };
+            ui.fill(track, [0.12, 0.13, 0.17, 1.0]);
+            ui.fill(
+                UiRect {
+                    w: (track.w * heat).round(),
+                    ..track
+                },
                 if heat > 0.75 {
                     [1.0, 0.25, 0.2, 1.0]
                 } else if heat > 0.4 {
@@ -1757,17 +2281,19 @@ pub fn build_hud(
             );
             let mods = if weap.mods.suppressor { "SUP " } else { "" };
             let ap = if weap.mods.ap_rounds { "AP " } else { "" };
-            hud.push_text(
-                w - 248.0,
-                h - 46.0,
+            ui.text_in(
+                weapon,
+                12.0,
+                70.0,
                 1.2,
                 &format!("HEAT {:.0}%  {mods}{ap}[B]MODE", heat * 100.0),
                 [0.78, 0.84, 0.94, 1.0],
             );
             if weap.mag_inspect > 0.0 {
-                hud.push_text(
-                    w - 248.0,
-                    h - 30.0,
+                ui.text_in(
+                    weapon,
+                    12.0,
+                    84.0,
                     1.5,
                     &format!(
                         "MAG CHECK: {} ROUNDS ({} MAG)",
@@ -1782,16 +2308,12 @@ pub fn build_hud(
 
     // 9. Buy Menu Overlay [B]
     if vis.buy_menu && match_state.buy_menu_open {
-        hud.push_rect(
-            cx - 210.0,
-            cy - 165.0,
-            420.0,
-            325.0,
-            [0.05, 0.08, 0.12, 0.90],
-        );
-        hud.push_text(
-            cx - 190.0,
-            cy - 148.0,
+        let panel = panel_rect(layout, hud_mode, HudPanel::BuyMenu);
+        ui.fill(panel, [0.05, 0.08, 0.12, 0.90]);
+        ui.text_in(
+            panel,
+            20.0,
+            17.0,
             2.4,
             "BUY MENU [B TO CLOSE]",
             [1.0, 0.85, 0.3, 1.0],
@@ -1808,19 +2330,22 @@ pub fn build_hud(
             "[9] SHOTGUN      $1850",
         ];
         for (i, line) in items.iter().enumerate() {
-            hud.push_text(
-                cx - 180.0,
-                cy - 106.0 + i as f32 * 28.0,
+            ui.text_in(
+                panel,
+                30.0,
+                59.0 + i as f32 * 28.0,
                 2.0,
                 line,
                 [0.9, 0.95, 1.0, 1.0],
             );
         }
     } else if !cursor_locked && !lobby.open {
-        hud.push_rect(cx - 170.0, cy + 48.0, 340.0, 34.0, [0.05, 0.07, 0.10, 0.85]);
-        hud.push_text(
-            cx - 150.0,
-            cy + 56.0,
+        let panel = panel_rect(layout, hud_mode, HudPanel::CenterPrompt);
+        ui.fill(panel, [0.05, 0.07, 0.10, 0.85]);
+        ui.text_in(
+            panel,
+            20.0,
+            8.0,
             2.0,
             "CLICK WINDOW TO LOCK MOUSE",
             [1.0, 0.9, 0.4, 1.0],
@@ -1828,10 +2353,12 @@ pub fn build_hud(
     }
     if player.bullet_time_blend > 0.05 {
         let a = player.bullet_time_blend.clamp(0.0, 1.0);
-        hud.push_rect(cx - 118.0, 44.0, 236.0, 22.0, [0.18, 0.04, 0.03, 0.82 * a]);
-        hud.push_text(
-            cx - 102.0,
-            49.0,
+        let panel = ui.layout.rect(UiAnchor::TopCenter, 0.0, 28.0, 236.0, 22.0);
+        ui.fill(panel, [0.18, 0.04, 0.03, 0.82 * a]);
+        ui.text_in(
+            panel,
+            16.0,
+            5.0,
             1.7,
             "BULLET TIME  0.1x [TAB]",
             [1.0, 0.55, 0.25, a],
@@ -1839,6 +2366,7 @@ pub fn build_hud(
     }
 
     // 10. Multiplayer HUD Badge & Remote Player Nametags
+    let badge_panel = panel_rect(layout, hud_mode, HudPanel::ModeBadge);
     if vis.lobby_badge && lobby.connected {
         let char_lbl = lobby
             .selected_char
@@ -1853,14 +2381,10 @@ pub fn build_hud(
             char_lbl,
             lobby.remotes.len() + 1
         );
-        hud.push_rect(
-            14.0,
-            166.0,
-            (badge.len() as f32 * 8.4 + 16.0).max(210.0),
-            22.0,
-            [0.05, 0.11, 0.16, 0.82],
-        );
-        hud.push_text(22.0, 171.0, 1.6, &badge, [0.45, 0.95, 0.72, 1.0]);
+        let width = (ui.text_w(&badge, 1.6) + 16.0).max(210.0);
+        let panel = ui.layout.rect(UiAnchor::TopLeft, 0.0, 150.0, width, 22.0);
+        ui.fill(panel, [0.05, 0.11, 0.16, 0.82]);
+        ui.text_in(panel, 8.0, 5.0, 1.6, &badge, [0.45, 0.95, 0.72, 1.0]);
 
         for rp in lobby.remotes.values() {
             if rp.hp <= 0.0 {
@@ -1873,50 +2397,54 @@ pub fn build_hud(
                     let sx = (ndc.x * 0.5 + 0.5) * w;
                     let sy = (0.5 - ndc.y * 0.5) * h;
                     let tag = format!("{} [{}]", rp.name, rp.character.display_name());
-                    let tw = tag.len() as f32 * 7.8 + 12.0;
-                    hud.push_rect(sx - tw * 0.5, sy - 18.0, tw, 18.0, [0.04, 0.06, 0.10, 0.78]);
-                    hud.push_text(
-                        sx - tw * 0.5 + 6.0,
-                        sy - 14.0,
-                        1.5,
+                    ui.marker(
+                        sx,
+                        sy,
                         &tag,
+                        1.5,
+                        [0.04, 0.06, 0.10, 0.78],
                         [0.85, 0.95, 1.0, 1.0],
                     );
                 }
             }
         }
     } else if mode.hunt.is_some() {
-        hud.push_rect(14.0, 166.0, 250.0, 22.0, [0.08, 0.06, 0.05, 0.82]);
-        hud.push_text(
-            22.0,
-            171.0,
+        ui.fill(badge_panel, [0.08, 0.06, 0.05, 0.82]);
+        ui.text_in(
+            badge_panel,
+            8.0,
+            5.0,
             1.6,
             "HUNT - ONE LIFE PVE CONTRACT",
             [1.0, 0.78, 0.42, 0.95],
         );
     } else if mode.gunrace.is_some() || mode.siege.is_some() {
-        hud.push_rect(14.0, 166.0, 250.0, 22.0, [0.05, 0.08, 0.12, 0.82]);
-        hud.push_text(
-            22.0,
-            171.0,
+        ui.fill(badge_panel, [0.05, 0.08, 0.12, 0.82]);
+        ui.text_in(
+            badge_panel,
+            8.0,
+            5.0,
             1.6,
             &format!("{} - SFU ROOM MODE", mode.mode.display_name()),
             [0.55, 0.90, 1.0, 0.95],
         );
     } else if mode.gta.is_some() {
-        hud.push_rect(14.0, 166.0, 250.0, 22.0, [0.05, 0.09, 0.07, 0.72]);
-        hud.push_text(
-            22.0,
-            171.0,
+        ui.fill(badge_panel, [0.05, 0.09, 0.07, 0.72]);
+        ui.text_in(
+            badge_panel,
+            8.0,
+            5.0,
             1.6,
             "[J] FIXER JOURNAL  [E] INTERACT",
             NEON_TEAL,
         );
     } else {
-        hud.push_rect(14.0, 166.0, 210.0, 22.0, [0.05, 0.07, 0.11, 0.72]);
-        hud.push_text(
-            22.0,
-            171.0,
+        let panel = ui.layout.rect(UiAnchor::TopLeft, 0.0, 150.0, 210.0, 22.0);
+        ui.fill(panel, [0.05, 0.07, 0.11, 0.72]);
+        ui.text_in(
+            panel,
+            8.0,
+            5.0,
             1.6,
             "[M] MULTIPLAYER LOBBY",
             [0.75, 0.85, 0.98, 0.95],
@@ -1925,7 +2453,7 @@ pub fn build_hud(
 
     if let Some(gta) = &mode.gta {
         if journal_visible(hud_mode, gta.journal_open) {
-            push_gta_journal(hud, size, gta);
+            push_gta_journal(&mut ui, gta);
         }
     }
 }
@@ -1937,25 +2465,26 @@ pub const fn journal_visible(mode: HudMode, open: bool) -> bool {
 
 /// `[J]` Fixer journal: four fixers, their contract, objectives and payout,
 /// accept/abandon hints. Modal over the open-city HUD.
-fn push_gta_journal(hud: &mut Hud2d, size: (u32, u32), gta: &GtaHudState<'_>) {
-    let w = size.0 as f32;
-    let h = size.1 as f32;
-    hud.push_rect(0.0, 0.0, w, h, [0.02, 0.03, 0.05, 0.62]);
-    let bw = 620.0;
-    let bh = 404.0;
-    let bx = (w - bw) * 0.5;
-    let by = (h - bh) * 0.5;
-    hud.push_rect(bx, by, bw, bh, [0.04, 0.06, 0.10, 0.96]);
-    hud.push_text(
-        bx + 24.0,
-        by + 18.0,
+fn push_gta_journal(ui: &mut Ui<'_>, gta: &GtaHudState<'_>) {
+    let (w, h) = ui.layout.physical;
+    let (dw, dh) = ui.design();
+    ui.hud.push_rect(0.0, 0.0, w, h, [0.02, 0.03, 0.05, 0.62]);
+    let bw = 620.0_f32.min(dw - 32.0);
+    let bh = 404.0_f32.min(dh - 32.0);
+    let panel = ui.layout.rect(UiAnchor::Center, 0.0, 0.0, bw, bh);
+    ui.fill(panel, [0.04, 0.06, 0.10, 0.96]);
+    ui.text_in(
+        panel,
+        24.0,
+        18.0,
         2.2,
         "FIXER JOURNAL  [J] CLOSE",
         NEON_AMBER,
     );
-    hud.push_text(
-        bx + 24.0,
-        by + 44.0,
+    ui.text_in(
+        panel,
+        24.0,
+        44.0,
         1.35,
         &format!(
             "WALLET ${}   REP {}   SAFEHOUSE STASH ${}   WANTED {}",
@@ -1970,28 +2499,36 @@ fn push_gta_journal(hud: &mut Hud2d, size: (u32, u32), gta: &GtaHudState<'_>) {
     for (index, fixer) in FixerId::ALL.iter().enumerate() {
         let mission = fixer.mission();
         let selected = index == gta.journal_index.min(FixerId::ALL.len() - 1);
-        let row_y = by + 74.0 + index as f32 * 68.0;
+        let row_y = 74.0 + index as f32 * 68.0;
         let row_bg = if selected {
             [0.10, 0.22, 0.17, 0.96]
         } else {
             [0.07, 0.09, 0.14, 0.92]
         };
-        hud.push_rect(bx + 18.0, row_y, bw - 36.0, 60.0, row_bg);
+        let row = UiRect {
+            x: panel.x + ui.layout.px(18.0),
+            y: panel.y + ui.layout.px(row_y),
+            w: panel.w - ui.layout.px(36.0),
+            h: ui.layout.px(60.0),
+        };
+        ui.fill(row, row_bg);
         let name_col = if selected {
             NEON_TEAL
         } else {
             [0.85, 0.90, 0.98, 1.0]
         };
-        hud.push_text(
-            bx + 30.0,
-            row_y + 7.0,
+        ui.text_in(
+            row,
+            12.0,
+            7.0,
             1.7,
             &format!("{}  -  {}", fixer.display_name(), fixer.district()),
             name_col,
         );
-        hud.push_text(
-            bx + 30.0,
-            row_y + 26.0,
+        ui.text_in(
+            row,
+            12.0,
+            26.0,
             1.35,
             &format!(
                 "{}  (${} / REP {})",
@@ -2002,13 +2539,7 @@ fn push_gta_journal(hud: &mut Hud2d, size: (u32, u32), gta: &GtaHudState<'_>) {
             [1.0, 0.88, 0.55, 1.0],
         );
         let objectives = mission.objectives().join(" > ");
-        hud.push_text(
-            bx + 30.0,
-            row_y + 43.0,
-            1.15,
-            &objectives,
-            [0.66, 0.75, 0.86, 1.0],
-        );
+        ui.text_in(row, 12.0, 43.0, 1.15, &objectives, [0.66, 0.75, 0.86, 1.0]);
         let active_here = gta
             .state
             .active_mission()
@@ -2025,9 +2556,10 @@ fn push_gta_journal(hud: &mut Hud2d, size: (u32, u32), gta: &GtaHudState<'_>) {
         } else {
             fixer.blurb().to_string()
         };
-        hud.push_text(
-            bx + bw - 116.0,
-            row_y + 8.0,
+        ui.text_right_in(
+            row,
+            12.0,
+            8.0,
             1.3,
             &status,
             if active_here {
@@ -2039,9 +2571,10 @@ fn push_gta_journal(hud: &mut Hud2d, size: (u32, u32), gta: &GtaHudState<'_>) {
     }
 
     let selected_fixer = FixerId::ALL[gta.journal_index.min(FixerId::ALL.len() - 1)];
-    hud.push_text(
-        bx + 24.0,
-        by + 352.0,
+    ui.text_in(
+        panel,
+        24.0,
+        352.0,
         1.4,
         &format!(
             "[UP/DOWN] SELECT   [ENTER] ACCEPT {}   [X] ABANDON   [J] CLOSE",
@@ -2049,9 +2582,10 @@ fn push_gta_journal(hud: &mut Hud2d, size: (u32, u32), gta: &GtaHudState<'_>) {
         ),
         [0.70, 0.95, 0.78, 1.0],
     );
-    hud.push_text(
-        bx + 24.0,
-        by + 376.0,
+    ui.text_in(
+        panel,
+        24.0,
+        376.0,
         1.25,
         &format!(
             "OBJECTIVES {}   MISSION ID {}",
@@ -2062,19 +2596,16 @@ fn push_gta_journal(hud: &mut Hud2d, size: (u32, u32), gta: &GtaHudState<'_>) {
     );
 }
 
-fn push_lobby_overlay(hud: &mut Hud2d, size: (u32, u32), lobby: &LobbyHudState<'_>) {
-    let w = size.0 as f32;
-    let h = size.1 as f32;
-    let cx = w * 0.5;
-    let cy = h * 0.5;
-    let bw = 520.0;
-    let bh = 380.0;
-    let bx = cx - bw * 0.5;
-    let by = cy - bh * 0.5;
-    hud.push_rect(bx, by, bw, bh, [0.04, 0.06, 0.10, 0.94]);
-    hud.push_text(
-        bx + 24.0,
-        by + 20.0,
+fn push_lobby_overlay(ui: &mut Ui<'_>, lobby: &LobbyHudState<'_>) {
+    let (dw, dh) = ui.design();
+    let bw = 520.0_f32.min(dw - 32.0);
+    let bh = 380.0_f32.min(dh - 32.0);
+    let panel = ui.layout.rect(UiAnchor::Center, 0.0, 0.0, bw, bh);
+    ui.fill(panel, [0.04, 0.06, 0.10, 0.94]);
+    ui.text_in(
+        panel,
+        24.0,
+        20.0,
         2.3,
         "GTCSA MULTIPLAYER LOBBY [M TO CLOSE]",
         [1.0, 0.85, 0.3, 1.0],
@@ -2086,20 +2617,29 @@ fn push_lobby_overlay(hud: &mut Hud2d, size: (u32, u32), lobby: &LobbyHudState<'
     } else {
         [0.08, 0.11, 0.16, 0.90]
     };
-    hud.push_text(
-        bx + 24.0,
-        by + 64.0,
+    ui.text_in(
+        panel,
+        24.0,
+        64.0,
         1.8,
         "USERNAME (REQUIRED):",
         [0.80, 0.88, 0.96, 1.0],
     );
-    hud.push_rect(bx + 24.0, by + 88.0, 240.0, 32.0, u_bg);
+    ui.fill(
+        UiRect {
+            x: panel.x + ui.layout.px(24.0),
+            y: panel.y + ui.layout.px(88.0),
+            w: ui.layout.px(240.0),
+            h: ui.layout.px(32.0),
+        },
+        u_bg,
+    );
     let u_disp = if !lobby.focus_code {
         format!("{}_", lobby.username)
     } else {
         lobby.username.to_string()
     };
-    hud.push_text(bx + 34.0, by + 96.0, 2.0, &u_disp, [1.0, 1.0, 1.0, 1.0]);
+    ui.text_in(panel, 34.0, 96.0, 2.0, &u_disp, [1.0, 1.0, 1.0, 1.0]);
 
     // 4-Digit Lobby ID field
     let c_bg = if lobby.focus_code {
@@ -2107,32 +2647,43 @@ fn push_lobby_overlay(hud: &mut Hud2d, size: (u32, u32), lobby: &LobbyHudState<'
     } else {
         [0.08, 0.11, 0.16, 0.90]
     };
-    hud.push_text(
-        bx + 290.0,
-        by + 64.0,
+    ui.text_in(
+        panel,
+        290.0,
+        64.0,
         1.8,
         "4-DIGIT LOBBY ID:",
         [0.80, 0.88, 0.96, 1.0],
     );
-    hud.push_rect(bx + 290.0, by + 88.0, 190.0, 32.0, c_bg);
+    ui.fill(
+        UiRect {
+            x: panel.x + ui.layout.px(290.0),
+            y: panel.y + ui.layout.px(88.0),
+            w: ui.layout.px(190.0),
+            h: ui.layout.px(32.0),
+        },
+        c_bg,
+    );
     let c_disp = if lobby.focus_code {
         format!("{}_", lobby.lobby_code)
     } else {
         lobby.lobby_code.to_string()
     };
-    hud.push_text(bx + 300.0, by + 96.0, 2.0, &c_disp, [0.45, 0.95, 0.72, 1.0]);
-    hud.push_text(
-        bx + 24.0,
-        by + 130.0,
+    ui.text_in(panel, 300.0, 96.0, 2.0, &c_disp, [0.45, 0.95, 0.72, 1.0]);
+    ui.text_in(
+        panel,
+        24.0,
+        130.0,
         1.5,
         "[TAB] SWITCH FIELD   [BACKSPACE] DELETE",
         [0.60, 0.70, 0.82, 1.0],
     );
 
     // Character Select (Required)
-    hud.push_text(
-        bx + 24.0,
-        by + 168.0,
+    ui.text_in(
+        panel,
+        24.0,
+        168.0,
         1.9,
         "CHOOSE CHARACTER (REQUIRED):",
         [1.0, 0.85, 0.3, 1.0],
@@ -2147,8 +2698,12 @@ fn push_lobby_overlay(hud: &mut Hud2d, size: (u32, u32), lobby: &LobbyHudState<'
     ];
     for (idx, (label, ch)) in chars.iter().enumerate() {
         let selected = lobby.selected_char == Some(*ch);
-        let card_x = bx + 24.0 + (idx % 3) as f32 * 160.0;
-        let card_y = by + 194.0 + (idx / 3) as f32 * 46.0;
+        let card = UiRect {
+            x: panel.x + ui.layout.px(24.0 + (idx % 3) as f32 * 160.0),
+            y: panel.y + ui.layout.px(194.0 + (idx / 3) as f32 * 46.0),
+            w: ui.layout.px(148.0),
+            h: ui.layout.px(40.0),
+        };
         let card_col = if selected {
             [0.16, 0.42, 0.28, 0.96]
         } else {
@@ -2159,12 +2714,12 @@ fn push_lobby_overlay(hud: &mut Hud2d, size: (u32, u32), lobby: &LobbyHudState<'
         } else {
             [0.88, 0.92, 0.98, 1.0]
         };
-        hud.push_rect(card_x, card_y, 148.0, 40.0, card_col);
-        hud.push_text(card_x + 14.0, card_y + 13.0, 2.0, label, txt_col);
+        ui.fill(card, card_col);
+        ui.text_in(card, 14.0, 13.0, 2.0, label, txt_col);
     }
 
     // Mode selection (room mode is fixed on first join)
-    hud.push_text(bx + 24.0, by + 300.0, 1.5, "MODE:", [0.80, 0.88, 0.96, 1.0]);
+    ui.text_in(panel, 24.0, 300.0, 1.5, "MODE:", [0.80, 0.88, 0.96, 1.0]);
     let room_mode = lobby.mode.and_then(|m| m.game_mode());
     for (idx, (key, mode)) in [
         ("F4", GameMode::GunRace),
@@ -2180,9 +2735,10 @@ fn push_lobby_overlay(hud: &mut Hud2d, size: (u32, u32), lobby: &LobbyHudState<'
         } else {
             [0.70, 0.76, 0.86, 1.0]
         };
-        hud.push_text(
-            bx + 82.0 + idx as f32 * 142.0,
-            by + 300.0,
+        ui.text_in(
+            panel,
+            82.0 + idx as f32 * 142.0,
+            300.0,
             1.5,
             &format!("[{key}] {}", mode.label()),
             col,
@@ -2196,9 +2752,10 @@ fn push_lobby_overlay(hud: &mut Hud2d, size: (u32, u32), lobby: &LobbyHudState<'
     } else {
         [0.70, 0.76, 0.86, 1.0]
     };
-    hud.push_text(
-        bx + 24.0,
-        by + 318.0,
+    ui.text_in(
+        panel,
+        24.0,
+        318.0,
         1.35,
         if lobby.lobby_raid {
             "[F7] RAID SELECTED (1-4)"
@@ -2215,9 +2772,10 @@ fn push_lobby_overlay(hud: &mut Hud2d, size: (u32, u32), lobby: &LobbyHudState<'
     } else {
         [0.70, 0.76, 0.86, 1.0]
     };
-    hud.push_text(
-        bx + 250.0,
-        by + 318.0,
+    ui.text_in(
+        panel,
+        250.0,
+        318.0,
         1.35,
         if gta_selected {
             "[F8] GTA SELECTED (1-4)"
@@ -2251,16 +2809,74 @@ fn push_lobby_overlay(hud: &mut Hud2d, size: (u32, u32), lobby: &LobbyHudState<'
     } else {
         [1.0, 0.65, 0.35, 1.0]
     };
-    hud.push_text(bx + 24.0, by + 334.0, 1.8, &action_line, act_col);
+    ui.text_in(panel, 24.0, 334.0, 1.45, &action_line, act_col);
     if !lobby.status.is_empty() {
-        hud.push_text(
-            bx + 24.0,
-            by + 362.0,
-            1.6,
+        ui.text_in(
+            panel,
+            24.0,
+            360.0,
+            1.4,
             lobby.status,
             [0.85, 0.90, 0.98, 1.0],
         );
     }
+}
+
+/// `--font-diag` overlay: proves Latin + CJK coverage and reports the fallback
+/// state on screen, including the missing-glyph counter.
+pub fn build_font_diag(hud: &mut Hud2d, layout: &UiLayout, cjk: bool, missing: u32) {
+    let mut ui = Ui::new(hud, layout);
+    let panel = ui
+        .layout
+        .rect(UiAnchor::BottomCenter, 0.0, -64.0, 620.0, 150.0);
+    ui.fill(panel, [0.02, 0.03, 0.05, 0.92]);
+    ui.fill(
+        UiRect {
+            h: ui.layout.px(3.0),
+            ..panel
+        },
+        NEON_TEAL,
+    );
+    ui.text_in(
+        panel,
+        18.0,
+        12.0,
+        2.2,
+        "FONT DIAG - SANSATION (OFL 1.1)",
+        NEON_TEAL,
+    );
+    ui.text_in(
+        panel,
+        18.0,
+        44.0,
+        2.8,
+        "GTCSA 香港 中环 撤离",
+        [0.95, 0.98, 1.0, 1.0],
+    );
+    ui.text_in(
+        panel,
+        18.0,
+        82.0,
+        1.8,
+        "LATIN 0123456789 $%[]-+.:/!? ABCXYZ",
+        [0.85, 0.92, 1.0, 1.0],
+    );
+    ui.text_in(
+        panel,
+        18.0,
+        110.0,
+        1.5,
+        &format!(
+            "CJK FALLBACK {}   MISSING {}   ATLAS 2048X1024 R8",
+            if cjk { "FOUND" } else { "NOT FOUND" },
+            missing
+        ),
+        if cjk && missing == 0 {
+            [0.55, 1.0, 0.72, 1.0]
+        } else {
+            [1.0, 0.62, 0.32, 1.0]
+        },
+    );
 }
 
 #[cfg(test)]
@@ -2311,5 +2927,110 @@ mod tests {
         assert!(!journal_visible(HudMode::GunRace, true));
         assert!(!journal_visible(HudMode::CoopSiege, true));
         assert!(!journal_visible(HudMode::Menu, true));
+    }
+
+    const RESOLUTIONS: [(u32, u32); 5] = [
+        (1280, 720),
+        (1920, 1080),
+        (2560, 1440),
+        (3440, 1440),
+        (3840, 2160),
+    ];
+    const DPIS: [f32; 3] = [1.0, 1.5, 2.0];
+    const MODES: [HudMode; 6] = [
+        HudMode::Gta,
+        HudMode::Raid,
+        HudMode::Hunt,
+        HudMode::GunRace,
+        HudMode::CoopSiege,
+        HudMode::BombDefusal,
+    ];
+
+    #[test]
+    fn main_panels_never_overlap_or_leave_the_safe_area() {
+        for (w, h) in RESOLUTIONS {
+            for dpi in DPIS {
+                let layout = UiLayout::new(w, h, dpi, None);
+                let safe = layout.safe();
+                for mode in MODES {
+                    let panels = layout_panels(&layout, mode);
+                    assert!(!panels.is_empty(), "{mode:?} must own panels");
+                    for (i, a) in panels.iter().enumerate() {
+                        assert!(
+                            safe.contains_rect(&a.rect),
+                            "{mode:?} {:?} {:?} clipped at {w}x{h}@{dpi} safe {:?}",
+                            a.panel,
+                            a.rect,
+                            safe
+                        );
+                        for b in panels.iter().skip(i + 1) {
+                            assert!(
+                                !a.rect.intersects(&b.rect),
+                                "{mode:?} {:?} overlaps {:?} at {w}x{h}@{dpi}: {:?} vs {:?}",
+                                a.panel,
+                                b.panel,
+                                a.rect,
+                                b.rect
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn ultrawide_keeps_the_centre_cluster_unstretched() {
+        let ultrawide = UiLayout::new(3440, 1440, 1.0, None);
+        let hd = UiLayout::new(1920, 1080, 1.0, None);
+        let ultra_bar = panel_rect(&ultrawide, HudMode::Gta, HudPanel::TopBar);
+        let hd_bar = panel_rect(&hd, HudMode::Gta, HudPanel::TopBar);
+        assert!(
+            (ultra_bar.w / ultrawide.unit - hd_bar.w / hd.unit).abs() <= 1.0,
+            "top bar must keep its reference width instead of stretching"
+        );
+        assert!((ultrawide.unit / hd.unit - 4.0 / 3.0).abs() < 0.01);
+        let ultra_center = ultra_bar.center().0;
+        assert!((ultra_center - ultrawide.physical.0 * 0.5).abs() <= 1.0);
+        // Side panels stay pinned to the bezels while the centre cluster stays
+        // reference-sized on a 21:9 window.
+        let radar = panel_rect(&ultrawide, HudMode::Gta, HudPanel::Radar);
+        assert!(radar.x < ultrawide.physical.0 * 0.1);
+        assert!(ultra_bar.x > radar.right() + 400.0);
+    }
+
+    #[test]
+    fn panel_rects_are_pixel_snapped() {
+        for (w, h) in RESOLUTIONS {
+            for dpi in DPIS {
+                let layout = UiLayout::new(w, h, dpi, Some(1.25));
+                for mode in MODES {
+                    for panel in layout_panels(&layout, mode) {
+                        let r = panel.rect;
+                        assert_eq!(r.x, r.x.round(), "x not snapped at {w}x{h}@{dpi}");
+                        assert_eq!(r.y, r.y.round(), "y not snapped at {w}x{h}@{dpi}");
+                        assert_eq!(r.w, r.w.round(), "w not snapped at {w}x{h}@{dpi}");
+                        assert_eq!(r.h, r.h.round(), "h not snapped at {w}x{h}@{dpi}");
+                        assert!(r.w >= 1.0 && r.h >= 1.0);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn ui_scale_presets_stay_within_bounds_at_every_resolution() {
+        for (w, h) in RESOLUTIONS {
+            for dpi in DPIS {
+                for preset in [None, Some(0.75), Some(1.0), Some(1.25), Some(1.5)] {
+                    let layout = UiLayout::new(w, h, dpi, preset);
+                    assert!(
+                        (0.6..=2.0).contains(&layout.scale),
+                        "scale {} out of bounds at {w}x{h}@{dpi} preset {preset:?}",
+                        layout.scale
+                    );
+                }
+            }
+        }
     }
 }

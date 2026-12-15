@@ -38,6 +38,9 @@ pub struct RenderContext {
     pub queue: wgpu::Queue,
     pub config: wgpu::SurfaceConfiguration,
     pub size: (u32, u32),
+    /// Window DPI factor. HUD layout divides physical pixels by this before
+    /// deriving its resolution scale, so 4K at 200% is not double-scaled.
+    pub dpi_scale: f32,
 }
 
 impl RenderContext {
@@ -45,6 +48,7 @@ impl RenderContext {
         let size = window.inner_size();
         let width = size.width.max(1);
         let height = size.height.max(1);
+        let dpi_scale = window.scale_factor() as f32;
 
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let surface = instance
@@ -101,6 +105,7 @@ impl RenderContext {
             queue,
             config,
             size: (width, height),
+            dpi_scale,
         }
     }
 

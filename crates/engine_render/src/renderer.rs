@@ -1476,6 +1476,9 @@ impl Renderer {
 
         // 6b. LDR grade (FXAA + RCAS + colour grade + grain) -> swapchain, HUD on top
         {
+            // Glyphs rasterised while the HUD was built go to the atlas before
+            // the pass samples it.
+            self.hud.flush_text(&self.ctx.queue);
             let mut rpass = self.post.begin_grade_pass(&mut encoder, &swap_view);
             self.hud.render(&self.ctx.queue, &mut rpass, self.ctx.size);
         }

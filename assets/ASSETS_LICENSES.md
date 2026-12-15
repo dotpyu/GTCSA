@@ -80,5 +80,33 @@ call) that samples a 256×256 albedo/ORM atlas. The same PNGs are written next t
 the GLB (`albedo.png`, `rough.png`) so `PbrMaterial::from_dir_or_solid` can load
 them exactly like the weapon folders.
 
+## Fonts
+
+- `assets/fonts/sansation/Sansation-Regular.ttf` — **Sansation**, Copyright (c) 2011
+  by Bernd Montag, with Reserved Font Name 'Sansation'. Licensed under the
+  **SIL Open Font License, Version 1.1** (OFL 1.1). The full license text ships
+  verbatim as `assets/fonts/sansation/OFL.txt` and is reproduced below.
+  Upstream: https://fontlibrary.org/en/font/sansation (OFL 1.1). The font is
+  embedded into `engine_render` with `include_bytes!` and used for all Latin UI
+  glyphs; no glyph outlines were modified, only rasterised at runtime.
+- CJK fallback fonts are **not bundled**. The renderer reads the platform font at
+  runtime: macOS STHeiti / Heiti SC (then PingFang), Windows Microsoft YaHei
+  (then SimHei / SimSun), Linux Noto Sans CJK (then WenQuanYi / AR PL), or the
+  path in `GTCSA_CJK_FONT`. Those system fonts remain under their own vendor
+  licenses and are never copied into this repository or the release archive.
+
+### Sansation OFL 1.1 notice
+
+```
+Copyright (c) 2011 by Bernd Montag, with Reserved Font Name 'Sansation'
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://openfontlicense.org
+```
+
+The complete OFL 1.1 text is kept alongside the font in
+`assets/fonts/sansation/OFL.txt` and governs use of `Sansation-Regular.ttf`.
+
 ## Audio
 - Procedural PCM sound effects synthesized in `engine_audio::synth` (engine-native, CC0/MIT).

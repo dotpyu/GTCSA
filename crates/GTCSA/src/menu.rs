@@ -78,9 +78,14 @@ pub struct SettingsValues {
     pub snow_intensity: f32,
     pub fxaa_enabled: bool,
     pub auto_daylight: bool,
+    /// `None` = auto: the HUD derives its factor from the window resolution
+    /// (clamped 0.6..2.0). `Some(v)` forces a preset.
+    pub ui_scale: Option<f32>,
 }
 
 pub const SNOW_PRESETS: [f32; 5] = [0.0, 0.25, 0.45, 0.75, 1.0];
+/// `--ui-scale` / Settings row presets. `None` is `auto`.
+pub const UI_SCALE_PRESETS: [Option<f32>; 5] = [None, Some(0.75), Some(1.0), Some(1.25), Some(1.5)];
 pub const TIME_STEP_HOURS: f32 = 0.5;
 
 impl Default for SettingsValues {
@@ -91,6 +96,7 @@ impl Default for SettingsValues {
             snow_intensity: 0.75,
             fxaa_enabled: true,
             auto_daylight: false,
+            ui_scale: None,
         }
     }
 }
@@ -98,6 +104,7 @@ impl Default for SettingsValues {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingsItem {
     Quality,
+    UiScale,
     TimeOfDay,
     Snowfall,
     Fxaa,
@@ -105,8 +112,9 @@ pub enum SettingsItem {
 }
 
 impl SettingsItem {
-    pub const ALL: [SettingsItem; 5] = [
+    pub const ALL: [SettingsItem; 6] = [
         Self::Quality,
+        Self::UiScale,
         Self::TimeOfDay,
         Self::Snowfall,
         Self::Fxaa,
@@ -116,6 +124,7 @@ impl SettingsItem {
     pub fn label(self) -> &'static str {
         match self {
             Self::Quality => "QUALITY PRESET",
+            Self::UiScale => "UI SCALE",
             Self::TimeOfDay => "TIME OF DAY",
             Self::Snowfall => "SNOWFALL",
             Self::Fxaa => "FXAA",
@@ -126,6 +135,7 @@ impl SettingsItem {
     pub fn hint(self) -> &'static str {
         match self {
             Self::Quality => "RENDER SCALE, SHADOWS, AO, BLOOM, FOG",
+            Self::UiScale => "AUTO FOLLOWS RESOLUTION - OR FIX 0.75X TO 1.5X",
             Self::TimeOfDay => "STATIC SUN ANGLE AND SKY COLOR",
             Self::Snowfall => "GPU SNOW PARTICLE DENSITY",
             Self::Fxaa => "ANTI-ALIASING FOR DISTANT EDGES",
@@ -148,12 +158,17 @@ impl SettingsValues {
             snow_intensity,
             fxaa_enabled,
             auto_daylight,
+            ui_scale: None,
         }
     }
 
     pub fn value_text(&self, item: SettingsItem) -> String {
         match item {
             SettingsItem::Quality => self.quality.label().to_string(),
+            SettingsItem::UiScale => match self.ui_scale {
+                None => String::from("AUTO"),
+                Some(scale) => format!("{scale:.2}X"),
+            },
             SettingsItem::TimeOfDay => {
                 let total_min = (self.time_of_day.rem_euclid(24.0) * 60.0).round() as u32;
                 format!("{:02}:{:02}", (total_min / 60) % 24, total_min % 60)
@@ -178,6 +193,15 @@ impl SettingsValues {
                 // Selecting a preset restores its AA configuration; the FXAA row
                 // can still override it afterwards.
                 self.fxaa_enabled = self.quality.settings().fxaa;
+            }
+            SettingsItem::UiScale => {
+                let index = UI_SCALE_PRESETS
+                    .iter()
+                    .position(|preset| *preset == self.ui_scale)
+                    .unwrap_or(0) as i32;
+                let next =
+                    (index + direction.signum()).rem_euclid(UI_SCALE_PRESETS.len() as i32) as usize;
+                self.ui_scale = UI_SCALE_PRESETS[next];
             }
             SettingsItem::TimeOfDay => {
                 self.time_of_day =
@@ -253,6 +277,16 @@ impl SplashMenu {
     /// Leaves the splash flow and hands control to gameplay/network code.
     pub fn close(&mut self) {
         self.open = false;
+    }
+
+    /// Opens the splash on a specific page. Only used by the screenshot harness
+    /// (`--menu-screen`) so automated captures can cover every page.
+    pub fn open_at(&mut self, screen: SplashScreen) {
+        self.open = true;
+        self.screen = screen;
+        self.splash_index = 0;
+        self.mode_index = 0;
+        self.settings_index = 0;
     }
 
     pub fn screen(&self) -> SplashScreen {
@@ -612,6 +646,7 @@ mod tests {
         menu.handle(MenuNav::Confirm, &mut settings);
 
         for expected in [
+            SettingsItem::UiScale,
             SettingsItem::TimeOfDay,
             SettingsItem::Snowfall,
             SettingsItem::Fxaa,
@@ -623,6 +658,29 @@ mod tests {
 
         menu.handle(MenuNav::Up, &mut settings);
         assert_eq!(menu.selected_setting(), SettingsItem::Fxaa);
+    }
+
+    #[test]
+    fn ui_scale_row_cycles_auto_and_fixed_presets() {
+        let mut settings = SettingsValues::default();
+        assert_eq!(settings.value_text(SettingsItem::UiScale), "AUTO");
+        settings.adjust(SettingsItem::UiScale, 1);
+        assert_eq!(settings.ui_scale, Some(0.75));
+        assert_eq!(settings.value_text(SettingsItem::UiScale), "0.75X");
+        settings.adjust(SettingsItem::UiScale, 1);
+        assert_eq!(settings.ui_scale, Some(1.0));
+        settings.adjust(SettingsItem::UiScale, 1);
+        assert_eq!(settings.ui_scale, Some(1.25));
+        settings.adjust(SettingsItem::UiScale, 1);
+        assert_eq!(settings.ui_scale, Some(1.5));
+        settings.adjust(SettingsItem::UiScale, 1);
+        assert_eq!(settings.ui_scale, None, "wraps back to auto");
+        settings.adjust(SettingsItem::UiScale, -1);
+        assert_eq!(settings.ui_scale, Some(1.5), "wraps backwards too");
+
+        // Reset restores auto.
+        settings.reset();
+        assert_eq!(settings.ui_scale, None);
     }
 
     #[test]

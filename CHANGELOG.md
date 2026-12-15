@@ -2,6 +2,49 @@
 
 All notable changes to GTCSA. Dates are the integration dates recorded in the repository.
 
+## v0.2.2 — Phase 3: resolution-scaled HUD and scalable UI font
+
+### Added
+
+- **`UiLayout`** (`crates/engine_render/src/hud.rs`): every HUD and menu panel is authored in a
+  1920×1080 reference space and placed on one of nine anchors (top-left, top-centre, top-right,
+  centre-left, centre, centre-right, bottom-left, bottom-centre, bottom-right) inside a 16-unit
+  safe area. The UI factor is `clamp(min(logical_w / 1920, logical_h / 1080), 0.6, 2.0)` where
+  `logical = physical / DPI`, and geometry reaches the GPU as `units * scale * dpi`; 4K at 200%
+  therefore resolves to 1920×1080 logical and scales 1.0 instead of 2.0. Rectangles are snapped to
+  whole physical pixels and the 5×7-bitmap-era text sizes are preserved via a 10 px em per text
+  unit, with a 9 px physical minimum.
+- **`--ui-scale auto|0.75|1.0|1.25|1.5`** plus a `UI SCALE` row in the splash Settings page and
+  the Esc pause overlay; `auto` is the resolution-derived factor, and the existing `--quality` /
+  `--fps-cap` flags are unchanged.
+- **Scalable UI font** (`crates/engine_render/src/text.rs`): Sansation Regular (SIL OFL 1.1,
+  `assets/fonts/sansation/`) replaces the 5×7 bitmap glyph path for every Latin UI string, with
+  per-codepoint fallback to the platform CJK font — STHeiti / Heiti SC (then PingFang) on macOS,
+  Microsoft YaHei (then SimHei / SimSun) on Windows, Noto Sans CJK (then WenQuanYi / AR PL) on
+  Linux, or `GTCSA_CJK_FONT`. No proprietary CJK font is bundled. Uncovered codepoints are
+  reported once on stderr and drawn as `?`, never as a silent tofu box.
+- **On-demand R8 glyph atlas** (2048×1024, 2 MiB) with shelf packing, 256-byte-aligned row
+  uploads, nearest sampling and pixel-snapped quads; `--font-diag` draws a Latin + CJK sample
+  (`GTCSA 香港 中环 撤离`) and reports faces, fallback state, atlas occupancy and missing glyphs.
+- **Capture harness flags**: `--screenshot-size WxH` (physical render size), `--ui-dpi <n>`
+  (simulates a compositor DPI factor) and `--menu-screen main|settings|modes|pause|lobby|journal`
+  so automated captures cover every menu page and modal. `[capture-stats]` now reports
+  `hud_verts` and `font_missing`.
+
+### Changed
+
+- HUD and menu geometry, text, margins, bars, markers, prompts and the compact HP/armor panels all
+  scale from the reference layout; the centred top bar keeps its reference width on ultrawide
+  (3440×1440) instead of stretching, and the buy menu lifts above the body-part panel on HiDPI
+  windows with a short design space.
+- The HUD text path costs 6 vertices per glyph instead of up to 210 for the 5×7 bitmap, so the
+  documented **65,536-vertex** pool is restored from the interim 131,072 while the peak measured
+  frame (Fixer journal at 4K) uses 6,060 vertices. The vertex is now 32 bytes (position + atlas UV
+  + colour).
+- Layout tests cover 1280×720, 1920×1080, 2560×1440, 3440×1440 and 3840×2160 at DPI 1.0/1.5/2.0:
+  no main-panel overlaps, no safe-area clipping, every rect pixel-snapped and every scale in
+  bounds.
+
 ## v0.2.2 — Phase 1: live quality presets
 
 ### Added
