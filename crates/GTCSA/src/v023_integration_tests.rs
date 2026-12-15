@@ -238,39 +238,71 @@ fn expansion_colliders_cover_ground_and_buildings_without_touching_hero() {
     use crate::city_chunks::{ExpansionColliderKind, expansion_colliders};
     let colliders = expansion_colliders();
     let count = |kind| colliders.iter().filter(|c| c.kind == kind).count();
-    assert_eq!(
-        count(ExpansionColliderKind::Ground),
-        4,
-        "four stitched plates"
+    // v0.2.4 D adds the corridor's carriageway/walk boxes and the raised-market
+    // table to the four G2 stitch plates.
+    assert!(
+        count(ExpansionColliderKind::Ground) >= 4,
+        "stitched plates plus the street ribbon"
     );
     assert_eq!(
         count(ExpansionColliderKind::Backstop),
         1,
         "one catch floor under the city"
     );
-    assert_eq!(
-        count(ExpansionColliderKind::Building),
-        241,
-        "one envelope box per generated lot"
+    assert!(
+        count(ExpansionColliderKind::Building) >= 241,
+        "one envelope box per generated lot plus civic facilities and the footbridge"
     );
-    assert_eq!(colliders.len(), 246);
+    assert!(colliders.len() > 246);
 
-    // Every plate is a street-level surface (top face at y = 0).
+    // The first four ground colliders are the flat stitch plates.
+    for collider in colliders
+        .iter()
+        .filter(|c| c.kind == ExpansionColliderKind::Ground)
+        .take(4)
+    {
+        let top = collider.center.y + collider.half.y;
+        assert!(top.abs() < 1e-3, "stitch plate top must be street level");
+    }
+    // Every other ground collider agrees with the shared ground query, so a tyre
+    // and a foot never disagree on the corridor.
     for collider in &colliders {
         if collider.kind != ExpansionColliderKind::Ground {
             continue;
         }
-        let top = collider.center.y + collider.half.y;
-        assert!(top.abs() < 1e-3, "ground plate top must be street level");
+        if collider.center.y + collider.half.y <= 1e-3 {
+            continue;
+        }
+        let query = crate::city_chunks::ground_height_at(collider.center.x, collider.center.z)
+            .expect("street ground query");
+        assert!(
+            (collider.center.y + collider.half.y - query).abs() <= 0.01,
+            "ground collider top {:.3} disagreeing with the query {query:.3} at {:?}",
+            collider.center.y + collider.half.y,
+            collider.center
+        );
     }
-    // Families stand on the ground, never float or sink.
+    // Envelope boxes either stand on the street or hang above it (bridge deck).
+    let mut graded = 0usize;
     for collider in &colliders {
         if collider.kind != ExpansionColliderKind::Building {
             continue;
         }
         let min = collider.center - collider.half;
-        assert!(min.y.abs() < 1e-3, "building box starts at y = 0");
+        assert!(
+            min.y.abs() < 1e-3 || min.y > 1.0,
+            "building box starts at y = 0 or hangs over the road"
+        );
     }
+    for collider in &colliders {
+        if collider.kind == ExpansionColliderKind::Ground {
+            let top = collider.center.y + collider.half.y;
+            if top > 0.2 {
+                graded += 1;
+            }
+        }
+    }
+    assert!(graded > 0, "the raised market table is missing");
 }
 
 #[test]

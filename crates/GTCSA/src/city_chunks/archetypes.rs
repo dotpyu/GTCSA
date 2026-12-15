@@ -142,6 +142,147 @@ impl FacadeMaterial {
 }
 
 // ---------------------------------------------------------------------------
+// Non-building content lots (workstream D2)
+// ---------------------------------------------------------------------------
+
+/// Street content that is *not* a building lot: parks, civic facilities, open
+/// space and transport furniture.
+///
+/// The editor palette and the GTA anchor queries look these up by
+/// [`ContentKind::id`], and [`ContentKind::is_building`] is `false` so the
+/// density table, the building envelope colliders and the minimap building layer
+/// never count them as occupied floor area.  Each kind samples one existing CC0
+/// facade/atlas pack instead of adding a new bitmap: the v0.2.4 asset cap forbids
+/// another texture family, and the art guide explicitly asks for a small kit
+/// before new scans.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ContentKind {
+    PocketPark,
+    Plaza,
+    TramStop,
+    PoliceStation,
+    FireStation,
+    Clinic,
+    PublicToilet,
+    PierPromenade,
+}
+
+impl ContentKind {
+    pub const ALL: [ContentKind; 8] = [
+        Self::PocketPark,
+        Self::Plaza,
+        Self::TramStop,
+        Self::PoliceStation,
+        Self::FireStation,
+        Self::Clinic,
+        Self::PublicToilet,
+        Self::PierPromenade,
+    ];
+
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::PocketPark => "pocket_park",
+            Self::Plaza => "plaza",
+            Self::TramStop => "tram_stop",
+            Self::PoliceStation => "police_station",
+            Self::FireStation => "fire_station",
+            Self::Clinic => "clinic",
+            Self::PublicToilet => "public_toilet",
+            Self::PierPromenade => "pier_promenade",
+        }
+    }
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::PocketPark => "Pocket park",
+            Self::Plaza => "Market plaza",
+            Self::TramStop => "Tram stop",
+            Self::PoliceStation => "Police station",
+            Self::FireStation => "Fire station",
+            Self::Clinic => "Clinic",
+            Self::PublicToilet => "Public toilet",
+            Self::PierPromenade => "Pier promenade",
+        }
+    }
+
+    /// Content lots are tagged `kind != "building"` for every consumer.
+    pub const fn is_building(self) -> bool {
+        false
+    }
+
+    /// `kind` column the editor palette and the lot document publish.
+    pub const fn kind_tag(self) -> &'static str {
+        "facility"
+    }
+
+    /// Facade atlas tile the far field samples for this content kind.
+    pub const fn primary_material(self) -> FacadeMaterial {
+        match self {
+            Self::PocketPark => FacadeMaterial::SidewalkPavingBlocks,
+            Self::Plaza => FacadeMaterial::HkMosaicTileTeal,
+            Self::TramStop => FacadeMaterial::CurtainGlassModern,
+            Self::PoliceStation => FacadeMaterial::OfficeConcreteGrid,
+            Self::FireStation => FacadeMaterial::WeatheredRedBrick,
+            Self::Clinic => FacadeMaterial::HkMosaicTileCream,
+            Self::PublicToilet => FacadeMaterial::GraniteRetainingWall,
+            Self::PierPromenade => FacadeMaterial::TerrazzoPodiumStone,
+        }
+    }
+
+    pub const fn atlas_tile(self) -> u8 {
+        self.primary_material().atlas_tile()
+    }
+
+    /// Open-air lots are ground plane, not massing: the HLOD draws them as a
+    /// slab so a park never reads as a building in the far field.
+    pub const fn is_open_air(self) -> bool {
+        matches!(self, Self::PocketPark | Self::Plaza | Self::PierPromenade)
+    }
+
+    /// Nominal structure height, used for collision and the HLOD silhouette.
+    pub const fn height_m(self) -> f32 {
+        match self {
+            Self::PocketPark => 0.9,
+            Self::Plaza => 3.4,
+            Self::TramStop => 3.2,
+            Self::PoliceStation => 9.0,
+            Self::FireStation => 9.6,
+            Self::Clinic => 11.0,
+            Self::PublicToilet => 3.0,
+            Self::PierPromenade => 1.2,
+        }
+    }
+
+    pub fn parse(id: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|kind| kind.id() == id)
+    }
+}
+
+/// One non-building content parcel, positioned like a [`LotSpec`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct ContentLotSpec {
+    pub id: u32,
+    pub kind: ContentKind,
+    pub center: Vec2,
+    pub size: Vec2,
+    pub yaw_rad: f32,
+}
+
+impl ContentLotSpec {
+    fn frame(&self, chunk_origin: Vec3) -> LotFrame {
+        LotFrame {
+            center: Vec3::new(
+                self.center.x - chunk_origin.x,
+                0.0,
+                self.center.y - chunk_origin.z,
+            ),
+            yaw: Quat::from_rotation_y(self.yaw_rad),
+            half: Vec3::new(self.size.x * 0.5, self.kind.height_m(), self.size.y * 0.5),
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Ten HK archetypes
 // ---------------------------------------------------------------------------
 
@@ -1264,6 +1405,408 @@ fn paint_waterfront_high(out: &mut LotMaterials) {
 }
 
 // ---------------------------------------------------------------------------
+// Non-building content geometry (workstream D2)
+// ---------------------------------------------------------------------------
+
+/// Street-level geometry for one non-building content parcel.
+///
+/// These are deliberately cheap boxes and plates: the v0.2.4 slice proves the
+/// *type* exists, is queryable and renders at street scale.  Workstream H owns
+/// the kit that replaces the massing with real shopfronts, stalls and shelters.
+fn paint_content(lot: &ContentLotSpec, chunk_origin: Vec3, out: &mut LotMaterials) {
+    let frame = lot.frame(chunk_origin);
+    let hx = frame.half.x;
+    let hz = frame.half.z;
+    let h = lot.kind.height_m();
+    let tiled = UvMode::Tiled;
+    let paving = FacadeMaterial::SidewalkPavingBlocks;
+    let granite = FacadeMaterial::GraniteRetainingWall;
+
+    // Every content parcel keeps a paved apron so it reads as public ground.
+    lot_box(
+        out,
+        frame,
+        paving,
+        Vec3::new(0.0, 0.08, 0.0),
+        Vec3::new(hx + 0.6, 0.08, hz + 0.6),
+        tiled,
+    );
+
+    match lot.kind {
+        ContentKind::PocketPark => {
+            for slot in 0..3 {
+                let x = (slot as f32 - 1.0) * hx * 0.55;
+                lot_box(
+                    out,
+                    frame,
+                    granite,
+                    Vec3::new(x, 0.45, -hz * 0.35),
+                    Vec3::new(0.7, 0.35, 0.7),
+                    tiled,
+                );
+                lot_box(
+                    out,
+                    frame,
+                    FacadeMaterial::WeatheredRedBrick,
+                    Vec3::new(x, 1.25, -hz * 0.35),
+                    Vec3::new(0.14, 0.8, 0.14),
+                    tiled,
+                );
+                lot_box(
+                    out,
+                    frame,
+                    FacadeMaterial::HkMosaicTileTeal,
+                    Vec3::new(x, 2.5, -hz * 0.35),
+                    Vec3::new(0.9, 0.8, 0.9),
+                    tiled,
+                );
+            }
+            for slot in 0..2 {
+                let x = (slot as f32 - 0.5) * hx * 0.8;
+                lot_box(
+                    out,
+                    frame,
+                    FacadeMaterial::HkMosaicTileCream,
+                    Vec3::new(x, 0.42, hz * 0.55),
+                    Vec3::new(0.95, 0.12, 0.28),
+                    tiled,
+                );
+            }
+        }
+        ContentKind::Plaza => {
+            for slot in 0..4 {
+                let x = (slot as f32 - 1.5) * hx * 0.42;
+                let z = -hz * 0.45;
+                lot_box(
+                    out,
+                    frame,
+                    FacadeMaterial::HkMosaicTileTeal,
+                    Vec3::new(x, 0.55, z),
+                    Vec3::new(1.1, 0.45, 0.55),
+                    tiled,
+                );
+                lot_box(
+                    out,
+                    frame,
+                    FacadeMaterial::CorrugatedRollShutter,
+                    Vec3::new(x, 2.35, z),
+                    Vec3::new(1.35, 0.06, 0.85),
+                    tiled,
+                );
+                for side in [1.0_f32, -1.0] {
+                    lot_box(
+                        out,
+                        frame,
+                        FacadeMaterial::HkMosaicTileTeal,
+                        Vec3::new(x + side * 1.15, 1.2, z + 0.6),
+                        Vec3::new(0.06, 1.2, 0.06),
+                        tiled,
+                    );
+                }
+            }
+            // Market gate frame on the street edge.
+            for side in [1.0_f32, -1.0] {
+                lot_box(
+                    out,
+                    frame,
+                    FacadeMaterial::WeatheredRedBrick,
+                    Vec3::new(side * hx * 0.55, 1.9, hz * 0.72),
+                    Vec3::new(0.22, 1.9, 0.22),
+                    tiled,
+                );
+            }
+            lot_box(
+                out,
+                frame,
+                FacadeMaterial::WeatheredRedBrick,
+                Vec3::new(0.0, 3.95, hz * 0.72),
+                Vec3::new(hx * 0.62, 0.28, 0.28),
+                tiled,
+            );
+        }
+        ContentKind::TramStop => {
+            lot_box(
+                out,
+                frame,
+                granite,
+                Vec3::new(0.0, 0.19, 0.0),
+                Vec3::new(hx * 0.98, 0.19, hz * 0.98),
+                tiled,
+            );
+            for slot in 0..4 {
+                let x = (slot as f32 - 1.5) * hx * 0.45;
+                lot_box(
+                    out,
+                    frame,
+                    FacadeMaterial::CurtainGlassModern,
+                    Vec3::new(x, 1.45, -hz * 0.30),
+                    Vec3::new(0.05, 1.45, 0.05),
+                    tiled,
+                );
+            }
+            lot_box(
+                out,
+                frame,
+                FacadeMaterial::CurtainGlassModern,
+                Vec3::new(0.0, 2.9, -hz * 0.30),
+                Vec3::new(hx * 0.92, 0.08, hz * 0.55),
+                tiled,
+            );
+            lot_box(
+                out,
+                frame,
+                FacadeMaterial::HkMosaicTileTeal,
+                Vec3::new(hx * 0.60, 1.2, -hz * 0.30),
+                Vec3::new(0.22, 0.75, 0.10),
+                tiled,
+            );
+        }
+        ContentKind::PoliceStation => {
+            lot_box(
+                out,
+                frame,
+                FacadeMaterial::OfficeConcreteGrid,
+                Vec3::new(0.0, 2.2, 0.0),
+                Vec3::new(hx * 0.98, 2.2, hz * 0.98),
+                tiled,
+            );
+            lot_box(
+                out,
+                frame,
+                FacadeMaterial::OfficeConcreteGrid,
+                Vec3::new(0.0, h * 0.5 + 2.2, 0.0),
+                Vec3::new(hx * 0.72, h * 0.5 - 2.2, hz * 0.72),
+                tiled,
+            );
+            lot_box(
+                out,
+                frame,
+                FacadeMaterial::CurtainGlassModern,
+                Vec3::new(0.0, 1.4, hz * 0.99),
+                Vec3::new(hx * 0.30, 1.4, 0.06),
+                tiled,
+            );
+            lot_box(
+                out,
+                frame,
+                FacadeMaterial::BrutalistBoardConcrete,
+                Vec3::new(0.0, 4.6, hz + 0.8),
+                Vec3::new(hx * 0.55, 0.16, 1.0),
+                tiled,
+            );
+            for side in [1.0_f32, -1.0] {
+                lot_box(
+                    out,
+                    frame,
+                    FacadeMaterial::BrutalistBoardConcrete,
+                    Vec3::new(side * hx * 0.45, 2.3, hz + 1.6),
+                    Vec3::new(0.16, 2.3, 0.16),
+                    tiled,
+                );
+            }
+            lot_box(
+                out,
+                frame,
+                FacadeMaterial::BrutalistBoardConcrete,
+                Vec3::new(hx * 0.30, h + 0.9, 0.0),
+                Vec3::new(0.10, 0.9, 0.10),
+                tiled,
+            );
+        }
+        ContentKind::FireStation => {
+            lot_box(
+                out,
+                frame,
+                FacadeMaterial::WeatheredRedBrick,
+                Vec3::new(0.0, 2.6, 0.0),
+                Vec3::new(hx * 0.98, 2.6, hz * 0.98),
+                tiled,
+            );
+            lot_box(
+                out,
+                frame,
+                FacadeMaterial::WeatheredRedBrick,
+                Vec3::new(0.0, h * 0.5 + 2.6, 0.0),
+                Vec3::new(hx * 0.70, h * 0.5 - 2.6, hz * 0.70),
+                tiled,
+            );
+            for slot in 0..2 {
+                let x = (slot as f32 - 0.5) * hx * 0.72;
+                lot_box(
+                    out,
+                    frame,
+                    FacadeMaterial::CorrugatedRollShutter,
+                    Vec3::new(x, 1.9, hz * 0.995),
+                    Vec3::new(hx * 0.28, 1.9, 0.05),
+                    tiled,
+                );
+            }
+            lot_box(
+                out,
+                frame,
+                FacadeMaterial::GraniteRetainingWall,
+                Vec3::new(-hx * 0.72, h * 0.5, -hz * 0.5),
+                Vec3::new(0.9, h * 0.5, 0.9),
+                tiled,
+            );
+        }
+        ContentKind::Clinic => {
+            lot_box(
+                out,
+                frame,
+                FacadeMaterial::HkMosaicTileCream,
+                Vec3::new(0.0, 1.8, 0.0),
+                Vec3::new(hx * 0.96, 1.8, hz * 0.96),
+                tiled,
+            );
+            lot_box(
+                out,
+                frame,
+                FacadeMaterial::HkMosaicTileCream,
+                Vec3::new(0.0, h * 0.5 + 1.8, 0.0),
+                Vec3::new(hx * 0.78, h * 0.5 - 1.8, hz * 0.78),
+                tiled,
+            );
+            lot_box(
+                out,
+                frame,
+                FacadeMaterial::HkMosaicTileTeal,
+                Vec3::new(hx * 0.55, 3.4, hz + 0.65),
+                Vec3::new(0.28, 0.8, 0.10),
+                tiled,
+            );
+            lot_box(
+                out,
+                frame,
+                FacadeMaterial::CurtainGlassModern,
+                Vec3::new(0.0, 3.1, hz + 0.7),
+                Vec3::new(hx * 0.42, 0.12, 0.7),
+                tiled,
+            );
+            for slot in 0..4 {
+                let x = (slot as f32 - 1.5) * hx * 0.42;
+                lot_box(
+                    out,
+                    frame,
+                    FacadeMaterial::BrutalistBoardConcrete,
+                    Vec3::new(x, 6.2, hz * 0.82),
+                    Vec3::new(0.34, 0.30, 0.34),
+                    tiled,
+                );
+            }
+        }
+        ContentKind::PublicToilet => {
+            lot_box(
+                out,
+                frame,
+                FacadeMaterial::GraniteRetainingWall,
+                Vec3::new(0.0, h * 0.5, 0.0),
+                Vec3::new(hx * 0.92, h * 0.5, hz * 0.92),
+                tiled,
+            );
+            lot_box(
+                out,
+                frame,
+                FacadeMaterial::SidewalkPavingBlocks,
+                Vec3::new(0.0, h + 0.15, 0.0),
+                Vec3::new(hx * 0.98, 0.15, hz * 0.98),
+                tiled,
+            );
+            for side in [1.0_f32, -1.0] {
+                lot_box(
+                    out,
+                    frame,
+                    FacadeMaterial::HkMosaicTileTeal,
+                    Vec3::new(side * hx * 0.35, 1.05, hz * 0.93),
+                    Vec3::new(0.42, 1.05, 0.04),
+                    tiled,
+                );
+            }
+            lot_box(
+                out,
+                frame,
+                FacadeMaterial::BrutalistBoardConcrete,
+                Vec3::new(hx * 0.55, h + 0.9, -hz * 0.4),
+                Vec3::new(0.16, 0.9, 0.16),
+                tiled,
+            );
+        }
+        ContentKind::PierPromenade => {
+            lot_box(
+                out,
+                frame,
+                FacadeMaterial::SidewalkPavingBlocks,
+                Vec3::new(0.0, 0.22, 0.0),
+                Vec3::new(hx, 0.22, hz),
+                tiled,
+            );
+            let posts = 12usize;
+            for slot in 0..posts {
+                let x = (slot as f32 / (posts as f32 - 1.0) - 0.5) * hx * 1.94;
+                for side in [1.0_f32, -1.0] {
+                    lot_box(
+                        out,
+                        frame,
+                        FacadeMaterial::GraniteRetainingWall,
+                        Vec3::new(x, 0.9, side * hz * 0.94),
+                        Vec3::new(0.09, 0.7, 0.09),
+                        tiled,
+                    );
+                }
+            }
+            for slot in 0..2 {
+                let x = (slot as f32 - 0.5) * hx * 0.9;
+                lot_box(
+                    out,
+                    frame,
+                    FacadeMaterial::TerrazzoPodiumStone,
+                    Vec3::new(x, 1.2, 0.0),
+                    Vec3::new(0.9, 0.12, hz * 0.36),
+                    tiled,
+                );
+                for side in [1.0_f32, -1.0] {
+                    lot_box(
+                        out,
+                        frame,
+                        FacadeMaterial::GraniteRetainingWall,
+                        Vec3::new(x + side * 0.8, 0.65, 0.0),
+                        Vec3::new(0.08, 0.65, 0.08),
+                        tiled,
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Cheap HLOD massing for a content parcel: one low prism in the atlas.
+///
+/// Content lots share the chunk budget with the buildings, so they contribute a
+/// single prism instead of a full block.
+fn paint_hlod_content(lot: &ContentLotSpec, chunk_origin: Vec3, out: &mut MeshBuilder) {
+    let frame = lot.frame(chunk_origin);
+    let mode = UvMode::Atlas(lot.kind.atlas_tile());
+    if lot.kind.is_open_air() {
+        // 2-triangle pad: the far field must not read a park or pier as massing.
+        push_box(
+            out,
+            frame.center + Vec3::new(0.0, 0.15, 0.0),
+            Vec3::new(frame.half.x, 0.15, frame.half.z),
+            Quat::IDENTITY,
+            mode,
+        );
+        return;
+    }
+    let h = lot.kind.height_m().max(0.6);
+    push_prism8(
+        out,
+        frame.center + Vec3::new(0.0, h * 0.5, 0.0),
+        Vec3::new(frame.half.x, h * 0.5, frame.half.z),
+        mode,
+    );
+}
+
+// ---------------------------------------------------------------------------
 // Chunk HLOD: one mesh, one atlas, 800..=1500 triangles
 // ---------------------------------------------------------------------------
 
@@ -1445,8 +1988,20 @@ fn pad_hlod_budget(out: &mut MeshBuilder) {
 // Public chunk builder
 // ---------------------------------------------------------------------------
 
-/// Builds one chunk's `high_batches` and combined HLOD.
+/// Builds one chunk's `high_batches` and combined HLOD from building lots only.
 pub fn build_chunk_mesh(cx: i16, cz: i16, lots: &[LotSpec], waterfront: bool) -> ChunkMesh {
+    build_chunk_mesh_with_content(cx, cz, lots, &[], waterfront)
+}
+
+/// Builds one chunk's `high_batches` and combined HLOD, including the
+/// non-building content parcels (workstream D2).
+pub fn build_chunk_mesh_with_content(
+    cx: i16,
+    cz: i16,
+    lots: &[LotSpec],
+    content: &[ContentLotSpec],
+    waterfront: bool,
+) -> ChunkMesh {
     let chunk_origin = Vec3::new(
         cx as f32 * CITY_CHUNK_SIZE_M,
         0.0,
@@ -1460,10 +2015,16 @@ pub fn build_chunk_mesh(cx: i16, cz: i16, lots: &[LotSpec], waterfront: bool) ->
     for lot in lots {
         paint_high(lot, chunk_origin, &mut materials);
     }
+    for lot in content {
+        paint_content(lot, chunk_origin, &mut materials);
+    }
 
     let mut hlod = MeshBuilder::default();
     for lot in lots {
         paint_hlod_lot(lot, chunk_origin, lots.len(), &mut hlod);
+    }
+    for lot in content {
+        paint_hlod_content(lot, chunk_origin, &mut hlod);
     }
     paint_hlod_context(waterfront, &mut hlod);
     pad_hlod_budget(&mut hlod);
@@ -1580,5 +2141,72 @@ mod tests {
             .filter(|(cx, cz)| is_hero_chunk(*cx, *cz))
             .collect();
         assert_eq!(hero, vec![(-1, -1), (-1, 0), (0, -1), (0, 0)]);
+    }
+
+    fn content_lot(kind: ContentKind) -> ContentLotSpec {
+        ContentLotSpec {
+            id: 100,
+            kind,
+            center: Vec2::new(64.0, 64.0),
+            size: Vec2::new(18.0, 12.0),
+            yaw_rad: 0.0,
+        }
+    }
+
+    #[test]
+    fn eight_content_kinds_are_tagged_non_building_with_atlas_tiles() {
+        assert_eq!(ContentKind::ALL.len(), 8);
+        let ids: std::collections::HashSet<_> =
+            ContentKind::ALL.iter().map(|kind| kind.id()).collect();
+        assert_eq!(ids.len(), 8, "content kind ids must be unique");
+        for kind in ContentKind::ALL {
+            assert_eq!(ContentKind::parse(kind.id()), Some(kind));
+            assert!(
+                !kind.is_building(),
+                "{} must not count as a building",
+                kind.id()
+            );
+            assert_eq!(kind.kind_tag(), "facility");
+            assert!(!kind.label().is_empty());
+            assert!(
+                (kind.atlas_tile() as usize) < 16,
+                "{} has no atlas cell",
+                kind.id()
+            );
+            assert_eq!(kind.atlas_tile(), kind.primary_material().atlas_tile());
+            assert!(kind.height_m() > 0.0);
+        }
+    }
+
+    #[test]
+    fn content_lots_render_at_street_scale_and_stay_inside_the_hlod_budget() {
+        for kind in ContentKind::ALL {
+            let content = [content_lot(kind)];
+            let mesh = build_chunk_mesh_with_content(0, 0, &[], &content, false);
+            assert!(
+                !mesh.high_batches.is_empty(),
+                "{} emits no street geometry",
+                kind.id()
+            );
+            assert!(mesh.high_tris() > 20, "{} massing is too thin", kind.id());
+            assert!(
+                (HLOD_MIN_TRIS..=HLOD_MAX_TRIS).contains(&mesh.hlod_tris()),
+                "{} HLOD tris {} outside {HLOD_MIN_TRIS}..={HLOD_MAX_TRIS}",
+                kind.id(),
+                mesh.hlod_tris()
+            );
+            // Content never contributes a solid full-height envelope block.
+            let tallest = mesh
+                .high_batches
+                .iter()
+                .flat_map(|batch| batch.mesh.verts.iter())
+                .map(|vertex| vertex.pos[1])
+                .fold(0.0_f32, f32::max);
+            assert!(
+                tallest <= kind.height_m() + 3.0,
+                "{} reaches {tallest} m",
+                kind.id()
+            );
+        }
     }
 }

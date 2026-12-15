@@ -1233,13 +1233,25 @@ pub fn security_device(id_or_name: &str) -> Option<&'static SecurityDeviceAnchor
 }
 
 pub fn cash_route_waypoints() -> &'static [RouteWaypoint] {
-    &CASH_ROUTE_WAYPOINTS
+    resolved_waypoints()
 }
 
 pub fn cash_route_waypoint(id: &str) -> Option<&'static RouteWaypoint> {
-    CASH_ROUTE_WAYPOINTS
+    resolved_waypoints()
         .iter()
         .find(|waypoint| waypoint.anchor.id == id)
+}
+
+/// Waypoints with the v0.2.4 resolved anchor positions applied once.
+fn resolved_waypoints() -> &'static [RouteWaypoint; 6] {
+    static TABLE: std::sync::OnceLock<[RouteWaypoint; 6]> = std::sync::OnceLock::new();
+    TABLE.get_or_init(|| {
+        let mut table = CASH_ROUTE_WAYPOINTS;
+        for waypoint in table.iter_mut() {
+            waypoint.anchor = resolved(waypoint.anchor);
+        }
+        table
+    })
 }
 
 pub fn mission_anchors() -> &'static [MissionAnchor] {
@@ -1274,8 +1286,10 @@ pub fn event_area_index(event: EventKind) -> Option<usize> {
     EVENT_AREAS.iter().position(|area| area.event == event)
 }
 
-/// Every anchor row, including shop registers/safes and event centres.
-pub fn all_anchors() -> impl Iterator<Item = MapAnchor> {
+/// Every anchor row, including shop registers/safes and event centres,
+/// **before** v0.2.4 resolution.  The world compiler reads this table for its
+/// migration ledger; runtime callers must use [`all_anchors`].
+pub(crate) fn all_anchors_raw() -> impl Iterator<Item = MapAnchor> {
     STORES
         .iter()
         .flat_map(|store| [store.anchor, store.register, store.safe])
@@ -1284,6 +1298,26 @@ pub fn all_anchors() -> impl Iterator<Item = MapAnchor> {
         .chain(CASH_ROUTE_WAYPOINTS.iter().map(|waypoint| waypoint.anchor))
         .chain(MISSION_ANCHORS.iter().map(|mission| mission.anchor))
         .chain(EVENT_AREAS.iter().map(|area| area.anchor))
+}
+
+/// Applies the v0.2.4 resolved position for one authored anchor.
+///
+/// The hard-coded tables stay the authored input, but every runtime lookup goes
+/// through the compiler so a future district can move an anchor with a ledger
+/// row instead of editing coordinates in place.
+fn resolved(anchor: MapAnchor) -> MapAnchor {
+    match crate::city_chunks::district_plan::resolve_world_anchor(anchor.id) {
+        Some(row) => MapAnchor {
+            pos: row.pos,
+            ..anchor
+        },
+        None => anchor,
+    }
+}
+
+/// Every anchor row, resolved through the v0.2.4 world compiler.
+pub fn all_anchors() -> impl Iterator<Item = MapAnchor> {
+    all_anchors_raw().map(resolved)
 }
 
 pub fn anchor_by_id(id: &str) -> Option<MapAnchor> {
