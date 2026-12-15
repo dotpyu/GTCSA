@@ -343,7 +343,7 @@
         "socket_name": "Head",
         "triangles": 126,
         "vertices": 378,
-        "glb_bytes": 58456
+        "glb_bytes": 58452
       },
       {
         "id": "riot_helmet",
@@ -353,7 +353,7 @@
         "socket_name": "Head",
         "triangles": 130,
         "vertices": 390,
-        "glb_bytes": 58832
+        "glb_bytes": 58828
       },
       {
         "id": "cyber_visor",
@@ -381,9 +381,9 @@
         "glb": "assets/characters/attachments/courier_backpack.glb",
         "socket_bone": 2,
         "socket_name": "Chest",
-        "triangles": 96,
-        "vertices": 288,
-        "glb_bytes": 55388
+        "triangles": 132,
+        "vertices": 396,
+        "glb_bytes": 59068
       },
       {
         "id": "tactical_sling",

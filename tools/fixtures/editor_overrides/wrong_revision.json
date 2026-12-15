@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "generated_by": "GTCSA in-game editor (--editor)",
+  "base_layout_revision": "layout-ffffffffffffffff",
+  "ops": [
+    {
+      "id": "road_0001",
+      "op": "place",
+      "kind": "roadway",
+      "class": "side_street",
+      "points": [[0.0, 0.036, -20.0], [0.0, 0.036, 20.0]]
+    }
+  ]
+}

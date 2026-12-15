@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "generated_by": "GTCSA in-game editor (--editor)",
+  "base_layout_revision": "layout-0000000000000000",
+  "ops": [
+    {
+      "id": "bldg_0001",
+      "op": "place",
+      "kind": "building",
+      "archetype": "tong_lau_shophouse",
+      "district": "sheung_wan",
+      "pos": [12.5, 0.036, -40.0],
+      "yaw_rad": 0.0,
+      "scale": [1.0, 0.0, 1.0]
+    }
+  ]
+}
