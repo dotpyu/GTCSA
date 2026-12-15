@@ -14,6 +14,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::character_custom::CharacterAppearance;
 use crate::lane_graph::{AuthoredRoadSource, LaneGraph, LaneRoute, PurePursuit, plan_lane_route};
+use crate::player::LocalPlayer;
+use engine_core::GameMode;
 
 // ---------------------------------------------------------------------------
 // Tuning
@@ -49,6 +51,72 @@ pub const GTA_SAFE_HOLD_SECS: f32 = 8.0;
 pub const GTA_BRIBE_HOLD_SECS: f32 = 1.5;
 /// How long the alarm banner stays on the HUD.
 pub const GTA_ALARM_BANNER_SECS: f32 = 8.0;
+
+// ---------------------------------------------------------------------------
+// Player loadout (v0.2.4 Workstream C)
+// ---------------------------------------------------------------------------
+
+/// GTA sandbox HP ceiling: the open-city protagonist survives a firefight.
+pub const GTA_SANDBOX_MAX_HP: f32 = 420.0;
+/// GTA sandbox armour ceiling, matching the HP ceiling.
+pub const GTA_SANDBOX_MAX_ARMOR: f32 = 420.0;
+/// Every other mode keeps the v0.2.3 100 HP baseline.
+pub const DEFAULT_MAX_HP: f32 = 100.0;
+/// Every other mode keeps the v0.2.3 100 armour baseline.
+pub const DEFAULT_MAX_ARMOR: f32 = 100.0;
+
+/// Mode-owned HP/armour ceilings.
+///
+/// These are run state, never persisted: [`GtaProfile`] stores appearance,
+/// wallet, reputation and stash only, so a saved profile can never pin a
+/// player's HP or armour.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GtaSandboxStats {
+    pub max_hp: f32,
+    pub max_armor: f32,
+}
+
+impl GtaSandboxStats {
+    /// The 420/420 open-city loadout.
+    pub const SANDBOX: Self = Self {
+        max_hp: GTA_SANDBOX_MAX_HP,
+        max_armor: GTA_SANDBOX_MAX_ARMOR,
+    };
+    /// The 100/100 baseline every other mode keeps.
+    pub const DEFAULT: Self = Self {
+        max_hp: DEFAULT_MAX_HP,
+        max_armor: DEFAULT_MAX_ARMOR,
+    };
+
+    /// Selects the loadout for a mode without mutating anything.
+    pub const fn for_mode(mode: GameMode) -> Self {
+        if matches!(mode, GameMode::Gta) {
+            Self::SANDBOX
+        } else {
+            Self::DEFAULT
+        }
+    }
+
+    /// Applies both ceilings to the player. `set_max_hp`/`set_max_armor` refill
+    /// the current pools, matching the v0.2.3 `body` rescale contract.
+    pub fn apply(self, player: &mut LocalPlayer) {
+        player.set_max_hp(self.max_hp);
+        player.set_max_armor(self.max_armor);
+    }
+}
+
+/// Applies the mode's ceilings. Called on mode entry and whenever a mode switch
+/// happens, so a previous GTA run can never leak 420 maxima into another mode.
+pub fn apply_mode_loadout(player: &mut LocalPlayer, mode: GameMode) {
+    GtaSandboxStats::for_mode(mode).apply(player);
+}
+
+/// GTA respawn (wasted, mode entry or a debug spawn): the sandbox ceilings are
+/// applied before the respawn so the new body starts at 420 HP / 420 armour.
+pub fn respawn_gta(player: &mut LocalPlayer, spawn: Vec3) {
+    GtaSandboxStats::SANDBOX.apply(player);
+    player.respawn(spawn);
+}
 
 // ---------------------------------------------------------------------------
 // Phase 4b armoured cash transport
@@ -4551,5 +4619,123 @@ mod tests {
         assert!(remote.apply_remote(&net));
         assert_eq!(remote.cash, city.cash);
         assert_eq!(remote.wanted.stars(), city.wanted.stars());
+    }
+
+    // -----------------------------------------------------------------------
+    // v0.2.4 Workstream C: 420 HP / 420 armour in the GTA sandbox
+    // -----------------------------------------------------------------------
+
+    fn sandbox_player() -> LocalPlayer {
+        let mut player = LocalPlayer::new(Vec3::new(0.0, 0.1, -24.0));
+        respawn_gta(&mut player, Vec3::new(0.0, 0.1, -24.0));
+        player
+    }
+
+    #[test]
+    fn gta_mode_starts_with_420_hp_and_420_armor() {
+        let player = sandbox_player();
+        assert_eq!(player.max_hp, 420.0);
+        assert_eq!(player.hp, 420.0);
+        assert_eq!(player.max_armor, 420.0);
+        assert_eq!(player.armor, 420.0);
+        assert_eq!(
+            GtaSandboxStats::for_mode(GameMode::Gta),
+            GtaSandboxStats::SANDBOX
+        );
+        // The constructor itself stays mode-agnostic: no GTA values leak in.
+        let fresh = LocalPlayer::new(Vec3::ZERO);
+        assert_eq!((fresh.max_hp, fresh.max_armor), (100.0, 100.0));
+    }
+
+    #[test]
+    fn gta_respawn_restores_420_armor() {
+        let mut player = sandbox_player();
+        for _ in 0..3 {
+            player.apply_hit(90.0, Vec3::X, crate::player::BodyPart::Thorax, 0.2);
+        }
+        assert!(player.armor < 420.0, "armour took damage: {}", player.armor);
+        assert!(player.hp < 420.0, "HP took damage: {}", player.hp);
+        respawn_gta(&mut player, Vec3::new(4.0, 0.1, -20.0));
+        assert_eq!(player.max_hp, 420.0);
+        assert_eq!(player.hp, 420.0);
+        assert_eq!(player.max_armor, 420.0);
+        assert_eq!(player.armor, 420.0);
+        assert_eq!(player.armor_frac(), 1.0);
+        assert_eq!(player.hp_frac(), 1.0);
+    }
+
+    #[test]
+    fn bomb_mode_keeps_100_hp() {
+        let mut player = sandbox_player();
+        assert_eq!(player.max_hp, 420.0);
+        // GTA -> bomb defusal in the same process must not retain the maxima.
+        apply_mode_loadout(&mut player, GameMode::BombDefusal);
+        player.respawn(Vec3::ZERO);
+        assert_eq!(player.max_hp, 100.0);
+        assert_eq!(player.hp, 100.0);
+        assert_eq!(player.max_armor, 100.0);
+        assert_eq!(player.armor, 100.0);
+        for mode in [
+            GameMode::Hunt,
+            GameMode::GunRace,
+            GameMode::CoopSiege,
+            GameMode::BombDefusal,
+        ] {
+            let mut other = LocalPlayer::new(Vec3::ZERO);
+            apply_mode_loadout(&mut other, mode);
+            other.respawn(Vec3::ZERO);
+            assert_eq!(other.max_hp, 100.0, "{mode:?}: HP ceiling");
+            assert_eq!(other.max_armor, 100.0, "{mode:?}: armour ceiling");
+        }
+    }
+
+    #[test]
+    fn damage_absorbs_through_420_armor() {
+        let mut player = sandbox_player();
+        let armor_before = player.armor;
+        player.apply_hit(100.0, Vec3::X, crate::player::BodyPart::Thorax, 0.0);
+        // A vital hit through intact plate absorbs half the damage, so the
+        // 420-point pool outlasts four 100-damage rounds (the 100 baseline dies
+        // to roughly two).
+        assert!(
+            player.hp > 360.0,
+            "HP {} should stay above 360 after one 100-damage plate hit",
+            player.hp
+        );
+        assert!(
+            player.armor < armor_before,
+            "armour must soak the hit: {} -> {}",
+            armor_before,
+            player.armor
+        );
+        assert!(player.armor > 300.0, "one hit must not strip 420 armour");
+        assert_eq!(
+            player.max_armor, 420.0,
+            "absorption never changes the ceiling"
+        );
+        assert_eq!(player.armor_frac(), player.armor / 420.0);
+        let mut hp = player.hp;
+        for _ in 0..3 {
+            player.apply_hit(100.0, Vec3::X, crate::player::BodyPart::Thorax, 0.0);
+            assert!(player.hp <= hp, "each hit can only cost HP");
+            hp = player.hp;
+        }
+        assert!(player.hp > 0.0, "420 HP survives four plated vital hits");
+    }
+
+    #[test]
+    fn hp_and_armor_are_run_state_and_are_never_persisted() {
+        // `GtaProfile` is the on-disk shape (`gta_profile.json`); HP/armour are
+        // run state and must not appear in it, so a reload can never restore a
+        // damaged or inflated pool.
+        let profile = GtaProfile::default();
+        let json = serde_json::to_value(&profile).expect("profile json");
+        let object = json.as_object().expect("profile object");
+        for forbidden in ["hp", "max_hp", "armor", "max_armor"] {
+            assert!(
+                !object.contains_key(forbidden),
+                "gta_profile.json must not persist {forbidden}"
+            );
+        }
     }
 }

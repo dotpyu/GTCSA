@@ -24,11 +24,18 @@
 pub mod camera;
 pub mod physics;
 pub mod prop_impact;
+pub mod registry;
 
 use engine_physics::{BodyKinematics, ColliderHandle, HybridPhysicsWorld, RigidBodyHandle};
 use glam::{Quat, Vec3};
 
 use crate::vehicle_glb::{VehicleGraph, WheelCorner};
+
+#[allow(unused_imports)]
+pub use registry::{
+    PARKED_ACTIVE_BUDGET, PARKED_ACTIVE_RADIUS_M, POLICE_ACTIVE_BUDGET, ParkedSlot, PoliceSlot,
+    SlotState, SpawnSource, TRAFFIC_ACTIVE_BUDGET, VehicleRegistry, VehicleSpawnSpec,
+};
 
 #[allow(unused_imports)]
 pub use camera::{ChaseCamera, ChaseCameraInput, ChaseCameraShot};
@@ -116,6 +123,12 @@ impl VehicleKind {
 
     pub const fn is_emergency(self) -> bool {
         matches!(self, Self::PatrolCar | Self::Caiman | Self::Bearcat)
+    }
+
+    /// Maps an `assets/vehicles/*` archetype id (`vehicles_manifest.json` /
+    /// metamap `allowed_archetypes`) to a drivable kind.
+    pub fn from_asset(asset: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|kind| kind.asset() == asset)
     }
 
     /// Hull hit points (small arms + crashes). Heavy armour soaks more.
@@ -364,6 +377,9 @@ pub enum Occupant {
     Empty,
     /// Parked / stopped AI civilian: the player can carjack it.
     Civilian,
+    /// Dispatched police unit (`unit_id`) still owned by the route planner. It
+    /// is not enterable until it dismounts and hands back `Empty`.
+    Ai(u32),
     Player,
 }
 
@@ -692,6 +708,20 @@ impl VehicleManager {
         self.actors.iter().find(|actor| actor.id == id)
     }
 
+    /// Removes one vehicle and its rapier body/collider (registry hand-off).
+    pub fn despawn(&mut self, world: &mut HybridPhysicsWorld, id: u32) -> bool {
+        let Some(index) = self.actors.iter().position(|actor| actor.id == id) else {
+            return false;
+        };
+        let actor = self.actors.remove(index);
+        world.remove_body(actor.body);
+        world.remove_collider(actor.collider);
+        if self.driven == Some(id) {
+            self.driven = None;
+        }
+        true
+    }
+
     pub fn actor_mut(&mut self, id: u32) -> Option<&mut VehicleActor> {
         self.actors.iter_mut().find(|actor| actor.id == id)
     }
@@ -710,7 +740,8 @@ impl VehicleManager {
     ) -> Option<DrivePrompt> {
         let mut best: Option<(f32, DrivePrompt)> = None;
         for actor in &self.actors {
-            if actor.occupant == Occupant::Player || !actor.is_drivable() {
+            if matches!(actor.occupant, Occupant::Player | Occupant::Ai(_)) || !actor.is_drivable()
+            {
                 continue;
             }
             let Some(kin) = actor.body_kinematics(world) else {

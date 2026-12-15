@@ -566,6 +566,133 @@ pub fn load_characters_manifest() -> Option<CharacterManifest> {
     CharacterManifest::load(&crate::runtime_paths::asset_path(CHARACTERS_MANIFEST_PATH))
 }
 
+// ---------------------------------------------------------------------------
+// Startup asset preflight (v0.2.4 Workstream A2)
+// ---------------------------------------------------------------------------
+
+/// The four v0.2.2 Fixer rigs, in [`crate::modes::FixerId::ALL`] order. Their
+/// GLB lives at `assets/characters/<key>/<key>.glb`.
+pub const FIXER_RIG_KEYS: [&str; 4] = ["auntie_mei", "big_fai", "kieran_vance", "zero_nine"];
+/// The eight headwear / back-gear attachment GLBs.
+pub const ATTACHMENT_GLBS: [&str; 8] = [
+    "baseball_cap.glb",
+    "motorcycle_helmet.glb",
+    "riot_helmet.glb",
+    "cyber_visor.glb",
+    "beanie.glb",
+    "courier_backpack.glb",
+    "tactical_sling.glb",
+    "shoulder_holster.glb",
+];
+/// Files the startup preflight proves: 9 base rigs + 4 fixers + 8 attachments.
+pub const PREFLIGHT_ASSET_COUNT: usize =
+    BASE_RIG_COUNT as usize + FIXER_RIG_KEYS.len() + ATTACHMENT_GLBS.len();
+
+/// Result of the startup character/attachment preflight.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AssetPreflight {
+    /// Files that passed the contract check.
+    pub ok: usize,
+    /// Files inspected (`PREFLIGHT_ASSET_COUNT`).
+    pub total: usize,
+    /// One actionable line per failed file, in inspection order.
+    pub failures: Vec<String>,
+    /// The primary player rig (`sul_rigged.glb`) resolved and validated.
+    pub player_rig_ok: bool,
+    /// The fallback mannequin resolved and validated.
+    pub fallback_rig_ok: bool,
+}
+
+impl AssetPreflight {
+    pub fn all_ok(&self) -> bool {
+        self.failures.is_empty() && self.ok == self.total
+    }
+
+    /// Logs one `[assets] characters ok=21/21 root=...` line, or that line plus
+    /// one line per failure.
+    pub fn log(&self, root: &std::path::Path) {
+        println!(
+            "[assets] characters ok={}/{} root={}",
+            self.ok,
+            self.total,
+            root.display()
+        );
+        for failure in &self.failures {
+            eprintln!("[assets] {failure}");
+        }
+        if !self.fallback_rig_ok {
+            eprintln!(
+                "[assets] WARN fallback rig missing ({}) - a missing player rig would be invisible",
+                crate::character_rig::FALLBACK_RIG_PATH
+            );
+        }
+    }
+}
+
+/// Proves every shipped character/attachment GLB against the 17-bone /
+/// one-primitive contract through the resolved bundle root.
+///
+/// This runs before any GPU work: `inspect_rig` reads the glTF JSON chunk only.
+pub fn preflight_character_assets(paths: &crate::runtime_paths::RuntimePaths) -> AssetPreflight {
+    let mut report = AssetPreflight {
+        total: PREFLIGHT_ASSET_COUNT,
+        ..AssetPreflight::default()
+    };
+    let mut rig_paths: Vec<String> = BASE_RIGS.iter().map(|rig| rig.glb.to_string()).collect();
+    for key in FIXER_RIG_KEYS {
+        rig_paths.push(format!("assets/characters/{key}/{key}.glb"));
+    }
+    for relative in &rig_paths {
+        match inspect_resolved(paths, relative) {
+            Ok(_) => report.ok += 1,
+            Err(err) => report.failures.push(format!("{relative}: {err}")),
+        }
+    }
+    for glb in ATTACHMENT_GLBS {
+        let relative = format!("{}/{}", attachments::ATTACHMENT_DIR, glb);
+        match paths.resolve(&relative) {
+            None => report.failures.push(format!(
+                "MISSING {relative} (root {})",
+                paths.root().display()
+            )),
+            Some(path) => match inspect_attachment(&path) {
+                Ok(()) => report.ok += 1,
+                Err(err) => report.failures.push(format!("INVALID {relative}: {err}")),
+            },
+        }
+    }
+    report.player_rig_ok = inspect_resolved(paths, BASE_RIGS[0].glb).is_ok();
+    report.fallback_rig_ok =
+        inspect_resolved(paths, crate::character_rig::FALLBACK_RIG_PATH).is_ok();
+    report
+}
+
+fn inspect_resolved(
+    paths: &crate::runtime_paths::RuntimePaths,
+    relative: &str,
+) -> Result<crate::character_rig::RigContract, String> {
+    let path = paths
+        .resolve(relative)
+        .ok_or_else(|| String::from("missing under the resolved root"))?;
+    crate::character_rig::inspect_rig(&path)
+}
+
+/// One attachment GLB must parse and hold exactly one mesh / one primitive.
+fn inspect_attachment(path: &std::path::Path) -> Result<(), String> {
+    let gltf = gltf::Gltf::open(path).map_err(|err| format!("{err}"))?;
+    let doc = gltf.document;
+    let mut meshes = doc.meshes();
+    let mesh = meshes.next().ok_or_else(|| String::from("no mesh"))?;
+    if meshes.next().is_some() {
+        return Err(String::from("more than one mesh"));
+    }
+    let primitives = mesh.primitives().count();
+    if primitives != 1 {
+        return Err(format!("{primitives} primitives, expected 1"));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -800,5 +927,179 @@ mod tests {
         let back: CharacterAppearance = serde_json::from_str(&json).unwrap();
         assert_eq!(back, app);
         assert!(back.is_valid());
+    }
+
+    // -----------------------------------------------------------------------
+    // v0.2.4 Workstream A: startup preflight, packaged layout, never `None`
+    // -----------------------------------------------------------------------
+
+    /// Copies the shipped `assets/characters` tree into a throwaway
+    /// `dist/{GTCSA,assets}` layout, like the release packaging does.
+    struct PackagedLayout {
+        root: std::path::PathBuf,
+    }
+
+    impl PackagedLayout {
+        fn new(tag: &str) -> Self {
+            let root = std::env::temp_dir().join(format!(
+                "gtcsa_a_{}_{}_{}",
+                tag,
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_nanos())
+                    .unwrap_or(0)
+            ));
+            let source = repo_root().join("assets/characters");
+            let target = root.join("assets/characters");
+            copy_tree(&source, &target);
+            std::fs::write(root.join("GTCSA"), b"placeholder").expect("exe placeholder");
+            Self { root }
+        }
+    }
+
+    impl Drop for PackagedLayout {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    fn copy_tree(from: &std::path::Path, to: &std::path::Path) {
+        std::fs::create_dir_all(to).expect("create dist dir");
+        for entry in std::fs::read_dir(from).expect("read source dir") {
+            let entry = entry.expect("dir entry");
+            let path = entry.path();
+            let target = to.join(entry.file_name());
+            if path.is_dir() {
+                copy_tree(&path, &target);
+            } else {
+                std::fs::copy(&path, &target).expect("copy asset");
+            }
+        }
+    }
+
+    #[test]
+    fn preflight_reports_every_shipped_character_asset() {
+        let report = preflight_character_assets(crate::runtime_paths::RuntimePaths::global());
+        assert!(report.all_ok(), "preflight failures: {:?}", report.failures);
+        assert_eq!(report.total, 21, "9 base rigs + 4 fixers + 8 attachments");
+        assert_eq!(report.ok, 21);
+        assert!(report.player_rig_ok, "the Sul rig must validate");
+        assert!(
+            report.fallback_rig_ok,
+            "the fallback mannequin must validate"
+        );
+    }
+
+    #[test]
+    fn character_load_resolves_from_packaged_layout() {
+        let dist = PackagedLayout::new("packaged");
+        let paths = crate::runtime_paths::RuntimePaths::discover(Some(dist.root.clone()), None);
+        assert_eq!(paths.source(), crate::runtime_paths::RootSource::Flag);
+        let dist_root = std::fs::canonicalize(&dist.root).expect("canonical dist");
+        assert_eq!(paths.root(), dist_root);
+        // The packaged layout passes the same preflight the checkout does.
+        let report = preflight_character_assets(&paths);
+        assert!(
+            report.all_ok(),
+            "packaged layout failures: {:?}",
+            report.failures
+        );
+        assert_eq!(report.ok, 21);
+        // Every load input resolves inside `dist/`, never the dev tree.
+        let dev = std::fs::canonicalize(repo_root()).expect("canonical dev root");
+        for relative in [BASE_RIGS[0].glb, crate::character_rig::FALLBACK_RIG_PATH] {
+            let resolved = paths.resolve(relative).expect("resolved in dist");
+            assert!(
+                resolved.starts_with(&dist_root),
+                "{} escaped the packaged root",
+                resolved.display()
+            );
+            assert!(
+                !resolved.starts_with(&dev),
+                "dev tree must not be consulted"
+            );
+            let contract =
+                crate::character_rig::inspect_rig(&resolved).expect("rig contract in dist");
+            assert_eq!(contract.joints, 17);
+            assert_eq!(contract.primitives, 1);
+            assert!(contract.skinned);
+        }
+    }
+
+    #[test]
+    fn preflight_lists_per_file_failures_when_the_bundle_is_incomplete() {
+        let dist = PackagedLayout::new("partial");
+        // Remove every character GLB: the preflight must name each failure and
+        // still prove the fallback body is loadable.
+        let characters = dist.root.join("assets/characters");
+        for entry in std::fs::read_dir(&characters).expect("characters dir") {
+            let entry = entry.expect("entry");
+            if entry.file_name() != "fallback" {
+                let path = entry.path();
+                if path.is_dir() {
+                    std::fs::remove_dir_all(&path).expect("remove rig dir");
+                } else {
+                    std::fs::remove_file(&path).expect("remove rig glb");
+                }
+            }
+        }
+        let paths = crate::runtime_paths::RuntimePaths::discover(Some(dist.root.clone()), None);
+        let report = preflight_character_assets(&paths);
+        assert!(!report.all_ok());
+        assert_eq!(report.ok, 0, "nothing should validate after removal");
+        assert_eq!(report.failures.len(), 21, "one line per failed file");
+        assert!(
+            report.failures.iter().all(|line| line.contains("sul")
+                || line.contains("assets/characters/")
+                || line.contains("attachments")),
+            "actionable failure lines: {:?}",
+            report.failures
+        );
+        assert!(!report.player_rig_ok);
+        assert!(
+            report.fallback_rig_ok,
+            "fallback survives a broken checkout"
+        );
+    }
+
+    #[test]
+    fn every_base_rig_loads_with_the_17_bone_contract() {
+        let paths = crate::runtime_paths::RuntimePaths::global();
+        for rig in &BASE_RIGS {
+            let path = paths
+                .resolve(rig.glb)
+                .unwrap_or_else(|| panic!("{} missing under {}", rig.glb, paths.root().display()));
+            let contract = crate::character_rig::inspect_rig(&path)
+                .unwrap_or_else(|err| panic!("{}: {err}", rig.glb));
+            assert_eq!(contract.joints, 17, "{}: 17 bones", rig.key);
+            assert_eq!(contract.primitives, 1, "{}: one primitive", rig.key);
+            assert!(contract.skinned, "{}: skinned", rig.key);
+        }
+    }
+
+    #[test]
+    fn player_rig_is_never_none_with_shipped_assets() {
+        let paths = crate::runtime_paths::RuntimePaths::global();
+        // The default look selects the Sul rig, so this is the exact primary
+        // load path `RiggedCharacter::load` follows at startup.
+        let selected = CharacterAppearance::player_default();
+        assert_eq!(selected.base_rig().glb, BASE_RIGS[0].glb);
+        assert!(
+            inspect_resolved(paths, selected.base_rig().glb).is_ok(),
+            "the selected player rig must validate"
+        );
+        // The fallback is a real body, not a placeholder path: if the Sul rig
+        // fails the player swaps to this instead of turning invisible.
+        let fallback = inspect_resolved(paths, crate::character_rig::FALLBACK_RIG_PATH)
+            .expect("fallback rig validates");
+        assert_eq!(fallback.joints, 17);
+        assert!(
+            fallback
+                .height_m
+                .is_some_and(|height| (height - 1.8).abs() < 0.05),
+            "fallback mannequin must be 1.80 m tall, got {:?}",
+            fallback.height_m
+        );
     }
 }

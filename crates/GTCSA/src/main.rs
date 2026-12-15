@@ -147,11 +147,14 @@ enum CharacterDemo {
     Aim,
 }
 
-/// One live police response: the driving rules, its cover collider and the bot
-/// slots the dismounted crew occupies.
+/// One live police response: the driving rules and the manager-owned hull the
+/// registry handed to it, plus the bot slots the dismounted crew occupies.
 struct PoliceVehicleActor {
     rules: crate::police_response::PoliceVehicle,
-    cover: Option<engine_physics::ColliderHandle>,
+    /// Stable response unit id used by the registry.
+    unit_id: u32,
+    /// Manager-owned rapier body (the hull's only collider).
+    vehicle_id: Option<u32>,
     officers: Vec<usize>,
 }
 
@@ -318,8 +321,10 @@ struct GameApp {
     /// car, Caiman MRAP, then the Bearcat fallback. `None` keeps the infantry
     /// response as the only answer for that slot.
     police_vehicle_assets: [Option<crate::vehicle_glb::VehicleRenderSet>; 3],
-    /// Live police units with their cover colliders and officer bot slots.
+    /// Live police units with their router state and officer bot slots.
     police_vehicles: Vec<PoliceVehicleActor>,
+    /// Monotonic response unit id handed to the vehicle registry.
+    police_unit_seq: u32,
     /// `police` / `police_tactical` rig templates for the dismounting crew.
     police_officer_templates: [Option<RiggedCharacter>; 3],
     /// `--lobby` opens the multiplayer lobby on boot (screenshot runs).
@@ -337,6 +342,10 @@ struct GameApp {
     ambient_traffic: Option<AmbientTrafficPool>,
     /// Player-drivable and parked vehicles.
     vehicles: VehicleManager,
+    /// Single drivable-vehicle registry (parked anchors, police hulls).
+    vehicle_registry: crate::vehicles::VehicleRegistry,
+    /// `[assets] FALLBACK`: the player body is the fallback mannequin.
+    assets_fallback: bool,
     /// Uploaded civilian / police GLBs keyed by kind.
     vehicle_sets: HashMap<VehicleKind, crate::vehicle_glb::VehicleRenderSet>,
     /// Breakable roadside furniture the driven car plows through.
@@ -445,6 +454,7 @@ impl GameApp {
         let mut ui_scale: Option<f32> = None;
         let mut font_diag = false;
         let mut menu_debug: Option<MenuScreenDebug> = None;
+        let mut require_assets = false;
         let mut ai = 1;
         while ai < args.len() {
             match args[ai].as_str() {
@@ -781,6 +791,10 @@ impl GameApp {
                     };
                     ai += 2;
                 }
+                "--require-assets" => {
+                    require_assets = true;
+                    ai += 1;
+                }
                 "--tod" if ai + 1 < args.len() => {
                     tod_override = args[ai + 1].parse::<f32>().ok().map(|t| t.rem_euclid(24.0));
                     ai += 2;
@@ -823,6 +837,28 @@ impl GameApp {
         if test_hp {
             player.set_max_hp(10_000.0);
             println!("[test] player HP set to 10000");
+        }
+        // v0.2.4 A2/A3: one preflight over 9 base rigs + 4 fixers + 8
+        // attachments before any GPU upload, then the strict/failure policy.
+        let paths = crate::runtime_paths::RuntimePaths::global();
+        let preflight = crate::character_custom::preflight_character_assets(paths);
+        preflight.log(paths.root());
+        if require_assets && !preflight.player_rig_ok {
+            eprintln!(
+                "[assets] FATAL --require-assets: player rig {} did not validate under {}",
+                crate::character_custom::BASE_RIGS[0].glb,
+                paths.root().display()
+            );
+            std::process::exit(1);
+        }
+        if !preflight.player_rig_ok && !preflight.fallback_rig_ok {
+            eprintln!(
+                "[assets] FATAL no loadable player rig ({}) and no fallback ({}); root {}",
+                crate::character_custom::BASE_RIGS[0].glb,
+                crate::character_rig::FALLBACK_RIG_PATH,
+                paths.root().display()
+            );
+            std::process::exit(1);
         }
         let cam_override = if has_cam_ovr {
             Some((
@@ -977,6 +1013,7 @@ impl GameApp {
             police_demo_force: None,
             police_vehicle_assets: [None, None, None],
             police_vehicles: Vec::new(),
+            police_unit_seq: 0,
             police_officer_templates: [None, None, None],
             pending_gta_events: Vec::new(),
             lobby_debug_open,
@@ -985,6 +1022,8 @@ impl GameApp {
             lane_network: None,
             ambient_traffic: None,
             vehicles: VehicleManager::new(),
+            vehicle_registry: crate::vehicles::VehicleRegistry::new(),
+            assets_fallback: false,
             vehicle_sets: HashMap::new(),
             street_props: Vec::new(),
             chase_camera: None,
@@ -1179,6 +1218,10 @@ impl GameApp {
     }
 
     fn setup_mode_world(&mut self) {
+        // v0.2.4 C2: the mode owns the HP/armour ceilings, so switching into or
+        // out of GTA can never leak 420 maxima into another mode.
+        let mode = self.mode();
+        crate::modes::apply_mode_loadout(&mut self.player, mode);
         match self.mode() {
             GameMode::Hunt => self.start_hunt_run(),
             GameMode::GunRace | GameMode::CoopSiege => {
@@ -1215,7 +1258,7 @@ impl GameApp {
                 gta.wanted.set_stars(stars);
             }
         }
-        self.player.respawn(spawn);
+        crate::modes::respawn_gta(&mut self.player, spawn);
         self.audio.radio_start();
         self.player.money = self.mode_state.gta().map_or(0, |gta| gta.cash);
         self.player.slots = [
@@ -2468,82 +2511,48 @@ impl GameApp {
         self.apply_player_appearance(renderer);
     }
 
-    /// Spawns the parked civilian fleet: the 24 authored parking slots closest
-    /// to the hero spawn, cycling the four E vehicle archetypes.
+    /// Spawns the parked civilian fleet through the one vehicle registry.
     ///
-    /// Anchors that sit inside a building footprint are skipped (the car would
-    /// spawn buried in a facade) and the authored anchor height is replaced with
-    /// the actual floor under the car, so nothing spawns floating or sunk.
+    /// Every authored parking slot is registered (87 today); only the nearby,
+    /// highest-priority slots inside `PARKED_ACTIVE_BUDGET` get a rapier body,
+    /// so the street supercars are enterable without building 87 hulls.
+    /// Anchors inside a building footprint are registered as blocked.
     fn spawn_civilian_fleet(&mut self) {
         let meta = crate::city_chunks::geography::city_metamap();
         let focus = crate::map_hk_cyberpunk::gta_spawn_point()
             .unwrap_or_else(|| self.player.controller.pos);
-        let mut spawns: Vec<&crate::metamap::schema::ParkedVehicleSpawn> =
-            meta.parked_vehicles.iter().collect();
-        spawns.sort_by(|a, b| {
-            a.position()
-                .distance_squared(focus)
-                .total_cmp(&b.position().distance_squared(focus))
-        });
+        self.vehicle_registry.clear();
+        let registered = self.vehicle_registry.register_parked(&meta.parked_vehicles);
         let lots = crate::city_chunks::building_lot_aabbs();
-        let mut spawned = 0usize;
-        let mut skipped = 0usize;
-        for spawn in spawns {
-            if spawned >= 24 {
-                break;
-            }
-            let mut position = spawn.position();
-            // 0.6 m above the anchor: inside the ground floor of any footprint
-            // the car would clip into.
+        let mut blocked = 0usize;
+        let mut blocked_slots = Vec::new();
+        let mut grounds = Vec::with_capacity(registered);
+        for index in 0..registered {
+            let Some(slot) = self.vehicle_registry.slot(index as u32) else {
+                continue;
+            };
+            let pos = slot.spec.pos;
+            grounds.push(fleet_ground_y_in(&self.physics, pos.x, pos.z));
             if lots
                 .iter()
-                .any(|lot| lot.contains_point(Vec3::new(position.x, 0.6, position.z)))
+                .any(|lot| lot.contains_point(Vec3::new(pos.x, 0.6, pos.z)))
+                && self.vehicle_registry.block_slot(index as u32)
             {
-                skipped += 1;
-                continue;
+                blocked += 1;
+                blocked_slots.push(index as u32);
             }
-            position.y = self.fleet_ground_y(position.x, position.z);
-            let kind = spawn
-                .allowed_archetypes
-                .iter()
-                .find_map(|asset| vehicle_kind_from_asset(asset))
-                .unwrap_or(VehicleKind::CIVILIAN[spawned % VehicleKind::CIVILIAN.len()]);
-            let Some(rig) = crate::vehicles::load_vehicle_rig(kind) else {
-                continue;
-            };
-            let occupant = if spawned % 3 == 0 {
-                Occupant::Civilian
-            } else {
-                Occupant::Empty
-            };
-            self.vehicles.spawn(
-                &mut self.physics,
-                kind,
-                rig,
-                position,
-                spawn.yaw_rad,
-                occupant,
-            );
-            spawned += 1;
         }
-        println!("[vehicle] civilian fleet spawned={spawned} blocked_anchors={skipped}");
-    }
-
-    /// Floor height under a fleet spawn. Expansion plates report `0.0`; inside
-    /// the hero block the authored street slab is `3.6 cm` above the datum.
-    fn fleet_ground_y(&self, x: f32, z: f32) -> f32 {
-        if let Some(hit) =
-            engine_physics::cast_ray_world(&self.physics, Vec3::new(x, 12.0, z), Vec3::NEG_Y, 24.0)
-        {
-            return hit.pos.y;
-        }
-        let lo = crate::map_hk_cyberpunk::PLAYABLE_BOUNDS_MIN;
-        let hi = crate::map_hk_cyberpunk::PLAYABLE_BOUNDS_MAX;
-        if x >= lo.x && x <= hi.x && z >= lo.z && z <= hi.z {
-            0.036
-        } else {
-            0.0
-        }
+        let spawned = self.vehicle_registry.activate_nearby(
+            &mut self.physics,
+            &mut self.vehicles,
+            focus,
+            crate::vehicles::PARKED_ACTIVE_BUDGET,
+            &grounds,
+        );
+        println!(
+            "[vehicle] parked registered={registered} active={spawned} budget={} blocked_anchors={blocked} blocked_slots={blocked_slots:?}",
+            crate::vehicles::PARKED_ACTIVE_BUDGET
+        );
     }
 
     /// Places breakable bollards / bins / carts along the closest hero lanes.
@@ -2743,6 +2752,8 @@ impl GameApp {
         for event in events {
             match event {
                 VehicleEvent::Entered { id, kind } => {
+                    // Carry parked "taken" state by slot id, not by index.
+                    self.vehicle_registry.mark_taken(id);
                     if let Some(kin) = self
                         .vehicles
                         .actor(id)
@@ -2892,7 +2903,12 @@ impl GameApp {
             .police_vehicles
             .iter()
             .enumerate()
-            .filter(|(_, actor)| !actor.rules.is_live() || Some(actor.rules.kind) != target)
+            .filter(|(_, actor)| {
+                // Never despawn a hull the player is driving.
+                let driving =
+                    actor.vehicle_id.is_some() && self.vehicles.driven == actor.vehicle_id;
+                !driving && (!actor.rules.is_live() || Some(actor.rules.kind) != target)
+            })
             .map(|(index, _)| index)
             .collect();
         for index in stale.into_iter().rev() {
@@ -2933,23 +2949,42 @@ impl GameApp {
         self.match_state
             .killfeed
             .push((format!("{} RESPONDING", kind.label()), 4.0));
+        // B2: the route planner owns the pose, the registry owns the hull. One
+        // manager body per unit, occupied by `Ai(unit)` until the crew dismounts.
+        let unit_id = self.police_unit_seq;
+        self.police_unit_seq = self.police_unit_seq.wrapping_add(1);
+        let vehicle_id = self.vehicle_registry.ensure_police(
+            &mut self.physics,
+            &mut self.vehicles,
+            unit_id,
+            kind.drive_kind(),
+            Vec3::from(rules.pos),
+            rules.yaw,
+            rules.pos[1],
+        );
+        if vehicle_id.is_none() {
+            println!(
+                "[gta] WARN police {} has no registry budget for a hull",
+                kind.label()
+            );
+        }
         self.police_vehicles.push(PoliceVehicleActor {
             rules,
-            cover: None,
+            unit_id,
+            vehicle_id,
             officers: Vec::new(),
         });
     }
 
-    /// Despawns one unit: drops its cover collider and the crew bots.
+    /// Despawns one unit: hands its hull back to the registry and drops the crew.
     fn withdraw_police_vehicle(&mut self, index: usize, reason: &str) {
         if index >= self.police_vehicles.len() {
             return;
         }
         let mut actor = self.police_vehicles.remove(index);
         actor.rules.retire();
-        if let Some(cover) = actor.cover.take() {
-            self.physics.remove_collider(cover);
-        }
+        self.vehicle_registry
+            .release_police(&mut self.physics, &mut self.vehicles, actor.unit_id);
         for bot_index in actor.officers.drain(..) {
             if let Some(bot) = self.bots.get_mut(bot_index) {
                 bot.alive = false;
@@ -2963,6 +2998,10 @@ impl GameApp {
     }
 
     /// One fixed step of the response fleet: drive, park, deploy, stay as cover.
+    ///
+    /// `police_response::PoliceVehicle` stays the route planner; its pose is
+    /// handed to the registry's manager-owned rapier body every step, so the
+    /// hull is a single collider the player can enter after the crew dismounts.
     fn tick_gta_police(&mut self, dt: f32) {
         if self.police_vehicles.is_empty() {
             return;
@@ -2970,6 +3009,10 @@ impl GameApp {
         let player = self.player.controller.pos.to_array();
         let mut dismounts: Vec<(usize, Vec<Vec3>)> = Vec::new();
         for (index, actor) in self.police_vehicles.iter_mut().enumerate() {
+            // A player who entered the hull owns its pose now.
+            if actor.vehicle_id.is_some() && self.vehicles.driven == actor.vehicle_id {
+                continue;
+            }
             for event in actor.rules.tick(dt, player, None) {
                 if let crate::police_response::PoliceEvent::Dismount { count, positions } = event {
                     dismounts.push((
@@ -2983,11 +3026,26 @@ impl GameApp {
                 }
             }
         }
+        for index in 0..self.police_vehicles.len() {
+            let actor = &self.police_vehicles[index];
+            if actor.vehicle_id.is_some() && self.vehicles.driven == actor.vehicle_id {
+                continue;
+            }
+            let pos = Vec3::from(actor.rules.pos);
+            let yaw = actor.rules.yaw;
+            self.vehicle_registry.sync_police_pose(
+                &mut self.physics,
+                &self.vehicles,
+                actor.unit_id,
+                pos,
+                yaw,
+            );
+        }
         for (index, positions) in dismounts {
             let Some(kind) = self.police_vehicles.get(index).map(|a| a.rules.kind) else {
                 continue;
             };
-            self.park_police_cover(index, kind);
+            self.hand_over_police_hull(index);
             self.deploy_police_officers(index, kind, &positions);
             self.match_state.killfeed.push((
                 format!("{} - {} OFFICERS DEPLOYED", kind.label(), positions.len()),
@@ -2997,29 +3055,33 @@ impl GameApp {
         }
     }
 
-    /// Turns the parked hull into a static cover box (the GLB collision scene,
-    /// or the manifest half extents when the proxy is unavailable).
-    fn park_police_cover(&mut self, index: usize, kind: crate::police_response::PoliceVehicleKind) {
+    /// Hands the parked hull from the route planner to the player: the body
+    /// stays exactly where it stopped and the occupant becomes `Empty`, so the
+    /// PatrolCar / Caiman / Bearcat is enterable through the normal `[E]` path.
+    fn hand_over_police_hull(&mut self, index: usize) {
         let Some(actor) = self.police_vehicles.get(index) else {
             return;
         };
-        let half = self.police_vehicle_assets[police_kind_index(kind)]
-            .as_ref()
-            .map(|set| set.collision_box().1)
-            .unwrap_or_else(|| Vec3::from(kind.fallback_half()));
-        let center = Vec3::from(actor.rules.pos) + Vec3::Y * half.y;
-        let cover = self.physics.add_static_box(
-            center,
-            half,
-            engine_physics::ColliderTag {
-                kind: engine_physics::world::ColliderKind::DestructibleProp,
-                id: 7_100 + index as u32,
-                material: engine_core::MaterialKind::Metal,
-            },
+        let pos = Vec3::from(actor.rules.pos);
+        let yaw = actor.rules.yaw;
+        let unit_id = actor.unit_id;
+        self.vehicle_registry.sync_police_pose(
+            &mut self.physics,
+            &self.vehicles,
+            unit_id,
+            pos,
+            yaw,
         );
-        if let Some(actor) = self.police_vehicles.get_mut(index) {
-            actor.cover = Some(cover);
-        }
+        let Some(vehicle_id) = actor.vehicle_id else {
+            return;
+        };
+        self.vehicle_registry
+            .set_occupant(&mut self.vehicles, vehicle_id, Occupant::Empty);
+        println!(
+            "[gta] police {} handed over (vehicle {} enterable)",
+            actor.rules.kind.label(),
+            vehicle_id
+        );
     }
 
     /// Spawns the crew as hostile bots with the `police` / `police_tactical` rig.
@@ -3172,7 +3234,20 @@ impl GameApp {
                 })
                 .collect()
         };
-        self.park_police_cover(slot, kind);
+        // Move the registry-owned hull to the staged pose and hand it over, so
+        // the demo capture shows the same enterable body a live dismount leaves.
+        {
+            let pos = Vec3::from(self.police_vehicles[slot].rules.pos);
+            let unit_id = self.police_vehicles[slot].unit_id;
+            self.vehicle_registry.sync_police_pose(
+                &mut self.physics,
+                &self.vehicles,
+                unit_id,
+                pos,
+                yaw,
+            );
+        }
+        self.hand_over_police_hull(slot);
         self.deploy_police_officers(slot, kind, &positions);
         self.player.respawn(base + right * 40.0 + Vec3::Y * 0.05);
         // Rear three-quarter view: the crew dismounts behind the hull, so this is
@@ -4003,7 +4078,7 @@ impl GameApp {
             .as_ref()
             .map(|map| self.gta_spawn_point(&map.spawn_ct))
             .unwrap_or(Vec3::new(-0.8, 0.25, -42.0));
-        self.player.respawn(spawn);
+        crate::modes::respawn_gta(&mut self.player, spawn);
         self.player.deaths = self.player.deaths.saturating_add(1);
         let events = self
             .mode_state
@@ -6820,6 +6895,7 @@ impl GameApp {
                     minimap: Some(minimap_hud),
                     vehicle: vehicle_hud,
                     appearance: Some(&self.player_appearance),
+                    assets_fallback: self.assets_fallback,
                 },
             );
         }
@@ -7068,10 +7144,24 @@ impl ApplicationHandler for GameApp {
         if let Some(mode) = self.weather_override {
             renderer.weather.set_mode(mode);
         }
-        let sul_tpl = RiggedCharacter::load(
-            &mut renderer,
-            &crate::runtime_paths::asset_path("assets/characters/sul_rigged.glb"),
-        );
+        let sul_path = crate::runtime_paths::asset_path(crate::character_custom::BASE_RIGS[0].glb);
+        let sul_tpl = match RiggedCharacter::load(&mut renderer, &sul_path) {
+            Some(rig) => Some(rig),
+            None => {
+                // A3: a missing Sul rig must still yield a visible body.
+                let fallback_path =
+                    crate::runtime_paths::asset_path(crate::character_rig::FALLBACK_RIG_PATH);
+                let rig = RiggedCharacter::load(&mut renderer, &fallback_path);
+                if rig.is_some() {
+                    println!(
+                        "[assets] FALLBACK player body <- {}",
+                        fallback_path.display()
+                    );
+                }
+                self.assets_fallback = rig.is_some();
+                rig
+            }
+        };
         let bot_robot = RiggedCharacter::load(
             &mut renderer,
             &crate::runtime_paths::asset_path("assets/characters/ai_robot_rigged.glb"),
@@ -7119,7 +7209,17 @@ impl ApplicationHandler for GameApp {
             punk: bot_punk.map(|r| CharacterTemplate::new(r, 1.8)),
         };
         let initial_character = self.start_character.unwrap_or(CharacterChoice::Sul);
-        self.character_rig = templates.instantiate(&mut renderer, initial_character);
+        self.character_rig = templates
+            .instantiate(&mut renderer, initial_character)
+            .or_else(|| templates.instantiate(&mut renderer, CharacterChoice::Sul));
+        if self.character_rig.is_none() {
+            eprintln!(
+                "[assets] FATAL the player body could not be instantiated from {} or {}",
+                sul_path.display(),
+                crate::runtime_paths::asset_path(crate::character_rig::FALLBACK_RIG_PATH).display()
+            );
+            std::process::exit(1);
+        }
         if self.selected_char.is_none() {
             self.selected_char = self.start_character;
         }
@@ -7178,7 +7278,8 @@ impl ApplicationHandler for GameApp {
         self.setup_mode_world();
         // `--at x,y,z` teleport staging for expansion-street captures.
         if let Some(at) = self.at_debug {
-            self.player.respawn(at);
+            // `--at` is a GTA street capture: keep the 420/420 loadout.
+            crate::modes::respawn_gta(&mut self.player, at);
             if let Some(yaw) = self.at_yaw_debug {
                 self.player.yaw = yaw;
                 self.player.body_yaw = yaw + std::f32::consts::PI;
@@ -7190,15 +7291,12 @@ impl ApplicationHandler for GameApp {
             // Spawn close enough that the driver door is inside
             // `DRIVE_DOOR_RANGE` once the suspension settles (~1.9 m).
             let spawn = self.player.controller.pos + self.player.forward() * 0.7 + Vec3::Y * 0.45;
-            if let Some(rig) = crate::vehicles::load_vehicle_rig(kind) {
-                self.vehicles.spawn(
-                    &mut self.physics,
-                    kind,
-                    rig,
-                    spawn,
-                    self.player.body_yaw,
-                    Occupant::Empty,
-                );
+            let spec = crate::vehicles::VehicleSpawnSpec::debug(kind, spawn, self.player.body_yaw);
+            if self
+                .vehicle_registry
+                .spawn(&mut self.physics, &mut self.vehicles, spec)
+                .is_some()
+            {
                 self.physics.step();
                 let entered = self
                     .vehicles
@@ -7504,12 +7602,22 @@ fn police_kind_index(kind: crate::police_response::PoliceVehicleKind) -> usize {
     }
 }
 
-/// Metamap parking-slot archetype id (`hk_taxi`, …) to a drivable kind.
-fn vehicle_kind_from_asset(asset: &str) -> Option<VehicleKind> {
-    VehicleKind::ALL
-        .iter()
-        .copied()
-        .find(|kind| kind.asset() == asset)
+/// Floor height under a fleet spawn, borrowing only the physics world so the
+/// registry can own the activation loop. Expansion plates report `0.0`; inside
+/// the hero block the authored street slab is `3.6 cm` above the datum.
+fn fleet_ground_y_in(physics: &engine_physics::HybridPhysicsWorld, x: f32, z: f32) -> f32 {
+    if let Some(hit) =
+        engine_physics::cast_ray_world(physics, Vec3::new(x, 12.0, z), Vec3::NEG_Y, 24.0)
+    {
+        return hit.pos.y;
+    }
+    let lo = crate::map_hk_cyberpunk::PLAYABLE_BOUNDS_MIN;
+    let hi = crate::map_hk_cyberpunk::PLAYABLE_BOUNDS_MAX;
+    if x >= lo.x && x <= hi.x && z >= lo.z && z <= hi.z {
+        0.036
+    } else {
+        0.0
+    }
 }
 
 /// Deterministic appearance for AI characters. Base rigs stay on the 1.80 m

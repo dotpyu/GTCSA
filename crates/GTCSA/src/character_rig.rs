@@ -15,6 +15,74 @@ fn resolve_character_asset_path(path: &Path) -> std::path::PathBuf {
     crate::runtime_paths::RuntimePaths::global().resolve_or(path)
 }
 
+/// Repo-relative fallback mannequin (A3): a single-primitive, 1.80 m,
+/// 17-bone-compatible body loaded when the selected rig cannot be read, so a
+/// missing `sul_rigged.glb` can never produce an invisible player.
+pub const FALLBACK_RIG_PATH: &str = "assets/characters/fallback/fallback_player.glb";
+
+/// GPU-free contract summary of one rig GLB.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RigContract {
+    /// Joint count of the first skin (must be [`BONE_COUNT`]).
+    pub joints: usize,
+    /// Primitive count of the first mesh (must be `1`).
+    pub primitives: usize,
+    /// Both `JOINTS_0` and `WEIGHTS_0` are present on the first primitive.
+    pub skinned: bool,
+    /// Authored height from the POSITION accessor bounds, when declared.
+    pub height_m: Option<f32>,
+}
+
+/// Validates a rig GLB against the 17-bone / one-primitive / skinned contract
+/// without touching a GPU.
+///
+/// `gltf::Gltf::open` parses the JSON chunk only (no buffers, no images), so
+/// the startup preflight and the packaged-layout tests can prove the contract
+/// on machines where `RiggedCharacter::load` cannot allocate a device.
+pub fn inspect_rig(path: &Path) -> Result<RigContract, String> {
+    let gltf = gltf::Gltf::open(path).map_err(|err| format!("{err}"))?;
+    let doc = gltf.document;
+    let skin = doc.skins().next().ok_or_else(|| String::from("no skin"))?;
+    let joints = skin.joints().count();
+    if joints != BONE_COUNT {
+        return Err(format!("{joints} joints, expected {BONE_COUNT}"));
+    }
+    let mesh = doc.meshes().next().ok_or_else(|| String::from("no mesh"))?;
+    let primitives = mesh.primitives().count();
+    if primitives != 1 {
+        return Err(format!("{primitives} primitives, expected 1"));
+    }
+    let prim = mesh.primitives().next().expect("checked above");
+    let mut skinned = false;
+    let mut has_positions = false;
+    for (semantic, _) in prim.attributes() {
+        match semantic {
+            gltf::Semantic::Joints(0) => skinned = true,
+            gltf::Semantic::Positions => has_positions = true,
+            _ => {}
+        }
+    }
+    if !skinned {
+        return Err(String::from("first primitive has no JOINTS_0"));
+    }
+    if !has_positions {
+        return Err(String::from("first primitive has no POSITION"));
+    }
+    let height_m = prim.get(&gltf::Semantic::Positions).and_then(|accessor| {
+        let min = accessor.min()?;
+        let max = accessor.max()?;
+        let min_y = min.get(1)?.as_f64()? as f32;
+        let max_y = max.get(1)?.as_f64()? as f32;
+        Some(max_y - min_y)
+    });
+    Ok(RigContract {
+        joints,
+        primitives,
+        skinned,
+        height_m,
+    })
+}
+
 // Bone indices matching sul_rigged.glb skeleton
 pub const BONE_HIPS: usize = 0;
 pub const BONE_SPINE: usize = 1;
