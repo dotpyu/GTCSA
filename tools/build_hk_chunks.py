@@ -33,7 +33,12 @@ Usage
 -----
     python3 tools/build_hk_chunks.py             # generate + self-check
     python3 tools/build_hk_chunks.py --check     # validate the committed file
+    python3 tools/build_hk_chunks.py --check --overrides path/to/editor_overrides.json
     python3 tools/build_hk_chunks.py --atlas     # rebuild the 1024^2 facade atlas
+
+``--check`` also validates ``assets/maps/hk_downtown/editor_overrides.json``
+when it exists (schema in ``tools/hk_editor_overrides.py``); an absent patch
+passes with a notice.
 """
 
 from __future__ import annotations
@@ -46,6 +51,8 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+import hk_editor_overrides
 
 ROOT = Path(__file__).resolve().parent.parent
 METAMAP = ROOT / "assets" / "maps" / "hk_downtown" / "metamap.json"
@@ -507,10 +514,19 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="validate the committed document")
     parser.add_argument("--atlas", action="store_true", help="rebuild the 4x4 facade atlas")
+    parser.add_argument(
+        "--overrides",
+        type=Path,
+        default=None,
+        help="editor overrides patch validated by --check "
+        f"(default: {hk_editor_overrides.DEFAULT_OVERRIDES.relative_to(ROOT)})",
+    )
     args = parser.parse_args()
 
     if args.atlas:
         rebuild_atlas()
+
+    overrides = args.overrides or hk_editor_overrides.DEFAULT_OVERRIDES
 
     geo = read_geography()
     metamap = load_metamap()
@@ -522,7 +538,19 @@ def main() -> int:
         document = json.loads(OUTPUT.read_text(encoding="utf-8"))
         validate_document(document, metamap, geo)
         print(f"building_lots: OK ({len(document['chunks'])} chunks)")
+        if not hk_editor_overrides.check_and_report(
+            overrides, metamap, document, explicit=args.overrides is not None
+        ):
+            return 1
         return 0
+
+    if args.overrides is not None:
+        print(
+            "applying --overrides during regeneration lands with workstream E; "
+            "--overrides is currently validated by --check only",
+            file=sys.stderr,
+        )
+        return 2
 
     document = build_document()
     validate_document(document, metamap, geo)

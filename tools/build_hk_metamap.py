@@ -34,7 +34,12 @@ Usage
 -----
     python3 tools/build_hk_metamap.py             # build + self-check
     python3 tools/build_hk_metamap.py --check     # validate the committed file
+    python3 tools/build_hk_metamap.py --check --overrides path/to/editor_overrides.json
     python3 tools/build_hk_metamap.py --allow-synthetic   # ignore the OSM cache
+
+``--check`` also validates ``assets/maps/hk_downtown/editor_overrides.json``
+when it exists (schema in ``tools/hk_editor_overrides.py``); an absent patch
+passes with a notice.
 """
 
 from __future__ import annotations
@@ -45,10 +50,13 @@ import math
 import sys
 from pathlib import Path
 
+import hk_editor_overrides
+
 ROOT = Path(__file__).resolve().parent.parent
 OSM_CACHE = ROOT / "tools" / "cache" / "hk_osm_raw.json"
 HERO_FIXTURE = ROOT / "crates" / "GTCSA" / "src" / "metamap" / "fixtures" / "hk_central_v022.json"
 OUTPUT = ROOT / "assets" / "maps" / "hk_downtown" / "metamap.json"
+LOTS = ROOT / "assets" / "maps" / "hk_downtown" / "building_lots.json"
 
 # ---------------------------------------------------------------------------
 # City envelope & projection
@@ -1263,7 +1271,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="validate the committed document instead of rebuilding")
     parser.add_argument("--allow-synthetic", action="store_true", help="build without the OSM cache")
+    parser.add_argument(
+        "--overrides",
+        type=Path,
+        default=None,
+        help="editor overrides patch validated by --check "
+        f"(default: {hk_editor_overrides.DEFAULT_OVERRIDES.relative_to(ROOT)})",
+    )
     args = parser.parse_args(argv)
+
+    overrides = args.overrides or hk_editor_overrides.DEFAULT_OVERRIDES
 
     if args.check:
         if not OUTPUT.exists():
@@ -1278,7 +1295,20 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print("[city] " + census(document))
         print("[city] OK")
+        lots = json.loads(LOTS.read_text(encoding="utf-8")) if LOTS.exists() else None
+        if not hk_editor_overrides.check_and_report(
+            overrides, document, lots, explicit=args.overrides is not None
+        ):
+            return 1
         return 0
+
+    if args.overrides is not None:
+        print(
+            "[city] applying --overrides during regeneration lands with workstream E; "
+            "--overrides is currently validated by --check only",
+            file=sys.stderr,
+        )
+        return 2
 
     document = build(args.allow_synthetic)
     problems = check(document)
