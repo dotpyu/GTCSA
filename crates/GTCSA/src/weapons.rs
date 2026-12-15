@@ -107,8 +107,9 @@ impl WeaponKind {
                 cost: 2700,
                 fire_interval: 0.10,
                 damage: 42.0,
-                struct_damage: 36.0,
-                carve_radius: 0.28,
+                // 7.62x39 spall chip: ~6.5 cm hole, ~15+ concentrated rounds in one spot to breach.
+                struct_damage: 12.5,
+                carve_radius: 0.065,
                 armor_pen: 0.80,
                 muzzle_speed: 85.0,
                 penetration_power: 2.6,
@@ -129,8 +130,9 @@ impl WeaponKind {
                 cost: 3100,
                 fire_interval: 0.09,
                 damage: 32.0,
-                struct_damage: 22.0,
-                carve_radius: 0.22,
+                // 5.56x45 spall chip: crisp 5 cm hole, ~22 concentrated rounds to breach.
+                struct_damage: 8.5,
+                carve_radius: 0.050,
                 armor_pen: 0.72,
                 muzzle_speed: 92.0,
                 penetration_power: 1.6,
@@ -151,8 +153,9 @@ impl WeaponKind {
                 cost: 1250,
                 fire_interval: 0.068,
                 damage: 21.0,
-                struct_damage: 14.0,
-                carve_radius: 0.17,
+                // 9mm: bullet-hole decal + dust puff, no structural carve on its own.
+                struct_damage: 4.5,
+                carve_radius: 0.035,
                 armor_pen: 0.56,
                 muzzle_speed: 72.0,
                 penetration_power: 0.9,
@@ -173,8 +176,9 @@ impl WeaponKind {
                 cost: 1850,
                 fire_interval: 0.72,
                 damage: 24.0, // x6 pellets
-                struct_damage: 22.0,
-                carve_radius: 0.24,
+                // Per pellet: tight 4.5 cm pockmarks; a point-blank blast shreds doors/glass.
+                struct_damage: 7.5,
+                carve_radius: 0.045,
                 armor_pen: 0.65,
                 muzzle_speed: 74.0,
                 penetration_power: 1.4,
@@ -195,8 +199,9 @@ impl WeaponKind {
                 cost: 4750,
                 fire_interval: 1.15,
                 damage: 130.0,
-                struct_damage: 125.0,
-                carve_radius: 0.46,
+                // .338 anti-materiel: 14 cm spall crater, 3-4 shots breach thin cover.
+                struct_damage: 55.0,
+                carve_radius: 0.140,
                 armor_pen: 0.98,
                 muzzle_speed: 145.0,
                 penetration_power: 6.5,
@@ -217,8 +222,9 @@ impl WeaponKind {
                 cost: 700,
                 fire_interval: 0.22,
                 damage: 58.0,
-                struct_damage: 46.0,
-                carve_radius: 0.32,
+                // .50 AE: punchy 6 cm spall chip, shatters glass in one shot.
+                struct_damage: 14.0,
+                carve_radius: 0.060,
                 armor_pen: 0.93,
                 muzzle_speed: 78.0,
                 penetration_power: 2.8,
@@ -233,6 +239,9 @@ impl WeaponKind {
                 heat_dissipation: 0.35,
                 ads_recoil_scale: 0.50,
             },
+            // Knife policy: melee keeps its current lethality against voxel boards,
+            // fracture pieces, props and characters, but blades never carve
+            // structural world batches (see the knife branch in `main.rs`).
             Self::Knife => WeaponSpec {
                 kind: self,
                 name: "KNIFE",

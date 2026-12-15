@@ -4582,18 +4582,11 @@ impl GameApp {
                                 dir,
                             );
                         }
-                        engine_physics::world::ColliderKind::DestructibleWorldBatch => {
-                            self.destruction.damage_mesh_batch(
-                                &mut self.physics,
-                                hit.tag.id,
-                                hit.pos,
-                                hit.normal,
-                                s.carve_radius,
-                                s.struct_damage,
-                                0.8,
-                                dir,
-                            );
-                        }
+                        // Knife policy (v0.2.3 ballistics recalibration): melee keeps its
+                        // full strength against voxel boards, fracture pieces, props and
+                        // characters, but a blade never carves structural world geometry.
+                        // Structural damage is reserved for firearms and explosives.
+                        engine_physics::world::ColliderKind::DestructibleWorldBatch => {}
                         _ => {
                             self.destruction.damage_collider(
                                 &mut self.physics,
