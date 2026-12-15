@@ -1,6 +1,6 @@
 # Asset Licenses & Attribution Ledger
 
-All external assets downloaded for **CS3** are licensed under Creative Commons Zero (**CC0 1.0 Universal**).
+All external assets downloaded for **CS3** are licensed under Creative Commons Zero (**CC0 1.0 Universal**), except the Caiman MRAP vehicle noted below, which is used under the **CGTrader Royalty Free License (no AI)**.
 
 ## PBR Materials (1K) — Poly Haven (CC0)
 - `assets/textures/snow_02/` — Poly Haven (`snow_02`, CC0)
@@ -112,33 +112,36 @@ call) that samples a 256×256 albedo/ORM atlas. The same PNGs are written next t
 the GLB (`albedo.png`, `rough.png`) so `PbrMaterial::from_dir_or_solid` can load
 them exactly like the weapon folders.
 
-## Vehicles (v0.2.2) — team-supplied free models, CC license (attribution file pending)
+## Vehicles (v0.2.2)
+- `assets/vehicles/caiman/` — **Caiman MRAP** by `soukousya`, the active 3-star response vehicle.
+  - Source: https://www.cgtrader.com/free-3d-models/military/military-vehicle/caiman-mrap-3d
+  - License: **CGTrader Royalty Free License (no AI)**, as confirmed by the asset uploader;
+    the license text + attribution ship in `assets/vehicles/caiman/LICENSE.md`.
+  - Integrated game asset only; not redistributed as a standalone 3D model. Conversion:
+    `tools/convert_caiman.py` (mirrored left-half body, six rebuilt 6x6 wheels, LOD1 and a
+    12-triangle collision proxy); statistics in `assets/vehicles/vehicles_manifest.json`.
+- `assets/vehicles/police_car/` — team-supplied free model, CC license; exact
+  license/attribution file pending. From `Police Car 8.obj` (3ds Max / guruware OBJ export,
+  dated 2021-08-04, no `.mtl` shipped): 4-door patrol sedan with a roof light bar and a push
+  bar, rescaled to metres, re-oriented to the engine's -Z forward, winding repaired, normals
+  generated, palette materials and light-bar/headlight/taillight emissive slots authored.
+- `assets/vehicles/bearcat/` — **retired to fallback** (not the active 3-star vehicle).
+  Team-supplied free model, CC license; exact license/attribution file pending. From
+  `swat.obj`, converted from the uploaded `swat.fbx` (binary FBX 7400, 108 models); the FBX
+  references external texture paths with no embedded media, so only the geometry was reused
+  and the surfaces are the authored palette atlases. Kept so the 3-star response still has a
+  vehicle when the Caiman GLB cannot load.
 
-Both vehicles were converted from files uploaded by the team; the Bearcat is a free
-model obtained under a CC license, and the patrol car came from the same upload batch.
-The exact CC variant, the original author and the required attribution line are not
-recorded in the repository yet, so neither folder carries a `LICENSE` file.
-
-- **Public-release gate (checklist only, does not block local work):** before a public
-  build or a GitHub release asset ships, add `assets/vehicles/<vehicle>/LICENSE.md`
-  (license text) plus the attribution line, and reference both here and in
-  `assets/vehicles/vehicles_manifest.json`. Local builds, `cargo test` and the v0.2.2
-  integration are unaffected.
-
-- `assets/vehicles/police_car/` — from `Police Car 8.obj` (3ds Max / guruware OBJ export,
-  dated 2021-08-04, no `.mtl` shipped). Modal 4-door patrol sedan with a roof light bar
-  and a push bar. Rescaled to metres, re-oriented to the engine's -Z forward, winding
-  repaired, normals generated, palette materials and light-bar/headlight/taillight
-  emissive slots authored.
-- `assets/vehicles/bearcat/` — from `swat.obj`, converted from the uploaded `swat.fbx`
-  (binary FBX 7400, 108 models). Team-supplied free model under a CC license; the FBX
-  references external texture paths with no embedded media, so only the geometry was
-  reused and the surfaces are the authored palette atlases. Re-grounded, palette
-  materials and emissive light/beacon slots authored.
+- **Public-release gate (checklist only, does not block local work):** the Caiman already
+  carries `LICENSE.md` + attribution. Before a public build or GitHub release asset ships,
+  add `assets/vehicles/<vehicle>/LICENSE.md` and the attribution line for `police_car` and
+  `bearcat` too, and reference them here and in `assets/vehicles/vehicles_manifest.json`.
+  Local builds, `cargo test` and the v0.2.2 integration are unaffected.
 
 The palette atlases (`albedo.png`, `rough.png`) are authored in-repo by
-`tools/build_vehicles.py` and contain no third-party art. Geometry, draw calls and
-provenance are recorded in `assets/vehicles/vehicles_manifest.json`.
+`tools/build_vehicles.py` and `tools/convert_caiman.py` and contain no third-party art.
+Geometry, draw calls and provenance are recorded in
+`assets/vehicles/vehicles_manifest.json`.
 
 ## Audio
 - Procedural PCM sound effects synthesized in `engine_audio::synth` (engine-native, CC0/MIT).

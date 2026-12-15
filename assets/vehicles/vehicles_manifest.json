@@ -12,7 +12,7 @@
       "1": "LOD1 render scene",
       "2": "collision proxy (never part of scene 0)"
     },
-    "wheel_nodes": "wheel_<fl|fr|rl|rr> = steer pivot (rotate +Y), child *_spin = rotate +X",
+    "wheel_nodes": "wheel_<fl|fr|ml|mr|rl|rr> = steer pivot (rotate +Y), child *_spin = rotate +X; 4-wheel and 6-wheel rigs are both supported and only the front axle steers",
     "materials": "one material per slot => one draw call per primitive",
     "counts": "vertices/triangles/draw_calls are scene-0 instance counts (what the GPU binds); the GLB stores each shared tyre mesh once and instantiates it per wheel node, so the file-level totals are lower"
   },
@@ -20,10 +20,11 @@
     "No GPU, Vulkan ICD, Xvfb or Rust toolchain exists in the conversion environment, so the in-engine lavapipe capture and a cargo build could not be produced; validation is the Khronos validator plus the CPU structural check and CPU renders of the committed GLB.",
     "The police source has no normals and mixed face winding; winding is rebuilt per shell and normals are generated with a 38 degree crease, so a few interior panels may be lit from the wrong side.",
     "Both sources model the lamp lenses as boxes inset behind the fascia; lens geometry is slid up to 16 cm along the vehicle axis so it reads as a lamp, which is why the bearcat rear lenses stay partly buried in the riot bumper.",
-    "Bearcat interior (seats, dashboard, steering wheel) is kept because it is visible through the glazing; it is not gameplay-ready."
+    "Bearcat interior (seats, dashboard, steering wheel) is kept because it is visible through the glazing; it is not gameplay-ready.",
+    "The Caiman source DAE is a metre-scaled, Z-up, left-half build with three left wheels; the conversion mirrors it across the centre plane, rebuilds six 6x6 wheels and decimates the body to 45,463 triangles, so mirrored panel seams can show on the right side."
   ],
   "provenance": {
-    "release_gate": "Public builds and GitHub release assets must carry assets/vehicles/<vehicle>/LICENSE.md plus the attribution line before shipping; local builds, cargo test and the v0.2.2 integration are not blocked by this.",
+    "release_gate": "Public builds and GitHub release assets must carry assets/vehicles/<vehicle>/LICENSE.md plus the attribution line before shipping; the Caiman already ships both, police_car and bearcat are still pending. Local builds, cargo test and the v0.2.2 integration are not blocked by this.",
     "police_car": {
       "source": "Police Car 8.obj",
       "origin": "3ds Max Wavefront OBJ export dated 2021-08-04 (guruware exporter), uploaded by the team",
@@ -35,10 +36,17 @@
       "source": "swat.obj (OBJ export of the uploaded swat.fbx)",
       "origin": "Blender 2.91 OBJ export of the uploaded Bearcat scene; the FBX references external texture paths with no embedded media, so only the geometry is reused",
       "license": "team-supplied free model, CC license; exact license/attribution file pending",
-      "status": "usable in local and integration builds; add the license text + attribution before a public release",
+      "status": "retired to fallback for the 3-star response: used only when the Caiman GLB cannot load; add the license text + attribution before a public release",
       "modifications": "re-grounded, palette materials + emissive light/beacon slots authored, wheel LOD and collision proxy added"
     },
-    "textures": "palette atlas authored in-repo by tools/build_vehicles.py (no third-party art)"
+    "textures": "palette atlas authored in-repo by tools/build_vehicles.py (no third-party art)",
+    "caiman": {
+      "source": "soukousya.dae (COLLADA 1.4.1 / Blender 2.91 export)",
+      "origin": "CGTrader free model 'Caiman MRAP 3D' by soukousya, https://www.cgtrader.com/free-3d-models/military/military-vehicle/caiman-mrap-3d",
+      "license": "CGTrader Royalty Free License (no AI); license text + attribution in assets/vehicles/caiman/LICENSE.md",
+      "status": "active 3-star response vehicle; the Bearcat remains the fallback",
+      "modifications": "mirrored left-half body, six rebuilt 6x6 wheels (front axle steers), Z-up to +Y, rescaled to 6.65 m, decimated LOD1, lamp slots, 12-triangle collision proxy"
+    }
   },
   "loader_notes": [
     "GpuMesh::load_gltf_cpu flattens every mesh in the document and ignores node transforms; vehicles need a node-aware path so the wheel pivots and the scene split are honoured.",
@@ -354,6 +362,142 @@
         "parts": 65,
         "source_material_slots": 31
       }
+    },
+    {
+      "name": "caiman",
+      "title": "Caiman MRAP 6x6",
+      "role": "3-star SWAT response vehicle (active)",
+      "notes": "6x6 MRAP with three axles, decimated LOD1 and a 12-triangle collision proxy; the source is a left-half DAE mirrored at build time",
+      "glb": "assets/vehicles/caiman/caiman.glb",
+      "glb_bytes": 3986820,
+      "scale_from_source": 1.525229,
+      "rotate_y_deg": 0.0,
+      "vertices": 94694,
+      "triangles": 47719,
+      "draw_calls": 8,
+      "materials": 3,
+      "textures": 2,
+      "lod0": {
+        "vertices": 94694,
+        "triangles": 47719,
+        "draw_calls": 8
+      },
+      "lod1": {
+        "vertices": 9498,
+        "triangles": 4233,
+        "draw_calls": 1
+      },
+      "collision": {
+        "kind": "axis_aligned_box",
+        "min": [
+          -1.2012,
+          0.0,
+          -3.3254
+        ],
+        "max": [
+          1.2012,
+          2.5095,
+          3.3254
+        ],
+        "size": [
+          2.402,
+          2.51,
+          6.651
+        ],
+        "triangles": 12,
+        "scene": 2
+      },
+      "wheel_nodes": {
+        "wheel_fl": {
+          "hub": [
+            -0.8329,
+            0.4796,
+            -2.1311
+          ],
+          "steer": true,
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0"
+        },
+        "wheel_fr": {
+          "hub": [
+            0.8329,
+            0.4796,
+            -2.1311
+          ],
+          "steer": true,
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0"
+        },
+        "wheel_ml": {
+          "hub": [
+            -0.8329,
+            0.4796,
+            0.6399
+          ],
+          "steer": false,
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0"
+        },
+        "wheel_mr": {
+          "hub": [
+            0.8329,
+            0.4796,
+            0.6399
+          ],
+          "steer": false,
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0"
+        },
+        "wheel_rl": {
+          "hub": [
+            -0.8329,
+            0.4796,
+            1.783
+          ],
+          "steer": false,
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0"
+        },
+        "wheel_rr": {
+          "hub": [
+            0.8329,
+            0.4796,
+            1.783
+          ],
+          "steer": false,
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0"
+        }
+      },
+      "atlas": {
+        "albedo": "assets/vehicles/caiman/albedo.png",
+        "orm": "assets/vehicles/caiman/rough.png",
+        "size": 256
+      },
+      "dimensions": {
+        "length_m": 6.651,
+        "width_m": 2.402,
+        "height_m": 2.51,
+        "ground_y": 0.0,
+        "wheelbase_m": 3.914,
+        "track_m": 1.666,
+        "tyre_diameter_m": 0.959
+      },
+      "license": "CGTrader-Royalty-Free-No-AI",
+      "license_file": "assets/vehicles/caiman/LICENSE.md",
+      "source": {
+        "url": "https://www.cgtrader.com/free-3d-models/military/military-vehicle/caiman-mrap-3d",
+        "author": "soukousya",
+        "file": "soukousya.dae",
+        "format": "COLLADA 1.4.1 / Blender 2.91",
+        "sha256": "da1d45a1ebc248d428ba59f03340ae34a10980451145818a8001d2f60bfc1bd1"
+      }
     }
   ],
   "previews": [
@@ -366,6 +510,11 @@
     "v0.2.2-vehicles-preview/bearcat_three_quarter.png",
     "v0.2.2-vehicles-preview/bearcat_side.png",
     "v0.2.2-vehicles-preview/bearcat_rear.png",
-    "v0.2.2-vehicles-preview/bearcat_lod1_three_quarter.png"
+    "v0.2.2-vehicles-preview/bearcat_lod1_three_quarter.png",
+    "assets/vehicles/caiman/previews/caiman_front.png",
+    "assets/vehicles/caiman/previews/caiman_three_quarter.png",
+    "assets/vehicles/caiman/previews/caiman_side.png",
+    "assets/vehicles/caiman/previews/caiman_rear.png",
+    "assets/vehicles/caiman/previews/caiman_lod1.png"
   ]
 }
