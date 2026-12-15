@@ -1,6 +1,6 @@
 {
   "schema": "gtcsa.vehicles/1",
-  "generated_by": "tools/build_vehicles.py",
+  "generated_by": "tools/build_vehicles.py (police) + tools/build_civilian_vehicles.py (civilian)",
   "runtime_format": "glTF 2.0 binary (GLB)",
   "conventions": {
     "units": "metres",
@@ -498,6 +498,422 @@
         "format": "COLLADA 1.4.1 / Blender 2.91",
         "sha256": "da1d45a1ebc248d428ba59f03340ae34a10980451145818a8001d2f60bfc1bd1"
       }
+    },
+    {
+      "name": "hk_taxi",
+      "title": "Hong Kong urban taxi",
+      "notes": "procedural low-poly civilian vehicle authored by tools/build_civilian_vehicles.py",
+      "glb": "assets/vehicles/hk_taxi/hk_taxi.glb",
+      "glb_bytes": 125372,
+      "vertices": 1720,
+      "triangles": 748,
+      "draw_calls": 18,
+      "materials": 21,
+      "textures": 2,
+      "lod0": {
+        "vertices": 1720,
+        "triangles": 748,
+        "draw_calls": 18
+      },
+      "lod1": {
+        "vertices": 1240,
+        "triangles": 508,
+        "draw_calls": 11
+      },
+      "collision": {
+        "kind": "axis_aligned_box",
+        "min": [
+          -0.89,
+          0.0,
+          -2.35
+        ],
+        "max": [
+          0.89,
+          1.58,
+          2.35
+        ],
+        "size": [
+          1.78,
+          1.58,
+          4.7
+        ],
+        "triangles": 12,
+        "scene": 2
+      },
+      "wheel_nodes": {
+        "wheel_fl": {
+          "hub": [
+            -0.73,
+            0.31,
+            -1.375
+          ],
+          "steer": true,
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0"
+        },
+        "wheel_fr": {
+          "hub": [
+            0.73,
+            0.31,
+            -1.375
+          ],
+          "steer": true,
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0"
+        },
+        "wheel_rl": {
+          "hub": [
+            -0.73,
+            0.31,
+            1.375
+          ],
+          "steer": false,
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0"
+        },
+        "wheel_rr": {
+          "hub": [
+            0.73,
+            0.31,
+            1.375
+          ],
+          "steer": false,
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0"
+        }
+      },
+      "atlas": {
+        "albedo": "assets/vehicles/hk_taxi/albedo.png",
+        "orm": "assets/vehicles/hk_taxi/rough.png",
+        "size": 256
+      },
+      "dimensions": {
+        "length_m": 4.76,
+        "width_m": 1.81,
+        "height_m": 1.73,
+        "ground_y": 0.0,
+        "wheelbase_m": 2.75,
+        "track_m": 1.46,
+        "tyre_diameter_m": 0.62
+      },
+      "license": "CC0-1.0 (in-repo procedural geometry)",
+      "authoring": "tools/build_civilian_vehicles.py"
+    },
+    {
+      "name": "minibus_red",
+      "title": "Red-roof public light bus",
+      "notes": "procedural low-poly civilian vehicle authored by tools/build_civilian_vehicles.py",
+      "glb": "assets/vehicles/minibus_red/minibus_red.glb",
+      "glb_bytes": 125488,
+      "vertices": 1744,
+      "triangles": 760,
+      "draw_calls": 17,
+      "materials": 21,
+      "textures": 2,
+      "lod0": {
+        "vertices": 1744,
+        "triangles": 760,
+        "draw_calls": 17
+      },
+      "lod1": {
+        "vertices": 1240,
+        "triangles": 508,
+        "draw_calls": 11
+      },
+      "collision": {
+        "kind": "axis_aligned_box",
+        "min": [
+          -1.05,
+          0.0,
+          -3.4
+        ],
+        "max": [
+          1.05,
+          2.18,
+          3.4
+        ],
+        "size": [
+          2.1,
+          2.18,
+          6.8
+        ],
+        "triangles": 12,
+        "scene": 2
+      },
+      "wheel_nodes": {
+        "wheel_fl": {
+          "hub": [
+            -0.84,
+            0.4,
+            -2.05
+          ],
+          "steer": true,
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0"
+        },
+        "wheel_fr": {
+          "hub": [
+            0.84,
+            0.4,
+            -2.05
+          ],
+          "steer": true,
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0"
+        },
+        "wheel_rl": {
+          "hub": [
+            -0.84,
+            0.4,
+            2.05
+          ],
+          "steer": false,
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0"
+        },
+        "wheel_rr": {
+          "hub": [
+            0.84,
+            0.4,
+            2.05
+          ],
+          "steer": false,
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0"
+        }
+      },
+      "atlas": {
+        "albedo": "assets/vehicles/minibus_red/albedo.png",
+        "orm": "assets/vehicles/minibus_red/rough.png",
+        "size": 256
+      },
+      "dimensions": {
+        "length_m": 6.88,
+        "width_m": 2.14,
+        "height_m": 2.15,
+        "ground_y": 0.0,
+        "wheelbase_m": 4.1,
+        "track_m": 1.68,
+        "tyre_diameter_m": 0.8
+      },
+      "license": "CC0-1.0 (in-repo procedural geometry)",
+      "authoring": "tools/build_civilian_vehicles.py"
+    },
+    {
+      "name": "cyber_coupe",
+      "title": "Cyberpunk widebody coupe",
+      "notes": "procedural low-poly civilian vehicle authored by tools/build_civilian_vehicles.py",
+      "glb": "assets/vehicles/cyber_coupe/cyber_coupe.glb",
+      "glb_bytes": 121132,
+      "vertices": 1648,
+      "triangles": 712,
+      "draw_calls": 16,
+      "materials": 21,
+      "textures": 2,
+      "lod0": {
+        "vertices": 1648,
+        "triangles": 712,
+        "draw_calls": 16
+      },
+      "lod1": {
+        "vertices": 1240,
+        "triangles": 508,
+        "draw_calls": 11
+      },
+      "collision": {
+        "kind": "axis_aligned_box",
+        "min": [
+          -0.98,
+          0.0,
+          -2.2
+        ],
+        "max": [
+          0.98,
+          1.22,
+          2.2
+        ],
+        "size": [
+          1.96,
+          1.22,
+          4.4
+        ],
+        "triangles": 12,
+        "scene": 2
+      },
+      "wheel_nodes": {
+        "wheel_fl": {
+          "hub": [
+            -0.8,
+            0.33,
+            -1.3
+          ],
+          "steer": true,
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0"
+        },
+        "wheel_fr": {
+          "hub": [
+            0.8,
+            0.33,
+            -1.3
+          ],
+          "steer": true,
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0"
+        },
+        "wheel_rl": {
+          "hub": [
+            -0.8,
+            0.33,
+            1.3
+          ],
+          "steer": false,
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0"
+        },
+        "wheel_rr": {
+          "hub": [
+            0.8,
+            0.33,
+            1.3
+          ],
+          "steer": false,
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0"
+        }
+      },
+      "atlas": {
+        "albedo": "assets/vehicles/cyber_coupe/albedo.png",
+        "orm": "assets/vehicles/cyber_coupe/rough.png",
+        "size": 256
+      },
+      "dimensions": {
+        "length_m": 4.42,
+        "width_m": 1.99,
+        "height_m": 1.2,
+        "ground_y": 0.0,
+        "wheelbase_m": 2.6,
+        "track_m": 1.6,
+        "tyre_diameter_m": 0.66
+      },
+      "license": "CC0-1.0 (in-repo procedural geometry)",
+      "authoring": "tools/build_civilian_vehicles.py"
+    },
+    {
+      "name": "delivery_van",
+      "title": "HK delivery van",
+      "notes": "procedural low-poly civilian vehicle authored by tools/build_civilian_vehicles.py",
+      "glb": "assets/vehicles/delivery_van/delivery_van.glb",
+      "glb_bytes": 119476,
+      "vertices": 1624,
+      "triangles": 700,
+      "draw_calls": 15,
+      "materials": 21,
+      "textures": 2,
+      "lod0": {
+        "vertices": 1624,
+        "triangles": 700,
+        "draw_calls": 15
+      },
+      "lod1": {
+        "vertices": 1240,
+        "triangles": 508,
+        "draw_calls": 11
+      },
+      "collision": {
+        "kind": "axis_aligned_box",
+        "min": [
+          -1.0,
+          0.0,
+          -2.6
+        ],
+        "max": [
+          1.0,
+          2.32,
+          2.6
+        ],
+        "size": [
+          2.0,
+          2.32,
+          5.2
+        ],
+        "triangles": 12,
+        "scene": 2
+      },
+      "wheel_nodes": {
+        "wheel_fl": {
+          "hub": [
+            -0.81,
+            0.36,
+            -1.6
+          ],
+          "steer": true,
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0"
+        },
+        "wheel_fr": {
+          "hub": [
+            0.81,
+            0.36,
+            -1.6
+          ],
+          "steer": true,
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0"
+        },
+        "wheel_rl": {
+          "hub": [
+            -0.81,
+            0.36,
+            1.6
+          ],
+          "steer": false,
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0"
+        },
+        "wheel_rr": {
+          "hub": [
+            0.81,
+            0.36,
+            1.6
+          ],
+          "steer": false,
+          "steer_axis": "y",
+          "spin_axis": "x",
+          "mesh": "0"
+        }
+      },
+      "atlas": {
+        "albedo": "assets/vehicles/delivery_van/albedo.png",
+        "orm": "assets/vehicles/delivery_van/rough.png",
+        "size": 256
+      },
+      "dimensions": {
+        "length_m": 5.28,
+        "width_m": 2.04,
+        "height_m": 2.3,
+        "ground_y": 0.0,
+        "wheelbase_m": 3.2,
+        "track_m": 1.62,
+        "tyre_diameter_m": 0.72
+      },
+      "license": "CC0-1.0 (in-repo procedural geometry)",
+      "authoring": "tools/build_civilian_vehicles.py"
     }
   ],
   "previews": [
