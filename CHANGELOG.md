@@ -111,6 +111,13 @@ All notable changes to GTCSA. Dates are the integration dates recorded in the re
   no main-panel overlaps, no safe-area clipping, every rect pixel-snapped and every scale in
   bounds.
 
+### Fixed (merge follow-ups)
+
+- The rewritten mode-select page described only two single-player modes, so the third row
+  (`GTA: OPEN CITY`) indexed past the description list and panicked on `--menu-screen modes`. The
+  list now covers all three modes, the rule panel grows with the row count instead of a fixed two
+  rows, and the GTA row gets its own open-city summary lines.
+
 ### Verified (merged on top of the Caiman/icon branches)
 
 - `cargo test --workspace`: 196 GTCSA + 24 engine_render + 4/15/9 engine tests green; debug and

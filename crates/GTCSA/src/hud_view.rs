@@ -633,6 +633,7 @@ fn draw_mode_select_page(ui: &mut Ui<'_>, menu: &SplashMenu, x: f32) {
     let descriptions = [
         "CLASSIC BOMB DEFUSAL VS BOTS",
         "ONE LIFE PVE BOUNTY - THREE TARGETS",
+        "OPEN-CITY FREE ROAM - WANTED RESPONSE",
     ];
     for (idx, mode) in SINGLE_PLAYER_MODES.iter().enumerate() {
         let y = list_y + idx as f32 * (row_h + gap);
@@ -700,7 +701,7 @@ fn draw_mode_select_page(ui: &mut Ui<'_>, menu: &SplashMenu, x: f32) {
             panel_x,
             list_y,
             300.0,
-            2.0 * (row_h + gap) - gap,
+            SINGLE_PLAYER_MODES.len() as f32 * (row_h + gap) - gap,
         );
         ui.fill(panel, [0.03, 0.05, 0.08, 0.80]);
         ui.text_in(panel, 20.0, 18.0, 2.0, mode.label(), NEON_MAGENTA);
@@ -710,6 +711,12 @@ fn draw_mode_select_page(ui: &mut Ui<'_>, menu: &SplashMenu, x: f32) {
                 "LIVES    ONE - NO RESPAWN",
                 "CLOCK    8 MINUTES",
                 "PRESS F5 TO RESTART",
+            ],
+            GameMode::Gta => [
+                "FORMAT   OPEN CITY SANDBOX",
+                "HEAT     0-5 STARS - SWAT AT 3+",
+                "FIXERS   FOUR - JOURNAL [J]",
+                "PRESS ENTER TO DEPLOY",
             ],
             _ => [
                 "FORMAT   5 V 5 BOMB",
