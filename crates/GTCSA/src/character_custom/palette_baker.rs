@@ -43,7 +43,8 @@ pub const TILE_PAD: f32 = 2.0;
 /// Cached appearance variants before the least recently used one is dropped.
 pub const PALETTE_CACHE_CAP: usize = 128;
 /// GPU bytes per cached variant: 256x256 RGBA8 albedo + 256x256 RGBA8 ORM.
-pub const GPU_BYTES_PER_VARIANT: usize = 2 * (APPEARANCE_ATLAS_SIZE * APPEARANCE_ATLAS_SIZE * 4) as usize;
+pub const GPU_BYTES_PER_VARIANT: usize =
+    2 * (APPEARANCE_ATLAS_SIZE * APPEARANCE_ATLAS_SIZE * 4) as usize;
 
 /// Palette tile ids.
 pub mod tile {
@@ -179,53 +180,326 @@ pub const HAIR_COLORS: [(&str, [u8; 3]); 9] = [
 
 /// Top colourways (`top_palette_idx 0..=16`).
 pub const TOP_PALETTES: [TopPalette; 17] = [
-    TopPalette { key: "leather_black", label: "Black Leather", rgb: [34, 30, 32], roughness: 0.62, metallic: 0.0, pattern: Pattern::Leather },
-    TopPalette { key: "leather_oxblood", label: "Oxblood Leather", rgb: [74, 26, 30], roughness: 0.58, metallic: 0.0, pattern: Pattern::Leather },
-    TopPalette { key: "leather_tan", label: "Tan Leather", rgb: [128, 94, 60], roughness: 0.60, metallic: 0.0, pattern: Pattern::Leather },
-    TopPalette { key: "leather_cobalt", label: "Cobalt Leather", rgb: [38, 52, 92], roughness: 0.58, metallic: 0.0, pattern: Pattern::Leather },
-    TopPalette { key: "nylon_olive", label: "Olive Bomber", rgb: [74, 80, 54], roughness: 0.80, metallic: 0.0, pattern: Pattern::Padded },
-    TopPalette { key: "nylon_navy", label: "Navy Bomber", rgb: [40, 48, 72], roughness: 0.78, metallic: 0.0, pattern: Pattern::Padded },
-    TopPalette { key: "nylon_grey", label: "Grey Bomber", rgb: [88, 90, 96], roughness: 0.80, metallic: 0.0, pattern: Pattern::Padded },
-    TopPalette { key: "hivis_orange", label: "Hi-Vis Orange", rgb: [222, 108, 26], roughness: 0.70, metallic: 0.02, pattern: Pattern::Tactical },
-    TopPalette { key: "cotton_white", label: "White Shirt", rgb: [214, 212, 204], roughness: 0.86, metallic: 0.0, pattern: Pattern::Weave },
-    TopPalette { key: "cotton_cream", label: "Cream Shirt", rgb: [206, 192, 164], roughness: 0.86, metallic: 0.0, pattern: Pattern::Weave },
-    TopPalette { key: "cotton_teal", label: "Teal Shirt", rgb: [36, 96, 96], roughness: 0.84, metallic: 0.0, pattern: Pattern::Weave },
-    TopPalette { key: "cotton_burgundy", label: "Burgundy Shirt", rgb: [104, 36, 44], roughness: 0.84, metallic: 0.0, pattern: Pattern::Weave },
-    TopPalette { key: "hivis_lime_vest", label: "Lime Vest", rgb: [196, 222, 40], roughness: 0.68, metallic: 0.05, pattern: Pattern::Tactical },
-    TopPalette { key: "tactical_black", label: "Tactical Black", rgb: [30, 32, 34], roughness: 0.82, metallic: 0.0, pattern: Pattern::Tactical },
-    TopPalette { key: "denim_jacket", label: "Denim Jacket", rgb: [62, 82, 116], roughness: 0.88, metallic: 0.0, pattern: Pattern::Denim },
-    TopPalette { key: "cyber_neon_shell", label: "Cyber Shell", rgb: [30, 34, 48], roughness: 0.52, metallic: 0.12, pattern: Pattern::Hoodie },
-    TopPalette { key: "market_print", label: "Market Print", rgb: [168, 86, 74], roughness: 0.86, metallic: 0.0, pattern: Pattern::Canvas },
+    TopPalette {
+        key: "leather_black",
+        label: "Black Leather",
+        rgb: [34, 30, 32],
+        roughness: 0.62,
+        metallic: 0.0,
+        pattern: Pattern::Leather,
+    },
+    TopPalette {
+        key: "leather_oxblood",
+        label: "Oxblood Leather",
+        rgb: [74, 26, 30],
+        roughness: 0.58,
+        metallic: 0.0,
+        pattern: Pattern::Leather,
+    },
+    TopPalette {
+        key: "leather_tan",
+        label: "Tan Leather",
+        rgb: [128, 94, 60],
+        roughness: 0.60,
+        metallic: 0.0,
+        pattern: Pattern::Leather,
+    },
+    TopPalette {
+        key: "leather_cobalt",
+        label: "Cobalt Leather",
+        rgb: [38, 52, 92],
+        roughness: 0.58,
+        metallic: 0.0,
+        pattern: Pattern::Leather,
+    },
+    TopPalette {
+        key: "nylon_olive",
+        label: "Olive Bomber",
+        rgb: [74, 80, 54],
+        roughness: 0.80,
+        metallic: 0.0,
+        pattern: Pattern::Padded,
+    },
+    TopPalette {
+        key: "nylon_navy",
+        label: "Navy Bomber",
+        rgb: [40, 48, 72],
+        roughness: 0.78,
+        metallic: 0.0,
+        pattern: Pattern::Padded,
+    },
+    TopPalette {
+        key: "nylon_grey",
+        label: "Grey Bomber",
+        rgb: [88, 90, 96],
+        roughness: 0.80,
+        metallic: 0.0,
+        pattern: Pattern::Padded,
+    },
+    TopPalette {
+        key: "hivis_orange",
+        label: "Hi-Vis Orange",
+        rgb: [222, 108, 26],
+        roughness: 0.70,
+        metallic: 0.02,
+        pattern: Pattern::Tactical,
+    },
+    TopPalette {
+        key: "cotton_white",
+        label: "White Shirt",
+        rgb: [214, 212, 204],
+        roughness: 0.86,
+        metallic: 0.0,
+        pattern: Pattern::Weave,
+    },
+    TopPalette {
+        key: "cotton_cream",
+        label: "Cream Shirt",
+        rgb: [206, 192, 164],
+        roughness: 0.86,
+        metallic: 0.0,
+        pattern: Pattern::Weave,
+    },
+    TopPalette {
+        key: "cotton_teal",
+        label: "Teal Shirt",
+        rgb: [36, 96, 96],
+        roughness: 0.84,
+        metallic: 0.0,
+        pattern: Pattern::Weave,
+    },
+    TopPalette {
+        key: "cotton_burgundy",
+        label: "Burgundy Shirt",
+        rgb: [104, 36, 44],
+        roughness: 0.84,
+        metallic: 0.0,
+        pattern: Pattern::Weave,
+    },
+    TopPalette {
+        key: "hivis_lime_vest",
+        label: "Lime Vest",
+        rgb: [196, 222, 40],
+        roughness: 0.68,
+        metallic: 0.05,
+        pattern: Pattern::Tactical,
+    },
+    TopPalette {
+        key: "tactical_black",
+        label: "Tactical Black",
+        rgb: [30, 32, 34],
+        roughness: 0.82,
+        metallic: 0.0,
+        pattern: Pattern::Tactical,
+    },
+    TopPalette {
+        key: "denim_jacket",
+        label: "Denim Jacket",
+        rgb: [62, 82, 116],
+        roughness: 0.88,
+        metallic: 0.0,
+        pattern: Pattern::Denim,
+    },
+    TopPalette {
+        key: "cyber_neon_shell",
+        label: "Cyber Shell",
+        rgb: [30, 34, 48],
+        roughness: 0.52,
+        metallic: 0.12,
+        pattern: Pattern::Hoodie,
+    },
+    TopPalette {
+        key: "market_print",
+        label: "Market Print",
+        rgb: [168, 86, 74],
+        roughness: 0.86,
+        metallic: 0.0,
+        pattern: Pattern::Canvas,
+    },
 ];
 
 /// Trouser colourways (`bottom_palette_idx 0..=12`).
 pub const BOTTOM_PALETTES: [BottomPalette; 13] = [
-    BottomPalette { key: "cargo_black", label: "Black Cargo", rgb: [34, 36, 40], roughness: 0.86, metallic: 0.0, pattern: Pattern::Tactical },
-    BottomPalette { key: "cargo_charcoal", label: "Charcoal Cargo", rgb: [52, 54, 58], roughness: 0.86, metallic: 0.0, pattern: Pattern::Tactical },
-    BottomPalette { key: "denim_indigo", label: "Indigo Denim", rgb: [46, 62, 96], roughness: 0.88, metallic: 0.0, pattern: Pattern::Denim },
-    BottomPalette { key: "denim_faded", label: "Faded Denim", rgb: [92, 110, 136], roughness: 0.90, metallic: 0.0, pattern: Pattern::Denim },
-    BottomPalette { key: "chino_khaki", label: "Khaki Chinos", rgb: [146, 130, 98], roughness: 0.88, metallic: 0.0, pattern: Pattern::Weave },
-    BottomPalette { key: "tactical_olive", label: "Olive Tactical", rgb: [76, 78, 56], roughness: 0.84, metallic: 0.0, pattern: Pattern::Tactical },
-    BottomPalette { key: "urban_camo", label: "Urban Camo", rgb: [70, 74, 66], roughness: 0.85, metallic: 0.0, pattern: Pattern::Tactical },
-    BottomPalette { key: "slacks_grey", label: "Grey Slacks", rgb: [86, 88, 92], roughness: 0.82, metallic: 0.0, pattern: Pattern::Weave },
-    BottomPalette { key: "slacks_navy", label: "Navy Slacks", rgb: [36, 42, 58], roughness: 0.82, metallic: 0.0, pattern: Pattern::Weave },
-    BottomPalette { key: "hawker_shorts", label: "Hawker Shorts", rgb: [168, 150, 112], roughness: 0.90, metallic: 0.0, pattern: Pattern::Canvas },
-    BottomPalette { key: "runner_leggings", label: "Runner Leggings", rgb: [26, 30, 40], roughness: 0.78, metallic: 0.04, pattern: Pattern::Denim },
-    BottomPalette { key: "cream_chinos", label: "Cream Chinos", rgb: [198, 186, 158], roughness: 0.88, metallic: 0.0, pattern: Pattern::Weave },
-    BottomPalette { key: "triad_camo", label: "Triad Camo", rgb: [60, 66, 52], roughness: 0.85, metallic: 0.0, pattern: Pattern::Tactical },
+    BottomPalette {
+        key: "cargo_black",
+        label: "Black Cargo",
+        rgb: [34, 36, 40],
+        roughness: 0.86,
+        metallic: 0.0,
+        pattern: Pattern::Tactical,
+    },
+    BottomPalette {
+        key: "cargo_charcoal",
+        label: "Charcoal Cargo",
+        rgb: [52, 54, 58],
+        roughness: 0.86,
+        metallic: 0.0,
+        pattern: Pattern::Tactical,
+    },
+    BottomPalette {
+        key: "denim_indigo",
+        label: "Indigo Denim",
+        rgb: [46, 62, 96],
+        roughness: 0.88,
+        metallic: 0.0,
+        pattern: Pattern::Denim,
+    },
+    BottomPalette {
+        key: "denim_faded",
+        label: "Faded Denim",
+        rgb: [92, 110, 136],
+        roughness: 0.90,
+        metallic: 0.0,
+        pattern: Pattern::Denim,
+    },
+    BottomPalette {
+        key: "chino_khaki",
+        label: "Khaki Chinos",
+        rgb: [146, 130, 98],
+        roughness: 0.88,
+        metallic: 0.0,
+        pattern: Pattern::Weave,
+    },
+    BottomPalette {
+        key: "tactical_olive",
+        label: "Olive Tactical",
+        rgb: [76, 78, 56],
+        roughness: 0.84,
+        metallic: 0.0,
+        pattern: Pattern::Tactical,
+    },
+    BottomPalette {
+        key: "urban_camo",
+        label: "Urban Camo",
+        rgb: [70, 74, 66],
+        roughness: 0.85,
+        metallic: 0.0,
+        pattern: Pattern::Tactical,
+    },
+    BottomPalette {
+        key: "slacks_grey",
+        label: "Grey Slacks",
+        rgb: [86, 88, 92],
+        roughness: 0.82,
+        metallic: 0.0,
+        pattern: Pattern::Weave,
+    },
+    BottomPalette {
+        key: "slacks_navy",
+        label: "Navy Slacks",
+        rgb: [36, 42, 58],
+        roughness: 0.82,
+        metallic: 0.0,
+        pattern: Pattern::Weave,
+    },
+    BottomPalette {
+        key: "hawker_shorts",
+        label: "Hawker Shorts",
+        rgb: [168, 150, 112],
+        roughness: 0.90,
+        metallic: 0.0,
+        pattern: Pattern::Canvas,
+    },
+    BottomPalette {
+        key: "runner_leggings",
+        label: "Runner Leggings",
+        rgb: [26, 30, 40],
+        roughness: 0.78,
+        metallic: 0.04,
+        pattern: Pattern::Denim,
+    },
+    BottomPalette {
+        key: "cream_chinos",
+        label: "Cream Chinos",
+        rgb: [198, 186, 158],
+        roughness: 0.88,
+        metallic: 0.0,
+        pattern: Pattern::Weave,
+    },
+    BottomPalette {
+        key: "triad_camo",
+        label: "Triad Camo",
+        rgb: [60, 66, 52],
+        roughness: 0.85,
+        metallic: 0.0,
+        pattern: Pattern::Tactical,
+    },
 ];
 
 /// Accent colourways (`accent_idx 0..=8`).
 pub const ACCENT_PALETTES: [AccentPalette; 9] = [
-    AccentPalette { key: "steel", label: "Steel", rgb: [120, 124, 130], roughness: 0.35, metallic: 0.90, pattern: Pattern::Metal },
-    AccentPalette { key: "neon_cyan", label: "Neon Cyan", rgb: [58, 240, 228], roughness: 0.30, metallic: 0.0, pattern: Pattern::Neon },
-    AccentPalette { key: "neon_magenta", label: "Neon Magenta", rgb: [250, 54, 150], roughness: 0.32, metallic: 0.0, pattern: Pattern::Neon },
-    AccentPalette { key: "gold_trim", label: "Gold Trim", rgb: [172, 142, 74], roughness: 0.45, metallic: 0.60, pattern: Pattern::Label },
-    AccentPalette { key: "silver_chrome", label: "Silver Chrome", rgb: [152, 160, 170], roughness: 0.22, metallic: 1.0, pattern: Pattern::Chrome },
-    AccentPalette { key: "police_badge", label: "Police Badge", rgb: [196, 168, 96], roughness: 0.40, metallic: 0.70, pattern: Pattern::Label },
-    AccentPalette { key: "hivis_lime", label: "Hi-Vis Lime", rgb: [196, 232, 60], roughness: 0.35, metallic: 0.0, pattern: Pattern::Neon },
-    AccentPalette { key: "oxblood_tie", label: "Oxblood Tie", rgb: [104, 26, 34], roughness: 0.70, metallic: 0.0, pattern: Pattern::Weave },
-    AccentPalette { key: "jade_green", label: "Jade Green", rgb: [46, 132, 96], roughness: 0.50, metallic: 0.35, pattern: Pattern::Label },
+    AccentPalette {
+        key: "steel",
+        label: "Steel",
+        rgb: [120, 124, 130],
+        roughness: 0.35,
+        metallic: 0.90,
+        pattern: Pattern::Metal,
+    },
+    AccentPalette {
+        key: "neon_cyan",
+        label: "Neon Cyan",
+        rgb: [58, 240, 228],
+        roughness: 0.30,
+        metallic: 0.0,
+        pattern: Pattern::Neon,
+    },
+    AccentPalette {
+        key: "neon_magenta",
+        label: "Neon Magenta",
+        rgb: [250, 54, 150],
+        roughness: 0.32,
+        metallic: 0.0,
+        pattern: Pattern::Neon,
+    },
+    AccentPalette {
+        key: "gold_trim",
+        label: "Gold Trim",
+        rgb: [172, 142, 74],
+        roughness: 0.45,
+        metallic: 0.60,
+        pattern: Pattern::Label,
+    },
+    AccentPalette {
+        key: "silver_chrome",
+        label: "Silver Chrome",
+        rgb: [152, 160, 170],
+        roughness: 0.22,
+        metallic: 1.0,
+        pattern: Pattern::Chrome,
+    },
+    AccentPalette {
+        key: "police_badge",
+        label: "Police Badge",
+        rgb: [196, 168, 96],
+        roughness: 0.40,
+        metallic: 0.70,
+        pattern: Pattern::Label,
+    },
+    AccentPalette {
+        key: "hivis_lime",
+        label: "Hi-Vis Lime",
+        rgb: [196, 232, 60],
+        roughness: 0.35,
+        metallic: 0.0,
+        pattern: Pattern::Neon,
+    },
+    AccentPalette {
+        key: "oxblood_tie",
+        label: "Oxblood Tie",
+        rgb: [104, 26, 34],
+        roughness: 0.70,
+        metallic: 0.0,
+        pattern: Pattern::Weave,
+    },
+    AccentPalette {
+        key: "jade_green",
+        label: "Jade Green",
+        rgb: [46, 132, 96],
+        roughness: 0.50,
+        metallic: 0.35,
+        pattern: Pattern::Label,
+    },
 ];
 
 // ---------------------------------------------------------------------------
@@ -255,12 +529,7 @@ impl PaletteBake {
     pub fn texel(&self, orm: bool, x: u32, y: u32) -> [u8; 4] {
         let src = if orm { &self.orm } else { &self.albedo };
         let index = ((y * self.width + x) * 4) as usize;
-        [
-            src[index],
-            src[index + 1],
-            src[index + 2],
-            src[index + 3],
-        ]
+        [src[index], src[index + 1], src[index + 2], src[index + 3]]
     }
 }
 
@@ -317,11 +586,11 @@ pub fn bake_appearance(appearance: &CharacterAppearance) -> PaletteBake {
 
 /// Resolves the 16 tile paints for one appearance.
 fn palette_for(app: &CharacterAppearance) -> [TilePaint; APPEARANCE_TILE_COUNT] {
-    let (_, skin_rgb, skin_rough) = SKIN_TONES[(app.skin_tone_idx as usize).min(SKIN_TONES.len() - 1)];
+    let (_, skin_rgb, skin_rough) =
+        SKIN_TONES[(app.skin_tone_idx as usize).min(SKIN_TONES.len() - 1)];
     let (_, hair_rgb) = HAIR_COLORS[(app.hair_color_idx as usize).min(HAIR_COLORS.len() - 1)];
     let top = TOP_PALETTES[(app.top_palette_idx as usize).min(TOP_PALETTES.len() - 1)];
-    let bottom = BOTTOM_PALETTES
-        [(app.bottom_palette_idx as usize).min(BOTTOM_PALETTES.len() - 1)];
+    let bottom = BOTTOM_PALETTES[(app.bottom_palette_idx as usize).min(BOTTOM_PALETTES.len() - 1)];
     let accent = ACCENT_PALETTES[(app.accent_idx as usize).min(ACCENT_PALETTES.len() - 1)];
 
     let secondary = scale_rgb(top.rgb, 0.78);
@@ -566,13 +835,7 @@ fn build_detail_mask() -> Vec<u8> {
     mask
 }
 
-fn paint_tile_albedo(
-    buf: &mut [u8],
-    tile: usize,
-    spec: &TilePaint,
-    seed: u32,
-    detail: &[u8],
-) {
+fn paint_tile_albedo(buf: &mut [u8], tile: usize, spec: &TilePaint, seed: u32, detail: &[u8]) {
     let base = as_f32(spec.rgb);
     let tile_seed = seed.wrapping_add(tile as u32 * 7);
     let (ox, oy) = tile_origin(tile);
@@ -596,8 +859,8 @@ fn paint_tile_albedo(
                     c
                 }
                 Pattern::Hair => {
-                    let streak =
-                        0.5 + 0.5 * ((x as f32 * 0.9 + hash01(0, y / 6, seed) * 6.0).sin() + 1.0) * 0.5;
+                    let streak = 0.5
+                        + 0.5 * ((x as f32 * 0.9 + hash01(0, y / 6, seed) * 6.0).sin() + 1.0) * 0.5;
                     let mut c = mix(base, scale_f32(base, 1.45), 0.55 * streak);
                     if hash01(x, y, seed.wrapping_add(31)) > 0.93 {
                         c = mix(c, scale_f32(base, 1.9), 0.5);
@@ -605,8 +868,8 @@ fn paint_tile_albedo(
                     c
                 }
                 Pattern::Eye => {
-                    let d = (((x as f32 - 32.0).powi(2) + (y as f32 - 30.0).powi(2)).sqrt())
-                        .max(0.001);
+                    let d =
+                        (((x as f32 - 32.0).powi(2) + (y as f32 - 30.0).powi(2)).sqrt()).max(0.001);
                     let mut c = mix([16.0, 17.0, 20.0], [46.0, 40.0, 34.0], (d / 26.0).min(1.0));
                     if d < 10.0 {
                         c = mix(c, base, 0.7);
@@ -626,7 +889,11 @@ fn paint_tile_albedo(
                 }
                 Pattern::Padded => {
                     let band = (y / 11) % 2;
-                    let mut c = mix(base, scale_f32(base, 0.86), if band == 1 { 0.45 } else { 0.0 });
+                    let mut c = mix(
+                        base,
+                        scale_f32(base, 0.86),
+                        if band == 1 { 0.45 } else { 0.0 },
+                    );
                     if y % 11 == 0 {
                         c = mix(c, scale_f32(base, 0.72), 0.7);
                     }
@@ -659,7 +926,11 @@ fn paint_tile_albedo(
                     c
                 }
                 Pattern::Leather => {
-                    let mut c = mix(base, [base[0] + 26.0, base[1] + 20.0, base[2] + 16.0], 0.35 * noise);
+                    let mut c = mix(
+                        base,
+                        [base[0] + 26.0, base[1] + 20.0, base[2] + 16.0],
+                        0.35 * noise,
+                    );
                     if hash01(x / 6, y / 6, seed.wrapping_add(19)) > 0.88 {
                         c = mix(c, scale_f32(base, 0.82), 0.6);
                     }
@@ -674,8 +945,8 @@ fn paint_tile_albedo(
                     c
                 }
                 Pattern::Chrome => {
-                    let sheen = 0.5
-                        + 0.34 * ((x as f32 * 0.18 + y as f32 * 0.07).sin() + 1.0) * 0.5;
+                    let sheen =
+                        0.5 + 0.34 * ((x as f32 * 0.18 + y as f32 * 0.07).sin() + 1.0) * 0.5;
                     let mut c = mix(scale_f32(base, 0.72), base, sheen);
                     if y % 7 == 0 {
                         c = mix(c, scale_f32(base, 1.20), 0.35);
@@ -785,13 +1056,7 @@ fn paint_tile_orm(buf: &mut [u8], tile: usize, spec: &TilePaint, seed: u32) {
             let noise = (hash01(x / 4, y / 4, tile_seed) - 0.5) * 0.08;
             let rough = (spec.roughness + noise).clamp(0.0, 1.0);
             let metal = (spec.metallic + noise * 0.5).clamp(0.0, 1.0);
-            set_px(
-                buf,
-                tile,
-                x,
-                y,
-                [ao * 255.0, rough * 255.0, metal * 255.0],
-            );
+            set_px(buf, tile, x, y, [ao * 255.0, rough * 255.0, metal * 255.0]);
         }
     }
 }
@@ -1205,14 +1470,26 @@ mod tests {
 
     #[test]
     fn palette_tables_cover_every_selector_value() {
-        assert_eq!(SKIN_TONES.len(), crate::character_custom::SKIN_TONE_COUNT as usize);
-        assert_eq!(HAIR_COLORS.len(), crate::character_custom::HAIR_COLOR_COUNT as usize);
-        assert_eq!(TOP_PALETTES.len(), crate::character_custom::TOP_PALETTE_COUNT as usize);
+        assert_eq!(
+            SKIN_TONES.len(),
+            crate::character_custom::SKIN_TONE_COUNT as usize
+        );
+        assert_eq!(
+            HAIR_COLORS.len(),
+            crate::character_custom::HAIR_COLOR_COUNT as usize
+        );
+        assert_eq!(
+            TOP_PALETTES.len(),
+            crate::character_custom::TOP_PALETTE_COUNT as usize
+        );
         assert_eq!(
             BOTTOM_PALETTES.len(),
             crate::character_custom::BOTTOM_PALETTE_COUNT as usize
         );
-        assert_eq!(ACCENT_PALETTES.len(), crate::character_custom::ACCENT_COUNT as usize);
+        assert_eq!(
+            ACCENT_PALETTES.len(),
+            crate::character_custom::ACCENT_COUNT as usize
+        );
         // Every selector value paints the garment tile differently.
         let garment = |top: u8| {
             let bake = bake_appearance(&CharacterAppearance {
@@ -1234,4 +1511,3 @@ mod tests {
         }
     }
 }
-

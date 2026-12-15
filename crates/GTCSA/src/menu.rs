@@ -92,7 +92,7 @@ impl Default for SettingsValues {
     fn default() -> Self {
         Self {
             quality: QualityPreset::Standard,
-            time_of_day: 13.5,
+            time_of_day: 17.8,
             snow_intensity: 0.75,
             fxaa_enabled: true,
             auto_daylight: false,

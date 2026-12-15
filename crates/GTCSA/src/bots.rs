@@ -1217,17 +1217,14 @@ mod tests {
         );
 
         for _ in 0..120 {
-            bot.update(
-                &mut world,
-                &[],
-                Vec3::ZERO,
-                Vec3::ZERO,
-                false,
-                1.0 / 128.0,
-            );
+            bot.update(&mut world, &[], Vec3::ZERO, Vec3::ZERO, false, 1.0 / 128.0);
         }
 
-        assert!(bot.pos.y.abs() < 0.01, "bot should land at floor level: {}", bot.pos.y);
+        assert!(
+            bot.pos.y.abs() < 0.01,
+            "bot should land at floor level: {}",
+            bot.pos.y
+        );
         assert_eq!(bot.vertical_velocity, 0.0);
     }
 

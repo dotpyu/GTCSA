@@ -273,6 +273,29 @@ impl WeaponKind {
     pub fn is_grenade(self) -> bool {
         matches!(self, Self::HeGrenade | Self::SmokeGrenade | Self::Flashbang)
     }
+
+    /// Authored model length in metres. These are the `load_gltf_normalized_rot`
+    /// target extents in `map_de_snow`, so the muzzle tip sits at `+X / 2` in
+    /// weapon-model space (the barrel end, opposite the stock/grip cluster).
+    pub fn model_length_m(self) -> f32 {
+        match self {
+            Self::Ak47 => 0.88,
+            Self::M4A4 => 0.84,
+            Self::Awp => 1.08,
+            Self::Mp9 => 0.72,
+            Self::Shotgun => 0.86,
+            Self::Deagle => 0.28,
+            Self::Knife => 0.32,
+            Self::HeGrenade => 0.16,
+            Self::SmokeGrenade | Self::Flashbang => 0.18,
+        }
+    }
+
+    /// Barrel tip in held-weapon model space, used to place the visual tracer
+    /// at the muzzle instead of at the camera/eye.
+    pub fn muzzle_tip(self) -> Vec3 {
+        Vec3::new(self.model_length_m() * 0.5, 0.0, 0.0)
+    }
 }
 
 fn grenade_spec(kind: WeaponKind, name: &'static str, cost: i32) -> WeaponSpec {

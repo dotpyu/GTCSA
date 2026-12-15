@@ -990,16 +990,10 @@ impl RiggedCharacter {
                 + m2.transform_point3(p) * w[2]
                 + m3.transform_point3(p) * w[3];
 
-            let sn = (n0 * n) * w[0]
-                + (n1 * n) * w[1]
-                + (n2 * n) * w[2]
-                + (n3 * n) * w[3];
+            let sn = (n0 * n) * w[0] + (n1 * n) * w[1] + (n2 * n) * w[2] + (n3 * n) * w[3];
 
             let t = Vec3::from_slice(&bv.tangent[0..3]);
-            let st = (n0 * t) * w[0]
-                + (n1 * t) * w[1]
-                + (n2 * t) * w[2]
-                + (n3 * t) * w[3];
+            let st = (n0 * t) * w[0] + (n1 * t) * w[1] + (n2 * t) * w[2] + (n3 * t) * w[3];
             let st_n = st.normalize_or_zero();
 
             self.skinned_verts[i].pos = sp.to_array();
@@ -1158,8 +1152,7 @@ mod tests {
 
     #[test]
     fn character_asset_paths_resolve_from_workspace_root() {
-        let path =
-            resolve_character_asset_path(Path::new("assets/characters/sul_rigged.glb"));
+        let path = resolve_character_asset_path(Path::new("assets/characters/sul_rigged.glb"));
         assert!(path.is_absolute());
         assert!(
             path.is_file(),

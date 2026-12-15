@@ -55,11 +55,11 @@ use crate::menu::{
     MenuAction, MenuNav, PauseAction, PauseMenu, SettingsValues, SplashMenu, SplashScreen,
 };
 use crate::modes::{
-    AlarmKind, ArmoredTransport, FixerId, GangFaction, GtaEvent, GtaResponse, GtaStashStore,
-    GtaState, HUNT_STAGE_BREAK_SECS, HUNT_STARTING_BOUNTY, HoldTimer, HuntEvent, HuntPhase,
-    HuntState, HuntTargetKind, MemoryStash, MissionId, ModeState, RaidPhase, RaidState,
+    AlarmKind, ArmoredTransport, CohortSpec, FixerId, GangFaction, GtaEvent, GtaResponse,
+    GtaStashStore, GtaState, HUNT_STAGE_BREAK_SECS, HUNT_STARTING_BOUNTY, HoldTimer, HuntEvent,
+    HuntPhase, HuntState, HuntTargetKind, MemoryStash, MissionId, ModeState, RaidPhase, RaidState,
     ResponseUnit, RobberyPropKind, StashStore, StreetEventKind, TransportLootKind, TransportPhase,
-    CohortSpec, escape_zone_at, gang_cohort_specs,
+    escape_zone_at, gang_cohort_specs,
 };
 use crate::net_client::{CharacterChoice, DEFAULT_SFU_URL, NetClient, NetInbound, PlayerNetState};
 use crate::player::{CameraMode, LocalPlayer};
@@ -205,6 +205,8 @@ struct GameApp {
     screenshot_pose: Option<ScreenshotPose>,
     test_shatter: bool,
     test_bullet_time: bool,
+    /// `--test-tracer`: pulls the trigger during a capture so a tracer is in flight.
+    test_tracer: bool,
     start_character: Option<CharacterChoice>,
     warmup_frames: u32,
     render_options: ContextOptions,
@@ -340,6 +342,7 @@ impl GameApp {
         let mut screenshot_pose = None;
         let mut test_shatter = false;
         let mut test_bullet_time = false;
+        let mut test_tracer = false;
         let mut test_hp = false;
         let mut render_options = ContextOptions::default();
         let mut fps_cap = None;
@@ -551,6 +554,10 @@ impl GameApp {
                 }
                 "--bullet-time" => {
                     test_bullet_time = true;
+                    ai += 1;
+                }
+                "--test-tracer" => {
+                    test_tracer = true;
                     ai += 1;
                 }
                 "--test-hp" => {
@@ -794,6 +801,7 @@ impl GameApp {
             screenshot_pose,
             test_shatter,
             test_bullet_time,
+            test_tracer,
             start_character,
             warmup_frames: 0,
             render_options,
@@ -1437,6 +1445,37 @@ impl GameApp {
     /// Silent-alarm response: nearby guards go to combat on the robbery site.
     fn alert_gta_guards(&mut self, pos: Vec3, radius: f32) {
         alert_bots(&mut self.bots, pos, radius);
+    }
+
+    /// World-space barrel tip of the locally held weapon. First person uses the
+    /// viewmodel transform, third person the rigged hand/weapon matrix; both are
+    /// the actual gun model, never the camera.
+    fn player_muzzle_tip(
+        player: &LocalPlayer,
+        rig: Option<&RiggedCharacter>,
+        kind: WeaponKind,
+    ) -> Option<Vec3> {
+        let local = kind.muzzle_tip();
+        if player.camera_mode == CameraMode::FirstPerson {
+            let model = viewmodel_matrix(
+                player.controller.eye_pos(),
+                player.yaw + player.recoil_yaw,
+                player.pitch + player.recoil_pitch,
+                player.viewmodel_kick,
+                player.walk_phase,
+                kind,
+            );
+            return Some(model.transform_point3(local));
+        }
+        let rig = rig?;
+        let char_world =
+            Mat4::from_translation(player.controller.pos) * Mat4::from_rotation_y(player.body_yaw);
+        let weapon = rig.weapon_hand_matrix(
+            char_world,
+            kind == WeaponKind::Knife,
+            kind == WeaponKind::Deagle,
+        );
+        Some(weapon.transform_point3(local))
     }
 
     /// Uses the level's safe CT/safehouse spawn rather than a storefront beside
@@ -4454,7 +4493,7 @@ impl GameApp {
         let weap_dt = dt * (0.45 + 0.55 * time_scale);
         let click_now = self.queued_fire_click;
         self.queued_fire_click = false;
-        let can_shoot = (self.input.cursor_locked || self.window_focused)
+        let can_shoot = (self.input.cursor_locked || self.window_focused || self.test_tracer)
             && !self.match_state.buy_menu_open
             && self.player.hp > 0.0;
         let fire_down = can_shoot && self.input.is_mouse_down(MouseButton::Left);
@@ -4549,6 +4588,12 @@ impl GameApp {
             } else {
                 self.player.last_hand_pos + dir * 0.25
             };
+            // The tracer is drawn from the barrel tip of the held weapon model.
+            // Only the visual start moves: the shot rays below stay on the
+            // crosshair/eye path, so hitscan and aim are unchanged.
+            let tracer_from =
+                Self::player_muzzle_tip(&self.player, self.character_rig.as_ref(), kind)
+                    .unwrap_or(muzzle);
             if kind.is_grenade() {
                 let gkind = match kind {
                     WeaponKind::HeGrenade => GrenadeKind::He,
@@ -4621,8 +4666,14 @@ impl GameApp {
                         rng.random_range(-spread..spread),
                     );
                     let shot_dir = (dir + jitter).normalize();
-                    self.ballistics
-                        .spawn_bullet_mods(muzzle, shot_dir, kind, fired_mods, true);
+                    self.ballistics.spawn_bullet_mods_from_muzzle(
+                        muzzle,
+                        tracer_from,
+                        shot_dir,
+                        kind,
+                        fired_mods,
+                        true,
+                    );
                     if let Some(nc) = &self.net {
                         if nc.connected {
                             nc.send_fire(muzzle.to_array(), shot_dir.to_array(), w_idx);
@@ -5572,6 +5623,11 @@ impl GameApp {
 
         if let Some(ref out_path) = self.screenshot_path {
             self.warmup_frames += 1;
+            if self.test_tracer {
+                // Hold the trigger so the captured frame always has a round in
+                // flight with its trail.
+                self.queued_fire_click = true;
+            }
             if self.test_shatter && self.warmup_frames == 2 {
                 // Fire direct bursts + an HE blast against hero car rear/window/roof, asphalt & road barrier
                 self.physics.step();
@@ -5692,12 +5748,15 @@ impl GameApp {
                     true,
                 );
             }
-            let needed =
-                if self.screenshot_pose.is_some() || self.test_shatter || self.test_bullet_time {
-                    18
-                } else {
-                    4
-                };
+            let needed = if self.screenshot_pose.is_some()
+                || self.test_shatter
+                || self.test_bullet_time
+                || self.test_tracer
+            {
+                18
+            } else {
+                4
+            };
             if self.warmup_frames >= needed {
                 renderer.capture_frame_png(
                     &cam,
@@ -5764,7 +5823,7 @@ impl ApplicationHandler for GameApp {
             &mut self.destruction,
             &mut self.match_state,
         );
-        // Map load picks its own hour (19:05 blue hour); the debug override wins after it.
+        // Map load picks its own hour (pre-sunset 17:48); the debug override wins after it.
         if let Some(tod) = self.tod_override {
             renderer.weather.time_of_day = tod;
         }

@@ -29,7 +29,9 @@ pub const ATTACHMENT_VERT_BUDGET: u32 = 400;
 
 /// Absolute path of the attachment directory relative to the repo root.
 pub fn attachment_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(ATTACHMENT_DIR)
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(ATTACHMENT_DIR)
 }
 
 /// Headwear selector.
@@ -281,7 +283,10 @@ impl AttachmentDraws {
 
     /// Iterates the live draws.
     pub fn iter(&self) -> impl Iterator<Item = &AttachmentDraw> {
-        self.entries.iter().take(self.len).filter_map(|e| e.as_ref())
+        self.entries
+            .iter()
+            .take(self.len)
+            .filter_map(|e| e.as_ref())
     }
 }
 
@@ -343,12 +348,18 @@ impl AttachmentLibrary {
 
     /// Mesh id for one headwear selector.
     pub fn headwear_mesh(&self, id: HeadwearId) -> Option<usize> {
-        self.headwear_meshes.get(id.id() as usize).copied().flatten()
+        self.headwear_meshes
+            .get(id.id() as usize)
+            .copied()
+            .flatten()
     }
 
     /// Mesh id for one back gear selector.
     pub fn back_gear_mesh(&self, id: BackGearId) -> Option<usize> {
-        self.back_gear_meshes.get(id.id() as usize).copied().flatten()
+        self.back_gear_meshes
+            .get(id.id() as usize)
+            .copied()
+            .flatten()
     }
 
     /// Socket draws for one character.
@@ -373,7 +384,10 @@ impl AttachmentLibrary {
             draws.push(AttachmentDraw {
                 mesh_id,
                 material_id: self.material_id,
-                transform: socket_transform(rig.bone_world_matrix(char_world, spec.socket_bone), scale),
+                transform: socket_transform(
+                    rig.bone_world_matrix(char_world, spec.socket_bone),
+                    scale,
+                ),
             });
         }
         if let (Some(spec), Some(mesh_id)) = (
@@ -383,7 +397,10 @@ impl AttachmentLibrary {
             draws.push(AttachmentDraw {
                 mesh_id,
                 material_id: self.material_id,
-                transform: socket_transform(rig.bone_world_matrix(char_world, spec.socket_bone), scale),
+                transform: socket_transform(
+                    rig.bone_world_matrix(char_world, spec.socket_bone),
+                    scale,
+                ),
             });
         }
         draws
@@ -554,7 +571,10 @@ mod tests {
         // 8 attachments, <= 250 tris each, all inside the shared palette budget.
         assert!(total_tris > 0);
         assert!(total_tris <= 8 * ATTACHMENT_TRI_BUDGET);
-        assert!(total_bytes < 1_000_000, "attachments total {total_bytes} bytes");
+        assert!(
+            total_bytes < 1_000_000,
+            "attachments total {total_bytes} bytes"
+        );
     }
 
     #[test]

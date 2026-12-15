@@ -311,17 +311,33 @@ impl CharacterAppearance {
     /// Clamps every selector into its documented range.
     pub fn sanitized(self) -> Self {
         Self {
-            base_rig_id: self.base_rig_id.min(APPEARANCE_SLOT_MAX[APPEARANCE_SLOT_BASE_RIG]),
-            skin_tone_idx: self.skin_tone_idx.min(APPEARANCE_SLOT_MAX[APPEARANCE_SLOT_SKIN]),
-            hair_color_idx: self.hair_color_idx.min(APPEARANCE_SLOT_MAX[APPEARANCE_SLOT_HAIR]),
-            top_palette_idx: self.top_palette_idx.min(APPEARANCE_SLOT_MAX[APPEARANCE_SLOT_TOP]),
+            base_rig_id: self
+                .base_rig_id
+                .min(APPEARANCE_SLOT_MAX[APPEARANCE_SLOT_BASE_RIG]),
+            skin_tone_idx: self
+                .skin_tone_idx
+                .min(APPEARANCE_SLOT_MAX[APPEARANCE_SLOT_SKIN]),
+            hair_color_idx: self
+                .hair_color_idx
+                .min(APPEARANCE_SLOT_MAX[APPEARANCE_SLOT_HAIR]),
+            top_palette_idx: self
+                .top_palette_idx
+                .min(APPEARANCE_SLOT_MAX[APPEARANCE_SLOT_TOP]),
             bottom_palette_idx: self
                 .bottom_palette_idx
                 .min(APPEARANCE_SLOT_MAX[APPEARANCE_SLOT_BOTTOM]),
-            accent_idx: self.accent_idx.min(APPEARANCE_SLOT_MAX[APPEARANCE_SLOT_ACCENT]),
-            headwear_id: self.headwear_id.min(APPEARANCE_SLOT_MAX[APPEARANCE_SLOT_HEADWEAR]),
-            back_gear_id: self.back_gear_id.min(APPEARANCE_SLOT_MAX[APPEARANCE_SLOT_BACK_GEAR]),
-            build_preset: self.build_preset.min(APPEARANCE_SLOT_MAX[APPEARANCE_SLOT_BUILD]),
+            accent_idx: self
+                .accent_idx
+                .min(APPEARANCE_SLOT_MAX[APPEARANCE_SLOT_ACCENT]),
+            headwear_id: self
+                .headwear_id
+                .min(APPEARANCE_SLOT_MAX[APPEARANCE_SLOT_HEADWEAR]),
+            back_gear_id: self
+                .back_gear_id
+                .min(APPEARANCE_SLOT_MAX[APPEARANCE_SLOT_BACK_GEAR]),
+            build_preset: self
+                .build_preset
+                .min(APPEARANCE_SLOT_MAX[APPEARANCE_SLOT_BUILD]),
         }
     }
 
@@ -585,7 +601,18 @@ mod tests {
             CharacterAppearance::DEFAULT
         );
         // Out-of-range selectors are clamped instead of panicking.
-        let hostile = [APPEARANCE_SCHEMA_VERSION, 99, 99, 99, 99, 99, 99, 99, 99, 99];
+        let hostile = [
+            APPEARANCE_SCHEMA_VERSION,
+            99,
+            99,
+            99,
+            99,
+            99,
+            99,
+            99,
+            99,
+            99,
+        ];
         let app = CharacterAppearance::from_net(hostile);
         assert!(app.is_valid());
         for (slot, max) in APPEARANCE_SLOT_MAX.iter().enumerate().skip(1) {

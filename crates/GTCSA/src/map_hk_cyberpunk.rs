@@ -4782,7 +4782,9 @@ pub fn build_hk_cyberpunk_map(
         max: Vec3::new(16.0, 4.5, 45.0),
     });
 
-    renderer.weather.time_of_day = 21.35;
+    // Default world hour: pre-sunset golden light with a low, sideways sun so the
+    // volumetric pass throws long godrays between the facades. `--tod` overrides it.
+    renderer.weather.time_of_day = 17.8;
     renderer.weather.snow_intensity = 0.0;
     renderer
         .weather
