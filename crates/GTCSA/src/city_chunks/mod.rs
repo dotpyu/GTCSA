@@ -18,6 +18,7 @@
 
 pub mod archetypes;
 pub mod district_plan;
+pub mod frontage;
 pub mod geography;
 pub mod street_net;
 
@@ -505,6 +506,8 @@ pub struct HkCityMap {
     pub ground_mesh_id: usize,
     /// Road, curb, footpath and bridge ribbon meshes (`mesh_id`, `material_id`).
     pub street_draws: Vec<(usize, usize)>,
+    /// Tiling paving material the ground plate samples with continuous metre UVs.
+    pub ground_material: usize,
     pub stats: HkCityStats,
 }
 
@@ -519,7 +522,7 @@ impl HkCityMap {
         // horizon so the expansion never reads as buildings over void.
         out.push(DrawCmd {
             mesh_id: self.ground_mesh_id,
-            material_id: self.atlas_material,
+            material_id: self.ground_material,
             model: Mat4::IDENTITY,
             tint: Vec3::ONE,
             snow_weight: 0.0,
@@ -735,6 +738,7 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
         street_draws.push((mesh_id, facade_materials[material.index()]));
     }
 
+    let ground_material = facade_materials[FacadeMaterial::SidewalkPavingBlocks.index()];
     HkCityMap {
         chunks,
         facade_materials,
@@ -742,6 +746,7 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
         empty_mesh,
         ground_mesh_id,
         street_draws,
+        ground_material,
         stats,
     }
 }
@@ -1060,6 +1065,7 @@ mod tests {
             empty_mesh: 4,
             ground_mesh_id: 5,
             street_draws: Vec::new(),
+            ground_material: 1,
             stats: HkCityStats::default(),
         };
         let mut draws = Vec::new();
@@ -1068,12 +1074,20 @@ mod tests {
         assert_eq!(map.hlod_draw_count(), 2);
         // One paving plate + three batches + two HLODs.
         assert_eq!(draws.len(), 6);
+        // The near paving plate samples the tiling paving family with continuous
+        // metre UVs instead of the atlas.
+        let ground_draw = draws
+            .iter()
+            .find(|draw| draw.mesh_id == map.ground_mesh_id)
+            .expect("one paving plate draw");
+        assert_eq!(ground_draw.material_id, map.ground_material);
         assert_eq!(
             draws
                 .iter()
                 .filter(|draw| draw.material_id == map.atlas_material)
                 .count(),
-            3
+            2,
+            "only the two chunk HLODs sample the atlas"
         );
         assert!(draws.iter().any(|draw| draw.mesh_id == 5));
         assert!(draws.iter().any(|draw| draw.mesh_id == 12));

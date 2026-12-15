@@ -1,0 +1,2281 @@
+{
+  "generated_by": "tools/audit_hk_assets.py",
+  "facade_packs": [
+    {
+      "id": "curtain_glass_modern",
+      "upstream_id": "Facade005",
+      "upstream_url": "https://ambientcg.com/view?id=Facade005",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "file": "albedo.jpg",
+          "bytes": 736066,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "albedo_low.jpg",
+          "bytes": 5660,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "metalness.jpg",
+          "bytes": 236645,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "L"
+        },
+        {
+          "file": "normal.jpg",
+          "bytes": 574121,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "normal_low.jpg",
+          "bytes": 3700,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough.jpg",
+          "bytes": 58372,
+          "size": [
+            512,
+            512
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough_low.jpg",
+          "bytes": 3179,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "roughness.jpg",
+          "bytes": 375047,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "L"
+        }
+      ],
+      "total_bytes": 1992790
+    },
+    {
+      "id": "curtain_glass_warm",
+      "upstream_id": "Facade011",
+      "upstream_url": "https://ambientcg.com/view?id=Facade011",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "file": "albedo.jpg",
+          "bytes": 455826,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "albedo_low.jpg",
+          "bytes": 8000,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "emission.jpg",
+          "bytes": 397656,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "metalness.jpg",
+          "bytes": 425689,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "L"
+        },
+        {
+          "file": "normal.jpg",
+          "bytes": 1205392,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "normal_low.jpg",
+          "bytes": 4500,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough.jpg",
+          "bytes": 133945,
+          "size": [
+            512,
+            512
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough_low.jpg",
+          "bytes": 7495,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "roughness.jpg",
+          "bytes": 589767,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "L"
+        }
+      ],
+      "total_bytes": 3228270
+    },
+    {
+      "id": "office_concrete_grid",
+      "upstream_id": "Facade006",
+      "upstream_url": "https://ambientcg.com/view?id=Facade006",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "file": "albedo.jpg",
+          "bytes": 495666,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "albedo_low.jpg",
+          "bytes": 9437,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "metalness.jpg",
+          "bytes": 85702,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "L"
+        },
+        {
+          "file": "normal.jpg",
+          "bytes": 257849,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "normal_low.jpg",
+          "bytes": 3137,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough.jpg",
+          "bytes": 46630,
+          "size": [
+            512,
+            512
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough_low.jpg",
+          "bytes": 5790,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "roughness.jpg",
+          "bytes": 305102,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "L"
+        }
+      ],
+      "total_bytes": 1209313
+    },
+    {
+      "id": "brutalist_board_concrete",
+      "upstream_id": "Concrete034",
+      "upstream_url": "https://ambientcg.com/view?id=Concrete034",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "file": "albedo.jpg",
+          "bytes": 269501,
+          "size": [
+            1024,
+            512
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "albedo_low.jpg",
+          "bytes": 2034,
+          "size": [
+            128,
+            64
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "normal.jpg",
+          "bytes": 821681,
+          "size": [
+            1024,
+            512
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "normal_low.jpg",
+          "bytes": 2308,
+          "size": [
+            128,
+            64
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough.jpg",
+          "bytes": 53548,
+          "size": [
+            512,
+            512
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough_low.jpg",
+          "bytes": 4037,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "roughness.jpg",
+          "bytes": 217708,
+          "size": [
+            1024,
+            512
+          ],
+          "mode": "L"
+        }
+      ],
+      "total_bytes": 1370817
+    },
+    {
+      "id": "hk_mosaic_tile_teal",
+      "upstream_id": "Tiles074",
+      "upstream_url": "https://ambientcg.com/view?id=Tiles074",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "file": "albedo.jpg",
+          "bytes": 1152913,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "albedo_low.jpg",
+          "bytes": 6334,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "normal.jpg",
+          "bytes": 227039,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "normal_low.jpg",
+          "bytes": 1233,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough.jpg",
+          "bytes": 55527,
+          "size": [
+            512,
+            512
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough_low.jpg",
+          "bytes": 4561,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "roughness.jpg",
+          "bytes": 463120,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "L"
+        }
+      ],
+      "total_bytes": 1910727
+    },
+    {
+      "id": "hk_mosaic_tile_cream",
+      "upstream_id": "Tiles093",
+      "upstream_url": "https://ambientcg.com/view?id=Tiles093",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "file": "albedo.jpg",
+          "bytes": 1059920,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "albedo_low.jpg",
+          "bytes": 5367,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "ao.jpg",
+          "bytes": 658373,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "L"
+        },
+        {
+          "file": "normal.jpg",
+          "bytes": 2154644,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "normal_low.jpg",
+          "bytes": 7663,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough.jpg",
+          "bytes": 115422,
+          "size": [
+            512,
+            512
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough_low.jpg",
+          "bytes": 8706,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "roughness.jpg",
+          "bytes": 671790,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "L"
+        }
+      ],
+      "total_bytes": 4681885
+    },
+    {
+      "id": "terrazzo_podium_stone",
+      "upstream_id": "Terrazzo013",
+      "upstream_url": "https://ambientcg.com/view?id=Terrazzo013",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "file": "albedo.jpg",
+          "bytes": 1023600,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "albedo_low.jpg",
+          "bytes": 12110,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "normal.jpg",
+          "bytes": 679114,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "normal_low.jpg",
+          "bytes": 1137,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough.jpg",
+          "bytes": 79581,
+          "size": [
+            512,
+            512
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough_low.jpg",
+          "bytes": 7602,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "roughness.jpg",
+          "bytes": 466715,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "L"
+        }
+      ],
+      "total_bytes": 2269859
+    },
+    {
+      "id": "corrugated_roll_shutter",
+      "upstream_id": "CorrugatedSteel005",
+      "upstream_url": "https://ambientcg.com/view?id=CorrugatedSteel005",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "file": "albedo.jpg",
+          "bytes": 1039858,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "albedo_low.jpg",
+          "bytes": 4814,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "ao.jpg",
+          "bytes": 234486,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "L"
+        },
+        {
+          "file": "metalness.jpg",
+          "bytes": 436913,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "L"
+        },
+        {
+          "file": "normal.jpg",
+          "bytes": 999551,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "normal_low.jpg",
+          "bytes": 5113,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough.jpg",
+          "bytes": 109235,
+          "size": [
+            512,
+            512
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough_low.jpg",
+          "bytes": 8808,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "roughness.jpg",
+          "bytes": 638135,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "L"
+        }
+      ],
+      "total_bytes": 3476913
+    },
+    {
+      "id": "weathered_red_brick",
+      "upstream_id": "Bricks055",
+      "upstream_url": "https://ambientcg.com/view?id=Bricks055",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "file": "albedo.jpg",
+          "bytes": 1430939,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "albedo_low.jpg",
+          "bytes": 7599,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "ao.jpg",
+          "bytes": 557991,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "L"
+        },
+        {
+          "file": "normal.jpg",
+          "bytes": 1831741,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "normal_low.jpg",
+          "bytes": 7378,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough.jpg",
+          "bytes": 125653,
+          "size": [
+            512,
+            512
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough_low.jpg",
+          "bytes": 10404,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "roughness.jpg",
+          "bytes": 635629,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "L"
+        }
+      ],
+      "total_bytes": 4607334
+    },
+    {
+      "id": "granite_retaining_wall",
+      "upstream_id": "Bricks090",
+      "upstream_url": "https://ambientcg.com/view?id=Bricks090",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "file": "albedo.jpg",
+          "bytes": 1382463,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "albedo_low.jpg",
+          "bytes": 8989,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "ao.jpg",
+          "bytes": 543996,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "L"
+        },
+        {
+          "file": "normal.jpg",
+          "bytes": 1438843,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "normal_low.jpg",
+          "bytes": 4783,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough.jpg",
+          "bytes": 113785,
+          "size": [
+            512,
+            512
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough_low.jpg",
+          "bytes": 8492,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "roughness.jpg",
+          "bytes": 682253,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "L"
+        }
+      ],
+      "total_bytes": 4183604
+    },
+    {
+      "id": "wet_hk_asphalt",
+      "upstream_id": "Asphalt012",
+      "upstream_url": "https://ambientcg.com/view?id=Asphalt012",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "file": "albedo.jpg",
+          "bytes": 1009615,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "albedo_low.jpg",
+          "bytes": 4303,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "normal.jpg",
+          "bytes": 2149012,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "normal_low.jpg",
+          "bytes": 2720,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough.jpg",
+          "bytes": 127450,
+          "size": [
+            512,
+            512
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough_low.jpg",
+          "bytes": 7221,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "roughness.jpg",
+          "bytes": 744991,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "L"
+        }
+      ],
+      "total_bytes": 4045312
+    },
+    {
+      "id": "sidewalk_paving_blocks",
+      "upstream_id": "PavingStones130",
+      "upstream_url": "https://ambientcg.com/view?id=PavingStones130",
+      "license": "CC0-1.0",
+      "files": [
+        {
+          "file": "albedo.jpg",
+          "bytes": 1814783,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "albedo_low.jpg",
+          "bytes": 4969,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "ao.jpg",
+          "bytes": 640108,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "L"
+        },
+        {
+          "file": "normal.jpg",
+          "bytes": 1975962,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "normal_low.jpg",
+          "bytes": 4240,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough.jpg",
+          "bytes": 67419,
+          "size": [
+            512,
+            512
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "rough_low.jpg",
+          "bytes": 4582,
+          "size": [
+            128,
+            128
+          ],
+          "mode": "RGB"
+        },
+        {
+          "file": "roughness.jpg",
+          "bytes": 564922,
+          "size": [
+            1024,
+            1024
+          ],
+          "mode": "L"
+        }
+      ],
+      "total_bytes": 5076985
+    }
+  ],
+  "models": [
+    {
+      "path": "assets/vehicles/hk_taxi/hk_taxi.glb",
+      "bytes": 125372,
+      "meshes": 4,
+      "primitives": 18,
+      "materials": 21,
+      "images": 2,
+      "nodes": 21,
+      "triangles": 748,
+      "vertices": 1720,
+      "indices": 2244,
+      "primitives_with_uv0": 18,
+      "primitives_with_tangent": 0,
+      "bounds_min": [
+        -0.905,
+        -0.0,
+        -2.38
+      ],
+      "bounds_max": [
+        0.905,
+        1.73,
+        2.38
+      ],
+      "size_m": [
+        1.81,
+        1.73,
+        4.76
+      ],
+      "material_names": [
+        "taxi_red",
+        "taxi_silver",
+        "minibus_cream",
+        "minibus_red",
+        "coupe_magenta",
+        "coupe_cyan",
+        "van_white",
+        "black_paint",
+        "trim_dark",
+        "glass",
+        "tyre",
+        "chrome",
+        "rubber_trim",
+        "lens_head",
+        "lens_red",
+        "lens_blue",
+        "light_headlight",
+        "light_taillight",
+        "lightbar_blue",
+        "lightbar_red",
+        "light_aux"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/Aero_Airship_01.glb",
+      "bytes": 450768,
+      "meshes": 8,
+      "primitives": 20,
+      "materials": 6,
+      "images": 2,
+      "nodes": 8,
+      "triangles": 6592,
+      "vertices": 8449,
+      "indices": 19776,
+      "primitives_with_uv0": 20,
+      "primitives_with_tangent": 0,
+      "bounds_min": [
+        -7.341,
+        -0.01,
+        -9.21
+      ],
+      "bounds_max": [
+        7.341,
+        23.198,
+        7.397
+      ],
+      "size_m": [
+        14.681,
+        23.208,
+        16.607
+      ],
+      "material_names": [
+        "Aero_Wall_Mat",
+        "Aero_Glow_02_Mat",
+        "Aero_Floor_01_Mat",
+        "Aero_Glow_01_Mat",
+        "Aero_Holographic_Mat",
+        "Aero_Light_Mat"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/Aero_Lampost_01.glb",
+      "bytes": 105260,
+      "meshes": 3,
+      "primitives": 5,
+      "materials": 4,
+      "images": 1,
+      "nodes": 3,
+      "triangles": 486,
+      "vertices": 639,
+      "indices": 1458,
+      "primitives_with_uv0": 5,
+      "primitives_with_tangent": 0,
+      "bounds_min": [
+        -3.162,
+        -0.0,
+        -0.801
+      ],
+      "bounds_max": [
+        3.162,
+        8.21,
+        5.762
+      ],
+      "size_m": [
+        6.323,
+        8.21,
+        6.562
+      ],
+      "material_names": [
+        "Aero_Light_Mat",
+        "Aero_Glow_01_Mat",
+        "Aero_Floor_01_Mat",
+        "Aero_Wall_Mat"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/Aero_Station_01_Art.glb",
+      "bytes": 860784,
+      "meshes": 1,
+      "primitives": 7,
+      "materials": 7,
+      "images": 4,
+      "nodes": 1,
+      "triangles": 6944,
+      "vertices": 10160,
+      "indices": 20832,
+      "primitives_with_uv0": 7,
+      "primitives_with_tangent": 0,
+      "bounds_min": [
+        -7.661,
+        -0.0,
+        -12.746
+      ],
+      "bounds_max": [
+        7.661,
+        29.051,
+        11.225
+      ],
+      "size_m": [
+        15.322,
+        29.051,
+        23.971
+      ],
+      "material_names": [
+        "Aero_Glass_Mat",
+        "Aero_Floor_01_Mat",
+        "Aero_Wall_Mat",
+        "Aero_Glow_01_Mat",
+        "Aero_Glow_02_Mat",
+        "Aero_Floor_02_Mat",
+        "Aero_Holographic_Mat"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/Aero_Station_Ring_Art.glb",
+      "bytes": 533488,
+      "meshes": 1,
+      "primitives": 6,
+      "materials": 6,
+      "images": 4,
+      "nodes": 1,
+      "triangles": 824,
+      "vertices": 1113,
+      "indices": 2472,
+      "primitives_with_uv0": 6,
+      "primitives_with_tangent": 0,
+      "bounds_min": [
+        -5.122,
+        -0.0,
+        -5.151
+      ],
+      "bounds_max": [
+        5.108,
+        3.062,
+        5.084
+      ],
+      "size_m": [
+        10.23,
+        3.062,
+        10.234
+      ],
+      "material_names": [
+        "Aero_Glass_Mat",
+        "Aero_Floor_01_Mat",
+        "Aero_Wall_Mat",
+        "Aero_Glow_01_Mat",
+        "Aero_Glow_02_Mat",
+        "Aero_Holographic_Mat"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/Apartment_1_2.glb",
+      "bytes": 25503336,
+      "meshes": 8,
+      "primitives": 31,
+      "materials": 25,
+      "images": 27,
+      "nodes": 8,
+      "triangles": 70992,
+      "vertices": 72487,
+      "indices": 212976,
+      "primitives_with_uv0": 31,
+      "primitives_with_tangent": 5,
+      "bounds_min": [
+        -11.451,
+        8.372,
+        -11.451
+      ],
+      "bounds_max": [
+        78.601,
+        41.219,
+        108.117
+      ],
+      "size_m": [
+        90.052,
+        32.847,
+        119.569
+      ],
+      "material_names": [
+        "Door Handle",
+        "Door",
+        "Framework",
+        "Glass",
+        "Window Frame",
+        "Window Edge",
+        "Balcony Concrete",
+        "Balcony Metal",
+        "Aluminium",
+        "Blinds",
+        "Walls Exterior",
+        "Walls Interior",
+        "Apartment Floor",
+        "Bathroom Floor",
+        "Pebbles",
+        "Balcony Wood Planks",
+        "Curtain",
+        "Trees",
+        "Block Low Inside B",
+        "Windows Exterior Low",
+        "Block Low Inside A",
+        "Grass",
+        "Block Low A Frame",
+        "Block Low B Frame"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/Apartment_6_Rooftop_Bar.glb",
+      "bytes": 29030476,
+      "meshes": 15,
+      "primitives": 67,
+      "materials": 41,
+      "images": 33,
+      "nodes": 15,
+      "triangles": 40737,
+      "vertices": 56792,
+      "indices": 122211,
+      "primitives_with_uv0": 67,
+      "primitives_with_tangent": 0,
+      "bounds_min": [
+        -48.543,
+        6.532,
+        -60.26
+      ],
+      "bounds_max": [
+        44.181,
+        40.444,
+        60.181
+      ],
+      "size_m": [
+        92.723,
+        33.912,
+        120.441
+      ],
+      "material_names": [
+        "Lightmap Apartments 3",
+        "Trees",
+        "Block Low B Frame",
+        "Block Low A Frame",
+        "Block Low Inside B",
+        "Apartment Floor",
+        "Balcony Concrete",
+        "Windows Exterior Low",
+        "Block Low Inside A",
+        "Courtyard",
+        "Door Handle",
+        "Door",
+        "Balcony Metal.002",
+        "Glass",
+        "Window Frame",
+        "Window Edge",
+        "Collider",
+        "Walls Interior",
+        "White Fabric",
+        "Sail",
+        "Sail Edges",
+        "Framework",
+        "Fern",
+        "Glass 2"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/ArchBanner.glb",
+      "bytes": 779956,
+      "meshes": 1,
+      "primitives": 3,
+      "materials": 3,
+      "images": 2,
+      "nodes": 1,
+      "triangles": 112,
+      "vertices": 164,
+      "indices": 336,
+      "primitives_with_uv0": 3,
+      "primitives_with_tangent": 0,
+      "bounds_min": [
+        -2.519,
+        -0.004,
+        -0.29
+      ],
+      "bounds_max": [
+        2.679,
+        5.127,
+        0.3
+      ],
+      "size_m": [
+        5.198,
+        5.131,
+        0.59
+      ],
+      "material_names": [
+        "Trim01",
+        "Atlas",
+        "BosonGreen"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/Bench_01.glb",
+      "bytes": 585748,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "images": 3,
+      "nodes": 1,
+      "triangles": 152,
+      "vertices": 272,
+      "indices": 456,
+      "primitives_with_uv0": 1,
+      "primitives_with_tangent": 0,
+      "bounds_min": [
+        -1.068,
+        -0.0,
+        -0.627
+      ],
+      "bounds_max": [
+        1.068,
+        0.892,
+        0.319
+      ],
+      "size_m": [
+        2.136,
+        0.892,
+        0.946
+      ],
+      "material_names": [
+        "Tower_Station_PropSet_01_Mat "
+      ],
+      "referenced_by": [
+        {
+          "file": "crates/GTCSA/src/map_hk_cyberpunk.rs",
+          "line": 2296,
+          "text": "\"assets/models/hk_cc0/Bench_01.glb\","
+        }
+      ],
+      "referenced": true
+    },
+    {
+      "path": "assets/models/hk_cc0/Bin_01.glb",
+      "bytes": 421556,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "images": 2,
+      "nodes": 1,
+      "triangles": 284,
+      "vertices": 448,
+      "indices": 852,
+      "primitives_with_uv0": 1,
+      "primitives_with_tangent": 0,
+      "bounds_min": [
+        -0.375,
+        -0.0,
+        -0.357
+      ],
+      "bounds_max": [
+        0.375,
+        1.113,
+        0.357
+      ],
+      "size_m": [
+        0.75,
+        1.113,
+        0.713
+      ],
+      "material_names": [
+        "Launch_Atlas_2_Mat"
+      ],
+      "referenced_by": [
+        {
+          "file": "crates/GTCSA/src/map_hk_cyberpunk.rs",
+          "line": 2288,
+          "text": "\"assets/models/hk_cc0/Bin_01.glb\","
+        }
+      ],
+      "referenced": true
+    },
+    {
+      "path": "assets/models/hk_cc0/BlockChain_Tower_02_Art.glb",
+      "bytes": 6865980,
+      "meshes": 1,
+      "primitives": 17,
+      "materials": 16,
+      "images": 18,
+      "nodes": 1,
+      "triangles": 17469,
+      "vertices": 24831,
+      "indices": 52407,
+      "primitives_with_uv0": 17,
+      "primitives_with_tangent": 0,
+      "bounds_min": [
+        -6.179,
+        -0.0,
+        -10.116
+      ],
+      "bounds_max": [
+        9.72,
+        43.592,
+        7.133
+      ],
+      "size_m": [
+        15.898,
+        43.592,
+        17.248
+      ],
+      "material_names": [
+        "BC_Rock_Mat",
+        "BC_Code_Bush_Mat",
+        "Shared_Emissive_Orange_Mat",
+        "Shared_Metal_02_Gold_Mat",
+        "BC_Wood_Bare_Mat",
+        "Shared_Dirt_01_Mat",
+        "BC_Concrete_01_Mat",
+        "BC_Wood_Flooring_01_Mat",
+        "Shared_Black_Matte_Mat",
+        "Shared_Emissive_White_Mat",
+        "Shared_Fade_01_Mat",
+        "Shared_Fade_02_Mat",
+        "Tower_Base_Mat",
+        "Shared_Glass_01_Mat",
+        "Shared_Metal_01_Steel_Mat",
+        "BC_Stairs_Mat"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/BlockChain_Tower_Art.glb",
+      "bytes": 10048364,
+      "meshes": 1,
+      "primitives": 20,
+      "materials": 19,
+      "images": 24,
+      "nodes": 1,
+      "triangles": 31479,
+      "vertices": 46566,
+      "indices": 94437,
+      "primitives_with_uv0": 20,
+      "primitives_with_tangent": 0,
+      "bounds_min": [
+        -7.99,
+        -0.925,
+        -7.955
+      ],
+      "bounds_max": [
+        7.908,
+        43.995,
+        73.791
+      ],
+      "size_m": [
+        15.898,
+        44.92,
+        81.746
+      ],
+      "material_names": [
+        "BC_Rock_Mat",
+        "BC_Code_Bush_Mat",
+        "Shared_Emissive_Orange_Mat",
+        "Shared_Metal_02_Gold_Mat",
+        "BC_Wood_Bare_Mat",
+        "Shared_Dirt_01_Mat",
+        "BC_Concrete_01_Mat",
+        "BC_Wood_Flooring_01_Mat",
+        "Shared_Black_Matte_Mat",
+        "Shared_Emissive_White_Mat",
+        "Shared_Fade_01_Mat",
+        "Shared_Fade_02_Mat",
+        "Tower_Base_Mat",
+        "Shared_Glass_01_Mat",
+        "Shared_Metal_01_Steel_Mat",
+        "BC_Stairs_Mat",
+        "BC_Wooden_Path_Mat",
+        "Spooky_Wood_Planks_Mat",
+        "Spooky_Rock_01_Mat"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/Bridge_Nexus_Art.glb",
+      "bytes": 16281364,
+      "meshes": 1,
+      "primitives": 5,
+      "materials": 5,
+      "images": 11,
+      "nodes": 1,
+      "triangles": 5716,
+      "vertices": 5467,
+      "indices": 17148,
+      "primitives_with_uv0": 5,
+      "primitives_with_tangent": 0,
+      "bounds_min": [
+        -7.906,
+        0.007,
+        -8.043
+      ],
+      "bounds_max": [
+        7.732,
+        5.817,
+        7.879
+      ],
+      "size_m": [
+        15.638,
+        5.809,
+        15.922
+      ],
+      "material_names": [
+        "BC_Wood_Bare_Mat",
+        "Spooky_Path_01_Mat",
+        "Love_Death_Dirt_01_Mat",
+        "Spooky_Rock_01_Mat",
+        "Plant_01_Mat"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/CarConcept.glb",
+      "bytes": 11778688,
+      "meshes": 97,
+      "primitives": 109,
+      "materials": 29,
+      "images": 14,
+      "nodes": 101,
+      "triangles": 213347,
+      "vertices": 162766,
+      "indices": 640041,
+      "primitives_with_uv0": 101,
+      "primitives_with_tangent": 57,
+      "bounds_min": [
+        -1.271,
+        -0.0,
+        -1.94
+      ],
+      "bounds_max": [
+        1.271,
+        1.149,
+        2.417
+      ],
+      "size_m": [
+        2.542,
+        1.149,
+        4.357
+      ],
+      "material_names": [
+        "Mechanical",
+        "Glass",
+        "",
+        "Interior 1",
+        "Floormat",
+        "Hardware",
+        "Interior 3 Carmine",
+        "Interior 2",
+        "Dashboard",
+        "License",
+        "Paint 2 Carmine",
+        "Paint 1 Carmine",
+        "Signallight",
+        "Brakelight",
+        "Headlight",
+        "Mirror",
+        "Brake",
+        "Disc",
+        "Tireside",
+        "Tiretread",
+        "Rim2",
+        "Rim1",
+        "Paint 1 Pearl",
+        "Paint 1 Graphite"
+      ],
+      "referenced_by": [
+        {
+          "file": "crates/GTCSA/src/map_hk_cyberpunk.rs",
+          "line": 2136,
+          "text": "\"assets/models/hk_cc0/CarConcept.glb\","
+        }
+      ],
+      "referenced": true
+    },
+    {
+      "path": "assets/models/hk_cc0/Colony_Tower_Art.glb",
+      "bytes": 4703144,
+      "meshes": 1,
+      "primitives": 13,
+      "materials": 13,
+      "images": 13,
+      "nodes": 1,
+      "triangles": 21382,
+      "vertices": 28569,
+      "indices": 64146,
+      "primitives_with_uv0": 13,
+      "primitives_with_tangent": 0,
+      "bounds_min": [
+        -8.191,
+        -0.239,
+        -7.783
+      ],
+      "bounds_max": [
+        7.843,
+        91.016,
+        7.744
+      ],
+      "size_m": [
+        16.034,
+        91.255,
+        15.527
+      ],
+      "material_names": [
+        "Shared_Metal_01_Steel_Mat",
+        "Tower_Base_Mat",
+        "Shared_Emissive_Orange_Mat",
+        "BC_Rock_Mat",
+        "Colony_Marbres_01_Mat",
+        "Shared_Emissive_Green_Mat",
+        "Shared_Fade_04_Mat",
+        "Shared_Black_Matte_Mat",
+        "Colony_Rock_01_Mat",
+        "Shared_Glass_01_Mat",
+        "Colony_Sand_01_Mat",
+        "Shared_Fade_03_Mat",
+        "Spooky_Stars_01_Mat"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/Iron_Structure_01_Art.glb",
+      "bytes": 1324404,
+      "meshes": 1,
+      "primitives": 2,
+      "materials": 2,
+      "images": 6,
+      "nodes": 1,
+      "triangles": 572,
+      "vertices": 1040,
+      "indices": 1716,
+      "primitives_with_uv0": 2,
+      "primitives_with_tangent": 0,
+      "bounds_min": [
+        -3.75,
+        -0.0,
+        -3.75
+      ],
+      "bounds_max": [
+        3.75,
+        6.02,
+        3.75
+      ],
+      "size_m": [
+        7.5,
+        6.02,
+        7.5
+      ],
+      "material_names": [
+        "Stained_Glass_01_Mat",
+        "Tower_Station_Iron_01_Mat"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/Lamp01.glb",
+      "bytes": 475620,
+      "meshes": 1,
+      "primitives": 2,
+      "materials": 2,
+      "images": 2,
+      "nodes": 1,
+      "triangles": 194,
+      "vertices": 353,
+      "indices": 582,
+      "primitives_with_uv0": 2,
+      "primitives_with_tangent": 0,
+      "bounds_min": [
+        -0.64,
+        0.007,
+        -0.55
+      ],
+      "bounds_max": [
+        0.64,
+        1.857,
+        0.55
+      ],
+      "size_m": [
+        1.28,
+        1.85,
+        1.1
+      ],
+      "material_names": [
+        "Trim04",
+        "AlphaTrim01"
+      ],
+      "referenced_by": [
+        {
+          "file": "crates/GTCSA/src/map_hk_cyberpunk.rs",
+          "line": 2216,
+          "text": "\"assets/models/hk_cc0/Lamp01.glb\","
+        }
+      ],
+      "referenced": true
+    },
+    {
+      "path": "assets/models/hk_cc0/Light_Streetlight_01.glb",
+      "bytes": 2665244,
+      "meshes": 1,
+      "primitives": 2,
+      "materials": 2,
+      "images": 3,
+      "nodes": 1,
+      "triangles": 134,
+      "vertices": 196,
+      "indices": 402,
+      "primitives_with_uv0": 2,
+      "primitives_with_tangent": 0,
+      "bounds_min": [
+        -0.306,
+        0.0,
+        -0.28
+      ],
+      "bounds_max": [
+        0.306,
+        2.207,
+        0.28
+      ],
+      "size_m": [
+        0.612,
+        2.207,
+        0.559
+      ],
+      "material_names": [
+        "Launch_Iron_Mat",
+        "Launch_Light_Emissive_Mat"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/Market_Day.glb",
+      "bytes": 17786532,
+      "meshes": 13,
+      "primitives": 46,
+      "materials": 32,
+      "images": 27,
+      "nodes": 15,
+      "triangles": 96943,
+      "vertices": 114017,
+      "indices": 290829,
+      "primitives_with_uv0": 46,
+      "primitives_with_tangent": 0,
+      "bounds_min": [
+        -61.018,
+        9.363,
+        -50.716
+      ],
+      "bounds_max": [
+        60.181,
+        52.712,
+        50.0
+      ],
+      "size_m": [
+        121.199,
+        43.349,
+        100.716
+      ],
+      "material_names": [
+        "OSB Wall",
+        "Wood Planks",
+        "Grass",
+        "collision",
+        "Lightmap",
+        "Lightmap Market",
+        "Concrete",
+        "Metal Shiny",
+        "Wood Floor Stall",
+        "Metal Black",
+        "Wood",
+        "Window Frame",
+        "Mirror",
+        "Window",
+        "Window Frame.001",
+        "Window.001",
+        "Concrete blocks",
+        "Block Low A Frame",
+        "Block Low B Frame",
+        "Block Low Inside A",
+        "Apartment Floor",
+        "Windows Exterior Low",
+        "Block Low Inside B",
+        "Balcony Concrete"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/Railing_01.glb",
+      "bytes": 1288196,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "images": 1,
+      "nodes": 1,
+      "triangles": 730,
+      "vertices": 1076,
+      "indices": 2190,
+      "primitives_with_uv0": 1,
+      "primitives_with_tangent": 0,
+      "bounds_min": [
+        -2.0,
+        -0.0,
+        -0.205
+      ],
+      "bounds_max": [
+        2.0,
+        1.081,
+        0.18
+      ],
+      "size_m": [
+        4.0,
+        1.081,
+        0.385
+      ],
+      "material_names": [
+        "Railing"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/Tower_Station_01_Art.glb",
+      "bytes": 8852128,
+      "meshes": 1,
+      "primitives": 11,
+      "materials": 11,
+      "images": 29,
+      "nodes": 1,
+      "triangles": 56322,
+      "vertices": 73843,
+      "indices": 168966,
+      "primitives_with_uv0": 11,
+      "primitives_with_tangent": 0,
+      "bounds_min": [
+        -7.497,
+        -0.002,
+        -8.0
+      ],
+      "bounds_max": [
+        7.47,
+        42.337,
+        8.0
+      ],
+      "size_m": [
+        14.967,
+        42.34,
+        16.0
+      ],
+      "material_names": [
+        "Elevator_01_Mat",
+        "Tower_Station_Railing_Deco_Mat",
+        "Tower_Station_PropSet_01_Mat ",
+        "Tower_Station_PropSet_02_Mat ",
+        "Tower_Station_Flooring_Ceramic_Mat",
+        "Tower_Station_Iron_01_Mat",
+        "Tower_Station_Flooring_Wood_Mat",
+        "Tower_Station_Carpet_Mat ",
+        "Train_01_VFX_Mat",
+        "Tower_Station_Inner_Mat",
+        "Tower_Station_Exterior_Mat"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/Train_01_Art.glb",
+      "bytes": 2427408,
+      "meshes": 1,
+      "primitives": 6,
+      "materials": 6,
+      "images": 10,
+      "nodes": 1,
+      "triangles": 24731,
+      "vertices": 25717,
+      "indices": 74193,
+      "primitives_with_uv0": 6,
+      "primitives_with_tangent": 0,
+      "bounds_min": [
+        -2.508,
+        0.119,
+        -8.293
+      ],
+      "bounds_max": [
+        2.508,
+        4.465,
+        8.293
+      ],
+      "size_m": [
+        5.016,
+        4.346,
+        16.586
+      ],
+      "material_names": [
+        "Led",
+        "Train_01_Interior_Mat",
+        "Train_01_Glass_Mat",
+        "Shared_Fade_01_Mat",
+        "Train_01_Exterior_Mat",
+        "Train_01_LEDs_Mat"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/Train_Track_01.glb",
+      "bytes": 329604,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "images": 2,
+      "nodes": 1,
+      "triangles": 84,
+      "vertices": 168,
+      "indices": 252,
+      "primitives_with_uv0": 1,
+      "primitives_with_tangent": 0,
+      "bounds_min": [
+        -1.132,
+        -0.0,
+        -8.0
+      ],
+      "bounds_max": [
+        1.132,
+        1.284,
+        8.0
+      ],
+      "size_m": [
+        2.264,
+        1.284,
+        16.0
+      ],
+      "material_names": [
+        "Train_Track_01_Mat"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/building-garage.glb",
+      "bytes": 19204,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "images": 1,
+      "nodes": 1,
+      "triangles": 196,
+      "vertices": 340,
+      "indices": 588,
+      "primitives_with_uv0": 1,
+      "primitives_with_tangent": 1,
+      "bounds_min": [
+        -0.5,
+        0.0,
+        -0.5
+      ],
+      "bounds_max": [
+        0.5,
+        0.55,
+        0.5
+      ],
+      "size_m": [
+        1.0,
+        0.55,
+        1.0
+      ],
+      "material_names": [
+        "colormap"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/building-small-a.glb",
+      "bytes": 39660,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "images": 1,
+      "nodes": 1,
+      "triangles": 452,
+      "vertices": 734,
+      "indices": 1356,
+      "primitives_with_uv0": 1,
+      "primitives_with_tangent": 1,
+      "bounds_min": [
+        -0.5,
+        0.0,
+        -0.5
+      ],
+      "bounds_max": [
+        0.5,
+        0.95,
+        0.5
+      ],
+      "size_m": [
+        1.0,
+        0.95,
+        1.0
+      ],
+      "material_names": [
+        "colormap"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/building-small-b.glb",
+      "bytes": 49764,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "images": 1,
+      "nodes": 1,
+      "triangles": 600,
+      "vertices": 926,
+      "indices": 1800,
+      "primitives_with_uv0": 1,
+      "primitives_with_tangent": 1,
+      "bounds_min": [
+        -0.5,
+        0.0,
+        -0.5
+      ],
+      "bounds_max": [
+        0.5,
+        1.626,
+        0.5
+      ],
+      "size_m": [
+        1.0,
+        1.626,
+        1.0
+      ],
+      "material_names": [
+        "colormap"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/building-small-c.glb",
+      "bytes": 70088,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "images": 1,
+      "nodes": 1,
+      "triangles": 834,
+      "vertices": 1320,
+      "indices": 2502,
+      "primitives_with_uv0": 1,
+      "primitives_with_tangent": 1,
+      "bounds_min": [
+        -0.5,
+        0.0,
+        -0.5
+      ],
+      "bounds_max": [
+        0.5,
+        1.75,
+        0.5
+      ],
+      "size_m": [
+        1.0,
+        1.75,
+        1.0
+      ],
+      "material_names": [
+        "colormap"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/building-small-d.glb",
+      "bytes": 39348,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "images": 1,
+      "nodes": 1,
+      "triangles": 448,
+      "vertices": 728,
+      "indices": 1344,
+      "primitives_with_uv0": 1,
+      "primitives_with_tangent": 1,
+      "bounds_min": [
+        -0.5,
+        0.0,
+        -0.5
+      ],
+      "bounds_max": [
+        0.5,
+        1.0,
+        0.55
+      ],
+      "size_m": [
+        1.0,
+        1.0,
+        1.05
+      ],
+      "material_names": [
+        "colormap"
+      ],
+      "referenced_by": [],
+      "referenced": false
+    },
+    {
+      "path": "assets/models/hk_cc0/vehicle-motorcycle.glb",
+      "bytes": 97172,
+      "meshes": 4,
+      "primitives": 4,
+      "materials": 1,
+      "images": 1,
+      "nodes": 5,
+      "triangles": 960,
+      "vertices": 1786,
+      "indices": 2880,
+      "primitives_with_uv0": 4,
+      "primitives_with_tangent": 4,
+      "bounds_min": [
+        -0.545,
+        -0.0,
+        -1.118
+      ],
+      "bounds_max": [
+        0.545,
+        1.266,
+        1.318
+      ],
+      "size_m": [
+        1.09,
+        1.266,
+        2.435
+      ],
+      "material_names": [
+        "colormap"
+      ],
+      "referenced_by": [
+        {
+          "file": "crates/GTCSA/src/map_hk_cyberpunk.rs",
+          "line": 2144,
+          "text": "\"assets/models/hk_cc0/vehicle-motorcycle.glb\","
+        }
+      ],
+      "referenced": true
+    },
+    {
+      "path": "assets/models/hk_cc0/vehicle-truck-purple.glb",
+      "bytes": 78552,
+      "meshes": 6,
+      "primitives": 6,
+      "materials": 1,
+      "images": 1,
+      "nodes": 6,
+      "triangles": 814,
+      "vertices": 1392,
+      "indices": 2442,
+      "primitives_with_uv0": 6,
+      "primitives_with_tangent": 6,
+      "bounds_min": [
+        -0.75,
+        -0.0,
+        -1.4
+      ],
+      "bounds_max": [
+        0.75,
+        1.3,
+        1.4
+      ],
+      "size_m": [
+        1.5,
+        1.3,
+        2.8
+      ],
+      "material_names": [
+        "colormap"
+      ],
+      "referenced_by": [
+        {
+          "file": "crates/GTCSA/src/map_hk_cyberpunk.rs",
+          "line": 2160,
+          "text": "\"assets/models/hk_cc0/vehicle-truck-purple.glb\","
+        }
+      ],
+      "referenced": true
+    },
+    {
+      "path": "assets/models/hk_cc0/vehicle-truck-red.glb",
+      "bytes": 92436,
+      "meshes": 6,
+      "primitives": 6,
+      "materials": 1,
+      "images": 1,
+      "nodes": 6,
+      "triangles": 946,
+      "vertices": 1664,
+      "indices": 2838,
+      "primitives_with_uv0": 6,
+      "primitives_with_tangent": 6,
+      "bounds_min": [
+        -0.75,
+        -0.0,
+        -1.4
+      ],
+      "bounds_max": [
+        0.75,
+        1.3,
+        1.4
+      ],
+      "size_m": [
+        1.5,
+        1.3,
+        2.8
+      ],
+      "material_names": [
+        "colormap"
+      ],
+      "referenced_by": [
+        {
+          "file": "crates/GTCSA/src/map_hk_cyberpunk.rs",
+          "line": 2152,
+          "text": "\"assets/models/hk_cc0/vehicle-truck-red.glb\","
+        }
+      ],
+      "referenced": true
+    }
+  ],
+  "hero_requirements_missing": [
+    {
+      "id": "tram_car",
+      "path": "assets/models/hk_cc0/Tram_01.glb"
+    },
+    {
+      "id": "market_stall",
+      "path": "assets/models/hk_cc0/Market_Stall.glb"
+    },
+    {
+      "id": "footbridge_span",
+      "path": "assets/models/hk_cc0/Footbridge_Span.glb"
+    },
+    {
+      "id": "pedestrian_shelter",
+      "path": "assets/models/hk_cc0/Bus_Shelter_01.glb"
+    }
+  ],
+  "model_files_missing": [],
+  "notes": [
+    "Triangle counts are asset-level primitive indices / 3, not scene draws.",
+    "referenced_by is a static path search in crates/**, not proof of a runtime load.",
+    "Staging renders are CPU previews (neutral clay, 1 m checker, 1.8 m figure); no GPU capture was possible here."
+  ]
+}

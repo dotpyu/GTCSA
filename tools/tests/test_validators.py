@@ -235,6 +235,25 @@ class EditorOverridesCheckTests(unittest.TestCase):
         mutated["chunks"][0]["district"] = "replanned"
         self.assertNotEqual(revision, hk_editor_overrides.layout_revision(metamap, mutated))
 
+    def test_h4_surface_provenance_and_size_cap(self) -> None:
+        """Every H4 source row is licensed, hashed and under the 2 MB asset cap."""
+        manifest_path = ROOT / "assets" / "textures" / "hk_surfaces" / "surfaces_manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(manifest["surfaces"]), 3)
+        for surface in manifest["surfaces"]:
+            self.assertEqual(surface["license"], "CC0-1.0")
+            self.assertTrue(surface["upstream_url"].startswith("https://ambientcg.com/view?id="))
+            self.assertRegex(surface["upstream_zip_sha256"], r"^[0-9a-f]{64}$")
+            self.assertGreater(surface["metres_per_tile"], 0.0)
+            self.assertIn("+Y", surface["normal_convention"])
+            for name, info in surface["files"].items():
+                path = ROOT / "assets" / "textures" / "hk_surfaces" / surface["id"] / name
+                self.assertTrue(path.is_file(), f"missing {path}")
+                self.assertLess(path.stat().st_size, 2 * 1024 * 1024, f"{path} over 2 MB")
+                self.assertRegex(info["sha256"], r"^[0-9a-f]{64}$")
+        check = run_tool("fetch_hk_surfaces.py", "--check")
+        self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+
     def test_unknown_keys_are_rejected(self) -> None:
         patch = valid_patch([dict(URBAN_OPS[0], archetpe="tong_lau_shophouse")])
         problems = hk_editor_overrides.validate(patch, *load_documents())
