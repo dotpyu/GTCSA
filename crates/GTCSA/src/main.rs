@@ -37,7 +37,7 @@ use engine_core::{FixedTimestep, GameMode, InputState, ModeConfig, ModeStateSnap
 use engine_physics::{CsMovementInput, DestructionSystem, HybridPhysicsWorld};
 use engine_render::{
     CameraParams, ContextOptions, DrawCmd, FrameFx, FrameParams, LaserSight, LocalLightGpu,
-    PresentModePreference, QualityPreset, RenderContext, Renderer, SpotLight, ViewMode,
+    PresentModePreference, QualityPreset, RenderContext, Renderer, SpotLight, UiLayout, ViewMode,
     WeatherMode,
 };
 
@@ -74,6 +74,18 @@ enum ScreenshotPose {
     Run,
     Sprint,
     Crouch,
+}
+
+/// `--menu-screen` overrides the screenshot bypass so automated captures can
+/// cover the splash pages and every modal overlay.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MenuScreenDebug {
+    Main,
+    Settings,
+    Modes,
+    Pause,
+    Lobby,
+    Journal,
 }
 
 /// `--gta-transport-demo` phases used by the Phase 4b screenshot harness.
@@ -153,6 +165,14 @@ struct GameApp {
     ambient_neon_timer: f32,
     ambient_skytrain_timer: f32,
     screenshot_path: Option<String>,
+    /// `--screenshot-size WxH`: physical render size for layout captures.
+    screenshot_size: Option<(u32, u32)>,
+    /// `--ui-dpi N`: simulates a compositor DPI factor for layout captures.
+    ui_dpi: Option<f32>,
+    /// `--font-diag`: draws the Latin/CJK coverage overlay and logs the atlas.
+    font_diag: bool,
+    /// `--menu-screen`: which menu/modal the screenshot harness should show.
+    menu_debug: Option<MenuScreenDebug>,
     cam_override: Option<(Vec3, f32, f32)>,
     no_hud: bool,
     screenshot_hud: bool,
@@ -315,6 +335,11 @@ impl GameApp {
         let mut gta_view_debug: Option<String> = None;
         let mut gta_event_debug: Option<crate::modes::StreetEventKind> = None;
         let mut lobby_debug_open = false;
+        let mut screenshot_size: Option<(u32, u32)> = None;
+        let mut ui_dpi: Option<f32> = None;
+        let mut ui_scale: Option<f32> = None;
+        let mut font_diag = false;
+        let mut menu_debug: Option<MenuScreenDebug> = None;
         let mut ai = 1;
         while ai < args.len() {
             match args[ai].as_str() {
@@ -529,6 +554,62 @@ impl GameApp {
                     }
                     ai += 2;
                 }
+                // `auto` follows the window resolution; presets pin the factor.
+                "--ui-scale" if ai + 1 < args.len() => {
+                    let raw = args[ai + 1].as_str();
+                    if raw.eq_ignore_ascii_case("auto") {
+                        ui_scale = None;
+                    } else {
+                        match raw.parse::<f32>() {
+                            Ok(value) => ui_scale = Some(value.clamp(0.6, 2.0)),
+                            Err(_) => eprintln!(
+                                "Unknown --ui-scale '{raw}'; expected auto | 0.75 | 1.0 | 1.25 | 1.5"
+                            ),
+                        }
+                    }
+                    ai += 2;
+                }
+                "--screenshot-size" if ai + 1 < args.len() => {
+                    let parts: Vec<u32> = args[ai + 1]
+                        .split(['x', 'X', ','])
+                        .filter_map(|s| s.trim().parse().ok())
+                        .collect();
+                    if parts.len() == 2 && parts[0] > 0 && parts[1] > 0 {
+                        screenshot_size = Some((parts[0], parts[1]));
+                    } else {
+                        eprintln!("Unknown --screenshot-size '{}'; expected WxH", args[ai + 1]);
+                    }
+                    ai += 2;
+                }
+                "--ui-dpi" if ai + 1 < args.len() => {
+                    ui_dpi = args[ai + 1].parse::<f32>().ok().filter(|dpi| *dpi > 0.1);
+                    ai += 2;
+                }
+                "--font-diag" => {
+                    font_diag = true;
+                    ai += 1;
+                }
+                "--menu-screen" if ai + 1 < args.len() => {
+                    menu_debug = match args[ai + 1].as_str() {
+                        "main" => Some(MenuScreenDebug::Main),
+                        "settings" => Some(MenuScreenDebug::Settings),
+                        "modes" => Some(MenuScreenDebug::Modes),
+                        "pause" => Some(MenuScreenDebug::Pause),
+                        "lobby" => Some(MenuScreenDebug::Lobby),
+                        "journal" => {
+                            mode = GameMode::Gta;
+                            gta_journal_debug = true;
+                            Some(MenuScreenDebug::Journal)
+                        }
+                        other => {
+                            eprintln!(
+                                "Unknown --menu-screen '{other}'; expected main | settings | modes | pause | lobby | journal"
+                            );
+                            None
+                        }
+                    };
+                    ai += 2;
+                }
                 "--tod" if ai + 1 < args.len() => {
                     tod_override = args[ai + 1].parse::<f32>().ok().map(|t| t.rem_euclid(24.0));
                     ai += 2;
@@ -596,7 +677,7 @@ impl GameApp {
 
         let mode_state = crate::modes::ModeState::new(mode, &[0]);
 
-        Self {
+        let mut app = Self {
             window: None,
             renderer: None,
             audio: AudioSystem::new(),
@@ -643,6 +724,10 @@ impl GameApp {
             ambient_neon_timer: 8.0,
             ambient_skytrain_timer: 18.0,
             screenshot_path,
+            screenshot_size,
+            ui_dpi,
+            font_diag,
+            menu_debug,
             cam_override,
             no_hud,
             screenshot_hud,
@@ -666,7 +751,10 @@ impl GameApp {
             stats_frames: 0,
             last_draw_counts: (0, 0),
             menu,
-            settings: SettingsValues::default(),
+            settings: SettingsValues {
+                ui_scale,
+                ..SettingsValues::default()
+            },
             pause_open: false,
             pause_menu: PauseMenu::new(),
             quality_preset,
@@ -707,7 +795,23 @@ impl GameApp {
             police_officer_templates: [None, None, None],
             pending_gta_events: Vec::new(),
             lobby_debug_open,
+        };
+        // `--menu-screen` opens a splash page or modal for screenshot runs.
+        if app.screenshot_path.is_some() {
+            match app.menu_debug {
+                Some(MenuScreenDebug::Main) => app.menu.open_at(SplashScreen::Main),
+                Some(MenuScreenDebug::Settings) => app.menu.open_at(SplashScreen::Settings),
+                Some(MenuScreenDebug::Modes) => app.menu.open_at(SplashScreen::ModeSelect),
+                Some(MenuScreenDebug::Pause) => app.pause_open = true,
+                Some(MenuScreenDebug::Lobby) => app.lobby_open = true,
+                Some(MenuScreenDebug::Journal) => {
+                    app.gta_journal_open = true;
+                    app.mode_state = ModeState::new(GameMode::Gta, &[0]);
+                }
+                None => {}
+            }
         }
+        app
     }
 
     fn toggle_cursor_lock(&mut self, lock: bool) {
@@ -729,13 +833,17 @@ impl GameApp {
     /// Settings page always shows the values currently in use.
     fn sync_settings_from_scene(&mut self) {
         if let Some(r) = &self.renderer {
-            self.settings = SettingsValues::from_scene(
+            let mut settings = SettingsValues::from_scene(
                 r.weather.time_of_day,
                 r.weather.snow_intensity,
                 r.post.fxaa_enabled,
                 self.match_state.auto_daylight,
                 r.quality_preset,
             );
+            // The UI-scale choice is a pure menu/HUD preference, not a scene
+            // value, so it survives the scene -> menu sync.
+            settings.ui_scale = self.settings.ui_scale;
+            self.settings = settings;
         }
     }
 
@@ -4927,26 +5035,30 @@ impl GameApp {
             gta: gta_hud,
         };
 
+        // Reference-space UI layout: physical pixels / DPI, scaled from the
+        // 1920x1080 design and clamped 0.6..2.0. `auto` follows the window.
+        let layout = UiLayout::new(
+            renderer.ctx.size.0,
+            renderer.ctx.size.1,
+            renderer.ctx.dpi_scale,
+            self.settings.ui_scale,
+        );
+
         if self.no_hud || (self.screenshot_path.is_some() && !self.screenshot_hud) {
             renderer.hud.clear();
         } else if self.pause_open {
             hud_view::build_pause_menu(
                 &mut renderer.hud,
-                renderer.ctx.size,
+                &layout,
                 &self.pause_menu,
                 &self.settings,
             );
         } else if self.menu.is_open() {
-            hud_view::build_splash_menu(
-                &mut renderer.hud,
-                renderer.ctx.size,
-                &self.menu,
-                &self.settings,
-            );
+            hud_view::build_splash_menu(&mut renderer.hud, &layout, &self.menu, &self.settings);
         } else {
             hud_view::build_hud(
                 &mut renderer.hud,
-                renderer.ctx.size,
+                &layout,
                 &self.player,
                 &self.bots,
                 &self.match_state,
@@ -4976,6 +5088,12 @@ impl GameApp {
                 self.raid_stash_credits,
                 self.audio.acoustic_zone().label(),
             );
+        }
+
+        if self.font_diag {
+            let cjk = renderer.hud.font_has_cjk();
+            let missing = renderer.hud.font_missing_count();
+            hud_view::build_font_diag(&mut renderer.hud, &layout, cjk, missing);
         }
 
         if let Some(ref out_path) = self.screenshot_path {
@@ -5117,9 +5235,13 @@ impl GameApp {
                     std::path::Path::new(out_path),
                 );
                 // Draw-call proxy for automated quality captures.
+                println!("[font] {}", renderer.hud.font_report());
                 println!(
-                    "[capture-stats] quality={} world_draws={} visible_draws={} shadow_draws={} viewmodel_draws={}",
+                    "[capture-stats] quality={} hud_verts={}/{} font_missing={} world_draws={} visible_draws={} shadow_draws={} viewmodel_draws={}",
                     self.settings.quality.label(),
+                    renderer.hud.vertex_count(),
+                    renderer.hud.max_verts(),
+                    renderer.hud.font_missing_count(),
                     renderer.stats.world_draws,
                     renderer.stats.visible_draws,
                     renderer.stats.shadow_draws,
@@ -5141,11 +5263,22 @@ impl ApplicationHandler for GameApp {
         }
         let attrs = Window::default_attributes()
             .with_title("GTCSA — Cyberpunk Third-Person Tactical Shooter (Rust + wgpu)")
-            .with_window_icon(crate::icon_assets::window_icon())
-            .with_inner_size(winit::dpi::LogicalSize::new(1280, 720));
+            .with_window_icon(crate::icon_assets::window_icon());
+        // Screenshot captures may ask for a specific physical resolution so the
+        // HUD layout can be exercised at 720p/1080p/1440p/ultrawide/4K.
+        let attrs = match self.screenshot_size {
+            Some((width, height)) => {
+                attrs.with_inner_size(winit::dpi::PhysicalSize::new(width, height))
+            }
+            None => attrs.with_inner_size(winit::dpi::LogicalSize::new(1280, 720)),
+        };
         let win = Arc::new(event_loop.create_window(attrs).expect("create window"));
-        let ctx = RenderContext::new(win.clone(), self.render_options);
+        let mut ctx = RenderContext::new(win.clone(), self.render_options);
+        if let Some(dpi) = self.ui_dpi {
+            ctx.dpi_scale = dpi;
+        }
         let mut renderer = Renderer::new_with_quality(ctx, self.quality_preset);
+        println!("[font] {}", renderer.hud.font_report());
         if self.no_postfx {
             renderer.post.grade_enabled = false;
             renderer.post.streak_strength = 0.0;
@@ -5283,6 +5416,11 @@ impl ApplicationHandler for GameApp {
             WindowEvent::Resized(sz) => {
                 if let Some(r) = &mut self.renderer {
                     r.resize(sz.width, sz.height);
+                }
+            }
+            WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
+                if let Some(r) = &mut self.renderer {
+                    r.ctx.dpi_scale = scale_factor as f32;
                 }
             }
             WindowEvent::KeyboardInput { event, .. } => {

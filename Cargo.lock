@@ -659,6 +659,7 @@ dependencies = [
 name = "engine_render"
 version = "0.2.2"
 dependencies = [
+ "ab_glyph",
  "bytemuck",
  "engine_core",
  "glam 0.34.3",
