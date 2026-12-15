@@ -6,4 +6,5 @@ edition.workspace = true
 [dependencies]
 glam.workspace = true
 kira.workspace = true
+rand.workspace = true
 engine_core = { path = "../engine_core" }

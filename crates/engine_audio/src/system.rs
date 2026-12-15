@@ -1,7 +1,14 @@
 use glam::Vec3;
-use kira::sound::static_sound::StaticSoundData;
-use kira::{AudioManager, AudioManagerSettings, Decibels, DefaultBackend, Panning};
+use kira::sound::static_sound::{StaticSoundData, StaticSoundHandle};
+use kira::sound::streaming::{StreamingSoundData, StreamingSoundHandle};
+use kira::sound::{FromFileError, PlaybackState};
+use kira::{
+    AudioManager, AudioManagerSettings, Decibels, DefaultBackend, Panning, StartTime, Tween,
+};
+use rand::RngExt;
 use std::collections::HashMap;
+use std::io::Cursor;
+use std::path::{Path, PathBuf};
 
 use crate::synth;
 
@@ -175,6 +182,48 @@ struct PendingSound {
     muffled: bool,
 }
 
+struct RadioTrack {
+    path: PathBuf,
+    title: String,
+}
+
+enum RadioHandle {
+    Streaming(StreamingSoundHandle<FromFileError>),
+    Static(StaticSoundHandle),
+}
+
+impl RadioHandle {
+    fn state(&self) -> PlaybackState {
+        match self {
+            Self::Streaming(handle) => handle.state(),
+            Self::Static(handle) => handle.state(),
+        }
+    }
+
+    fn pause(&mut self) {
+        match self {
+            Self::Streaming(handle) => handle.pause(Tween::default()),
+            Self::Static(handle) => handle.pause(Tween::default()),
+        }
+    }
+
+    fn resume(&mut self) {
+        match self {
+            Self::Streaming(handle) => {
+                handle.resume_at(StartTime::Immediate, Tween::default())
+            }
+            Self::Static(handle) => handle.resume_at(StartTime::Immediate, Tween::default()),
+        }
+    }
+
+    fn stop(&mut self) {
+        match self {
+            Self::Streaming(handle) => handle.stop(Tween::default()),
+            Self::Static(handle) => handle.stop(Tween::default()),
+        }
+    }
+}
+
 /// Manages 2D/spatialized audio playback plus the v0.2.1 acoustic model:
 /// per-zone reverb wet/decay, wall low-pass occlusion and scheduled canyon
 /// echoes. All processing is sample-bank based, so no GPU/DSP backend is
@@ -189,6 +238,11 @@ pub struct AudioSystem {
     zone: AcousticZone,
     pending: Vec<PendingSound>,
     tinnitus_timer: f32,
+    radio_tracks: Vec<RadioTrack>,
+    radio_current: Option<usize>,
+    radio_history: Vec<usize>,
+    radio_handle: Option<RadioHandle>,
+    radio_paused: bool,
 }
 
 impl AudioSystem {
@@ -228,6 +282,7 @@ impl AudioSystem {
             .iter()
             .map(|(id, data)| (*id, synth::muffle(data)))
             .collect();
+        let radio_tracks = load_radio_tracks();
 
         Self {
             manager,
@@ -239,6 +294,11 @@ impl AudioSystem {
             zone: AcousticZone::OpenStreet,
             pending: Vec::new(),
             tinnitus_timer: 0.0,
+            radio_tracks,
+            radio_current: None,
+            radio_history: Vec::new(),
+            radio_handle: None,
+            radio_paused: false,
         }
     }
 
@@ -275,6 +335,16 @@ impl AudioSystem {
     /// Advances scheduled echoes and status timers. Must be called once per
     /// simulation step before playback of newly queued sounds.
     pub fn update(&mut self, dt: f32) {
+        let radio_finished = self
+            .radio_handle
+            .as_ref()
+            .is_some_and(|handle| handle.state() == PlaybackState::Stopped);
+        if radio_finished {
+            self.radio_handle = None;
+            self.radio_paused = false;
+            self.radio_next();
+        }
+
         self.tinnitus_timer = (self.tinnitus_timer - dt).max(0.0);
         if self.pending.is_empty() {
             return;
@@ -290,6 +360,142 @@ impl AudioSystem {
             }
         }
         self.pending = remaining;
+    }
+
+    /// Starts a random station track unless a radio track is already active.
+    pub fn radio_start(&mut self) {
+        if self
+            .radio_handle
+            .as_ref()
+            .is_some_and(|handle| handle.state() != PlaybackState::Stopped)
+        {
+            return;
+        }
+        self.radio_next();
+    }
+
+    /// Toggles radio playback, starting a random song when the station is idle.
+    pub fn radio_toggle_pause(&mut self) {
+        if self
+            .radio_handle
+            .as_ref()
+            .is_none_or(|handle| handle.state() == PlaybackState::Stopped)
+        {
+            self.radio_handle = None;
+            self.radio_paused = false;
+            self.radio_start();
+            return;
+        }
+        let Some(handle) = self.radio_handle.as_mut() else {
+            return;
+        };
+        if self.radio_paused {
+            handle.resume();
+        } else {
+            handle.pause();
+        }
+        self.radio_paused = !self.radio_paused;
+    }
+
+    /// Skips forward to another randomly selected track.
+    pub fn radio_next(&mut self) {
+        if self.radio_tracks.is_empty() {
+            return;
+        }
+        let mut rng = rand::rng();
+        let mut next = rng.random_range(0..self.radio_tracks.len());
+        if self.radio_tracks.len() > 1 {
+            while Some(next) == self.radio_current {
+                next = rng.random_range(0..self.radio_tracks.len());
+            }
+        }
+        self.play_radio_track(next, true);
+    }
+
+    /// Returns to the last played track, or picks a random track if there is no history.
+    pub fn radio_previous(&mut self) {
+        let index = self.radio_history.pop().or_else(|| {
+            if self.radio_tracks.len() > 1 {
+                self.radio_current
+                    .map(|current| (current + self.radio_tracks.len() - 1) % self.radio_tracks.len())
+            } else {
+                self.radio_current
+            }
+        });
+        if let Some(index) = index {
+            self.play_radio_track(index, false);
+        } else {
+            self.radio_next();
+        }
+    }
+
+    pub fn radio_track_title(&self) -> Option<&str> {
+        self.radio_current
+            .and_then(|index| self.radio_tracks.get(index))
+            .map(|track| track.title.as_str())
+    }
+
+    pub fn radio_paused(&self) -> bool {
+        self.radio_paused
+    }
+
+    fn play_radio_track(&mut self, index: usize, record_history: bool) {
+        let Some(track) = self.radio_tracks.get(index) else {
+            return;
+        };
+        let path = track.path.clone();
+        let title = track.title.clone();
+        if record_history
+            && let Some(current) = self.radio_current
+            && current != index
+        {
+            if self.radio_history.len() == 32 {
+                self.radio_history.remove(0);
+            }
+            self.radio_history.push(current);
+        }
+        if let Some(handle) = self.radio_handle.as_mut() {
+            handle.stop();
+        }
+        self.radio_handle = None;
+        self.radio_current = None;
+        self.radio_paused = false;
+
+        let Some(manager) = self.manager.as_mut() else {
+            eprintln!("[radio] audio device unavailable; cannot play {title}");
+            return;
+        };
+        let data = load_radio_audio(&path)
+            .and_then(|bytes| StreamingSoundData::from_cursor(Cursor::new(bytes)));
+        let handle = match data {
+            Ok(data) => manager
+                .play(data.volume(-10.0))
+                .map(RadioHandle::Streaming)
+                .map_err(|error| error.to_string()),
+            Err(stream_error) => {
+                eprintln!(
+                    "[radio] {title} needs static fallback: {stream_error}"
+                );
+                match load_radio_audio(&path)
+                    .and_then(|bytes| StaticSoundData::from_cursor(Cursor::new(bytes))) {
+                    Ok(data) => manager
+                        .play(data.volume(-10.0))
+                        .map(RadioHandle::Static)
+                        .map_err(|error| error.to_string()),
+                    Err(static_error) => Err(format!(
+                        "streaming failed ({stream_error}); static decode failed ({static_error})"
+                    )),
+                }
+            }
+        };
+        match handle {
+            Ok(handle) => {
+                println!("[radio] playing {title}");
+                self.radio_current = Some(index);
+                self.radio_handle = Some(handle);
+            }
+            Err(error) => eprintln!("[radio] could not play {title}: {error}"),
+        }
     }
 
     pub fn play_2d(&mut self, id: SoundId, volume_db: f32) {
@@ -386,6 +592,55 @@ impl AudioSystem {
     }
 }
 
+fn load_radio_tracks() -> Vec<RadioTrack> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/radio");
+    let entries = match std::fs::read_dir(&root) {
+        Ok(entries) => entries,
+        Err(error) => {
+            eprintln!("[radio] no tracks at {}: {error}", root.display());
+            return Vec::new();
+        }
+    };
+    let mut tracks: Vec<RadioTrack> = entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("mp3"))
+        })
+        .map(|path| RadioTrack {
+            title: path
+                .file_stem()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned(),
+            path,
+        })
+        .collect();
+    tracks.sort_by(|left, right| left.title.cmp(&right.title));
+    println!("[radio] found {} MP3 tracks", tracks.len());
+    tracks
+}
+
+fn load_radio_audio(path: &Path) -> Result<Vec<u8>, FromFileError> {
+    let mut bytes = std::fs::read(path)?;
+    if bytes.len() >= 10 && &bytes[..3] == b"ID3" {
+        // Skip embedded cover art and metadata so probing starts at MPEG frames.
+        let tag_len = ((u32::from(bytes[6]) & 0x7f) << 21)
+            | ((u32::from(bytes[7]) & 0x7f) << 14)
+            | ((u32::from(bytes[8]) & 0x7f) << 7)
+            | (u32::from(bytes[9]) & 0x7f);
+        let footer_len = if bytes[3] == 4 && bytes[5] & 0x10 != 0 {
+            10
+        } else {
+            0
+        };
+        let audio_start = (10 + tag_len as usize + footer_len).min(bytes.len());
+        bytes.drain(..audio_start);
+    }
+    Ok(bytes)
+}
+
 impl Default for AudioSystem {
     fn default() -> Self {
         Self::new()
@@ -434,5 +689,31 @@ mod tests {
         );
         assert_eq!(SoundId::MagInsert.suppressed_variant(), SoundId::MagInsert);
         assert!(SoundId::SuppressedShot.noise_radius() < SoundId::RifleShot.noise_radius());
+    }
+
+    #[test]
+    fn radio_playlist_tracks_are_sorted_and_stream_decodable() {
+        let tracks = load_radio_tracks();
+        if tracks.is_empty() {
+            return;
+        }
+        assert!(tracks.windows(2).all(|pair| pair[0].title <= pair[1].title));
+        for track in tracks {
+            assert!(
+                track
+                    .path
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("mp3"))
+            );
+            let bytes = load_radio_audio(&track.path).unwrap();
+            if let Err(stream_error) =
+                StreamingSoundData::from_cursor(Cursor::new(bytes.clone()))
+            {
+                eprintln!("[radio-test] static fallback for {}: {stream_error}", track.title);
+                let data = StaticSoundData::from_cursor(Cursor::new(bytes))
+                    .unwrap_or_else(|error| panic!("decode {}: {error}", track.path.display()));
+                assert!(!data.duration().is_zero());
+            }
+        }
     }
 }

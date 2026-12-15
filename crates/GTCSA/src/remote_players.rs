@@ -359,13 +359,7 @@ impl RemotePlayer {
         weapon_from_idx(self.weapon_idx)
     }
 
-    pub fn step(
-        &mut self,
-        world: &mut HybridPhysicsWorld,
-        renderer: &Renderer,
-        time: f32,
-        dt: f32,
-    ) {
+    pub fn step(&mut self, world: &mut HybridPhysicsWorld, dt: f32) {
         self.pos = self.pos.lerp(self.target_pos, (dt * 16.0).min(1.0));
         self.recoil_kick = (self.recoil_kick - dt * 7.0).max(0.0);
 
@@ -399,34 +393,37 @@ impl RemotePlayer {
             self.body_yaw_vel = dyaw / dt;
             self.prev_body_yaw = self.body_yaw;
         }
+    }
 
-        if alive {
-            let w_kind = self.weapon_kind();
-            if let Some(rig) = &mut self.rig {
-                let cam_face_yaw = (-self.yaw.sin()).atan2(-self.yaw.cos());
-                let aim_yaw_delta = (cam_face_yaw - self.body_yaw + std::f32::consts::PI)
-                    .rem_euclid(std::f32::consts::TAU)
-                    - std::f32::consts::PI;
-                let anim = CharacterAnimState {
-                    dt,
-                    time,
-                    world_vel: self.vel,
-                    body_yaw: self.body_yaw,
-                    body_yaw_vel: self.body_yaw_vel,
-                    grounded: self.grounded,
-                    crouch_t: self.crouch_t,
-                    pre_jump_t: self.pre_jump_t,
-                    vel_y: self.vel.y,
-                    aim_blend: self.aim_blend,
-                    aim_pitch: self.pitch,
-                    aim_yaw_delta,
-                    recoil_kick: self.recoil_kick,
-                    holding_knife: w_kind == WeaponKind::Knife,
-                    holding_pistol: w_kind == WeaponKind::Deagle,
-                    holding_grenade: w_kind.is_grenade(),
-                };
-                rig.update_and_skin(renderer, &anim);
-            }
+    pub fn step_animation(&mut self, renderer: &Renderer, time: f32, dt: f32) {
+        if self.hp <= 0.0 {
+            return;
+        }
+        let w_kind = self.weapon_kind();
+        if let Some(rig) = &mut self.rig {
+            let cam_face_yaw = (-self.yaw.sin()).atan2(-self.yaw.cos());
+            let aim_yaw_delta = (cam_face_yaw - self.body_yaw + std::f32::consts::PI)
+                .rem_euclid(std::f32::consts::TAU)
+                - std::f32::consts::PI;
+            let anim = CharacterAnimState {
+                dt,
+                time,
+                world_vel: self.vel,
+                body_yaw: self.body_yaw,
+                body_yaw_vel: self.body_yaw_vel,
+                grounded: self.grounded,
+                crouch_t: self.crouch_t,
+                pre_jump_t: self.pre_jump_t,
+                vel_y: self.vel.y,
+                aim_blend: self.aim_blend,
+                aim_pitch: self.pitch,
+                aim_yaw_delta,
+                recoil_kick: self.recoil_kick,
+                holding_knife: w_kind == WeaponKind::Knife,
+                holding_pistol: w_kind == WeaponKind::Deagle,
+                holding_grenade: w_kind.is_grenade(),
+            };
+            rig.update_and_skin(renderer, &anim);
         }
     }
 

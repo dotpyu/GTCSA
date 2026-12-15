@@ -345,6 +345,7 @@ impl BallisticsSystem {
                         }
                         if let Some(bot) = bots.get_mut(hit.tag.id as usize) {
                             if bot.alive {
+                                bot.provoke(player.controller.pos);
                                 let armored = if headshot {
                                     bot.has_helmet
                                 } else {

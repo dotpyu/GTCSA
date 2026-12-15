@@ -83,12 +83,12 @@ pub const GTA_TRANSPORT_BEAT_WAIT_SECS: f32 = 2.0;
 /// authored junction hairpins (the Des Voeux east switch is a 5.9 m carriageway
 /// U-turn) and the Mid-Levels dock apron loop.
 pub const GTA_TRANSPORT_TURN_RADIUS: f32 = 3.0;
-/// Street events fire roughly every three minutes.
-pub const GTA_STREET_EVENT_INTERVAL_SECS: f32 = 180.0;
+/// Street events fire roughly every eight minutes.
+pub const GTA_STREET_EVENT_INTERVAL_SECS: f32 = 480.0;
 /// A street event stays on the map for 90 seconds.
 pub const GTA_STREET_EVENT_DURATION_SECS: f32 = 90.0;
-/// Never leave more than two street events live at once.
-pub const GTA_MAX_ACTIVE_EVENTS: usize = 2;
+/// Never leave more than one street event live at once.
+pub const GTA_MAX_ACTIVE_EVENTS: usize = 1;
 /// Share of contract money routed to the safehouse stash instead of the wallet.
 pub const GTA_STASH_SPLIT_PERCENT: i32 = 25;
 pub const GTA_STARTING_CASH: i32 = 500;
@@ -1226,7 +1226,7 @@ pub fn gang_cohort_specs() -> Vec<CohortSpec> {
             GangFaction::NeonDragons,
             "mission_neon_dragon_entry",
             "NEON DRAGON DEN",
-            3,
+            2,
             1,
             Some(MissionId::NeonShakedown),
         ),
@@ -1234,7 +1234,7 @@ pub fn gang_cohort_specs() -> Vec<CohortSpec> {
             GangFaction::KowloonChrome,
             "mission_warehouse_contraband_crates",
             "DES VOEUX CONTRABAND",
-            3,
+            2,
             1,
             Some(MissionId::HarbourHaul),
         ),
@@ -1242,7 +1242,7 @@ pub fn gang_cohort_specs() -> Vec<CohortSpec> {
             GangFaction::BlackLotus,
             "mission_inspection_l2_skybridge",
             "L2 SKYBRIDGE WATCH",
-            2,
+            1,
             1,
             Some(MissionId::CanalCourier),
         ),
@@ -1250,7 +1250,7 @@ pub fn gang_cohort_specs() -> Vec<CohortSpec> {
             GangFaction::BlackLotus,
             "mission_inspection_rooftop",
             "ROOFTOP RELAY WATCH",
-            4,
+            2,
             1,
             Some(MissionId::CanalCourier),
         ),
@@ -1258,7 +1258,7 @@ pub fn gang_cohort_specs() -> Vec<CohortSpec> {
             GangFaction::NeonDragons,
             "event_turf_war_des_voeux_tramway",
             "TRAMWAY PATROL",
-            2,
+            1,
             0,
             None,
         ),
@@ -1266,7 +1266,7 @@ pub fn gang_cohort_specs() -> Vec<CohortSpec> {
 }
 
 /// Number of bots a gang event spawns per side.
-pub const GTA_EVENT_COHORT_SIZE: u8 = 3;
+pub const GTA_EVENT_COHORT_SIZE: u8 = 2;
 
 // ---------------------------------------------------------------------------
 // Phase 4b armoured cash transport
@@ -3475,7 +3475,7 @@ mod tests {
     }
 
     #[test]
-    fn street_events_fire_every_three_minutes_and_expire_after_ninety_seconds() {
+    fn street_events_fire_every_eight_minutes_and_expire_after_ninety_seconds() {
         let mut city = GtaState::new();
         assert_eq!(city.schedule.next_in, GTA_STREET_EVENT_INTERVAL_SECS);
         assert_eq!(city.schedule.kind_for(0), StreetEventKind::TurfWar);
@@ -3610,6 +3610,7 @@ mod tests {
     fn phase4a_cohort_specs_cover_every_gang_anchor() {
         let specs = gang_cohort_specs();
         assert_eq!(specs.len(), 5);
+        assert!(specs.iter().all(|spec| spec.size <= 2));
         let mut anchors = Vec::new();
         for spec in &specs {
             assert!(GangFaction::ALL.contains(&spec.faction));

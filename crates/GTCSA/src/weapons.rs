@@ -466,11 +466,19 @@ impl WeaponInstance {
 
     /// Advances cooldown, heat, jam-clear and reload choreography.
     pub fn tick(&mut self, dt: f32) -> Vec<WeaponEvent> {
+        self.tick_with_jamming(dt, true)
+    }
+
+    pub fn tick_with_jamming(&mut self, dt: f32, jamming_enabled: bool) -> Vec<WeaponEvent> {
         let mut events = Vec::new();
         let s = self.kind.spec();
         self.cooldown = (self.cooldown - dt).max(0.0);
         self.mag_inspect = (self.mag_inspect - dt).max(0.0);
-        if self.jam_timer > 0.0 {
+        if !jamming_enabled {
+            self.jam_timer = 0.0;
+            self.jammed = false;
+            self.heat = 0.0;
+        } else if self.jam_timer > 0.0 {
             self.jam_timer = (self.jam_timer - dt).max(0.0);
             if self.jam_timer <= 0.0 {
                 self.jammed = false;
@@ -505,7 +513,16 @@ impl WeaponInstance {
     /// Consumes a trigger pull. `fresh_press` is true on the frame the mouse
     /// button went down; semi/burst modes ignore held fire.
     pub fn try_fire(&mut self, fire_down: bool, fresh_press: bool) -> FireResult {
-        if self.jammed {
+        self.try_fire_with_jamming(fire_down, fresh_press, true)
+    }
+
+    pub fn try_fire_with_jamming(
+        &mut self,
+        fire_down: bool,
+        fresh_press: bool,
+        jamming_enabled: bool,
+    ) -> FireResult {
+        if jamming_enabled && self.jammed {
             return FireResult::Jammed;
         }
         if self.reload_timer > 0.0 {
@@ -539,10 +556,16 @@ impl WeaponInstance {
         if self.fire_mode == FireMode::Burst {
             self.burst_left = self.burst_left.saturating_sub(1);
         }
-        self.heat = (self.heat + s.heat_per_shot).min(1.0);
-        if self.heat >= 1.0 && s.heat_per_shot > 0.0 {
-            self.jammed = true;
-            self.burst_left = 0;
+        if jamming_enabled {
+            self.heat = (self.heat + s.heat_per_shot).min(1.0);
+            if self.heat >= 1.0 && s.heat_per_shot > 0.0 {
+                self.jammed = true;
+                self.burst_left = 0;
+            }
+        } else {
+            self.heat = 0.0;
+            self.jammed = false;
+            self.jam_timer = 0.0;
         }
         FireResult::Fired
     }
@@ -683,6 +706,30 @@ mod tests {
         ak.tick(1.0);
         assert!(!ak.jammed);
         assert!(ak.heat < 0.5);
+    }
+
+    #[test]
+    fn jamming_can_be_disabled_without_removing_fire_rate_limits() {
+        let mut ak = WeaponInstance::new(WeaponKind::Ak47);
+        ak.jammed = true;
+        ak.jam_timer = 0.8;
+        assert!(ak.tick_with_jamming(0.1, false).is_empty());
+        assert!(!ak.jammed);
+
+        for _ in 0..40 {
+            ak.tick_with_jamming(0.5, false);
+            assert_eq!(
+                ak.try_fire_with_jamming(true, true, false),
+                FireResult::Fired
+            );
+            assert_eq!(ak.heat, 0.0);
+            assert!(!ak.jammed);
+        }
+
+        assert_eq!(
+            ak.try_fire_with_jamming(true, true, false),
+            FireResult::Cooling
+        );
     }
 
     #[test]

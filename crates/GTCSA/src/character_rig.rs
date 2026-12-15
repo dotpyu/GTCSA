@@ -11,6 +11,16 @@ pub const BONE_COUNT: usize = 17;
 /// weapon reach without shrinking the authored GLB.
 pub const DEFAULT_CHARACTER_HEIGHT_M: f32 = 1.8;
 
+fn resolve_character_asset_path(path: &Path) -> std::path::PathBuf {
+    if path.is_absolute() || !path.starts_with("assets") {
+        return path.to_path_buf();
+    }
+
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(path)
+}
+
 // Bone indices matching sul_rigged.glb skeleton
 pub const BONE_HIPS: usize = 0;
 pub const BONE_SPINE: usize = 1;
@@ -266,7 +276,17 @@ fn solve_arm_ik(
 
 impl RiggedCharacter {
     pub fn load(renderer: &mut Renderer, path: &Path) -> Option<Self> {
-        let (doc, buffers, images) = gltf::import(path).ok()?;
+        let resolved_path = resolve_character_asset_path(path);
+        let (doc, buffers, images) = match gltf::import(&resolved_path) {
+            Ok(imported) => imported,
+            Err(err) => {
+                eprintln!(
+                    "[character] failed to load {}: {err}",
+                    resolved_path.display()
+                );
+                return None;
+            }
+        };
         let skin = doc.skins().next()?;
         let joint_nodes: Vec<gltf::Node<'_>> = skin.joints().collect();
         if joint_nodes.len() != BONE_COUNT {
@@ -847,6 +867,8 @@ impl RiggedCharacter {
             }
         }
         self.weapon_char_mat = self.global_mats[BONE_CHEST] * weapon_chest_mat;
+        let skin_norm_mats: [Mat3; BONE_COUNT] =
+            std::array::from_fn(|i| Mat3::from_mat4(self.skin_mats[i]));
 
         // Linear-blend skinning across vertices
         for i in 0..self.base_verts.len() {
@@ -860,22 +882,26 @@ impl RiggedCharacter {
             let m1 = self.skin_mats[j[1] as usize];
             let m2 = self.skin_mats[j[2] as usize];
             let m3 = self.skin_mats[j[3] as usize];
+            let n0 = skin_norm_mats[j[0] as usize];
+            let n1 = skin_norm_mats[j[1] as usize];
+            let n2 = skin_norm_mats[j[2] as usize];
+            let n3 = skin_norm_mats[j[3] as usize];
 
             let sp = m0.transform_point3(p) * w[0]
                 + m1.transform_point3(p) * w[1]
                 + m2.transform_point3(p) * w[2]
                 + m3.transform_point3(p) * w[3];
 
-            let sn = (Mat3::from_mat4(m0) * n) * w[0]
-                + (Mat3::from_mat4(m1) * n) * w[1]
-                + (Mat3::from_mat4(m2) * n) * w[2]
-                + (Mat3::from_mat4(m3) * n) * w[3];
+            let sn = (n0 * n) * w[0]
+                + (n1 * n) * w[1]
+                + (n2 * n) * w[2]
+                + (n3 * n) * w[3];
 
             let t = Vec3::from_slice(&bv.tangent[0..3]);
-            let st = (Mat3::from_mat4(m0) * t) * w[0]
-                + (Mat3::from_mat4(m1) * t) * w[1]
-                + (Mat3::from_mat4(m2) * t) * w[2]
-                + (Mat3::from_mat4(m3) * t) * w[3];
+            let st = (n0 * t) * w[0]
+                + (n1 * t) * w[1]
+                + (n2 * t) * w[2]
+                + (n3 * t) * w[3];
             let st_n = st.normalize_or_zero();
 
             self.skinned_verts[i].pos = sp.to_array();
@@ -939,6 +965,18 @@ impl RiggedCharacter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn character_asset_paths_resolve_from_workspace_root() {
+        let path =
+            resolve_character_asset_path(Path::new("assets/characters/sul_rigged.glb"));
+        assert!(path.is_absolute());
+        assert!(
+            path.is_file(),
+            "resolved character asset: {}",
+            path.display()
+        );
+    }
 
     #[test]
     fn rigged_character_glb_is_valid_and_1_8m_tall() {

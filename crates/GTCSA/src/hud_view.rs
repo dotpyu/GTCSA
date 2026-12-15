@@ -140,6 +140,46 @@ impl<'a> Ui<'a> {
             fg,
         );
     }
+
+    fn pulse_beacon(&mut self, sx: f32, sy: f32, time: f32, label: &str, color: [f32; 4]) {
+        let pulse = 0.5 + 0.5 * (time * 3.2).sin();
+        for (radius, alpha) in [
+            (self.layout.px(18.0 + 9.0 * pulse), 0.26 + pulse * 0.24),
+            (self.layout.px(8.0 + 2.0 * pulse), 0.68),
+        ] {
+            let segments = 24;
+            for segment in 0..segments {
+                let a0 = std::f32::consts::TAU * segment as f32 / segments as f32;
+                let a1 = std::f32::consts::TAU * (segment + 1) as f32 / segments as f32;
+                self.hud.push_line(
+                    sx + a0.cos() * radius,
+                    sy + a0.sin() * radius,
+                    sx + a1.cos() * radius,
+                    sy + a1.sin() * radius,
+                    self.layout.px(2.0),
+                    [color[0], color[1], color[2], alpha],
+                );
+            }
+        }
+        let core = self.layout.px(5.0 + 2.0 * pulse);
+        self.fill(
+            UiRect {
+                x: sx - core * 0.5,
+                y: sy - core * 0.5,
+                w: core,
+                h: core,
+            },
+            color,
+        );
+        self.marker(
+            sx,
+            sy + self.layout.px(34.0),
+            label,
+            1.2,
+            [0.03, 0.08, 0.08, 0.88],
+            color,
+        );
+    }
 }
 
 /// Panels that the layout tests treat as "main" and check for overlap/clipping.
@@ -879,6 +919,11 @@ pub struct GtaHudState<'a> {
     pub prompt: Option<String>,
     /// 0..1 hold-to-crack / bribe progress for the prompt bar.
     pub hold_progress: Option<f32>,
+    /// Active contract's current map destination.
+    pub mission_target: Option<Vec3>,
+    pub pulse_time: f32,
+    pub radio_track: Option<&'a str>,
+    pub radio_paused: bool,
     /// Nearby Phase 3b props: world position, label, disabled.
     pub prop_markers: &'a [(Vec3, String, bool)],
     /// Nearby Phase 4a gang cohorts: world position, label, aggro.
@@ -1905,6 +1950,45 @@ pub fn build_hud(
                     [0.55, 1.0, 0.72, 1.0],
                 );
             }
+
+            if let Some(target) = gta.mission_target {
+                let clip = gta.view_proj * Vec4::from((target, 1.0));
+                if clip.w.abs() > 0.001 {
+                    let ndc = clip.truncate() / clip.w;
+                    if ndc.is_finite() {
+                        let margin = ui.layout.px(48.0);
+                        let sx = ((ndc.x * 0.5 + 0.5) * w).clamp(margin, w - margin);
+                        let sy = ((0.5 - ndc.y * 0.5) * h).clamp(margin, h - margin);
+                        let label = format!("OBJECTIVE {:.0}M", gta.player_pos.distance(target));
+                        ui.pulse_beacon(sx, sy, gta.pulse_time, &label, NEON_TEAL);
+                    }
+                }
+            }
+
+            let track_title = gta.radio_track.unwrap_or("NO TRACK");
+            let mut short_title: String = track_title.chars().take(32).collect();
+            if track_title.chars().count() > 32 {
+                short_title.push_str("...");
+            }
+            let radio_line = format!(
+                "RADIO {}  {}  [P] PLAY/PAUSE  [F9] PREV  [F10] NEXT",
+                if gta.radio_track.is_none() {
+                    "OFF"
+                } else if gta.radio_paused {
+                    "PAUSED"
+                } else {
+                    "PLAYING"
+                },
+                short_title
+            );
+            let radio_width = (ui.text_w(&radio_line, 1.0) + 22.0)
+                .min(ui.design().0 - 24.0)
+                .max(180.0);
+            let radio = ui
+                .layout
+                .rect(UiAnchor::BottomCenter, 0.0, -30.0, radio_width, 24.0);
+            ui.fill(radio, [0.03, 0.07, 0.09, 0.86]);
+            ui.text_in(radio, 11.0, 6.0, 1.0, &radio_line, [0.55, 0.92, 1.0, 1.0]);
         }
     }
 
@@ -2269,7 +2353,7 @@ pub fn build_hud(
         );
     }
 
-    // 8. Bottom-Right Weapon, ammo, fire mode, heat, jam and reload stages
+    // 8. Bottom-Right Weapon, ammo, fire mode and reload stages
     if vis.weapon {
         let weapon = panel_rect(layout, hud_mode, HudPanel::Weapon);
         ui.fill(weapon, [0.04, 0.06, 0.09, 0.78]);
@@ -2284,7 +2368,7 @@ pub fn build_hud(
                 weap.fire_mode.label(),
                 [0.55, 0.9, 1.0, 1.0],
             );
-            if weap.jammed {
+            if mode.mode != GameMode::Gta && weap.jammed {
                 ui.text_in(
                     weapon,
                     12.0,
@@ -2331,26 +2415,28 @@ pub fn build_hud(
                 );
             }
             let heat = weap.heat_ratio();
-            let track = UiRect {
-                x: weapon.x + ui.layout.px(12.0),
-                y: weapon.y + ui.layout.px(60.0),
-                w: ui.layout.px(200.0),
-                h: ui.layout.px(5.0),
-            };
-            ui.fill(track, [0.12, 0.13, 0.17, 1.0]);
-            ui.fill(
-                UiRect {
-                    w: (track.w * heat).round(),
-                    ..track
-                },
-                if heat > 0.75 {
-                    [1.0, 0.25, 0.2, 1.0]
-                } else if heat > 0.4 {
-                    NEON_AMBER
-                } else {
-                    [0.45, 0.85, 1.0, 1.0]
-                },
-            );
+            if mode.mode != GameMode::Gta {
+                let track = UiRect {
+                    x: weapon.x + ui.layout.px(12.0),
+                    y: weapon.y + ui.layout.px(60.0),
+                    w: ui.layout.px(200.0),
+                    h: ui.layout.px(5.0),
+                };
+                ui.fill(track, [0.12, 0.13, 0.17, 1.0]);
+                ui.fill(
+                    UiRect {
+                        w: (track.w * heat).round(),
+                        ..track
+                    },
+                    if heat > 0.75 {
+                        [1.0, 0.25, 0.2, 1.0]
+                    } else if heat > 0.4 {
+                        NEON_AMBER
+                    } else {
+                        [0.45, 0.85, 1.0, 1.0]
+                    },
+                );
+            }
             let mods = if weap.mods.suppressor { "SUP " } else { "" };
             let ap = if weap.mods.ap_rounds { "AP " } else { "" };
             ui.text_in(
@@ -2358,7 +2444,11 @@ pub fn build_hud(
                 12.0,
                 70.0,
                 1.2,
-                &format!("HEAT {:.0}%  {mods}{ap}[B]MODE", heat * 100.0),
+                &if mode.mode == GameMode::Gta {
+                    format!("{mods}{ap}[B]MODE")
+                } else {
+                    format!("HEAT {:.0}%  {mods}{ap}[B]MODE", heat * 100.0)
+                },
                 [0.78, 0.84, 0.94, 1.0],
             );
             if weap.mag_inspect > 0.0 {

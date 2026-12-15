@@ -89,12 +89,12 @@ impl BotProfile {
             Self::Sniper => 90.0,
             Self::CyberSwat => 52.0,
             Self::TriadEnforcer => 44.0,
-            Self::NeonDragon => 34.0,
-            Self::KowloonChrome => 46.0,
-            Self::BlackLotus => 58.0,
-            Self::SilverFox => 64.0,
-            Self::TriadGuard => 48.0,
-            Self::CyberRunner => 40.0,
+            Self::NeonDragon => 24.0,
+            Self::KowloonChrome => 32.0,
+            Self::BlackLotus => 38.0,
+            Self::SilverFox => 42.0,
+            Self::TriadGuard => 30.0,
+            Self::CyberRunner => 28.0,
         }
     }
 
@@ -123,12 +123,12 @@ impl BotProfile {
             Self::Sniper => 2.4,
             Self::CyberSwat => 3.0,
             Self::TriadEnforcer => 2.7,
-            Self::NeonDragon => 4.4,
-            Self::KowloonChrome => 2.9,
-            Self::BlackLotus => 3.1,
-            Self::SilverFox => 3.3,
-            Self::TriadGuard => 2.6,
-            Self::CyberRunner => 6.1,
+            Self::NeonDragon => 2.2,
+            Self::KowloonChrome => 1.45,
+            Self::BlackLotus => 1.55,
+            Self::SilverFox => 1.65,
+            Self::TriadGuard => 1.3,
+            Self::CyberRunner => 3.05,
         }
     }
 
@@ -310,6 +310,7 @@ pub struct Bot {
     pub armor: f32,
     pub has_helmet: bool,
     pub alive: bool,
+    pub neutral_until_attacked: bool,
     pub body_scale: f32,
     /// Authored character height; drives the collision capsule and aim pivot.
     pub height_m: f32,
@@ -321,6 +322,7 @@ pub struct Bot {
     pub body_col: ColliderHandle,
     pub head_col: ColliderHandle,
     pub vel: Vec3,
+    vertical_velocity: f32,
     pub aim_blend: f32,
     pub recoil_kick: f32,
     pub rig: Option<RiggedCharacter>,
@@ -406,6 +408,7 @@ impl Bot {
             armor: 80.0,
             has_helmet: true,
             alive: true,
+            neutral_until_attacked: false,
             body_scale: 1.0,
             height_m: metrics.height_m,
             metrics,
@@ -416,6 +419,7 @@ impl Bot {
             body_col,
             head_col,
             vel: Vec3::ZERO,
+            vertical_velocity: 0.0,
             aim_blend: 0.0,
             recoil_kick: 0.0,
             rig: None,
@@ -457,11 +461,13 @@ impl Bot {
 
     pub fn respawn(&mut self, world: &mut HybridPhysicsWorld, spawn_pos: Vec3) {
         self.pos = spawn_pos;
+        self.vertical_velocity = 0.0;
         self.hp = 100.0;
         self.max_hp = 100.0;
         self.armor = 80.0;
         self.has_helmet = true;
         self.alive = true;
+        self.neutral_until_attacked = false;
         self.profile = BotProfile::Assault;
         self.weapon = BotProfile::Assault.default_weapon();
         self.body_scale = 1.0;
@@ -658,7 +664,8 @@ impl Bot {
                 (dist - 0.5).max(0.1),
             )
             .is_none();
-        let can_see = self.team == Team::T
+        let can_see = !self.neutral_until_attacked
+            && self.team == Team::T
             && visual_detect(eye, self.yaw, target_chest, profile.detect_range(), los);
 
         // Perception state machine: sight promotes to Combat, losing sight keeps
@@ -908,6 +915,7 @@ impl Bot {
                 self.sync_colliders(world);
             }
         }
+        self.apply_gravity_and_ground(world, dt);
         if dt > 1e-4 {
             let inst_vel = (self.pos - self.prev_pos) / dt;
             self.vel = self.vel.lerp(inst_vel, (dt * 12.0).min(1.0));
@@ -922,6 +930,25 @@ impl Bot {
         shot_out
     }
 
+    fn apply_gravity_and_ground(&mut self, world: &mut HybridPhysicsWorld, dt: f32) {
+        let previous_y = self.pos.y;
+        self.vertical_velocity = (self.vertical_velocity - 18.5 * dt).max(-40.0);
+        self.pos.y += self.vertical_velocity * dt;
+
+        let fall_distance = (previous_y - self.pos.y).max(0.0);
+        let probe_origin = self.pos + Vec3::Y * 0.45;
+        let probe_distance = 0.65 + fall_distance;
+        if self.vertical_velocity <= 0.0
+            && let Some(hit) = cast_ray_world(world, probe_origin, -Vec3::Y, probe_distance)
+            && hit.pos.y <= previous_y + 0.08
+            && hit.pos.y >= self.pos.y - 0.55
+        {
+            self.pos.y = hit.pos.y;
+            self.vertical_velocity = 0.0;
+        }
+        self.sync_colliders(world);
+    }
+
     fn turn_to_yaw(&mut self, target_yaw: f32, dt: f32, rate: f32) {
         let dy = (target_yaw - self.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
             - std::f32::consts::PI;
@@ -931,7 +958,7 @@ impl Bot {
     /// Applies a gunshot/explosion/footstep stimulus. Returns true when the
     /// stimulus changed the bot's alert state.
     pub fn hear_noise(&mut self, pos: Vec3, radius: f32) -> bool {
-        if !self.alive || self.alert == AlertState::Combat {
+        if !self.alive || self.neutral_until_attacked || self.alert == AlertState::Combat {
             return false;
         }
         if !noise_reaches(self.pos, pos, radius) {
@@ -946,10 +973,22 @@ impl Bot {
         true
     }
 
+    /// Makes a neutral GTA gang member hostile after the player damages it.
+    pub fn provoke(&mut self, attacker_pos: Vec3) {
+        if !self.alive {
+            return;
+        }
+        self.neutral_until_attacked = false;
+        self.alert = AlertState::Combat;
+        self.last_seen = Some(attacker_pos);
+        self.heard_pos = None;
+        self.investigate_timer = 4.5;
+    }
+
     /// A squad mate's callout promotes this bot to Combat on the reported
     /// position without granting perfect tracking.
     pub fn alert_from_report(&mut self, pos: Vec3) {
-        if !self.alive || self.alert == AlertState::Combat {
+        if !self.alive || self.neutral_until_attacked || self.alert == AlertState::Combat {
             return;
         }
         self.alert = AlertState::Combat;
@@ -1156,6 +1195,43 @@ mod tests {
     }
 
     #[test]
+    fn airborne_bot_falls_and_lands_on_world_geometry() {
+        let mut world = world();
+        world.add_static_box(
+            Vec3::new(0.0, -0.25, 0.0),
+            Vec3::new(10.0, 0.25, 10.0),
+            ColliderTag {
+                kind: ColliderKind::StaticWorld,
+                id: 0,
+                material: MaterialKind::Concrete,
+            },
+        );
+        world.step();
+        let mut bot = Bot::spawn(
+            &mut world,
+            1,
+            String::from("AIRBORNE"),
+            Team::T,
+            Vec3::new(0.0, 5.0, 0.0),
+            0,
+        );
+
+        for _ in 0..120 {
+            bot.update(
+                &mut world,
+                &[],
+                Vec3::ZERO,
+                Vec3::ZERO,
+                false,
+                1.0 / 128.0,
+            );
+        }
+
+        assert!(bot.pos.y.abs() < 0.01, "bot should land at floor level: {}", bot.pos.y);
+        assert_eq!(bot.vertical_velocity, 0.0);
+    }
+
+    #[test]
     fn v022_character_profiles_match_their_roles() {
         let fox = BotProfile::SilverFox;
         assert!(fox.is_boss() && fox.is_silver_fox());
@@ -1282,6 +1358,9 @@ mod tests {
         assert_eq!(lotus.default_weapon(), WeaponKind::M4A4);
 
         assert!(chrome.armor() > lotus.armor() && lotus.armor() > dragons.armor());
+        assert_eq!(dragons.move_speed(), 2.2);
+        assert_eq!(chrome.move_speed(), 1.45);
+        assert_eq!(lotus.move_speed(), 1.55);
         assert!(lotus.detect_range() > chrome.detect_range());
         assert!(dragons.move_speed() > lotus.move_speed());
         assert!(dragons.retreat_at() > chrome.retreat_at());
@@ -1309,6 +1388,40 @@ mod tests {
         assert_eq!(bot.alert, AlertState::Suspicious);
         assert!(bot.take_report().is_some());
         assert!(!bot.hear_noise(Vec3::new(0.0, 0.0, 20.0), 40.0));
+    }
+
+    #[test]
+    fn neutral_gang_stays_passive_until_damaged() {
+        let mut w = world();
+        let mut bot = Bot::spawn_with_profile(
+            &mut w,
+            4,
+            String::from("DRAGON"),
+            Team::T,
+            Vec3::ZERO,
+            0,
+            BotProfile::NeonDragon,
+        );
+        bot.neutral_until_attacked = true;
+
+        assert!(!bot.hear_noise(Vec3::new(0.0, 0.0, -8.0), 40.0));
+        bot.alert_from_report(Vec3::new(0.0, 0.0, -8.0));
+        bot.update(
+            &mut w,
+            &[],
+            Vec3::new(0.0, 0.0, -12.0),
+            Vec3::ZERO,
+            true,
+            1.0 / 60.0,
+        );
+        assert_eq!(bot.alert, AlertState::Patrol);
+        assert_eq!(bot.last_seen, None);
+        assert_eq!(bot.take_report(), None);
+
+        bot.provoke(Vec3::new(0.0, 0.0, -12.0));
+        assert!(!bot.neutral_until_attacked);
+        assert_eq!(bot.alert, AlertState::Combat);
+        assert_eq!(bot.last_seen, Some(Vec3::new(0.0, 0.0, -12.0)));
     }
 
     #[test]

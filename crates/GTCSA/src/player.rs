@@ -94,15 +94,20 @@ impl Default for BodyHealth {
 
 impl BodyHealth {
     pub fn new() -> Self {
+        Self::new_scaled(1.0)
+    }
+
+    fn new_scaled(scale: f32) -> Self {
+        let scale = scale.max(1.0);
         Self {
             parts: [
-                PartHealth::new(35.0), // head
-                PartHealth::new(85.0), // thorax
-                PartHealth::new(55.0), // stomach
-                PartHealth::new(30.0), // left arm
-                PartHealth::new(30.0), // right arm
-                PartHealth::new(40.0), // left leg
-                PartHealth::new(40.0), // right leg
+                PartHealth::new(35.0 * scale), // head
+                PartHealth::new(85.0 * scale), // thorax
+                PartHealth::new(55.0 * scale), // stomach
+                PartHealth::new(30.0 * scale), // left arm
+                PartHealth::new(30.0 * scale), // right arm
+                PartHealth::new(40.0 * scale), // left leg
+                PartHealth::new(40.0 * scale), // right leg
             ],
         }
     }
@@ -164,10 +169,6 @@ impl BodyHealth {
             p.hp += add;
             left -= add;
         }
-    }
-
-    pub fn reset(&mut self) {
-        *self = Self::new();
     }
 }
 
@@ -233,6 +234,7 @@ pub struct LocalPlayer {
     pub cam_dist_smooth: f32,
     pub last_hand_pos: Vec3,
     pub hp: f32,
+    pub max_hp: f32,
     pub armor: f32,
     pub has_helmet: bool,
     pub money: i32,
@@ -281,6 +283,7 @@ impl LocalPlayer {
             cam_dist_smooth: CameraMode::ThirdPersonMed.base_distance(),
             last_hand_pos: spawn + Vec3::Y * 1.35,
             hp: 100.0,
+            max_hp: 100.0,
             armor: 100.0,
             has_helmet: true,
             money: 4500,
@@ -321,8 +324,8 @@ impl LocalPlayer {
 
     pub fn respawn(&mut self, spawn: Vec3) {
         self.controller = CsPlayerController::new(spawn);
-        self.body.reset();
-        self.hp = 100.0;
+        self.body = BodyHealth::new_scaled(self.max_hp / 100.0);
+        self.hp = self.max_hp;
         self.armor = 100.0;
         self.has_helmet = true;
         self.armor_durability = 1.0;
@@ -358,6 +361,12 @@ impl LocalPlayer {
             w.reload_stage = 0;
             w.mag_inspect = 0.0;
         }
+    }
+
+    pub fn set_max_hp(&mut self, max_hp: f32) {
+        self.max_hp = max_hp.max(100.0);
+        self.body = BodyHealth::new_scaled(self.max_hp / 100.0);
+        self.sync_hp();
     }
 
     pub fn active_weapon(&self) -> Option<&WeaponInstance> {
@@ -543,7 +552,7 @@ impl LocalPlayer {
     }
 
     pub fn sync_hp(&mut self) {
-        self.hp = (100.0 * self.body.vital_frac()).max(0.0);
+        self.hp = (self.max_hp * self.body.vital_frac()).max(0.0);
         if self.body.critical() {
             self.hp = 0.0;
         }
@@ -798,5 +807,19 @@ mod tests {
         p.heal(30.0);
         assert!(p.hp > hurt);
         assert!(p.hp <= 100.0);
+    }
+
+    #[test]
+    fn test_health_override_scales_body_and_survives_respawn() {
+        let mut player = test_player();
+        player.set_max_hp(10_000.0);
+        assert_eq!(player.hp, 10_000.0);
+        assert_eq!(player.body.get(BodyPart::Thorax).max, 8_500.0);
+
+        player.apply_hit(1_000.0, Vec3::X, BodyPart::Thorax, 1.0);
+        assert!(player.hp < 10_000.0 && player.hp > 0.0);
+        player.respawn(Vec3::new(1.0, 0.0, 2.0));
+        assert_eq!(player.hp, 10_000.0);
+        assert_eq!(player.max_hp, 10_000.0);
     }
 }

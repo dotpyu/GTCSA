@@ -55,7 +55,7 @@ use crate::modes::{
     GtaState, HUNT_STAGE_BREAK_SECS, HUNT_STARTING_BOUNTY, HoldTimer, HuntEvent, HuntPhase,
     HuntState, HuntTargetKind, MemoryStash, MissionId, ModeState, RaidPhase, RaidState,
     ResponseUnit, RobberyPropKind, StashStore, StreetEventKind, TransportLootKind, TransportPhase,
-    escape_zone_at, gang_cohort_specs,
+    CohortSpec, escape_zone_at, gang_cohort_specs,
 };
 use crate::net_client::{CharacterChoice, DEFAULT_SFU_URL, NetClient, NetInbound, PlayerNetState};
 use crate::player::{CameraMode, LocalPlayer};
@@ -67,6 +67,9 @@ use crate::state::{MatchState, RoundPhase};
 use crate::weapons::{
     FireResult, WeaponEvent, WeaponInstance, WeaponKind, WeaponMods, viewmodel_matrix,
 };
+
+const GTA_PATROL_SPAWN_RADIUS: f32 = 32.0;
+const GTA_PATROL_NEARBY_BOT_CAP: usize = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ScreenshotPose {
@@ -248,6 +251,9 @@ struct GameApp {
     gta_prop_sites: Vec<GtaPropSite>,
     /// Phase 4a gang bots mapped back to their rules cohort.
     gta_gang_bots: Vec<GtaGangBot>,
+    /// Static patrols activate when the player approaches their anchor.
+    pending_gta_patrols: Vec<CohortSpec>,
+    gta_patrol_cohort_ids: Vec<u32>,
     /// Cohort ids already spawned as bodied bots (patrols + event guards).
     gta_spawned_cohorts: Vec<u32>,
     /// `--gta-view <anchor_id>` teleports the player to any Phase 3a anchor.
@@ -295,7 +301,7 @@ impl GameApp {
         let timestep = FixedTimestep::new(fixed_hz);
         let mut physics = HybridPhysicsWorld::new(timestep.fixed_dt);
         let destruction = DestructionSystem::new();
-        let player = LocalPlayer::new(Vec3::new(0.0, 0.1, -24.0));
+        let mut player = LocalPlayer::new(Vec3::new(0.0, 0.1, -24.0));
 
         let bot_spawns = [
             ("ALPHA", Vec3::new(-28.0, 0.1, 6.0), 2),
@@ -330,6 +336,7 @@ impl GameApp {
         let mut screenshot_pose = None;
         let mut test_shatter = false;
         let mut test_bullet_time = false;
+        let mut test_hp = false;
         let mut render_options = ContextOptions::default();
         let mut fps_cap = None;
         let mut no_postfx = false;
@@ -542,6 +549,10 @@ impl GameApp {
                     test_bullet_time = true;
                     ai += 1;
                 }
+                "--test-hp" => {
+                    test_hp = true;
+                    ai += 1;
+                }
                 "--character" if ai + 1 < args.len() => {
                     start_character = Some(CharacterChoice::from_str(&args[ai + 1]));
                     ai += 2;
@@ -687,6 +698,10 @@ impl GameApp {
                 _ => ai += 1,
             }
         }
+        if test_hp {
+            player.set_max_hp(10_000.0);
+            println!("[test] player HP set to 10000");
+        }
         let cam_override = if has_cam_ovr {
             Some((
                 cam_pos_ovr.unwrap_or(Vec3::new(0.0, 1.7, -36.0)),
@@ -819,6 +834,8 @@ impl GameApp {
             gta_journal_debug,
             gta_prop_sites: Vec::new(),
             gta_gang_bots: Vec::new(),
+            pending_gta_patrols: Vec::new(),
+            gta_patrol_cohort_ids: Vec::new(),
             gta_spawned_cohorts: Vec::new(),
             gta_view_debug,
             gta_event_debug,
@@ -1023,6 +1040,7 @@ impl GameApp {
             }
         }
         self.player.respawn(spawn);
+        self.audio.radio_start();
         self.player.money = self.mode_state.gta().map_or(0, |gta| gta.cash);
         self.player.slots = [
             Some(WeaponInstance::new(WeaponKind::Ak47)),
@@ -1048,6 +1066,8 @@ impl GameApp {
         self.gta_prompt = None;
         self.gta_hold = None;
         self.gta_gang_bots.clear();
+        self.pending_gta_patrols.clear();
+        self.gta_patrol_cohort_ids.clear();
         self.gta_spawned_cohorts.clear();
         self.gta_boss = None;
         self.gta_save_accum = 0.0;
@@ -1415,18 +1435,9 @@ impl GameApp {
         alert_bots(&mut self.bots, pos, radius);
     }
 
-    /// Central spawn: the first Des Voeux storefront on the HK map, otherwise the
-    /// map's own CT spawn for imported levels.
+    /// Uses the level's safe CT/safehouse spawn rather than a storefront beside
+    /// the Des Voeux gang patrol.
     fn gta_spawn_point(&self, fallback: &Vec3) -> Vec3 {
-        if self.match_state.map_name == "HK CYBERPUNK" {
-            if let Some(store) = crate::map_hk_cyberpunk::v022_gta_anchors::stores().first() {
-                if crate::map_hk_cyberpunk::v022_gta_anchors::inside_playable_bounds(
-                    store.anchor.pos,
-                ) {
-                    return store.anchor.pos + Vec3::new(0.0, 0.05, 3.0);
-                }
-            }
-        }
         *fallback
     }
 
@@ -1669,37 +1680,15 @@ impl GameApp {
         index
     }
 
-    /// Registers and spawns the five Phase 4a patrol cohorts at their catalogue
-    /// anchors (Neon Dragon den, Des Voeux contraband, L2 skybridge, rooftop
-    /// relay and the tramway turf-war patch).
+    /// Queues the catalogue patrols; `sync_gta_gang_spawns` activates them only
+    /// when the player approaches an anchor.
     fn spawn_gta_gang_patrols(&mut self) {
         let specs = gang_cohort_specs();
-        let mut ids = Vec::new();
-        if let Some(gta) = self.mode_state.gta_mut() {
-            for spec in &specs {
-                ids.push(gta.register_cohort_spec(spec));
-            }
-        }
-        let mut bots = 0usize;
-        for (spec, id) in specs.iter().zip(ids) {
-            // Stand the patrol on the street side of the facade so the den and
-            // warehouse cohorts are visible instead of embedded in the wall.
-            bots += self.spawn_gta_cohort_bots(
-                id,
-                spec.faction,
-                spec.size,
-                spec.lieutenants,
-                Vec3::from(spec.pos) + Vec3::new(0.0, 0.0, 1.8),
-                0.0,
-                Some(spec.anchor_id),
-            );
-            self.gta_spawned_cohorts.push(id);
-        }
+        self.pending_gta_patrols = specs.clone();
         if !specs.is_empty() {
             println!(
-                "[gta] gang patrols {} cohorts / {} bots (dragons={} chrome={} lotus={})",
+                "[gta] queued {} patrol cohorts (dragons={} chrome={} lotus={}); activation radius {:.0} m, nearby cap {}",
                 specs.len(),
-                bots,
                 specs
                     .iter()
                     .filter(|spec| spec.faction == GangFaction::NeonDragons)
@@ -1712,6 +1701,8 @@ impl GameApp {
                     .iter()
                     .filter(|spec| spec.faction == GangFaction::BlackLotus)
                     .count(),
+                GTA_PATROL_SPAWN_RADIUS,
+                GTA_PATROL_NEARBY_BOT_CAP,
             );
         }
     }
@@ -1815,6 +1806,7 @@ impl GameApp {
                 base + offset,
                 0,
             );
+            bot.neutral_until_attacked = true;
             bot.profile = profile;
             bot.weapon = profile.default_weapon();
             bot.hp = profile.max_hp();
@@ -1885,6 +1877,51 @@ impl GameApp {
     /// tick (street-event sides and guard details).
     fn sync_gta_gang_spawns(&mut self) {
         use crate::map_hk_cyberpunk::v022_gta_anchors as anchors;
+        let player_pos = self.player.controller.pos;
+        let mut nearby_patrol_bots = self
+            .gta_gang_bots
+            .iter()
+            .filter(|tracked| self.gta_patrol_cohort_ids.contains(&tracked.cohort_id))
+            .filter_map(|tracked| self.bots.get(tracked.bot_index))
+            .filter(|bot| bot.alive && bot.pos.distance(player_pos) <= 60.0)
+            .count();
+        let mut pending_index = 0;
+        while pending_index < self.pending_gta_patrols.len() {
+            let spec = &self.pending_gta_patrols[pending_index];
+            let base = Vec3::from(spec.pos) + Vec3::new(0.0, 0.0, 1.8);
+            if base.distance(player_pos) > GTA_PATROL_SPAWN_RADIUS
+                || nearby_patrol_bots + spec.size as usize > GTA_PATROL_NEARBY_BOT_CAP
+            {
+                pending_index += 1;
+                continue;
+            }
+
+            let spec = self.pending_gta_patrols.remove(pending_index);
+            let Some(cohort_id) = self
+                .mode_state
+                .gta_mut()
+                .map(|gta| gta.register_cohort_spec(&spec))
+            else {
+                break;
+            };
+            let spawned = self.spawn_gta_cohort_bots(
+                cohort_id,
+                spec.faction,
+                spec.size,
+                spec.lieutenants,
+                base,
+                0.0,
+                Some(spec.anchor_id),
+            );
+            self.gta_spawned_cohorts.push(cohort_id);
+            self.gta_patrol_cohort_ids.push(cohort_id);
+            nearby_patrol_bots += spawned;
+            println!(
+                "[gta] patrol {} spawned {} bots within {:.0} m",
+                spec.label, spawned, GTA_PATROL_SPAWN_RADIUS
+            );
+        }
+
         let mut requests: Vec<(u32, GangFaction, u8, usize, f32)> = Vec::new();
         if let Some(gta) = self.mode_state.gta() {
             for event in gta.active_events() {
@@ -2517,6 +2554,8 @@ impl GameApp {
         self.gta_gang_bots
             .retain(|tracked| live.contains(&tracked.cohort_id));
         self.gta_spawned_cohorts
+            .retain(|cohort| live.contains(cohort));
+        self.gta_patrol_cohort_ids
             .retain(|cohort| live.contains(cohort));
     }
 
@@ -3177,7 +3216,11 @@ impl GameApp {
         if self.match_state.phase == RoundPhase::RoundEnd {
             return;
         }
-        let spawn = self.gta_spawn_point(&Vec3::new(0.0, 0.1, -24.0));
+        let spawn = self
+            .map
+            .as_ref()
+            .map(|map| self.gta_spawn_point(&map.spawn_ct))
+            .unwrap_or(Vec3::new(-0.8, 0.25, -42.0));
         self.player.respawn(spawn);
         self.player.deaths = self.player.deaths.saturating_add(1);
         let events = self
@@ -3666,6 +3709,18 @@ impl GameApp {
             return;
         }
         if self.mode_state.mode() == GameMode::Gta {
+            if self.input.was_key_pressed(KeyCode::KeyP) {
+                self.audio.radio_toggle_pause();
+                return;
+            }
+            if self.input.was_key_pressed(KeyCode::F9) {
+                self.audio.radio_previous();
+                return;
+            }
+            if self.input.was_key_pressed(KeyCode::F10) {
+                self.audio.radio_next();
+                return;
+            }
             // Fixer journal overlay [J] / Esc-close, plus the journal's own
             // accept and abandon keys. Kept ahead of the combat hotkeys so the
             // modal never leaks input into the world.
@@ -4408,8 +4463,14 @@ impl GameApp {
         let mut dry_fire = false;
         let mut jammed_now = false;
         let mut weapon_sounds: Vec<SoundId> = Vec::new();
+        let jamming_enabled = self.mode_state.mode() != GameMode::Gta;
         if let Some(w) = self.player.active_weapon_mut() {
-            for event in w.tick(weap_dt) {
+            let weapon_events = if jamming_enabled {
+                w.tick(weap_dt)
+            } else {
+                w.tick_with_jamming(weap_dt, false)
+            };
+            for event in weapon_events {
                 match event {
                     WeaponEvent::ReloadStage(0) => weapon_sounds.push(SoundId::MagRelease),
                     WeaponEvent::ReloadStage(1) => weapon_sounds.push(SoundId::MagDraw),
@@ -4419,7 +4480,12 @@ impl GameApp {
                     WeaponEvent::JamCleared => {}
                 }
             }
-            match w.try_fire(fire_down || click_now, fire_just_pressed) {
+            let fire_result = if jamming_enabled {
+                w.try_fire(fire_down || click_now, fire_just_pressed)
+            } else {
+                w.try_fire_with_jamming(fire_down || click_now, fire_just_pressed, false)
+            };
+            match fire_result {
                 FireResult::Fired => {
                     fired_kind = Some(w.kind);
                     fired_mods = w.mods;
@@ -4716,7 +4782,6 @@ impl GameApp {
                     // force the authored sprint velocity for the capture.
                     bot.vel = Vec3::new(-6.1, 0.0, 0.0);
                 }
-                bot.step_animation(renderer, self.timestep.total_sim_time, sim_dt);
             }
             for (report, alert_pos) in reports {
                 self.match_state.killfeed.push((report, 4.0));
@@ -4785,7 +4850,7 @@ impl GameApp {
             }
         }
         for rp in self.remotes.values_mut() {
-            rp.step(&mut self.physics, renderer, self.sim_anim_time, sim_dt);
+            rp.step(&mut self.physics, sim_dt);
         }
 
         // Physics, Destruction, Ballistics, Explosives (scaled by 10x bullet-time slowdown)
@@ -5037,7 +5102,7 @@ impl GameApp {
         }
     }
 
-    fn draw_frame(&mut self) -> bool {
+    fn draw_frame(&mut self, frame_dt: f32) -> bool {
         let (Some(map), Some(renderer)) = (&self.map, &mut self.renderer) else {
             return false;
         };
@@ -5079,6 +5144,14 @@ impl GameApp {
             let (p, v, _) = self.player.third_person_camera(&self.physics);
             (p, v)
         };
+
+        let anim_dt = frame_dt.clamp(0.0005, 0.05);
+        for bot in &mut self.bots {
+            bot.step_animation(renderer, self.timestep.total_sim_time, anim_dt);
+        }
+        for remote in self.remotes.values_mut() {
+            remote.step_animation(renderer, self.timestep.total_sim_time, anim_dt);
+        }
 
         let mut world_draws = Vec::with_capacity(512);
         map.append_world_draws(&self.destruction, &self.physics, &mut world_draws);
@@ -5413,12 +5486,19 @@ impl GameApp {
             })
             .unwrap_or_default();
         let hold_progress = self.gta_hold.as_ref().map(HoldTimer::progress);
+        let radio_track = self.audio.radio_track_title().map(str::to_owned);
         let gta_hud = self.mode_state.gta().map(|gta| hud_view::GtaHudState {
             state: gta,
             journal_open: self.gta_journal_open,
             journal_index: self.gta_journal_index,
             prompt: self.gta_prompt.clone(),
             hold_progress,
+            mission_target: gta
+                .active_mission()
+                .and_then(|mission| gta_objective_anchor(mission.id, mission.objective)),
+            pulse_time: self.sim_anim_time,
+            radio_track: radio_track.as_deref(),
+            radio_paused: self.audio.radio_paused(),
             prop_markers: &prop_markers,
             gang_markers: &gang_markers,
             view_proj: proj * cam_view,
@@ -6015,7 +6095,7 @@ impl ApplicationHandler for GameApp {
                     self.step_simulation(dt);
                 }
                 self.input.end_frame();
-                if self.draw_frame() {
+                if self.draw_frame(frame_dt) {
                     event_loop.exit();
                     return;
                 }
@@ -6615,6 +6695,19 @@ fn gta_objective_anchor(mission: MissionId, stage: u32) -> Option<Vec3> {
 #[cfg(test)]
 mod character_demo_tests {
     use super::*;
+
+    #[test]
+    fn every_contract_objective_has_a_map_destination() {
+        for mission in MissionId::ALL {
+            for stage in 0..mission.objectives().len() as u32 {
+                assert!(
+                    gta_objective_anchor(mission, stage).is_some(),
+                    "{} objective {stage} should resolve to a map anchor",
+                    mission.title()
+                );
+            }
+        }
+    }
 
     #[test]
     fn rooftop_black_lotus_slot_hosts_silver_fox_and_bodyguards() {

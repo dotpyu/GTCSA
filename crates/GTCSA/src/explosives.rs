@@ -285,6 +285,7 @@ fn detonate_blast(
             .unwrap_or(false);
             if !blocked {
                 let dmg = max_dmg * (1.0 - dist / radius);
+                bot.provoke(player.controller.pos);
                 bot.hp -= dmg;
                 bot.flinch_timer = 0.25;
                 let killed = bot.hp <= 0.0;
