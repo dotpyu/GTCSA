@@ -1,7 +1,9 @@
 mod acoustics;
 mod ballistics;
 mod bots;
+mod character_custom;
 mod character_rig;
+mod city_chunks;
 mod cs2_map_import;
 mod explosives;
 mod gta_persist;
@@ -11,6 +13,7 @@ mod lane_graph;
 mod map_de_snow;
 mod map_hk_cyberpunk;
 mod menu;
+mod metamap;
 mod modes;
 mod net_client;
 mod player;
@@ -18,6 +21,7 @@ mod police_response;
 mod remote_players;
 mod state;
 mod vehicle_glb;
+mod vehicles;
 mod weapons;
 
 use glam::{Mat4, Vec3};
