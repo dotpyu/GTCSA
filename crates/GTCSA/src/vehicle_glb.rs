@@ -770,10 +770,7 @@ mod tests {
     use std::path::PathBuf;
 
     fn asset(name: &str) -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../assets/vehicles")
-            .join(name)
-            .join(format!("{name}.glb"))
+        crate::runtime_paths::asset_path(format!("assets/vehicles/{name}/{name}.glb"))
     }
 
     fn parse(name: &str) -> VehicleGraph {

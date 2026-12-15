@@ -1493,8 +1493,7 @@ mod tests {
             id: String,
             glb: String,
         }
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../assets/models/loot/loot_manifest.json");
+        let path = crate::runtime_paths::asset_path("assets/models/loot/loot_manifest.json");
         let raw = std::fs::read_to_string(&path)
             .unwrap_or_else(|err| panic!("{} is unreadable: {err}", path.display()));
         let manifest: Manifest = serde_json::from_str(&raw).expect("loot manifest parses");
@@ -1521,10 +1520,7 @@ mod tests {
                 .find(|item| item.id == site.item)
                 .expect("checked above");
             assert!(
-                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                    .join("../..")
-                    .join(&item.glb)
-                    .exists(),
+                crate::runtime_paths::asset_path(&item.glb).exists(),
                 "{} prop GLB {} is missing",
                 anchor.anchor.id,
                 item.glb

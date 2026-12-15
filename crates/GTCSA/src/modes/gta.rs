@@ -4066,7 +4066,7 @@ mod tests {
 
     #[test]
     fn fixer_ids_match_the_four_character_asset_folders() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/characters");
+        let root = crate::runtime_paths::asset_path("assets/characters");
         for fixer in FixerId::ALL {
             let dir = root.join(fixer.as_wire());
             let glb = dir.join(format!("{}.glb", fixer.as_wire()));

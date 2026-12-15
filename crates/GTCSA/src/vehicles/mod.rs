@@ -25,8 +25,6 @@ pub mod camera;
 pub mod physics;
 pub mod prop_impact;
 
-use std::path::Path;
-
 use engine_physics::{BodyKinematics, ColliderHandle, HybridPhysicsWorld, RigidBodyHandle};
 use glam::{Quat, Vec3};
 
@@ -344,17 +342,10 @@ impl VehicleRig {
     }
 }
 
-/// Directory holding the committed vehicle GLBs. Cargo runs tests with the
-/// crate root as the working directory, while the game runs from the workspace
-/// root, so try both before falling back to the compile-time manifest path.
+/// Directory holding the committed vehicle GLBs, resolved against the runtime
+/// bundle root (packaged builds ship `assets/` beside the executable).
 pub fn vehicles_asset_dir() -> std::path::PathBuf {
-    let local = Path::new("assets/vehicles");
-    if local.is_dir() {
-        return local.to_path_buf();
-    }
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join("assets/vehicles")
+    crate::runtime_paths::asset_path("assets/vehicles")
 }
 
 /// Loads and parses the committed GLB for a vehicle kind.

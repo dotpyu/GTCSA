@@ -27,11 +27,9 @@ pub const ATTACHMENT_TRI_BUDGET: u32 = 250;
 /// Vertex budget per attachment GLB.
 pub const ATTACHMENT_VERT_BUDGET: u32 = 400;
 
-/// Absolute path of the attachment directory relative to the repo root.
+/// Absolute path of the attachment directory relative to the chosen bundle root.
 pub fn attachment_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(ATTACHMENT_DIR)
+    crate::runtime_paths::asset_path(ATTACHMENT_DIR)
 }
 
 /// Headwear selector.
