@@ -13,6 +13,7 @@ use engine_physics::{HybridPhysicsWorld, RayHit, cast_ray};
 use glam::Vec3;
 
 use crate::map_hk_cyberpunk::v022_roads;
+use crate::metamap::schema::{CityMetaMap, LaneKindTag};
 
 /// One drivable rectangle from [`v022_roads::DRIVABLE_SURFACES`], in the XZ
 /// plane (`min`/`max` are `(x, z)`).
@@ -41,6 +42,10 @@ pub trait LaneSource {
 }
 
 /// The Level Designer's authored HK road network (`map_hk_v022_roads`).
+///
+/// Since v0.2.3 the tables in `map_hk_v022_roads` are derived from the
+/// serializable [`CityMetaMap`] fixture, so this source is the v0.2.2 *view* of
+/// the metamap rather than a second hardcoded network.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct AuthoredRoadSource;
 
@@ -56,6 +61,70 @@ impl LaneSource for AuthoredRoadSource {
     fn graph(&self) -> LaneGraph {
         LaneGraph::from_authored_roads()
     }
+}
+
+/// Lane source backed by the city metamap document itself.
+///
+/// This is the seam workstream C1 and the city-scale traffic use: point it at
+/// the final `assets/maps/hk_downtown/metamap.json` and the A* search, pure
+/// pursuit and police rules keep working unchanged.
+#[derive(Clone, Copy, Debug)]
+pub struct MetaMapLaneSource {
+    map: &'static CityMetaMap,
+}
+
+impl MetaMapLaneSource {
+    /// Points the driving layer at any metamap document (C1's city asset).
+    #[allow(dead_code)]
+    pub fn new(map: &'static CityMetaMap) -> Self {
+        Self { map }
+    }
+
+    /// The embedded Central hero-block document.
+    #[allow(dead_code)]
+    pub fn city() -> Self {
+        Self {
+            map: crate::metamap::schema::central_v022_fixture(),
+        }
+    }
+
+    /// Document behind this source.
+    #[allow(dead_code)]
+    pub fn map(&self) -> &'static CityMetaMap {
+        self.map
+    }
+}
+
+impl LaneSource for MetaMapLaneSource {
+    fn name(&self) -> &'static str {
+        "hk_downtown_metamap"
+    }
+
+    fn corridors(&self) -> Vec<RoadCorridor> {
+        meta_map_corridors(self.map)
+    }
+
+    fn graph(&self) -> LaneGraph {
+        LaneGraph::from_metamap(self.map)
+    }
+}
+
+/// Drivable corridors for a metamap: every lane envelope, labelled by road
+/// class. Consecutive lanes of the same class therefore share one corridor id,
+/// which is all the route validator needs for "on a drivable surface" checks.
+pub fn meta_map_corridors(map: &CityMetaMap) -> Vec<RoadCorridor> {
+    map.lanes
+        .iter()
+        .map(|lane| {
+            let (a, b) = map.lane_ends(lane.id).unwrap_or((Vec3::ZERO, Vec3::ZERO));
+            let half = lane.width_m * 0.5;
+            RoadCorridor {
+                id: lane.class.label(),
+                min: [a.x.min(b.x) - half, a.z.min(b.z) - half],
+                max: [a.x.max(b.x) + half, a.z.max(b.z) + half],
+            }
+        })
+        .collect()
 }
 
 /// Converts the authored drivable surfaces into validation corridors.
@@ -86,7 +155,7 @@ pub struct LaneNode {
     pub speed_limit: f32,
     /// True for an authored stop (cash-route beat, fixer venue or MTR exit).
     pub stop: bool,
-    pub stop_id: Option<&'static str>,
+    pub stop_id: Option<String>,
     /// Touches a junction link, so the graph permits a tight turn here.
     pub junction: bool,
 }
@@ -164,7 +233,7 @@ impl LaneGraph {
                     corridor: corridor_of(node.pos),
                     speed_limit,
                     stop: node.stop.is_some(),
-                    stop_id: node.stop,
+                    stop_id: node.stop.map(str::to_owned),
                     junction: junction[index],
                 }
             })
@@ -202,7 +271,86 @@ impl LaneGraph {
 
     /// Authored stop node for a cash-route / fixer / exit label.
     pub fn stop_node(&self, id: &str) -> Option<usize> {
-        self.nodes.iter().position(|node| node.stop_id == Some(id))
+        self.nodes
+            .iter()
+            .position(|node| node.stop_id.as_deref() == Some(id))
+    }
+
+    /// Builds the searchable graph straight from a metamap document.
+    ///
+    /// The metamap keeps every authored lane (dynamic blockages are applied by
+    /// [`crate::metamap::spatial_index`] / [`crate::metamap::traffic_ai`]), and
+    /// the posted limit and junction flags come from the document's lane tags.
+    /// This is the source the city-scale traffic and workstream C1 use; the
+    /// v0.2.2 callers still go through [`AuthoredRoadSource`], which layers the
+    /// level designer's permanent obstruction list on top.
+    pub fn from_metamap(map: &CityMetaMap) -> Self {
+        let corridors = meta_map_corridors(map);
+        let corridor_of = |pos: Vec3| {
+            corridors
+                .iter()
+                .position(|corridor| corridor.contains(pos, 0.0))
+                .unwrap_or(0)
+        };
+        let mut junction = vec![false; map.nodes.len()];
+        for lane in &map.lanes {
+            if lane.two_way || lane.lane_kind == LaneKindTag::Junction {
+                junction[lane.from_node as usize] = true;
+                junction[lane.to_node as usize] = true;
+            }
+        }
+        let nodes: Vec<LaneNode> = map
+            .nodes
+            .iter()
+            .map(|node| {
+                let posted = |carriageway_only: bool| {
+                    map.lanes
+                        .iter()
+                        .filter(|lane| {
+                            lane.from_node == node.id || (lane.two_way && lane.to_node == node.id)
+                        })
+                        .filter(|lane| !carriageway_only || lane.lane_kind == LaneKindTag::Road)
+                        .map(|lane| lane.speed_limit_mps)
+                        .fold(0.0f32, f32::max)
+                };
+                let speed_limit = if posted(true) > 0.0 {
+                    posted(true)
+                } else if posted(false) > 0.0 {
+                    posted(false)
+                } else {
+                    5.0
+                };
+                LaneNode {
+                    pos: node.pos,
+                    corridor: corridor_of(node.position()),
+                    speed_limit,
+                    stop: node.stop.is_some(),
+                    stop_id: node.stop.clone(),
+                    junction: junction[node.id as usize],
+                }
+            })
+            .collect();
+        let mut edges = Vec::with_capacity(map.lanes.len() * 2);
+        for lane in &map.lanes {
+            edges.push(LaneEdge {
+                from: lane.from_node as usize,
+                to: lane.to_node as usize,
+                speed_limit: lane.speed_limit_mps,
+            });
+            if lane.two_way {
+                edges.push(LaneEdge {
+                    from: lane.to_node as usize,
+                    to: lane.from_node as usize,
+                    speed_limit: lane.speed_limit_mps,
+                });
+            }
+        }
+        Self {
+            source: "hk_downtown_metamap",
+            nodes,
+            edges,
+            blocked: Vec::new(),
+        }
     }
 
     #[allow(dead_code)]
@@ -1193,6 +1341,66 @@ mod tests {
             !report.min_turn_radius.is_finite() || report.min_turn_radius >= 5.0,
             "cruising turn radius {:.2} m is below 5 m",
             report.min_turn_radius
+        );
+    }
+
+    #[test]
+    fn metamap_source_reproduces_the_authored_driving_graph() {
+        // The v0.2.3 migration moved the lane tables into the serializable
+        // metamap fixture; the driving graph must stay bit-for-bit identifiable.
+        let authored = LaneGraph::from_source(&AuthoredRoadSource);
+        let source = MetaMapLaneSource::city();
+        assert_eq!(source.name(), "hk_downtown_metamap");
+        let graph = LaneGraph::from_source(&source);
+        assert_eq!(graph.source, "hk_downtown_metamap");
+        assert_eq!(graph.nodes.len(), authored.nodes.len());
+        for (authored, metamap) in authored.nodes.iter().zip(&graph.nodes) {
+            assert_eq!(authored.pos, metamap.pos);
+            assert_eq!(authored.stop, metamap.stop);
+            assert_eq!(authored.junction, metamap.junction);
+            assert!(
+                (authored.speed_limit - metamap.speed_limit).abs() < 1e-4,
+                "{} posted {:.2} vs {:.2}",
+                authored.pos[0],
+                authored.speed_limit,
+                metamap.speed_limit
+            );
+        }
+        // The only difference is the level designer's permanently pruned tram
+        // links, which the authored source drops and the raw document keeps.
+        assert_eq!(
+            graph.edges.len(),
+            authored.edges.len() + authored.blocked.len()
+        );
+        for edge in &authored.edges {
+            assert!(
+                graph
+                    .edges
+                    .iter()
+                    .any(|other| other.from == edge.from && other.to == edge.to),
+                "metamap graph lost edge {}->{}",
+                edge.from,
+                edge.to
+            );
+        }
+        let corridors = source.corridors();
+        for node in &graph.nodes {
+            assert!(
+                corridors
+                    .iter()
+                    .any(|corridor| corridor.contains(Vec3::from(node.pos), 1.5)),
+                "node {:?} is off the metamap corridors",
+                node.pos
+            );
+        }
+        assert!(
+            plan_lane_path(
+                &graph,
+                Vec3::new(-86.0, 0.1, -9.05),
+                Vec3::new(-62.0, 0.1, -14.95)
+            )
+            .is_some(),
+            "metamap source must answer police routing"
         );
     }
 
