@@ -1244,12 +1244,23 @@ pub fn gang_cohort_specs() -> Vec<CohortSpec> {
             "L2 SKYBRIDGE WATCH",
             1,
             1,
-            Some(MissionId::CanalCourier),
+            Some(MissionId::DataCathedral),
         ),
         spec(
             GangFaction::BlackLotus,
             "mission_inspection_rooftop",
             "ROOFTOP RELAY WATCH",
+            2,
+            1,
+            Some(MissionId::DataCathedral),
+        ),
+        // Kieran's ledger van: the courier's only street-level guard detail,
+        // parked at the final drop so the contract always has a linked cohort
+        // to wipe even when it is accepted from the Central storefront spawn.
+        spec(
+            GangFaction::KowloonChrome,
+            "cash_route_final_drop",
+            "LEDGER VAN CREW",
             2,
             1,
             Some(MissionId::CanalCourier),
@@ -2374,6 +2385,15 @@ impl GtaState {
 
     pub fn cohort(&self, id: u32) -> Option<&GangCohort> {
         self.cohorts.iter().find(|cohort| cohort.id == id)
+    }
+
+    /// Drops a cohort from the registry. The host retires an active patrol when
+    /// the nearby-body cap forces a nearer venue to take its place; its bodies
+    /// leave in the host's next despawn pass.
+    pub fn retire_cohort(&mut self, id: u32) -> bool {
+        let before = self.cohorts.len();
+        self.cohorts.retain(|cohort| cohort.id != id);
+        self.cohorts.len() != before
     }
 
     pub fn active_cohorts(&self) -> usize {
@@ -3609,8 +3629,18 @@ mod tests {
     #[test]
     fn phase4a_cohort_specs_cover_every_gang_anchor() {
         let specs = gang_cohort_specs();
-        assert_eq!(specs.len(), 5);
+        assert_eq!(specs.len(), 6);
         assert!(specs.iter().all(|spec| spec.size <= 2));
+        // Every contract must have at least one linked patrol, otherwise a
+        // contract accepted from the storefront spawn would have no guards to
+        // wipe and could never pay its kill objective.
+        for mission in MissionId::ALL {
+            assert!(
+                specs.iter().any(|spec| spec.mission == Some(mission)),
+                "{} has no linked gang cohort",
+                mission.title()
+            );
+        }
         let mut anchors = Vec::new();
         for spec in &specs {
             assert!(GangFaction::ALL.contains(&spec.faction));

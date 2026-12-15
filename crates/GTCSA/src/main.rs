@@ -74,6 +74,8 @@ use crate::weapons::{
 
 const GTA_PATROL_SPAWN_RADIUS: f32 = 32.0;
 const GTA_PATROL_NEARBY_BOT_CAP: usize = 4;
+/// A patrol body this close to the player counts toward the nearby cap.
+const GTA_PATROL_NEARBY_RADIUS: f32 = 60.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ScreenshotPose {
@@ -259,7 +261,8 @@ struct GameApp {
     gta_gang_bots: Vec<GtaGangBot>,
     /// Static patrols activate when the player approaches their anchor.
     pending_gta_patrols: Vec<CohortSpec>,
-    gta_patrol_cohort_ids: Vec<u32>,
+    /// Active catalogue patrols with the spec they were spawned from.
+    gta_patrols: Vec<GtaActivePatrol>,
     /// Cohort ids already spawned as bodied bots (patrols + event guards).
     gta_spawned_cohorts: Vec<u32>,
     /// `--gta-view <anchor_id>` teleports the player to any Phase 3a anchor.
@@ -847,7 +850,7 @@ impl GameApp {
             gta_prop_sites: Vec::new(),
             gta_gang_bots: Vec::new(),
             pending_gta_patrols: Vec::new(),
-            gta_patrol_cohort_ids: Vec::new(),
+            gta_patrols: Vec::new(),
             gta_spawned_cohorts: Vec::new(),
             gta_view_debug,
             gta_event_debug,
@@ -1079,7 +1082,7 @@ impl GameApp {
         self.gta_hold = None;
         self.gta_gang_bots.clear();
         self.pending_gta_patrols.clear();
-        self.gta_patrol_cohort_ids.clear();
+        self.gta_patrols.clear();
         self.gta_spawned_cohorts.clear();
         self.gta_boss = None;
         self.gta_save_accum = 0.0;
@@ -1478,9 +1481,15 @@ impl GameApp {
         Some(weapon.transform_point3(local))
     }
 
-    /// Uses the level's safe CT/safehouse spawn rather than a storefront beside
-    /// the Des Voeux gang patrol.
+    /// GTA sandbox spawn: the Des Voeux storefront pavement on the HK map, so a
+    /// wasted player wakes inside the open city instead of the v0.2.0 CT plaza.
+    /// Imported levels keep their own CT spawn.
     fn gta_spawn_point(&self, fallback: &Vec3) -> Vec3 {
+        if self.match_state.map_name == "HK CYBERPUNK" {
+            if let Some(spawn) = crate::map_hk_cyberpunk::gta_spawn_point() {
+                return spawn;
+            }
+        }
         *fallback
     }
 
@@ -1723,8 +1732,9 @@ impl GameApp {
         index
     }
 
-    /// Queues the catalogue patrols; `sync_gta_gang_spawns` activates them only
-    /// when the player approaches an anchor.
+    /// Queues the catalogue patrols. `sync_gta_gang_spawns` activates one when
+    /// the player approaches its anchor, immediately when it guards the active
+    /// contract, and replaces the farthest nearby patrol if the body cap is full.
     fn spawn_gta_gang_patrols(&mut self) {
         let specs = gang_cohort_specs();
         self.pending_gta_patrols = specs.clone();
@@ -1921,25 +1931,77 @@ impl GameApp {
     fn sync_gta_gang_spawns(&mut self) {
         use crate::map_hk_cyberpunk::v022_gta_anchors as anchors;
         let player_pos = self.player.controller.pos;
-        let mut nearby_patrol_bots = self
-            .gta_gang_bots
+        let contract = self
+            .mode_state
+            .gta()
+            .and_then(|gta| gta.active_mission().map(|mission| mission.id));
+        let active: Vec<(u32, CohortSpec, usize, Vec3)> = self
+            .gta_patrols
             .iter()
-            .filter(|tracked| self.gta_patrol_cohort_ids.contains(&tracked.cohort_id))
-            .filter_map(|tracked| self.bots.get(tracked.bot_index))
-            .filter(|bot| bot.alive && bot.pos.distance(player_pos) <= 60.0)
-            .count();
-        let mut pending_index = 0;
-        while pending_index < self.pending_gta_patrols.len() {
-            let spec = &self.pending_gta_patrols[pending_index];
-            let base = Vec3::from(spec.pos) + Vec3::new(0.0, 0.0, 1.8);
-            if base.distance(player_pos) > GTA_PATROL_SPAWN_RADIUS
-                || nearby_patrol_bots + spec.size as usize > GTA_PATROL_NEARBY_BOT_CAP
-            {
-                pending_index += 1;
-                continue;
-            }
+            .map(|patrol| {
+                let bots = self
+                    .gta_gang_bots
+                    .iter()
+                    .filter(|tracked| tracked.cohort_id == patrol.cohort_id)
+                    .filter_map(|tracked| self.bots.get(tracked.bot_index))
+                    .filter(|bot| bot.alive)
+                    .count();
+                (
+                    patrol.cohort_id,
+                    patrol.spec.clone(),
+                    bots,
+                    Vec3::from(patrol.spec.pos),
+                )
+            })
+            .collect();
+        let plan = plan_gta_patrols(&self.pending_gta_patrols, &active, player_pos, contract);
 
-            let spec = self.pending_gta_patrols.remove(pending_index);
+        // Retire the patrols the plan replaces; their spec goes back to the tail
+        // of the queue so the venue can reactivate when the player returns.
+        for cohort_id in &plan.dismiss {
+            if let Some(index) = self
+                .gta_patrols
+                .iter()
+                .position(|patrol| patrol.cohort_id == *cohort_id)
+            {
+                let patrol = self.gta_patrols.remove(index);
+                self.pending_gta_patrols.push(patrol.spec);
+            }
+            if let Some(gta) = self.mode_state.gta_mut() {
+                gta.retire_cohort(*cohort_id);
+            }
+            let bodies: Vec<usize> = self
+                .gta_gang_bots
+                .iter()
+                .filter(|tracked| tracked.cohort_id == *cohort_id)
+                .map(|tracked| tracked.bot_index)
+                .collect();
+            for index in bodies {
+                if let Some(bot) = self.bots.get_mut(index) {
+                    if bot.alive {
+                        bot.alive = false;
+                        bot.sync_colliders(&mut self.physics);
+                    }
+                }
+            }
+            println!("[gta] patrol cohort {cohort_id} retired for a nearer venue");
+        }
+
+        // Resolve the specs before the queue shifts, then drop the queued rows
+        // from the back so the earlier indices stay valid.
+        let specs: Vec<CohortSpec> = plan
+            .spawn
+            .iter()
+            .filter_map(|index| self.pending_gta_patrols.get(*index).cloned())
+            .collect();
+        let mut queued = plan.spawn.clone();
+        queued.sort_unstable();
+        queued.dedup();
+        for index in queued.into_iter().rev() {
+            self.pending_gta_patrols.remove(index);
+        }
+        for spec in specs {
+            let base = Vec3::from(spec.pos) + Vec3::new(0.0, 0.0, 1.8);
             let Some(cohort_id) = self
                 .mode_state
                 .gta_mut()
@@ -1957,12 +2019,18 @@ impl GameApp {
                 Some(spec.anchor_id),
             );
             self.gta_spawned_cohorts.push(cohort_id);
-            self.gta_patrol_cohort_ids.push(cohort_id);
-            nearby_patrol_bots += spawned;
             println!(
-                "[gta] patrol {} spawned {} bots within {:.0} m",
-                spec.label, spawned, GTA_PATROL_SPAWN_RADIUS
+                "[gta] patrol {} spawned {} bots at {:.1} m{}",
+                spec.label,
+                spawned,
+                base.distance(player_pos),
+                if contract.is_some() && spec.mission == contract {
+                    " (contract guard)"
+                } else {
+                    ""
+                }
             );
+            self.gta_patrols.push(GtaActivePatrol { cohort_id, spec });
         }
 
         let mut requests: Vec<(u32, GangFaction, u8, usize, f32)> = Vec::new();
@@ -2598,8 +2666,8 @@ impl GameApp {
             .retain(|tracked| live.contains(&tracked.cohort_id));
         self.gta_spawned_cohorts
             .retain(|cohort| live.contains(cohort));
-        self.gta_patrol_cohort_ids
-            .retain(|cohort| live.contains(cohort));
+        self.gta_patrols
+            .retain(|patrol| live.contains(&patrol.cohort_id));
     }
 
     /// Street anchors the wanted response force can spawn on.
@@ -6274,6 +6342,109 @@ impl GtaBoss {
     const REPUTATION: i32 = 150;
 }
 
+/// One live catalogue patrol and the spec it spawned from, so a retired patrol
+/// can be re-queued without rebuilding the catalogue.
+#[derive(Clone, Debug)]
+struct GtaActivePatrol {
+    cohort_id: u32,
+    spec: CohortSpec,
+}
+
+/// What [`plan_gta_patrols`] decides for one tick.
+#[derive(Debug, Default, PartialEq)]
+struct GtaPatrolPlan {
+    /// Cohorts the host retires to free room under the nearby body cap.
+    dismiss: Vec<u32>,
+    /// Indices into the pending queue, in activation order.
+    spawn: Vec<usize>,
+}
+
+/// Deterministic patrol activation.
+///
+/// Rules, in order:
+/// 1. The active contract's linked patrol always activates, even when the player
+///    is farther than [`GTA_PATROL_SPAWN_RADIUS`]; an empty venue could never pay
+///    the wipe. Contract guards are also never dismissed.
+/// 2. Other patrols activate once the player is within the activation radius and
+///    the nearby body budget allows them.
+/// 3. When the budget is full, a queued patrol whose venue is at least 1 m
+///    nearer than the farthest active patrol retires that patrol and takes its
+///    place. Because a replacement must be nearer than its victim, the queue
+///    cannot ping-pong on the same tick and a nearby venue cannot be starved.
+fn plan_gta_patrols(
+    pending: &[CohortSpec],
+    active: &[(u32, CohortSpec, usize, Vec3)],
+    player_pos: Vec3,
+    contract: Option<MissionId>,
+) -> GtaPatrolPlan {
+    let mut plan = GtaPatrolPlan::default();
+    let mut nearby_bots: usize = active
+        .iter()
+        .filter(|(_, _, bots, pos)| {
+            *bots > 0 && pos.distance(player_pos) <= GTA_PATROL_NEARBY_RADIUS
+        })
+        .map(|(_, _, bots, _)| *bots)
+        .sum();
+    for (index, spec) in pending.iter().enumerate() {
+        let base = Vec3::from(spec.pos) + Vec3::new(0.0, 0.0, 1.8);
+        let distance = base.distance(player_pos);
+        let required = contract.is_some() && spec.mission == contract;
+        if !required && distance > GTA_PATROL_SPAWN_RADIUS {
+            continue;
+        }
+        let size = spec.size.max(1) as usize;
+        if nearby_bots + size <= GTA_PATROL_NEARBY_BOT_CAP {
+            plan.spawn.push(index);
+            if distance <= GTA_PATROL_NEARBY_RADIUS {
+                nearby_bots += size;
+            }
+            continue;
+        }
+        let mut victim: Option<(usize, f32)> = None;
+        for (slot, (cohort_id, active_spec, bots, pos)) in active.iter().enumerate() {
+            if plan.dismiss.contains(cohort_id) || *bots == 0 {
+                continue;
+            }
+            if contract.is_some() && active_spec.mission == contract {
+                continue;
+            }
+            let active_distance = pos.distance(player_pos);
+            if active_distance > GTA_PATROL_NEARBY_RADIUS {
+                continue; // its bodies are outside the nearby budget
+            }
+            if active_distance < distance + 1.0 {
+                continue;
+            }
+            if *bots + GTA_PATROL_NEARBY_BOT_CAP < nearby_bots + size {
+                continue;
+            }
+            if victim.is_none_or(|(_, farthest)| active_distance > farthest) {
+                victim = Some((slot, active_distance));
+            }
+        }
+        match victim {
+            Some((slot, _)) => {
+                let (cohort_id, _, bots, pos) = &active[slot];
+                plan.dismiss.push(*cohort_id);
+                if pos.distance(player_pos) <= GTA_PATROL_NEARBY_RADIUS {
+                    nearby_bots = nearby_bots.saturating_sub(*bots);
+                }
+                plan.spawn.push(index);
+                if distance <= GTA_PATROL_NEARBY_RADIUS {
+                    nearby_bots += size;
+                }
+            }
+            // Mandatory contract guard: the venue may never stay empty.
+            None if required => {
+                plan.spawn.push(index);
+                nearby_bots += size;
+            }
+            None => {}
+        }
+    }
+    plan
+}
+
 impl GtaPropSite {
     /// Shot target: floor anchor raised to the physical mount.
     fn shot_center(&self) -> Vec3 {
@@ -6730,22 +6901,61 @@ fn fixer_id_for_index(index: usize) -> MissionId {
     .mission()
 }
 
+/// Contract objective destinations, one Phase 3a anchor id per objective.
+///
+/// The table is explicit because the venue catalogue has fewer beats than a
+/// contract has objectives (the Neon Dragon has two), and clamping the last
+/// objective onto the last beat could leave "leave the street" or "hand off to
+/// Kieran" pointing at the wrong venue. Every id below resolves to an existing
+/// anchor on a modelled walkable deck that the GTA spawn can reach.
+const GTA_OBJECTIVE_ANCHORS: [(MissionId, [&str; 3]); 4] = [
+    (
+        MissionId::NeonShakedown,
+        [
+            "mission_neon_dragon_entry",
+            "mission_neon_dragon_cashier",
+            "mission_tram_heist_mtr_exit",
+        ],
+    ),
+    (
+        MissionId::CanalCourier,
+        [
+            "cash_route_armored_pickup",
+            "cash_route_tram_stop_transfer",
+            "fixer_kieran_vance",
+        ],
+    ),
+    (
+        MissionId::DataCathedral,
+        [
+            "mission_inspection_l2_skybridge",
+            "mission_inspection_l3_skybridge",
+            "mission_inspection_rooftop",
+        ],
+    ),
+    (
+        MissionId::HarbourHaul,
+        [
+            "mission_warehouse_contraband_crates",
+            "mission_warehouse_loading_shutter",
+            "mission_tram_heist_east_switch",
+        ],
+    ),
+];
+
+/// Anchor id a contract objective resolves to.
+fn gta_objective_anchor_id(mission: MissionId, stage: u32) -> Option<&'static str> {
+    let (_, anchors) = GTA_OBJECTIVE_ANCHORS
+        .iter()
+        .find(|(id, _)| *id == mission)?;
+    anchors.get(stage as usize).copied()
+}
+
 /// Maps a Phase 2 contract objective onto a Phase 3a mission anchor (the four
 /// catalogue missions stand in for the Fixer GLB vignettes until Phase 3).
 fn gta_objective_anchor(mission: MissionId, stage: u32) -> Option<Vec3> {
-    use crate::map_hk_cyberpunk::v022_gta_anchors as anchors;
-    let mapped = match mission {
-        MissionId::NeonShakedown => anchors::MissionId::NeonDragon,
-        MissionId::CanalCourier => anchors::MissionId::DesVoeuxWarehouse,
-        MissionId::DataCathedral => anchors::MissionId::MidLevelsInspection,
-        MissionId::HarbourHaul => anchors::MissionId::TramHeist,
-    };
-    let mut stages: Vec<&anchors::MissionAnchor> = anchors::mission_anchors_for(mapped).collect();
-    if stages.is_empty() {
-        return None;
-    }
-    stages.sort_by_key(|anchor| anchor.stage);
-    Some(stages[(stage as usize).min(stages.len() - 1)].anchor.pos)
+    let id = gta_objective_anchor_id(mission, stage)?;
+    crate::map_hk_cyberpunk::v022_gta_anchors::anchor_by_id(id).map(|anchor| anchor.pos)
 }
 
 #[cfg(test)]
@@ -6753,16 +6963,165 @@ mod character_demo_tests {
     use super::*;
 
     #[test]
-    fn every_contract_objective_has_a_map_destination() {
+    fn every_contract_objective_is_reachable_from_the_gta_spawn() {
+        use crate::map_hk_cyberpunk as hk;
+        let spawn = hk::gta_spawn_point().expect("HK map exposes a GTA storefront spawn");
         for mission in MissionId::ALL {
-            for stage in 0..mission.objectives().len() as u32 {
+            let objectives = mission.objectives();
+            for stage in 0..objectives.len() as u32 {
+                let id = gta_objective_anchor_id(mission, stage).unwrap_or_else(|| {
+                    panic!("{} objective {stage} has no anchor id", mission.title())
+                });
+                let anchor = hk::anchor_by_id(id).unwrap_or_else(|| {
+                    panic!(
+                        "{} objective {stage} points at unknown anchor {id}",
+                        mission.title()
+                    )
+                });
                 assert!(
-                    gta_objective_anchor(mission, stage).is_some(),
-                    "{} objective {stage} should resolve to a map anchor",
+                    hk::inside_playable_bounds(anchor.pos),
+                    "{} objective {stage} ({id}) escapes PLAYABLE_BOUNDS",
+                    mission.title()
+                );
+                assert!(
+                    hk::gta_deck_is_reachable(anchor.pos, 0.20),
+                    "{} objective {stage} ({id}) at {:.2} m is on a deck the GTA spawn cannot reach",
+                    mission.title(),
+                    anchor.pos.y
+                );
+                let props: Vec<_> = hk::mission_props_for(id).collect();
+                assert_eq!(
+                    props.len(),
+                    1,
+                    "{} objective {stage} ({id}) has no objective prop",
+                    mission.title()
+                );
+                let prop = hk::mission_prop_position(props[0]).expect("prop anchor resolves");
+                assert!(
+                    prop.distance(anchor.pos) <= 2.5,
+                    "{} objective {stage} prop is not at its anchor",
+                    mission.title()
+                );
+                // Objective distances are measured from the GTA spawn, not from
+                // the v0.2.0 CT plaza.
+                let from_spawn = spawn.distance(anchor.pos);
+                assert!(
+                    from_spawn <= 160.0,
+                    "{} objective {stage} ({id}) is {from_spawn:.1} m from the GTA spawn",
+                    mission.title()
+                );
+                let from_ct = Vec3::new(-0.8, 0.25, -42.0).distance(anchor.pos);
+                assert!(
+                    (from_spawn - from_ct).abs() > 1.0,
+                    "{} objective {stage} still measures from the CT plaza",
                     mission.title()
                 );
             }
         }
+    }
+
+    #[test]
+    fn contract_guards_spawn_without_a_nearby_patrol() {
+        let pending = gang_cohort_specs();
+        // The player stands at the storefront spawn, far from every venue.
+        let spawn = crate::map_hk_cyberpunk::gta_spawn_point().expect("GTA spawn");
+        for mission in MissionId::ALL {
+            let plan = plan_gta_patrols(&pending, &[], spawn, Some(mission));
+            let spec = plan
+                .spawn
+                .iter()
+                .map(|index| &pending[*index])
+                .find(|spec| spec.mission == Some(mission))
+                .unwrap_or_else(|| {
+                    panic!(
+                        "{} accepted away from its venue got no patrol",
+                        mission.title()
+                    )
+                });
+            let distance = Vec3::from(spec.pos).distance(spawn);
+            assert!(
+                distance > GTA_PATROL_SPAWN_RADIUS,
+                "{} guard is only {distance:.1} m away; the test needs a far venue",
+                mission.title()
+            );
+
+            // The rules must be able to pay the wipe for that cohort.
+            let mut gta = crate::modes::GtaState::new();
+            assert!(!gta.accept_mission(mission).is_empty());
+            let cohort = gta.register_cohort_spec(spec);
+            assert!(
+                gta.apply_cohort_casualties(cohort, spec.size.max(1)),
+                "{} cohort could not be wiped",
+                mission.title()
+            );
+        }
+    }
+
+    #[test]
+    fn nearby_cap_replaces_the_farthest_patrol_deterministically() {
+        let spec = |label: &'static str, z: f32| CohortSpec {
+            faction: GangFaction::NeonDragons,
+            anchor: 0,
+            anchor_id: "mission_neon_dragon_entry",
+            label,
+            pos: [0.0, 0.2, z],
+            size: 2,
+            lieutenants: 0,
+            mission: None,
+        };
+        let pending = vec![spec("NEAR", 5.0), spec("MID", 20.0)];
+        // A full budget of four nearby patrol bodies already stands 15 m away.
+        let active = vec![(
+            7u32,
+            CohortSpec {
+                faction: GangFaction::KowloonChrome,
+                anchor: 0,
+                anchor_id: "mission_warehouse_contraband_crates",
+                label: "OLD",
+                pos: [0.0, 0.2, 15.0],
+                size: 4,
+                lieutenants: 0,
+                mission: None,
+            },
+            4usize,
+            Vec3::new(0.0, 0.2, 15.0),
+        )];
+        let player = Vec3::ZERO;
+
+        let plan = plan_gta_patrols(&pending, &active, player, None);
+        assert_eq!(
+            plan,
+            plan_gta_patrols(&pending, &active, player, None),
+            "patrol activation must be deterministic"
+        );
+        assert_eq!(plan.dismiss, vec![7], "the farthest patrol steps aside");
+        assert_eq!(
+            plan.spawn,
+            vec![0, 1],
+            "both nearby patrols activate instead of one queueing forever"
+        );
+
+        // The contract's own guards are never dismissed for a queued patrol.
+        let contract = vec![(
+            9u32,
+            CohortSpec {
+                faction: GangFaction::NeonDragons,
+                anchor: 0,
+                anchor_id: "mission_neon_dragon_entry",
+                label: "CONTRACT",
+                pos: [0.0, 0.2, 15.0],
+                size: 4,
+                lieutenants: 0,
+                mission: Some(MissionId::NeonShakedown),
+            },
+            4usize,
+            Vec3::new(0.0, 0.2, 15.0),
+        )];
+        let guarded = plan_gta_patrols(&pending, &contract, player, Some(MissionId::NeonShakedown));
+        assert!(
+            guarded.dismiss.is_empty(),
+            "the active contract's guards must never be retired"
+        );
     }
 
     #[test]

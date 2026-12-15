@@ -81,7 +81,10 @@ pub struct WeaponSpec {
     pub struct_damage: f32, // damage to walls, props, and surface armor
     pub carve_radius: f32,  // destruction crater radius (m)
     pub armor_pen: f32,
-    pub muzzle_speed: f32, // physical bullet speed in m/s
+    /// Physical bullet travel speed in m/s. v0.2.3-base3 doubled every ballistic
+    /// value (damage, penetration, fire rate and recoil are unchanged) so tracers
+    /// cross the Central blocks in roughly half the time.
+    pub muzzle_speed: f32,
     pub penetration_power: f32,
     pub mag_size: u32,
     pub reload_time: f32,
@@ -111,7 +114,7 @@ impl WeaponKind {
                 struct_damage: 12.5,
                 carve_radius: 0.065,
                 armor_pen: 0.80,
-                muzzle_speed: 85.0,
+                muzzle_speed: 170.0,
                 penetration_power: 2.6,
                 mag_size: 60,
                 reload_time: 1.8,
@@ -134,7 +137,7 @@ impl WeaponKind {
                 struct_damage: 8.5,
                 carve_radius: 0.050,
                 armor_pen: 0.72,
-                muzzle_speed: 92.0,
+                muzzle_speed: 184.0,
                 penetration_power: 1.6,
                 mag_size: 60,
                 reload_time: 1.7,
@@ -157,7 +160,7 @@ impl WeaponKind {
                 struct_damage: 4.5,
                 carve_radius: 0.035,
                 armor_pen: 0.56,
-                muzzle_speed: 72.0,
+                muzzle_speed: 144.0,
                 penetration_power: 0.9,
                 mag_size: 64,
                 reload_time: 1.4,
@@ -180,7 +183,7 @@ impl WeaponKind {
                 struct_damage: 7.5,
                 carve_radius: 0.045,
                 armor_pen: 0.65,
-                muzzle_speed: 74.0,
+                muzzle_speed: 148.0,
                 penetration_power: 1.4,
                 mag_size: 8,
                 reload_time: 2.2,
@@ -203,7 +206,7 @@ impl WeaponKind {
                 struct_damage: 55.0,
                 carve_radius: 0.140,
                 armor_pen: 0.98,
-                muzzle_speed: 145.0,
+                muzzle_speed: 290.0,
                 penetration_power: 6.5,
                 mag_size: 12,
                 reload_time: 2.4,
@@ -226,7 +229,7 @@ impl WeaponKind {
                 struct_damage: 14.0,
                 carve_radius: 0.060,
                 armor_pen: 0.93,
-                muzzle_speed: 78.0,
+                muzzle_speed: 156.0,
                 penetration_power: 2.8,
                 mag_size: 16,
                 reload_time: 1.5,
@@ -797,6 +800,68 @@ mod tests {
             let p = awp.reload_progress();
             assert!(p + 1e-5 >= last);
             last = p;
+        }
+    }
+
+    /// v0.2.3-base3 fix 1: every ballistic round now travels twice as fast while
+    /// the per-weapon speed ratios, damage, penetration and fire rate stay put.
+    #[test]
+    fn ballistic_bullet_speeds_double_and_keep_their_ratios() {
+        // (weapon, shipped v0.2.3-base2 speed, new speed)
+        const SPEEDS: [(WeaponKind, f32, f32); 6] = [
+            (WeaponKind::Mp9, 72.0, 144.0),
+            (WeaponKind::Shotgun, 74.0, 148.0),
+            (WeaponKind::Deagle, 78.0, 156.0),
+            (WeaponKind::Ak47, 85.0, 170.0),
+            (WeaponKind::M4A4, 92.0, 184.0),
+            (WeaponKind::Awp, 145.0, 290.0),
+        ];
+        for (kind, old, new) in SPEEDS {
+            let spec = kind.spec();
+            assert_eq!(
+                spec.muzzle_speed, new,
+                "{} should fly at {new} m/s",
+                spec.name
+            );
+            assert!(
+                (spec.muzzle_speed - old * 2.0).abs() < 1e-3,
+                "{} lost its 2x calibration: {old} -> {}",
+                spec.name,
+                spec.muzzle_speed
+            );
+        }
+
+        // The relative ordering and ratios inside the arsenal are unchanged.
+        let awp = WeaponKind::Awp.spec().muzzle_speed;
+        let m4 = WeaponKind::M4A4.spec().muzzle_speed;
+        let ak = WeaponKind::Ak47.spec().muzzle_speed;
+        let deagle = WeaponKind::Deagle.spec().muzzle_speed;
+        let shotgun = WeaponKind::Shotgun.spec().muzzle_speed;
+        let mp9 = WeaponKind::Mp9.spec().muzzle_speed;
+        assert!(awp > m4 && m4 > ak && ak > deagle && deagle > shotgun && shotgun > mp9);
+        assert!((awp / ak - 145.0 / 85.0).abs() < 1e-4);
+        assert!((m4 / ak - 92.0 / 85.0).abs() < 1e-4);
+        assert!((shotgun / mp9 - 74.0 / 72.0).abs() < 1e-4);
+        assert!((ak / deagle - 85.0 / 78.0).abs() < 1e-4);
+        assert!((deagle / shotgun - 78.0 / 74.0).abs() < 1e-4);
+
+        // Only travel speed moved: damage, structure damage, penetration and
+        // cadence keep their shipped values.
+        let ak_spec = WeaponKind::Ak47.spec();
+        assert_eq!(ak_spec.damage, 42.0);
+        assert_eq!(ak_spec.struct_damage, 12.5);
+        assert_eq!(ak_spec.penetration_power, 2.6);
+        assert_eq!(ak_spec.fire_interval, 0.10);
+        assert_eq!(ak_spec.recoil_pitch, 0.020);
+
+        // Melee and thrown grenades are not ballistic rounds.
+        assert_eq!(WeaponKind::Knife.spec().muzzle_speed, 0.0);
+        for grenade in [
+            WeaponKind::HeGrenade,
+            WeaponKind::SmokeGrenade,
+            WeaponKind::Flashbang,
+        ] {
+            assert_eq!(grenade.spec().muzzle_speed, 0.0);
         }
     }
 }

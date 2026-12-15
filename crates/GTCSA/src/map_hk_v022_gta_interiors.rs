@@ -332,6 +332,23 @@ pub(super) const WAYPOINTS: [RoutePoint; 41] = [
     },
 ];
 
+/// Deck heights the v0.2.2 level links back to street level with a modelled
+/// stair or escalator (see [`VERTICAL_KEEPOUT`]): street, the Neon Dragon upper
+/// cage, the LKF terrace, the Mid-Levels L2/L3 decks and the mall roof.
+#[allow(dead_code)] // read by the deck-reachability audit tests
+pub(crate) const REACHABLE_DECK_LEVELS: [f32; 8] =
+    [0.10, 0.20, 0.25, 3.55, 6.20, 10.80, 16.10, 18.10];
+
+/// True when `pos` sits on a deck that the level connects to the street, i.e.
+/// a player starting at the GTA storefront spawn can walk to it. `slack` is the
+/// floor tolerance (anchors intentionally sit ~0.15 m above a deck top).
+#[allow(dead_code)] // host and test audit helper
+pub(crate) fn on_reachable_deck(pos: Vec3, slack: f32) -> bool {
+    REACHABLE_DECK_LEVELS
+        .iter()
+        .any(|level| (pos.y - level).abs() <= slack)
+}
+
 /// Existing vertical circulation that the new rooms must never wall off.
 /// Bounds are padded capsules around stairs / escalators / hatch shafts.
 pub(super) const VERTICAL_KEEPOUT: [(&str, Vec3, Vec3); 6] = [
@@ -2388,6 +2405,30 @@ mod tests {
         assert_eq!(ids.len(), expected);
         for room in &ROOMS {
             gta_anchor(room.anchor_id);
+        }
+    }
+
+    #[test]
+    fn mission_beats_sit_on_their_room_floor() {
+        // Every mission beat that a room serves must stand on that room's
+        // walking surface, never on the pavement below or inside a wall.
+        for room in &ROOMS {
+            let Some(anchor) = gta::mission_anchor(room.anchor_id) else {
+                continue;
+            };
+            assert!(
+                (anchor.anchor.pos.y - room.min.y).abs() <= 0.06,
+                "{} mission beat sits at y={:.2}, room floor is y={:.2}",
+                room.id,
+                anchor.anchor.pos.y,
+                room.min.y
+            );
+            assert!(
+                on_reachable_deck(anchor.anchor.pos, 0.20),
+                "{} mission beat is on an unlinked deck y={:.2}",
+                room.id,
+                anchor.anchor.pos.y
+            );
         }
     }
 }
