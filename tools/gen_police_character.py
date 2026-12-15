@@ -9,7 +9,7 @@ and baked into a self-contained GLB that matches the existing CS3 contract
   assets/characters/police/albedo.png                    sRGB palette atlas
   assets/characters/police/rough.png                     ORM (R=AO G=rough B=metal)
   assets/characters/police_tactical/police_tactical.glb  tactical variant (same rig)
-  assets/characters/character_manifest.json              asset manifest entry
+  assets/characters/characters_manifest.json             asset manifest entry
 
 Contract enforced by the generator and by `cargo test`:
   * exactly 17 joints (Hips..FootR), identity rest rotations,
@@ -1384,7 +1384,16 @@ def main():
                     handle.write(img.to_png())
             previews.append((cid, views))
 
-    manifest_path = os.path.join(args.out, "character_manifest.json")
+    # v0.2.3: the police-only `character_manifest.json` was merged into
+    # `characters_manifest.json`; upsert these items and keep every other section.
+    manifest_path = os.path.join(args.out, "characters_manifest.json")
+    if os.path.isfile(manifest_path):
+        with open(manifest_path, encoding="utf-8") as handle:
+            existing = json.load(handle)
+        fresh_ids = {item["id"] for item in manifest["items"]}
+        kept = [item for item in existing.get("items", []) if item["id"] not in fresh_ids]
+        existing["items"] = kept + manifest["items"]
+        manifest = existing
     with open(manifest_path, "w", encoding="utf-8") as handle:
         json.dump(manifest, handle, indent=2)
         handle.write("\n")

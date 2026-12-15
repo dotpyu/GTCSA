@@ -83,7 +83,7 @@ Both follow the CS3 character contract: 1 mesh / 1 primitive / 1 material
 written beside it. The sidearm is holstered on the belt with the grip up so both
 hands stay free for the existing weapon IK; neither GLB models a gun in hand.
 Per-asset geometry and texture statistics live in
-`assets/characters/character_manifest.json`.
+`assets/characters/characters_manifest.json` (the single character manifest since v0.2.3).
 
 Regenerate (writes the GLBs, the palette PNGs and the manifest):
 ```
@@ -232,6 +232,33 @@ The complete OFL 1.1 text is kept alongside the font in
   3.18 MB GLB, 1.80 m tall, feet at y = 0, 17 joints in canonical order, identity rest
   rotations.
 - Gameplay code was not modified in this asset task.
+
+## Character Attachments (v0.2.3) — procedural, CC0 1.0
+The eight bone-socket attachments are authored in-repo by
+`tools/gen_character_attachments.py` (pure Python geometry, a shared palette
+atlas and the GLB writer; no external meshes, textures or fonts) and are
+released as **CC0 1.0 Universal** with the rest of the project's art.
+
+- `assets/characters/attachments/baseball_cap.glb` — 80 tris (headwear slot 1)
+- `assets/characters/attachments/motorcycle_helmet.glb` — 126 tris (headwear slot 2)
+- `assets/characters/attachments/riot_helmet.glb` — 130 tris (headwear slot 3)
+- `assets/characters/attachments/cyber_visor.glb` — 64 tris (headwear slot 4)
+- `assets/characters/attachments/beanie.glb` — 68 tris (headwear slot 5)
+- `assets/characters/attachments/courier_backpack.glb` — 96 tris (back gear slot 1)
+- `assets/characters/attachments/tactical_sling.glb` — 60 tris (back gear slot 2)
+- `assets/characters/attachments/shoulder_holster.glb` — 60 tris (back gear slot 3)
+- `assets/characters/attachments/albedo.png` + `rough.png` — one shared 256×256
+  16-tile palette atlas (sRGB albedo + ORM `R=AO G=roughness B=metallic`) sampled
+  by all eight meshes, so a customised character costs one extra material.
+
+Contract: 1 mesh / 1 primitive / 1 material per GLB, ≤ 250 triangles and ≤ 400
+vertices, unit normals, UVs inside `[0, 1]`, authored in bone-local space for the
+CS3 17-bone rig (`BONE_HEAD` = 4 for headwear, `BONE_CHEST` = 2 for back gear) and
+scaled at runtime by `rig height / 1.80`, so the same helmet fits the 2.00 m
+Triads Guard. `tools/validate_glb.py` validates every GLB; per-asset statistics
+live in `assets/characters/attachments/attachments_manifest.json` and are rolled
+up into `assets/characters/characters_manifest.json`.
+Regenerate with `python3 tools/gen_character_attachments.py`.
 
 ## Audio
 - Procedural PCM sound effects synthesized in `engine_audio::synth` (engine-native, CC0/MIT).
