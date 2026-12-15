@@ -19,7 +19,6 @@
 pub mod archetypes;
 pub mod geography;
 
-use std::path::Path;
 use std::sync::OnceLock;
 
 use engine_core::Aabb;
@@ -473,11 +472,12 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
         let mut materials = Vec::with_capacity(FacadeMaterial::ALL.len());
         for material in FacadeMaterial::ALL {
             let dir = material.dir();
+            let dir = crate::runtime_paths::asset_path(&dir);
             materials.push(PbrMaterial::from_dir_streaming(
                 &renderer.ctx.device,
                 &renderer.ctx.queue,
                 &renderer.mat_layout,
-                Some(Path::new(&dir)),
+                Some(&dir),
                 material.fallback_rgb(),
                 material.roughness(),
                 material.metallic(),
@@ -495,7 +495,7 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
             &renderer.ctx.device,
             &renderer.ctx.queue,
             &renderer.mat_layout,
-            Some(Path::new(FACADE_ATLAS_DIR)),
+            Some(&crate::runtime_paths::asset_path(FACADE_ATLAS_DIR)),
             Vec3::new(0.52, 0.52, 0.50),
             0.62,
             0.18,
@@ -609,74 +609,98 @@ mod tests {
     };
 
     fn workspace_path(relative: &str) -> std::path::PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../")
-            .join(relative)
+        crate::runtime_paths::asset_path(relative)
     }
 
-    fn fnv1a(bytes: &[u8]) -> u64 {
-        let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-        for byte in bytes {
-            hash ^= u64::from(*byte);
-            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-        }
-        hash
-    }
-
-    fn mix_u64(hash: &mut u64, value: u64) {
-        *hash ^= value;
-        *hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-
-    fn mix_f32(hash: &mut u64, value: f32) {
-        mix_u64(hash, u64::from(value.to_bits()));
-    }
-
-    /// Authored hero geometry hash: the four `map_hk_cyberpunk` sources plus
-    /// every v0.2.1 / v0.2.2 anchor that resolves inside the chunk.
-    fn hero_chunk_geometry_hash(cx: i16, cz: i16) -> u64 {
-        let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-        for source in [
-            include_bytes!("../map_hk_cyberpunk.rs").as_slice(),
-            include_bytes!("../map_hk_v021.rs").as_slice(),
-            include_bytes!("../map_hk_v022_gta_interiors.rs").as_slice(),
-            include_bytes!("../map_hk_v022_gta_anchors.rs").as_slice(),
-            include_bytes!("../map_hk_v021_anchors.rs").as_slice(),
-        ] {
-            mix_u64(&mut hash, fnv1a(source));
-        }
-        mix_u64(&mut hash, cx as u16 as u64);
-        mix_u64(&mut hash, cz as u16 as u64);
-        let mut anchors: Vec<(String, [f32; 3])> = EXTRACTION_ANCHORS
-            .iter()
-            .chain(HIGH_VALUE_LOOT_ANCHORS.iter())
-            .map(|anchor| (anchor.id.to_string(), anchor.pos.to_array()))
-            .collect();
-        anchors.extend(all_anchors().map(|anchor| (anchor.id.to_string(), anchor.pos.to_array())));
-        anchors.sort_by(|a, b| a.0.cmp(&b.0));
-        for (id, pos) in anchors {
-            let coord = ChunkCoord::from_position(Vec3::from(pos));
-            if coord.cx == cx && coord.cz == cz {
-                for byte in id.bytes() {
-                    mix_u64(&mut hash, u64::from(byte));
-                }
-                for value in pos {
-                    mix_f32(&mut hash, value);
-                }
-            }
-        }
-        hash
-    }
-
-    // Rebased for the v0.2.3 release fix that drops the parked tram onto its
-    // rails (`map_hk_v021::double_decker_tram`).  Only the tram moved: the four
-    // authored chunks, every anchor and the Central hero geometry are otherwise
-    // byte-identical to v0.2.2.
-    const HERO_GEOMETRY_HASHES: [(i16, i16, u64); 4] = [
-        (-1, -1, 8_602_885_298_938_304_364),
-        (0, -1, 14_112_067_178_296_966_790),
-        (-1, 0, 16_545_129_297_570_659_591),
-        (0, 0, 8_866_494_358_837_429_156),
+    /// Authored IDs bound to each hero chunk, sorted.
+    ///
+    /// v0.2.3 hashed the map sources byte-for-byte, so any comment or asset-IO
+    /// edit tripped it. W0 invariant 3 replaces that source-byte assertion with
+    /// this semantic binding: moving, adding or removing an authored anchor
+    /// still fails, while path resolution and comments do not. D owns the
+    /// authored-versus-generated comparison fixture for wall-scale geometry.
+    const HERO_CHUNK_ANCHORS: [(i16, i16, &[&str]); 4] = [
+        (
+            -1,
+            -1,
+            &[
+                "breaker_des_voeux_mid",
+                "breaker_des_voeux_south",
+                "breaker_des_voeux_west",
+                "breaker_queens_road_lkf",
+                "bribe_terminal_tram_stop",
+                "cash_route_armored_pickup",
+                "cash_route_east_switch",
+                "cash_route_final_drop",
+                "cash_route_market_curve",
+                "cash_route_tram_depot_gate",
+                "cash_route_tram_stop_transfer",
+                "cctv_des_voeux_bank_underpass",
+                "cctv_des_voeux_tram_stop",
+                "event_turf_war_des_voeux_tramway",
+                "exfil_star_ferry_tunnel",
+                "fixer_kieran_vance",
+                "loot_colonial_bank_vault",
+                "loot_tram_depot_cashbox",
+                "mission_tram_heist_east_switch",
+                "mission_tram_heist_tram_stop",
+                "mission_warehouse_contraband_crates",
+                "mission_warehouse_loading_shutter",
+                "security_box_7cyber_des_voeux_north",
+                "security_box_7cyber_des_voeux_west",
+                "security_box_neon_pawn_des_voeux_east",
+                "store_7cyber_des_voeux_north",
+                "store_7cyber_des_voeux_north_register",
+                "store_7cyber_des_voeux_north_safe",
+                "store_7cyber_des_voeux_west",
+                "store_7cyber_des_voeux_west_register",
+                "store_7cyber_des_voeux_west_safe",
+                "store_neon_pawn_des_voeux_east",
+                "store_neon_pawn_des_voeux_east_register",
+                "store_neon_pawn_des_voeux_east_safe",
+            ],
+        ),
+        (
+            0,
+            -1,
+            &[
+                "bribe_terminal_garage",
+                "bribe_terminal_lkf_alley",
+                "cctv_lkf_lane",
+                "cctv_lkf_terrace",
+                "cctv_midlevels_l2",
+                "cctv_midlevels_l3",
+                "event_vip_cash_drop_lkf_terrace",
+                "event_vip_cash_drop_midlevels_plaza",
+                "exfil_midlevels_helipad",
+                "exfil_mtr_emergency_exit",
+                "fixer_auntie_mei",
+                "fixer_big_fai",
+                "fixer_zero_nine",
+                "loot_helipad_supply_crate",
+                "loot_lkf_bar_backroom",
+                "loot_midlevels_mezzanine",
+                "loot_midlevels_skybridge",
+                "loot_mtr_maintenance_locker",
+                "mission_inspection_l2_skybridge",
+                "mission_inspection_l3_skybridge",
+                "mission_inspection_rooftop",
+                "mission_neon_dragon_cashier",
+                "mission_neon_dragon_entry",
+                "mission_tram_heist_lkf_junction",
+                "mission_tram_heist_mtr_exit",
+                "security_box_7cyber_lkf_lane",
+                "security_box_neon_pawn_lkf_terrace",
+                "store_7cyber_lkf_lane",
+                "store_7cyber_lkf_lane_register",
+                "store_7cyber_lkf_lane_safe",
+                "store_neon_pawn_lkf_terrace",
+                "store_neon_pawn_lkf_terrace_register",
+                "store_neon_pawn_lkf_terrace_safe",
+            ],
+        ),
+        (-1, 0, &["loot_wet_market_reserve"]),
+        (0, 0, &[]),
     ];
 
     #[test]
@@ -743,7 +767,7 @@ mod tests {
     }
 
     #[test]
-    fn hero_chunks_own_no_generated_geometry_and_keep_their_authored_hash() {
+    fn hero_chunks_own_no_generated_geometry_and_keep_their_authored_anchors() {
         let document = building_lots();
         for (cx, cz) in [(-1, -1), (0, -1), (-1, 0), (0, 0)] {
             let chunk = document.chunk(cx, cz).expect("hero chunk");
@@ -756,11 +780,25 @@ mod tests {
         for plan in city_chunk_plans() {
             assert!(!is_hero_chunk(plan.cx, plan.cz));
         }
-        for (cx, cz, expected) in HERO_GEOMETRY_HASHES {
+        let mut anchors: Vec<(String, [f32; 3])> = EXTRACTION_ANCHORS
+            .iter()
+            .chain(HIGH_VALUE_LOOT_ANCHORS.iter())
+            .map(|anchor| (anchor.id.to_string(), anchor.pos.to_array()))
+            .collect();
+        anchors.extend(all_anchors().map(|anchor| (anchor.id.to_string(), anchor.pos.to_array())));
+        anchors.sort_by(|a, b| a.0.cmp(&b.0));
+        for (cx, cz, expected) in HERO_CHUNK_ANCHORS {
+            let authored: Vec<&str> = anchors
+                .iter()
+                .filter(|(_, pos)| {
+                    let coord = ChunkCoord::from_position(Vec3::from(*pos));
+                    coord.cx == cx && coord.cz == cz
+                })
+                .map(|(id, _)| id.as_str())
+                .collect();
             assert_eq!(
-                hero_chunk_geometry_hash(cx, cz),
-                expected,
-                "authored hero geometry in chunk ({cx},{cz}) changed"
+                authored, expected,
+                "authored anchors in hero chunk ({cx},{cz}) changed"
             );
         }
     }

@@ -561,20 +561,19 @@ impl CharacterManifest {
     }
 }
 
-/// Loads `assets/characters/characters_manifest.json` relative to
-/// `CARGO_MANIFEST_DIR`'s parent (the repo root).
+/// Loads `assets/characters/characters_manifest.json` from the resolved bundle.
 pub fn load_characters_manifest() -> Option<CharacterManifest> {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    CharacterManifest::load(&root.join(CHARACTERS_MANIFEST_PATH))
+    CharacterManifest::load(&crate::runtime_paths::asset_path(CHARACTERS_MANIFEST_PATH))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::Path;
 
     fn repo_root() -> std::path::PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+        crate::runtime_paths::RuntimePaths::global()
+            .root()
+            .to_path_buf()
     }
 
     #[test]

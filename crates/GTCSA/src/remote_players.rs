@@ -8,7 +8,6 @@ use engine_physics::{ColliderHandle, ColliderTag, HybridPhysicsWorld};
 use engine_render::{DrawCmd, Renderer};
 use glam::{Mat4, Vec3};
 use std::collections::HashMap;
-use std::path::Path;
 
 pub const REMOTE_COLLIDER_ID_OFFSET: u32 = 10_000;
 
@@ -126,9 +125,7 @@ pub struct GtaCharacterTemplates {
 impl GtaCharacterTemplates {
     pub fn load(renderer: &mut Renderer) -> Self {
         let load = |renderer: &mut Renderer, id: &str, height_m: f32| {
-            let path = Path::new("assets/characters")
-                .join(id)
-                .join(format!("{id}.glb"));
+            let path = crate::runtime_paths::asset_path(format!("assets/characters/{id}/{id}.glb"));
             match RiggedCharacter::load(renderer, &path) {
                 Some(rig) => {
                     println!(

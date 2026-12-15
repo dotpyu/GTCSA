@@ -16,7 +16,6 @@ use engine_render::{
 use glam::{Mat3, Mat4, Vec2, Vec3, Vec4};
 use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, PI};
-use std::path::Path;
 
 #[path = "map_hk_v021.rs"]
 mod v021;
@@ -294,8 +293,8 @@ fn load_gltf_prefab(
     fallback_kind: MaterialKind,
     keep_cpu: bool,
 ) -> Option<GltfPrefab> {
-    let path = Path::new(path_str);
-    let (doc, buffers, images) = gltf::import(path).ok()?;
+    let path = crate::runtime_paths::asset_path(path_str);
+    let (doc, buffers, images) = gltf::import(&path).ok()?;
 
     let mut nodes = Vec::new();
     for scene in doc.scenes() {
@@ -642,11 +641,12 @@ fn push_destructible_box(
 }
 
 fn load_dir_mat(r: &mut Renderer, dir: &str, rgb: Vec3, rough: f32, met: f32) -> usize {
+    let dir = crate::runtime_paths::asset_path(dir);
     let m = PbrMaterial::from_dir_or_solid(
         &r.ctx.device,
         &r.ctx.queue,
         &r.mat_layout,
-        Some(Path::new(dir)),
+        Some(&dir),
         rgb,
         rough,
         met,
@@ -4859,7 +4859,9 @@ fn add_loot_anchor_props(renderer: &mut Renderer, prop_visuals: &mut Vec<PropMes
         target_extent_m: f32,
     }
 
-    let Ok(raw) = std::fs::read_to_string("assets/models/loot/loot_manifest.json") else {
+    let loot_manifest_path =
+        crate::runtime_paths::asset_path("assets/models/loot/loot_manifest.json");
+    let Ok(raw) = std::fs::read_to_string(&loot_manifest_path) else {
         return;
     };
     let Ok(manifest) = serde_json::from_str::<LootManifest>(&raw) else {
@@ -4871,7 +4873,8 @@ fn add_loot_anchor_props(renderer: &mut Renderer, prop_visuals: &mut Vec<PropMes
 
     for (i, anchor) in HIGH_VALUE_LOOT_ANCHORS.iter().enumerate() {
         let item = &manifest.items[i % manifest.items.len()];
-        let Some(cpu) = GpuMesh::load_gltf_cpu(Path::new(&item.glb), item.target_extent_m) else {
+        let glb = crate::runtime_paths::asset_path(&item.glb);
+        let Some(cpu) = GpuMesh::load_gltf_cpu(&glb, item.target_extent_m) else {
             continue;
         };
         let mesh_id = renderer.add_mesh(GpuMesh::from_cpu(
@@ -4883,7 +4886,7 @@ fn add_loot_anchor_props(renderer: &mut Renderer, prop_visuals: &mut Vec<PropMes
             &renderer.ctx.device,
             &renderer.ctx.queue,
             &renderer.mat_layout,
-            Some(Path::new(&item.material_dir)),
+            Some(&crate::runtime_paths::asset_path(&item.material_dir)),
             Vec3::splat(0.6),
             0.55,
             0.1,
@@ -4918,7 +4921,9 @@ fn add_mission_objective_props(renderer: &mut Renderer, prop_visuals: &mut Vec<P
         target_extent_m: f32,
     }
 
-    let Ok(raw) = std::fs::read_to_string("assets/models/loot/loot_manifest.json") else {
+    let loot_manifest_path =
+        crate::runtime_paths::asset_path("assets/models/loot/loot_manifest.json");
+    let Ok(raw) = std::fs::read_to_string(&loot_manifest_path) else {
         eprintln!("[gta] WARN loot manifest missing - mission props skipped");
         return;
     };
@@ -4943,9 +4948,8 @@ fn add_mission_objective_props(renderer: &mut Renderer, prop_visuals: &mut Vec<P
             }
             continue;
         };
-        let Some(cpu) =
-            GpuMesh::load_gltf_cpu(Path::new(&item.glb), item.target_extent_m * site.scale)
-        else {
+        let glb = crate::runtime_paths::asset_path(&item.glb);
+        let Some(cpu) = GpuMesh::load_gltf_cpu(&glb, item.target_extent_m * site.scale) else {
             if !missing.contains(&site.item) {
                 missing.push(site.item);
             }
@@ -4960,7 +4964,7 @@ fn add_mission_objective_props(renderer: &mut Renderer, prop_visuals: &mut Vec<P
             &renderer.ctx.device,
             &renderer.ctx.queue,
             &renderer.mat_layout,
-            Some(Path::new(&item.material_dir)),
+            Some(&crate::runtime_paths::asset_path(&item.material_dir)),
             Vec3::splat(0.6),
             0.55,
             0.1,

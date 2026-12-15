@@ -5,6 +5,7 @@ mod character_custom;
 mod character_rig;
 mod city_chunks;
 mod cs2_map_import;
+mod editor;
 mod explosives;
 mod gta_persist;
 mod hud_view;
@@ -20,6 +21,7 @@ mod net_client;
 mod player;
 mod police_response;
 mod remote_players;
+mod runtime_paths;
 mod state;
 #[cfg(test)]
 mod v023_integration_tests;
@@ -30,7 +32,6 @@ mod weapons;
 use glam::{Mat4, Vec3};
 use rand::RngExt;
 use std::collections::HashMap;
-use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use winit::application::ApplicationHandler;
@@ -363,6 +364,9 @@ struct GameApp {
 
 impl GameApp {
     fn new() -> Self {
+        // W0-1: resolve the asset bundle once and log the canonical root before
+        // any character, map, vehicle or texture asset is opened.
+        crate::runtime_paths::RuntimePaths::global();
         let fixed_hz = 128;
         let timestep = FixedTimestep::new(fixed_hz);
         let mut physics = HybridPhysicsWorld::new(timestep.fixed_dt);
@@ -2302,7 +2306,7 @@ impl GameApp {
         .into_iter()
         .enumerate()
         {
-            let dir = Path::new("assets/vehicles").join(kind.asset());
+            let dir = crate::runtime_paths::asset_path(format!("assets/vehicles/{}", kind.asset()));
             let path = dir.join(format!("{}.glb", kind.asset()));
             match crate::vehicle_glb::VehicleGraph::parse(&path) {
                 Some(graph) => {
@@ -2330,9 +2334,10 @@ impl GameApp {
                     path.display()
                 ),
             }
-            let rig_path = Path::new("assets/characters")
-                .join(kind.officer_asset())
-                .join(format!("{}.glb", kind.officer_asset()));
+            let rig_path = crate::runtime_paths::asset_path(format!(
+                "assets/characters/{0}/{0}.glb",
+                kind.officer_asset()
+            ));
             self.police_officer_templates[index] = RiggedCharacter::load(renderer, &rig_path);
             if self.police_officer_templates[index].is_some() {
                 println!(
@@ -2436,7 +2441,7 @@ impl GameApp {
 
         // Civilian GLBs (the police fleet keeps its own v0.2.2 upload path).
         for kind in VehicleKind::CIVILIAN {
-            let dir = Path::new("assets/vehicles").join(kind.asset());
+            let dir = crate::runtime_paths::asset_path(format!("assets/vehicles/{}", kind.asset()));
             let path = dir.join(format!("{}.glb", kind.asset()));
             if let Some(graph) = crate::vehicle_glb::VehicleGraph::parse(&path) {
                 let set = crate::vehicle_glb::VehicleRenderSet::upload(renderer, graph, &dir);
@@ -7063,27 +7068,29 @@ impl ApplicationHandler for GameApp {
         if let Some(mode) = self.weather_override {
             renderer.weather.set_mode(mode);
         }
-        let sul_tpl =
-            RiggedCharacter::load(&mut renderer, Path::new("assets/characters/sul_rigged.glb"));
+        let sul_tpl = RiggedCharacter::load(
+            &mut renderer,
+            &crate::runtime_paths::asset_path("assets/characters/sul_rigged.glb"),
+        );
         let bot_robot = RiggedCharacter::load(
             &mut renderer,
-            Path::new("assets/characters/ai_robot_rigged.glb"),
+            &crate::runtime_paths::asset_path("assets/characters/ai_robot_rigged.glb"),
         );
         let bot_ninja = RiggedCharacter::load(
             &mut renderer,
-            Path::new("assets/characters/cyber_ninja_rigged.glb"),
+            &crate::runtime_paths::asset_path("assets/characters/cyber_ninja_rigged.glb"),
         );
         let bot_swat = RiggedCharacter::load(
             &mut renderer,
-            Path::new("assets/characters/swat_rigged.glb"),
+            &crate::runtime_paths::asset_path("assets/characters/swat_rigged.glb"),
         );
         let bot_scifi = RiggedCharacter::load(
             &mut renderer,
-            Path::new("assets/characters/scifi_rigged.glb"),
+            &crate::runtime_paths::asset_path("assets/characters/scifi_rigged.glb"),
         );
         let bot_punk = RiggedCharacter::load(
             &mut renderer,
-            Path::new("assets/characters/punk_rigged.glb"),
+            &crate::runtime_paths::asset_path("assets/characters/punk_rigged.glb"),
         );
         let mut rng = rand::rng();
         let flip = rng.random_range(0..5usize);
@@ -7121,9 +7128,10 @@ impl ApplicationHandler for GameApp {
         // like FixerId::ALL. Same 17-bone / 1.80 m / single-primitive contract.
         let mut fixer_templates: [Option<RiggedCharacter>; 4] = [None, None, None, None];
         for (index, fixer) in crate::modes::FixerId::ALL.iter().enumerate() {
-            let path = Path::new("assets/characters")
-                .join(fixer.as_wire())
-                .join(format!("{}.glb", fixer.as_wire()));
+            let path = crate::runtime_paths::asset_path(format!(
+                "assets/characters/{0}/{0}.glb",
+                fixer.as_wire()
+            ));
             fixer_templates[index] = RiggedCharacter::load(&mut renderer, &path);
             if fixer_templates[index].is_some() {
                 println!(

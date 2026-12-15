@@ -9,7 +9,6 @@ use engine_render::{
     fracture_cpu_mesh, procedural_debris_cpu,
 };
 use glam::{Mat4, Vec2, Vec3};
-use std::path::Path;
 
 pub struct StaticBox {
     pub center: Vec3,
@@ -657,23 +656,29 @@ impl DeSnowMap {
 
         // 3. Sliced-Model FractureProps (first light shot chips surface; stronger/repeated shots detach original model chunks)
         let crate_cpu = GpuMesh::load_gltf_cpu(
-            Path::new("assets/models/wooden_military_crate/wooden_military_crate.gltf"),
+            &crate::runtime_paths::asset_path(
+                "assets/models/wooden_military_crate/wooden_military_crate.gltf",
+            ),
             1.25,
         )
         .unwrap_or_else(|| GpuMesh::unit_box_cpu(Vec2::ONE));
         let crate_slices = upload_slices(renderer, &fracture_cpu_mesh(&crate_cpu, [2, 2, 2]), 58.0);
 
         let barrier_cpu = GpuMesh::load_gltf_cpu(
-            Path::new("assets/models/concrete_road_barrier/concrete_road_barrier.gltf"),
+            &crate::runtime_paths::asset_path(
+                "assets/models/concrete_road_barrier/concrete_road_barrier.gltf",
+            ),
             2.2,
         )
         .unwrap_or_else(|| GpuMesh::unit_box_cpu(Vec2::ONE));
         let barrier_slices =
             upload_slices(renderer, &fracture_cpu_mesh(&barrier_cpu, [3, 2, 1]), 96.0);
 
-        let barrel_cpu =
-            GpuMesh::load_gltf_cpu(Path::new("assets/models/barrel_03/barrel_03.gltf"), 1.1)
-                .unwrap_or_else(|| GpuMesh::unit_box_cpu(Vec2::ONE));
+        let barrel_cpu = GpuMesh::load_gltf_cpu(
+            &crate::runtime_paths::asset_path("assets/models/barrel_03/barrel_03.gltf"),
+            1.1,
+        )
+        .unwrap_or_else(|| GpuMesh::unit_box_cpu(Vec2::ONE));
         let barrel_slices =
             upload_slices(renderer, &fracture_cpu_mesh(&barrel_cpu, [2, 2, 2]), 82.0);
 
@@ -971,7 +976,7 @@ fn load_map_assets(r: &mut Renderer) -> MapAssets {
         dev,
         queue,
         layout,
-        Some(Path::new("assets/textures/snow_02")),
+        Some(&crate::runtime_paths::asset_path("assets/textures/snow_02")),
         Vec3::splat(0.92),
         0.65,
         0.0,
@@ -980,7 +985,9 @@ fn load_map_assets(r: &mut Renderer) -> MapAssets {
         dev,
         queue,
         layout,
-        Some(Path::new("assets/textures/anti_slip_concrete")),
+        Some(&crate::runtime_paths::asset_path(
+            "assets/textures/anti_slip_concrete",
+        )),
         Vec3::splat(0.55),
         0.85,
         0.05,
@@ -990,7 +997,9 @@ fn load_map_assets(r: &mut Renderer) -> MapAssets {
         dev,
         queue,
         layout,
-        Some(Path::new("assets/textures/brown_planks_03")),
+        Some(&crate::runtime_paths::asset_path(
+            "assets/textures/brown_planks_03",
+        )),
         Vec3::new(0.55, 0.36, 0.22),
         0.78,
         0.0,
@@ -999,7 +1008,9 @@ fn load_map_assets(r: &mut Renderer) -> MapAssets {
         dev,
         queue,
         layout,
-        Some(Path::new("assets/textures/brick_wall_001")),
+        Some(&crate::runtime_paths::asset_path(
+            "assets/textures/brick_wall_001",
+        )),
         Vec3::new(0.58, 0.35, 0.30),
         0.86,
         0.0,
@@ -1008,7 +1019,9 @@ fn load_map_assets(r: &mut Renderer) -> MapAssets {
         dev,
         queue,
         layout,
-        Some(Path::new("assets/textures/blue_metal_plate")),
+        Some(&crate::runtime_paths::asset_path(
+            "assets/textures/blue_metal_plate",
+        )),
         Vec3::new(0.45, 0.52, 0.60),
         0.35,
         0.85,
@@ -1072,73 +1085,81 @@ fn load_map_assets(r: &mut Renderer) -> MapAssets {
     let gun_rot = glam::Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2);
     let ak47_mesh = GpuMesh::load_gltf_normalized_rot(
         dev,
-        Path::new("assets/models/weapons/ak47/ak47.glb"),
+        &crate::runtime_paths::asset_path("assets/models/weapons/ak47/ak47.glb"),
         0.88,
         gun_rot,
     )
     .unwrap_or_else(fallback_box);
     let m4a1_mesh = GpuMesh::load_gltf_normalized_rot(
         dev,
-        Path::new("assets/models/weapons/m4a1/m4a1.glb"),
+        &crate::runtime_paths::asset_path("assets/models/weapons/m4a1/m4a1.glb"),
         0.84,
         gun_rot,
     )
     .unwrap_or_else(fallback_box);
     let sniper_mesh = GpuMesh::load_gltf_normalized_rot(
         dev,
-        Path::new("assets/models/weapons/sniper/sniper.glb"),
+        &crate::runtime_paths::asset_path("assets/models/weapons/sniper/sniper.glb"),
         1.08,
         gun_rot,
     )
     .unwrap_or_else(fallback_box);
     let smg_mesh = GpuMesh::load_gltf_normalized_rot(
         dev,
-        Path::new("assets/models/weapons/smg/smg.glb"),
+        &crate::runtime_paths::asset_path("assets/models/weapons/smg/smg.glb"),
         0.72,
         gun_rot,
     )
     .unwrap_or_else(fallback_box);
     let shotgun_mesh = GpuMesh::load_gltf_normalized_rot(
         dev,
-        Path::new("assets/models/weapons/shotgun/shotgun.glb"),
+        &crate::runtime_paths::asset_path("assets/models/weapons/shotgun/shotgun.glb"),
         0.86,
         gun_rot,
     )
     .unwrap_or_else(fallback_box);
     let pistol_mesh = GpuMesh::load_gltf_normalized_rot(
         dev,
-        Path::new("assets/models/weapons/pistol/pistol.glb"),
+        &crate::runtime_paths::asset_path("assets/models/weapons/pistol/pistol.glb"),
         0.28,
         gun_rot,
     )
     .unwrap_or_else(fallback_box);
     let knife_mesh = GpuMesh::load_gltf_normalized(
         dev,
-        Path::new("assets/models/fish_knife/fish_knife.gltf"),
+        &crate::runtime_paths::asset_path("assets/models/fish_knife/fish_knife.gltf"),
         0.32,
     )
     .unwrap_or_else(fallback_box);
-    let frag_mesh =
-        GpuMesh::load_gltf_normalized(dev, Path::new("assets/models/weapons/frag/frag.glb"), 0.16)
-            .unwrap_or_else(fallback_box);
+    let frag_mesh = GpuMesh::load_gltf_normalized(
+        dev,
+        &crate::runtime_paths::asset_path("assets/models/weapons/frag/frag.glb"),
+        0.16,
+    )
+    .unwrap_or_else(fallback_box);
     let smoke_mesh = GpuMesh::load_gltf_normalized(
         dev,
-        Path::new("assets/models/weapons/smoke/smoke.glb"),
+        &crate::runtime_paths::asset_path("assets/models/weapons/smoke/smoke.glb"),
         0.18,
     )
     .unwrap_or_else(fallback_box);
     let flash_mesh = GpuMesh::load_gltf_normalized(
         dev,
-        Path::new("assets/models/weapons/flash/flash.glb"),
+        &crate::runtime_paths::asset_path("assets/models/weapons/flash/flash.glb"),
         0.16,
     )
     .unwrap_or_else(fallback_box);
-    let c4_mesh =
-        GpuMesh::load_gltf_normalized(dev, Path::new("assets/models/weapons/c4/c4.glb"), 0.36)
-            .unwrap_or_else(fallback_box);
+    let c4_mesh = GpuMesh::load_gltf_normalized(
+        dev,
+        &crate::runtime_paths::asset_path("assets/models/weapons/c4/c4.glb"),
+        0.36,
+    )
+    .unwrap_or_else(fallback_box);
     let lamp_mesh = GpuMesh::load_gltf_normalized(
         dev,
-        Path::new("assets/models/caged_hanging_light/caged_hanging_light.gltf"),
+        &crate::runtime_paths::asset_path(
+            "assets/models/caged_hanging_light/caged_hanging_light.gltf",
+        ),
         0.55,
     )
     .unwrap_or_else(fallback_box);
@@ -1147,7 +1168,9 @@ fn load_map_assets(r: &mut Renderer) -> MapAssets {
         dev,
         queue,
         layout,
-        Some(Path::new("assets/models/weapons/ak47")),
+        Some(&crate::runtime_paths::asset_path(
+            "assets/models/weapons/ak47",
+        )),
         Vec3::splat(0.18),
         0.42,
         0.65,
@@ -1156,7 +1179,9 @@ fn load_map_assets(r: &mut Renderer) -> MapAssets {
         dev,
         queue,
         layout,
-        Some(Path::new("assets/models/weapons/m4a1")),
+        Some(&crate::runtime_paths::asset_path(
+            "assets/models/weapons/m4a1",
+        )),
         Vec3::splat(0.18),
         0.40,
         0.70,
@@ -1165,7 +1190,9 @@ fn load_map_assets(r: &mut Renderer) -> MapAssets {
         dev,
         queue,
         layout,
-        Some(Path::new("assets/models/weapons/sniper")),
+        Some(&crate::runtime_paths::asset_path(
+            "assets/models/weapons/sniper",
+        )),
         Vec3::splat(0.18),
         0.38,
         0.72,
@@ -1174,7 +1201,9 @@ fn load_map_assets(r: &mut Renderer) -> MapAssets {
         dev,
         queue,
         layout,
-        Some(Path::new("assets/models/weapons/smg")),
+        Some(&crate::runtime_paths::asset_path(
+            "assets/models/weapons/smg",
+        )),
         Vec3::splat(0.18),
         0.42,
         0.65,
@@ -1183,7 +1212,9 @@ fn load_map_assets(r: &mut Renderer) -> MapAssets {
         dev,
         queue,
         layout,
-        Some(Path::new("assets/models/weapons/shotgun")),
+        Some(&crate::runtime_paths::asset_path(
+            "assets/models/weapons/shotgun",
+        )),
         Vec3::splat(0.18),
         0.42,
         0.65,
@@ -1192,7 +1223,9 @@ fn load_map_assets(r: &mut Renderer) -> MapAssets {
         dev,
         queue,
         layout,
-        Some(Path::new("assets/models/weapons/pistol")),
+        Some(&crate::runtime_paths::asset_path(
+            "assets/models/weapons/pistol",
+        )),
         Vec3::splat(0.18),
         0.35,
         0.78,
@@ -1201,7 +1234,9 @@ fn load_map_assets(r: &mut Renderer) -> MapAssets {
         dev,
         queue,
         layout,
-        Some(Path::new("assets/models/weapons/frag")),
+        Some(&crate::runtime_paths::asset_path(
+            "assets/models/weapons/frag",
+        )),
         Vec3::splat(0.25),
         0.50,
         0.50,
@@ -1210,7 +1245,9 @@ fn load_map_assets(r: &mut Renderer) -> MapAssets {
         dev,
         queue,
         layout,
-        Some(Path::new("assets/models/weapons/smoke")),
+        Some(&crate::runtime_paths::asset_path(
+            "assets/models/weapons/smoke",
+        )),
         Vec3::splat(0.35),
         0.48,
         0.55,
@@ -1219,7 +1256,9 @@ fn load_map_assets(r: &mut Renderer) -> MapAssets {
         dev,
         queue,
         layout,
-        Some(Path::new("assets/models/weapons/flash")),
+        Some(&crate::runtime_paths::asset_path(
+            "assets/models/weapons/flash",
+        )),
         Vec3::splat(0.30),
         0.42,
         0.65,
@@ -1228,7 +1267,9 @@ fn load_map_assets(r: &mut Renderer) -> MapAssets {
         dev,
         queue,
         layout,
-        Some(Path::new("assets/models/weapons/c4")),
+        Some(&crate::runtime_paths::asset_path(
+            "assets/models/weapons/c4",
+        )),
         Vec3::splat(0.35),
         0.50,
         0.45,
