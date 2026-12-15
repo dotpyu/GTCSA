@@ -182,6 +182,99 @@
       "license": "CC0-1.0",
       "source": "procedural (tools/gen_fixer_characters.py)",
       "notes": "Heavy silhouette, tank top over coveralls, chrome prosthetic right forearm, buzz cut."
+    },
+    {
+      "vertices": 29835,
+      "triangles": 66378,
+      "bbox": [
+        0.8478,
+        1.8,
+        0.3387
+      ],
+      "feet_y": 0.0,
+      "height": 1.8,
+      "height_m": 1.8,
+      "id": "silver_fox",
+      "label": "Silver Fox",
+      "role": "Black-Lotus Gang Master (boss)",
+      "glb": "assets/characters/silver_fox/silver_fox.glb",
+      "glb_bytes": 2355364,
+      "draw_calls": 1,
+      "bones": 17,
+      "materials": 1,
+      "textures": {
+        "albedo": "assets/characters/silver_fox/albedo.png",
+        "orm": "assets/characters/silver_fox/rough.png",
+        "size": [
+          256,
+          256
+        ]
+      },
+      "license": "license pending",
+      "source": "user-supplied Silver Fox GLB (task attachment, 2026-12-15)",
+      "notes": "Retargeted with tools/retarget_character.py --autorig; CS3 17-bone rig, identity rest rotations, feet at y=0, one draw call."
+    },
+    {
+      "vertices": 37660,
+      "triangles": 84916,
+      "bbox": [
+        0.9571,
+        2.0,
+        0.3884
+      ],
+      "feet_y": 0.0,
+      "height": 2.0,
+      "height_m": 2.0,
+      "id": "triad_guard",
+      "label": "Triads Guard",
+      "role": "Neon Dragons 2.0 m elite guard variant",
+      "glb": "assets/characters/triad_guard/triad_guard.glb",
+      "glb_bytes": 2984708,
+      "draw_calls": 1,
+      "bones": 17,
+      "materials": 1,
+      "textures": {
+        "albedo": "assets/characters/triad_guard/albedo.png",
+        "orm": "assets/characters/triad_guard/rough.png",
+        "size": [
+          256,
+          256
+        ]
+      },
+      "license": "license pending",
+      "source": "user-supplied Triads Guard GLB (task attachment, 2026-12-15)",
+      "notes": "Retargeted at an authored 2.0 m height; keep the visual scale and drive the taller collision capsule, eye/aim pivot and weapon-IK reach from the per-character height field. FootL/FootR stay at y=0.095 so the sole-contact offset is unchanged."
+    },
+    {
+      "vertices": 39770,
+      "triangles": 92342,
+      "bbox": [
+        0.943,
+        1.8,
+        0.3345
+      ],
+      "feet_y": 0.0,
+      "height": 1.8,
+      "height_m": 1.8,
+      "id": "cyber_runner",
+      "label": "Cyber Runner",
+      "role": "Fast low-armour runner / courier scout",
+      "glb": "assets/characters/cyber_runner/cyber_runner.glb",
+      "glb_bytes": 3183552,
+      "draw_calls": 1,
+      "bones": 17,
+      "materials": 1,
+      "textures": {
+        "albedo": "assets/characters/cyber_runner/albedo.png",
+        "orm": "assets/characters/cyber_runner/rough.png",
+        "size": [
+          256,
+          256
+        ]
+      },
+      "license": "license pending",
+      "source": "user-supplied Cyber Runner GLB (task attachment, 2026-12-15)",
+      "notes": "Retargeted with tools/retarget_character.py --autorig --height 1.8; CS3 17-bone rig, identity rest rotations, feet at y=0, one draw call."
     }
   ]
 }

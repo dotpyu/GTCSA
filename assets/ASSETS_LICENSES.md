@@ -171,5 +171,67 @@ https://openfontlicense.org
 The complete OFL 1.1 text is kept alongside the font in
 `assets/fonts/sansation/OFL.txt` and governs use of `Sansation-Regular.ttf`.
 
+## Boss Character — Silver Fox (v0.2.2) — user-supplied, license pending
+- `assets/characters/silver_fox/silver_fox.glb` — supplied directly by the project owner as a
+  task attachment (`Silver Fox GLB`, 2026-12-15). **No license has been provided yet.**
+  Recorded as *user-supplied, license pending*; the asset is not cleared for redistribution
+  and no specific license is claimed for it.
+- Source inspection: a single static, unrigged photogrammetry-style mesh — 1 node, 1 mesh,
+  1 primitive, 324,374 vertices / 499,144 triangles, 3 embedded 4096² JPEG maps
+  (baseColor, metallicRoughness, normal; 7.5 MB total), no skin, no skeleton and no
+  animations. Source units are arbitrary (1.166 m tall, Y-up, facing +Z).
+- Retargeted with `tools/retarget_character.py --autorig` and the palette in
+  `tools/palettes/silver_fox.json`: position weld at UV-chart seams, adaptive decimation,
+  a synthesized CS3 17-bone skeleton, procedural normalized weights and an authored
+  palette PBR (silver hair, silver fur collar, charcoal bomber, dark oxblood inner shirt,
+  black trousers, bone-white sneakers). The scan's JPEG maps are **not** shipped; the
+  runtime material samples the 256² palette `albedo.png` / `rough.png` embedded in the GLB
+  and mirrored next to it for the directory-material path.
+- Stats: 1 mesh / 1 primitive / 1 material / 1 draw call, 28,482 vertices, 66,354 triangles,
+  2.28 MB GLB, 1.80 m tall, feet at y = 0, 17 joints in canonical order, identity rest
+  rotations.
+- The pre-existing `sul_rigged.glb`, `ai_robot_rigged.glb`, and `cyber_ninja_rigged.glb`
+  remain unchanged.
+
+## Triads Guard (v0.2.2) — user-supplied, license pending
+- `assets/characters/triad_guard/triad_guard.glb` — supplied directly by the project owner as a
+  task attachment (`Triads Guard GLB`, 2026-12-15). **No license has been provided yet.**
+  Recorded as *user-supplied, license pending*; the asset is not cleared for redistribution
+  and no specific license is claimed for it.
+- Source inspection: a single static, unrigged photogrammetry-style mesh — 1 node, 1 mesh,
+  1 primitive, 325,774 vertices / 498,510 triangles, 3 embedded 4096² JPEG maps, no skin,
+  no skeleton and no animations. Source units are arbitrary (1.1625 m tall, Y-up, facing +Z).
+- Retargeted with `tools/retarget_character.py --autorig --height 2.0` and the palette in
+  `tools/palettes/triad_guard.json`: position weld at UV-chart seams, adaptive decimation,
+  the same CS3 17-bone skeleton scaled to 2.0 m, procedural normalized weights and an authored
+  palette PBR (olive short-sleeve overshirt, cream undershirt, navy shorts, bare forearms and
+  calves, maroon shoes, black buzz cut). The scan's JPEG maps are **not** shipped.
+- Stats: 1 mesh / 1 primitive / 1 material / 1 draw call, 37,660 vertices, 84,916 triangles,
+  2.98 MB GLB, 2.00 m tall, feet at y = 0, 17 joints in canonical order, identity rest
+  rotations.
+- Integration: keep the 2.0 m visual scale and raise the collision capsule, eye/aim pivot and
+  weapon-IK reach for this character; a 0.9 uniform root scale is only a stopgap for systems
+  that hardcode 1.8 m. FootL/FootR stay at y = 0.095 so the existing sole-contact offset is
+  unchanged. Gameplay/remote-player code was not modified in this asset task.
+
+## Cyber Runner (v0.2.2) — user-supplied, license pending
+- `assets/characters/cyber_runner/cyber_runner.glb` — supplied directly by the project owner as a
+  task attachment (`Cyber Runner GLB`, 2026-12-15). **No license has been provided yet.**
+  Recorded as *user-supplied, license pending*; the asset is not cleared for redistribution
+  and no specific license is claimed for it.
+- Source inspection: a single static, unrigged photogrammetry-style mesh — 1 node, 1 mesh,
+  1 primitive, 374,438 vertices / 496,828 triangles, 3 embedded 4096² JPEG maps, no skin,
+  no skeleton and no animations. Source units are arbitrary (1.1622 m tall, Y-up, facing +Z).
+- Retargeted with `tools/retarget_character.py --autorig --height 1.8` and the palette in
+  `tools/palettes/cyber_runner.json`: position weld at UV-chart seams, adaptive decimation,
+  the canonical 17-bone CS3 skeleton, procedural normalized weights and an authored palette
+  PBR (navy technical long-sleeve jacket with high collar, teal zip placket, charcoal cargo
+  trousers, black boots, brown quiff, exposed hands and face). The scan's JPEG maps are
+  **not** shipped.
+- Stats: 1 mesh / 1 primitive / 1 material / 1 draw call, 39,770 vertices, 92,342 triangles,
+  3.18 MB GLB, 1.80 m tall, feet at y = 0, 17 joints in canonical order, identity rest
+  rotations.
+- Gameplay code was not modified in this asset task.
+
 ## Audio
 - Procedural PCM sound effects synthesized in `engine_audio::synth` (engine-native, CC0/MIT).

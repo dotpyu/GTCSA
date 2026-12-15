@@ -17,9 +17,16 @@ This tool:
   * writes a single-primitive GLB with 17 identity-rotation joints, IBMs and
     a palette PBR material.
 
+Unrigged photogrammetry scans (a single static mesh with no skin) can be
+auto-rigged instead: the scan is welded at UV-seam splits, adaptively
+decimated, given a synthesized 17-bone skeleton, procedural capsule weights
+and an authored palette PBR (see `--autorig`).
+
 Usage:
   python3 tools/retarget_character.py <input.glb> <output_rigged.glb> \
       [--name NAME] [--drop-mesh Sword] [--feet-y 0.095]
+  python3 tools/retarget_character.py <scan.glb> assets/characters/silver_fox/silver_fox.glb \
+      --name silver_fox --autorig --palette tools/palettes/silver_fox.json
 
 No third-party Python packages are required.
 """
@@ -29,6 +36,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import struct
 import zlib
 
@@ -684,6 +692,637 @@ def convert(input_path, output_path, name, drop_meshes, feet_y):
     return out
 
 
+# ---------------------------------------------------------------------------
+# Autorig for unrigged photogrammetry scans
+# ---------------------------------------------------------------------------
+AUTORIG_REGIONS = ["skin", "hair", "jacket", "collar", "shirt", "pants", "shoes", "metal"]
+
+# (x, y, z) joint centres for a 1.80 m humanoid in the CS3 bind convention,
+# measured from the Silver Fox scan silhouette (arms in a relaxed A-pose).
+AUTORIG_JOINTS = [
+    (0.000, 0.841, 0.008),   # Hips
+    (0.000, 1.019, 0.000),   # Spine
+    (0.000, 1.235, -0.015),  # Chest
+    (0.000, 1.489, 0.000),   # Neck
+    (0.000, 1.613, 0.000),   # Head
+    (0.232, 1.435, -0.046),  # UpperArmL
+    (0.293, 1.134, -0.031),  # ForeArmL
+    (0.363, 0.841, 0.085),   # HandL
+    (-0.232, 1.435, -0.046), # UpperArmR
+    (-0.293, 1.134, -0.031), # ForeArmR
+    (-0.363, 0.841, 0.085),  # HandR
+    (0.111, 0.826, -0.008),  # ThighL
+    (0.120, 0.463, -0.039),  # ShinL
+    (-0.111, 0.826, -0.008), # ThighR
+    (-0.120, 0.463, -0.039), # ShinR
+    (0.126, 0.095, -0.008),  # FootL
+    (-0.126, 0.095, -0.008), # FootR
+]
+
+# Adaptive decimation cell size per body region (metres, 1.80 m character).
+AUTORIG_CELLS = [0.018, 0.0075, 0.0075, 0.008, 0.007, 0.009]
+
+
+def _seg_dist(p, a, b):
+    abx, aby, abz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+    apx, apy, apz = p[0] - a[0], p[1] - a[1], p[2] - a[2]
+    denom = abx * abx + aby * aby + abz * abz
+    t = 0.0 if denom < 1e-12 else (apx * abx + apy * aby + apz * abz) / denom
+    t = max(0.0, min(1.0, t))
+    dx, dy, dz = apx - abx * t, apy - aby * t, apz - abz * t
+    return math.sqrt(dx * dx + dy * dy + dz * dz)
+
+
+def _build_neighbors(faces, count):
+    neighbors = [set() for _ in range(count)]
+    for tri in faces:
+        a, b, c = tri
+        neighbors[a].update((b, c))
+        neighbors[b].update((a, c))
+        neighbors[c].update((a, b))
+    return [sorted(n) for n in neighbors]
+
+
+def _smooth_vec3(values, neighbors, iterations, keep):
+    for _ in range(iterations):
+        out = []
+        for i, v in enumerate(values):
+            ns = neighbors[i]
+            if not ns:
+                out.append(list(v))
+                continue
+            inv = 1.0 / len(ns)
+            avg = [0.0, 0.0, 0.0]
+            for j in ns:
+                w = values[j]
+                avg[0] += w[0]
+                avg[1] += w[1]
+                avg[2] += w[2]
+            out.append([v[c] * keep + avg[c] * inv * (1.0 - keep) for c in range(3)])
+        values = out
+    return values
+
+
+def _smooth_weights(weights, neighbors, iterations):
+    for _ in range(iterations):
+        out = []
+        for i, row in enumerate(weights):
+            ns = neighbors[i]
+            if not ns:
+                out.append(row)
+                continue
+            inv = 1.0 / len(ns)
+            acc = [0.0] * len(row)
+            for j in ns:
+                other = weights[j]
+                for k in range(len(row)):
+                    acc[k] += other[k]
+            mixed = [row[k] * 0.5 + acc[k] * inv * 0.5 for k in range(len(row))]
+            total = sum(mixed) or 1.0
+            out.append([v / total for v in mixed])
+        weights = out
+    return weights
+
+
+def _top4(row):
+    order = sorted(range(len(row)), key=lambda k: row[k], reverse=True)[:4]
+    picked = [(k, row[k]) for k in order if row[k] > 0.0]
+    if not picked:
+        picked = [(0, 1.0)]
+    total = sum(w for _, w in picked) or 1.0
+    picked = [(k, w / total) for k, w in picked]
+    padded = picked + [(picked[0][0], 0.0)] * (4 - len(picked))
+    return [k for k, _ in padded], [w for _, w in padded]
+
+
+def _weld_positions(positions, indices, quantum):
+    lookup = {}
+    welded = []
+    remap = [0] * len(positions)
+    for vi, p in enumerate(positions):
+        key = (round(p[0] / quantum), round(p[1] / quantum), round(p[2] / quantum))
+        ci = lookup.get(key)
+        if ci is None:
+            ci = len(welded)
+            lookup[key] = ci
+            welded.append([p[0], p[1], p[2]])
+        remap[vi] = ci
+    faces = []
+    for tri in indices:
+        a, b, c = remap[tri[0]], remap[tri[1]], remap[tri[2]]
+        if a != b and b != c and a != c:
+            faces.append((a, b, c))
+    return welded, faces
+
+
+def _region_levels(positions, height):
+    """0 body, 1 head, 2 hands, 3 feet, 4 collar, 5 centre placket (fractions of height)."""
+    levels = []
+    for p in positions:
+        x, y, z = p
+        r_neck = math.hypot(x, z + 0.0111 * height)
+        level = 0
+        if y > 0.8056 * height:
+            level = 1
+        if abs(x) > 0.1667 * height and 0.3778 * height < y < 0.5333 * height:
+            level = 2
+        if y < 0.05 * height:
+            level = 3
+        if 0.7333 * height < y < 0.8333 * height and r_neck < 0.1167 * height:
+            level = 4
+        if 0.4667 * height < y < 0.7778 * height and abs(x) < 0.0556 * height and z > 0.0111 * height:
+            level = 5
+        levels.append(level)
+    return levels
+
+
+def _decimate_adaptive(positions, faces, levels, cells):
+    lookup = {}
+    remap = [0] * len(positions)
+    clusters = []
+    for vi, p in enumerate(positions):
+        cell = cells[levels[vi]]
+        key = (levels[vi], math.floor(p[0] / cell), math.floor(p[1] / cell), math.floor(p[2] / cell))
+        ci = lookup.get(key)
+        if ci is None:
+            ci = len(clusters)
+            lookup[key] = ci
+            clusters.append([0.0, 0.0, 0.0, 0.0])
+        remap[vi] = ci
+        c = clusters[ci]
+        c[0] += p[0]
+        c[1] += p[1]
+        c[2] += p[2]
+        c[3] += 1.0
+    out_pos = [[c[0] / c[3], c[1] / c[3], c[2] / c[3]] for c in clusters]
+    out_faces = []
+    for tri in faces:
+        a, b, c = remap[tri[0]], remap[tri[1]], remap[tri[2]]
+        if a != b and b != c and a != c:
+            out_faces.append((a, b, c))
+    return out_pos, out_faces
+
+
+def _face_normals(positions, faces):
+    normals = [[0.0, 0.0, 0.0] for _ in positions]
+    for tri in faces:
+        a, b, c = (positions[i] for i in tri)
+        e1 = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
+        e2 = (c[0] - a[0], c[1] - a[1], c[2] - a[2])
+        nx = e1[1] * e2[2] - e1[2] * e2[1]
+        ny = e1[2] * e2[0] - e1[0] * e2[2]
+        nz = e1[0] * e2[1] - e1[1] * e2[0]
+        for i in tri:
+            normals[i][0] += nx
+            normals[i][1] += ny
+            normals[i][2] += nz
+    for n in normals:
+        length = math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]) or 1.0
+        n[0] /= length
+        n[1] /= length
+        n[2] /= length
+    return normals
+
+
+def _auto_weights(positions, joints, scale):
+    head = joints[4]
+    hand_l = joints[7]
+    hand_r = joints[10]
+    foot_l = joints[15]
+    foot_r = joints[16]
+    r = [v * scale for v in (0.17, 0.17, 0.16, 0.10, 0.11, 0.095, 0.085, 0.085,
+                             0.095, 0.085, 0.085, 0.105, 0.095, 0.10, 0.105, 0.095, 0.10)]
+    segments = [
+        (joints[0], joints[1], r[0]),
+        (joints[1], joints[2], r[1]),
+        (joints[2], joints[3], r[2]),
+        (joints[3], joints[4], r[3]),
+        ((head[0], head[1] + 0.19 * scale, head[2]), head, r[4]),
+        (joints[5], joints[6], r[5]),
+        (joints[6], joints[7], r[6]),
+        ((hand_l[0] + 0.02 * scale, hand_l[1] - 0.08 * scale, hand_l[2] + 0.02 * scale), hand_l, r[7]),
+        (joints[8], joints[9], r[8]),
+        (joints[9], joints[10], r[9]),
+        ((hand_r[0] - 0.02 * scale, hand_r[1] - 0.08 * scale, hand_r[2] + 0.02 * scale), hand_r, r[10]),
+        (joints[11], joints[12], r[11]),
+        (joints[12], joints[15], r[12]),
+        ((foot_l[0], foot_l[1], foot_l[2] + 0.14 * scale), foot_l, r[13]),
+        (joints[13], joints[14], r[14]),
+        (joints[14], joints[16], r[15]),
+        ((foot_r[0], foot_r[1], foot_r[2] + 0.14 * scale), foot_r, r[16]),
+    ]
+    weights = []
+    for p in positions:
+        x, y, z = p
+        row = []
+        for bi, (a, b, radius) in enumerate(segments):
+            w = math.exp(-((_seg_dist(p, a, b) / radius) ** 2))
+            if bi in (5, 6, 7) and x < -0.02 * scale:
+                w = 0.0
+            elif bi in (8, 9, 10) and x > 0.02 * scale:
+                w = 0.0
+            elif bi in (11, 12, 13) and x < -0.01 * scale:
+                w = 0.0
+            elif bi in (14, 15, 16) and x > 0.01 * scale:
+                w = 0.0
+            row.append(w)
+        if y > joints[3][1] + 0.02 * scale:
+            row[3] *= 0.15
+        if y < 0.35 * scale:
+            for k in range(5):
+                row[k] *= 0.1
+        if y < 0.75 * scale:
+            row[0] *= 0.2
+        total = sum(row) or 1.0
+        weights.append([w / total for w in row])
+    return weights
+
+
+DEFAULT_ZONES = {
+    "shoe_top": 0.0417,
+    "waist": 0.4917,
+    "legwear_bottom": 0.4917,
+    "sleeve_bottom": 0.0,
+    "arm_x": 0.1667,
+    "head_start": 0.8139,
+    "hands_y": [0.3889, 0.4789],
+    "hands_x": 0.175,
+    "neck_y": [0.7778, 0.8139],
+    "neck_x": 0.0489,
+    "collar_y": [0.7639, 0.8156],
+    "collar_r": [0.0361, 0.0917],
+    "placket_y": [0.4917, 0.7778],
+    "placket_x": 0.0417,
+    "placket_z": 0.0111,
+    "placket_gap": 0.0031,
+    "collar_center_z": 0.0111,
+    "face_top": 0.9472,
+    "face_x": 0.0544,
+    "face_z": 0.0028,
+}
+
+
+def _zones_for(palette, height):
+    zones = json.loads(json.dumps(DEFAULT_ZONES))
+    for key, value in palette.get("zones", {}).items():
+        if key not in zones:
+            raise ValueError(f"unknown zone '{key}'")
+        zones[key] = value
+    return {key: (value * height if isinstance(value, (int, float))
+                  else [v * height for v in value]) for key, value in zones.items()}
+
+
+def _classify_regions(positions, zones):
+    regions = []
+    zc = zones
+    for p in positions:
+        x, y, z = p
+        region = 2  # overshirt / jacket
+        if y < zc["shoe_top"]:
+            region = 6  # shoes
+        elif y < zc["legwear_bottom"] and zc["legwear_bottom"] < zc["waist"] - 1e-6:
+            region = 0  # bare leg below shorts
+        elif y < zc["waist"]:
+            region = 5  # long trousers / shorts
+        r_neck = math.hypot(x, z + zc["collar_center_z"])
+        if zc["collar_y"][0] < y < zc["collar_y"][1] and zc["collar_r"][0] < r_neck < zc["collar_r"][1]:
+            region = 3  # collar
+        if y > zc["head_start"]:
+            region = 1  # hair
+            if z > zc["face_z"] and y < zc["face_top"] and abs(x) < zc["face_x"]:
+                region = 0  # face
+        if (zc["hands_x"] < abs(x) and zc["hands_y"][0] < y < zc["hands_y"][1]) \
+                or (zc["sleeve_bottom"] > 0.0 and y < zc["sleeve_bottom"] and abs(x) > zc["arm_x"]):
+            region = 0  # exposed hands / forearms
+        if zc["neck_y"][0] <= y <= zc["neck_y"][1] and abs(x) < zc["neck_x"] and z > 0.0:
+            region = 0  # neck
+        if zc["placket_y"][0] <= y < min(zc["placket_y"][1], zc["neck_y"][0] - zc["placket_gap"]) \
+                and abs(x) < zc["placket_x"] and z > zc["placket_z"]:
+            region = 4  # centre shirt placket
+        regions.append(region)
+    return regions
+
+
+def _load_palette(path):
+    palette = {
+        "layout": [4, 2],
+        "regions": {
+            "skin": [0.78, 0.61, 0.50, 0.60, 0.0],
+            "hair": [0.81, 0.83, 0.85, 0.34, 0.05],
+            "jacket": [0.18, 0.20, 0.22, 0.72, 0.0],
+            "collar": [0.85, 0.86, 0.88, 0.58, 0.0],
+            "shirt": [0.10, 0.06, 0.07, 0.68, 0.0],
+            "pants": [0.08, 0.09, 0.10, 0.78, 0.0],
+            "shoes": [0.84, 0.82, 0.76, 0.55, 0.0],
+            "metal": [0.66, 0.68, 0.71, 0.28, 0.90],
+        },
+    }
+    if path:
+        with open(path, encoding="utf-8") as handle:
+            override = json.load(handle)
+        palette["layout"] = override.get("layout", palette["layout"])
+        palette["zones"] = override.get("zones", {})
+        for name, spec in override.get("regions", {}).items():
+            if name not in palette["regions"]:
+                raise ValueError(f"unknown palette region '{name}'")
+            palette["regions"][name] = spec
+    return palette
+
+
+def _palette_uvs(regions, layout):
+    cols, rows = layout
+    uvs = []
+    for region in regions:
+        col = region % cols
+        row = region // cols
+        uvs.append(((col + 0.5) / cols, (row + 0.5) / rows))
+    return uvs
+
+
+def _split_faces_by_region(positions, normals, weights, joints, faces, face_regions):
+    """Give every triangle one palette region so UV interpolation never crosses tiles."""
+    vertex_remap = {}
+    out_pos = []
+    out_nrm = []
+    out_wgt = []
+    out_jnt = []
+    out_regions = []
+    out_faces = []
+    for tri, region in zip(faces, face_regions):
+        new_tri = []
+        for vi in tri:
+            key = (vi, region)
+            idx = vertex_remap.get(key)
+            if idx is None:
+                idx = len(out_pos)
+                vertex_remap[key] = idx
+                out_pos.append(positions[vi])
+                out_nrm.append(normals[vi])
+                out_wgt.append(weights[vi])
+                out_jnt.append(joints[vi])
+                out_regions.append(region)
+            new_tri.append(idx)
+        out_faces.append(tuple(new_tri))
+    return out_pos, out_nrm, out_wgt, out_jnt, out_faces, out_regions
+
+
+def _palette_textures(palette, out_dir):
+    cols, rows = palette["layout"]
+    width, height = 256, 256
+    tile_w, tile_h = width // cols, height // rows
+    albedo = bytearray(width * height * 4)
+    arm = bytearray(width * height * 4)
+    for idx, name in enumerate(AUTORIG_REGIONS):
+        spec = palette["regions"][name]
+        r = max(0, min(255, int(round(spec[0] * 255.0))))
+        g = max(0, min(255, int(round(spec[1] * 255.0))))
+        b = max(0, min(255, int(round(spec[2] * 255.0))))
+        rough = max(0, min(255, int(round((spec[3] if len(spec) > 3 else 0.7) * 255.0))))
+        metal = max(0, min(255, int(round((spec[4] if len(spec) > 4 else 0.0) * 255.0))))
+        col = idx % cols
+        row = idx // cols
+        for y in range(row * tile_h, (row + 1) * tile_h):
+            for x in range(col * tile_w, (col + 1) * tile_w):
+                o = (y * width + x) * 4
+                albedo[o:o + 4] = bytes((r, g, b, 255))
+                arm[o:o + 4] = bytes((255, rough, metal, 255))
+    albedo_png = make_png(width, height, albedo)
+    arm_png = make_png(width, height, arm)
+    with open(os.path.join(out_dir, "albedo.png"), "wb") as handle:
+        handle.write(albedo_png)
+    with open(os.path.join(out_dir, "rough.png"), "wb") as handle:
+        handle.write(arm_png)
+    return albedo_png, arm_png
+
+
+def _write_autorig_glb(output_path, name, positions, normals, uvs, joints_out, weights_out,
+                       indices, joint_world, albedo_png, arm_png):
+    binary = bytearray()
+    views = []
+
+    def add_view(payload, target=None):
+        offset, length = append_bytes(binary, payload)
+        view = {"buffer": 0, "byteOffset": offset, "byteLength": length}
+        if target is not None:
+            view["target"] = target
+        views.append(view)
+        return len(views) - 1
+
+    local_translations = []
+    for bone, parent in enumerate(BONE_PARENT):
+        if parent is None:
+            local = list(joint_world[bone])
+        else:
+            local = [joint_world[bone][i] - joint_world[parent][i] for i in range(3)]
+        local_translations.append(local)
+
+    pos_bytes = b"".join(struct.pack("<3f", *p) for p in positions)
+    nrm_bytes = b"".join(struct.pack("<3f", *n) for n in normals)
+    uv_bytes = b"".join(struct.pack("<2f", *uv) for uv in uvs)
+    jnt_bytes = b"".join(struct.pack("<4B", *j) for j in joints_out)
+    wgt_bytes = b"".join(struct.pack("<4f", *w) for w in weights_out)
+    idx_bytes = b"".join(struct.pack("<I", i) for i in indices)
+    ibm_bytes = b"".join(struct.pack("<16f", *([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0,
+                                               -joint_world[i][0], -joint_world[i][1], -joint_world[i][2], 1]))
+                           for i in range(len(BONE_NAMES)))
+    albedo_view = add_view(albedo_png)
+    arm_view = add_view(arm_png)
+    pos_view = add_view(pos_bytes, 34962)
+    nrm_view = add_view(nrm_bytes, 34962)
+    uv_view = add_view(uv_bytes, 34962)
+    jnt_view = add_view(jnt_bytes, 34962)
+    wgt_view = add_view(wgt_bytes, 34962)
+    idx_view = add_view(idx_bytes, 34963)
+    ibm_view = add_view(ibm_bytes)
+    align4(binary)
+
+    vertex_count = len(positions)
+    def f32(v):
+        return struct.unpack("<f", struct.pack("<f", v))[0]
+    bmin = [f32(min(p[c] for p in positions)) for c in range(3)]
+    bmax = [f32(max(p[c] for p in positions)) for c in range(3)]
+    accessors = [
+        {"bufferView": pos_view, "componentType": 5126, "count": vertex_count, "type": "VEC3",
+         "min": bmin, "max": bmax},
+        {"bufferView": nrm_view, "componentType": 5126, "count": vertex_count, "type": "VEC3"},
+        {"bufferView": uv_view, "componentType": 5126, "count": vertex_count, "type": "VEC2"},
+        {"bufferView": jnt_view, "componentType": 5121, "count": vertex_count, "type": "VEC4"},
+        {"bufferView": wgt_view, "componentType": 5126, "count": vertex_count, "type": "VEC4"},
+        {"bufferView": idx_view, "componentType": 5125, "count": len(indices), "type": "SCALAR"},
+        {"bufferView": ibm_view, "componentType": 5126, "count": len(BONE_NAMES), "type": "MAT4"},
+    ]
+    children = [[] for _ in BONE_NAMES]
+    for bone, parent in enumerate(BONE_PARENT):
+        if parent is not None:
+            children[parent].append(bone + 1)
+    nodes = [{"name": f"{name}_rigged", "mesh": 0, "skin": 0}]
+    for bone, bone_name in enumerate(BONE_NAMES):
+        node = {"name": bone_name, "translation": [round(v, 6) for v in local_translations[bone]]}
+        if children[bone]:
+            node["children"] = children[bone]
+        nodes.append(node)
+    gltf = {
+        "asset": {"version": "2.0", "generator": "CS3_GLBRetarget_autorig"},
+        "scene": 0,
+        "scenes": [{"nodes": [0, 1]}],
+        "nodes": nodes,
+        "meshes": [{
+            "name": f"{name}_rigged_mesh",
+            "primitives": [{
+                "attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2, "JOINTS_0": 3, "WEIGHTS_0": 4},
+                "indices": 5,
+                "material": 0,
+            }],
+        }],
+        "skins": [{
+            "inverseBindMatrices": 6,
+            "skeleton": 1,
+            "joints": list(range(1, len(BONE_NAMES) + 1)),
+        }],
+        "materials": [{
+            "name": "palette_pbr",
+            "pbrMetallicRoughness": {
+                "baseColorTexture": {"index": 0},
+                "metallicRoughnessTexture": {"index": 1},
+                "metallicFactor": 1.0,
+                "roughnessFactor": 1.0,
+            },
+        }],
+        "textures": [{"sampler": 0, "source": 0}, {"sampler": 0, "source": 1}],
+        "samplers": [{"magFilter": 9729, "minFilter": 9729, "wrapS": 33071, "wrapT": 33071}],
+        "images": [
+            {"bufferView": albedo_view, "mimeType": "image/png"},
+            {"bufferView": arm_view, "mimeType": "image/png"},
+        ],
+        "buffers": [{"byteLength": len(binary)}],
+        "bufferViews": views,
+        "accessors": accessors,
+    }
+    json_bytes = json.dumps(gltf, separators=(",", ":")).encode("utf-8")
+    while len(json_bytes) % 4:
+        json_bytes += b" "
+    total_len = 12 + 8 + len(json_bytes) + 8 + len(binary)
+    out = bytearray()
+    out.extend(struct.pack("<III", 0x46546C67, 2, total_len))
+    out.extend(struct.pack("<II", len(json_bytes), 0x4E4F534A))
+    out.extend(json_bytes)
+    out.extend(struct.pack("<II", len(binary), 0x004E4942))
+    out.extend(binary)
+    with open(output_path, "wb") as handle:
+        handle.write(out)
+    return len(out), bmin, bmax
+
+
+def convert_unrigged(input_path, output_path, name, palette_path, feet_y, cells, height=1.8):
+    doc, blob = parse_glb(input_path)
+    world = node_world_matrices(doc)
+    positions = []
+    flat = []
+    for node_index, node in enumerate(doc["nodes"]):
+        if "mesh" not in node:
+            continue
+        mesh = doc["meshes"][node["mesh"]]
+        base = len(positions)
+        m = world(node_index)
+        for prim in mesh["primitives"]:
+            attrs = prim["attributes"]
+            src_pos = read_accessor(doc, blob, attrs["POSITION"])
+            src_idx = read_accessor(doc, blob, prim["indices"]) if "indices" in prim else [(i,) for i in range(len(src_pos))]
+            positions.extend(mat_apply_point(m, p) for p in src_pos)
+            flat.extend(int(i[0]) + base for i in src_idx)
+            base = len(positions)
+    if not positions:
+        raise RuntimeError("no mesh primitives found in scan")
+    indices = [(flat[i], flat[i + 1], flat[i + 2]) for i in range(0, len(flat) - 2, 3)]
+
+    src_height = max(p[1] for p in positions) - min(p[1] for p in positions)
+    if src_height < 1e-4:
+        raise RuntimeError("degenerate scan height")
+    quantum = max(src_height * 1e-4, 1e-7)
+    welded, faces = _weld_positions(positions, indices, quantum)
+    print(f"[autorig] welded {len(positions)} -> {len(welded)} verts, {len(faces)} tris")
+
+    min_y = min(p[1] for p in welded)
+    max_y = max(p[1] for p in welded)
+    scale = height / max(max_y - min_y, 1e-4)
+    hip_lo = min_y + (max_y - min_y) * 0.42
+    hip_hi = min_y + (max_y - min_y) * 0.52
+    hip_x = [p[0] for p in welded if hip_lo <= p[1] <= hip_hi]
+    center_x = sum(hip_x) / len(hip_x) if hip_x else 0.0
+    normalized = [((p[0] - center_x) * scale, (p[1] - min_y) * scale, p[2] * scale) for p in welded]
+    positions = normalized
+
+    levels = _region_levels(positions, height)
+    decimated_pos, decimated_faces = _decimate_adaptive(positions, faces, levels, cells)
+    print(f"[autorig] decimated to {len(decimated_pos)} verts, {len(decimated_faces)} tris")
+    used = sorted({i for tri in decimated_faces for i in tri})
+    remap = {old: new for new, old in enumerate(used)}
+    decimated_pos = [decimated_pos[i] for i in used]
+    decimated_faces = [(remap[a], remap[b], remap[c]) for a, b, c in decimated_faces]
+    neighbors = _build_neighbors(decimated_faces, len(decimated_pos))
+    decimated_pos = _smooth_vec3(decimated_pos, neighbors, 2, 0.65)
+    low = min(p[1] for p in decimated_pos)
+    high = max(p[1] for p in decimated_pos)
+    rescale = height / max(high - low, 1e-6)
+    for p in decimated_pos:
+        p[0] *= rescale
+        p[1] = (p[1] - low) * rescale
+        p[2] *= rescale
+    normals = _face_normals(decimated_pos, decimated_faces)
+    normals = _smooth_vec3(normals, neighbors, 4, 0.40)
+    for n in normals:
+        length = math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2])
+        if length < 1e-8:
+            n[0], n[1], n[2] = 0.0, 1.0, 0.0
+        else:
+            n[0] /= length
+            n[1] /= length
+            n[2] /= length
+
+    joint_scale = height / 1.80
+    joints = [[p[0] * joint_scale * rescale, (p[1] * joint_scale - low) * rescale,
+               p[2] * joint_scale * rescale] for p in AUTORIG_JOINTS]
+    joints[15][1] = feet_y
+    joints[16][1] = feet_y
+
+    weights = _auto_weights(decimated_pos, joints, height / 1.80)
+    weights = _smooth_weights(weights, neighbors, 2)
+    joints_out = []
+    weights_out = []
+    for row in weights:
+        j, w = _top4(row)
+        joints_out.append(j)
+        weights_out.append(w)
+
+    palette = _load_palette(palette_path)
+    zones = _zones_for(palette, height)
+    regions = _classify_regions(decimated_pos, zones)
+    centroids = [((decimated_pos[a][0] + decimated_pos[b][0] + decimated_pos[c][0]) / 3.0,
+                  (decimated_pos[a][1] + decimated_pos[b][1] + decimated_pos[c][1]) / 3.0,
+                  (decimated_pos[a][2] + decimated_pos[b][2] + decimated_pos[c][2]) / 3.0)
+                 for a, b, c in decimated_faces]
+    face_regions = _classify_regions(centroids, zones)
+    decimated_pos, normals, weights_out, joints_out, decimated_faces, regions = _split_faces_by_region(
+        decimated_pos, normals, weights_out, joints_out, decimated_faces, face_regions)
+    uvs = _palette_uvs(regions, palette["layout"])
+    out_dir = os.path.dirname(os.path.abspath(output_path))
+    os.makedirs(out_dir, exist_ok=True)
+    albedo_png, arm_png = _palette_textures(palette, out_dir)
+
+    indices = [i for tri in decimated_faces for i in tri]
+    size, bmin, bmax = _write_autorig_glb(
+        output_path, name, decimated_pos, normals, uvs, joints_out, weights_out,
+        indices, joints, albedo_png, arm_png)
+    counts = [0] * len(AUTORIG_REGIONS)
+    for r in regions:
+        counts[r] += 1
+    print(f"[autorig] {input_path} -> {output_path}")
+    print(f"  verts={len(decimated_pos)} tris={len(indices) // 3} "
+          f"height={bmax[1] - bmin[1]:.3f}m size={size / 1e6:.2f}MB")
+    print(f"  regions={dict(zip(AUTORIG_REGIONS, counts))}")
+    return size
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input")
@@ -691,8 +1330,22 @@ def main():
     parser.add_argument("--name", default="character")
     parser.add_argument("--drop-mesh", action="append", default=[])
     parser.add_argument("--feet-y", type=float, default=0.095)
+    parser.add_argument("--autorig", action="store_true",
+                        help="auto-rig an unrigged scan (weld, decimate, synthesize skeleton)")
+    parser.add_argument("--palette", default=None,
+                        help="JSON palette for --autorig (sRGB colours + roughness/metallic)")
+    parser.add_argument("--density", type=float, default=1.0,
+                        help="--autorig decimation cell multiplier (smaller = denser)")
+    parser.add_argument("--height", type=float, default=1.8,
+                        help="--autorig target height in metres (default 1.8)")
     args = parser.parse_args()
-    convert(args.input, args.output, args.name.lower(), args.drop_mesh, args.feet_y)
+    if args.autorig:
+        k = args.height / 1.8
+        cells = [c * args.density * k for c in AUTORIG_CELLS]
+        convert_unrigged(args.input, args.output, args.name.lower(), args.palette,
+                         args.feet_y, cells, args.height)
+    else:
+        convert(args.input, args.output, args.name.lower(), args.drop_mesh, args.feet_y)
 
 
 if __name__ == "__main__":
