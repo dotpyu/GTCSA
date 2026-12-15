@@ -88,9 +88,20 @@ impl PoliceVehicleKind {
         }
     }
 
+    /// Drivable kind the registry spawns this unit's hull as.
+    pub const fn drive_kind(self) -> crate::vehicles::VehicleKind {
+        match self {
+            Self::PatrolCar => crate::vehicles::VehicleKind::PatrolCar,
+            Self::Caiman => crate::vehicles::VehicleKind::Caiman,
+            Self::Bearcat => crate::vehicles::VehicleKind::Bearcat,
+        }
+    }
+
     /// Manifest half extents, used when the GLB collision proxy is unavailable.
     /// The Caiman box is the authored 6.651 × 2.402 × 2.510 m proxy, i.e.
-    /// `(width, height, length) / 2`.
+    /// `(width, height, length) / 2`. The registry now owns the hull body, so
+    /// this stays as the documented cover-box contract for QA captures.
+    #[allow(dead_code)]
     pub const fn fallback_half(self) -> [f32; 3] {
         match self {
             Self::PatrolCar => [0.8416, 0.6443, 2.2580],

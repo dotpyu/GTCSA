@@ -999,6 +999,9 @@ pub struct HudExtras<'a> {
     pub minimap: Option<MinimapHud<'a>>,
     pub vehicle: Option<VehicleHud<'a>>,
     pub appearance: Option<&'a CharacterAppearance>,
+    /// `[assets] FALLBACK`: the player body is the fallback mannequin because
+    /// the selected rig failed to load. Never an invisible player, but visible.
+    pub assets_fallback: bool,
 }
 
 /// Open-city HUD inputs: rule state plus the journal selection and the
@@ -2382,6 +2385,27 @@ pub fn build_hud(
     if vis.health_compact {
         let hp_panel = panel_rect(layout, hud_mode, HudPanel::Health);
         ui.fill(hp_panel, [0.04, 0.06, 0.09, 0.78]);
+        // v0.2.4 C3: both bars read the live ceilings, so the GTA sandbox fills
+        // the same bar with 420 as the bomb modes do with 100.
+        for (x, frac, col) in [
+            (12.0f32, player.hp_frac(), [0.30, 1.0, 0.5, 1.0]),
+            (137.0f32, player.armor_frac(), [0.45, 0.8, 1.0, 1.0]),
+        ] {
+            let track = UiRect {
+                x: hp_panel.x + ui.layout.px(x),
+                y: hp_panel.y + ui.layout.px(4.0),
+                w: ui.layout.px(106.0),
+                h: ui.layout.px(4.0),
+            };
+            ui.fill(track, [0.10, 0.12, 0.16, 1.0]);
+            ui.fill(
+                UiRect {
+                    w: (track.w * frac).round(),
+                    ..track
+                },
+                col,
+            );
+        }
         ui.text_in(
             hp_panel,
             12.0,
@@ -2416,6 +2440,16 @@ pub fn build_hud(
             ),
             [0.45, 0.95, 0.4, 1.0],
         );
+        if extras.assets_fallback {
+            ui.text_in(
+                hp_panel,
+                137.0,
+                -26.0,
+                1.9,
+                "[assets] FALLBACK",
+                [1.0, 0.78, 0.30, 1.0],
+            );
+        }
     }
 
     // v0.2.1 localized body health + medical status panel (raid / bomb only).

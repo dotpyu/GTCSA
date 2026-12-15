@@ -236,6 +236,8 @@ pub struct LocalPlayer {
     pub hp: f32,
     pub max_hp: f32,
     pub armor: f32,
+    /// Armour ceiling for the current mode (100 in every mode except GTA).
+    pub max_armor: f32,
     pub has_helmet: bool,
     pub money: i32,
     pub kills: u32,
@@ -285,6 +287,7 @@ impl LocalPlayer {
             hp: 100.0,
             max_hp: 100.0,
             armor: 100.0,
+            max_armor: 100.0,
             has_helmet: true,
             money: 4500,
             kills: 0,
@@ -326,7 +329,7 @@ impl LocalPlayer {
         self.controller = CsPlayerController::new(spawn);
         self.body = BodyHealth::new_scaled(self.max_hp / 100.0);
         self.hp = self.max_hp;
-        self.armor = 100.0;
+        self.armor = self.max_armor;
         self.has_helmet = true;
         self.armor_durability = 1.0;
         self.helmet_integrity = 1.0;
@@ -367,6 +370,23 @@ impl LocalPlayer {
         self.max_hp = max_hp.max(100.0);
         self.body = BodyHealth::new_scaled(self.max_hp / 100.0);
         self.sync_hp();
+    }
+
+    /// Sets the armour ceiling, mirroring [`LocalPlayer::set_max_hp`]: the
+    /// floor is the 100 baseline and the plate refills to the new ceiling.
+    pub fn set_max_armor(&mut self, max_armor: f32) {
+        self.max_armor = max_armor.max(100.0);
+        self.armor = self.max_armor;
+    }
+
+    /// Fraction of the live HP ceiling (mode-aware HUD bar).
+    pub fn hp_frac(&self) -> f32 {
+        (self.hp / self.max_hp.max(1.0)).clamp(0.0, 1.0)
+    }
+
+    /// Fraction of the live armour ceiling (mode-aware HUD bar).
+    pub fn armor_frac(&self) -> f32 {
+        (self.armor / self.max_armor.max(1.0)).clamp(0.0, 1.0)
     }
 
     pub fn active_weapon(&self) -> Option<&WeaponInstance> {

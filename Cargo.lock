@@ -631,7 +631,6 @@ dependencies = [
 name = "engine_audio"
 version = "0.2.3"
 dependencies = [
- "engine_core",
  "glam 0.34.3",
  "kira",
  "rand 0.10.5",

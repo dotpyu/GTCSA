@@ -97,7 +97,7 @@ fn ambient_archetypes_cover_the_four_civilian_bodies() {
     assert_eq!(AmbientArchetype::ALL.len(), 4);
     for archetype in AmbientArchetype::ALL {
         assert!(archetype.length_m() >= 4.0, "{archetype:?}");
-        assert!(crate::vehicle_kind_from_asset(archetype.asset()).is_some());
+        assert!(VehicleKind::from_asset(archetype.asset()).is_some());
     }
 }
 
@@ -106,7 +106,7 @@ fn drivable_kinds_keep_the_police_fleet() {
     assert_eq!(VehicleKind::ALL.len(), 7);
     assert_eq!(VehicleKind::CIVILIAN.len(), 4);
     for kind in VehicleKind::ALL {
-        assert_eq!(crate::vehicle_kind_from_asset(kind.asset()), Some(kind));
+        assert_eq!(VehicleKind::from_asset(kind.asset()), Some(kind));
         assert!(!kind.label().is_empty());
         assert!(kind.max_hp() > 0.0);
     }
