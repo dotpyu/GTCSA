@@ -13,8 +13,19 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  icons:
+    name: Validate icon assets
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Validate icons and packaging references
+        run: python3 tools/validate_icons.py
+
   build:
     name: Build (${{ matrix.artifact_name }})
+    needs: icons
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -71,17 +82,64 @@ jobs:
         with:
           key: ${{ matrix.target }}
 
+      - name: Read workspace version
+        id: version
+        shell: bash
+        run: |
+          version=$(awk -F'"' '/^version = "/{print $2; exit}' Cargo.toml)
+          echo "value=${version}" >> "$GITHUB_OUTPUT"
+          echo "GTCSA ${version}"
+
       - name: Build release binary
         run: cargo build --release --bin GTCSA --target ${{ matrix.target }}
 
-      - name: Package release archive (Unix)
-        if: runner.os != 'Windows'
+      - name: Package release archive (macOS .app bundle)
+        if: runner.os == 'macOS'
         shell: bash
         run: |
-          mkdir -p "dist/${{ matrix.artifact_name }}"
-          cp "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" "dist/${{ matrix.artifact_name }}/"
+          app="dist/${{ matrix.artifact_name }}/GTCSA.app"
+          mkdir -p "${app}/Contents/MacOS" "${app}/Contents/Resources"
+          cp "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" "${app}/Contents/MacOS/GTCSA"
+          chmod +x "${app}/Contents/MacOS/GTCSA"
+          cp assets/icon/gtcsa.icns "${app}/Contents/Resources/gtcsa.icns"
+          cat > "${app}/Contents/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>GTCSA</string>
+            <key>CFBundleDisplayName</key><string>GTCSA</string>
+            <key>CFBundleIdentifier</key><string>com.gtcsa.game</string>
+            <key>CFBundleExecutable</key><string>GTCSA</string>
+            <key>CFBundleIconFile</key><string>gtcsa.icns</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>${{ steps.version.outputs.value }}</string>
+            <key>CFBundleVersion</key><string>${{ steps.version.outputs.value }}</string>
+            <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+            <key>LSMinimumSystemVersion</key><string>11.0</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          PLIST
           cp README.md "dist/${{ matrix.artifact_name }}/"
           cp -R assets "dist/${{ matrix.artifact_name }}/assets"
+          tar -C dist -czf "${{ matrix.artifact_name }}.tar.gz" "${{ matrix.artifact_name }}"
+
+      - name: Package release archive (Linux desktop)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          root="dist/${{ matrix.artifact_name }}"
+          mkdir -p "${root}/share/applications"
+          cp "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" "${root}/"
+          cp assets/icon/linux/gtcsa.desktop "${root}/share/applications/gtcsa.desktop"
+          for size in 16 24 32 48 64 128 256 512; do
+            dir="${root}/share/icons/hicolor/${size}x${size}/apps"
+            mkdir -p "${dir}"
+            cp "assets/icon/png/icon-${size}.png" "${dir}/gtcsa.png"
+          done
+          cp README.md "${root}/"
+          cp -R assets "${root}/assets"
           tar -C dist -czf "${{ matrix.artifact_name }}.tar.gz" "${{ matrix.artifact_name }}"
 
       - name: Package release archive (Windows)
@@ -91,8 +149,13 @@ jobs:
           $dir = "dist/${{ matrix.artifact_name }}"
           New-Item -ItemType Directory -Force -Path $dir | Out-Null
           Copy-Item "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" "$dir/"
+          Copy-Item "assets/icon/gtcsa.ico" "$dir/gtcsa.ico"
           Copy-Item "README.md" "$dir/"
           Copy-Item -Recurse "assets" "$dir/assets"
+          # The exe carries the icon and version info from build.rs; fail loudly if not.
+          $version = (Get-Item "target/${{ matrix.target }}/release/${{ matrix.bin_name }}").VersionInfo
+          if (-not $version.FileDescription) { throw "GTCSA.exe is missing its version resource" }
+          if (-not (Test-Path "$dir/gtcsa.ico")) { throw "gtcsa.ico was not packaged" }
           Compress-Archive -Path "$dir" -DestinationPath "${{ matrix.artifact_name }}.zip" -Force
 
       - name: Upload build artifact
