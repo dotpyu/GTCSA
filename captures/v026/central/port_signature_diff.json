@@ -1,0 +1,49 @@
+{
+ "doc": "port_signature_diff",
+ "base_commit": "5d4e42f47e202809594ef758c18589cfd44e5682",
+ "ports_revision": 2,
+ "ports": [
+  {
+   "id": "hk026:port:central-admiralty:road",
+   "changed_fields": {
+    "status": {
+     "before": "proposed",
+     "after": "signed"
+    },
+    "signed_by": {
+     "before": null,
+     "after": [
+      "central",
+      "admiralty"
+     ]
+    },
+    "signed_at": {
+     "before": null,
+     "after": "2026-12-16"
+    }
+   },
+   "field_count": 3
+  },
+  {
+   "id": "hk026:port:central-mid-levels:walk-primary",
+   "changed_fields": {
+    "status": {
+     "before": "proposed",
+     "after": "signed"
+    },
+    "signed_by": {
+     "before": null,
+     "after": [
+      "central",
+      "mid_levels"
+     ]
+    },
+    "signed_at": {
+     "before": null,
+     "after": "2026-12-16"
+    }
+   },
+   "field_count": 3
+  }
+ ]
+}

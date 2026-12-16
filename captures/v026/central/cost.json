@@ -1,0 +1,59 @@
+{
+ "doc": "cost_table",
+ "district": "central",
+ "basis": "W3 pilot kit census: crescent_podium 852/24, stepped_terrace 936/48, perforated_megablock 996/36, recessed_service_base 552/24 (high/HLOD triangles); 9 high-batch submissions for 4 pilot parcels",
+ "budget": {
+  "high_batch_submissions": 64,
+  "hlod_tris_per_parcel": 1500
+ },
+ "chunks": {
+  "hk026:chunk:-1,-2": {
+   "high_tris": 3480,
+   "hlod_tris": 144,
+   "new_high_batches": 3
+  },
+  "hk026:chunk:0,-2": {
+   "high_tris": 3780,
+   "hlod_tris": 144,
+   "new_high_batches": 0,
+   "note": "existing generated lots replaced by recipe ownership, no additive submission"
+  },
+  "hk026:chunk:-1,-1": {
+   "high_tris": 0,
+   "hlod_tris": 0,
+   "new_high_batches": 0
+  },
+  "hk026:chunk:0,-1": {
+   "high_tris": 0,
+   "hlod_tris": 0,
+   "new_high_batches": 0
+  },
+  "hk026:chunk:-1,0": {
+   "high_tris": 0,
+   "hlod_tris": 0,
+   "new_high_batches": 0
+  },
+  "hk026:chunk:0,0": {
+   "high_tris": 0,
+   "hlod_tris": 0,
+   "new_high_batches": 0
+  },
+  "hk026:chunk:-1,1": {
+   "high_tris": 6036,
+   "hlod_tris": 216,
+   "new_high_batches": 5
+  },
+  "hk026:chunk:0,1": {
+   "high_tris": 4800,
+   "hlod_tris": 216,
+   "new_high_batches": 2
+  }
+ },
+ "total": {
+  "high_tris": 18096,
+  "hlod_tris": 720,
+  "new_high_batches": 10,
+  "max_hlod_per_assignment": 48
+ },
+ "verdict": "prototype estimate only; under 64 high-batch submissions and 1,500 HLOD triangles per parcel. No new material, shader or bitmap is introduced."
+}

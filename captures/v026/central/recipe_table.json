@@ -1,0 +1,249 @@
+{
+ "doc": "per_chunk_recipe_table",
+ "district": "central",
+ "kit": "W3 crescent_podium|stepped_terrace|perforated_megablock|recessed_service_base",
+ "frontage_conditions": [
+  "arcade",
+  "service"
+ ],
+ "chunks": [
+  {
+   "chunk": "hk026:chunk:-1,-2",
+   "disposition": "reworked",
+   "detail_mode": "reworked_frontage",
+   "recipe_assignments": [
+    {
+     "target": "hk026:parcel:central:r1_north_podium",
+     "kind": "parcel",
+     "recipe_id": "stepped_terrace",
+     "frontage_condition": "arcade",
+     "note": "low R1 podium; three doors on the north face; no height above the hero landmark axis"
+    },
+    {
+     "target": "hk026:parcel:central:waterfront_service_yard",
+     "kind": "parcel",
+     "recipe_id": "recessed_service_base",
+     "frontage_condition": "service",
+     "note": "fenced service yard; two loading doors, vents and one lamp; no public frontage"
+    },
+    {
+     "target": "v023/lot/-1,-2/0",
+     "kind": "existing_lot",
+     "recipe_id": "perforated_megablock",
+     "frontage_condition": "service",
+     "note": "base/frontage treatment only; the brutalist tower archetype and height stay"
+    },
+    {
+     "target": "v023/lot/-1,-2/2",
+     "kind": "existing_lot",
+     "recipe_id": "perforated_megablock",
+     "frontage_condition": "service",
+     "note": "base/frontage treatment only; the brutalist tower archetype and height stay"
+    }
+   ],
+   "retained": [
+    "v023/lot/-1,-2/1",
+    "v023/lot/-1,-2/3",
+    "v023/lot/-1,-2/4",
+    "v023/lot/-1,-2/5"
+   ]
+  },
+  {
+   "chunk": "hk026:chunk:0,-2",
+   "disposition": "reworked",
+   "detail_mode": "reworked_frontage",
+   "recipe_assignments": [
+    {
+     "target": "v023/lot/0,-2/4",
+     "kind": "existing_lot",
+     "recipe_id": "crescent_podium",
+     "frontage_condition": "arcade",
+     "note": "base and street podium for the 207.9 m financial tower; tower silhouette unchanged"
+    },
+    {
+     "target": "v023/lot/0,-2/2",
+     "kind": "existing_lot",
+     "recipe_id": "perforated_megablock",
+     "frontage_condition": "service",
+     "note": "service base on the R1 canyon wall; tower silhouette unchanged"
+    },
+    {
+     "target": "v023/lot/0,-2/3",
+     "kind": "existing_lot",
+     "recipe_id": "stepped_terrace",
+     "frontage_condition": "arcade",
+     "note": "stepped street podium; tower silhouette unchanged"
+    },
+    {
+     "target": "v023/lot/0,-2/5",
+     "kind": "existing_lot",
+     "recipe_id": "perforated_megablock",
+     "frontage_condition": "service",
+     "note": "service base at the east canyon corner; tower silhouette unchanged"
+    }
+   ],
+   "retained": [
+    "v023/lot/0,-2/0",
+    "v023/lot/0,-2/1"
+   ]
+  },
+  {
+   "chunk": "hk026:chunk:-1,-1",
+   "disposition": "retained",
+   "detail_mode": "retained_dressing_only",
+   "recipe_assignments": [],
+   "retained": [
+    "authored v0.2.2 hero geometry and collision, byte-identical"
+   ]
+  },
+  {
+   "chunk": "hk026:chunk:0,-1",
+   "disposition": "retained",
+   "detail_mode": "retained_dressing_only",
+   "recipe_assignments": [],
+   "retained": [
+    "authored v0.2.2 hero geometry and collision, byte-identical"
+   ]
+  },
+  {
+   "chunk": "hk026:chunk:-1,0",
+   "disposition": "retained",
+   "detail_mode": "retained_dressing_only",
+   "recipe_assignments": [],
+   "retained": [
+    "authored v0.2.2 hero geometry and collision, byte-identical"
+   ]
+  },
+  {
+   "chunk": "hk026:chunk:0,0",
+   "disposition": "retained",
+   "detail_mode": "retained_dressing_only",
+   "recipe_assignments": [],
+   "retained": [
+    "authored v0.2.2 hero geometry and collision, byte-identical"
+   ]
+  },
+  {
+   "chunk": "hk026:chunk:-1,1",
+   "disposition": "reworked",
+   "detail_mode": "reworked_commercial_street",
+   "recipe_assignments": [
+    {
+     "target": "hk026:parcel:central:hotel_podium_west",
+     "kind": "parcel",
+     "recipe_id": "crescent_podium",
+     "frontage_condition": "arcade",
+     "note": "west hotel frontage; three recessed entrances face the 10 m street; glazing on this street face only"
+    },
+    {
+     "target": "hk026:parcel:central:hotel_podium_east",
+     "kind": "parcel",
+     "recipe_id": "crescent_podium",
+     "frontage_condition": "arcade",
+     "note": "east hotel frontage; four entrances, the red/blue sign pair and the MOTEL marker"
+    },
+    {
+     "target": "hk026:parcel:central:service_block_west",
+     "kind": "parcel",
+     "recipe_id": "recessed_service_base",
+     "frontage_condition": "service",
+     "note": "service block west of the 6 m lane; two loading doors, three vents, matte wall"
+    },
+    {
+     "target": "v023/lot/-1,1/0",
+     "kind": "existing_lot",
+     "recipe_id": "stepped_terrace",
+     "frontage_condition": "arcade",
+     "note": "street podium north of the hotel frontage; no new height on the x=-55 axis"
+    },
+    {
+     "target": "v023/lot/-1,1/1",
+     "kind": "existing_lot",
+     "recipe_id": "perforated_megablock",
+     "frontage_condition": "service",
+     "note": "service base on the R3 return; tower silhouette unchanged"
+    },
+    {
+     "target": "v023/lot/-1,1/2",
+     "kind": "existing_lot",
+     "recipe_id": "crescent_podium",
+     "frontage_condition": "arcade",
+     "note": "rounded ground corner at the service-lane turn; tower silhouette unchanged"
+    },
+    {
+     "target": "v023/lot/-1,1/5",
+     "kind": "existing_lot",
+     "recipe_id": "perforated_megablock",
+     "frontage_condition": "service",
+     "note": "east service return; no sign on the blank wall"
+    },
+    {
+     "target": "v023/lot/-1,1/6",
+     "kind": "existing_lot",
+     "recipe_id": "stepped_terrace",
+     "frontage_condition": "arcade",
+     "note": "covered by the hotel-east parcel; replaced by ownership, not added on top"
+    }
+   ],
+   "retained": [
+    "v023/lot/-1,1/3",
+    "v023/lot/-1,1/4",
+    "authored hero seam at z=0"
+   ]
+  },
+  {
+   "chunk": "hk026:chunk:0,1",
+   "disposition": "reworked",
+   "detail_mode": "reworked_commercial_street",
+   "recipe_assignments": [
+    {
+     "target": "hk026:parcel:central:north_arcade_block",
+     "kind": "parcel",
+     "recipe_id": "stepped_terrace",
+     "frontage_condition": "arcade",
+     "note": "north arcade block; five entrances, +6 m arcade over the shopfronts, 10 m street clear"
+    },
+    {
+     "target": "v023/lot/0,1/1",
+     "kind": "existing_lot",
+     "recipe_id": "stepped_terrace",
+     "frontage_condition": "arcade",
+     "note": "terrace-side podium; mid-rise tower silhouette unchanged"
+    },
+    {
+     "target": "v023/lot/0,1/2",
+     "kind": "existing_lot",
+     "recipe_id": "perforated_megablock",
+     "frontage_condition": "service",
+     "note": "service base at the R3 corner; tower silhouette unchanged"
+    },
+    {
+     "target": "v023/lot/0,1/4",
+     "kind": "existing_lot",
+     "recipe_id": "stepped_terrace",
+     "frontage_condition": "arcade",
+     "note": "terrace-side podium; tower silhouette unchanged"
+    },
+    {
+     "target": "v023/lot/0,1/5",
+     "kind": "existing_lot",
+     "recipe_id": "perforated_megablock",
+     "frontage_condition": "service",
+     "note": "service base on the east return; no sign on the blank wall"
+    },
+    {
+     "target": "v023/lot/0,1/6",
+     "kind": "existing_lot",
+     "recipe_id": "stepped_terrace",
+     "frontage_condition": "arcade",
+     "note": "covered by the north arcade parcel; replaced by ownership, not added on top"
+    }
+   ],
+   "retained": [
+    "v023/lot/0,1/0 -> lot:0:1:0 editor override, reserved void",
+    "v023/lot/0,1/3",
+    "v023/lot/0,1/7"
+   ]
+  }
+ ]
+}

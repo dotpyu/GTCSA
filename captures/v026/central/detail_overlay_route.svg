@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1500" viewBox="0 0 1400 1500">
+<rect width="1400" height="1500" fill="#181b21"/>
+<text x="90" y="48" fill="#e8e8e0" font-family="sans-serif" font-size="32" font-weight="bold">GTCSA v0.2.6 — D2 Central detailed block plan (CPU vector greybox)</text>
+<rect x="90.0" y="160.0" width="610.0" height="302.5" fill="none" stroke="#373e4a" stroke-width="2"/>
+<rect x="90.0" y="462.5" width="610.0" height="302.5" fill="none" stroke="#373e4a" stroke-width="2"/>
+<rect x="90.0" y="765.0" width="610.0" height="302.5" fill="none" stroke="#373e4a" stroke-width="2"/>
+<rect x="90.0" y="1067.5" width="610.0" height="302.5" fill="none" stroke="#373e4a" stroke-width="2"/>
+<rect x="700.0" y="160.0" width="610.0" height="302.5" fill="none" stroke="#373e4a" stroke-width="2"/>
+<rect x="700.0" y="462.5" width="610.0" height="302.5" fill="none" stroke="#373e4a" stroke-width="2"/>
+<rect x="700.0" y="765.0" width="610.0" height="302.5" fill="none" stroke="#373e4a" stroke-width="2"/>
+<rect x="700.0" y="1067.5" width="610.0" height="302.5" fill="none" stroke="#373e4a" stroke-width="2"/>
+<polygon points="242.5,1077.0 414.1,1077.0 414.1,1138.4 242.5,1138.4" fill="#c4b082" stroke="#50463a"/>
+<polygon points="461.7,1077.0 642.8,1077.0 642.8,1180.9 461.7,1180.9" fill="#c4b082" stroke="#50463a"/>
+<polygon points="109.1,1077.0 204.4,1077.0 204.4,1138.4 109.1,1138.4" fill="#c4b082" stroke="#50463a"/>
+<polygon points="242.5,391.6 585.6,391.6 585.6,443.6 242.5,443.6" fill="#c4b082" stroke="#50463a"/>
+<polygon points="147.2,174.2 490.3,174.2 490.3,268.7 147.2,268.7" fill="#c4b082" stroke="#50463a"/>
+<polygon points="680.9,1077.0 966.9,1077.0 966.9,1199.8 680.9,1199.8" fill="#c4b082" stroke="#50463a"/>
+<polygon points="414.1,1067.5 461.7,1067.5 461.7,1197.5 414.1,1197.5" fill="#cc9a60"/>
+<polygon points="213.9,1067.5 242.5,1067.5 242.5,1197.5 213.9,1197.5" fill="#5c606c"/>
+</svg>

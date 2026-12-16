@@ -1,0 +1,39 @@
+{
+ "doc": "playable_proof",
+ "district": "central",
+ "plan_line": 130,
+ "route": "hero block -> hotel street -> service door -> R2",
+ "captures": {
+  "street_south_end": "D2-END-SOUTH",
+  "street_north_end": "D2-END-NORTH"
+ },
+ "route_replay": "route_replay.json",
+ "runs": {
+  "current_mission": {
+   "contract": "canal_courier (Kieran Vance, Des Voeux bank underpass, central hero)",
+   "cpu_evidence": "PASS modes::gta::tests::mission_walks_offered_active_and_completed_phases (1 passed; cargo test -p GTCSA --bin GTCSA)",
+   "cpu_detail": "Offer -> active -> completed phases walked on the GTA CPU host; no anchor was rebound.",
+   "in_engine": "environment_skipped_no_gpu_audio_input: no rendered mission walk, no audio device"
+  },
+  "arrest": {
+   "cpu_evidence": "PASS police_contact_host_tests::compliant_one_star_player_is_arrested_once_and_respawned_once (1 passed; cargo test -p GTCSA --bin GTCSA)",
+   "cpu_detail": "A compliant one-star player is arrested once and respawned once; central police contact anchor unchanged.",
+   "in_engine": "environment_skipped_no_gpu_audio_input: no rendered police encounter or arrest frame"
+  },
+  "vehicle_entry": {
+   "cpu_evidence": "PASS vehicles::registry::tests::parked_supercar_is_enterable (1 passed; cargo test -p GTCSA --bin GTCSA)",
+   "cpu_detail": "The parked supercar remains enterable on the v0.2.5 central map; no vehicle anchor moved.",
+   "in_engine": "environment_skipped_no_gpu_audio_input: no rendered F-key entry, steer/brake or re-entry frame"
+  }
+ },
+ "anchor_ledger_check": {
+  "cpu_evidence": "PASS w4_ledger_tests::ledger_v2_counts_every_kind_and_leaves_no_active_id_unresolved and w4_ledger_tests::compiled_id_hook_binds_every_ledger_city_id",
+  "hook_output": "[w4] hook stages_ok=true patrol=41/41 mission=11 editor=1 catalogue_only=10 layout=layout-eb792024241a38ee unresolved=0"
+ },
+ "environment_skipped": [
+  "all engine-rendered captures (axis, eye level, reverse, both street ends, service reverse, signs on/off)",
+  "the integrated mission walk, arrest sequence and vehicle entry run in the engine",
+  "audio path and packaged run"
+ ],
+ "environment_reason": "No /dev/dri, no vulkaninfo, no Vulkan ICD and no audio device in this sandbox. CPU tests and CPU vector sheets are reported as CPU evidence only."
+}

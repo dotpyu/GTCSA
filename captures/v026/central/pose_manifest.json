@@ -1,0 +1,229 @@
+{
+ "doc": "pose_manifest",
+ "district": "central",
+ "units": "metres; yaw radians, forward (sin yaw, 0, cos yaw); negative pitch looks down",
+ "camera": "pedestrian eye height 1.65 m; vertical fov 70 deg for design poses (engine default 76 deg is stated per shot)",
+ "precision_set": [
+  {
+   "id": "D2-AX-NIGHT",
+   "pos": [
+    -55.0,
+    1.65,
+    132.0
+   ],
+   "yaw_rad": 0.0,
+   "pitch_rad": 0.02,
+   "fov_deg": 70.0,
+   "tod": 21.5,
+   "weather": "rain",
+   "exposure_lock": 0.8,
+   "status": "environment_skipped_no_gpu",
+   "reason": "no /dev/dri, no Vulkan ICD and no audio device in this sandbox; no engine frame was rendered",
+   "command": "cargo run --release -p GTCSA -- --screenshot captures/v026/central/01_axis_night.png --screenshot-size 1280x720 --quality performance --no-hud --cam-pos -55.0,1.65,132.0 --cam-yaw 0.0 --cam-pitch 0.02 --tod 21.5 --weather rain --exposure-lock 0.8"
+  },
+  {
+   "id": "D2-EYE-LEVEL",
+   "pos": [
+    -58.0,
+    1.65,
+    150.0
+   ],
+   "yaw_rad": 0.1,
+   "pitch_rad": 0.0,
+   "fov_deg": 70.0,
+   "tod": 21.5,
+   "weather": "rain",
+   "exposure_lock": 0.8,
+   "status": "environment_skipped_no_gpu",
+   "reason": "no /dev/dri, no Vulkan ICD and no audio device in this sandbox; no engine frame was rendered",
+   "command": "cargo run --release -p GTCSA -- --screenshot captures/v026/central/02_eye_level.png --screenshot-size 1280x720 --quality performance --no-hud --cam-pos -58.0,1.65,150.0 --cam-yaw 0.1 --cam-pitch 0.0 --tod 21.5 --weather rain --exposure-lock 0.8"
+  },
+  {
+   "id": "D2-REVERSE",
+   "pos": [
+    -55.0,
+    1.65,
+    183.0
+   ],
+   "yaw_rad": 3.1416,
+   "pitch_rad": 0.02,
+   "fov_deg": 70.0,
+   "tod": 21.5,
+   "weather": "rain",
+   "exposure_lock": 0.8,
+   "status": "environment_skipped_no_gpu",
+   "reason": "no /dev/dri, no Vulkan ICD and no audio device in this sandbox; no engine frame was rendered",
+   "command": "cargo run --release -p GTCSA -- --screenshot captures/v026/central/03_reverse.png --screenshot-size 1280x720 --quality performance --no-hud --cam-pos -55.0,1.65,183.0 --cam-yaw 3.1416 --cam-pitch 0.02 --tod 21.5 --weather rain --exposure-lock 0.8"
+  },
+  {
+   "id": "D2-END-SOUTH",
+   "pos": [
+    -55.0,
+    1.65,
+    127.5
+   ],
+   "yaw_rad": 0.0,
+   "pitch_rad": 0.02,
+   "fov_deg": 70.0,
+   "tod": 21.5,
+   "weather": "rain",
+   "exposure_lock": 0.8,
+   "status": "environment_skipped_no_gpu",
+   "reason": "no /dev/dri, no Vulkan ICD and no audio device in this sandbox; no engine frame was rendered",
+   "command": "cargo run --release -p GTCSA -- --screenshot captures/v026/central/04_street_end_south.png --screenshot-size 1280x720 --quality performance --no-hud --cam-pos -55.0,1.65,127.5 --cam-yaw 0.0 --cam-pitch 0.02 --tod 21.5 --weather rain --exposure-lock 0.8"
+  },
+  {
+   "id": "D2-END-NORTH",
+   "pos": [
+    -55.0,
+    1.65,
+    180.0
+   ],
+   "yaw_rad": 3.1416,
+   "pitch_rad": 0.02,
+   "fov_deg": 70.0,
+   "tod": 21.5,
+   "weather": "rain",
+   "exposure_lock": 0.8,
+   "status": "environment_skipped_no_gpu",
+   "reason": "no /dev/dri, no Vulkan ICD and no audio device in this sandbox; no engine frame was rendered",
+   "command": "cargo run --release -p GTCSA -- --screenshot captures/v026/central/05_street_end_north.png --screenshot-size 1280x720 --quality performance --no-hud --cam-pos -55.0,1.65,180.0 --cam-yaw 3.1416 --cam-pitch 0.02 --tod 21.5 --weather rain --exposure-lock 0.8"
+  },
+  {
+   "id": "D2-SIGNS-ON",
+   "pos": [
+    -55.0,
+    1.65,
+    132.0
+   ],
+   "yaw_rad": 0.0,
+   "pitch_rad": 0.02,
+   "fov_deg": 70.0,
+   "tod": 21.5,
+   "weather": "rain",
+   "exposure_lock": 0.8,
+   "status": "environment_skipped_no_gpu",
+   "reason": "no /dev/dri, no Vulkan ICD and no audio device in this sandbox; no engine frame was rendered",
+   "command": "cargo run --release -p GTCSA -- --screenshot captures/v026/central/01_axis_night.png --screenshot-size 1280x720 --quality performance --no-hud --cam-pos -55.0,1.65,132.0 --cam-yaw 0.0 --cam-pitch 0.02 --tod 21.5 --weather rain --exposure-lock 0.8"
+  },
+  {
+   "id": "D2-SIGNS-OFF",
+   "pose": "same pos/yaw/pitch/fov/tod/weather as D2-SIGNS-ON",
+   "status": "blocked_no_sign_emission_flag",
+   "reason": "5d4e42f exposes --debug-view emission (emission channel view) and --street-env-card off (baked reflection card off), but no flag that disables sign emission. A true signs-off frame cannot be commanded on this tree.",
+   "command": null,
+   "nearest_diagnostic_command": "cargo run --release -p GTCSA -- --screenshot captures/v026/central/01_axis_night.png --screenshot-size 1280x720 --quality performance --no-hud --debug-view emission --cam-pos -55.0,1.65,132.0 --cam-yaw 0.0 --cam-pitch 0.02 --tod 21.5 --weather rain --exposure-lock 0.8"
+  },
+  {
+   "id": "D2-SERVICE-REVERSE",
+   "pos": [
+    -99.0,
+    1.65,
+    170.0
+   ],
+   "yaw_rad": 3.1416,
+   "pitch_rad": 0.0,
+   "fov_deg": 70.0,
+   "tod": 21.5,
+   "weather": "rain",
+   "exposure_lock": 0.8,
+   "status": "environment_skipped_no_gpu",
+   "reason": "no /dev/dri, no Vulkan ICD and no audio device in this sandbox; no engine frame was rendered",
+   "command": "cargo run --release -p GTCSA -- --screenshot captures/v026/central/06_service_reverse.png --screenshot-size 1280x720 --quality performance --no-hud --cam-pos -99.0,1.65,170.0 --cam-yaw 3.1416 --cam-pitch 0.0 --tod 21.5 --weather rain --exposure-lock 0.8"
+  }
+ ],
+ "route_poses": [
+  {
+   "station": 0,
+   "id": "D2-ROUTE-S0",
+   "pos": [
+    -60,
+    1.8,
+    -20
+   ],
+   "yaw_rad": 0.0338,
+   "pitch_rad": 0.0,
+   "level_m": 0.1,
+   "status": "cpu_vector_only"
+  },
+  {
+   "station": 1,
+   "id": "D2-ROUTE-S1",
+   "pos": [
+    -55,
+    1.8,
+    128
+   ],
+   "yaw_rad": 0.0,
+   "pitch_rad": 0.0,
+   "level_m": 0.1,
+   "status": "cpu_vector_only"
+  },
+  {
+   "station": 2,
+   "id": "D2-ROUTE-S2",
+   "pos": [
+    -55,
+    1.8,
+    140
+   ],
+   "yaw_rad": 0.0,
+   "pitch_rad": 0.0,
+   "level_m": 0.1,
+   "status": "cpu_vector_only"
+  },
+  {
+   "station": 3,
+   "id": "D2-ROUTE-S3",
+   "pos": [
+    -55,
+    1.8,
+    176
+   ],
+   "yaw_rad": -1.5708,
+   "pitch_rad": 0.0,
+   "level_m": 0.1,
+   "status": "cpu_vector_only"
+  },
+  {
+   "station": 4,
+   "id": "D2-ROUTE-S4",
+   "pos": [
+    -99,
+    1.8,
+    176
+   ],
+   "yaw_rad": 3.1416,
+   "pitch_rad": 0.0,
+   "level_m": 0.1,
+   "status": "cpu_vector_only"
+  },
+  {
+   "station": 5,
+   "id": "D2-ROUTE-S5",
+   "pos": [
+    -99,
+    1.8,
+    140
+   ],
+   "yaw_rad": -2.9531,
+   "pitch_rad": 0.0,
+   "level_m": 0.1,
+   "status": "cpu_vector_only"
+  },
+  {
+   "station": 6,
+   "id": "D2-ROUTE-S6",
+   "pos": [
+    -128,
+    1.8,
+    -12
+   ],
+   "yaw_rad": -2.9531,
+   "pitch_rad": 0.0,
+   "level_m": 0.1,
+   "status": "cpu_vector_only"
+  }
+ ],
+ "environment": "no /dev/dri, no vulkaninfo, no audio device; every engine-rendered pose above is environment-skipped, never passed"
+}

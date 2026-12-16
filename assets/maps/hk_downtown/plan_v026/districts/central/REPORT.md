@@ -1,8 +1,9 @@
-# Central (D2) — v0.2.6 Wave 2 lane P9 contract-gate submission
+# Central (D2) — v0.2.6 Wave 3 detail submission (Wave 2 contract gate preserved)
 
-- Branch: `v026/w2-districts`, base freeze commit `5401be0db8f42f17f9483bd250e050bacfb51c34` (branch `origin/v026/w2-w0`)
+- Branch: `v026/w3-d2-central`, cut from `5d4e42f47e202809594ef758c18589cfd44e5682` (Wave 2 integration tip; prerequisite `a900c85`)
+- Wave 2 contract-gate evidence is preserved below; this pass adds the W3 detail layer and the F2 countersignature.
 - Directory: `assets/maps/hk_downtown/plan_v026/districts/central/`
-- Gate: contract only. Detailing, materials and surveyed measurements wait for the playable gate.
+- Gate: Wave 2 contract gate passed; Wave 3 details all 8 chunks without moving an anchor. Materials stay W3 recipe assignments, not surveyed measurements.
 - Environment: no `/dev/dri`, no `vulkaninfo`, no GPU/Vulkan in this sandbox. Every capture here is a CPU vector greybox; no frame was rendered by the engine.
 
 ## 1. Reference log
@@ -27,6 +28,18 @@ cargo run --release -p GTCSA -- --cam-pos -55.0,1.7,140.0 --cam-yaw 0.0 --cam-pi
 ```
 
 `target_look/city_plan.png` is a third-party Night City mood reference only. It was not traced, no boundary, coordinate, port or grade here comes from it, and no image bytes are copied into this submission. The district look reference for D2 is the repo-root `target.tiff`, recorded above.
+
+### 1.1 Wave 3 reference protocol — kickoff and handoff
+
+Both required images were re-opened at kickoff and again at handoff. Full log: [reference_log.md](../../../../../../captures/v026/central/reference_log.md).
+
+| stage | file | sha256 | one visible fact | one inference | resulting design / test | matching in-engine pose |
+|---|---|---|---|---|---|---|
+| kickoff | `target.tiff` | `6b4477a214466d3e264fa982464fd6be0f2bd2a856dacfb535701a69ab1a3bd6` | Red `24時間営業` and blue `HOテル` blades face each other across a narrow wet street; a white `MOTEL` marker sits on the far axis above a steam vent; the right glazing curves away. | The street reads as one axis because a single distant marker terminates it, not because the facades are symmetric; wetness is local to the asphalt and vent, while the service return stays matte. | 10 m hotel street at x=-55 with `MOTEL` on axis; separate 6 m matte service lane at x=-99 with two loading doors, six vents, three lamps; both street ends captured; mission/arrest/vehicle tests unchanged. | `D2-AX-NIGHT` `--cam-pos -55.0,1.65,132.0 --cam-yaw 0.0 --cam-pitch 0.02 --tod 21.5 --weather rain --exposure-lock 0.8` |
+| kickoff | `target_look/city_plan.png` | `f95c4e7e9c250d3090df66a874acf955461b0f19cf981312a4da9a34b02c9b57` | A dark blue-grey city map with a yellow route hierarchy, small red service icons and third-party district labels; these five districts are not drawn on it. | It teaches route hierarchy and night palette, not block boundaries; one axis should carry the eye while service lanes recede into dark walls and small pools of light. | Mood only: one lit commercial axis, one dim service lane, no global neon wash and no mirror reflection on every surface. No boundary, coordinate, port or grade comes from it. | `D2-SERVICE-REVERSE` `--cam-pos -99.0,1.65,170.0 --cam-yaw 3.1416 --cam-pitch 0.0 --tod 21.5 --weather rain` |
+| handoff | both | same two digests | unchanged | unchanged | Final state is the signed copy, eight chunk rows, six parcel detail rows and ten detail clusters. | same two poses |
+
+`target_look/city_plan.png` was never traced, digitised, used as a base map or redistributed; the SVG is the sole layout authority. No image bytes are copied into this submission.
 
 ## 2. Footprint overlay
 
@@ -112,7 +125,8 @@ Exclusions:
 | clear_width_m | 20.0 (min 4) |
 | surface_id / kind | `hk026:surface:R2` / `ribbon` |
 | owner → affected | `central` → `admiralty` |
-| status / signed_by | `proposed` / `null` |
+| status / signed_by | `signed` / `["central", "admiralty"]` |
+| signed_at | `2026-12-16` |
 | replaced_by | `null` |
 | crossing_test_id | `HK026-PORT-CENTRAL_ADMIRALTY-ROAD` |
 
@@ -138,7 +152,8 @@ Verdict: **pass**, symmetric (yaw reversed within 1e-6°): **True**. Resample of
 | clear_width_m | 2.4 (min 1.5) |
 | surface_id / kind | `hk026:surface:P3` / `stair` |
 | owner → affected | `central` → `mid_levels` |
-| status / signed_by | `proposed` / `null` |
+| status / signed_by | `signed` / `["central", "mid_levels"]` |
+| signed_at | `2026-12-16` |
 | replaced_by | `null` |
 | crossing_test_id | `HK026-PORT-CENTRAL_MID_LEVELS-WALK_PRIMARY` |
 
@@ -148,6 +163,17 @@ Both-side crossing test — march the frozen edge 12 m either side of the port s
 - **neighbour → owner**: from `[11.4485, 2.2816, 261.7154]` (mid_levels) at yaw -50.5445° over 24.00 m to `[25.5793, 1.2885, 244.5462]` (central). Crossing at station 0.0000 m from the signed station, position delta 0.0000 m, along-border offset 0.0000 m, surface `hk026:surface:P3`, level `terrace`, grade 5.5211 %, rise -0.993 m vs -0.993 m, clear width 2.40 m → **PASS**
 
 Verdict: **pass**, symmetric (yaw reversed within 1e-6°): **True**. Resample of the frozen edge reproduces the signed sample: pos Δ 0.000000 m, yaw Δ 0.000025°, grade Δ 0.000000 % — inside the 0.25 m / 0.05 m / 0.05 % tolerances.
+
+### 5.3 Countersignature (audit F2)
+
+`district.json#ports[]` now copies the three signature fields from `ports.json` revision 2. No coordinate, tangent, yaw, grade, width, mode, owner, affected district, surface or crossing-test field changed.
+
+| port | status | signed_by (ports.json order) | signed_at | copy check |
+|---|---|---|---|---|
+| `hk026:port:central-admiralty:road` | `signed` | `["central", "admiralty"]` | `2026-12-16` | exact, all 8 fields asserted |
+| `hk026:port:central-mid-levels:walk-primary` | `signed` | `["central", "mid_levels"]` | `2026-12-16` | exact, all 8 fields asserted |
+
+The frozen `ports.json` was not edited. The diff changes exactly three fields per port; the machine diff is in [port_signature_diff.json](../../../../../../captures/v026/central/port_signature_diff.json).
 
 ## 6. Greybox route capture
 
@@ -177,6 +203,8 @@ The greybox was walked/driven as a CPU vector pass: station spacing, level per s
 | distinct silhouettes | 5 | 9 | building_lots.json archetypes over the district chunks plus the parcel silhouettes that replace covered lots |
 | public dead ends | 0 | 0 | metamap.json lane nodes of degree 1 inside the district, map-edge stubs excluded |
 
+Machine copy: [metrics.json](../../../../../../captures/v026/central/metrics.json).
+
 ## 8. District obligations
 
 | requirement | how this block plan meets it |
@@ -188,9 +216,125 @@ The greybox was walked/driven as a CPU vector pass: station spacing, level per s
 
 ## 9. Local verification
 
-`python3 verify.py` recomputes the footprint, chunk count, parcel areas and clearances, the profile grades, both port samples with both-side crossing tests, and the route stations from the frozen `spines.json` / `ports.json`. Last run: **90 checks, PASS**.
+`python3 verify.py` recomputes the footprint, chunk count, parcel areas and clearances, the profile grades, both port samples with both-side crossing tests, and the route stations from the frozen `spines.json` / `ports.json`. It also asserts the F2 signature copy and the eight-chunk detail layer. Last run: **139 checks, 0 failed** (Wave 2 baseline 90; +16 F2 copy checks; +33 detail/anchor/cost checks). Full output: [verify_output.txt](../../../../../../captures/v026/central/verify_output.txt).
 
 ## 10. Open items for W0 / W1
 
-- No change is requested to the shared `plan_v026/{schema,ports,spines}.json`. The eight-row D-survey reconciliation table is filed in `../mid_levels/w0_port_reconciliation.json`.
+- No change is requested to the shared `plan_v026/{schema,ports,spines}.json`; no seam was averaged. The eight-row D-survey reconciliation table is filed in `../mid_levels/w0_port_reconciliation.json`.
+- No W0 request was filed: every frozen port stays byte-identical and the two district copies now match revision 2. No rebinding request to W4 was needed; all 100 ledger ids keep their authored surfaces.
 
+
+## 11. Wave 3 detail layer — all 8 chunks
+
+The detail layer is data in `district.json#detail`. Hero chunks stay geometry-byte-identical; their rows are dressing-only and add no massing, door socket, collider or lane. Reworked chunks select W3 recipe ids only.
+
+| chunk | disposition | detail mode | recipe assignments | detail clusters | anchors |
+|---|---|---|---|---|---|
+| `hk026:chunk:-1,-2` | reworked | `reworked_frontage` | `stepped_terrace/arcade` (R1 podium), `recessed_service_base/service` (service yard), two existing-lot `perforated_megablock/service` bases | C6 | all ledger rows kept; none moved |
+| `hk026:chunk:0,-2` | reworked | `reworked_frontage` | existing-lot bases: `crescent_podium/arcade`, `stepped_terrace/arcade`, two `perforated_megablock/service`; tower silhouettes unchanged | C6 | all ledger rows kept; none moved |
+| `hk026:chunk:-1,-1` | retained | `retained_dressing_only` | none — authored hero | C7 | 100/12 ledger check; 0 moved |
+| `hk026:chunk:0,-1` | retained | `retained_dressing_only` | none — authored hero | C8, C9 | 100/12 ledger check; 0 moved |
+| `hk026:chunk:-1,0` | retained | `retained_dressing_only` | none — authored hero | C1 | 100/12 ledger check; 0 moved |
+| `hk026:chunk:0,0` | retained | `retained_dressing_only` | none — authored hero | C1 | 100/12 ledger check; 0 moved |
+| `hk026:chunk:-1,1` | reworked | `reworked_commercial_street` | 3 parcel recipes + 5 existing-lot recipes (see §12) | C1-C4 | all ledger rows kept; none moved |
+| `hk026:chunk:0,1` | reworked | `reworked_commercial_street` | 1 parcel recipe + 5 existing-lot recipes; editor lot retained | C3, C5, C10 | `lot:0:1:0` editor id retained in a 10x10 m void |
+
+Detail sheet: [detail_overlay.svg](../../../../../../captures/v026/central/detail_overlay.svg) · [detail_overlay.png](../../../../../../captures/v026/central/detail_overlay.png).
+
+## 12. Recipe and frontage table
+
+All recipe ids are frozen W3 kit ids: `crescent_podium`, `stepped_terrace`, `perforated_megablock`, `recessed_service_base`. All conditions are `arcade` or `service`.
+
+| parcel | chunk | recipe | frontage | doors | detail |
+|---|---|---|---|---|---|
+| `hotel_podium_west` | -1,1 | `crescent_podium` | `arcade` | 3 | recessed glazing + red 24時間営業 blade at z=143; matte rear wall to the service lane |
+| `hotel_podium_east` | -1,1 | `crescent_podium` | `arcade` | 4 | blue HOテル blade at z=150; MOTEL marker on the x=-55 axis at z=171 |
+| `service_block_west` | -1,1 | `recessed_service_base` | `service` | 2 | two deep loading doors, three flush vents, one lamp; no neon |
+| `r1_north_podium` | -1,-2 | `stepped_terrace` | `arcade` | 3 | low R1 podium, one vent and one corner lamp; no new height on the axis |
+| `waterfront_service_yard` | -1,-2 | `recessed_service_base` | `service` | 2 | fenced, low, unlit service yard; no public frontage |
+| `north_arcade_block` | 0,1 | `stepped_terrace` | `arcade` | 5 | +6 m arcade over the shopfronts, terrace corner shop, one small blade sign |
+
+Machine table: [recipe_table.json](../../../../../../captures/v026/central/recipe_table.json). Existing-lot recipe assignments outside the six parcels are listed in `district.json#detail.chunks[].recipes`; they treat the base/frontage only and leave the tower silhouette and height unchanged. No new massing is proposed inside a hero chunk. The `north_arcade_block` straddles the internal x=0 chunk boundary and is one parcel, not two duplicated decks.
+
+## 13. Street, dressing and stopping points
+
+| street | width | level / grade | traversal | frontage | wet patches | detail |
+|---|---|---|---|---|---|---|
+| Hotel street `hk026:proposed_surface:central_commercial_street` | 10 m | 0.1 m / 0 % | pedestrian, delivery access only | arcade / arcade | 3 local | opposed red/blue sign pair, MOTEL axis marker, 6 wall lamps, 7 entrances |
+| Service lane `hk026:proposed_surface:central_service_lane` | 6 m | 0.1 m / 0 % | service walk | service / service | 1 sump | 2 loading doors, 3 vents, 3 low lamps, no neon, no glazing |
+
+- **Landmark axis**: x=-55 from the hero edge to the MOTEL blade at z=171. No parcel on the axis is raised above 0.1 m. The north end opens to the R3 forecourt at z=183; south end is the hero edge at z=128.
+- **Wetness stays local**: 8 patches only (3 hotel street, 1 service sump, 1 R3 gutter, 3 retained hero stopping points). Roughness 0.10-0.22; no mirror material on a facade or across every surface.
+- **Detail concentration**: C1 south mouth, C2 opposed sign pair, C3 north forecourt, C4 loading recess, C5 R3/terrace corner, C6 R1 corner, C7 tram stop, C8 LKF mouth, C9 garage apron, C10 editor void.
+- **Back lane restraint**: 2 loading doors, 6 vents and 3 lamps; no illuminated board on the blank service wall. The only flush plate reads `LOADING`.
+- **Reserved voids**: R1/R2/R3/P3 swept corridors, the 6 m lane, the 10 m street, the public terrace, the +6 m arcade stair and a 10x10 m void around editor id `lot:0:1:0` at (69.8, 167.1).
+
+## 14. Preserved anchors
+
+- Source: `crates/GTCSA/src/main.rs#w4_ledger` v2, read-only. **100 rows, 12 kinds, 100 unique ids, 0 moved, 0 rebound, 0 retired.**
+- Kinds: mission_start 4, mission_stage 12, mission_finish 4, marker 14, interaction_volume 3, npc_spawn 4, cohort_origin 6, patrol_waypoint 41, cleanup_bound 6, active_mission 4, save_id 1, editor_override 1.
+- Full id list: [anchors_preserved.json](../../../../../../captures/v026/central/anchors_preserved.json). Every id is asserted to exist in `main.rs#w4_ledger` by `verify.py`.
+- CPU ledger hook: `[w4] hook stages_ok=true patrol=41/41 mission=11 editor=1 catalogue_only=10 layout=layout-eb792024241a38ee unresolved=0`.
+- No mission, marker, NPC, cohort, patrol, cleanup, save or editor anchor was moved. No new mission door was invented; ordinary parcel doors are named `hk026:door:central:*`, not ledger ids.
+
+## 15. Playable proof (plan line 130)
+
+Route: hero block -> hotel street -> pass service door -> R2. 7 stations, 430.8 m, level 0.1 m. Replay: [route_replay.json](../../../../../../captures/v026/central/route_replay.json) · [route_replay.png](../../../../../../captures/v026/central/route_replay.png).
+
+| step | CPU evidence | in-engine result |
+|---|---|---|
+| current mission | **PASS** `modes::gta::tests::mission_walks_offered_active_and_completed_phases` | environment-skipped, no GPU/audio/input: no rendered mission walk |
+| arrest | **PASS** `police_contact_host_tests::compliant_one_star_player_is_arrested_once_and_respawned_once` | environment-skipped: no rendered police encounter or arrest frame |
+| vehicle entry | **PASS** `vehicles::registry::tests::parked_supercar_is_enterable` | environment-skipped: no rendered F-key entry, drive or re-entry |
+
+The route enters the hotel street at S1 (-55,128), passes the service loading door at (-104,146) on the S5 leg without entering it, and reaches the signed sw-central R2 port at S6 (-128,-12). Both street ends are captured as poses `D2-END-SOUTH` and `D2-END-NORTH`; both are environment-skipped on this host. Details: [playable_proof.json](../../../../../../captures/v026/central/playable_proof.json).
+
+## 16. Precision pose manifest
+
+Pose file: [pose_manifest.json](../../../../../../captures/v026/central/pose_manifest.json). All engine poses are environment-skipped; the CPU vector sheet is not a rendered frame.
+
+| pose | pos | yaw / pitch | purpose | status |
+|---|---|---|---|---|
+| `D2-AX-NIGHT` | `[-55.0, 1.65, 132.0]` | 0.0 / 0.02 | axial night street | GPU skipped; command in manifest |
+| `D2-EYE-LEVEL` | `[-58.0, 1.65, 150.0]` | 0.10 / 0.0 | pedestrian eye height | GPU skipped |
+| `D2-REVERSE` | `[-55.0, 1.65, 183.0]` | 3.1416 / 0.02 | reverse view | GPU skipped |
+| `D2-END-SOUTH` | `[-55.0, 1.65, 127.5]` | 0.0 / 0.02 | south street end | GPU skipped |
+| `D2-END-NORTH` | `[-55.0, 1.65, 180.0]` | 3.1416 / 0.02 | north street end | GPU skipped |
+| `D2-SERVICE-REVERSE` | `[-99.0, 1.65, 170.0]` | 3.1416 / 0.0 | dim lane reverse | GPU skipped |
+| `D2-SIGNS-ON` | same as AX | same | sign pair on | GPU skipped |
+| `D2-SIGNS-OFF` | same as AX | same | sign emission off | **blocked**: 5d4e42f has no sign-emission-off flag; nearest diagnostic is `--debug-view emission` |
+
+Both street ends are drawn in [street_ends.png](../../../../../../captures/v026/central/street_ends.png). A GPU host can run the exact commands in the manifest; this sandbox has no `/dev/dri`, `vulkaninfo`, Vulkan ICD or audio device.
+
+## 17. Cost table
+
+Prototype estimate from the W3 pilot kit census, not a compiled-mesh measurement.
+
+| chunk | high tris | HLOD tris | new high batches |
+|---|---|---|---|
+| `-1,-2` | 3,480 | 144 | 3 |
+| `0,-2` | 3,780 | 144 | 0 (replaces existing lot submissions) |
+| `-1,-1` | 0 | 0 | 0 |
+| `0,-1` | 0 | 0 | 0 |
+| `-1,0` | 0 | 0 | 0 |
+| `0,0` | 0 | 0 | 0 |
+| `-1,1` | 6,036 | 216 | 5 |
+| `0,1` | 4,800 | 216 | 2 |
+| **total** | **18,096** | **720** | **10** |
+
+Budgets: 64 high-batch submissions and 1,500 HLOD triangles per parcel. Max HLOD per assignment is 48 tris; 10 new batches; no new material, shader or bitmap. Full table: [cost.json](../../../../../../captures/v026/central/cost.json).
+
+## 18. Port signature diff and verify
+
+| port | changed fields | unchanged |
+|---|---|---|
+| `central-admiralty:road` | `status`, `signed_by`, `signed_at` | pos, tangent, yaw_deg, grade_pct, clear_width_m, mode, owner, affected, surface, crossing test |
+| `central-mid-levels:walk-primary` | `status`, `signed_by`, `signed_at` | same |
+
+`ports.json` revision 2 is the source; `district.json` copies it in order. Machine diff: [port_signature_diff.json](../../../../../../captures/v026/central/port_signature_diff.json). `verify.py` output: [verify_output.txt](../../../../../../captures/v026/central/verify_output.txt) — **139 checks, 0 failed** (baseline 90; 16 new copy checks; 33 detail checks).
+
+## 19. Environment-skip list and handoff bundle
+
+Environment-skipped: every engine-rendered capture (axis, eye level, reverse, both street ends, service reverse, signs on/off), the integrated mission walk, the arrest sequence, the vehicle entry drive, audio and the packaged run. Reason: no `/dev/dri`, no `vulkaninfo`, no Vulkan ICD, no audio device. CPU evidence is the five passing tests above plus the CPU vector sheets; nothing is reported as a rendered frame.
+
+Handoff bundle: `captures/v026/central/handoff/v026-w3-d2-central.bundle`, prerequisite `5d4e42f47e202809594ef758c18589cfd44e5682`; its SHA-256 and `git bundle verify` output are written beside it as `bundle.sha256` and `bundle_verify.txt`.
