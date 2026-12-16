@@ -308,6 +308,77 @@ out = [i for i, p in enumerate(pts) if i not in exempt and not inside(p[0], p[1]
 check('route inside footprint (declared exceptions only)', not out, str(out))
 check('route station poses present', len(rt['station_poses']) == len(pts))
 
+# ---------------------------------------------------------------- leg B closure (proposed structure)
+wall = None
+for s in DJ.get('structures', []):
+    if s.get('kind') == 'retaining_wall' and s.get('alignment') == 'L-border leg B':
+        wall = s
+check('leg B retaining wall is recorded', wall is not None,
+      wall['id'] if wall else 'hk026:proposed_structure:d5_leg_b_retaining_wall')
+if wall:
+    pl = [tuple(q) for q in wall['polyline_xz']]
+    check('leg B wall lies on x=384', all(abs(q[0] - 384.0) < 1e-9 for q in pl), str(pl))
+    check('leg B wall spans z[256,384)',
+          abs(pl[0][1] - 256.0) < 1e-9 and abs(pl[-1][1] - 384.0) < 1e-9, str(pl))
+    check('leg B wall length is 128 m',
+          abs(math.hypot(pl[-1][0] - pl[0][0], pl[-1][1] - pl[0][1]) - wall['length_m']) <= 0.05,
+          '%.3f' % math.hypot(pl[-1][0] - pl[0][0], pl[-1][1] - pl[0][1]))
+    check('leg B wall height equals the terrace step',
+          abs((wall['top_y_m'] - wall['base_y_m']) - wall['height_m']) <= 0.05,
+          '%.2f' % (wall['top_y_m'] - wall['base_y_m']))
+    check('leg B wall step is 5.9 m', abs(wall['height_m'] - 5.9) <= 0.01, '%.2f' % wall['height_m'])
+    check('leg B wall start and end XYZ match the alignment',
+          wall['start_xyz'] == [384.0, 6.0, 256.0] and wall['end_xyz'] == [384.0, 6.0, 384.0],
+          '%s %s' % (wall['start_xyz'], wall['end_xyz']))
+    check('leg B wall is owned by d5', wall['owner'] == 'd5' and wall['district'] == name,
+          '%s/%s' % (wall['owner'], wall['district']))
+    check('leg B wall is an unbroken proposal',
+          wall['openings'] == [] and wall['ports'] == [] and wall['port_possible'] is False)
+    check('leg B wall is marked as a design proposal',
+          wall['elevation_basis'] == 'design_proposal' and wall['status'] == 'proposed')
+    check('leg B wall is not a frozen structure',
+          not any(s['id'] == wall['id'] for s in S['structures']))
+    # recompute the claim: no frozen edge crosses x=384 inside z[256,384)
+    cross = []
+    for e in S['edges']:
+        c = e['controls_x_y_z_m']
+        for a, b in zip(c, c[1:]):
+            if (a[0] - 384.0) * (b[0] - 384.0) < 0:
+                t = (384.0 - a[0]) / (b[0] - a[0])
+                z = a[2] + (b[2] - a[2]) * t
+                if 256.0 <= z < 384.0:
+                    cross.append('%s@z=%.2f' % (e['id'].split(':')[-1], z))
+    check('no frozen edge crosses leg B', not cross, ', '.join(cross))
+    check('the district records zero edges crossing leg B',
+          wall['verification']['edges_crossing_leg_b'] == len(cross), str(len(cross)))
+    on_leg = [q['id'] for q in P['ports']
+              if abs(q['pos'][0] - 384.0) <= 2.0 and 256.0 <= q['pos'][2] < 384.0]
+    check('no port sits on leg B', not on_leg, ', '.join(on_leg))
+    check('the district records zero ports on leg B', wall['verification']['ports_on_leg_b'] == len(on_leg))
+
+east = [s for s in S['structures'] if s['id'] == 'hk026:structure:ml_east_retaining_wall']
+check('frozen east retaining wall exists', len(east) == 1)
+if east:
+    ep = [tuple(q) for q in east[0]['polyline_xz']]
+    check('frozen east wall covers leg C only', ep == [(384.0, 384.0), (896.0, 384.0)], str(ep))
+    check('frozen east wall does not cover leg B',
+          not any(abs(q[0] - 384.0) < 1e-9 and q[1] < 384.0 for q in ep), str(ep))
+west = [s for s in S['structures'] if s['id'] == 'hk026:structure:ml_west_retaining_wall']
+check('frozen west retaining wall exists', len(west) == 1)
+if west and wall:
+    check('leg B wall profile matches the frozen west wall',
+          abs(west[0]['base_y_m'] - wall['base_y_m']) <= 0.05 and
+          abs(west[0]['top_y_m'] - wall['top_y_m']) <= 0.05 and
+          abs(west[0]['thickness_m'] - wall['thickness_m']) <= 0.05)
+legb = [l for l in DJ['border_audit']['legs'] if l['leg'] == 'B']
+check('border audit declares leg B', len(legb) == 1)
+if legb:
+    check('border audit leg B has zero ports', legb[0]['ports'] == [])
+    check('border audit leg B declares no possible port', legb[0].get('port_possible') is False)
+    check('border audit leg B points at the wall', legb[0].get('structure') == (wall['id'] if wall else None),
+          str(legb[0].get('structure')))
+    check('border audit leg B step is 5.9 m', abs(legb[0].get('step_m', 0) - 5.9) <= 0.01)
+
 # ---------------------------------------------------------------- measured baseline
 PRE = os.path.abspath(os.path.join(PLAN, '..'))
 FR = json.load(open(os.path.join(PRE, 'v024_world_fixture.json')))['frontage']

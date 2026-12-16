@@ -1371,10 +1371,61 @@
  },
  "validation": {
   "script": "verify.py",
-  "checks": 80,
+  "checks": 105,
   "result": "pass",
   "failed": []
  },
+ "structures": [
+  {
+   "id": "hk026:proposed_structure:d5_leg_b_retaining_wall",
+   "kind": "retaining_wall",
+   "level": "terrace",
+   "alignment": "L-border leg B",
+   "polyline_xz": [
+    [
+     384.0,
+     256.0
+    ],
+    [
+     384.0,
+     384.0
+    ]
+   ],
+   "start_xyz": [
+    384.0,
+    6.0,
+    256.0
+   ],
+   "end_xyz": [
+    384.0,
+    6.0,
+    384.0
+   ],
+   "length_m": 128.0,
+   "base_y_m": 0.1,
+   "top_y_m": 6.0,
+   "height_m": 5.9,
+   "thickness_m": 1.2,
+   "retained_side": "mid_levels, west, +6.0 m terrace",
+   "exposed_side": "wan_chai, east, 0.1 m street datum",
+   "openings": [],
+   "ports": [],
+   "port_possible": false,
+   "owner": "d5",
+   "district": "mid_levels",
+   "elevation_basis": "design_proposal",
+   "status": "proposed",
+   "proposed_against": "hk026:structure:ml_terrace_foundation (stepped foundation reserve, W1-owned)",
+   "reason_no_port": "No frozen edge crosses x=384 on z[256,384): the through routes on this border cross at leg A (R4, P3, adm_ml_ramp, walk_adm_ml_west_ramp, walk_adm_ml_east_ramp, walk_central_ml_east_ramp) and at leg C (R5, wc_ml_ramp, walk_wc_ml_west_stair, walk_wc_ml_east_stair). A port may only bind an existing edge station that already carries a surface id and a sampled grade, so a port here would be a new W0 spine, not a district port. The 5.9 m step also excludes an at-grade road seam, and a vehicle ramp at the 15 % schema limit would need 39.3 m of run with no lane on either side to receive it.",
+   "verification": {
+    "edges_crossing_leg_b": 0,
+    "ports_on_leg_b": 0,
+    "profile_matches": "hk026:structure:ml_west_retaining_wall: base 0.1 m, top 6.0 m, thickness 1.2 m",
+    "sibling_coverage": "hk026:structure:ml_east_retaining_wall covers leg C only (z=384, x[384,896))"
+   },
+   "notes": "Proposed closure of the only L-border leg with neither structure nor port. The wall retains the D5 terrace on its west face and holds the 5.9 m step to the D4 datum on its east face; it is unbroken because no route crosses it. Geometry only: no parcel, port or route is changed."
+  }
+ ],
  "border_audit": {
   "rule": "Every port on a D5 border must sit on exactly one leg of the L-shaped footprint border.",
   "legs": [
@@ -1408,7 +1459,12 @@
     ],
     "owner": "mid_levels west step",
     "ports": [],
-    "gap": "5.9 m terrace step with no retaining-wall record and no port; hk026:structure:ml_east_retaining_wall covers only leg C"
+    "port_possible": false,
+    "structure": "hk026:proposed_structure:d5_leg_b_retaining_wall",
+    "structure_owner": "d5",
+    "step_m": 5.9,
+    "closure": "closed by the proposed retaining wall; unbroken, zero openings, zero ports",
+    "reason_no_port": "No frozen edge crosses x=384 on z[256,384): the through routes on this border cross at leg A (R4, P3, adm_ml_ramp, walk_adm_ml_west_ramp, walk_adm_ml_east_ramp, walk_central_ml_east_ramp) and at leg C (R5, wc_ml_ramp, walk_wc_ml_west_stair, walk_wc_ml_east_stair). A port may only bind an existing edge station that already carries a surface id and a sampled grade, so a port here would be a new W0 spine, not a district port. The 5.9 m step also excludes an at-grade road seam, and a vehicle ramp at the 15 % schema limit would need 39.3 m of run with no lane on either side to receive it."
    },
    {
     "leg": "C",
@@ -1426,6 +1482,6 @@
     ]
    }
   ],
-  "proof": "legs A+B+C cover the L border without overlap; leg counts 8/0/3 ports"
+  "proof": "legs A+B+C cover the L border without overlap; leg counts 8/0/3 ports; leg B carries zero openings and is closed by hk026:proposed_structure:d5_leg_b_retaining_wall"
  }
 }

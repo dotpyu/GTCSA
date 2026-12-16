@@ -197,11 +197,38 @@ The greybox was walked/driven as a CPU vector pass: station spacing, level per s
 
 ## 9. Local verification
 
-`python3 verify.py` recomputes the footprint, chunk count, parcel areas and clearances, the profile grades, both port samples with both-side crossing tests, and the route stations from the frozen `spines.json` / `ports.json`. Last run: **80 checks, PASS**.
+`python3 verify.py` recomputes the footprint, chunk count, parcel areas and clearances, the profile grades, both port samples with both-side crossing tests, and the route stations from the frozen `spines.json` / `ports.json`. Last run: **105 checks, PASS**.
 
-## 10. Open items for W0 / W1
+## 10. Leg B closure
 
-- **L-border leg B has no structure and no port.** `hk026:structure:ml_east_retaining_wall` covers only leg C (z=384, x[384,896)). The x=384, z[256,384) leg of the D5 border carries a 5.9 m step with no retaining wall record and no port record, so the terrace edge is currently unowned geometry. D5 does not author it; W1 should extend the retaining wall and W0 should record the leg.
-- Leg A (z=256, x[-384,384)) carries the D1/D2/D3 approach ports; leg C (z=384, x[384,896)) carries the three wan-chai-mid-levels ports. Both are frozen W0 geometry and are not edited here.
+Leg B (`x=384`, `z[256,384)`) is the only L-border leg that had neither a port nor a structure in the frozen graph. This submission closes it with a proposed retaining wall and records why no port is possible. It is a closure note plus geometry proposal only: no existing parcel, port, profile or route changes.
+
+| field | value |
+|---|---|
+| id | `hk026:proposed_structure:d5_leg_b_retaining_wall` |
+| kind / level | `retaining_wall` / `terrace` |
+| alignment | leg B, `x=384`, `z[256,384)` |
+| start XYZ | `[384.0, 6.0, 256.0]` |
+| end XYZ | `[384.0, 6.0, 384.0]` |
+| length | 128.0 m |
+| base / top | 0.1 m / 6.0 m |
+| height (step) | 5.9 m — the terrace grade difference across the border |
+| thickness | 1.2 m, the same profile as `hk026:structure:ml_west_retaining_wall` |
+| retained side | mid_levels, west face, +6.0 m terrace |
+| exposed side | wan_chai, east face, 0.1 m street datum |
+| openings / ports | none / none — the wall is unbroken |
+| owner | `d5` (mid_levels) |
+| elevation basis / status | `design_proposal` / `proposed` |
+
+**Why no port is possible.** A port may only bind a frozen edge station that already carries a surface id and a sampled grade. No edge crosses `x=384` anywhere in `z[256,384)`: the through routes on this border cross at leg A (`R4`, `P3`, `adm_ml_ramp`, `walk_adm_ml_west_ramp`, `walk_adm_ml_east_ramp`, `walk_central_ml_east_ramp`) and at leg C (`R5`, `wc_ml_ramp`, `walk_wc_ml_west_stair`, `walk_wc_ml_east_stair`). A port here would therefore be a new W0 spine, not a district port. The 5.9 m step also excludes an at-grade road seam, and a vehicle ramp at the 15 % schema limit would need 39.3 m of run with no lane on either side to receive it. The proposal is unbroken: zero openings, zero ports, and the district verifier recomputes both counts from `spines.json` and `ports.json`.
+
+**Captures.** `overlay.svg/png` and `route_capture.*` are unchanged: leg B lies on the pane seam of the D5 sheet and outside the route bounding box, so drawing it on the contract-gate captures would add no information. The wall is carried as exact geometry here and in `district.json#structures`; the captures are regenerated at the playable gate.
+
+**Sibling coverage.** `hk026:structure:ml_west_retaining_wall` closes leg A at the same 0.1 → 6.0 m profile with eight recorded openings (one per leg-A crossing); `hk026:structure:ml_east_retaining_wall` closes leg C. Leg B was the only leg with neither, which is what this proposal closes. The wall sits on top of the W1-owned `hk026:structure:ml_terrace_foundation` stepped foundation reserve.
+
+### Open items for W0 / W1
+
+- **W0:** record leg B as a closed terrace edge in the next schema revision, or promote `hk026:proposed_structure:d5_leg_b_retaining_wall` into `spines.json#structures` with a schema revision row when structures may be added. This lane does not edit shared plan files.
+- **W1:** adopt the wall geometry when the terraces are built; the 1.2 m thickness and the 0.1 → 6.0 m profile match the existing west wall so the two can be detailed as one system.
+- Leg A (`z=256`, `x[-384,384)`) carries the D1/D2/D3 approach ports; leg C (`z=384`, `x[384,896)`) carries the three wan-chai-mid-levels ports. Both are frozen W0 geometry and are not edited here.
 - The reconciliation of the eight D-survey border proposals is filed once for all five districts in [w0_port_reconciliation.json](w0_port_reconciliation.json).
-
