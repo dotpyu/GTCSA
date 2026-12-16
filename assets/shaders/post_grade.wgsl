@@ -91,7 +91,10 @@ fn fs_grade(in: VsOut) -> @location(0) vec4<f32> {
     }
 
     // --- Cinematic grade (cyberpunk teal shadows / warm highlights) ---------
-    if (u_frame.post_params.z > 0.5) {
+    // District grading is deliberately not applied to night-ops optics
+    // (`post_params.w` != 0) or to scenes the caller marks as non-HK
+    // (`debug_params.w` = 0); HUD glyphs are drawn after this pass and never graded.
+    if (u_frame.post_params.z > 0.5 && u_frame.post_params.w < 0.5 && u_frame.debug_params.w > 0.5) {
         let l = luma(rgb);
         let tint = mix(
             vec3<f32>(0.93, 0.99, 1.08),

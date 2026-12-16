@@ -4,6 +4,11 @@ use crate::quality::QualitySettings;
 /// Anamorphic streak buffer is sourced from bloom mip 2 (1/8 res) and blurred horizontally.
 const STREAK_MIP: usize = 2;
 
+/// Hard bounds for the eye-adaptation exposure so a locked or degenerate value can
+/// never drive the composite to black or pure white.
+pub const MIN_EXPOSURE: f32 = 0.05;
+pub const MAX_EXPOSURE: f32 = 8.0;
+
 /// HDR color/depth targets, Dual-Kawase Bloom + anamorphic streak,
 /// Half-Res GTAO + Contact Shadows, then a two-stage output chain:
 /// `composite` (HDR -> tonemapped display-referred LDR) and
@@ -58,6 +63,9 @@ pub struct PostSystem {
 
     pub current_exposure: f32,
     pub exposure_initialized: bool,
+    /// Fixed eye exposure for before/after comparisons and capture runs.
+    /// `None` (the default) keeps the adaptive iris.
+    pub exposure_lock: Option<f32>,
     pub fxaa_enabled: bool,
     pub gtao_enabled: bool,
     pub grade_enabled: bool,
@@ -313,6 +321,7 @@ impl PostSystem {
             grade_bg: None,
             current_exposure: 1.0,
             exposure_initialized: false,
+            exposure_lock: None,
             fxaa_enabled: quality.fxaa,
             gtao_enabled: quality.gtao_enabled,
             grade_enabled: true,
@@ -671,21 +680,56 @@ impl PostSystem {
     /// Dark adaptation is slightly faster than light adaptation, like a real iris.
     /// The first call snaps instead of ramping: a cold start used to fade in from
     /// exposure 1.0 for ~1.5s, which also made headless screenshots nondeterministic.
+    ///
+    /// An exposure lock (see [`Self::exposure_lock`]) pins the value instead: a
+    /// dry/rain or sign/doorway comparison must not change exposure between frames.
     pub fn update_exposure(&mut self, indoor_factor: f32, sun_int: f32, dt: f32) {
-        let outdoor_target = (1.15 / (0.6 + sun_int * 0.22)).clamp(0.45, 1.35);
-        let indoor_target = 1.65;
-        let target = outdoor_target * (1.0 - indoor_factor) + indoor_target * indoor_factor;
+        if let Some(locked) = self.exposure_lock {
+            self.current_exposure = clamp_exposure(locked);
+            self.exposure_initialized = true;
+            return;
+        }
+        let target = exposure_target(indoor_factor, sun_int);
         if !self.exposure_initialized {
             self.current_exposure = target;
             self.exposure_initialized = true;
             return;
         }
-        let rate = if target < self.current_exposure {
-            3.4
-        } else {
-            2.1
-        };
-        self.current_exposure += (target - self.current_exposure) * (dt * rate).min(1.0);
+        self.current_exposure = adapt_exposure(self.current_exposure, target, dt);
+    }
+
+    /// Pins the eye exposure for comparable captures, or `None` to resume the iris.
+    pub fn set_exposure_lock(&mut self, exposure: Option<f32>) {
+        self.exposure_lock = exposure.map(|e| e.clamp(MIN_EXPOSURE, MAX_EXPOSURE));
+        if let Some(locked) = self.exposure_lock {
+            self.current_exposure = locked;
+            self.exposure_initialized = true;
+        }
+    }
+}
+
+/// Outdoor/indoor target exposure for the adaptive iris.
+pub fn exposure_target(indoor_factor: f32, sun_int: f32) -> f32 {
+    let outdoor_target = (1.15 / (0.6 + sun_int * 0.22)).clamp(0.45, 1.35);
+    let indoor_target = 1.65;
+    let indoor = indoor_factor.clamp(0.0, 1.0);
+    outdoor_target * (1.0 - indoor) + indoor_target * indoor
+}
+
+/// One adaptation step toward `target`. Dark adaptation is faster than light
+/// adaptation, and a negative or NaN frame time can never move exposure backwards.
+pub fn adapt_exposure(current: f32, target: f32, dt: f32) -> f32 {
+    let rate = if target < current { 3.4 } else { 2.1 };
+    let k = (dt.max(0.0) * rate).min(1.0);
+    current + (target - current) * k
+}
+
+/// Clamps an exposure value (locked or adapted) into the supported display range.
+pub fn clamp_exposure(exposure: f32) -> f32 {
+    if exposure.is_finite() {
+        exposure.clamp(MIN_EXPOSURE, MAX_EXPOSURE)
+    } else {
+        1.0
     }
 }
 
@@ -1024,4 +1068,40 @@ fn create_targets(
     let depth_view = depth_tex.create_view(&wgpu::TextureViewDescriptor::default());
 
     (hdr_tex, hdr_view, depth_tex, depth_view)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exposure_lock_is_exact_and_bounded() {
+        assert_eq!(clamp_exposure(0.7), 0.7);
+        assert_eq!(clamp_exposure(0.0), MIN_EXPOSURE);
+        assert_eq!(clamp_exposure(1.0e9), MAX_EXPOSURE);
+        assert_eq!(clamp_exposure(f32::NAN), 1.0);
+    }
+
+    #[test]
+    fn adaptation_converges_and_rejects_bad_dt() {
+        // Dark adaptation is faster than light adaptation.
+        let dark = adapt_exposure(1.0, 0.5, 0.1);
+        let light = adapt_exposure(0.5, 1.0, 0.1);
+        assert!(dark < 1.0 && light > 0.5);
+        assert!((1.0 - dark) > (light - 0.5));
+
+        // A huge step lands exactly on the target; a negative/NaN dt never moves.
+        assert_eq!(adapt_exposure(1.0, 2.0, 1.0e6), 2.0);
+        assert_eq!(adapt_exposure(1.0, 2.0, -0.5), 1.0);
+        assert_eq!(adapt_exposure(1.0, 2.0, f32::NAN), 1.0);
+    }
+
+    #[test]
+    fn exposure_target_moves_from_outdoor_to_indoor() {
+        let outdoor = exposure_target(0.0, 1.0);
+        let indoor = exposure_target(1.0, 1.0);
+        assert!((0.45..=1.35).contains(&outdoor));
+        assert_eq!(indoor, 1.65);
+        assert!(exposure_target(0.5, 1.0) > outdoor);
+    }
 }

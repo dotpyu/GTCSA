@@ -16,6 +16,11 @@ struct ProbeSh {
 @group(1) @binding(0) var t_albedo: texture_2d<f32>;
 @group(1) @binding(1) var t_normal: texture_2d<f32>;
 @group(1) @binding(2) var t_arm: texture_2d<f32>; // R=AO, G=Roughness, B=Metallic
+// Optional packed surface mask (workstream I): R = gutter/basin, G = cover/shelter,
+// B = sign-letter emission, A = presence (>=0.5). The neutral fallback texel is
+// (1, 0, 1, 0), so a material without the file keeps the legacy wetness and
+// emission behaviour exactly.
+@group(1) @binding(3) var t_surface_mask: texture_2d<f32>;
 
 // Per-instance transforms live in a growable storage buffer and are indexed by
 // `@builtin(instance_index)`, which replaces the old fixed 4,096-slot uniform ring.
@@ -72,6 +77,8 @@ fn vs_main(in: VsIn) -> VsOut {
 }
 
 const PI: f32 = 3.14159265;
+/// Share of the far mist mix reached at the end of the mid distance band.
+const MIST_MID_SHARE: f32 = 0.46;
 
 fn distribution_ggx(n_dot_h: f32, rough: f32) -> f32 {
     let a = rough * rough;
@@ -219,6 +226,32 @@ fn sample_gi_probes(world_pos: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
     return accum;
 }
 
+/// Baked local street/sky environment (workstream I). The card is projected to an
+/// L0 + L1 spherical harmonic on the CPU, so a region's baked street colour costs
+/// three multiplies instead of a cubemap fetch and is exactly the face colour on
+/// each axis. `debug_params.z` is 0 when no card is assigned, which keeps the old
+/// analytic sky approximation as the fallback.
+fn eval_street_env(dir: vec3<f32>) -> vec3<f32> {
+    let sh = u_frame.street_env_sh;
+    let c = sh[0].xyz + sh[1].xyz * dir.x + sh[2].xyz * dir.y + sh[3].xyz * dir.z;
+    return max(c, vec3<f32>(0.0));
+}
+
+/// Three-band atmospheric mist: a clear near band, a mid band that only reduces
+/// contrast and a far band that reaches the maximum mix. The band edges and the
+/// maximum are uniforms owned by `AtmosphereSettings` in Rust, so the cheap CPU
+/// tests cover the ordering instead of duplicating the curve in the shader.
+fn mist_weight(view_z: f32) -> f32 {
+    let b1 = max(u_frame.atmosphere.x, 0.0);
+    let b2 = max(u_frame.atmosphere.y, b1 + 0.001);
+    let b3 = max(u_frame.atmosphere.z, b2 + 0.001);
+    let far_mix = clamp(u_frame.atmosphere.w, 0.0, 1.0);
+    let mid_mix = far_mix * MIST_MID_SHARE;
+    let t_mid = smoothstep(b1, b2, view_z);
+    let t_far = smoothstep(b2, b3, view_z);
+    return mix(mix(0.0, mid_mix, t_mid), far_mix, t_far);
+}
+
 fn dist_point_seg_sq(p: vec3<f32>, a: vec3<f32>, b: vec3<f32>) -> f32 {
     let ab = b - a;
     let l2 = max(dot(ab, ab), 1e-6);
@@ -301,6 +334,11 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     }
     let n_ts = textureSample(t_normal, s_linear, sample_uv).xyz * 2.0 - 1.0;
     let arm = textureSample(t_arm, s_linear, sample_uv);
+    let mask_s = textureSample(t_surface_mask, s_linear, sample_uv);
+    let has_mask = mask_s.a > 0.5;
+    let basin = clamp(mask_s.r, 0.0, 1.0);
+    let cover_mask = clamp(mask_s.g, 0.0, 1.0);
+    let emission_mask = clamp(mask_s.b, 0.0, 1.0);
 
     let tbn = mat3x3<f32>(t_n, b_n, n_n);
     var n = normalize(tbn * n_ts);
@@ -354,7 +392,18 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     }
 
     // Wet asphalt/puddles: darker diffuse, near-mirror roughness and animated ripples.
-    let wet_up = wet * smoothstep(0.3, 0.92, n.y);
+    // The pool weight uses the *geometric* up vector (not the normal-mapped one) so a
+    // rough normal map can no longer fake water on a vertical wall or a cable. With a
+    // packed surface mask, pooling additionally needs a high gutter/basin value and
+    // respect for shelter (cover), which preserves dry wheel bands and dry thresholds.
+    // Without the mask the previous up-facing weight is used unchanged.
+    let geo_up = clamp(normalize(in.world_n).y * face_sign, 0.0, 1.0);
+    let cover = select(under_roof, max(cover_mask, under_roof), has_mask);
+    var pool_w = smoothstep(0.3, 0.92, n.y);
+    if (has_mask) {
+        pool_w = smoothstep(0.72, 0.98, geo_up) * smoothstep(0.35, 0.80, basin) * (1.0 - cover);
+    }
+    let wet_up = wet * pool_w;
     if (wet_up > 0.02) {
         albedo *= 1.0 - 0.24 * wet_up;
         rough = mix(rough, 0.07, wet_up * 0.8);
@@ -448,11 +497,21 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
         }
     }
 
-    // Dynamic GI Probes + Sky Reflection approximation
+    // Dynamic GI Probes + Sky Reflection approximation. When a baked district card
+    // is assigned (`debug_params.z` > 0) its prefiltered L1 environment replaces the
+    // sky reflection, so wet asphalt picks up the local shelter/sign colour instead
+    // of a generic blue-grey sky. No per-frame capture: the card is baked offline and
+    // only switched by region.
     let gi_irr = sample_gi_probes(in.world_pos, n);
     let f_env = fresnel_schlick(max(dot(n, v), 0.0), f0);
     let kd_env = (1.0 - f_env) * (1.0 - metallic);
-    let spec_env = mix(u_frame.sky_horizon.rgb, u_frame.sky_zenith.rgb, clamp(reflect(-v, n).y * 0.5 + 0.5, 0.0, 1.0)) * (1.0 - rough) * 0.45 * (1.0 - under_roof * 0.75);
+    let refl_dir = reflect(-v, n);
+    var spec_env = mix(u_frame.sky_horizon.rgb, u_frame.sky_zenith.rgb, clamp(refl_dir.y * 0.5 + 0.5, 0.0, 1.0)) * (1.0 - rough) * 0.45 * (1.0 - cover * 0.75);
+    let env_strength = clamp(u_frame.debug_params.z, 0.0, 1.0);
+    if (env_strength > 0.001) {
+        let card = eval_street_env(refl_dir) * (1.0 - rough * 0.55);
+        spec_env = mix(spec_env, card, env_strength);
+    }
     var ambient = (kd_env * albedo * gi_irr + f_env * spec_env) * ao;
     if (cap_active && n.y > 0.45 && in.world_pos.y <= ground_y + 0.035) {
         let dl = length(in.world_pos.xz - foot_l.xz);
@@ -466,10 +525,15 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
         let ao_h = 1.0 - 0.32 * exp(-(dh * dh) / 0.28) * exp(-hyh * 1.4);
         ambient *= ao_l * ao_r * ao_h;
     }
-    let emissive = max(in.tint_snow.rgb - vec3<f32>(1.4), vec3<f32>(0.0)) * alb_s.rgb;
+    // Sign emission: the HDR tint still supplies the colour, but the optional mask
+    // limits it to the lettering so the sign housing stays dirty/dark and the glyph
+    // shapes survive exposure and bloom. Without the mask this is the old panel-wide
+    // emission (fallback = 1.0).
+    let letter = select(1.0, emission_mask, has_mask);
+    let emissive = max(in.tint_snow.rgb - vec3<f32>(1.4), vec3<f32>(0.0)) * alb_s.rgb * letter;
 
     var final_col = lo + ambient + emissive;
-    let fog_t = clamp((in.view_z - 22.0) / 115.0, 0.0, 0.65);
+    let fog_t = mist_weight(in.view_z);
     let fog_col = mix(u_frame.sky_horizon.rgb * 0.65, vec3<f32>(0.06, 0.13, 0.20), 0.5);
     final_col = mix(final_col, fog_col, fog_t);
 
@@ -497,6 +561,28 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
             let lum = dot(final_col, vec3<f32>(0.299, 0.587, 0.114));
             final_col = mix(final_col, vec3<f32>(lum), 0.50 * bt);
         }
+    }
+
+    // Workstream I diagnostic views. They bypass lighting so the value shown is the
+    // actual shading input (the composite pass skips tonemapping while one is active).
+    let debug_view = u_frame.debug_params.x;
+    if (debug_view > 0.5) {
+        var dbg = vec3<f32>(0.0);
+        if (debug_view < 1.5) {
+            dbg = vec3<f32>(rough);
+        } else if (debug_view < 2.5) {
+            dbg = emissive;
+        } else if (debug_view < 3.5) {
+            dbg = vec3<f32>(cover);
+        } else if (debug_view < 4.5) {
+            dbg = vec3<f32>(wet_up);
+        } else if (debug_view < 5.5) {
+            // R = geometric up, G = basin, B = shelter cover.
+            dbg = vec3<f32>(geo_up, basin, cover);
+        } else {
+            dbg = eval_street_env(n) * 0.25;
+        }
+        return vec4<f32>(dbg, 1.0);
     }
 
     return vec4<f32>(final_col, 1.0);

@@ -495,7 +495,7 @@ pub struct TextureResidency {
 
 struct StreamedSlot {
     material_id: usize,
-    textures: Option<[wgpu::Texture; 3]>,
+    textures: Option<crate::material::MaterialTextures>,
     bytes: usize,
 }
 
@@ -589,14 +589,22 @@ impl TextureResidency {
                 continue;
             };
             let decoded = self.pending.remove(pos);
-            let Some(set) = upload_high_set(device, queue, layout, &decoded) else {
+            let Some(set) = upload_high_set(device, queue, &decoded) else {
                 continue;
             };
             if let Some(mat) = materials.get_mut(id) {
-                mat.bind_group = set.1;
+                // Rebuild over the promoted channels while keeping the material's
+                // packed surface mask (workstream I) bound.
+                mat.bind_group = crate::material::MaterialTextures::bind_group(
+                    device,
+                    queue,
+                    layout,
+                    &set,
+                    mat.mask.as_ref(),
+                );
             }
             if let Some(slot) = self.slots.iter_mut().find(|s| s.material_id == id) {
-                if let Some(old) = slot.textures.replace(set.0) {
+                if let Some(old) = slot.textures.replace(set) {
                     self.resident_bytes = self.resident_bytes.saturating_sub(slot.bytes);
                     drop(old);
                 }
@@ -618,8 +626,13 @@ impl TextureResidency {
             // Restore the always-resident 128² mips from the retained textures.
             if let Some(mat) = materials.get_mut(id) {
                 if let Some(tex) = mat.textures.as_ref() {
-                    mat.bind_group =
-                        crate::material::MaterialTextures::bind_group(device, layout, tex);
+                    mat.bind_group = crate::material::MaterialTextures::bind_group(
+                        device,
+                        queue,
+                        layout,
+                        tex,
+                        mat.mask.as_ref(),
+                    );
                 }
             }
             self.evictions_total += 1;
@@ -643,19 +656,16 @@ impl TextureResidency {
 fn upload_high_set(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
-    layout: &wgpu::BindGroupLayout,
     decoded: &DecodedPbrMips,
-) -> Option<([wgpu::Texture; 3], wgpu::BindGroup)> {
+) -> Option<crate::material::MaterialTextures> {
     let albedo = upload_mip_chain(device, queue, "stream_alb", &decoded.albedo, true);
     let normal = upload_mip_chain(device, queue, "stream_nrm", &decoded.normal, false);
     let arm = upload_mip_chain(device, queue, "stream_arm", &decoded.arm, false);
-    let textures = crate::material::MaterialTextures {
+    Some(crate::material::MaterialTextures {
         albedo,
         normal,
         arm,
-    };
-    let bind_group = crate::material::MaterialTextures::bind_group(device, layout, &textures);
-    Some(([textures.albedo, textures.normal, textures.arm], bind_group))
+    })
 }
 
 fn upload_mip_chain(

@@ -1,0 +1,9 @@
+sign_letter_luma 0.9435
+sign_housing_luma_masked 0.2649
+sign_housing_luma_legacy 0.3942
+sign_glyph_contrast_masked 3.5624
+sign_glyph_contrast_legacy 2.3939
+receiver_luma_spill_on 0.5109
+receiver_luma_spill_off 0.1828
+sign_contrast_exposure_0.7 4.4469
+sign_contrast_exposure_1.4 2.8628

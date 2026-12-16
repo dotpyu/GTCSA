@@ -4,6 +4,7 @@ pub mod flat;
 pub mod fx;
 pub mod gi;
 pub mod hud;
+pub mod lighting;
 pub mod lod;
 pub mod material;
 pub mod mesh;
@@ -32,11 +33,18 @@ pub use flat::{
 pub use fx::{FrameFx, LaserSight, SpotLight, ViewMode};
 pub use gi::LocalLightGpu;
 pub use hud::{Hud2d, HudVertex, UiAnchor, UiLayout, UiRect};
+pub use lighting::{
+    AtmosphereSettings, DebugView, ENV_FACE_NEG_X, ENV_FACE_NEG_Y, ENV_FACE_NEG_Z, ENV_FACE_POS_X,
+    ENV_FACE_POS_Y, ENV_FACE_POS_Z, MIST_MID_SHARE, StreetEnvCard,
+};
 pub use lod::{
     CHUNK_SIZE_M, LOD1_DIVISIONS, LOD2_DIVISIONS, LodGroup, LodRegistry, ResolvedLod,
     simplify_cpu_mesh,
 };
-pub use material::{MaterialTextures, PbrMaterial, ProceduralSurface};
+pub use material::{
+    MaterialTextures, PbrMaterial, ProceduralSurface, SURFACE_MASK_FILE, SURFACE_MASK_NEUTRAL,
+    surface_mask_rgba,
+};
 pub use mesh::{
     BOX_EDGE_BEVEL, CpuMesh, DebrisShapeKind, GpuMesh, Vertex, fracture_cpu_mesh,
     irregular_shard_cpu, procedural_debris_cpu, rounded_box_normal,
@@ -47,6 +55,7 @@ pub use minimap::{
     MinimapProjection, MinimapRenderer, MinimapRoad, MinimapRoadClass, MinimapStats, MinimapStyle,
     MinimapView,
 };
+pub use post::{MAX_EXPOSURE, MIN_EXPOSURE};
 pub use quality::{QualityChange, QualityPreset, QualitySettings};
 pub use renderer::{
     CameraParams, DrawCmd, FrameParams, FrameStats, GpuInstanceData, INITIAL_INSTANCE_CAPACITY,
