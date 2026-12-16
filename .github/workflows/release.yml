@@ -38,15 +38,21 @@ jobs:
             libdbus-1-dev \
             libasound2-dev \
             libxkbcommon-dev \
+            libxkbcommon-x11-0 \
             libwayland-dev \
             libx11-dev \
             libxcursor-dev \
             libxi-dev \
             libxrandr-dev \
-            libvulkan-dev
+            libvulkan-dev \
+            mesa-vulkan-drivers \
+            python3-pil \
+            xvfb
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
 
       - name: Cache Cargo dependencies
         uses: Swatinem/rust-cache@v2
@@ -64,11 +70,8 @@ jobs:
         working-directory: workers/gtcsa-sfu
         run: npm ci
 
-      - name: Run workspace tests
-        run: cargo test --workspace
-
-      - name: Build release binary
-        run: cargo build --release -p GTCSA
+      - name: Run the v0.2.6 section 7 gate
+        run: tools/gate_release.sh
 
       - name: Type-check the Worker
         working-directory: workers/gtcsa-sfu
