@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1060" role="img" aria-labelledby="title desc">
+<title id="title">Contour city / alternative B</title>
+<desc id="desc">Original Chongqing-inspired circulation study for the five Hong Kong districts. Curved hillside collectors, an irregular market loop, diagonal local streets and pedestrian shortcuts connect the neighborhoods. At X1 the freight street passes below a footbridge and an upper arterial without a turn.</desc>
+<defs>
+ <pattern id="grain" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".8" fill="#949b89" opacity=".3"/></pattern>
+ <clipPath id="extent"><rect x="-384" y="-256" width="1280" height="768" rx="8"/></clipPath>
+ <style>
+ text{font-family:Helvetica,Arial,sans-serif;fill:#26352f}.title{font-size:38px;font-weight:bold}.micro{font-size:14px;letter-spacing:1.2px}.district{font-size:17px;font-weight:bold;letter-spacing:2px;paint-order:stroke;stroke:#ede9d9;stroke-width:4px}.caption{font-size:17px}.label{font-size:14px;font-weight:bold;paint-order:stroke;stroke:#f6f1e1;stroke-width:4px}.line{fill:none;stroke-linecap:round;stroke-linejoin:round}.arterial{stroke:#a95331;stroke-width:7}.local{stroke:#757c68;stroke-width:3.3}.upper{stroke:#386587;stroke-width:7;stroke-dasharray:16 4}.walk{stroke:#137b72;stroke-width:4;stroke-dasharray:3 6}.junction{fill:#fff4d4;stroke:#813f27;stroke-width:2.4}.contour{stroke:#b9ad91;stroke-width:1.5}.zone{fill:none;stroke:#8e9582;stroke-width:1;stroke-dasharray:3 7}
+ </style>
+</defs>
+<rect width="1400" height="1060" fill="#f6f2e6"/>
+<text x="60" y="42" class="micro">GTCSA   /   URBAN DESIGN STUDIES                                    0.2.6     •     OPTION B</text>
+<text x="60" y="92" class="title">Contour city</text><text x="364" y="88" class="caption">Winding collectors, short cuts on foot, and two ways up the hill.</text>
+<g transform="translate(444 380)" clip-path="url(#extent)">
+ <rect x="-384" y="-256" width="1280" height="768" fill="#eae7d8"/>
+ <path d="M-384 256H384V384H896V512H-384Z" fill="#dce2cf"/>
+ <rect x="-384" y="-256" width="1280" height="768" fill="url(#grain)"/>
+ <g id="terrain-study" class="line contour">
+  <path d="M-400 180Q-282 301 -140 258T104 232T331 302T548 324T926 250"/>
+  <path d="M-400 234Q-280 329 -128 289T126 268T358 338T563 361T930 280"/>
+  <path d="M-400 276Q-280 365 -114 322T142 299T370 370T580 393T930 321"/>
+  <path d="M-400 318Q-270 411 -98 359T164 339T388 412T603 431T930 360"/>
+  <path d="M-400 368Q-266 461 -73 400T200 390T417 452T653 465T930 414"/>
+  <path d="M-400 426Q-238 511 -42 446T223 440T460 487T694 503T930 461"/>
+ </g>
+ <path class="zone" d="M-128 -256V256M128 -256V256M384 -256V384H896M-384 256H384"/>
+ <g id="blocks" fill="#c9c8b6" stroke="#eeebdc" stroke-width="3">
+  <path d="M-319 -76l62 -37 16 34 -46 33zM-275 -32l48 -29 24 18 -47 35zM-318 -23l21 -17 39 37 -45 20z"/>
+  <path d="M-91 -108l55 -41 27 17 -46 51zM-33 -74l54 -51 32 27 -36 57zM40 -35l29 -50 41 16 -27 55z"/>
+  <path d="M159 25l45 -43 39 18 -43 51zM225 27l44 -38 35 28 -41 43zM272 73l40 -26 17 19 -26 35z"/>
+  <path d="M464 -85l72 -28 22 31 -68 23zM511 -45l57 -28 32 32 -65 28zM641 -112l70 8 -5 48 -77 -16z"/>
+  <path d="M442 132l62 -19 10 23 -57 27zM540 153l59 -29 22 18 -45 39zM664 62l70 -18 8 32 -66 14z"/>
+  <path d="M-275 341l48 -16 36 12 -68 28zM-160 375l78 -27 11 17 -69 30zM52 324l48 -8 36 18 -63 15z"/>
+ </g>
+ <g id="locals" class="line local">
+  <path id="market-ring" d="M-326 6C-372 -23 -334 -85 -278 -109S-212 -125 -190 -89Q-167 -61 -191 -38Q-210 -12 -264 13T-326 6Z"/>
+  <path d="M-326 6Q-320 -27 -277 -48L-190 -89M-278 -109Q-296 -67 -277 -48T-264 13M-191 -38Q-143 -84 -91 -108T-14 -176"/>
+  <path d="M-128 -12Q-96 -48 -73 -71L-14 -176M-73 -71L-37 -30Q-9 -10 21 -36L75 -91Q96 -122 146 -126"/>
+  <path d="M-37 -30Q-57 27 -19 66T50 100Q90 107 129 76L168 48M21 -36L66 4Q92 31 129 12"/>
+  <path id="freight-X1" d="M148 151Q159 111 188 101T236 96Q263 109 281 136T335 168Q378 168 405 131"/>
+  <path d="M168 48Q195 58 188 101M281 136Q313 100 337 84T395 54M335 168Q353 205 401 209"/>
+  <path d="M405 131Q429 98 474 99T562 69Q601 48 628 64T688 108M474 99Q478 55 450 27T436 -29"/>
+  <path d="M496 -137Q486 -108 450 -91L436 -29M565 -162Q544 -120 568 -84L610 -34Q645 -3 628 64M698 -132L662 -94Q640 -61 610 -34"/>
+  <path d="M688 108Q751 114 768 72T833 21M768 72L808 121Q832 151 819 189"/>
+  <path d="M-175 205Q-151 249 -99 248T-32 281Q-13 310 -39 326M32 224Q71 264 127 255T213 281M427 309Q446 272 506 280T593 251"/>
+  <path d="M-216 438Q-154 455 -97 424T9 406Q70 418 96 384M213 342Q267 391 338 385T450 423Q496 448 536 425"/>
+ </g>
+ <g id="ground-trunks" class="line arterial">
+  <path id="R1" d="M-366 -186C-275 -222 -221 -145 -141 -154S-66 -191 -14 -176S83 -110 146 -126S231 -213 322 -191S427 -106 496 -137S606 -194 698 -132S810 -115 869 -169"/>
+  <path id="R2" d="M-366 36Q-348 19 -326 6C-268 -57 -232 -54 -191 -38S-152 -9 -128 -12C-47 -24 -12 55 66 30S130 -5 168 48C203 90 238 17 300 -4S383 -2 436 -29S532 24 610 -34S754 -43 833 21L865 32"/>
+  <path id="R3" d="M-365 185Q-302 148 -251 185T-175 205Q-94 172 -45 200T32 224Q111 239 148 151C178 127 201 171 244 194S352 236 401 209S485 174 527 211S567 259 593 251Q654 203 715 222T819 189L863 159"/>
+  <path id="R4" d="M-278 -205Q-235 -177 -250 -150T-310 -106Q-352 -72 -326 6Q-282 55 -311 94T-336 157Q-327 178 -301 172C-252 176 -221 230 -263 261S-345 288 -319 319S-187 293 -171 314S-254 349 -263 383S-245 429 -216 438"/>
+  <path id="R5" d="M698 -132Q757 -126 761 -99T709 -44Q659 -11 688 32T688 108Q639 141 663 177T715 222Q776 259 748 300T649 333Q585 331 602 357T727 373Q799 391 745 422T629 453"/>
+  <path id="ridge-collector" d="M-216 438Q-300 411 -218 377T-39 326Q42 260 119 301T213 342Q273 365 328 331T427 309Q492 310 536 365T626 405Q654 425 629 453"/>
+ </g>
+ <g id="upper-road" class="line"><path d="M148 151C171 164 182 121 208 108Q223 100 236 96C285 80 304 40 345 48S387 114 438 111S524 60 562 69" stroke="#f6f2e6" stroke-width="13"/><path id="U1" class="upper" d="M148 151C171 164 182 121 208 108Q223 100 236 96C285 80 304 40 345 48S387 114 438 111S524 60 562 69"/></g>
+ <g id="walks" class="line walk">
+  <path id="P1" d="M168 48L193 35L226 63L236 96L259 119L281 136"/>
+  <path id="P2" d="M-278 -109L-270 -81L-238 -66L-218 -43L-191 -38"/>
+  <path id="P3" d="M32 224L22 256L-2 269L7 280L-22 294L-12 303L-39 326"/>
+  <path d="M-319 319L-302 336L-275 335L-250 360L-263 383M663 177L627 175L601 197L566 195L527 211"/>
+ </g>
+ <g class="junction"><circle cx="-326" cy="6" r="5"/><circle cx="-191" cy="-38" r="5"/><circle cx="168" cy="48" r="5"/><circle cx="148" cy="151" r="5"/><circle cx="562" cy="69" r="5"/><circle cx="688" cy="108" r="5"/><circle cx="715" cy="222" r="5"/><circle cx="-39" cy="326" r="5"/><circle cx="629" cy="453" r="5"/></g>
+ <circle cx="236" cy="96" r="12" fill="none" stroke="#253e45" stroke-width="2"/>
+ <g class="district"><text x="-365" y="-226">01  SHEUNG WAN</text><text x="-110" y="-226">02  CENTRAL</text><text x="145" y="-226">03  ADMIRALTY</text><text x="410" y="-226">04  WAN CHAI</text><text x="-363" y="486">05  MID-LEVELS</text></g>
+ <g class="label"><text x="-359" y="52">Market loop</text><text x="-113" y="8">Hotel bend</text><text x="245" y="89">X1</text><text x="359" y="34">U1 / podium bypass</text><text x="735" y="288">East ascent</text><text x="-322" y="301">West ascent</text><text x="85" y="389">Terrace walk</text></g>
+</g>
+<g class="caption"><text x="60" y="930" font-weight="bold">READ THE NETWORK</text><text x="288" y="930">Rust: ground trunks   ·   Grey: local access   ·   Blue dash: upper road   ·   Green dots: pedestrian links</text>
+<text x="60" y="964">X1 at (236, 96): freight street at grade / arcade at +7 m / curved roadway at +14 m. No turn between levels.</text>
+<text x="60" y="991">Circles mark selected access points; contours and blocks are design studies. Heights relative to local grade, not a terrain survey.</text></g>
+<path d="M60 1014v8h128v-8" fill="none" stroke="#354238" stroke-width="2"/><text x="201" y="1026" class="micro">128 m     |     X →    Z ↓</text>
+</svg>

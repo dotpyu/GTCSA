@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1000" role="img" aria-labelledby="title desc">
+<title id="title">Cyber Hong Kong | v0.2.6 proposed circulation framework</title>
+<desc id="desc">Concept plan of five districts over the shipped 1280 by 768 metre world. A detailed section at crossing X1 shows an upper arterial, pedestrian bridge and lower local road. Proposed controls are design inputs, not an as-built survey.</desc>
+<defs>
+  <pattern id="grid" width="128" height="128" patternUnits="userSpaceOnUse"><path d="M128 0H0V128" fill="none" stroke="#a4b9c7" stroke-width="1" opacity=".45"/></pattern>
+  <style>text{font-family:Helvetica,Arial,sans-serif;fill:#ebf2f4}.small{font-size:15px}.key{font-size:16px;font-weight:bold}.label{font-size:22px;font-weight:bold;paint-order:stroke;stroke:#182833;stroke-width:5px}.road,.upper,.walk,.local{fill:none;stroke-linecap:round;stroke-linejoin:round}.road{stroke:#ffc767;stroke-width:8}.upper{stroke:#78abff;stroke-width:7;stroke-dasharray:17 6}.walk{stroke:#7ee4c0;stroke-width:5;stroke-dasharray:4 7}.local{stroke:#d7dfe2;stroke-width:3}.port{fill:#111e27;stroke:#ffc767;stroke-width:3}</style>
+</defs>
+<rect width="1440" height="1000" fill="#111e27"/>
+<text x="38" y="45" font-size="29" font-weight="bold">CYBER HONG KONG / CIRCULATION FRAMEWORK</text>
+<text x="38" y="74" class="small">Design study 0.2.6  |  X increases right, Z down  |  grid: 128 m  |  outer frames are district ownership, not walls</text>
+<!-- Plan coordinates are world X,Z in metres. Y is given only in the sections. -->
+<g id="plan" transform="translate(498 316) scale(.9)">
+  <path id="sheung_wan" fill="#395158" d="M-384 -256h256v512h-256z"/>
+  <path id="central" fill="#414654" d="M-128 -256h256v512h-256z"/>
+  <path id="admiralty" fill="#344961" d="M128 -256h256v512h-256z"/>
+  <path id="wan_chai" fill="#53474e" d="M384 -256h512v640H384z"/>
+  <path id="mid_levels" fill="#3f534e" d="M-384 256H384V384H896V512H-384z"/>
+  <rect x="-384" y="-256" width="1280" height="768" fill="url(#grid)"/>
+  <rect x="-128" y="-128" width="256" height="256" fill="none" stroke="#e9d0ef" stroke-dasharray="6 4"/>
+  <g class="local" id="secondary-routes">
+    <path d="M-350 -190L-260 -190L-260 -130L-192 -130L-192 -72M-340 100L-275 56L-215 56L-192 -20"/>
+    <path d="M0 -208V-148L64 -120M-50 96L-50 180L32 180L32 224"/>
+    <path id="lower-X1" d="M160 96L236 96L268 146L352 146L384 172"/>
+    <path d="M456 -208V-110H544V-40L610 -12M520 96V172H630V224M680 -208V-118L772 -48V96"/>
+    <path id="hillside-local" d="M-335 448Q-300 402 -220 404T-90 370T60 352T210 380T340 402T515 434T734 424L856 454"/>
+  </g>
+  <path class="road" id="R1" d="M-360 -208H-128H128H384H840"/>
+  <path class="road" id="R2" d="M-360 -15L-256 -15L-190 -23L-128 -12H128H384Q480 -12 520 -38T610 -12L850 -12"/>
+  <path class="road" id="R3" d="M-350 224H-128H128H384Q550 224 630 224T820 278"/>
+  <path class="road" id="R4" d="M-310 -208V-16Q-310 48 -340 100T-300 224Q-260 280 -200 306T-90 370"/>
+  <path class="road" id="R5" d="M680 -208L680 -12Q655 78 630 96V224Q610 296 670 340T734 424"/>
+  <path class="upper" id="U1" d="M128 224Q170 200 188 152T236 96Q281 72 320 72L384 80Q434 95 454 130L520 172"/>
+  <path class="walk" id="P1" d="M188 135L216 118L236 96L269 68L305 55"/>
+  <path class="walk" id="P2" d="M-310 -16L-275 18L-247 37L-215 56L-192 -20"/>
+  <path class="walk" id="P3" d="M32 224L60 278L24 312L60 352"/>
+  <g class="port"><circle cx="-128" cy="-12" r="6"/><circle cx="128" cy="-12" r="6"/><circle cx="384" cy="-12" r="6"/><circle cx="734" cy="424" r="6"/></g>
+  <circle cx="236" cy="96" r="12" fill="none" stroke="#fff" stroke-width="3"/>
+  <g class="label"><text x="-370" y="-224">SHEUNG WAN</text><text x="-115" y="-224">CENTRAL</text><text x="142" y="-224">ADMIRALTY</text><text x="402" y="-224">WAN CHAI</text><text x="-365" y="487">MID-LEVELS</text><text x="248" y="122">X1</text></g>
+  <g class="small"><text x="-118" y="-100">Hero / migrate by anchor</text><text x="400" y="67">U1</text><text x="705" y="-22">R2 / transit spine</text><text x="-36" y="301">P3 / hill walk</text></g>
+</g>
+<text x="28" y="790" class="key">LEGEND</text>
+<path class="road" d="M30 817h46"/><text x="88" y="822" class="small">Ground arterial / transit corridor</text>
+<path class="local" d="M30 846h46"/><text x="88" y="851" class="small">Local access / service street</text>
+<path class="upper" d="M30 875h46"/><text x="88" y="880" class="small">Upper roadway; ramps at ends only</text>
+<path class="walk" d="M30 904h46"/><text x="88" y="909" class="small">Pedestrian link / landings</text>
+<circle class="port" cx="51" cy="936" r="6"/><text x="88" y="941" class="small">Selected ports; no implicit XZ turns</text>
+<text x="440" y="790" class="key">SECTION X1 / (236, 96) / proposed relative heights, not to scale</text>
+<path class="upper" d="M465 833L560 817H850L943 833"/><text x="963" y="822" class="small">U1: +14 m road deck</text>
+<path class="walk" d="M475 916L559 856H838L930 916"/><text x="963" y="860" class="small">P1: +7 m arcade link; stairs at ends</text>
+<path class="local" d="M465 920H944"/><text x="963" y="925" class="small">Local street: grade datum, service access</text>
+<text x="440" y="963" class="small">Compute underside clearance including thickness and grades. Piers stay outside vehicle and pedestrian envelopes.</text>
+</svg>
