@@ -14,6 +14,83 @@ use engine_render::{DrawCmd, LocalLightGpu};
 use glam::{Mat4, Quat, Vec3};
 use std::collections::HashMap;
 
+/// Impact cue selection for bullet strikes on surfaces. The table lives here
+/// (instead of inline in each `ColliderKind` arm) so the material-to-sound
+/// mapping is one deterministic rule that tests can lock down without an audio
+/// device. Rings are only selected by the deliberate helmet mask.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ImpactAudioEvent {
+    /// Round tore through metal plating, or hit ordinary metal without a
+    /// ricochet. Must stay a dry transient, never `BulletWhiz`/`Tinnitus`.
+    MetalSurface,
+    /// Round skipped off a hard surface at a shallow angle.
+    MetalRicochet,
+    GlassBreak,
+    WoodBreak,
+    /// Small-arms round into a vehicle hull.
+    VehicleHull,
+    /// Round grazed the local player's helmet (keeps the ear ring).
+    HelmetRicochet,
+}
+
+/// What one impact plays. `sounds` are mixed at the call site; the tinnitus
+/// mask is owned by [`AudioSystem::trigger_tinnitus`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ImpactCue {
+    pub sounds: &'static [SoundId],
+    pub tinnitus_secs: f32,
+}
+
+const DRY_SURFACE: ImpactCue = ImpactCue {
+    sounds: &[SoundId::SurfaceImpact],
+    tinnitus_secs: 0.0,
+};
+
+/// Material -> cue for one impact event.
+pub const fn impact_cue(event: ImpactAudioEvent) -> ImpactCue {
+    match event {
+        ImpactAudioEvent::MetalSurface | ImpactAudioEvent::VehicleHull => DRY_SURFACE,
+        ImpactAudioEvent::MetalRicochet => ImpactCue {
+            sounds: &[SoundId::BulletWhiz],
+            tinnitus_secs: 0.0,
+        },
+        ImpactAudioEvent::GlassBreak => ImpactCue {
+            sounds: &[SoundId::GlassBreak],
+            tinnitus_secs: 0.0,
+        },
+        ImpactAudioEvent::WoodBreak => ImpactCue {
+            sounds: &[SoundId::WoodBreak],
+            tinnitus_secs: 0.0,
+        },
+        ImpactAudioEvent::HelmetRicochet => ImpactCue {
+            sounds: &[SoundId::HelmetDink],
+            tinnitus_secs: 3.0,
+        },
+    }
+}
+
+/// Single playback path for surface impact cues, so tests exercise exactly the
+/// events the game emits.
+fn play_impact_audio(audio: &mut AudioSystem, event: ImpactAudioEvent, pos: Vec3, db: f32) {
+    let cue = impact_cue(event);
+    for id in cue.sounds {
+        audio.play_3d(*id, pos, db);
+    }
+    if cue.tinnitus_secs > 0.0 {
+        audio.trigger_tinnitus(cue.tinnitus_secs);
+    }
+}
+
+fn play_impact_audio_2d(audio: &mut AudioSystem, event: ImpactAudioEvent, db: f32) {
+    let cue = impact_cue(event);
+    for id in cue.sounds {
+        audio.play_2d(*id, db);
+    }
+    if cue.tinnitus_secs > 0.0 {
+        audio.trigger_tinnitus(cue.tinnitus_secs);
+    }
+}
+
 pub struct ActiveBullet {
     pub pos: Vec3,
     pub prev_pos: Vec3,
@@ -302,8 +379,7 @@ impl BallisticsSystem {
                             Vec3::new(1.6, 1.35, 0.55),
                             10,
                         );
-                        audio.play_2d(SoundId::HelmetDink, -3.0);
-                        audio.trigger_tinnitus(3.0);
+                        play_impact_audio_2d(audio, ImpactAudioEvent::HelmetRicochet, -3.0);
                         self.bullets.swap_remove(i);
                         continue;
                     }
@@ -436,7 +512,7 @@ impl BallisticsSystem {
                             actor.apply_damage(b.damage);
                         }
                         push_sparks(&mut self.particles, hit.pos, Vec3::new(1.25, 0.72, 0.22), 7);
-                        audio.play_3d(SoundId::CasingBounce, hit.pos, -6.0);
+                        play_impact_audio(audio, ImpactAudioEvent::VehicleHull, hit.pos, -6.0);
                         let h_sz = (b.carve_radius * 0.28).clamp(0.05, 0.10);
                         b_hole_queue.push((hit.pos, hit.normal, MaterialKind::Metal, h_sz));
                         self.bullets.swap_remove(i);
@@ -455,7 +531,7 @@ impl BallisticsSystem {
                             dir,
                         ) {
                             gi.invalidate_sphere(hit.pos, 4.5);
-                            audio.play_3d(SoundId::WoodBreak, hit.pos, -4.0);
+                            play_impact_audio(audio, ImpactAudioEvent::WoodBreak, hit.pos, -4.0);
                             push_sparks(
                                 &mut self.particles,
                                 hit.pos,
@@ -499,15 +575,12 @@ impl BallisticsSystem {
                         );
                         if broke {
                             gi.invalidate_sphere(hit.pos, 3.5);
-                            audio.play_3d(
-                                if hit.tag.material == MaterialKind::Glass {
-                                    SoundId::GlassBreak
-                                } else {
-                                    SoundId::WoodBreak
-                                },
-                                hit.pos,
-                                -2.0,
-                            );
+                            let event = if hit.tag.material == MaterialKind::Glass {
+                                ImpactAudioEvent::GlassBreak
+                            } else {
+                                ImpactAudioEvent::WoodBreak
+                            };
+                            play_impact_audio(audio, event, hit.pos, -2.0);
                         } else {
                             let h_sz = (b.carve_radius * 0.30).clamp(0.08, 0.13);
                             b_hole_queue.push((hit.pos, hit.normal, hit.tag.material, h_sz));
@@ -537,15 +610,12 @@ impl BallisticsSystem {
                             destruction.damage_collider(physics, hit.tag, b.damage * 0.9, dir)
                         {
                             gi.invalidate_sphere(pos, 5.0);
-                            audio.play_3d(
-                                if broke_mat == MaterialKind::Glass {
-                                    SoundId::GlassBreak
-                                } else {
-                                    SoundId::WoodBreak
-                                },
-                                pos,
-                                -2.0,
-                            );
+                            let event = if broke_mat == MaterialKind::Glass {
+                                ImpactAudioEvent::GlassBreak
+                            } else {
+                                ImpactAudioEvent::WoodBreak
+                            };
+                            play_impact_audio(audio, event, pos, -2.0);
                         }
                         let spark_col = material_particle_color(mat);
                         push_sparks(&mut self.particles, hit.pos, spark_col, 7);
@@ -579,12 +649,19 @@ impl BallisticsSystem {
                                 gi.invalidate_sphere(hit.pos, 4.0);
                             }
                             if res.smashed {
-                                let sfx = match res.material {
-                                    MaterialKind::Glass => SoundId::GlassBreak,
-                                    MaterialKind::Metal => SoundId::BulletWhiz,
-                                    _ => SoundId::WoodBreak,
+                                // Metal panels tear with a dry transient; the
+                                // old `BulletWhiz` mapping read as a whistle.
+                                let event = match res.material {
+                                    MaterialKind::Glass => ImpactAudioEvent::GlassBreak,
+                                    MaterialKind::Metal => ImpactAudioEvent::MetalSurface,
+                                    _ => ImpactAudioEvent::WoodBreak,
                                 };
-                                audio.play_3d(sfx, hit.pos, if res.breached { -2.5 } else { -6.5 });
+                                play_impact_audio(
+                                    audio,
+                                    event,
+                                    hit.pos,
+                                    if res.breached { -2.5 } else { -6.5 },
+                                );
                             }
                             let p_count = match res.material {
                                 MaterialKind::Sand => 10,
@@ -626,7 +703,12 @@ impl BallisticsSystem {
                                         * (b.vel.length() * 0.72);
                                     b.pos = hit.pos + hit.normal * 0.04;
                                     b.pen_energy *= 0.4;
-                                    audio.play_3d(SoundId::BulletWhiz, hit.pos, -10.0);
+                                    play_impact_audio(
+                                        audio,
+                                        ImpactAudioEvent::MetalRicochet,
+                                        hit.pos,
+                                        -10.0,
+                                    );
                                     i += 1;
                                     continue;
                                 }
@@ -669,7 +751,12 @@ impl BallisticsSystem {
                                 * (b.vel.length() * 0.72);
                             b.pos = hit.pos + hit.normal * 0.04;
                             b.pen_energy *= 0.4;
-                            audio.play_3d(SoundId::BulletWhiz, hit.pos, -10.0);
+                            play_impact_audio(
+                                audio,
+                                ImpactAudioEvent::MetalRicochet,
+                                hit.pos,
+                                -10.0,
+                            );
                             i += 1;
                             continue;
                         }
@@ -828,5 +915,111 @@ fn material_particle_color(m: MaterialKind) -> Vec3 {
         MaterialKind::Sand => Vec3::new(0.82, 0.72, 0.52),
         MaterialKind::Stone => Vec3::new(0.68, 0.64, 0.56),
         _ => Vec3::new(0.65, 0.62, 0.58),
+    }
+}
+
+/// Event-level audio selection tests. These never touch an output device: they
+/// assert which cue the gameplay path picks, which is what regressed into the
+/// perceived ringing.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cue_ids(event: ImpactAudioEvent) -> Vec<SoundId> {
+        impact_cue(event).sounds.to_vec()
+    }
+
+    #[test]
+    fn ordinary_metal_surface_hit_is_a_dry_transient() {
+        let cue = impact_cue(ImpactAudioEvent::MetalSurface);
+        assert_eq!(cue.sounds.to_vec(), vec![SoundId::SurfaceImpact]);
+        assert_eq!(cue.tinnitus_secs, 0.0);
+        assert!(!cue.sounds.contains(&SoundId::BulletWhiz));
+        assert!(!cue.sounds.contains(&SoundId::Tinnitus));
+        assert!(cue.sounds.iter().all(|id| !id.is_ringing_cue()));
+    }
+
+    #[test]
+    fn metal_ricochet_keeps_only_the_brief_whiz() {
+        let cue = impact_cue(ImpactAudioEvent::MetalRicochet);
+        assert_eq!(cue.sounds.to_vec(), vec![SoundId::BulletWhiz]);
+        assert_eq!(cue.tinnitus_secs, 0.0);
+        assert!(!cue.sounds.iter().any(|id| id.is_ringing_cue()));
+    }
+
+    #[test]
+    fn glass_and_wood_breaks_keep_their_cues() {
+        assert_eq!(
+            cue_ids(ImpactAudioEvent::GlassBreak),
+            vec![SoundId::GlassBreak]
+        );
+        assert_eq!(
+            cue_ids(ImpactAudioEvent::WoodBreak),
+            vec![SoundId::WoodBreak]
+        );
+        for event in [ImpactAudioEvent::GlassBreak, ImpactAudioEvent::WoodBreak] {
+            assert!(
+                impact_cue(event)
+                    .sounds
+                    .iter()
+                    .all(|id| !id.is_ringing_cue())
+            );
+        }
+    }
+
+    #[test]
+    fn vehicle_hull_hits_do_not_ping_like_a_casing() {
+        let cue = impact_cue(ImpactAudioEvent::VehicleHull);
+        assert_eq!(cue.sounds.to_vec(), vec![SoundId::SurfaceImpact]);
+        assert!(
+            !cue.sounds.contains(&SoundId::CasingBounce),
+            "the metallic casing ping must not be the hull-impact cue"
+        );
+        assert!(!cue.sounds.iter().any(|id| id.is_ringing_cue()));
+    }
+
+    #[test]
+    fn helmet_ricochet_still_rings_as_the_positive_control() {
+        let cue = impact_cue(ImpactAudioEvent::HelmetRicochet);
+        assert!(cue.sounds.contains(&SoundId::HelmetDink));
+        assert!(
+            cue.tinnitus_secs > 0.0,
+            "helmet hits must keep the ear ring"
+        );
+        // Flashbang feedback lives in explosives.rs and must stay a ring too.
+        assert!(SoundId::FlashRing.is_ringing_cue());
+        assert!(SoundId::Tinnitus.is_ringing_cue());
+    }
+
+    #[test]
+    fn no_ordinary_impact_event_selects_a_ringing_cue() {
+        for event in [
+            ImpactAudioEvent::MetalSurface,
+            ImpactAudioEvent::MetalRicochet,
+            ImpactAudioEvent::GlassBreak,
+            ImpactAudioEvent::WoodBreak,
+            ImpactAudioEvent::VehicleHull,
+        ] {
+            let cue = impact_cue(event);
+            assert_eq!(
+                cue.tinnitus_secs, 0.0,
+                "{event:?} must not trigger tinnitus"
+            );
+            for id in cue.sounds {
+                assert!(
+                    !id.is_ringing_cue(),
+                    "{event:?} selected ringing cue {id:?}"
+                );
+                assert_ne!(*id, SoundId::Tinnitus, "{event:?} selected tinnitus");
+                assert_ne!(*id, SoundId::FlashRing, "{event:?} selected flash ring");
+                if *id == SoundId::BulletWhiz {
+                    assert_eq!(
+                        event,
+                        ImpactAudioEvent::MetalRicochet,
+                        "BulletWhiz is reserved for genuine ricochet"
+                    );
+                }
+            }
+        }
     }
 }

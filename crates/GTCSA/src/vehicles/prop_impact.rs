@@ -10,6 +10,7 @@
 //! This module is pure data + math so the rules are unit-testable without a GPU
 //! or a physics world.
 
+use engine_audio::SoundId;
 use glam::Vec3;
 
 /// Below this speed the vehicle does not sweep props at all.
@@ -112,6 +113,22 @@ pub enum PropImpactSound {
     MetalCrunch,
     GlassShatter,
     WoodCrack,
+}
+
+impl PropImpactSound {
+    /// The sample the host should play. MetalCrunch deliberately avoids
+    /// `CasingBounce`: that is a 3.4/5.2 kHz metallic ping which reads as
+    /// ringing on an ordinary smash, so a dry surface transient is used
+    /// instead. W0 applies this at the `VehicleEvent::PropSmashed` call site in
+    /// `main.rs`, replacing its local match.
+    #[allow(dead_code)]
+    pub const fn sound_id(self) -> SoundId {
+        match self {
+            Self::MetalCrunch => SoundId::SurfaceImpact,
+            Self::GlassShatter => SoundId::GlassBreak,
+            Self::WoodCrack => SoundId::WoodBreak,
+        }
+    }
 }
 
 /// One breakable prop placed in the street.
@@ -398,6 +415,34 @@ mod tests {
         assert_eq!(hull_damage(4.0), 0.0);
         let damage = hull_damage(20.0);
         assert!((damage - (20.0 - 7.5) * SOLID_DAMAGE_PER_MPS).abs() < 1e-3);
+    }
+
+    #[test]
+    fn vehicle_metal_crunch_is_not_a_ringing_cue() {
+        let metal = PropImpactSound::MetalCrunch.sound_id();
+        assert_eq!(metal, SoundId::SurfaceImpact);
+        assert_ne!(
+            metal,
+            SoundId::CasingBounce,
+            "casing ping must not be reused"
+        );
+        assert_ne!(metal, SoundId::BulletWhiz);
+        assert_ne!(metal, SoundId::Tinnitus);
+        assert!(!metal.is_ringing_cue());
+        assert_eq!(
+            PropImpactSound::GlassShatter.sound_id(),
+            SoundId::GlassBreak
+        );
+        assert_eq!(PropImpactSound::WoodCrack.sound_id(), SoundId::WoodBreak);
+    }
+
+    #[test]
+    fn smashing_a_bin_still_reports_a_metal_crunch_event() {
+        let mut props = [prop(StreetPropKind::TrashBin, -2.5)];
+        let result = sweep_props(&motion(8.0), 1_500.0, &mut props);
+        let event = result.smashed.first().expect("bin smashed");
+        assert_eq!(event.sound, PropImpactSound::MetalCrunch);
+        assert!(!event.sound.sound_id().is_ringing_cue());
     }
 
     #[test]
