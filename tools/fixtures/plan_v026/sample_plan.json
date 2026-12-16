@@ -3,6 +3,9 @@
   "schema_version": 1,
   "generated_by": "v0.2.6 W0 sample fixture (two districts, one stacked crossing)",
   "authored_utc": "2026-12-16",
+  "seed": 20261216,
+  "seed_note": "Stable fixture seed. The fixture is authored, not sampled: the seed is reserved for consumer-side recipe/massing sampling so a downstream consumer deriving from this fixture produces the same placements on every run.",
+  "scope": "One authored block pair across a single signed border (sheung_wan/central at x=0) plus the X1 three-level stack; not a district or the 60-chunk city.",
   "spines": {
     "doc": "spines",
     "schema_version": 1,
@@ -1375,7 +1378,11 @@
         "signed_by": null,
         "signed_at": null,
         "replaced_by": null,
-        "crossing_test_id": "HK026-FIXTURE-ROAD"
+        "crossing_test_id": "HK026-FIXTURE-ROAD",
+        "owner_district": "sheung_wan",
+        "affected_districts": [
+          "central"
+        ]
       },
       {
         "id": "hk026:port:F:walk-alternate",
@@ -1402,7 +1409,11 @@
         "signed_by": null,
         "signed_at": null,
         "replaced_by": null,
-        "crossing_test_id": "HK026-FIXTURE-WALK-ALTERNATE"
+        "crossing_test_id": "HK026-FIXTURE-WALK-ALTERNATE",
+        "owner_district": "sheung_wan",
+        "affected_districts": [
+          "central"
+        ]
       },
       {
         "id": "hk026:port:F:walk-primary",
@@ -1429,9 +1440,15 @@
         "signed_by": null,
         "signed_at": null,
         "replaced_by": null,
-        "crossing_test_id": "HK026-FIXTURE-WALK-PRIMARY"
+        "crossing_test_id": "HK026-FIXTURE-WALK-PRIMARY",
+        "owner_district": "sheung_wan",
+        "affected_districts": [
+          "central"
+        ]
       }
     ],
-    "retired": []
+    "retired": [],
+    "reconciliation": [],
+    "pending_ports": []
   }
 }
