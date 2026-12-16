@@ -373,6 +373,126 @@ for key, way in DIRECTION.items():
         check('baseline metric moves the right way ' + key, good,
               '%s -> %s' % (mm['before_measured'], mm['after_proposed']))
 
+# ------------------------------------------------ F2 port signature copy (== ports.json)
+SIGN_FIELDS = ('status', 'signed_by', 'signed_at')
+GEOM_FIELDS = ('pos', 'tangent', 'yaw_deg', 'grade_pct', 'clear_width_m')
+touching = [pid for pid, row in PORTS.items()
+            if row['owner_district'] == name or name in row['affected_districts']]
+check('every filed port copy is a signed bound port',
+      all(p['id'] in touching and p.get('status') == 'signed' for p in DJ['ports']),
+      '%d filed of %d touching' % (len(DJ['ports']), len(touching)))
+for pr in DJ['ports']:
+    live = PORTS.get(pr['id'])
+    tag = pr['id'].split(':')[-1]
+    check('port signature copy status/signed_by/signed_at ' + tag,
+          live is not None and all(pr.get(k) == live.get(k) for k in SIGN_FIELDS),
+          '%s vs %s' % ({k: pr.get(k) for k in SIGN_FIELDS},
+                        {k: live.get(k) for k in SIGN_FIELDS} if live else None))
+    for field in GEOM_FIELDS:
+        check('port geometry copy %s %s' % (field, tag),
+              live is not None and pr.get(field) == live.get(field),
+              '%r vs %r' % (pr.get(field), live.get(field) if live else None))
+
+# ------------------------------------------------ detailing contract
+DETAIL = DJ.get('detail', {})
+KIT = DETAIL.get('kit', {})
+RECIPES = set(KIT.get('recipes', []))
+CONDS = set(KIT.get('frontage_conditions', []))
+rows = DETAIL.get('chunks', [])
+frozen_chunks = [tuple(c['coord']) for c in S['chunks'] if c['district'] == name]
+check('detail covers all 8 owned chunks', len(rows) == len(frozen_chunks) == 8,
+      '%d rows vs %d chunks' % (len(rows), len(frozen_chunks)))
+check('detail chunk coordinates match the frozen grid',
+      sorted(tuple(r['coord']) for r in rows) == sorted(frozen_chunks))
+for r in rows:
+    tag = '%d,%d' % tuple(r['coord'])
+    check('chunk %s selects a frozen recipe' % tag, r.get('recipe_id') in RECIPES, str(r.get('recipe_id')))
+    check('chunk %s frontage condition valid' % tag, r.get('frontage_condition') in CONDS,
+          str(r.get('frontage_condition')))
+    check('chunk %s names at least one parcel' % tag, bool(r.get('parcels')), str(r.get('parcels')))
+    if r.get('disposition') == 'retained':
+        keep = r.get('retained_frontage') or {}
+        check('retained chunk %s adds no massing' % tag,
+              keep.get('new_massing') is False and keep.get('recipe_id') in RECIPES)
+
+for p in parcels:
+    tag = p['id'].split(':')[-1]
+    check('parcel %s recipe assigned' % tag, p.get('recipe_id') in RECIPES, str(p.get('recipe_id')))
+    check('parcel %s frontage condition assigned' % tag, p.get('frontage_condition') in CONDS,
+          str(p.get('frontage_condition')))
+    check('parcel %s entrance sockets recorded' % tag, len(p.get('entrances') or []) >= 1,
+          '%d' % len(p.get('entrances') or []))
+    check('parcel %s grade recorded' % tag,
+          isinstance(p.get('grade'), dict) and 'datum_y_m' in p['grade'] and 'levels_m' in p['grade'])
+    check('parcel %s reserved voids recorded' % tag, len(p.get('reserved_voids') or []) >= 1,
+          '%d' % len(p.get('reserved_voids') or []))
+    for v in p.get('reserved_voids') or []:
+        if v['kind'] == 'market_aisle':
+            check('parcel %s keeps the %s width' % (tag, v['id'].split(':')[-1]),
+                  v['clear_width_m'] >= LIM['min_clear_width_m']['walk'], '%.2f' % v['clear_width_m'])
+        if v['kind'] == 'delivery_alley':
+            check('parcel %s keeps vehicle alley clearance' % tag,
+                  v['clear_width_m'] >= LIM['min_clear_width_m']['road']
+                  and v['clear_height_m'] >= LIM['min_vehicle_clearance_m'],
+                  '%.2f x %.2f' % (v['clear_width_m'], v['clear_height_m']))
+
+gal = DETAIL.get('gallery', {})
+check('gallery deck and two stairs recorded',
+      bool(gal.get('deck_polygon_xz')) and len(gal.get('stairs') or []) == 2)
+for st in gal.get('stairs') or []:
+    check('gallery stair grade within limit ' + st['id'].split(':')[-1],
+          abs(st['grade_pct']) <= LIM['max_grade_pct']['stair'], '%.2f' % st['grade_pct'])
+    check('gallery stair width within limit ' + st['id'].split(':')[-1],
+          st['width_m'] >= LIM['min_clear_width_m']['stair'], '%.2f' % st['width_m'])
+check('gallery soffit keeps pedestrian clearance',
+      gal.get('soffit_y_m', 0) >= LIM['min_pedestrian_clearance_m'],
+      '%.2f' % gal.get('soffit_y_m', 0))
+aisle = DETAIL.get('aisle', {})
+lay = aisle.get('layers', [])
+check('three overhead layers recorded in the aisle', len(lay) == 3, '%d' % len(lay))
+check('overhead layers are ordered below the gallery',
+      [l['order'] for l in lay] == [1, 2, 3] and lay[-1]['soffit_y_m'] < gal.get('deck_y_m', 0),
+      str([(l['kind'], l.get('soffit_y_m', l.get('y_m'))) for l in lay]))
+check('aisle keeps the frozen minimum width', aisle.get('clear_width_m', 0) >= LIM['min_clear_width_m']['walk'])
+check('market landmark ends the aisle sightline',
+      aisle.get('landmark', {}).get('height_m', 0) >= 6.0
+      and aisle['landmark']['pos'][2] == aisle['centerline_xz'][0][1])
+check('gallery supports stand outside the 6 m aisle',
+      all(abs(s['pos'][0] - aisle['centerline_xz'][0][0]) >= aisle['clear_width_m'] / 2.0
+          for s in gal.get('supports', [])))
+
+
+rt = DJ['route']
+check('route reaches the gallery level', max(rt['levels_m']) == 6.0, str(max(rt['levels_m'])))
+check('route starts and ends at street level',
+      rt['levels_m'][0] == 0.1 and rt['levels_m'][-1] == 0.1)
+check('route uses two stair legs', sorted(l['index'] for l in rt['legs'] if l['traversal'] == 'stair') == [6, 9],
+      str([(l['index'], l['traversal']) for l in rt['legs']]))
+check('gallery stations sit on the deck',
+      all(abs(rt['levels_m'][i] - 6.0) < 1e-9 for i in (6, 7, 8)))
+
+# served-frontage after recomputes from the declared design, not from a survey
+lots_all = {}
+for c in BL['chunks']:
+    if c['district'] == name:
+        lots_all[(c['cx'], c['cz'])] = c['lots']
+served_after = 0.0
+for r in [x for x in FR if x['district'] == name]:
+    key = tuple(r['chunk'])
+    lots = lots_all.get(key, [])
+    perim = [2.0 * (l['size'][0] + l['size'][1]) for l in lots]
+    total = sum(perim) or 1.0
+    for l, q in zip(lots, perim):
+        if not any(point_in(tuple(l['center']), [tuple(v) for v in p['polygon_xz']]) for p in parcels):
+            served_after += r['covered_frontage_m'] * q / total
+served_after += sum(p.get('active_frontage_m', 0.0) for p in parcels)
+expected_pct = 100.0 * served_after / sum(x['buildable_frontage_m'] for x in FR if x['district'] == name)
+m = DJ['metrics']['pct_frontage_served_by_doors_or_active_uses']
+check('frontage served after recomputes from parcels',
+      abs(m['after_proposed'] - expected_pct) <= 0.01,
+      '%.2f vs %.2f' % (m['after_proposed'], expected_pct))
+check('metric scopes are declared', all('method' in v for v in DJ['metrics'].values()))
+
 print('')
 print('%s: %d checks, %d failed' % (DISTRICT, COUNT[0], len(FAILS)))
 if FAILS:
