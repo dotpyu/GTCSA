@@ -1615,7 +1615,7 @@
       244.1633
      ],
      "approach_yaw_deg": -81.2538,
-     "run_m": -24.0,
+     "run_m": 24.0,
      "observed": {
       "surface_id": "hk026:surface:walk_adm_ml_east_ramp",
       "level": "terrace",
@@ -1749,7 +1749,7 @@
       244.1633
      ],
      "approach_yaw_deg": -81.2538,
-     "run_m": -24.0,
+     "run_m": 24.0,
      "observed": {
       "surface_id": "hk026:surface:walk_adm_ml_west_ramp",
       "level": "terrace",
@@ -2327,7 +2327,7 @@
       244.1935
      ],
      "approach_yaw_deg": -99.4623,
-     "run_m": -24.0,
+     "run_m": 24.0,
      "observed": {
       "surface_id": "hk026:surface:walk_sw_ml_gallery_stair",
       "level": "terrace",
@@ -2461,7 +2461,7 @@
       244.1936
      ],
      "approach_yaw_deg": -99.4623,
-     "run_m": -24.0,
+     "run_m": 24.0,
      "observed": {
       "surface_id": "hk026:surface:walk_sw_ml_west_stair",
       "level": "terrace",
@@ -2741,7 +2741,7 @@
       372.1633
      ],
      "approach_yaw_deg": -98.7462,
-     "run_m": -24.0,
+     "run_m": 24.0,
      "observed": {
       "surface_id": "hk026:surface:walk_wc_ml_east_stair",
       "level": "terrace",

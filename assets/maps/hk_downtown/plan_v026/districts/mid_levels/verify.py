@@ -502,11 +502,9 @@ for sp in SRC_PORTS:
               and _dist3(d.get('exit_pos'), sd.get('exit_pos')) <= 1e-4)
         run = d.get('run_m')
         span = abs(float(d.get('exit_station_m', 0)) - float(d.get('approach_station_m', 0)))
-        check('crossing run matches the station span ' + tag + ' ' + direction_name,
-              isinstance(run, (int, float)) and abs(abs(run) - span) <= 0.05,
+        check('crossing run is positive and equals the station span ' + tag + ' ' + direction_name,
+              isinstance(run, (int, float)) and run > 0 and abs(run - span) <= 1e-6,
               'run=%r span=%.4f' % (run, span))
-        if src_t.get('source') == 'district_crossing_test':
-            check('district crossing run is positive ' + tag + ' ' + direction_name, run > 0, 'run=%r' % run)
         check('crossing stations stay within 12 m of the port ' + tag + ' ' + direction_name,
               abs(float(d.get('approach_station_m', 0)) - sp['station_m']) <= 12.0 + 1e-6
               and abs(float(d.get('exit_station_m', 0)) - sp['station_m']) <= 12.0 + 1e-6)
