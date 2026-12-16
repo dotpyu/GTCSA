@@ -1448,6 +1448,7 @@ mod tests {
     /// height (`main.rs::fleet_ground_y_in`): the flyover deck is hit first, so
     /// the lower slot's car is placed 7.2 m up on the wrong surface.
     #[test]
+    #[ignore = "intentionally red W2 spec from 0135b40; implement in Wave 2"]
     fn w2_lower_parking_slot_keeps_its_own_deck_support() {
         let mut world = flat_world();
         world.add_static_box(

@@ -5,6 +5,8 @@
 #
 #   python3 tools/build_hk_metamap.py --check
 #   python3 tools/build_hk_chunks.py --check
+#   python3 tools/validate_plan_v026.py
+#   python3 tools/export_plan_v026_svg.py --check
 #   python3 -m unittest discover -s tools/tests
 #   cargo fmt --all -- --check
 #   cargo test -p GTCSA --bin GTCSA city_chunks::
@@ -67,6 +69,8 @@ cd "$ROOT_DIR" || exit 2
 GATES=(
     "python3 tools/build_hk_metamap.py --check"
     "python3 tools/build_hk_chunks.py --check"
+    "python3 tools/validate_plan_v026.py"
+    "python3 tools/export_plan_v026_svg.py --check"
     "python3 -m unittest discover -s tools/tests"
     "cargo fmt --all -- --check"
     "cargo test -p GTCSA --bin GTCSA city_chunks::"

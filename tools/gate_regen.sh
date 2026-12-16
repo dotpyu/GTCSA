@@ -116,6 +116,12 @@ stage_tree() {
     # committed pair, so the tree starts from exactly those documents. The same
     # copy carries plan_v026/ and any committed SVG into the tree.
     cp -a "$MAP_DIR/." "$tree/assets/maps/hk_downtown/" || return 1
+    # The W0 exporter compares its rebuild against the committed vectors, so the
+    # vector tree travels with the isolated checkout.
+    if [[ -d "$ROOT_DIR/captures/v026/plan" ]]; then
+        mkdir -p "$tree/captures/v026" || return 1
+        cp -a "$ROOT_DIR/captures/v026/plan" "$tree/captures/v026/" || return 1
+    fi
     # Reference images are visual-only inputs for humans: the third-party Night
     # City city_plan.png must never become a plan document for a generator.
     if [[ -e "$tree/target_look" ]]; then
@@ -138,8 +144,13 @@ regenerate() {
         "$PYTHON" tools/build_hk_metamap.py --check
         "$PYTHON" tools/build_hk_chunks.py --check
         if [[ -f "$SVG_EXPORTER_REL" ]]; then
+            echo "gate_regen: tools/validate_plan_v026.py"
+            "$PYTHON" tools/validate_plan_v026.py
             echo "gate_regen: $SVG_EXPORTER_REL --check"
             "$PYTHON" "$SVG_EXPORTER_REL" --check
+            # A second, independent write lets the two trees be compared by
+            # bytes without trusting the committed copy.
+            "$PYTHON" "$SVG_EXPORTER_REL" --out-dir .gate-vectors
         fi
     )
 }
@@ -204,7 +215,12 @@ done
 # read the third-party Night City city_plan.png as a GTCSA plan.
 svg_found=0
 if [[ -f "$ROOT_DIR/$SVG_EXPORTER_REL" ]]; then
-    echo "  SVG exporter: PASS - $SVG_EXPORTER_REL --check passed in both isolated trees"
+    echo "  SVG exporter: PASS - validate_plan_v026.py and $SVG_EXPORTER_REL --check passed in both trees"
+    # Prefer the freshly written vectors; fall back to whatever SVG the tree holds.
+    svg_root="$WORK/a"
+    if [[ -d "$WORK/a/.gate-vectors" ]]; then
+        svg_root="$WORK/a/.gate-vectors"
+    fi
     while IFS= read -r -d '' svg; do
         svg_found=$((svg_found + 1))
         relative="${svg#"$WORK/a/"}"
@@ -214,12 +230,12 @@ if [[ -f "$ROOT_DIR/$SVG_EXPORTER_REL" ]]; then
         else
             echo "  $relative: ok (SVG bytes identical)"
         fi
-    done < <(find "$WORK/a" -type f -name '*.svg' -print0 2>/dev/null)
+    done < <(find "$svg_root" -type f -name '*.svg' -print0 2>/dev/null)
 
     if [[ $svg_found -eq 0 ]]; then
         echo "  SVG bytes: SKIP - the exporter --check passed but wrote no SVG document in the trees"
     else
-        echo "  SVG bytes: PASS - $svg_found document(s) byte-identical between trees"
+        echo "  SVG bytes: PASS - $svg_found regenerated document(s) byte-identical between trees"
     fi
 else
     echo "  SVG documents: SKIP - $SVG_EXPORTER_REL does not exist yet;"

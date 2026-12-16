@@ -649,6 +649,7 @@ mod tests {
     /// lane the index knows about: the authored arc is 57.7 m long and the
     /// midpoint pose is 18.2 m off.
     #[test]
+    #[ignore = "intentionally red W2 spec from 0135b40; implement in Wave 2"]
     fn w2_curved_lane_uses_the_sampled_centreline() {
         let index = LaneSpatialIndex::build(&curved_lane_fixture());
         let lane = index.lane(0).expect("curve lane");

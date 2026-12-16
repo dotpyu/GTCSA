@@ -2,7 +2,7 @@
 # GTCSA quick incremental QA gate.
 #
 # Runs the risk-ranked subset of the workspace tests listed in
-# tools/gate_quick_tests.txt (~26% of the 679-test full suite) and fails on the
+# tools/gate_quick_tests.txt (~26% of the 696-test full suite) and fails on the
 # first semantic problem it finds: a failing test, a filter that matches fewer
 # tests than it was selected for, or a filter that matches nothing at all.
 #
@@ -28,7 +28,7 @@ MANIFEST="$ROOT_DIR/tools/gate_quick_tests.txt"
 CARGO="${CARGO:-cargo}"
 # Denominator for the coverage line. Keep it in step with `cargo test
 # --workspace`: the quick gate reports what share of the real suite it ran.
-FULL_SUITE=679
+FULL_SUITE=696
 
 LIST_ONLY=0
 if [[ "${1:-}" == "--list" ]]; then
