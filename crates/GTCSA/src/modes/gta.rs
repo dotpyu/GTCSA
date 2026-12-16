@@ -33,6 +33,16 @@ pub const GTA_HEAT_STAR_THRESHOLDS: [f32; GTA_MAX_HEAT_STARS as usize] =
 pub const GTA_HEAT_GRACE_SECS: f32 = 6.0;
 /// Base decay in heat points per second while cooling down.
 pub const GTA_HEAT_DECAY_PER_SEC: f32 = 2.0;
+/// Heat one *witnessed* public discharge adds (W1 tuning).
+///
+/// Deliberately far below the first star threshold (10): a single shot, a whole
+/// shotgun pellet spread or a burst of witnesses is one low-impact report, not a
+/// star. Trial pacing with the 10/30 thresholds: one star at ~4 s and two stars
+/// at ~14 s of continuous public fire.
+pub const GTA_GUNFIRE_HEAT: f32 = 2.0;
+/// Minimum simulation seconds between two credited discharges. Sustained fire
+/// therefore reports at 1 Hz in simulation time regardless of render rate.
+pub const GTA_GUNFIRE_REPORT_INTERVAL_SECS: f32 = 1.0;
 /// Bribe terminal price per wanted star.
 pub const GTA_BRIBE_COST_PER_STAR: i32 = 1_500;
 /// Window after a bribe where new crimes cannot raise heat.
@@ -169,6 +179,11 @@ pub const GTA_STARTING_REPUTATION: i32 = 0;
 
 /// Crimes that raise heat. The alarms are hooks the host calls when it sees the
 /// matching event (gunfire, a robbed register, a witness, a downed officer).
+///
+/// Only [`HeatCrime::Gunfire`] is downgraded to a witness-aware, rate-limited
+/// low-impact crime (W1). Officer-down, robbery alarm, property damage and a
+/// witness statement keep their full weight so a quieter gunfire rule can never
+/// make an explicit alarm inert.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum HeatCrime {
     Gunfire,
@@ -189,7 +204,7 @@ impl HeatCrime {
 
     pub const fn heat(self) -> f32 {
         match self {
-            Self::Gunfire => 12.0,
+            Self::Gunfire => GTA_GUNFIRE_HEAT,
             Self::RobberyAlarm => 30.0,
             Self::CivilianWitness => 6.0,
             Self::PropDestroyed => 10.0,
@@ -271,6 +286,45 @@ pub fn escape_zone_at(pos: [f32; 3]) -> EscapeZone {
     } else {
         EscapeZone::Street
     }
+}
+
+/// Witness fallback for ordinary gunfire.
+///
+/// The host has no per-location witness actor yet, so the rules use the same
+/// line-of-sight zones as the escape model: the open street is overlooked and
+/// reports a discharge, while the Mid-Levels alleys and the MTR tunnels break
+/// line of sight and do not. This is a documented fallback, not a silent
+/// "everything is witnessed" default; a future witness system can replace it
+/// through [`GtaState::on_gunshot_observed`].
+pub const fn witnesses_at(zone: EscapeZone) -> bool {
+    matches!(zone, EscapeZone::Street)
+}
+
+/// Heat credited by one witnessed discharge: at most [`GTA_GUNFIRE_HEAT`].
+/// Pellet count is accepted so a shotgun spread is provably one report.
+pub fn heat_from_one_discharge(pellets: u32) -> f32 {
+    if pellets == 0 { 0.0 } else { GTA_GUNFIRE_HEAT }
+}
+
+/// Replays public discharges fired at `times` (simulation seconds, ascending)
+/// through the real heat model, including the street witness fallback, decay
+/// and the once-per-second report gate. Returns the final star count.
+pub fn stars_after_public_shots(times: &[f32]) -> u8 {
+    heat_after_public_shots(times).1
+}
+
+/// Same replay as [`stars_after_public_shots`]; returns `(heat, stars)` so the
+/// heat-versus-time table can be asserted directly.
+pub fn heat_after_public_shots(times: &[f32]) -> (f32, u8) {
+    let mut heat = WantedHeat::default();
+    let mut now = 0.0f32;
+    for &at in times {
+        let at = if at > now { at } else { now };
+        heat.tick(at - now, EscapeZone::Street);
+        now = at;
+        heat.report_discharge(true);
+    }
+    (heat.heat, heat.stars())
 }
 
 /// Escalation tier. 1-2 stars send patrols to investigate, 3 stars deploys
@@ -500,15 +554,32 @@ impl HeatChange {
     }
 }
 
+/// Outcome of one discharge passed through the witness-aware gunfire rule.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct DischargeReport {
+    /// A zone/observer had eyes on the shot.
+    pub witnessed: bool,
+    /// Heat was actually credited (witnessed, unsuppressed and past the gate).
+    pub credited: bool,
+    pub heat_added: f32,
+    pub change: HeatChange,
+}
+
 /// Wanted heat model: 0-5 stars over a 0-100 point scale with a quiet grace
 /// period, a line-of-sight escape bonus and bribe suppression.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct WantedHeat {
     pub heat: f32,
     /// Seconds since the last reported crime.
     pub quiet_secs: f32,
     /// Remaining bribe suppression window.
     pub suppressed_secs: f32,
+    /// Simulation clock advanced by [`Self::tick`]. Drives the gunfire gate
+    /// without depending on render rate or wall time.
+    pub clock_secs: f32,
+    /// Simulation time of the last credited discharge (`None` before the first).
+    last_gunfire_secs: Option<f32>,
 }
 
 impl WantedHeat {
@@ -569,6 +640,42 @@ impl WantedHeat {
         }
     }
 
+    /// One ordinary discharge (W1 rule).
+    ///
+    /// * an unwitnessed shot is never reported,
+    /// * a witnessed shot is worth [`GTA_GUNFIRE_HEAT`] once per
+    ///   [`GTA_GUNFIRE_REPORT_INTERVAL_SECS`] of *simulation* time, whatever
+    ///   the pellet count or witness count,
+    /// * bribe suppression freezes the meter and does not bank reports,
+    /// * a witnessed shot still refreshes the quiet timer (the street heard it).
+    pub fn report_discharge(&mut self, witnessed: bool) -> DischargeReport {
+        let stars_before = self.stars();
+        let mut report = DischargeReport {
+            witnessed,
+            change: HeatChange {
+                stars_before,
+                stars_after: stars_before,
+                escaped: false,
+            },
+            ..Default::default()
+        };
+        if !witnessed {
+            return report;
+        }
+        self.quiet_secs = 0.0;
+        let due = self
+            .last_gunfire_secs
+            .is_none_or(|last| self.clock_secs - last >= GTA_GUNFIRE_REPORT_INTERVAL_SECS - 1e-4);
+        if !self.is_suppressed() && due {
+            self.last_gunfire_secs = Some(self.clock_secs);
+            self.heat = (self.heat + GTA_GUNFIRE_HEAT).min(GTA_MAX_HEAT);
+            report.credited = true;
+            report.heat_added = GTA_GUNFIRE_HEAT;
+        }
+        report.change.stars_after = self.stars();
+        report
+    }
+
     /// Advances heat decay. Heat only starts dropping after
     /// [`GTA_HEAT_GRACE_SECS`] of quiet, and hiding in an alley/MTR multiplies
     /// the decay rate.
@@ -576,6 +683,7 @@ impl WantedHeat {
         let stars_before = self.stars();
         let mut escaped = false;
         if dt > 0.0 {
+            self.clock_secs += dt;
             self.quiet_secs += dt;
             if self.suppressed_secs > 0.0 {
                 self.suppressed_secs = (self.suppressed_secs - dt).max(0.0);
@@ -592,6 +700,20 @@ impl WantedHeat {
             stars_before,
             stars_after: self.stars(),
             escaped,
+        }
+    }
+
+    /// Non-lethal arrest: clears the meter without the bribe suppression window
+    /// and re-arms the gunfire gate for the next wanted streak.
+    pub fn clear_heat(&mut self) -> HeatChange {
+        let stars_before = self.stars();
+        self.heat = 0.0;
+        self.quiet_secs = 0.0;
+        self.last_gunfire_secs = None;
+        HeatChange {
+            stars_before,
+            stars_after: 0,
+            escaped: stars_before > 0,
         }
     }
 
@@ -2030,6 +2152,14 @@ pub struct GtaState {
     pub missions_completed: u32,
     pub events_claimed: u32,
     pub bribes_paid: u32,
+    /// Last zone the host reported through [`GtaState::tick`]; supplies the
+    /// documented witness fallback for ordinary gunfire.
+    pub last_zone: EscapeZone,
+    /// Rules-side events produced by a synchronous hook (for example the loud
+    /// lock shot inside [`GtaState::breach_prop`]) and drained by the next
+    /// public rules call, so a hook that returns no events still reaches the
+    /// host HUD on the same frame.
+    pending_events: Vec<GtaEvent>,
     next_prop_id: u32,
     next_cohort_id: u32,
     next_loot_id: u32,
@@ -2059,6 +2189,8 @@ impl GtaState {
             missions_completed: 0,
             events_claimed: 0,
             bribes_paid: 0,
+            last_zone: EscapeZone::Street,
+            pending_events: Vec::new(),
             next_prop_id: 1,
             next_cohort_id: 1,
             next_loot_id: 1,
@@ -2090,10 +2222,45 @@ impl GtaState {
         })
     }
 
-    /// Gunfire hook: the host calls this for every unsuppressed shot near
-    /// civilians or patrols.
+    /// Takes the events queued by a synchronous hook.
+    fn drain_pending(&mut self) -> Vec<GtaEvent> {
+        std::mem::take(&mut self.pending_events)
+    }
+
+    /// Gunfire hook: the host calls this for every GTA shot.
+    ///
+    /// Ordinary gunfire is now a low-impact, witness-aware crime (W1): one
+    /// credited report per [`GTA_GUNFIRE_REPORT_INTERVAL_SECS`] of simulation
+    /// time, worth [`GTA_GUNFIRE_HEAT`], never per pellet or per witness. The
+    /// witness signal comes from the documented [`witnesses_at`] fallback on the
+    /// zone the last [`Self::tick`] reported.
     pub fn on_gunshot(&mut self) -> Vec<GtaEvent> {
-        self.report_crime(HeatCrime::Gunfire)
+        let witnessed = witnesses_at(self.last_zone);
+        self.on_gunshot_observed(witnessed, 1)
+    }
+
+    /// Witness- and pellet-aware discharge entry point for a future witness
+    /// system. `pellets` is accepted so a shotgun spread is provably one report.
+    pub fn on_gunshot_observed(&mut self, witnessed: bool, pellets: u32) -> Vec<GtaEvent> {
+        let mut events = self.drain_pending();
+        if pellets == 0 {
+            return events;
+        }
+        let report = self.wanted.report_discharge(witnessed);
+        events.extend(self.heat_event(report.change));
+        events
+    }
+
+    /// Loud lock shot at a store: a robbery in progress, not ordinary gunfire.
+    /// Keeps the high-severity alarm as its own source (W1).
+    pub fn on_lock_shot(&mut self) -> Vec<GtaEvent> {
+        self.report_crime(HeatCrime::RobberyAlarm)
+    }
+
+    /// Officer-down alarm hook (high severity). The plan keeps this distinct
+    /// from gunfire so a quieter discharge rule cannot make it inert.
+    pub fn on_officer_down(&mut self) -> Vec<GtaEvent> {
+        self.report_crime(HeatCrime::OfficerDown)
     }
 
     /// Robbery alarm hook: tripped register, safe or shopfront.
@@ -2101,9 +2268,26 @@ impl GtaState {
         self.report_crime(HeatCrime::RobberyAlarm)
     }
 
+    /// Non-lethal arrest (W1): clears wanted heat with no cash penalty and no
+    /// death state. The host shows `ARRESTED`, withdraws the response through
+    /// the existing [`GtaEvent::HeatCleared`] handling and routes the player
+    /// through the existing GTA safe respawn exactly once.
+    ///
+    /// Idempotent: a second call on an already-clear meter returns no events.
+    pub fn on_arrest(&mut self) -> Vec<GtaEvent> {
+        let change = self.wanted.clear_heat();
+        let mut events = self.drain_pending();
+        if change.stars_before > 0 {
+            events.push(GtaEvent::HeatCleared);
+        }
+        events
+    }
+
     pub fn report_crime(&mut self, crime: HeatCrime) -> Vec<GtaEvent> {
         let change = self.wanted.report_crime(crime);
-        self.heat_event(change).into_iter().collect()
+        let mut events = self.drain_pending();
+        events.extend(self.heat_event(change));
+        events
     }
 
     // -- contracts ---------------------------------------------------------
@@ -2323,9 +2507,18 @@ impl GtaState {
     }
 
     /// Loud route: shooting the lock empties the prop and trips the loud alarm.
+    ///
+    /// W1: the lock shot reports the robbery alarm itself instead of relying on
+    /// ordinary gunfire, so the quieter discharge rule cannot make it inert.
+    /// The escalation event is queued for the next public rules call (the host
+    /// reports the shot immediately after this in both loud-lock call sites).
     pub fn breach_prop(&mut self, id: u32) -> Option<RobberyOutcome> {
         let cash = self.rob_prop(id)?;
         self.raise_alarm(AlarmKind::Loud);
+        let change = self.wanted.report_crime(HeatCrime::RobberyAlarm);
+        if let Some(event) = self.heat_event(change) {
+            self.pending_events.push(event);
+        }
         Some(RobberyOutcome {
             prop_id: id,
             cash,
@@ -2960,10 +3153,11 @@ impl GtaState {
     /// The host feeds the player's current [`EscapeZone`] and applies the
     /// returned events (audio, HUD, bot spawns).
     pub fn tick(&mut self, dt: f32, zone: EscapeZone) -> Vec<GtaEvent> {
-        let mut events = Vec::new();
+        let mut events = self.drain_pending();
         if dt <= 0.0 {
             return events;
         }
+        self.last_zone = zone;
         let heat = self.wanted.tick(dt, zone);
         if heat.escaped {
             events.push(GtaEvent::HeatCleared);
@@ -3309,19 +3503,23 @@ mod tests {
         assert_eq!(heat.tier(), HeatTier::Clear);
         assert!(heat.tier().units().is_empty());
 
-        let change = heat.report_crime(HeatCrime::Gunfire);
+        // W1: one witnessed discharge is deliberately below the first star.
+        let report = heat.report_discharge(true);
+        assert!(report.credited);
+        assert!(!report.change.escalated());
+        assert_eq!(heat.stars(), 0);
+        assert_eq!(heat.heat, GTA_GUNFIRE_HEAT);
+
+        // The robbery alarm is still a high-severity escalation (30 => 2 stars).
+        let change = heat.report_crime(HeatCrime::RobberyAlarm);
         assert_eq!(change.stars_before, 0);
-        assert_eq!(change.stars_after, 1);
+        assert_eq!(change.stars_after, 2);
         assert!(change.escalated());
         assert_eq!(heat.tier(), HeatTier::PatrolInvestigate);
         assert_eq!(
             heat.tier().units(),
             &[ResponseUnit::FootPatrol, ResponseUnit::PatrolCar]
         );
-
-        heat.report_crime(HeatCrime::RobberyAlarm);
-        assert_eq!(heat.stars(), 2);
-        assert_eq!(heat.tier(), HeatTier::PatrolInvestigate);
 
         // A downed officer pushes the meter into the exo tier.
         let change = heat.report_crime(HeatCrime::OfficerDown);
@@ -3396,6 +3594,218 @@ mod tests {
     }
 
     #[test]
+    fn three_isolated_gunshots_do_not_raise_a_star() {
+        // The plan's tuning fixture: three discharges inside 200 ms are one
+        // low-impact report, never three.
+        assert_eq!(stars_after_public_shots(&[0.0, 0.1, 0.2]), 0);
+        let (heat, stars) = heat_after_public_shots(&[0.0, 0.1, 0.2]);
+        assert_eq!(heat, GTA_GUNFIRE_HEAT);
+        assert_eq!(stars, 0);
+
+        // Three shots even a second apart stay below the first threshold.
+        assert_eq!(stars_after_public_shots(&[0.0, 1.0, 2.0]), 0);
+        assert_eq!(stars_after_public_shots(&[0.0, 1.0, 2.0, 3.0]), 0);
+
+        // The host-level hook agrees without any tick in between.
+        let mut city = GtaState::new();
+        for _ in 0..3 {
+            assert!(city.on_gunshot().is_empty());
+        }
+        assert_eq!(city.wanted.stars(), 0);
+        assert_eq!(
+            city.wanted.heat, GTA_GUNFIRE_HEAT,
+            "pellet/witness spam banked"
+        );
+    }
+
+    #[test]
+    fn sustained_public_gunfire_eventually_raises_heat() {
+        // One credit per simulation second: star 1 at 4 s, star 2 at 14 s.
+        let per_second: Vec<f32> = (0..=14).map(|t| t as f32).collect();
+        assert_eq!(stars_after_public_shots(&per_second[..3]), 0);
+        assert_eq!(stars_after_public_shots(&per_second[..5]), 1);
+        assert_eq!(stars_after_public_shots(&per_second[..14]), 1);
+        assert_eq!(stars_after_public_shots(&per_second), 2);
+        assert_eq!(heat_after_public_shots(&per_second).0, 30.0);
+
+        // The tier follows the slow pace: patrol response, not SWAT, at 14 s.
+        let mut city = GtaState::new();
+        let mut first_dispatch: Option<(i32, GtaEvent)> = None;
+        for second in 0..=14 {
+            if second > 0 {
+                city.tick(1.0, EscapeZone::Street);
+            }
+            if let Some(event) = city.on_gunshot().into_iter().next() {
+                first_dispatch.get_or_insert((second, event));
+            }
+        }
+        let (at, event) = first_dispatch.expect("sustained fire raises heat");
+        assert_eq!(at, 4, "first star lands at ~4 s of public fire");
+        assert!(matches!(
+            event,
+            GtaEvent::HeatEscalated {
+                stars: 1,
+                tier: HeatTier::PatrolInvestigate,
+            }
+        ));
+        assert_eq!(city.wanted.stars(), 2);
+    }
+
+    #[test]
+    fn gunfire_gate_is_fixed_step_not_render_rate() {
+        // The same five public discharges, replayed at 128 Hz and at 32 Hz of
+        // simulation ticks, must produce the same heat and the same star count:
+        // the gate is simulation time, not frames.
+        let mut fast = WantedHeat::default();
+        for i in 0..(5 * 128) {
+            fast.tick(1.0 / 128.0, EscapeZone::Street);
+            if i % 128 == 0 {
+                fast.report_discharge(true);
+            }
+        }
+        let mut slow = WantedHeat::default();
+        for i in 0..(5 * 32) {
+            slow.tick(1.0 / 32.0, EscapeZone::Street);
+            if i % 32 == 0 {
+                slow.report_discharge(true);
+            }
+        }
+        assert!((fast.heat - slow.heat).abs() < 1e-3, "{fast:?} vs {slow:?}");
+        assert_eq!(fast.stars(), slow.stars());
+        assert_eq!(fast.stars(), 1);
+    }
+
+    #[test]
+    fn gunfire_heat_is_never_per_pellet_or_per_witness() {
+        assert_eq!(heat_from_one_discharge(8), heat_from_one_discharge(1));
+        assert_eq!(heat_from_one_discharge(1), GTA_GUNFIRE_HEAT);
+        assert_eq!(heat_from_one_discharge(0), 0.0);
+
+        let mut city = GtaState::new();
+        // A shotgun spread is one discharge, and a crowd of witnesses is still
+        // one report: the honour guard cannot stack the same second.
+        assert!(city.on_gunshot_observed(true, 8).is_empty());
+        for _ in 0..6 {
+            assert!(city.on_gunshot_observed(true, 8).is_empty());
+        }
+        assert_eq!(city.wanted.heat, GTA_GUNFIRE_HEAT);
+    }
+
+    #[test]
+    fn officer_down_and_robbery_alarm_escalate_as_designed() {
+        let mut alarm = GtaState::new();
+        let events = alarm.on_robbery_alarm();
+        assert!(
+            matches!(
+                events.first(),
+                Some(GtaEvent::HeatEscalated { stars: 2, .. })
+            ),
+            "{events:?}"
+        );
+        assert_eq!(alarm.wanted.tier(), HeatTier::PatrolInvestigate);
+
+        let mut officer = GtaState::new();
+        let events = officer.on_officer_down();
+        assert!(
+            matches!(
+                events.first(),
+                Some(GtaEvent::HeatEscalated { stars: 2, .. })
+            ),
+            "{events:?}"
+        );
+        assert_eq!(officer.wanted.heat, HeatCrime::OfficerDown.heat());
+
+        // Mission-defined opening heat still lands on its own (a contract is a
+        // robbery alarm, not ordinary gunfire).
+        let mut mission = GtaState::new();
+        let events = mission.accept_mission(MissionId::CanalCourier);
+        assert!(
+            events
+                .iter()
+                .any(|event| matches!(event, GtaEvent::HeatEscalated { stars: 2, .. }))
+        );
+        assert_eq!(mission.wanted.stars(), 2);
+
+        // None of these are affected by the gunfire gate: two high-severity
+        // crimes in quick succession still add their full weight.
+        let before = officer.wanted.heat;
+        officer.on_officer_down();
+        assert_eq!(officer.wanted.heat, (before + 45.0).min(GTA_MAX_HEAT));
+    }
+
+    #[test]
+    fn hidden_or_suppressed_discharges_do_not_report() {
+        // Documented witness fallback: the open street reports, the MTR tunnels
+        // and elevated alleys break line of sight and do not.
+        assert!(witnesses_at(EscapeZone::Street));
+        assert!(!witnesses_at(EscapeZone::MidLevelsAlley));
+        assert!(!witnesses_at(EscapeZone::MtrTunnel));
+
+        let mut hidden = GtaState::new();
+        hidden.tick(1.0, EscapeZone::MtrTunnel);
+        for _ in 0..5 {
+            hidden.tick(1.0, EscapeZone::MtrTunnel);
+            assert!(hidden.on_gunshot().is_empty());
+        }
+        assert_eq!(hidden.wanted.heat, 0.0, "underground shots report nobody");
+
+        // A bribe window freezes the meter and must not bank reports; once it
+        // lapses the next discharge is worth one credit, not seven.
+        let mut city = GtaState::new();
+        city.wanted.bribe();
+        for _ in 0..5 {
+            city.tick(1.0, EscapeZone::Street);
+            if !city.wanted.is_suppressed() {
+                break;
+            }
+            assert!(city.on_gunshot().is_empty());
+        }
+        city.tick(GTA_BRIBE_SUPPRESS_SECS, EscapeZone::Street);
+        assert!(!city.wanted.is_suppressed());
+        assert!(city.on_gunshot().is_empty());
+        assert_eq!(city.wanted.heat, GTA_GUNFIRE_HEAT);
+    }
+
+    #[test]
+    fn isolated_gunfire_decays_back_to_clear() {
+        let mut city = GtaState::new();
+        for _ in 0..5 {
+            city.on_gunshot();
+            city.tick(1.0, EscapeZone::Street);
+        }
+        assert_eq!(city.wanted.stars(), 1);
+        // The grace window holds the meter, then it cools to clear.
+        let mut cleared = false;
+        for _ in 0..60 {
+            cleared |= city
+                .tick(1.0, EscapeZone::Street)
+                .contains(&GtaEvent::HeatCleared);
+        }
+        assert!(cleared);
+        assert_eq!(city.wanted.stars(), 0);
+        // The gate re-arms: a fresh streak starts from one credit again.
+        city.tick(1.0, EscapeZone::Street);
+        city.on_gunshot();
+        assert_eq!(city.wanted.heat, GTA_GUNFIRE_HEAT);
+    }
+
+    #[test]
+    fn arrest_clears_wanted_heat_without_touching_the_wallet() {
+        let mut city = GtaState::new();
+        city.cash = 4_200;
+        city.on_robbery_alarm();
+        assert!(city.wanted.stars() >= 2);
+        let events = city.on_arrest();
+        assert_eq!(events, vec![GtaEvent::HeatCleared]);
+        assert_eq!(city.wanted.stars(), 0);
+        assert_eq!(city.wanted.heat, 0.0);
+        assert_eq!(city.cash, 4_200, "an arrest never takes cash");
+        // Idempotent: a second arrest on a clear meter is a no-op (the host
+        // therefore performs the safe respawn once, in the first handler).
+        assert!(city.on_arrest().is_empty());
+    }
+
+    #[test]
     fn bribe_terminal_clears_heat_and_suppresses_new_crimes() {
         let mut city = GtaState::new();
         city.cash = 20_000;
@@ -3423,14 +3833,29 @@ mod tests {
         assert!(city.on_gunshot().is_empty());
         assert_eq!(city.wanted.stars(), 0);
 
-        // Once the window lapses the meter responds again.
+        // Once the window lapses the meter responds again, at the new
+        // low-impact gunfire rate (W1).
         city.tick(GTA_BRIBE_SUPPRESS_SECS + 1.0, EscapeZone::Street);
         assert!(!city.wanted.is_suppressed());
-        let events = city.on_gunshot();
-        assert!(matches!(
-            events.first(),
-            Some(GtaEvent::HeatEscalated { stars: 1, .. })
-        ));
+        assert!(city.on_gunshot().is_empty());
+        assert_eq!(city.wanted.heat, GTA_GUNFIRE_HEAT);
+        assert_eq!(city.wanted.stars(), 0);
+        // Sustained public fire still escalates deliberately: the fifth credit
+        // lands one star at ~4 s of simulation time.
+        let mut escalated = None;
+        for _ in 0..4 {
+            city.tick(1.0, EscapeZone::Street);
+            if let Some(event) = city.on_gunshot().into_iter().next() {
+                escalated = Some(event);
+            }
+        }
+        assert_eq!(
+            escalated,
+            Some(GtaEvent::HeatEscalated {
+                tier: HeatTier::PatrolInvestigate,
+                stars: 1,
+            })
+        );
         assert_eq!(city.wanted.stars(), 1);
 
         // Wrong props and empty wallets are rejected without charging.
@@ -3864,7 +4289,17 @@ mod tests {
     #[test]
     fn gunfire_and_robbery_hooks_escalate_heat() {
         let mut city = GtaState::new();
-        let events = city.on_gunshot();
+        // W1: a single public shot is no longer a star.
+        assert!(city.on_gunshot().is_empty());
+        assert_eq!(city.wanted.stars(), 0);
+        assert_eq!(city.wanted.heat, GTA_GUNFIRE_HEAT);
+        // Sustained public fire still escalates: five credits, one per
+        // simulation second, cross the first threshold at ~4 s.
+        let mut events = Vec::new();
+        for _ in 0..4 {
+            city.tick(1.0, EscapeZone::Street);
+            events.extend(city.on_gunshot());
+        }
         assert_eq!(
             events,
             vec![GtaEvent::HeatEscalated {
@@ -4224,7 +4659,7 @@ mod tests {
     }
 
     #[test]
-    fn silent_alarm_needs_a_live_link_and_loud_breach_adds_a_star() {
+    fn silent_alarm_needs_a_live_link_and_loud_breach_is_a_robbery_alarm() {
         let mut city = GtaState::new();
         let register = city.register_prop_linked(
             RobberyPropKind::Register,
@@ -4278,8 +4713,23 @@ mod tests {
         let outcome = city.breach_prop(loud).unwrap();
         assert_eq!(outcome.alarm, Some(AlarmKind::Loud));
         assert_eq!(city.alarm.unwrap().kind, AlarmKind::Loud);
-        city.on_gunshot();
-        assert_eq!(city.wanted.stars(), 1, "a lock shot is +1 wanted star");
+        // W1: the lock shot now reports the robbery alarm itself instead of
+        // relying on ordinary gunfire, so the quieter discharge rule cannot
+        // make it inert. The escalation is queued for the next rules call (the
+        // loud-lock host path reports the shot immediately afterwards).
+        let events = city.on_gunshot();
+        assert!(
+            matches!(
+                events.first(),
+                Some(GtaEvent::HeatEscalated { stars: 2, .. })
+            ),
+            "{events:?}"
+        );
+        assert_eq!(
+            city.wanted.stars(),
+            2,
+            "a lock shot is a high-severity robbery, not ordinary gunfire"
+        );
     }
 
     #[test]

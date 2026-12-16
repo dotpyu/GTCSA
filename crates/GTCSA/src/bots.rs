@@ -297,6 +297,28 @@ pub fn noise_reaches(listener: Vec3, noise_pos: Vec3, radius: f32) -> bool {
     radius > 0.0 && listener.distance(noise_pos) <= radius
 }
 
+/// Fire discipline for a bot.
+///
+/// A low-heat police encounter needs officers that walk up, aim and call out
+/// contact without turning the approach or a pursuit into a firefight. W1 owns
+/// the rules; this flag is how the host applies them to every responder,
+/// including reinforcements and the fallback infantry.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RulesOfEngagement {
+    /// Default: the bot engages like the rest of the wanted response.
+    #[default]
+    Lethal,
+    /// Track, turn, move and report, but never release a shot (no frags, no
+    /// flashbangs either). Used for approach, challenge and flight pursuit.
+    HoldFire,
+}
+
+impl RulesOfEngagement {
+    pub const fn may_fire(self) -> bool {
+        matches!(self, Self::Lethal)
+    }
+}
+
 pub struct Bot {
     pub id: u32,
     pub name: String,
@@ -328,6 +350,8 @@ pub struct Bot {
     pub rig: Option<RiggedCharacter>,
     pub role: SquadRole,
     pub alert: AlertState,
+    /// W1 fire discipline; `HoldFire` keeps a low-heat officer from shooting.
+    pub engagement: RulesOfEngagement,
     pub last_seen: Option<Vec3>,
     pub heard_pos: Option<Vec3>,
     pub investigate_timer: f32,
@@ -436,6 +460,7 @@ impl Bot {
             rig: None,
             role: SquadRole::Leader,
             alert: AlertState::Patrol,
+            engagement: RulesOfEngagement::Lethal,
             last_seen: None,
             heard_pos: None,
             investigate_timer: 0.0,
@@ -863,17 +888,25 @@ impl Bot {
             self.sync_colliders(world);
 
             // Cyber-SWAT and Black-Lotus push a flashbang before closing.
-            if profile.throws_flash() && self.flash_cooldown <= 0.0 && (6.0..26.0).contains(&dist) {
+            if self.engagement.may_fire()
+                && profile.throws_flash()
+                && self.flash_cooldown <= 0.0
+                && (6.0..26.0).contains(&dist)
+            {
                 self.flash_cooldown = 14.0;
                 self.flash_pending = true;
             }
             // Dragons and Chrome lob a frag when the player holds cover.
-            if profile.throws_frag() && self.frag_cooldown <= 0.0 && (8.0..30.0).contains(&dist) {
+            if self.engagement.may_fire()
+                && profile.throws_frag()
+                && self.frag_cooldown <= 0.0
+                && (8.0..30.0).contains(&dist)
+            {
                 self.frag_cooldown = 16.0;
                 self.frag_pending = true;
             }
 
-            if self.fire_cooldown <= 0.0 {
+            if self.fire_cooldown <= 0.0 && self.engagement.may_fire() {
                 let interval = if role == SquadRole::Suppressor {
                     profile.fire_interval() * 0.72
                 } else {
@@ -915,7 +948,7 @@ impl Bot {
             self.fire_move_scale += (1.0 - self.fire_move_scale) * (3.0 * dt).min(1.0);
             self.turn_to_yaw((-flat_to_memory.x).atan2(-flat_to_memory.z), dt, 8.0);
             self.sync_colliders(world);
-            if profile.is_boss() && self.fire_cooldown <= 0.0 {
+            if profile.is_boss() && self.fire_cooldown <= 0.0 && self.engagement.may_fire() {
                 self.fire_cooldown = profile.fire_interval() * 1.4;
                 self.fire_hold_t = (profile.fire_interval() * 1.4 * 0.5).clamp(0.2, 0.7);
                 self.recoil_kick = 1.0;
@@ -1045,6 +1078,18 @@ impl Bot {
         self.last_seen = Some(pos);
         self.investigate_timer = 4.0;
         self.report_timer = 8.0;
+    }
+
+    /// Applies W1 fire discipline. Holding fire also drops any queued offensive
+    /// throw and releases a planted firing hold, so an officer that was already
+    /// mid-burst stops shooting instead of finishing it.
+    pub fn set_engagement(&mut self, engagement: RulesOfEngagement) {
+        self.engagement = engagement;
+        if !engagement.may_fire() {
+            self.flash_pending = false;
+            self.frag_pending = false;
+            self.fire_hold_t = 0.0;
+        }
     }
 
     pub fn take_report(&mut self) -> Option<String> {
@@ -1348,6 +1393,57 @@ mod tests {
             reposition > 0.02,
             "bot never repositioned between bursts ({reposition} m)"
         );
+    }
+
+    #[test]
+    fn hold_fire_officers_track_but_never_shoot() {
+        let mut world = world();
+        world.add_static_box(
+            Vec3::new(0.0, -0.25, 0.0),
+            Vec3::new(40.0, 0.25, 40.0),
+            ColliderTag {
+                kind: ColliderKind::StaticWorld,
+                id: 0,
+                material: MaterialKind::Concrete,
+            },
+        );
+        world.step();
+        let mut bot = Bot::spawn_with_profile(
+            &mut world,
+            7,
+            String::from("CHALLENGE"),
+            Team::T,
+            Vec3::new(0.0, 0.0, 0.0),
+            0,
+            BotProfile::CyberSwat,
+        );
+        bot.set_engagement(RulesOfEngagement::HoldFire);
+        let target = Vec3::new(0.0, 0.0, -9.0);
+        let dt = 1.0 / 128.0;
+        // Long enough for the profile's flash/frag/burst cooldowns to expire.
+        for _ in 0..768 {
+            assert!(
+                bot.update(&mut world, &[], target, Vec3::ZERO, true, dt)
+                    .is_none(),
+                "a HoldFire officer released a shot"
+            );
+        }
+        assert!(!bot.flash_pending, "a HoldFire officer queued a flashbang");
+        assert!(!bot.frag_pending, "a HoldFire officer queued a frag");
+        assert_eq!(bot.alert, AlertState::Combat, "the officer still tracks");
+        // Switching to lethal restores the existing hostile response.
+        bot.set_engagement(RulesOfEngagement::Lethal);
+        let mut fired = false;
+        for _ in 0..512 {
+            if bot
+                .update(&mut world, &[], target, Vec3::ZERO, true, dt)
+                .is_some()
+            {
+                fired = true;
+                break;
+            }
+        }
+        assert!(fired, "the same officer never fires once lethal");
     }
 
     #[test]
