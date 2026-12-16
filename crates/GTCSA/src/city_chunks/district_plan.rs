@@ -2385,6 +2385,22 @@ fn build_density(
             exceptions.push(format!(
                 "W3 massing adds {massing_lots} contiguous street-frontage parcel(s)"
             ));
+        } else if coord == SEAM_CHUNK {
+            exceptions.push(
+                "no W3 massing: the signed D5 seam slice keeps its compiled parcels".to_string(),
+            );
+        } else if !waterfront {
+            let remaining = buildable * W3_FOOTPRINT_CAP_PCT / 100.0 - building;
+            if remaining < 40.0 {
+                exceptions.push(format!(
+                    "no W3 massing: {remaining:.0} m2 of headroom below the {W3_FOOTPRINT_CAP_PCT:.0}% cap"
+                ));
+            } else {
+                exceptions.push(
+                    "no W3 massing: no free lane-facing strip wide enough for a 5 m parcel inside the coarse buildable mask"
+                        .to_string(),
+                );
+            }
         }
         rows.push(DensityRow {
             chunk: coord,
@@ -2527,7 +2543,7 @@ fn audit_block(chunk: (i16, i16), street: &Street, lane_conflicts: &[LaneConflic
 /// under the D6 `45%` ceiling so the published density band stays valid.
 pub const W3_FOOTPRINT_CAP_PCT: f32 = 44.0;
 /// Parcels one generated chunk may gain from the massing pass.
-pub const W3_MAX_PARCELS_PER_CHUNK: usize = 12;
+pub const W3_MAX_PARCELS_PER_CHUNK: usize = 10;
 /// Clear distance a massing parcel keeps from its chunk edge, so a boundary
 /// crossing is never sealed by the new block.
 pub const W3_CHUNK_MARGIN_M: f32 = 5.0;
@@ -2714,8 +2730,8 @@ pub const LANDMARKS: [LandmarkPlan; 5] = [
         label: "Central financial spire",
         archetype: Archetype::BrutalistFinancialTower,
         height_m: 148.0,
-        width_m: 24.0,
-        depth_m: 24.0,
+        width_m: 16.0,
+        depth_m: 16.0,
     },
     LandmarkPlan {
         district: "admiralty",
@@ -2729,13 +2745,13 @@ pub const LANDMARKS: [LandmarkPlan; 5] = [
     },
     LandmarkPlan {
         district: "wan_chai",
-        chunk: (4, 0),
+        chunk: (6, 0),
         id: "v025/landmark/wan_chai_neon_crown",
         label: "Wan Chai neon crown",
         archetype: Archetype::NeonCyberArcade,
         height_m: 104.0,
-        width_m: 20.0,
-        depth_m: 22.0,
+        width_m: 18.0,
+        depth_m: 20.0,
     },
     LandmarkPlan {
         district: "mid_levels",
@@ -2845,7 +2861,7 @@ fn obb_overlap(a: &[Vec2; 4], b: &[Vec2; 4], pad: f32) -> bool {
             let axis = axis.normalize();
             let (a_min, a_max) = project_polygon(a, axis);
             let (b_min, b_max) = project_polygon(b, axis);
-            if a_max <= b_min + pad || b_max <= a_min + pad {
+            if a_max + pad <= b_min || b_max + pad <= a_min {
                 return false;
             }
         }
@@ -3099,6 +3115,30 @@ fn massing_lots(
             .iter()
             .filter(|lane| !lane.junction && lane_near_chunk(lane, chunk, 40.0))
             .collect();
+        // Reuse the facade materials the chunk already draws, so a denser block
+        // never multiplies the far-field batch count.
+        let chunk_materials: BTreeSet<&'static str> = base
+            .iter()
+            .filter_map(|lot| match lot.kind {
+                PlanLotKind::Building(archetype) => Some(archetype.primary_material().id()),
+                PlanLotKind::Content(_) => None,
+            })
+            .collect();
+        let massing_archetypes: Vec<Archetype> = {
+            let preferred: Vec<Archetype> = rule
+                .archetypes
+                .iter()
+                .copied()
+                .filter(|archetype| {
+                    chunk_materials.contains(archetype.primary_material().id())
+                })
+                .collect();
+            if preferred.is_empty() {
+                vec![rule.archetypes[0]]
+            } else {
+                preferred
+            }
+        };
 
         // Landmark first: it anchors the district silhouette before the street
         // wall is packed around it.
@@ -3158,7 +3198,7 @@ fn massing_lots(
                         + rule.bay_span_m
                             * W3_BAY_PATTERN[(station as usize + lane.id as usize) % 4];
                     let mut placed = false;
-                    for depth in [rule.depth_m, (rule.depth_m * 0.8).max(8.0)] {
+                    for depth in [rule.depth_m, (rule.depth_m * 0.8).max(8.0), 8.0, 6.0] {
                         let Some(offset) =
                             frontage_offset(mask, lane, dir, normal, side, station, depth)
                         else {
@@ -3184,7 +3224,7 @@ fn massing_lots(
                         let lot = massing_lot(
                             chunk,
                             added,
-                            rule.archetypes[run_index % rule.archetypes.len()],
+                            massing_archetypes[run_index % massing_archetypes.len()],
                             center,
                             Vec2::new(bay, depth),
                             yaw,
@@ -3256,6 +3296,7 @@ fn massing_lots(
     (out, landmarks, notes)
 }
 
+#[derive(Clone, Copy)]
 struct FrontageMetrics {
     total_m: f32,
     covered_m: f32,
@@ -3448,7 +3489,7 @@ fn entrance_count(lots: &[PlanLot], lanes: &[&LaneSegment]) -> usize {
                     .filter(|lane| !lane.junction)
                     .map(|lane| distance_to_segment(mid, lane.a, lane.b) - lane.half_width_m)
                     .fold(f32::MAX, f32::min)
-                    <= 13.0
+                    <= 15.0
             })
         })
         .count()
@@ -3600,12 +3641,16 @@ fn audit_frontage(
     lot_map: &std::collections::BTreeMap<(i16, i16), Vec<PlanLot>>,
 ) -> FrontageAudit {
     let chunk_area = CITY_CHUNK_SIZE_M * CITY_CHUNK_SIZE_M;
-    let buildable = buildable_area(chunk, mask, (chunk == SEAM_CHUNK).then_some(street));
-    let mut excluded_reasons = Vec::new();
-    if crate::city_chunks::building_lots()
+    let waterfront = crate::city_chunks::building_lots()
         .chunk(chunk.0, chunk.1)
-        .is_some_and(|entry| entry.building_lots == 0)
-    {
+        .is_some_and(|entry| entry.building_lots == 0);
+    let buildable = if waterfront {
+        0.0
+    } else {
+        buildable_area(chunk, mask, (chunk == SEAM_CHUNK).then_some(street))
+    };
+    let mut excluded_reasons = Vec::new();
+    if waterfront {
         excluded_reasons.push("waterfront: no buildable land".to_string());
     } else {
         excluded_reasons.push(format!(
@@ -3630,7 +3675,18 @@ fn audit_frontage(
             ));
         }
     }
-    let (base_metrics, metrics) = frontage_metrics_pair(chunk, base_lots, lots, mask, lanes);
+    let (base_metrics, metrics) = if waterfront {
+        let empty = FrontageMetrics {
+            total_m: 0.0,
+            covered_m: 0.0,
+            longest_blank_m: 0.0,
+            blank_runs: 0,
+            entrances: 0,
+        };
+        (empty, empty)
+    } else {
+        frontage_metrics_pair(chunk, base_lots, lots, mask, lanes)
+    };
     let landmark_ids: Vec<String> = lots
         .iter()
         .filter(|lot| lot.is_building() && lot.height_m >= W3_LANDMARK_HEIGHT_M)
@@ -5175,5 +5231,337 @@ mod tests {
             .map(|chunk| chunk.lots.len() + chunk.facilities.len())
             .sum();
         assert_eq!(ids.len(), expected);
+    }
+
+    fn route_samples(route: &PublishedRoute) -> Vec<Vec2> {
+        let mut out = Vec::new();
+        for pair in route.points.windows(2) {
+            let a = Vec2::new(pair[0].0, pair[0].1);
+            let b = Vec2::new(pair[1].0, pair[1].1);
+            let steps = ((a.distance(b) / 2.0).ceil() as usize).max(1);
+            for index in 0..=steps {
+                out.push(a.lerp(b, index as f32 / steps as f32));
+            }
+        }
+        out
+    }
+
+    fn chunk_of_point(point: Vec2) -> (i16, i16) {
+        (
+            (point.x / CITY_CHUNK_SIZE_M).floor() as i16,
+            (point.y / CITY_CHUNK_SIZE_M).floor() as i16,
+        )
+    }
+
+    #[test]
+    fn w3_frontage_audit_measures_the_seam_and_the_trial_block() {
+        let world = compile();
+        let seam = world
+            .frontage
+            .iter()
+            .find(|row| row.chunk == SEAM_CHUNK)
+            .expect("seam frontage row");
+        let trial = world
+            .frontage
+            .iter()
+            .find(|row| row.chunk == TRIAL_CHUNK)
+            .expect("trial frontage row");
+        for row in [seam, trial] {
+            assert!(row.eligible_m2 > 0.0, "{:?} has no buildable land", row.chunk);
+            assert!(row.excluded_m2 > 0.0);
+            assert!(!row.excluded_reasons.is_empty());
+            assert!(
+                row.buildable_frontage_m > 100.0,
+                "{:?} frontage {:.1} m",
+                row.chunk,
+                row.buildable_frontage_m
+            );
+            // Every generated chunk still shows lanes the minimap draws but no
+            // ribbon mesh covers: the honest "unreadable on foot" measurement.
+            assert!(row.minimap_only_road_m > 0.0);
+            assert!(!row.minimap_only_lanes.is_empty());
+        }
+        // The signed D5 seam is deliberately left alone.
+        assert_eq!(seam.massing_lots, 0);
+        assert!(
+            seam.excluded_reasons
+                .iter()
+                .any(|reason| reason.contains("keep-out"))
+        );
+        assert!(
+            seam.blank_runs > 0,
+            "the seam must record its open frontage honestly"
+        );
+        // The trial block is extended with contiguous frontage.
+        assert!(
+            trial.massing_lots >= 2,
+            "trial block gained {} parcels",
+            trial.massing_lots
+        );
+        assert!(trial.covered_frontage_m > trial.base_covered_frontage_m);
+        assert!(trial.entrances > trial.base_entrances);
+        // Citywide the pass raises coverage on the same buildable land.
+        let base: f32 = world
+            .frontage
+            .iter()
+            .map(|row| row.base_covered_frontage_m)
+            .sum();
+        let now: f32 = world
+            .frontage
+            .iter()
+            .map(|row| row.covered_frontage_m)
+            .sum();
+        let total: f32 = world
+            .frontage
+            .iter()
+            .map(|row| row.buildable_frontage_m)
+            .sum();
+        assert!(now > base * 1.5, "frontage coverage {base:.0} -> {now:.0} m");
+        assert!(
+            now / total >= 0.15,
+            "citywide covered frontage is only {:.1}%",
+            now / total * 100.0
+        );
+        // No massing on the waterfront or the signed seam slice.
+        for row in &world.frontage {
+            let waterfront = crate::city_chunks::building_lots()
+                .chunk(row.chunk.0, row.chunk.1)
+                .is_some_and(|entry| entry.building_lots == 0);
+            if waterfront || row.chunk == SEAM_CHUNK {
+                assert_eq!(row.massing_lots, 0, "{:?}", row.chunk);
+            }
+        }
+    }
+
+    #[test]
+    fn w3_massing_parcels_extend_blocks_and_stay_clear() {
+        let world = compile();
+        assert!(
+            world.massing.len() >= 100,
+            "only {} massing parcels",
+            world.massing.len()
+        );
+        let lanes = city_lane_segments();
+        let anchors = anchor_points();
+        let mut ids = std::collections::BTreeSet::new();
+        for lot in &world.massing {
+            assert!(
+                ids.insert(lot.stable_id.clone()),
+                "duplicate massing id {}",
+                lot.stable_id
+            );
+            assert_eq!(lot.source, LotSource::Massing);
+            let is_landmark = lot.stable_id.starts_with("v025/landmark/");
+            let poly = lot.corners();
+            assert!(
+                rect_inside_chunk(&poly, lot.chunk, W3_CHUNK_MARGIN_M - 0.01),
+                "{} escapes its chunk",
+                lot.stable_id
+            );
+            assert!(
+                !contains_any(&poly, &anchors),
+                "{} swallows an authored anchor",
+                lot.stable_id
+            );
+            for lane in lanes
+                .iter()
+                .filter(|lane| lane_near_chunk(lane, lot.chunk, 40.0))
+            {
+                for u in [0.1_f32, 0.5, 0.9] {
+                    for v in [0.1_f32, 0.5, 0.9] {
+                        let point =
+                            poly[0] + (poly[1] - poly[0]) * u + (poly[3] - poly[0]) * v;
+                        assert!(
+                            distance_to_segment(point, lane.a, lane.b)
+                                >= lane.half_width_m + 5.5,
+                            "{} enters lane {}",
+                            lot.stable_id,
+                            lane.id
+                        );
+                    }
+                }
+            }
+            // No neighbouring parcel may share footprint area with it.
+            let others = world.lots_of(lot.chunk);
+            for other in &others {
+                if other.stable_id == lot.stable_id {
+                    continue;
+                }
+                assert!(
+                    polygon_distance(&poly, &other.corners()) > 0.05,
+                    "{} overlaps {}",
+                    lot.stable_id,
+                    other.stable_id
+                );
+            }
+            // Every street-frontage parcel touches a block instead of dotting
+            // land; landmarks are deliberately standalone towers.
+            if !is_landmark {
+                let touching = others.iter().any(|other| {
+                    other.stable_id != lot.stable_id
+                        && polygon_distance(&poly, &other.corners()) <= W3_CONTIGUITY_M + 0.01
+                });
+                assert!(
+                    touching,
+                    "{} is an isolated filler box",
+                    lot.stable_id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn w3_landmarks_anchor_five_district_skylines() {
+        let world = compile();
+        assert_eq!(world.landmarks.len(), 5);
+        let districts: std::collections::BTreeSet<&str> =
+            world.landmarks.iter().map(|landmark| landmark.district).collect();
+        assert_eq!(districts.len(), 5);
+        for landmark in &world.landmarks {
+            assert!(
+                landmark.height_m >= W3_LANDMARK_HEIGHT_M,
+                "{} is only {:.0} m",
+                landmark.id,
+                landmark.height_m
+            );
+            let resolved = resolve_world_anchor(landmark.id).expect("landmark id resolves");
+            assert!((resolved.pos.x - landmark.center.x).abs() < 0.01);
+            assert!((resolved.pos.z - landmark.center.y).abs() < 0.01);
+            let tall_in_chunk = world
+                .buildings_of(landmark.chunk)
+                .iter()
+                .filter(|lot| lot.height_m >= W3_LANDMARK_HEIGHT_M)
+                .count();
+            assert!(
+                tall_in_chunk >= 1,
+                "{} left {:?} without a skyline anchor",
+                landmark.id,
+                landmark.chunk
+            );
+        }
+    }
+
+    #[test]
+    fn w3_walk_and_taxi_routes_cross_the_hero_boundary() {
+        let world = compile();
+        assert_eq!(ROUTES.len(), 2);
+        for route in ROUTES {
+            assert!(route.points.len() >= 2);
+            let start = Vec2::new(route.points[0].0, route.points[0].1);
+            let end = Vec2::new(
+                route.points.last().unwrap().0,
+                route.points.last().unwrap().1,
+            );
+            assert!(
+                start.x >= HERO_ENVELOPE_MIN.x
+                    && start.x <= HERO_ENVELOPE_MAX.x
+                    && start.y >= HERO_ENVELOPE_MIN.z
+                    && start.y <= HERO_ENVELOPE_MAX.z,
+                "{} does not start in the hero block",
+                route.id
+            );
+            assert!(
+                end.x < HERO_ENVELOPE_MIN.x || end.y < HERO_ENVELOPE_MIN.z,
+                "{} never leaves the hero block",
+                route.id
+            );
+            assert!(route.crosses.contains(&"seam_chunk"));
+        }
+        // The walk route threads the sidewalk band without entering a building.
+        for point in route_samples(&WALK_ROUTE) {
+            let chunk = chunk_of_point(point);
+            for lot in world.buildings_of(chunk) {
+                assert!(
+                    !point_in_polygon(point, lot.corners().as_slice()),
+                    "walk route enters {} at {point:?}",
+                    lot.stable_id
+                );
+            }
+        }
+        // The taxi route stays inside a published lane corridor.
+        let lanes = city_lane_segments();
+        for point in route_samples(&TAXI_ROUTE) {
+            let clearance = lanes
+                .iter()
+                .filter(|lane| lane_near_chunk(lane, chunk_of_point(point), 40.0))
+                .map(|lane| distance_to_segment(point, lane.a, lane.b) - lane.half_width_m)
+                .fold(f32::MAX, f32::min);
+            assert!(
+                clearance <= 4.0,
+                "taxi route leaves the lane network at {point:?} ({clearance:.1} m)"
+            );
+        }
+    }
+
+    #[test]
+    fn w3_density_rows_publish_massing_and_exclusions() {
+        let world = compile();
+        for row in &world.density {
+            let count = world
+                .massing
+                .iter()
+                .filter(|lot| lot.chunk == row.chunk)
+                .count();
+            assert_eq!(row.massing_lots, count, "{:?}", row.chunk);
+            if row.massing_lots > 0 {
+                assert!(
+                    row.footprint_pct <= W3_FOOTPRINT_CAP_PCT + 0.6,
+                    "{:?} massing pushes footprint to {:.1}%",
+                    row.chunk,
+                    row.footprint_pct
+                );
+                assert!(
+                    row.exceptions
+                        .iter()
+                        .any(|exception| exception.contains("W3 massing adds")),
+                    "{:?} omits its massing exception",
+                    row.chunk
+                );
+            }
+            if row.buildable_m2 > 0.0 && row.massing_lots == 0 {
+                assert!(
+                    row.exceptions.iter().any(|exception| {
+                        exception.contains("no W3 massing")
+                            || exception.contains("waterfront")
+                            || exception.contains("corridor")
+                    }),
+                    "{:?} gained no massing without a published reason: {:?}",
+                    row.chunk,
+                    row.exceptions
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn w3_regeneration_is_deterministic_for_massing_and_frontage() {
+        let first = build_world();
+        let second = build_world();
+        assert_eq!(first.digest(), second.digest());
+        assert_eq!(first.fixture_json(), second.fixture_json());
+        let ids = |world: &CompiledWorld| -> Vec<String> {
+            world
+                .massing
+                .iter()
+                .map(|lot| lot.stable_id.clone())
+                .collect()
+        };
+        assert_eq!(ids(&first), ids(&second));
+        assert_eq!(first.massing.len(), second.massing.len());
+        let audit = |world: &CompiledWorld| -> Vec<(i16, i16, f32, f32)> {
+            world
+                .frontage
+                .iter()
+                .map(|row| {
+                    (
+                        row.chunk.0,
+                        row.chunk.1,
+                        row.covered_frontage_m,
+                        row.longest_blank_m,
+                    )
+                })
+                .collect()
+        };
+        assert_eq!(audit(&first), audit(&second));
     }
 }
