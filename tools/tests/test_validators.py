@@ -260,5 +260,121 @@ class EditorOverridesCheckTests(unittest.TestCase):
         self.assertTrue(any("unknown key 'archetpe'" in problem for problem in problems))
 
 
+class D6FillOutTest(unittest.TestCase):
+    """D6: the expanded city is populated deterministically and meets density."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        import build_hk_chunks
+
+        cls.tool = build_hk_chunks
+        cls.document = build_hk_chunks.build_document()
+        cls.metamap = json.loads(METAMAP.read_text(encoding="utf-8"))
+
+    def chunks(self) -> list[dict]:
+        return [chunk for chunk in self.document["chunks"] if not chunk["authored"]]
+
+    def test_committed_document_is_the_generator_output(self) -> None:
+        """Regeneration is deterministic and the committed file is not hand-edited."""
+        text = json.dumps(self.document, indent=1) + "\n"
+        self.assertEqual(text, LOTS.read_text(encoding="utf-8"))
+        second = json.dumps(self.tool.build_document(), indent=1) + "\n"
+        self.assertEqual(text, second)
+
+    def test_no_generated_chunk_is_empty(self) -> None:
+        for chunk in self.chunks():
+            coord = (chunk["cx"], chunk["cz"])
+            self.assertTrue(
+                chunk["lots"] or chunk["facilities"], f"chunk {coord} is empty"
+            )
+            if chunk["building_lots"] == 0:
+                self.assertEqual(chunk["lots"], [], f"waterfront {coord} has buildings")
+                self.assertTrue(chunk["facilities"], f"waterfront {coord} has no facility")
+            if coord != self.tool.SEAM_CHUNK:
+                self.assertTrue(chunk["facilities"], f"chunk {coord} has no facility")
+
+    def test_density_contract_is_met(self) -> None:
+        for chunk in self.chunks():
+            if chunk["cx"] == self.tool.SEAM_CHUNK[0] and chunk["cz"] == self.tool.SEAM_CHUNK[1]:
+                continue
+            if chunk["building_lots"] == 0:
+                self.assertEqual(chunk["buildable_m2"], 0.0)
+                continue
+            footprint = sum(lot["size"][0] * lot["size"][1] for lot in chunk["lots"])
+            share = footprint / chunk["buildable_m2"]
+            if share > 0.45:
+                # The only allowed overshoot: signed v0.2.3 parcels already
+                # exceed the ceiling, so D6 adds no mass there.
+                self.assertTrue(
+                    all(lot["id"] < chunk["fill_from"] for lot in chunk["lots"]),
+                    (chunk["cx"], chunk["cz"]),
+                )
+            else:
+                self.assertGreaterEqual(share, 0.20, (chunk["cx"], chunk["cz"]))
+                self.assertLessEqual(share, 0.45, (chunk["cx"], chunk["cz"]))
+            self.assertGreaterEqual(
+                len(chunk["lots"]),
+                self.tool.D6_MIN_OCCUPIED_LOTS[chunk["district"]],
+                (chunk["cx"], chunk["cz"]),
+            )
+
+    def test_park_and_civic_palette_coverage(self) -> None:
+        kinds = {
+            facility["kind"]
+            for chunk in self.chunks()
+            for facility in chunk["facilities"]
+        }
+        self.assertEqual(kinds, set(self.tool.FACILITY_KINDS))
+        by_district: dict[str, set[str]] = {}
+        for chunk in self.chunks():
+            for facility in chunk["facilities"]:
+                by_district.setdefault(chunk["district"], set()).add(facility["kind"])
+        for district, district_kinds in by_district.items():
+            self.assertTrue(
+                district_kinds & set(self.tool.PARKS), f"{district} has no park"
+            )
+            self.assertTrue(
+                district_kinds & set(self.tool.CIVIC), f"{district} has no civic"
+            )
+
+    def test_hero_chunks_keep_their_authored_contract(self) -> None:
+        for chunk in self.document["chunks"]:
+            coord = (chunk["cx"], chunk["cz"])
+            if coord in self.tool.HERO_CHUNKS:
+                self.assertTrue(chunk["authored"])
+                self.assertEqual(chunk["building_lots"], 0)
+                self.assertEqual(chunk["lots"], [])
+                self.assertEqual(chunk["facilities"], [])
+                self.assertEqual(chunk["buildable_m2"], 0.0)
+
+    def test_no_d6_parcel_covers_a_road(self) -> None:
+        for chunk in self.chunks():
+            for lot in chunk["lots"]:
+                if lot["id"] < chunk["fill_from"]:
+                    continue
+                self.assertFalse(
+                    self.tool.footprint_blocked(
+                        lot["center"][0],
+                        lot["center"][1],
+                        lot["size"][0],
+                        lot["size"][1],
+                        lot["yaw_rad"],
+                        self.tool.D6_RASTER_CACHE,
+                    ),
+                    (chunk["cx"], chunk["cz"], lot["id"]),
+                )
+            for facility in chunk["facilities"]:
+                self.assertFalse(
+                    self.tool.footprint_blocked(
+                        facility["center"][0],
+                        facility["center"][1],
+                        facility["size"][0],
+                        facility["size"][1],
+                        facility["yaw_rad"],
+                        self.tool.D6_RASTER_CACHE,
+                    )
+                )
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

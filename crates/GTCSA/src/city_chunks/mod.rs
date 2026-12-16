@@ -95,6 +95,27 @@ impl LotRow {
     }
 }
 
+/// One non-building D6 facility row (park, plaza, civic or transport parcel).
+///
+/// `kind` is one of the eight [`ContentKind`](archetypes::ContentKind) ids, so
+/// the compiled world can tag it `facility` and the editor palette can query it
+/// without a second document.
+#[derive(Clone, Debug, Deserialize)]
+pub struct FacilityRow {
+    pub id: u32,
+    pub kind: String,
+    pub center: [f32; 2],
+    pub size: [f32; 2],
+    pub yaw_rad: f32,
+}
+
+impl FacilityRow {
+    /// Parsed content kind, or `None` when the document names an unknown kind.
+    pub fn content_kind(&self) -> Option<archetypes::ContentKind> {
+        archetypes::ContentKind::parse(&self.kind)
+    }
+}
+
 #[derive(Clone, Debug, Deserialize)]
 pub struct ChunkLots {
     pub cx: i16,
@@ -105,7 +126,21 @@ pub struct ChunkLots {
     pub authored: bool,
     /// C1 parcel census (density hint; zero means a building-free waterfront).
     pub building_lots: u32,
+    /// D6 buildable land: chunk area whose 4 m cells clear every metamap lane
+    /// and its sidewalk.  Zero for a waterfront chunk.
+    #[serde(default)]
+    pub buildable_m2: f32,
+    /// D6 district floor for occupied building lots (0 on a waterfront chunk).
+    #[serde(default)]
+    pub target_lots: u32,
+    /// First lot id the D6 fill pass appended; earlier ids are the untouched
+    /// v0.2.3 parcels.
+    #[serde(default)]
+    pub fill_from: u32,
     pub lots: Vec<LotRow>,
+    /// D6 non-building facilities (at least one per generated chunk).
+    #[serde(default)]
+    pub facilities: Vec<FacilityRow>,
 }
 
 impl ChunkLots {
@@ -379,6 +414,7 @@ pub fn city_chunk_plans() -> Vec<CityChunkPlan> {
                         center: lot.center,
                         size: lot.size,
                         yaw_rad: lot.yaw_rad,
+                        rich: lot.frontage_station_m.is_some(),
                     }),
                     district_plan::PlanLotKind::Building(_) => None,
                 })
@@ -867,7 +903,7 @@ mod tests {
     #[test]
     fn chunk_coverage_is_sixty_chunks_with_no_gaps() {
         let document = building_lots();
-        assert_eq!(document.schema_version, 1);
+        assert_eq!(document.schema_version, 2);
         assert_eq!(document.chunks.len(), 60);
         assert_eq!(
             document.chunks.len(),
@@ -888,10 +924,22 @@ mod tests {
                     assert!(Archetype::parse(&lot.archetype).is_some());
                     let half = Vec2::new(lot.size[0] * 0.5, lot.size[1] * 0.5);
                     let center = Vec2::from(lot.center);
-                    assert!(center.x - half.x >= origin_x - 0.01);
-                    assert!(center.x + half.x <= origin_x + CITY_CHUNK_SIZE_M + 0.01);
-                    assert!(center.y - half.y >= origin_z - 0.01);
-                    assert!(center.y + half.y <= origin_z + CITY_CHUNK_SIZE_M + 0.01);
+                    if lot.id >= chunk.fill_from {
+                        // D6 parcels are street-oriented at arbitrary angles.
+                        let (sin, cos) = lot.yaw_rad.sin_cos();
+                        let extent_x = half.x * cos.abs() + half.y * sin.abs();
+                        let extent_z = half.x * sin.abs() + half.y * cos.abs();
+                        assert!(center.x - extent_x >= origin_x - 0.01);
+                        assert!(center.x + extent_x <= origin_x + CITY_CHUNK_SIZE_M + 0.01);
+                        assert!(center.y - extent_z >= origin_z - 0.01);
+                        assert!(center.y + extent_z <= origin_z + CITY_CHUNK_SIZE_M + 0.01);
+                    } else {
+                        // v0.2.3 parcels keep the axis-aligned contract.
+                        assert!(center.x - half.x >= origin_x - 0.01);
+                        assert!(center.x + half.x <= origin_x + CITY_CHUNK_SIZE_M + 0.01);
+                        assert!(center.y - half.y >= origin_z - 0.01);
+                        assert!(center.y + half.y <= origin_z + CITY_CHUNK_SIZE_M + 0.01);
+                    }
                 }
             }
         }

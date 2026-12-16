@@ -4381,6 +4381,36 @@
     },
     {
       "center": [
+        -241.0,
+        8.7,
+        -94.0
+      ],
+      "half": [
+        9.0,
+        8.7,
+        7.0
+      ],
+      "kind": "building_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -211.0,
+        37.25,
+        -59.0
+      ],
+      "half": [
+        9.0,
+        37.25,
+        7.0
+      ],
+      "kind": "building_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
         -141.7313,
         4.5,
         -34.5644
@@ -4438,11 +4468,371 @@
       "kind": "facility_envelope",
       "layer": "street",
       "owner": "shared_boundary"
+    },
+    {
+      "center": [
+        -225.0,
+        4.5,
+        -143.0
+      ],
+      "half": [
+        7.0,
+        4.5,
+        9.0
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -59.0,
+        4.5,
+        -155.0
+      ],
+      "half": [
+        9.0001,
+        4.5,
+        7.0001
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        879.0,
+        5.5,
+        -41.0
+      ],
+      "half": [
+        7.0,
+        5.5,
+        5.5
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -369.0,
+        5.5,
+        25.0
+      ],
+      "half": [
+        7.0,
+        5.5,
+        5.5001
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -141.0,
+        1.5,
+        45.0
+      ],
+      "half": [
+        3.0,
+        1.5,
+        3.0
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        225.0,
+        5.5,
+        37.0
+      ],
+      "half": [
+        7.0,
+        5.5,
+        5.5001
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        361.0,
+        4.8,
+        35.0
+      ],
+      "half": [
+        8.0,
+        4.8,
+        6.0001
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        599.0,
+        1.5,
+        39.0
+      ],
+      "half": [
+        3.0,
+        1.5,
+        3.0
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -221.0,
+        4.8,
+        149.0
+      ],
+      "half": [
+        6.0,
+        4.8,
+        8.0
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        37.0,
+        5.5,
+        165.0
+      ],
+      "half": [
+        7.0,
+        5.5,
+        5.5
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        227.0,
+        1.5,
+        195.0
+      ],
+      "half": [
+        3.0,
+        1.5,
+        3.0
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        269.0,
+        4.5,
+        153.0
+      ],
+      "half": [
+        7.0,
+        4.5,
+        9.0
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        441.0,
+        4.5,
+        155.0
+      ],
+      "half": [
+        7.0,
+        4.5,
+        9.0
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        695.0,
+        5.5,
+        157.0
+      ],
+      "half": [
+        5.5,
+        5.5,
+        7.0
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -231.0,
+        5.5,
+        275.0
+      ],
+      "half": [
+        5.5,
+        5.5,
+        7.0
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        19.0,
+        1.5,
+        337.0
+      ],
+      "half": [
+        3.0,
+        1.5,
+        3.0
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        365.0,
+        4.5,
+        353.0
+      ],
+      "half": [
+        7.0,
+        4.5,
+        9.0
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        427.0,
+        4.8,
+        335.0
+      ],
+      "half": [
+        6.0,
+        4.8,
+        8.0
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        675.0,
+        1.5,
+        303.0
+      ],
+      "half": [
+        3.0,
+        1.5,
+        3.0
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -145.0,
+        5.5,
+        447.0
+      ],
+      "half": [
+        5.5,
+        5.5,
+        7.0
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        89.0,
+        1.5,
+        459.0
+      ],
+      "half": [
+        3.0,
+        1.5,
+        3.0
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        355.0,
+        4.8,
+        469.0
+      ],
+      "half": [
+        6.0,
+        4.8,
+        8.0
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        525.0,
+        5.5,
+        399.0
+      ],
+      "half": [
+        5.5,
+        5.5,
+        7.0
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        817.0,
+        1.5,
+        491.0
+      ],
+      "half": [
+        3.0,
+        1.5,
+        3.0
+      ],
+      "kind": "facility_envelope",
+      "layer": "street",
+      "owner": "generated"
     }
   ],
   "density": [
     {
-      "buildable_m2": 16384.0,
+      "buildable_m2": 5760.0,
       "building_lots": 7,
       "building_m2": 2258.26,
       "chunk": [
@@ -4450,13 +4840,13 @@
         -2
       ],
       "district": "sheung_wan",
-      "exceptions": [
-        "building footprint 13.8% is outside the 20-45% target"
-      ],
-      "footprint_pct": 13.7833
+      "exceptions": [],
+      "footprint_pct": 39.2059,
+      "required_lots": 6,
+      "road_m2": 10624.0
     },
     {
-      "buildable_m2": 16384.0,
+      "buildable_m2": 7680.0,
       "building_lots": 10,
       "building_m2": 2530.2,
       "chunk": [
@@ -4464,13 +4854,13 @@
         -1
       ],
       "district": "sheung_wan",
-      "exceptions": [
-        "building footprint 15.4% is outside the 20-45% target"
-      ],
-      "footprint_pct": 15.4431
+      "exceptions": [],
+      "footprint_pct": 32.9453,
+      "required_lots": 6,
+      "road_m2": 8704.0
     },
     {
-      "buildable_m2": 16384.0,
+      "buildable_m2": 6400.0,
       "building_lots": 10,
       "building_m2": 2850.22,
       "chunk": [
@@ -4478,55 +4868,55 @@
         0
       ],
       "district": "sheung_wan",
-      "exceptions": [
-        "building footprint 17.4% is outside the 20-45% target"
-      ],
-      "footprint_pct": 17.3964
+      "exceptions": [],
+      "footprint_pct": 44.5347,
+      "required_lots": 6,
+      "road_m2": 9984.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 6,
-      "building_m2": 1693.8501,
+      "buildable_m2": 7680.0,
+      "building_lots": 7,
+      "building_m2": 1853.4501,
       "chunk": [
         -3,
         1
       ],
       "district": "sheung_wan",
-      "exceptions": [
-        "building footprint 10.3% is outside the 20-45% target"
-      ],
-      "footprint_pct": 10.3384
+      "exceptions": [],
+      "footprint_pct": 24.1335,
+      "required_lots": 6,
+      "road_m2": 8704.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 4,
-      "building_m2": 873.58,
+      "buildable_m2": 8720.0,
+      "building_lots": 12,
+      "building_m2": 2207.6101,
       "chunk": [
         -3,
         2
       ],
       "district": "mid_levels",
-      "exceptions": [
-        "building footprint 5.3% is outside the 20-45% target"
-      ],
-      "footprint_pct": 5.3319
+      "exceptions": [],
+      "footprint_pct": 25.3166,
+      "required_lots": 4,
+      "road_m2": 7664.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 596.28,
+      "buildable_m2": 10240.0,
+      "building_lots": 12,
+      "building_m2": 2461.5103,
       "chunk": [
         -3,
         3
       ],
       "district": "mid_levels",
-      "exceptions": [
-        "building footprint 3.6% is outside the 20-45% target"
-      ],
-      "footprint_pct": 3.6394
+      "exceptions": [],
+      "footprint_pct": 24.0382,
+      "required_lots": 4,
+      "road_m2": 6144.0
     },
     {
-      "buildable_m2": 16384.0,
+      "buildable_m2": 5440.0,
       "building_lots": 7,
       "building_m2": 1572.66,
       "chunk": [
@@ -4534,28 +4924,29 @@
         -2
       ],
       "district": "sheung_wan",
-      "exceptions": [
-        "building footprint 9.6% is outside the 20-45% target"
-      ],
-      "footprint_pct": 9.5988
+      "exceptions": [],
+      "footprint_pct": 28.9092,
+      "required_lots": 6,
+      "road_m2": 10944.0
     },
     {
-      "buildable_m2": 13868.0,
-      "building_lots": 13,
-      "building_m2": 2597.5884,
+      "buildable_m2": 7680.0,
+      "building_lots": 15,
+      "building_m2": 3101.5884,
       "chunk": [
         -2,
         -1
       ],
       "district": "sheung_wan",
       "exceptions": [
-        "corridor keep-out consumes 2516 m2 of the chunk",
-        "building footprint 18.7% is outside the 20-45% target"
+        "corridor keep-out and sidewalks consume 8704 m2 of the chunk"
       ],
-      "footprint_pct": 18.7308
+      "footprint_pct": 40.3853,
+      "required_lots": 6,
+      "road_m2": 8704.0
     },
     {
-      "buildable_m2": 16384.0,
+      "buildable_m2": 6400.0,
       "building_lots": 11,
       "building_m2": 3242.9902,
       "chunk": [
@@ -4564,12 +4955,14 @@
       ],
       "district": "sheung_wan",
       "exceptions": [
-        "building footprint 19.8% is outside the 20-45% target"
+        "v0.2.3 parcels already cover 50.7% of buildable land; D6 adds no mass"
       ],
-      "footprint_pct": 19.7936
+      "footprint_pct": 50.6717,
+      "required_lots": 6,
+      "road_m2": 9984.0
     },
     {
-      "buildable_m2": 16384.0,
+      "buildable_m2": 7680.0,
       "building_lots": 8,
       "building_m2": 2069.9199,
       "chunk": [
@@ -4577,234 +4970,234 @@
         1
       ],
       "district": "sheung_wan",
-      "exceptions": [
-        "building footprint 12.6% is outside the 20-45% target"
-      ],
-      "footprint_pct": 12.6338
+      "exceptions": [],
+      "footprint_pct": 26.9521,
+      "required_lots": 6,
+      "road_m2": 8704.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 472.79,
+      "buildable_m2": 9328.0,
+      "building_lots": 11,
+      "building_m2": 2239.5801,
       "chunk": [
         -2,
         2
       ],
       "district": "mid_levels",
-      "exceptions": [
-        "building footprint 2.9% is outside the 20-45% target"
-      ],
-      "footprint_pct": 2.8857
+      "exceptions": [],
+      "footprint_pct": 24.0092,
+      "required_lots": 4,
+      "road_m2": 7056.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 5,
-      "building_m2": 1238.76,
+      "buildable_m2": 10240.0,
+      "building_lots": 12,
+      "building_m2": 2588.1799,
       "chunk": [
         -2,
         3
       ],
       "district": "mid_levels",
-      "exceptions": [
-        "building footprint 7.6% is outside the 20-45% target"
-      ],
-      "footprint_pct": 7.5608
+      "exceptions": [],
+      "footprint_pct": 25.2752,
+      "required_lots": 4,
+      "road_m2": 6144.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 1777.1901,
+      "buildable_m2": 10240.0,
+      "building_lots": 6,
+      "building_m2": 2979.71,
       "chunk": [
         -1,
         -2
       ],
       "district": "central",
-      "exceptions": [
-        "building footprint 10.8% is outside the 20-45% target"
-      ],
-      "footprint_pct": 10.8471
+      "exceptions": [],
+      "footprint_pct": 29.0987,
+      "required_lots": 6,
+      "road_m2": 6144.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 6,
-      "building_m2": 2871.9199,
+      "buildable_m2": 12288.0,
+      "building_lots": 7,
+      "building_m2": 3281.0798,
       "chunk": [
         -1,
         1
       ],
       "district": "central",
-      "exceptions": [
-        "building footprint 17.5% is outside the 20-45% target"
-      ],
-      "footprint_pct": 17.5288
+      "exceptions": [],
+      "footprint_pct": 26.7015,
+      "required_lots": 6,
+      "road_m2": 4096.0
     },
     {
       "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 797.39,
+      "building_lots": 17,
+      "building_m2": 4134.98,
       "chunk": [
         -1,
         2
       ],
       "district": "mid_levels",
-      "exceptions": [
-        "building footprint 4.9% is outside the 20-45% target"
-      ],
-      "footprint_pct": 4.8669
+      "exceptions": [],
+      "footprint_pct": 25.2379,
+      "required_lots": 4,
+      "road_m2": 0.0
     },
     {
       "buildable_m2": 16384.0,
-      "building_lots": 6,
-      "building_m2": 1897.4902,
+      "building_lots": 17,
+      "building_m2": 3935.8904,
       "chunk": [
         -1,
         3
       ],
       "district": "mid_levels",
-      "exceptions": [
-        "building footprint 11.6% is outside the 20-45% target"
-      ],
-      "footprint_pct": 11.5814
+      "exceptions": [],
+      "footprint_pct": 24.0228,
+      "required_lots": 4,
+      "road_m2": 0.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 1656.9601,
+      "buildable_m2": 10240.0,
+      "building_lots": 6,
+      "building_m2": 3150.8599,
       "chunk": [
         0,
         -2
       ],
       "district": "central",
-      "exceptions": [
-        "building footprint 10.1% is outside the 20-45% target"
-      ],
-      "footprint_pct": 10.1133
+      "exceptions": [],
+      "footprint_pct": 30.7701,
+      "required_lots": 6,
+      "road_m2": 6144.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 1175.52,
+      "buildable_m2": 12288.0,
+      "building_lots": 8,
+      "building_m2": 3054.1699,
       "chunk": [
         0,
         1
       ],
       "district": "central",
-      "exceptions": [
-        "building footprint 7.2% is outside the 20-45% target"
-      ],
-      "footprint_pct": 7.1748
+      "exceptions": [],
+      "footprint_pct": 24.8549,
+      "required_lots": 6,
+      "road_m2": 4096.0
     },
     {
       "buildable_m2": 16384.0,
-      "building_lots": 4,
-      "building_m2": 1067.0199,
+      "building_lots": 16,
+      "building_m2": 4142.4199,
       "chunk": [
         0,
         2
       ],
       "district": "mid_levels",
-      "exceptions": [
-        "building footprint 6.5% is outside the 20-45% target"
-      ],
-      "footprint_pct": 6.5126
+      "exceptions": [],
+      "footprint_pct": 25.2833,
+      "required_lots": 4,
+      "road_m2": 0.0
     },
     {
       "buildable_m2": 16384.0,
+      "building_lots": 13,
+      "building_m2": 3982.78,
+      "chunk": [
+        0,
+        3
+      ],
+      "district": "mid_levels",
+      "exceptions": [],
+      "footprint_pct": 24.309,
+      "required_lots": 4,
+      "road_m2": 0.0
+    },
+    {
+      "buildable_m2": 7680.0,
+      "building_lots": 6,
+      "building_m2": 1892.05,
+      "chunk": [
+        1,
+        -2
+      ],
+      "district": "admiralty",
+      "exceptions": [],
+      "footprint_pct": 24.6361,
+      "required_lots": 4,
+      "road_m2": 8704.0
+    },
+    {
+      "buildable_m2": 9216.0,
       "building_lots": 5,
-      "building_m2": 1454.98,
-      "chunk": [
-        0,
-        3
-      ],
-      "district": "mid_levels",
-      "exceptions": [
-        "building footprint 8.9% is outside the 20-45% target"
-      ],
-      "footprint_pct": 8.8805
-    },
-    {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 1101.53,
-      "chunk": [
-        1,
-        -2
-      ],
-      "district": "admiralty",
-      "exceptions": [
-        "building footprint 6.7% is outside the 20-45% target"
-      ],
-      "footprint_pct": 6.7232
-    },
-    {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 1281.4,
+      "building_m2": 2362.6599,
       "chunk": [
         1,
         -1
       ],
       "district": "admiralty",
-      "exceptions": [
-        "building footprint 7.8% is outside the 20-45% target"
-      ],
-      "footprint_pct": 7.821
+      "exceptions": [],
+      "footprint_pct": 25.6365,
+      "required_lots": 4,
+      "road_m2": 7168.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 1451.04,
+      "buildable_m2": 7680.0,
+      "building_lots": 5,
+      "building_m2": 1945.6801,
       "chunk": [
         1,
         0
       ],
       "district": "admiralty",
-      "exceptions": [
-        "building footprint 8.9% is outside the 20-45% target"
-      ],
-      "footprint_pct": 8.8564
+      "exceptions": [],
+      "footprint_pct": 25.3344,
+      "required_lots": 4,
+      "road_m2": 8704.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 1284.17,
+      "buildable_m2": 9216.0,
+      "building_lots": 6,
+      "building_m2": 2352.45,
       "chunk": [
         1,
         1
       ],
       "district": "admiralty",
-      "exceptions": [
-        "building footprint 7.8% is outside the 20-45% target"
-      ],
-      "footprint_pct": 7.838
+      "exceptions": [],
+      "footprint_pct": 25.5257,
+      "required_lots": 4,
+      "road_m2": 7168.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 631.4,
+      "buildable_m2": 12288.0,
+      "building_lots": 16,
+      "building_m2": 3027.3101,
       "chunk": [
         1,
         2
       ],
       "district": "mid_levels",
-      "exceptions": [
-        "building footprint 3.9% is outside the 20-45% target"
-      ],
-      "footprint_pct": 3.8538
+      "exceptions": [],
+      "footprint_pct": 24.6363,
+      "required_lots": 4,
+      "road_m2": 4096.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 635.73,
+      "buildable_m2": 12288.0,
+      "building_lots": 14,
+      "building_m2": 2953.7698,
       "chunk": [
         1,
         3
       ],
       "district": "mid_levels",
-      "exceptions": [
-        "building footprint 3.9% is outside the 20-45% target"
-      ],
-      "footprint_pct": 3.8802
+      "exceptions": [],
+      "footprint_pct": 24.0378,
+      "required_lots": 4,
+      "road_m2": 4096.0
     },
     {
       "buildable_m2": 0.0,
@@ -4818,161 +5211,167 @@
       "exceptions": [
         "waterfront: no buildable land"
       ],
-      "footprint_pct": 0.0
+      "footprint_pct": 0.0,
+      "required_lots": 0,
+      "road_m2": 0.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 1363.0601,
+      "buildable_m2": 9216.0,
+      "building_lots": 5,
+      "building_m2": 2254.1802,
       "chunk": [
         2,
         -1
       ],
       "district": "admiralty",
-      "exceptions": [
-        "building footprint 8.3% is outside the 20-45% target"
-      ],
-      "footprint_pct": 8.3195
+      "exceptions": [],
+      "footprint_pct": 24.4594,
+      "required_lots": 4,
+      "road_m2": 7168.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 975.71,
-      "chunk": [
-        2,
-        0
-      ],
-      "district": "admiralty",
-      "exceptions": [
-        "building footprint 6.0% is outside the 20-45% target"
-      ],
-      "footprint_pct": 5.9553
-    },
-    {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 1113.24,
-      "chunk": [
-        2,
-        1
-      ],
-      "district": "admiralty",
-      "exceptions": [
-        "building footprint 6.8% is outside the 20-45% target"
-      ],
-      "footprint_pct": 6.7947
-    },
-    {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 925.33,
-      "chunk": [
-        2,
-        2
-      ],
-      "district": "mid_levels",
-      "exceptions": [
-        "building footprint 5.6% is outside the 20-45% target"
-      ],
-      "footprint_pct": 5.6478
-    },
-    {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 1075.62,
-      "chunk": [
-        2,
-        3
-      ],
-      "district": "mid_levels",
-      "exceptions": [
-        "building footprint 6.6% is outside the 20-45% target"
-      ],
-      "footprint_pct": 6.5651
-    },
-    {
-      "buildable_m2": 0.0,
-      "building_lots": 0,
-      "building_m2": 0.0,
-      "chunk": [
-        3,
-        -2
-      ],
-      "district": "wan_chai",
-      "exceptions": [
-        "waterfront: no buildable land"
-      ],
-      "footprint_pct": 0.0
-    },
-    {
-      "buildable_m2": 0.0,
-      "building_lots": 0,
-      "building_m2": 0.0,
-      "chunk": [
-        3,
-        -1
-      ],
-      "district": "wan_chai",
-      "exceptions": [
-        "waterfront: no buildable land"
-      ],
-      "footprint_pct": 0.0
-    },
-    {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 713.12,
-      "chunk": [
-        3,
-        0
-      ],
-      "district": "wan_chai",
-      "exceptions": [
-        "building footprint 4.4% is outside the 20-45% target"
-      ],
-      "footprint_pct": 4.3525
-    },
-    {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 1066.6799,
-      "chunk": [
-        3,
-        1
-      ],
-      "district": "wan_chai",
-      "exceptions": [
-        "building footprint 6.5% is outside the 20-45% target"
-      ],
-      "footprint_pct": 6.5105
-    },
-    {
-      "buildable_m2": 16384.0,
-      "building_lots": 4,
-      "building_m2": 1350.08,
-      "chunk": [
-        3,
-        2
-      ],
-      "district": "wan_chai",
-      "exceptions": [
-        "building footprint 8.2% is outside the 20-45% target"
-      ],
-      "footprint_pct": 8.2402
-    },
-    {
-      "buildable_m2": 16384.0,
+      "buildable_m2": 7680.0,
       "building_lots": 7,
-      "building_m2": 1784.0798,
+      "building_m2": 2305.1301,
+      "chunk": [
+        2,
+        0
+      ],
+      "district": "admiralty",
+      "exceptions": [],
+      "footprint_pct": 30.0147,
+      "required_lots": 4,
+      "road_m2": 8704.0
+    },
+    {
+      "buildable_m2": 9216.0,
+      "building_lots": 6,
+      "building_m2": 2284.24,
+      "chunk": [
+        2,
+        1
+      ],
+      "district": "admiralty",
+      "exceptions": [],
+      "footprint_pct": 24.7856,
+      "required_lots": 4,
+      "road_m2": 7168.0
+    },
+    {
+      "buildable_m2": 12288.0,
+      "building_lots": 13,
+      "building_m2": 3049.9702,
+      "chunk": [
+        2,
+        2
+      ],
+      "district": "mid_levels",
+      "exceptions": [],
+      "footprint_pct": 24.8207,
+      "required_lots": 4,
+      "road_m2": 4096.0
+    },
+    {
+      "buildable_m2": 12288.0,
+      "building_lots": 11,
+      "building_m2": 2949.8398,
+      "chunk": [
+        2,
+        3
+      ],
+      "district": "mid_levels",
+      "exceptions": [],
+      "footprint_pct": 24.0059,
+      "required_lots": 4,
+      "road_m2": 4096.0
+    },
+    {
+      "buildable_m2": 0.0,
+      "building_lots": 0,
+      "building_m2": 0.0,
+      "chunk": [
+        3,
+        -2
+      ],
+      "district": "wan_chai",
+      "exceptions": [
+        "waterfront: no buildable land"
+      ],
+      "footprint_pct": 0.0,
+      "required_lots": 0,
+      "road_m2": 0.0
+    },
+    {
+      "buildable_m2": 0.0,
+      "building_lots": 0,
+      "building_m2": 0.0,
+      "chunk": [
+        3,
+        -1
+      ],
+      "district": "wan_chai",
+      "exceptions": [
+        "waterfront: no buildable land"
+      ],
+      "footprint_pct": 0.0,
+      "required_lots": 0,
+      "road_m2": 0.0
+    },
+    {
+      "buildable_m2": 7680.0,
+      "building_lots": 9,
+      "building_m2": 1856.8799,
+      "chunk": [
+        3,
+        0
+      ],
+      "district": "wan_chai",
+      "exceptions": [],
+      "footprint_pct": 24.1781,
+      "required_lots": 6,
+      "road_m2": 8704.0
+    },
+    {
+      "buildable_m2": 9216.0,
+      "building_lots": 8,
+      "building_m2": 2387.4597,
+      "chunk": [
+        3,
+        1
+      ],
+      "district": "wan_chai",
+      "exceptions": [],
+      "footprint_pct": 25.9056,
+      "required_lots": 6,
+      "road_m2": 7168.0
+    },
+    {
+      "buildable_m2": 12288.0,
+      "building_lots": 10,
+      "building_m2": 3080.8804,
+      "chunk": [
+        3,
+        2
+      ],
+      "district": "wan_chai",
+      "exceptions": [],
+      "footprint_pct": 25.0723,
+      "required_lots": 6,
+      "road_m2": 4096.0
+    },
+    {
+      "buildable_m2": 12288.0,
+      "building_lots": 12,
+      "building_m2": 3031.1499,
       "chunk": [
         3,
         3
       ],
       "district": "mid_levels",
-      "exceptions": [
-        "building footprint 10.9% is outside the 20-45% target"
-      ],
-      "footprint_pct": 10.8892
+      "exceptions": [],
+      "footprint_pct": 24.6676,
+      "required_lots": 4,
+      "road_m2": 4096.0
     },
     {
       "buildable_m2": 0.0,
@@ -4986,7 +5385,9 @@
       "exceptions": [
         "waterfront: no buildable land"
       ],
-      "footprint_pct": 0.0
+      "footprint_pct": 0.0,
+      "required_lots": 0,
+      "road_m2": 0.0
     },
     {
       "buildable_m2": 0.0,
@@ -5000,52 +5401,54 @@
       "exceptions": [
         "waterfront: no buildable land"
       ],
-      "footprint_pct": 0.0
+      "footprint_pct": 0.0,
+      "required_lots": 0,
+      "road_m2": 0.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 891.94,
+      "buildable_m2": 6400.0,
+      "building_lots": 6,
+      "building_m2": 1730.26,
       "chunk": [
         4,
         0
       ],
       "district": "wan_chai",
-      "exceptions": [
-        "building footprint 5.4% is outside the 20-45% target"
-      ],
-      "footprint_pct": 5.444
+      "exceptions": [],
+      "footprint_pct": 27.0353,
+      "required_lots": 6,
+      "road_m2": 9984.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 1191.92,
+      "buildable_m2": 7680.0,
+      "building_lots": 6,
+      "building_m2": 2337.3501,
       "chunk": [
         4,
         1
       ],
       "district": "wan_chai",
-      "exceptions": [
-        "building footprint 7.3% is outside the 20-45% target"
-      ],
-      "footprint_pct": 7.2749
+      "exceptions": [],
+      "footprint_pct": 30.4342,
+      "required_lots": 6,
+      "road_m2": 8704.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 7,
-      "building_m2": 1592.78,
+      "buildable_m2": 10240.0,
+      "building_lots": 11,
+      "building_m2": 2548.05,
       "chunk": [
         4,
         2
       ],
       "district": "wan_chai",
-      "exceptions": [
-        "building footprint 9.7% is outside the 20-45% target"
-      ],
-      "footprint_pct": 9.7216
+      "exceptions": [],
+      "footprint_pct": 24.8833,
+      "required_lots": 6,
+      "road_m2": 6144.0
     },
     {
-      "buildable_m2": 16384.0,
+      "buildable_m2": 10240.0,
       "building_lots": 10,
       "building_m2": 2731.7603,
       "chunk": [
@@ -5053,10 +5456,10 @@
         3
       ],
       "district": "mid_levels",
-      "exceptions": [
-        "building footprint 16.7% is outside the 20-45% target"
-      ],
-      "footprint_pct": 16.6733
+      "exceptions": [],
+      "footprint_pct": 26.6773,
+      "required_lots": 4,
+      "road_m2": 6144.0
     },
     {
       "buildable_m2": 0.0,
@@ -5070,52 +5473,54 @@
       "exceptions": [
         "waterfront: no buildable land"
       ],
-      "footprint_pct": 0.0
+      "footprint_pct": 0.0,
+      "required_lots": 0,
+      "road_m2": 0.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 806.87,
+      "buildable_m2": 7680.0,
+      "building_lots": 6,
+      "building_m2": 1982.71,
       "chunk": [
         5,
         -1
       ],
       "district": "wan_chai",
-      "exceptions": [
-        "building footprint 4.9% is outside the 20-45% target"
-      ],
-      "footprint_pct": 4.9247
+      "exceptions": [],
+      "footprint_pct": 25.8165,
+      "required_lots": 6,
+      "road_m2": 8704.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 747.44,
+      "buildable_m2": 6400.0,
+      "building_lots": 8,
+      "building_m2": 1674.9299,
       "chunk": [
         5,
         0
       ],
       "district": "wan_chai",
-      "exceptions": [
-        "building footprint 4.6% is outside the 20-45% target"
-      ],
-      "footprint_pct": 4.562
+      "exceptions": [],
+      "footprint_pct": 26.1708,
+      "required_lots": 6,
+      "road_m2": 9984.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 880.1899,
+      "buildable_m2": 7680.0,
+      "building_lots": 7,
+      "building_m2": 2051.2498,
       "chunk": [
         5,
         1
       ],
       "district": "wan_chai",
-      "exceptions": [
-        "building footprint 5.4% is outside the 20-45% target"
-      ],
-      "footprint_pct": 5.3723
+      "exceptions": [],
+      "footprint_pct": 26.709,
+      "required_lots": 6,
+      "road_m2": 8704.0
     },
     {
-      "buildable_m2": 16384.0,
+      "buildable_m2": 10240.0,
       "building_lots": 8,
       "building_m2": 2470.6201,
       "chunk": [
@@ -5123,13 +5528,13 @@
         2
       ],
       "district": "wan_chai",
-      "exceptions": [
-        "building footprint 15.1% is outside the 20-45% target"
-      ],
-      "footprint_pct": 15.0795
+      "exceptions": [],
+      "footprint_pct": 24.1271,
+      "required_lots": 6,
+      "road_m2": 6144.0
     },
     {
-      "buildable_m2": 16384.0,
+      "buildable_m2": 10240.0,
       "building_lots": 10,
       "building_m2": 2933.1902,
       "chunk": [
@@ -5137,10 +5542,10 @@
         3
       ],
       "district": "mid_levels",
-      "exceptions": [
-        "building footprint 17.9% is outside the 20-45% target"
-      ],
-      "footprint_pct": 17.9028
+      "exceptions": [],
+      "footprint_pct": 28.6444,
+      "required_lots": 4,
+      "road_m2": 6144.0
     },
     {
       "buildable_m2": 0.0,
@@ -5154,139 +5559,106 @@
       "exceptions": [
         "waterfront: no buildable land"
       ],
-      "footprint_pct": 0.0
+      "footprint_pct": 0.0,
+      "required_lots": 0,
+      "road_m2": 0.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 3,
-      "building_m2": 1094.11,
+      "buildable_m2": 9216.0,
+      "building_lots": 7,
+      "building_m2": 2592.6299,
       "chunk": [
         6,
         -1
       ],
       "district": "wan_chai",
-      "exceptions": [
-        "building footprint 6.7% is outside the 20-45% target"
-      ],
-      "footprint_pct": 6.6779
+      "exceptions": [],
+      "footprint_pct": 28.1318,
+      "required_lots": 6,
+      "road_m2": 7168.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 4,
-      "building_m2": 1263.97,
+      "buildable_m2": 7680.0,
+      "building_lots": 7,
+      "building_m2": 2033.72,
       "chunk": [
         6,
         0
       ],
       "district": "wan_chai",
-      "exceptions": [
-        "building footprint 7.7% is outside the 20-45% target"
-      ],
-      "footprint_pct": 7.7147
+      "exceptions": [],
+      "footprint_pct": 26.4807,
+      "required_lots": 6,
+      "road_m2": 8704.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 4,
-      "building_m2": 1407.6,
+      "buildable_m2": 9216.0,
+      "building_lots": 7,
+      "building_m2": 2525.0601,
       "chunk": [
         6,
         1
       ],
       "district": "wan_chai",
-      "exceptions": [
-        "building footprint 8.6% is outside the 20-45% target"
-      ],
-      "footprint_pct": 8.5913
+      "exceptions": [],
+      "footprint_pct": 27.3987,
+      "required_lots": 6,
+      "road_m2": 7168.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 8,
-      "building_m2": 2376.3398,
+      "buildable_m2": 10160.0,
+      "building_lots": 9,
+      "building_m2": 2549.0598,
       "chunk": [
         6,
         2
       ],
       "district": "wan_chai",
-      "exceptions": [
-        "building footprint 14.5% is outside the 20-45% target"
-      ],
-      "footprint_pct": 14.504
+      "exceptions": [],
+      "footprint_pct": 25.0892,
+      "required_lots": 6,
+      "road_m2": 6224.0
     },
     {
-      "buildable_m2": 16384.0,
-      "building_lots": 6,
-      "building_m2": 1484.5601,
+      "buildable_m2": 12288.0,
+      "building_lots": 12,
+      "building_m2": 3114.3901,
       "chunk": [
         6,
         3
       ],
       "district": "mid_levels",
-      "exceptions": [
-        "building footprint 9.1% is outside the 20-45% target"
-      ],
-      "footprint_pct": 9.061
+      "exceptions": [],
+      "footprint_pct": 25.345,
+      "required_lots": 4,
+      "road_m2": 4096.0
     }
   ],
-  "digest": "31bd5d6d38c7d1bf",
+  "density_contract": {
+    "buildable_definition": "chunk 4 m cells clear of every metamap lane and its 6 m sidewalk, minus the revised seam keep-out",
+    "footprint_max": 0.45,
+    "footprint_min": 0.2,
+    "min_occupied_lots": {
+      "admiralty": 4,
+      "central": 6,
+      "mid_levels": 4,
+      "sheung_wan": 6,
+      "wan_chai": 6
+    },
+    "waterfront_exception": "building_lots == 0 chunks keep a quay and receive pier/park facilities instead of buildings"
+  },
+  "digest": "362f19ca03846001",
   "exceptions": [
-    "chunk(-3,-2): building footprint 13.8% is outside the 20-45% target",
-    "chunk(-3,-1): building footprint 15.4% is outside the 20-45% target",
-    "chunk(-3,0): building footprint 17.4% is outside the 20-45% target",
-    "chunk(-3,1): building footprint 10.3% is outside the 20-45% target",
-    "chunk(-3,2): building footprint 5.3% is outside the 20-45% target",
-    "chunk(-3,3): building footprint 3.6% is outside the 20-45% target",
-    "chunk(-2,-2): building footprint 9.6% is outside the 20-45% target",
-    "chunk(-2,-1): corridor keep-out consumes 2516 m2 of the chunk",
-    "chunk(-2,-1): building footprint 18.7% is outside the 20-45% target",
-    "chunk(-2,0): building footprint 19.8% is outside the 20-45% target",
-    "chunk(-2,1): building footprint 12.6% is outside the 20-45% target",
-    "chunk(-2,2): building footprint 2.9% is outside the 20-45% target",
-    "chunk(-2,3): building footprint 7.6% is outside the 20-45% target",
-    "chunk(-1,-2): building footprint 10.8% is outside the 20-45% target",
-    "chunk(-1,1): building footprint 17.5% is outside the 20-45% target",
-    "chunk(-1,2): building footprint 4.9% is outside the 20-45% target",
-    "chunk(-1,3): building footprint 11.6% is outside the 20-45% target",
-    "chunk(0,-2): building footprint 10.1% is outside the 20-45% target",
-    "chunk(0,1): building footprint 7.2% is outside the 20-45% target",
-    "chunk(0,2): building footprint 6.5% is outside the 20-45% target",
-    "chunk(0,3): building footprint 8.9% is outside the 20-45% target",
-    "chunk(1,-2): building footprint 6.7% is outside the 20-45% target",
-    "chunk(1,-1): building footprint 7.8% is outside the 20-45% target",
-    "chunk(1,0): building footprint 8.9% is outside the 20-45% target",
-    "chunk(1,1): building footprint 7.8% is outside the 20-45% target",
-    "chunk(1,2): building footprint 3.9% is outside the 20-45% target",
-    "chunk(1,3): building footprint 3.9% is outside the 20-45% target",
+    "chunk(-2,-1): corridor keep-out and sidewalks consume 8704 m2 of the chunk",
+    "chunk(-2,0): v0.2.3 parcels already cover 50.7% of buildable land; D6 adds no mass",
     "chunk(2,-2): waterfront: no buildable land",
-    "chunk(2,-1): building footprint 8.3% is outside the 20-45% target",
-    "chunk(2,0): building footprint 6.0% is outside the 20-45% target",
-    "chunk(2,1): building footprint 6.8% is outside the 20-45% target",
-    "chunk(2,2): building footprint 5.6% is outside the 20-45% target",
-    "chunk(2,3): building footprint 6.6% is outside the 20-45% target",
     "chunk(3,-2): waterfront: no buildable land",
     "chunk(3,-1): waterfront: no buildable land",
-    "chunk(3,0): building footprint 4.4% is outside the 20-45% target",
-    "chunk(3,1): building footprint 6.5% is outside the 20-45% target",
-    "chunk(3,2): building footprint 8.2% is outside the 20-45% target",
-    "chunk(3,3): building footprint 10.9% is outside the 20-45% target",
     "chunk(4,-2): waterfront: no buildable land",
     "chunk(4,-1): waterfront: no buildable land",
-    "chunk(4,0): building footprint 5.4% is outside the 20-45% target",
-    "chunk(4,1): building footprint 7.3% is outside the 20-45% target",
-    "chunk(4,2): building footprint 9.7% is outside the 20-45% target",
-    "chunk(4,3): building footprint 16.7% is outside the 20-45% target",
     "chunk(5,-2): waterfront: no buildable land",
-    "chunk(5,-1): building footprint 4.9% is outside the 20-45% target",
-    "chunk(5,0): building footprint 4.6% is outside the 20-45% target",
-    "chunk(5,1): building footprint 5.4% is outside the 20-45% target",
-    "chunk(5,2): building footprint 15.1% is outside the 20-45% target",
-    "chunk(5,3): building footprint 17.9% is outside the 20-45% target",
     "chunk(6,-2): waterfront: no buildable land",
-    "chunk(6,-1): building footprint 6.7% is outside the 20-45% target",
-    "chunk(6,0): building footprint 7.7% is outside the 20-45% target",
-    "chunk(6,1): building footprint 8.6% is outside the 20-45% target",
-    "chunk(6,2): building footprint 14.5% is outside the 20-45% target",
-    "chunk(6,3): building footprint 9.1% is outside the 20-45% target",
-    "lane conflicts citywide: 74 generated lots overlap a metamap carriageway; only the seam and trial blocks were reworked in this wave"
+    "lane conflicts citywide: 74 v0.2.3 parcels overlap a metamap carriageway; every D6-added parcel was rasterised clear of the lanes"
   ],
   "generated_by": "v0.2.4 D: city_chunks::district_plan (regenerate with GTCSA_REGEN_WORLD_FIXTURE=1)",
   "lanes": [
@@ -12680,6 +13052,206 @@
     {
       "archetype": null,
       "center": [
+        -231.0,
+        275.0
+      ],
+      "chunk": [
+        -2,
+        2
+      ],
+      "chunk_id": 0,
+      "content": "clinic",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 11.0,
+      "id": "v024/facility/clinic/-2_2_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        14.0,
+        11.0
+      ],
+      "source": "content",
+      "yaw_rad": 1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        -145.0,
+        447.0
+      ],
+      "chunk": [
+        -2,
+        3
+      ],
+      "chunk_id": 0,
+      "content": "clinic",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 11.0,
+      "id": "v024/facility/clinic/-2_3_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        14.0,
+        11.0
+      ],
+      "source": "content",
+      "yaw_rad": 1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        -369.0,
+        25.0
+      ],
+      "chunk": [
+        -3,
+        0
+      ],
+      "chunk_id": 0,
+      "content": "clinic",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 11.0,
+      "id": "v024/facility/clinic/-3_0_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        14.0,
+        11.0
+      ],
+      "source": "content",
+      "yaw_rad": 3.1416
+    },
+    {
+      "archetype": null,
+      "center": [
+        37.0,
+        165.0
+      ],
+      "chunk": [
+        0,
+        1
+      ],
+      "chunk_id": 0,
+      "content": "clinic",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 11.0,
+      "id": "v024/facility/clinic/0_1_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        14.0,
+        11.0
+      ],
+      "source": "content",
+      "yaw_rad": 0.0
+    },
+    {
+      "archetype": null,
+      "center": [
+        225.0,
+        37.0
+      ],
+      "chunk": [
+        1,
+        0
+      ],
+      "chunk_id": 0,
+      "content": "clinic",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 11.0,
+      "id": "v024/facility/clinic/1_0_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        14.0,
+        11.0
+      ],
+      "source": "content",
+      "yaw_rad": 3.1416
+    },
+    {
+      "archetype": null,
+      "center": [
+        525.0,
+        399.0
+      ],
+      "chunk": [
+        4,
+        3
+      ],
+      "chunk_id": 0,
+      "content": "clinic",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 11.0,
+      "id": "v024/facility/clinic/4_3_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        14.0,
+        11.0
+      ],
+      "source": "content",
+      "yaw_rad": 1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        695.0,
+        157.0
+      ],
+      "chunk": [
+        5,
+        1
+      ],
+      "chunk_id": 0,
+      "content": "clinic",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 11.0,
+      "id": "v024/facility/clinic/5_1_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        14.0,
+        11.0
+      ],
+      "source": "content",
+      "yaw_rad": -1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        879.0,
+        -41.0
+      ],
+      "chunk": [
+        6,
+        -1
+      ],
+      "chunk_id": 0,
+      "content": "clinic",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 11.0,
+      "id": "v024/facility/clinic/6_-1_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        14.0,
+        11.0
+      ],
+      "source": "content",
+      "yaw_rad": 0.0
+    },
+    {
+      "archetype": null,
+      "center": [
         -228.0437,
         2.0642
       ],
@@ -12701,6 +13273,106 @@
       ],
       "source": "content",
       "yaw_rad": 0.1061
+    },
+    {
+      "archetype": null,
+      "center": [
+        -221.0,
+        149.0
+      ],
+      "chunk": [
+        -2,
+        1
+      ],
+      "chunk_id": 0,
+      "content": "fire_station",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 9.6,
+      "id": "v024/facility/fire_station/-2_1_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        16.0,
+        12.0
+      ],
+      "source": "content",
+      "yaw_rad": 1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        361.0,
+        35.0
+      ],
+      "chunk": [
+        2,
+        0
+      ],
+      "chunk_id": 0,
+      "content": "fire_station",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 9.6,
+      "id": "v024/facility/fire_station/2_0_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        16.0,
+        12.0
+      ],
+      "source": "content",
+      "yaw_rad": 3.1416
+    },
+    {
+      "archetype": null,
+      "center": [
+        355.0,
+        469.0
+      ],
+      "chunk": [
+        2,
+        3
+      ],
+      "chunk_id": 0,
+      "content": "fire_station",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 9.6,
+      "id": "v024/facility/fire_station/2_3_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        16.0,
+        12.0
+      ],
+      "source": "content",
+      "yaw_rad": 1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        427.0,
+        335.0
+      ],
+      "chunk": [
+        3,
+        2
+      ],
+      "chunk_id": 0,
+      "content": "fire_station",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 9.6,
+      "id": "v024/facility/fire_station/3_2_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        16.0,
+        12.0
+      ],
+      "source": "content",
+      "yaw_rad": -1.5708
     },
     {
       "archetype": null,
@@ -12755,27 +13427,727 @@
     {
       "archetype": null,
       "center": [
-        512.0,
-        -60.0
+        341.0,
+        -245.0
+      ],
+      "chunk": [
+        2,
+        -2
+      ],
+      "chunk_id": 0,
+      "content": "pier_promenade",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 1.2,
+      "id": "v024/facility/pier_promenade/2_-2_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        40.0,
+        10.0
+      ],
+      "source": "content",
+      "yaw_rad": 0.0
+    },
+    {
+      "archetype": null,
+      "center": [
+        409.0,
+        -245.0
+      ],
+      "chunk": [
+        3,
+        -2
+      ],
+      "chunk_id": 0,
+      "content": "pier_promenade",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 1.2,
+      "id": "v024/facility/pier_promenade/3_-2_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        40.0,
+        10.0
+      ],
+      "source": "content",
+      "yaw_rad": 0.0
+    },
+    {
+      "archetype": null,
+      "center": [
+        821.0,
+        -245.0
+      ],
+      "chunk": [
+        6,
+        -2
+      ],
+      "chunk_id": 0,
+      "content": "pier_promenade",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 1.2,
+      "id": "v024/facility/pier_promenade/6_-2_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        40.0,
+        10.0
+      ],
+      "source": "content",
+      "yaw_rad": 0.0
+    },
+    {
+      "archetype": null,
+      "center": [
+        -23.0,
+        201.0
+      ],
+      "chunk": [
+        -1,
+        1
+      ],
+      "chunk_id": 0,
+      "content": "plaza",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 3.4,
+      "id": "v024/facility/plaza/-1_1_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        10.0
+      ],
+      "source": "content",
+      "yaw_rad": 0.0
+    },
+    {
+      "archetype": null,
+      "center": [
+        -117.0,
+        357.0
+      ],
+      "chunk": [
+        -1,
+        2
+      ],
+      "chunk_id": 0,
+      "content": "plaza",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 3.4,
+      "id": "v024/facility/plaza/-1_2_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        10.0
+      ],
+      "source": "content",
+      "yaw_rad": 1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        -369.0,
+        -55.0
+      ],
+      "chunk": [
+        -3,
+        -1
+      ],
+      "chunk_id": 0,
+      "content": "plaza",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 3.4,
+      "id": "v024/facility/plaza/-3_-1_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        10.0
+      ],
+      "source": "content",
+      "yaw_rad": 0.0
+    },
+    {
+      "archetype": null,
+      "center": [
+        -289.0,
+        461.0
+      ],
+      "chunk": [
+        -3,
+        3
+      ],
+      "chunk_id": 0,
+      "content": "plaza",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 3.4,
+      "id": "v024/facility/plaza/-3_3_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        10.0
+      ],
+      "source": "content",
+      "yaw_rad": 1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        237.0,
+        -245.0
+      ],
+      "chunk": [
+        1,
+        -2
+      ],
+      "chunk_id": 0,
+      "content": "plaza",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 3.4,
+      "id": "v024/facility/plaza/1_-2_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        10.0
+      ],
+      "source": "content",
+      "yaw_rad": 0.0
+    },
+    {
+      "archetype": null,
+      "center": [
+        235.0,
+        417.0
+      ],
+      "chunk": [
+        1,
+        3
+      ],
+      "chunk_id": 0,
+      "content": "plaza",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 3.4,
+      "id": "v024/facility/plaza/1_3_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        10.0
+      ],
+      "source": "content",
+      "yaw_rad": 1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        429.0,
+        19.0
+      ],
+      "chunk": [
+        3,
+        0
+      ],
+      "chunk_id": 0,
+      "content": "plaza",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 3.4,
+      "id": "v024/facility/plaza/3_0_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        10.0
+      ],
+      "source": "content",
+      "yaw_rad": 3.1416
+    },
+    {
+      "archetype": null,
+      "center": [
+        523.0,
+        -113.0
+      ],
+      "chunk": [
+        4,
+        -1
+      ],
+      "chunk_id": 0,
+      "content": "plaza",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 3.4,
+      "id": "v024/facility/plaza/4_-1_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        10.0
+      ],
+      "source": "content",
+      "yaw_rad": 1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        549.0,
+        147.0
+      ],
+      "chunk": [
+        4,
+        1
+      ],
+      "chunk_id": 0,
+      "content": "plaza",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 3.4,
+      "id": "v024/facility/plaza/4_1_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        10.0
+      ],
+      "source": "content",
+      "yaw_rad": -1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        611.0,
+        367.0
+      ],
+      "chunk": [
+        4,
+        2
+      ],
+      "chunk_id": 0,
+      "content": "plaza",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 3.4,
+      "id": "v024/facility/plaza/4_2_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        10.0
+      ],
+      "source": "content",
+      "yaw_rad": -1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        671.0,
+        -245.0
+      ],
+      "chunk": [
+        5,
+        -2
+      ],
+      "chunk_id": 0,
+      "content": "plaza",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 3.4,
+      "id": "v024/facility/plaza/5_-2_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        10.0
+      ],
+      "source": "content",
+      "yaw_rad": 0.0
+    },
+    {
+      "archetype": null,
+      "center": [
+        665.0,
+        435.0
+      ],
+      "chunk": [
+        5,
+        3
+      ],
+      "chunk_id": 0,
+      "content": "plaza",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 3.4,
+      "id": "v024/facility/plaza/5_3_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        10.0
+      ],
+      "source": "content",
+      "yaw_rad": 1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        -35.0,
+        465.0
+      ],
+      "chunk": [
+        -1,
+        3
+      ],
+      "chunk_id": 0,
+      "content": "pocket_park",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 0.9,
+      "id": "v024/facility/pocket_park/-1_3_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        12.0
+      ],
+      "source": "content",
+      "yaw_rad": 1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        -361.0,
+        -243.0
+      ],
+      "chunk": [
+        -3,
+        -2
+      ],
+      "chunk_id": 0,
+      "content": "pocket_park",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 0.9,
+      "id": "v024/facility/pocket_park/-3_-2_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        12.0
+      ],
+      "source": "content",
+      "yaw_rad": 0.0
+    },
+    {
+      "archetype": null,
+      "center": [
+        -359.0,
+        145.0
+      ],
+      "chunk": [
+        -3,
+        1
+      ],
+      "chunk_id": 0,
+      "content": "pocket_park",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 0.9,
+      "id": "v024/facility/pocket_park/-3_1_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        12.0
+      ],
+      "source": "content",
+      "yaw_rad": -1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        -285.0,
+        359.0
+      ],
+      "chunk": [
+        -3,
+        2
+      ],
+      "chunk_id": 0,
+      "content": "pocket_park",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 0.9,
+      "id": "v024/facility/pocket_park/-3_2_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        12.0
+      ],
+      "source": "content",
+      "yaw_rad": -1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        93.0,
+        -143.0
+      ],
+      "chunk": [
+        0,
+        -2
+      ],
+      "chunk_id": 0,
+      "content": "pocket_park",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 0.9,
+      "id": "v024/facility/pocket_park/0_-2_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        12.0
+      ],
+      "source": "content",
+      "yaw_rad": 3.1416
+    },
+    {
+      "archetype": null,
+      "center": [
+        241.0,
+        287.0
+      ],
+      "chunk": [
+        1,
+        2
+      ],
+      "chunk_id": 0,
+      "content": "pocket_park",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 0.9,
+      "id": "v024/facility/pocket_park/1_2_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        12.0
+      ],
+      "source": "content",
+      "yaw_rad": -1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        369.0,
+        -107.0
+      ],
+      "chunk": [
+        2,
+        -1
+      ],
+      "chunk_id": 0,
+      "content": "pocket_park",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 0.9,
+      "id": "v024/facility/pocket_park/2_-1_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        12.0
+      ],
+      "source": "content",
+      "yaw_rad": 1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        395.0,
+        -113.0
       ],
       "chunk": [
         3,
         -1
       ],
-      "chunk_id": 100,
-      "content": "pier_promenade",
+      "chunk_id": 0,
+      "content": "pocket_park",
       "floors": 1,
       "frontage_station_m": null,
-      "height_m": 1.2,
-      "id": "v024/facility/pier_promenade_wan_chai",
+      "height_m": 0.9,
+      "id": "v024/facility/pocket_park/3_-1_0",
       "kind": "facility",
-      "owner": "shared_boundary",
+      "owner": "generated",
       "size": [
-        60.0,
+        18.0,
+        12.0
+      ],
+      "source": "content",
+      "yaw_rad": -1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        457.0,
+        495.0
+      ],
+      "chunk": [
+        3,
+        3
+      ],
+      "chunk_id": 0,
+      "content": "pocket_park",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 0.9,
+      "id": "v024/facility/pocket_park/3_3_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        12.0
+      ],
+      "source": "content",
+      "yaw_rad": -1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        527.0,
+        -245.0
+      ],
+      "chunk": [
+        4,
+        -2
+      ],
+      "chunk_id": 0,
+      "content": "pocket_park",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 0.9,
+      "id": "v024/facility/pocket_park/4_-2_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
         12.0
       ],
       "source": "content",
       "yaw_rad": 0.0
+    },
+    {
+      "archetype": null,
+      "center": [
+        697.0,
+        55.0
+      ],
+      "chunk": [
+        5,
+        0
+      ],
+      "chunk_id": 0,
+      "content": "pocket_park",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 0.9,
+      "id": "v024/facility/pocket_park/5_0_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        12.0
+      ],
+      "source": "content",
+      "yaw_rad": -1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        833.0,
+        65.0
+      ],
+      "chunk": [
+        6,
+        0
+      ],
+      "chunk_id": 0,
+      "content": "pocket_park",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 0.9,
+      "id": "v024/facility/pocket_park/6_0_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        12.0
+      ],
+      "source": "content",
+      "yaw_rad": 0.0
+    },
+    {
+      "archetype": null,
+      "center": [
+        855.0,
+        183.0
+      ],
+      "chunk": [
+        6,
+        1
+      ],
+      "chunk_id": 0,
+      "content": "pocket_park",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 0.9,
+      "id": "v024/facility/pocket_park/6_1_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        12.0
+      ],
+      "source": "content",
+      "yaw_rad": 0.0
+    },
+    {
+      "archetype": null,
+      "center": [
+        847.0,
+        361.0
+      ],
+      "chunk": [
+        6,
+        2
+      ],
+      "chunk_id": 0,
+      "content": "pocket_park",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 0.9,
+      "id": "v024/facility/pocket_park/6_2_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        12.0
+      ],
+      "source": "content",
+      "yaw_rad": 1.5708
     },
     {
       "archetype": null,
@@ -12805,6 +14177,131 @@
     {
       "archetype": null,
       "center": [
+        -59.0,
+        -155.0
+      ],
+      "chunk": [
+        -1,
+        -2
+      ],
+      "chunk_id": 0,
+      "content": "police_station",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 9.0,
+      "id": "v024/facility/police_station/-1_-2_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        14.0
+      ],
+      "source": "content",
+      "yaw_rad": 3.1416
+    },
+    {
+      "archetype": null,
+      "center": [
+        -225.0,
+        -143.0
+      ],
+      "chunk": [
+        -2,
+        -2
+      ],
+      "chunk_id": 0,
+      "content": "police_station",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 9.0,
+      "id": "v024/facility/police_station/-2_-2_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        14.0
+      ],
+      "source": "content",
+      "yaw_rad": 1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        269.0,
+        153.0
+      ],
+      "chunk": [
+        2,
+        1
+      ],
+      "chunk_id": 0,
+      "content": "police_station",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 9.0,
+      "id": "v024/facility/police_station/2_1_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        14.0
+      ],
+      "source": "content",
+      "yaw_rad": -1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        365.0,
+        353.0
+      ],
+      "chunk": [
+        2,
+        2
+      ],
+      "chunk_id": 0,
+      "content": "police_station",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 9.0,
+      "id": "v024/facility/police_station/2_2_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        14.0
+      ],
+      "source": "content",
+      "yaw_rad": 1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        441.0,
+        155.0
+      ],
+      "chunk": [
+        3,
+        1
+      ],
+      "chunk_id": 0,
+      "content": "police_station",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 9.0,
+      "id": "v024/facility/police_station/3_1_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        18.0,
+        14.0
+      ],
+      "source": "content",
+      "yaw_rad": -1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
         -141.7313,
         -34.5644
       ],
@@ -12826,6 +14323,181 @@
       ],
       "source": "content",
       "yaw_rad": -0.1651
+    },
+    {
+      "archetype": null,
+      "center": [
+        -141.0,
+        45.0
+      ],
+      "chunk": [
+        -2,
+        0
+      ],
+      "chunk_id": 0,
+      "content": "public_toilet",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 3.0,
+      "id": "v024/facility/public_toilet/-2_0_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        6.0,
+        6.0
+      ],
+      "source": "content",
+      "yaw_rad": 1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        19.0,
+        337.0
+      ],
+      "chunk": [
+        0,
+        2
+      ],
+      "chunk_id": 0,
+      "content": "public_toilet",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 3.0,
+      "id": "v024/facility/public_toilet/0_2_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        6.0,
+        6.0
+      ],
+      "source": "content",
+      "yaw_rad": 3.1416
+    },
+    {
+      "archetype": null,
+      "center": [
+        89.0,
+        459.0
+      ],
+      "chunk": [
+        0,
+        3
+      ],
+      "chunk_id": 0,
+      "content": "public_toilet",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 3.0,
+      "id": "v024/facility/public_toilet/0_3_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        6.0,
+        6.0
+      ],
+      "source": "content",
+      "yaw_rad": -1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        227.0,
+        195.0
+      ],
+      "chunk": [
+        1,
+        1
+      ],
+      "chunk_id": 0,
+      "content": "public_toilet",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 3.0,
+      "id": "v024/facility/public_toilet/1_1_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        6.0,
+        6.0
+      ],
+      "source": "content",
+      "yaw_rad": 0.0
+    },
+    {
+      "archetype": null,
+      "center": [
+        599.0,
+        39.0
+      ],
+      "chunk": [
+        4,
+        0
+      ],
+      "chunk_id": 0,
+      "content": "public_toilet",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 3.0,
+      "id": "v024/facility/public_toilet/4_0_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        6.0,
+        6.0
+      ],
+      "source": "content",
+      "yaw_rad": 1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        675.0,
+        303.0
+      ],
+      "chunk": [
+        5,
+        2
+      ],
+      "chunk_id": 0,
+      "content": "public_toilet",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 3.0,
+      "id": "v024/facility/public_toilet/5_2_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        6.0,
+        6.0
+      ],
+      "source": "content",
+      "yaw_rad": 1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        817.0,
+        491.0
+      ],
+      "chunk": [
+        6,
+        3
+      ],
+      "chunk_id": 0,
+      "content": "public_toilet",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 3.0,
+      "id": "v024/facility/public_toilet/6_3_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        6.0,
+        6.0
+      ],
+      "source": "content",
+      "yaw_rad": 1.5708
     },
     {
       "archetype": null,
@@ -12855,6 +14527,56 @@
     {
       "archetype": null,
       "center": [
+        239.0,
+        -89.0
+      ],
+      "chunk": [
+        1,
+        -1
+      ],
+      "chunk_id": 0,
+      "content": "tram_stop",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 3.2,
+      "id": "v024/facility/tram_stop/1_-1_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        16.0,
+        3.0
+      ],
+      "source": "content",
+      "yaw_rad": 1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
+        755.0,
+        -63.0
+      ],
+      "chunk": [
+        5,
+        -1
+      ],
+      "chunk_id": 0,
+      "content": "tram_stop",
+      "floors": 1,
+      "frontage_station_m": null,
+      "height_m": 3.2,
+      "id": "v024/facility/tram_stop/5_-1_0",
+      "kind": "facility",
+      "owner": "generated",
+      "size": [
+        16.0,
+        3.0
+      ],
+      "source": "content",
+      "yaw_rad": -1.5708
+    },
+    {
+      "archetype": null,
+      "center": [
         -190.4182,
         -21.8822
       ],
@@ -12876,6 +14598,56 @@
       ],
       "source": "content",
       "yaw_rad": -0.0276
+    },
+    {
+      "archetype": "tong_lau_shophouse",
+      "center": [
+        -241.0,
+        -94.0
+      ],
+      "chunk": [
+        -2,
+        -1
+      ],
+      "chunk_id": 900,
+      "content": null,
+      "floors": 5,
+      "frontage_station_m": null,
+      "height_m": 17.4,
+      "id": "v024/lot/fill/-2_-1_0",
+      "kind": "building",
+      "owner": "generated",
+      "size": [
+        18.0,
+        14.0
+      ],
+      "source": "created",
+      "yaw_rad": 0.0
+    },
+    {
+      "archetype": "mid_rise_residential",
+      "center": [
+        -211.0,
+        -59.0
+      ],
+      "chunk": [
+        -2,
+        -1
+      ],
+      "chunk_id": 900,
+      "content": null,
+      "floors": 24,
+      "frontage_station_m": null,
+      "height_m": 74.5,
+      "id": "v024/lot/fill/-2_-1_1",
+      "kind": "building",
+      "owner": "generated",
+      "size": [
+        18.0,
+        14.0
+      ],
+      "source": "created",
+      "yaw_rad": 0.0
     },
     {
       "archetype": "waterfront_warehouse",
