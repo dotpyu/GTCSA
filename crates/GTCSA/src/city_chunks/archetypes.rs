@@ -550,7 +550,7 @@ impl MeshBuilder {
         }
     }
 
-    fn quad(&mut self, points: [Vec3; 4], uvs: [Vec2; 4], normals: [Vec3; 4]) {
+    pub(crate) fn quad(&mut self, points: [Vec3; 4], uvs: [Vec2; 4], normals: [Vec3; 4]) {
         let face_normal = (normals[0] + normals[1] + normals[2] + normals[3]).normalize_or_zero();
         let frame = self.face_frame(
             [points[0], points[1], points[2]],
@@ -564,7 +564,7 @@ impl MeshBuilder {
         self.indices.extend_from_slice(&[a, b, c, a, c, d]);
     }
 
-    fn tri(&mut self, points: [Vec3; 3], uvs: [Vec2; 3], normal: Vec3) {
+    pub(crate) fn tri(&mut self, points: [Vec3; 3], uvs: [Vec2; 3], normal: Vec3) {
         let frame = self.face_frame(points, uvs, normal);
         let a = self.vertex(points[0], normal, uvs[0], frame);
         let b = self.vertex(points[1], normal, uvs[1], frame);
@@ -591,7 +591,7 @@ pub(crate) enum UvMode {
 const ATLAS_ISLAND_PAD: f32 = 0.03;
 
 #[inline]
-fn atlas_tile(tile: u8) -> (f32, f32, f32) {
+pub(crate) fn atlas_tile(tile: u8) -> (f32, f32, f32) {
     // A 0.5% inset avoids bilinear bleeding between neighbouring atlas cells.
     const GRID: f32 = 4.0;
     const INSET: f32 = 0.005;
@@ -610,7 +610,7 @@ fn atlas_tile(tile: u8) -> (f32, f32, f32) {
 /// mapping normalises it into its padded cell, so interpolation stays inside a
 /// single material family even on a 61 m ground plate.
 #[inline]
-fn uv_point(mode: UvMode, base: Vec2, face_extent: Vec2) -> Vec2 {
+pub(crate) fn uv_point(mode: UvMode, base: Vec2, face_extent: Vec2) -> Vec2 {
     match mode {
         UvMode::Tiled => Vec2::new(base.x / STOREY_MODULE_M, base.y / STOREY_MODULE_M),
         UvMode::AtlasIsland(tile) => {

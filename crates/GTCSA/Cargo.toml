@@ -21,6 +21,11 @@ engine_audio = { path = "../engine_audio" }
 engine_physics = { path = "../engine_physics" }
 engine_render = { path = "../engine_render" }
 
+# Headless lavapipe capture for the isolated W3 prototype evidence.
+[dev-dependencies]
+pollster.workspace = true
+wgpu.workspace = true
+
 # Windows-only resource compiler: embeds assets/icon/gtcsa.ico + version info.
 [target.'cfg(windows)'.build-dependencies]
 winres = "0.1"

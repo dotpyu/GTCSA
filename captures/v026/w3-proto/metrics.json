@@ -1,0 +1,164 @@
+{
+  "atlas_inputs": "unchanged: the existing twelve CC0 facade packs; no new bitmap",
+  "captures": [
+    {
+      "file": "lineup_elevation.png",
+      "pose": "[0,22,-185] -> [0,20,0], vertical FOV 24 deg, t=13.5"
+    },
+    {
+      "file": "lineup_eye.png",
+      "pose": "[-36,1.72,-28] -> [-18,7,-4], vertical FOV 58 deg, t=13.5"
+    },
+    {
+      "file": "crescent_arcade.png",
+      "pose": "[-46,1.65,-30] -> [-56,3.4,-6], vertical FOV 52 deg, t=13.5"
+    },
+    {
+      "file": "service_base.png",
+      "pose": "[46,1.65,-30] -> [56,3.6,-7], vertical FOV 52 deg, t=13.5"
+    },
+    {
+      "file": "skew_link.png",
+      "pose": "[0,6.8,36] -> [0,8,60], vertical FOV 46 deg, t=13.5"
+    },
+    {
+      "file": "lod_ladder.png",
+      "pose": "[140,20,40] -> [140,20,200], vertical FOV 22 deg, t=13.5"
+    }
+  ],
+  "hdr_path": "unchanged (Renderer HDR/PBR capture path, no new shader)",
+  "masses": [
+    {
+      "batches": 5,
+      "bounds_max": [
+        8.120569229125977,
+        42.69999694824219,
+        5.199999809265137
+      ],
+      "bounds_min": [
+        -8.120569229125977,
+        0.0,
+        -5.200000762939453
+      ],
+      "door_voids": 3,
+      "lod": "High",
+      "proxies": 33,
+      "recipe": "w3_crescent_podium",
+      "triangles": 414
+    },
+    {
+      "batches": 5,
+      "bounds_max": [
+        8.800000190734863,
+        29.150001525878906,
+        5.800000190734863
+      ],
+      "bounds_min": [
+        -8.800000190734863,
+        0.0,
+        -5.800000190734863
+      ],
+      "door_voids": 2,
+      "lod": "High",
+      "proxies": 33,
+      "recipe": "w3_terraced_slab",
+      "triangles": 658
+    },
+    {
+      "batches": 5,
+      "bounds_max": [
+        10.0,
+        46.0,
+        7.0
+      ],
+      "bounds_min": [
+        -10.0,
+        0.0,
+        -7.789999961853027
+      ],
+      "door_voids": 4,
+      "lod": "High",
+      "proxies": 33,
+      "recipe": "w3_perforated_megablock",
+      "triangles": 522
+    },
+    {
+      "batches": 5,
+      "bounds_max": [
+        10.0,
+        28.0,
+        7.0
+      ],
+      "bounds_min": [
+        -10.0,
+        0.0,
+        -7.0
+      ],
+      "door_voids": 2,
+      "lod": "High",
+      "proxies": 34,
+      "recipe": "w3_recessed_service_base",
+      "triangles": 200
+    },
+    {
+      "batches": 3,
+      "grade": 0.0923076793551445,
+      "lod": "High",
+      "proxies": 1,
+      "recipe": "w3_skew_link",
+      "run_m": 13.0,
+      "triangles": 24,
+      "yaw_rad": -0.0
+    }
+  ],
+  "reference_log": [
+    {
+      "design_test": "0.9 m deck, 1:8 grade rejection and blocked-volume rejection in skew_span.",
+      "file": "target_look/targetlook2.tiff",
+      "inference": "Spans must be thin relative to their clearance and read as separate decks.",
+      "visible_fact": "A crossing reads through a dark arcade soffit, a mid-height span and a guideway above."
+    },
+    {
+      "design_test": "0.45 m recessed street wall plus spandrel/mullion grid; far LOD keeps the silhouette.",
+      "file": "target_look/targetlook3.tiff",
+      "inference": "Perforation is a deep reveal grid, not a flat texture.",
+      "visible_fact": "Ochre perforated panels sit over a darker base with teal diagonal bracing."
+    },
+    {
+      "design_test": "Recessed service base with a 3.2 m undercroft and face-flush piers.",
+      "file": "target_look/targetlook4.tiff",
+      "inference": "A service base and an upper public frontage can share one footprint.",
+      "visible_fact": "One building carries two street levels with retaining walls and a round crown above."
+    },
+    {
+      "design_test": "MIN_AISLE_M 2.4 tested against proxies and triangles at every recipe.",
+      "file": "target_look/targetlook1.tiff",
+      "inference": "Overhead detail must not consume the walking aisle.",
+      "visible_fact": "Lantern and cable layers hang above a market aisle roughly three metres wide."
+    },
+    {
+      "design_test": "Crescent footprint is a trapezoid rounded per LOD step count.",
+      "file": "target_look/city_plan.png",
+      "inference": "A rounded wedge podium is a legitimate junction massing, not a rectangle plus paint.",
+      "visible_fact": "Trunk routes bend around irregular blocks and form wedges at junctions."
+    }
+  ],
+  "reference_status": "target_look/ supplied at 4455a2ef (city_plan.png + targetlook1-4.tiff, byte-exact); used for proportions and section reading only, never traced or sampled",
+  "remaining_blocked": [
+    "Same-pose v0.2.5 baseline comparison: baseline poses exist in captures/v025-w3-city/REPORT.md, but the rebuilt street and final W3 kit do not exist in this prototype branch.",
+    "Greybox sign-off (two differing frontages + identifiable landmark) needs W4 integration of the prototype recipes.",
+    "Sign-on/sign-off A/B: Wave 1 prototypes carry no tenancy boards; v0.2.5 sign ownership is untouched.",
+    "Real-GPU comparison: these captures are lavapipe evidence for shape and scale only."
+  ],
+  "renderer": "lavapipe software Vulkan, 960x540, QualityPreset::Performance, exposure lock 0.6",
+  "runtime_draw_budget_impact": {
+    "far_tri_budget_per_chunk": 1500,
+    "high_submission_budget": 64,
+    "prototype_high_batches_per_parcel_max": 5,
+    "reason": "prototype module is not referenced by chunk emission or main.rs",
+    "world_draws_delta": 0
+  },
+  "source": "crates/GTCSA/src/city_chunks/massing_proto.rs",
+  "status": "Wave 1 prototypes only; not registered in build_hk_city_map",
+  "time_of_day": 13.5
+}
