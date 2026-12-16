@@ -6,17 +6,23 @@
  "district_id": "hk026:district:mid_levels",
  "label": "Mid-Levels",
  "owner": "d5",
- "lane": "P9",
- "gate": "contract",
- "base_commit": "5401be0db8f42f17f9483bd250e050bacfb51c34",
- "base_branch": "origin/v026/w2-w0",
- "branch": "v026/w2-districts",
- "authored_utc": "2026-12-16",
- "author": "Level Designer (D1-D5 district lane, Wave 2 P9)",
+ "lane": "W3-D5",
+ "gate": "playable-detail",
+ "base_commit": "5d4e42f47e202809594ef758c18589cfd44e5682",
+ "base_branch": "v026/w2-integration",
+ "branch": "v026/w3-d5-mid-levels",
+ "authored_utc": "2026-12-17",
+ "author": "Level Designer (D5 mid_levels, Wave 3)",
  "environment": {
-  "gpu": "no /dev/dri, no vulkaninfo; no GPU/Vulkan in this sandbox; all captures are CPU vector greybox",
-  "push": "no credentials; git push --dry-run fails 'could not read Username'; stage bundle+patch",
-  "mirror": "Pillow+cairosvg installed only in /tmp/refvenv from https://pypi.tuna.tsinghua.edu.cn/simple (host-only, never committed)"
+  "gpu": "no /dev/dri, no vulkaninfo; no GPU/Vulkan in this sandbox; no frame was rendered by the engine",
+  "push": "no credentials; commit locally and export a git bundle",
+  "mirror": "all package downloads via https://pypi.tuna.tsinghua.edu.cn/simple (host-only, not committed)",
+  "engine_skip": [
+   "podium uphill-entry / lower-exit walk (needs a running engine surface)",
+   "A-lane return drive wheel-contact run (needs engine physics + GPU)",
+   "backlit low-angle, reverse/service and camera-height captures",
+   "sign-on / sign-off A/B (no sign-emission toggle exists in main.rs; W4/W3 own the flag)"
+  ]
  },
  "reference_policy": "read-only; city_plan.png is third-party mood only and is not traced; no image bytes copied/committed",
  "footprint": {
@@ -285,35 +291,195 @@
   "sha256": "08f4a5f1d62830c0bb9c6ed0d0248bb8f6d34b535f33337fbc2bd2b2f9e3c06d",
   "provenance": "team_supplied_district_look",
   "authoritative_plan": false,
-  "visible_fact": "A diagonal overhead route crosses the frame from upper left; a round crown/billboard closes the right side; cables and fans hang against a low sun in a gap between towers.",
-  "inference": "A round silhouette terminating the diagonal is the district landmark; the two street levels must read from below as a stepped base, not as one tall wall.",
-  "design_or_test": "Put the round crown at the east end of the upper terrace walk, cut a sunken 0.1 m loading lane into the 6.0 m terrace, and test an uphill entrance and a different-elevation exit plus the reverse low-angle view from the lower service lane.",
+  "visible_fact": "A diagonal overhead guideway crosses the frame from upper left; a round crown/billboard closes the right side; fan arrays and cable runs hang against a low sun in the gap between towers.",
+  "inference": "The round crown terminating the diagonal is the district landmark, and the lower street under the guideway reads as a service level beneath the terrace, not as one tall wall.",
+  "design_or_test": "Put the crescent crown at the east end of the upper terrace walk, cut a 0.1 m service lane 5.9 m below the 6.0 m terrace, and test an uphill public entrance, a different-elevation exit, a 72 m return grade and the reverse low-angle view from the lower lane.",
   "camera_pose": {
    "pos": [
-    32.0,
-    1.7,
-    300.0
+    370.0,
+    1.8,
+    292.0
    ],
-   "yaw_rad": -1.22,
-   "pitch_rad": 0.15,
+   "yaw_rad": -0.896,
+   "pitch_rad": 0.53,
    "fov_deg": 70.0,
-   "note": "Proposed lower reverse view; unshot, no GPU/Vulkan."
+   "note": "Backlit low-angle view from the lower service lane toward the crown; unshot, no GPU/Vulkan."
   },
   "secondary_pose": {
    "pos": [
-    -39.0,
-    6.0,
-    330.0
+    184.0,
+    1.8,
+    296.0
    ],
-   "yaw_rad": 1.13,
-   "pitch_rad": -0.05,
+   "yaw_rad": 3.1416,
+   "pitch_rad": 0.05,
    "fov_deg": 70.0,
-   "note": "Uphill terrace pose looking back down P3."
+   "note": "Reverse/service view out of the lower loading door toward the retaining wall."
   }
  },
  "parcels": [
   {
-   "id": "hk026:parcel:mid_levels:two_level_podium",
+   "id": "hk026:parcel:ml_two_level_west",
+   "chunk": "hk026:chunk:-3,2",
+   "use": "stepped_terrace_two_level",
+   "polygon_xz": [
+    [
+     -384,
+     332
+    ],
+    [
+     -348,
+     332
+    ],
+    [
+     -348,
+     380
+    ],
+    [
+     -384,
+     380
+    ]
+   ],
+   "area_m2": 1728.0,
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "silhouette": "stepped_terrace_setback",
+   "frontage": [
+    "lower_service_lane",
+    "terrace_walk"
+   ],
+   "frontage_condition": "arcade",
+   "doors": 2,
+   "recipe": "stepped_terrace",
+   "height_above_terrace_m": 34.0,
+   "lower_door_xyz": [
+    -366.0,
+    0.1,
+    332.0
+   ],
+   "upper_door_xyz": [
+    -366.0,
+    6.0,
+    380.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "south",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      -366,
+      332
+     ],
+     [
+      -366,
+      291
+     ],
+     [
+      -354,
+      291
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_a"
+   },
+   "reason": "Two street levels in one building: lower loading door at 0.1 m on the sunken service lane, uphill public entrance at 6.0 m on the terrace walk, with a stepped foundation and a 1.2 m retaining edge between them."
+  },
+  {
+   "id": "hk026:parcel:ml_service_megablock",
+   "chunk": "hk026:chunk:-2,2",
+   "use": "perforated_megablock_two_level",
+   "polygon_xz": [
+    [
+     -164,
+     300
+    ],
+    [
+     -128,
+     300
+    ],
+    [
+     -128,
+     380
+    ],
+    [
+     -164,
+     380
+    ]
+   ],
+   "area_m2": 2880.0,
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "silhouette": "perforated_megablock",
+   "frontage": [
+    "lower_service_lane",
+    "terrace_walk"
+   ],
+   "frontage_condition": "service",
+   "doors": 2,
+   "recipe": "perforated_megablock",
+   "height_above_terrace_m": 52.0,
+   "lower_door_xyz": [
+    -146.0,
+    0.1,
+    300.0
+   ],
+   "upper_door_xyz": [
+    -146.0,
+    6.0,
+    380.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "south",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      -146,
+      300
+     ],
+     [
+      -146,
+      291
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_a"
+   },
+   "reason": "Two street levels in one building: lower loading door at 0.1 m on the sunken service lane, uphill public entrance at 6.0 m on the terrace walk, with a stepped foundation and a 1.2 m retaining edge between them."
+  },
+  {
+   "id": "hk026:parcel:ml_two_level_podium",
+   "chunk": "hk026:chunk:1,2",
+   "use": "two_level_service_podium",
    "polygon_xz": [
     [
      144,
@@ -333,21 +499,295 @@
     ]
    ],
    "area_m2": 5760.0,
-   "use": "two_level_podium",
-   "levels": [
+   "levels_m": [
     0.1,
     6.0
    ],
-   "silhouette": "stepped_two_level_podium",
-   "frontage_on": [
-    "hk026:proposed:terrace_walk",
-    "hk026:proposed:sunken_service_lane"
+   "silhouette": "recessed_service_base",
+   "frontage": [
+    "lower_service_lane",
+    "terrace_walk"
    ],
+   "frontage_condition": "service",
    "doors": 2,
-   "reason": "One building with two street levels: lower loading door at 0.1 m on the sunken lane, uphill public entrance at 6.0 m on the terrace walk; stepped foundation between."
+   "recipe": "recessed_service_base",
+   "height_above_terrace_m": 30.0,
+   "lower_door_xyz": [
+    184.0,
+    0.1,
+    296.0
+   ],
+   "upper_door_xyz": [
+    184.0,
+    6.0,
+    368.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "south",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      184,
+      296
+     ],
+     [
+      184,
+      291
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_a"
+   },
+   "reason": "Two street levels in one building: lower loading door at 0.1 m on the sunken service lane, uphill public entrance at 6.0 m on the terrace walk, with a stepped foundation and a 1.2 m retaining edge between them."
   },
   {
-   "id": "hk026:parcel:mid_levels:terrace_block_west",
+   "id": "hk026:parcel:ml_crown_podium",
+   "chunk": "hk026:chunk:2,2",
+   "use": "crescent_podium_two_level",
+   "polygon_xz": [
+    [
+     272,
+     300
+    ],
+    [
+     348,
+     300
+    ],
+    [
+     348,
+     380
+    ],
+    [
+     272,
+     380
+    ]
+   ],
+   "area_m2": 6080.0,
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "silhouette": "round_crown_podium",
+   "frontage": [
+    "lower_service_lane",
+    "terrace_walk"
+   ],
+   "frontage_condition": "arcade",
+   "doors": 2,
+   "recipe": "crescent_podium",
+   "height_above_terrace_m": 46.0,
+   "lower_door_xyz": [
+    290.0,
+    0.1,
+    300.0
+   ],
+   "upper_door_xyz": [
+    310.0,
+    6.0,
+    380.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "south",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      290,
+      300
+     ],
+     [
+      290,
+      291
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_a"
+   },
+   "reason": "Two street levels in one building: lower loading door at 0.1 m on the sunken service lane, uphill public entrance at 6.0 m on the terrace walk, with a stepped foundation and a 1.2 m retaining edge between them."
+  },
+  {
+   "id": "hk026:parcel:ml_terrace_perforated_west",
+   "chunk": "hk026:chunk:-3,3",
+   "use": "perforated_megablock_two_level",
+   "polygon_xz": [
+    [
+     -330,
+     404
+    ],
+    [
+     -266,
+     404
+    ],
+    [
+     -266,
+     476
+    ],
+    [
+     -330,
+     476
+    ]
+   ],
+   "area_m2": 4608.0,
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "silhouette": "perforated_megablock",
+   "frontage": [
+    "lower_service_lane",
+    "terrace_walk"
+   ],
+   "frontage_condition": "arcade",
+   "doors": 2,
+   "recipe": "perforated_megablock",
+   "height_above_terrace_m": 52.0,
+   "lower_door_xyz": [
+    -298.0,
+    0.1,
+    476.0
+   ],
+   "upper_door_xyz": [
+    -298.0,
+    6.0,
+    404.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "north",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      -298,
+      476
+     ],
+     [
+      -298,
+      503
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_b_west"
+   },
+   "reason": "Two street levels in one building: lower loading door at 0.1 m on the sunken service lane, uphill public entrance at 6.0 m on the terrace walk, with a stepped foundation and a 1.2 m retaining edge between them."
+  },
+  {
+   "id": "hk026:parcel:ml_terrace_step_west",
+   "chunk": "hk026:chunk:-2,3",
+   "use": "stepped_terrace_two_level",
+   "polygon_xz": [
+    [
+     -180,
+     400
+    ],
+    [
+     -132,
+     400
+    ],
+    [
+     -132,
+     476
+    ],
+    [
+     -180,
+     476
+    ]
+   ],
+   "area_m2": 3648.0,
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "silhouette": "stepped_terrace_setback",
+   "frontage": [
+    "lower_service_lane",
+    "terrace_walk"
+   ],
+   "frontage_condition": "service",
+   "doors": 2,
+   "recipe": "stepped_terrace",
+   "height_above_terrace_m": 34.0,
+   "lower_door_xyz": [
+    -156.0,
+    0.1,
+    476.0
+   ],
+   "upper_door_xyz": [
+    -156.0,
+    6.0,
+    400.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "north",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      -156,
+      476
+     ],
+     [
+      -156,
+      503
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_b_west"
+   },
+   "reason": "Two street levels in one building: lower loading door at 0.1 m on the sunken service lane, uphill public entrance at 6.0 m on the terrace walk, with a stepped foundation and a 1.2 m retaining edge between them."
+  },
+  {
+   "id": "hk026:parcel:ml_terrace_block_west",
+   "chunk": "hk026:chunk:1,3",
+   "use": "stepped_terrace_two_level",
    "polygon_xz": [
     [
      144,
@@ -367,19 +807,64 @@
     ]
    ],
    "area_m2": 5984.0,
-   "use": "terrace_residential",
-   "levels": [
+   "levels_m": [
+    0.1,
     6.0
    ],
-   "silhouette": "terraced_slab",
-   "frontage_on": [
-    "hk026:proposed:terrace_walk"
+   "silhouette": "stepped_terrace_setback",
+   "frontage": [
+    "lower_service_lane",
+    "terrace_walk"
    ],
-   "doors": 5,
-   "reason": "Terrace residential block north of the two-level podium; stepped foundation follows the 6.0 m terrace."
+   "frontage_condition": "arcade",
+   "doors": 2,
+   "recipe": "stepped_terrace",
+   "height_above_terrace_m": 34.0,
+   "lower_door_xyz": [
+    188.0,
+    0.1,
+    472.0
+   ],
+   "upper_door_xyz": [
+    188.0,
+    6.0,
+    404.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "north",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      188,
+      472
+     ],
+     [
+      188,
+      503
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_b_east"
+   },
+   "reason": "Two street levels in one building: lower loading door at 0.1 m on the sunken service lane, uphill public entrance at 6.0 m on the terrace walk, with a stepped foundation and a 1.2 m retaining edge between them."
   },
   {
-   "id": "hk026:parcel:mid_levels:terrace_block_east",
+   "id": "hk026:parcel:ml_terrace_block_east",
+   "chunk": "hk026:chunk:2,3",
+   "use": "stepped_terrace_two_level",
    "polygon_xz": [
     [
      272,
@@ -399,48 +884,367 @@
     ]
    ],
    "area_m2": 5760.0,
-   "use": "terrace_residential",
-   "levels": [
+   "levels_m": [
+    0.1,
     6.0
    ],
-   "silhouette": "terraced_slab",
-   "frontage_on": [
-    "hk026:proposed:terrace_walk"
+   "silhouette": "stepped_terrace_setback",
+   "frontage": [
+    "lower_service_lane",
+    "terrace_walk"
    ],
-   "doors": 4,
-   "reason": "East terrace block; its west face frames the upper walk to the round crown."
+   "frontage_condition": "arcade",
+   "doors": 2,
+   "recipe": "stepped_terrace",
+   "height_above_terrace_m": 34.0,
+   "lower_door_xyz": [
+    312.0,
+    0.1,
+    472.0
+   ],
+   "upper_door_xyz": [
+    312.0,
+    6.0,
+    400.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "north",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      312,
+      472
+     ],
+     [
+      312,
+      503
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_b_east"
+   },
+   "reason": "Two street levels in one building: lower loading door at 0.1 m on the sunken service lane, uphill public entrance at 6.0 m on the terrace walk, with a stepped foundation and a 1.2 m retaining edge between them."
   },
   {
-   "id": "hk026:parcel:mid_levels:terrace_block_east_arm",
+   "id": "hk026:parcel:ml_crown_east",
+   "chunk": "hk026:chunk:3,3",
+   "use": "crescent_podium_two_level",
+   "polygon_xz": [
+    [
+     400,
+     400
+    ],
+    [
+     496,
+     400
+    ],
+    [
+     496,
+     476
+    ],
+    [
+     400,
+     476
+    ]
+   ],
+   "area_m2": 7296.0,
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "silhouette": "round_crown_podium",
+   "frontage": [
+    "lower_service_lane",
+    "terrace_walk"
+   ],
+   "frontage_condition": "service",
+   "doors": 2,
+   "recipe": "crescent_podium",
+   "height_above_terrace_m": 46.0,
+   "lower_door_xyz": [
+    448.0,
+    0.1,
+    476.0
+   ],
+   "upper_door_xyz": [
+    448.0,
+    6.0,
+    400.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "north",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      448,
+      476
+     ],
+     [
+      448,
+      503
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_b_east"
+   },
+   "reason": "Two street levels in one building: lower loading door at 0.1 m on the sunken service lane, uphill public entrance at 6.0 m on the terrace walk, with a stepped foundation and a 1.2 m retaining edge between them."
+  },
+  {
+   "id": "hk026:parcel:ml_service_base_mid",
+   "chunk": "hk026:chunk:4,3",
+   "use": "two_level_service_podium",
+   "polygon_xz": [
+    [
+     520,
+     392
+    ],
+    [
+     600,
+     392
+    ],
+    [
+     600,
+     440
+    ],
+    [
+     520,
+     440
+    ]
+   ],
+   "area_m2": 3840.0,
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "silhouette": "recessed_service_base",
+   "frontage": [
+    "lower_service_lane",
+    "terrace_walk"
+   ],
+   "frontage_condition": "service",
+   "doors": 2,
+   "recipe": "recessed_service_base",
+   "height_above_terrace_m": 30.0,
+   "lower_door_xyz": [
+    560.0,
+    0.1,
+    440.0
+   ],
+   "upper_door_xyz": [
+    560.0,
+    6.0,
+    392.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "north",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      560,
+      440
+     ],
+     [
+      560,
+      503
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_b_east"
+   },
+   "reason": "Two street levels in one building: lower loading door at 0.1 m on the sunken service lane, uphill public entrance at 6.0 m on the terrace walk, with a stepped foundation and a 1.2 m retaining edge between them."
+  },
+  {
+   "id": "hk026:parcel:ml_service_base_east",
+   "chunk": "hk026:chunk:5,3",
+   "use": "two_level_service_podium",
+   "polygon_xz": [
+    [
+     648,
+     460
+    ],
+    [
+     720,
+     460
+    ],
+    [
+     720,
+     496
+    ],
+    [
+     648,
+     496
+    ]
+   ],
+   "area_m2": 2592.0,
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "silhouette": "recessed_service_base",
+   "frontage": [
+    "lower_service_lane",
+    "terrace_walk"
+   ],
+   "frontage_condition": "service",
+   "doors": 2,
+   "recipe": "recessed_service_base",
+   "height_above_terrace_m": 30.0,
+   "lower_door_xyz": [
+    680.0,
+    0.1,
+    496.0
+   ],
+   "upper_door_xyz": [
+    680.0,
+    6.0,
+    460.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "north",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      680,
+      496
+     ],
+     [
+      680,
+      503
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_b_east"
+   },
+   "reason": "Two street levels in one building: lower loading door at 0.1 m on the sunken service lane, uphill public entrance at 6.0 m on the terrace walk, with a stepped foundation and a 1.2 m retaining edge between them."
+  },
+  {
+   "id": "hk026:parcel:ml_terrace_arm",
+   "chunk": "hk026:chunk:6,3",
+   "use": "stepped_terrace_two_level",
    "polygon_xz": [
     [
      800,
-     420
+     412
     ],
     [
      880,
-     420
+     412
     ],
     [
      880,
-     492
+     472
     ],
     [
      800,
-     492
+     472
     ]
    ],
-   "area_m2": 5760.0,
-   "use": "terrace_residential",
-   "levels": [
+   "area_m2": 4800.0,
+   "levels_m": [
+    0.1,
     6.0
    ],
-   "silhouette": "terraced_slab",
-   "frontage_on": [
-    "hk026:edge:R5"
+   "silhouette": "stepped_terrace_setback",
+   "frontage": [
+    "lower_service_lane",
+    "terrace_walk"
    ],
-   "doors": 4,
-   "reason": "East-arm terrace block beside the R5 descent; proves the L-shaped arm is buildable without touching the R5 grade."
+   "frontage_condition": "arcade",
+   "doors": 2,
+   "recipe": "stepped_terrace",
+   "height_above_terrace_m": 34.0,
+   "lower_door_xyz": [
+    804.0,
+    0.1,
+    412.0
+   ],
+   "upper_door_xyz": [
+    840.0,
+    6.0,
+    472.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "north",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      804,
+      412
+     ],
+     [
+      804,
+      503
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_b_east"
+   },
+   "reason": "Two street levels in one building: lower loading door at 0.1 m on the sunken service lane, uphill public entrance at 6.0 m on the terrace walk, with a stepped foundation and a 1.2 m retaining edge between them."
   }
  ],
  "open_space": [
@@ -562,6 +1366,108 @@
  },
  "ports": [
   {
+   "id": "hk026:port:admiralty-mid-levels:road",
+   "pair_id": "hk026:pair:admiralty-mid-levels",
+   "mode": "ramp",
+   "level": "terrace",
+   "edge_id": "hk026:edge:adm_ml_ramp",
+   "station_m": 36.713,
+   "pos": [
+    292.8,
+    3.6,
+    256.0
+   ],
+   "tangent": [
+    -0.19518,
+    0.09759,
+    0.9759
+   ],
+   "yaw_deg": 101.3099,
+   "grade_pct": 9.8058,
+   "clear_width_m": 9.0,
+   "surface_id": "hk026:surface:adm_ml_ramp",
+   "status": "signed",
+   "signed_by": [
+    "admiralty",
+    "mid_levels"
+   ],
+   "signed_at": "2026-12-16",
+   "replaced_by": null,
+   "crossing_test_id": "HK026-PORT-ADMIRALTY_MID_LEVELS-ROAD",
+   "owner_district": "admiralty",
+   "affected_districts": [
+    "mid_levels"
+   ]
+  },
+  {
+   "id": "hk026:port:admiralty-mid-levels:walk-alternate",
+   "pair_id": "hk026:pair:admiralty-mid-levels",
+   "mode": "ramp",
+   "level": "terrace",
+   "edge_id": "hk026:edge:walk_adm_ml_east_ramp",
+   "station_m": 16.2207,
+   "pos": [
+    333.3333,
+    1.9899,
+    256.0
+   ],
+   "tangent": [
+    -0.163294,
+    0.115731,
+    0.979766
+   ],
+   "yaw_deg": 99.4623,
+   "grade_pct": 11.6513,
+   "clear_width_m": 2.4,
+   "surface_id": "hk026:surface:walk_adm_ml_east_ramp",
+   "status": "signed",
+   "signed_by": [
+    "admiralty",
+    "mid_levels"
+   ],
+   "signed_at": "2026-12-16",
+   "replaced_by": null,
+   "crossing_test_id": "HK026-PORT-ADMIRALTY_MID_LEVELS-WALK_ALTERNATE",
+   "owner_district": "admiralty",
+   "affected_districts": [
+    "mid_levels"
+   ]
+  },
+  {
+   "id": "hk026:port:admiralty-mid-levels:walk-primary",
+   "pair_id": "hk026:pair:admiralty-mid-levels",
+   "mode": "ramp",
+   "level": "terrace",
+   "edge_id": "hk026:edge:walk_adm_ml_west_ramp",
+   "station_m": 18.2483,
+   "pos": [
+    253.0,
+    2.2262,
+    256.0
+   ],
+   "tangent": [
+    -0.163294,
+    0.115731,
+    0.979766
+   ],
+   "yaw_deg": 99.4623,
+   "grade_pct": 11.6513,
+   "clear_width_m": 2.4,
+   "surface_id": "hk026:surface:walk_adm_ml_west_ramp",
+   "status": "signed",
+   "signed_by": [
+    "admiralty",
+    "mid_levels"
+   ],
+   "signed_at": "2026-12-16",
+   "replaced_by": null,
+   "crossing_test_id": "HK026-PORT-ADMIRALTY_MID_LEVELS-WALK_PRIMARY",
+   "owner_district": "admiralty",
+   "affected_districts": [
+    "mid_levels"
+   ]
+  },
+  {
    "id": "hk026:port:central-mid-levels:walk-alternate",
    "pair_id": "hk026:pair:central-mid-levels",
    "mode": "ramp",
@@ -582,165 +1488,222 @@
    "grade_pct": 10.4292,
    "clear_width_m": 2.4,
    "surface_id": "hk026:surface:walk_central_ml_east_ramp",
-   "surface_kind": "ramp",
-   "road_usage": "pedestrian",
-   "width_m": 2.4,
+   "status": "signed",
+   "signed_by": [
+    "central",
+    "mid_levels"
+   ],
+   "signed_at": "2026-12-16",
+   "replaced_by": null,
+   "crossing_test_id": "HK026-PORT-CENTRAL_MID_LEVELS-WALK_ALTERNATE",
    "owner_district": "central",
    "affected_districts": [
     "mid_levels"
+   ]
+  },
+  {
+   "id": "hk026:port:central-mid-levels:walk-primary",
+   "pair_id": "hk026:pair:central-mid-levels",
+   "mode": "stair",
+   "level": "terrace",
+   "edge_id": "hk026:edge:P3",
+   "station_m": 33.5261,
+   "pos": [
+    22.0,
+    1.951,
+    256.0
    ],
-   "status": "proposed",
-   "signed_by": null,
-   "signed_at": null,
+   "tangent": [
+    -0.297821,
+    0.055127,
+    0.953029
+   ],
+   "yaw_deg": 107.354,
+   "grade_pct": 5.5211,
+   "clear_width_m": 2.4,
+   "surface_id": "hk026:surface:P3",
+   "status": "signed",
+   "signed_by": [
+    "central",
+    "mid_levels"
+   ],
+   "signed_at": "2026-12-16",
    "replaced_by": null,
-   "crossing_test_id": "HK026-PORT-CENTRAL_MID_LEVELS-WALK_ALTERNATE",
-   "border": {
-    "axis": "z",
-    "value": 256.0,
-    "x_range": [
-     -128.0,
-     128.0
-    ]
-   },
-   "divided_by": "hillside",
-   "resample": {
-    "pos": [
-     83.0769,
-     2.2104,
-     256.0
-    ],
-    "pos_delta_m": 2.8e-05,
-    "tangent": [
-     0.151237,
-     0.10373,
-     0.98304
-    ],
-    "yaw_deg": 81.2538,
-    "yaw_delta_deg": 3.8e-05,
-    "grade_pct": 10.4292,
-    "grade_delta_pct": 0.0,
-    "surface_id": "hk026:surface:walk_central_ml_east_ramp",
-    "level": "terrace",
-    "segment_index": 0
-   },
-   "crossing_test": {
-    "id": "HK026-PORT-CENTRAL_MID_LEVELS-WALK_ALTERNATE",
-    "method": "march the frozen edge polyline 12 m either side of the port station at 0.05 m, interpolate the border plane crossing, compare with the signed port sample, then re-run the march reversed",
-    "owner_to_neighbour": {
-     "direction": "owner_to_neighbour",
-     "approach_station_m": 8.2353,
-     "approach_pos": [
-      81.2522,
-      0.9589,
-      244.1395
-     ],
-     "exit_station_m": 32.2353,
-     "exit_pos": [
-      84.7837,
-      3.4619,
-      267.8774
-     ],
-     "approach_tangent": [
-      0.151237,
-      0.10373,
-      0.98304
-     ],
-     "approach_yaw_deg": 81.2538,
-     "run_m": 24.0,
-     "checks": {
-      "crossing_found": true,
-      "port_position_delta_m": 0.0,
-      "port_position_within_tolerance": true,
-      "along_border_offset_m": 0.0,
-      "along_border_within_tolerance": true,
-      "station_delta_m": 0.0,
-      "station_within_tolerance": true,
-      "start_district": "central",
-      "end_district": "mid_levels",
-      "start_is_expected_side": true,
-      "end_is_expected_side": true,
-      "surface_before": "hk026:surface:walk_central_ml_east_ramp",
-      "surface_after": "hk026:surface:walk_central_ml_east_ramp",
-      "surface_unchanged_across_border": true,
-      "level_before": "terrace",
-      "level_after": "terrace",
-      "level_equals_port_level": true,
-      "grade_pct": 10.4292,
-      "grade_within_limit": true,
-      "grade_limit_pct": 15.0,
-      "clear_width_m": 2.4,
-      "clear_width_ok": true,
-      "min_clear_width_m": 2.4,
-      "rise_observed_m": 2.503,
-      "rise_expected_from_grade_m": 2.503,
-      "rise_matches_grade": true,
-      "traversal_requirement": "pedestrian",
-      "traversal_mask": [
-       "pedestrian"
-      ],
-      "traversal_ok": true,
-      "pass": true
-     }
-    },
-    "neighbour_to_owner": {
-     "direction": "neighbour_to_owner",
-     "approach_station_m": 32.2353,
-     "approach_pos": [
-      84.7837,
-      3.4619,
-      267.8774
-     ],
-     "exit_station_m": 8.2353,
-     "exit_pos": [
-      81.2522,
-      0.9589,
-      244.1395
-     ],
-     "approach_tangent": [
-      -0.151237,
-      -0.10373,
-      -0.98304
-     ],
-     "approach_yaw_deg": -98.7462,
-     "run_m": 24.0,
-     "checks": {
-      "crossing_found": true,
-      "port_position_delta_m": 0.0,
-      "port_position_within_tolerance": true,
-      "along_border_offset_m": 0.0,
-      "along_border_within_tolerance": true,
-      "station_delta_m": 0.0,
-      "station_within_tolerance": true,
-      "start_district": "mid_levels",
-      "end_district": "central",
-      "start_is_expected_side": true,
-      "end_is_expected_side": true,
-      "surface_before": "hk026:surface:walk_central_ml_east_ramp",
-      "surface_after": "hk026:surface:walk_central_ml_east_ramp",
-      "surface_unchanged_across_border": true,
-      "level_before": "terrace",
-      "level_after": "terrace",
-      "level_equals_port_level": true,
-      "grade_pct": 10.4292,
-      "grade_within_limit": true,
-      "grade_limit_pct": 15.0,
-      "clear_width_m": 2.4,
-      "clear_width_ok": true,
-      "min_clear_width_m": 2.4,
-      "rise_observed_m": -2.503,
-      "rise_expected_from_grade_m": -2.503,
-      "rise_matches_grade": true,
-      "traversal_requirement": "pedestrian",
-      "traversal_mask": [
-       "pedestrian"
-      ],
-      "traversal_ok": true,
-      "pass": true
-     }
-    },
-    "verdict": "pass",
-    "symmetric": true
-   }
+   "crossing_test_id": "HK026-PORT-CENTRAL_MID_LEVELS-WALK_PRIMARY",
+   "owner_district": "central",
+   "affected_districts": [
+    "mid_levels"
+   ]
+  },
+  {
+   "id": "hk026:port:sheung-wan-mid-levels:road",
+   "pair_id": "hk026:pair:sheung-wan-mid-levels",
+   "mode": "road",
+   "level": "terrace",
+   "edge_id": "hk026:edge:R4",
+   "station_m": 679.8367,
+   "pos": [
+    -256.2258,
+    2.5673,
+    256.0
+   ],
+   "tangent": [
+    -0.804166,
+    0.031837,
+    0.593551
+   ],
+   "yaw_deg": 143.5691,
+   "grade_pct": 3.1853,
+   "clear_width_m": 9.0,
+   "surface_id": "hk026:surface:R4",
+   "status": "signed",
+   "signed_by": [
+    "sheung_wan",
+    "mid_levels"
+   ],
+   "signed_at": "2026-12-16",
+   "replaced_by": null,
+   "crossing_test_id": "HK026-PORT-SHEUNG_WAN_MID_LEVELS-ROAD",
+   "owner_district": "sheung_wan",
+   "affected_districts": [
+    "mid_levels"
+   ]
+  },
+  {
+   "id": "hk026:port:sheung-wan-mid-levels:walk-alternate",
+   "pair_id": "hk026:pair:sheung-wan-mid-levels",
+   "mode": "stair",
+   "level": "terrace",
+   "edge_id": "hk026:edge:walk_sw_ml_gallery_stair",
+   "station_m": 16.2623,
+   "pos": [
+    -373.0909,
+    2.1549,
+    256.0
+   ],
+   "tangent": [
+    0.177474,
+    0.125363,
+    0.976108
+   ],
+   "yaw_deg": 79.6952,
+   "grade_pct": 12.636,
+   "clear_width_m": 2.4,
+   "surface_id": "hk026:surface:walk_sw_ml_gallery_stair",
+   "status": "signed",
+   "signed_by": [
+    "sheung_wan",
+    "mid_levels"
+   ],
+   "signed_at": "2026-12-16",
+   "replaced_by": null,
+   "crossing_test_id": "HK026-PORT-SHEUNG_WAN_MID_LEVELS-WALK_ALTERNATE",
+   "owner_district": "sheung_wan",
+   "affected_districts": [
+    "mid_levels"
+   ]
+  },
+  {
+   "id": "hk026:port:sheung-wan-mid-levels:walk-primary",
+   "pair_id": "hk026:pair:sheung-wan-mid-levels",
+   "mode": "stair",
+   "level": "terrace",
+   "edge_id": "hk026:edge:walk_sw_ml_west_stair",
+   "station_m": 20.3279,
+   "pos": [
+    -344.3636,
+    2.6686,
+    256.0
+   ],
+   "tangent": [
+    0.177474,
+    0.125363,
+    0.976108
+   ],
+   "yaw_deg": 79.6952,
+   "grade_pct": 12.636,
+   "clear_width_m": 2.4,
+   "surface_id": "hk026:surface:walk_sw_ml_west_stair",
+   "status": "signed",
+   "signed_by": [
+    "sheung_wan",
+    "mid_levels"
+   ],
+   "signed_at": "2026-12-16",
+   "replaced_by": null,
+   "crossing_test_id": "HK026-PORT-SHEUNG_WAN_MID_LEVELS-WALK_PRIMARY",
+   "owner_district": "sheung_wan",
+   "affected_districts": [
+    "mid_levels"
+   ]
+  },
+  {
+   "id": "hk026:port:wan-chai-mid-levels:road",
+   "pair_id": "hk026:pair:wan-chai-mid-levels",
+   "mode": "ramp",
+   "level": "terrace",
+   "edge_id": "hk026:edge:wc_ml_ramp",
+   "station_m": 34.8294,
+   "pos": [
+    700.4444,
+    3.7778,
+    384.0
+   ],
+   "tangent": [
+    -0.215666,
+    0.107833,
+    0.970495
+   ],
+   "yaw_deg": 102.5288,
+   "grade_pct": 10.8465,
+   "clear_width_m": 9.0,
+   "surface_id": "hk026:surface:wc_ml_ramp",
+   "status": "signed",
+   "signed_by": [
+    "wan_chai",
+    "mid_levels"
+   ],
+   "signed_at": "2026-12-16",
+   "replaced_by": null,
+   "crossing_test_id": "HK026-PORT-WAN_CHAI_MID_LEVELS-ROAD",
+   "owner_district": "wan_chai",
+   "affected_districts": [
+    "mid_levels"
+   ]
+  },
+  {
+   "id": "hk026:port:wan-chai-mid-levels:walk-alternate",
+   "pair_id": "hk026:pair:wan-chai-mid-levels",
+   "mode": "stair",
+   "level": "terrace",
+   "edge_id": "hk026:edge:walk_wc_ml_east_stair",
+   "station_m": 20.2759,
+   "pos": [
+    763.3333,
+    2.4624,
+    384.0
+   ],
+   "tangent": [
+    0.163294,
+    0.115731,
+    0.979766
+   ],
+   "yaw_deg": 80.5377,
+   "grade_pct": 11.6513,
+   "clear_width_m": 2.4,
+   "surface_id": "hk026:surface:walk_wc_ml_east_stair",
+   "status": "signed",
+   "signed_by": [
+    "wan_chai",
+    "mid_levels"
+   ],
+   "signed_at": "2026-12-16",
+   "replaced_by": null,
+   "crossing_test_id": "HK026-PORT-WAN_CHAI_MID_LEVELS-WALK_ALTERNATE",
+   "owner_district": "wan_chai",
+   "affected_districts": [
+    "mid_levels"
+   ]
   },
   {
    "id": "hk026:port:wan-chai-mid-levels:walk-primary",
@@ -763,165 +1726,18 @@
    "grade_pct": 11.6513,
    "clear_width_m": 2.4,
    "surface_id": "hk026:surface:walk_wc_ml_west_stair",
-   "surface_kind": "stair",
-   "road_usage": "pedestrian",
-   "width_m": 2.4,
+   "status": "signed",
+   "signed_by": [
+    "wan_chai",
+    "mid_levels"
+   ],
+   "signed_at": "2026-12-16",
+   "replaced_by": null,
+   "crossing_test_id": "HK026-PORT-WAN_CHAI_MID_LEVELS-WALK_PRIMARY",
    "owner_district": "wan_chai",
    "affected_districts": [
     "mid_levels"
-   ],
-   "status": "proposed",
-   "signed_by": null,
-   "signed_at": null,
-   "replaced_by": null,
-   "crossing_test_id": "HK026-PORT-WAN_CHAI_MID_LEVELS-WALK_PRIMARY",
-   "border": {
-    "axis": "z",
-    "value": 384.0,
-    "x_range": [
-     384.0,
-     896.0
-    ]
-   },
-   "divided_by": "hillside",
-   "resample": {
-    "pos": [
-     675.6667,
-     2.6987,
-     384.0
-    ],
-    "pos_delta_m": 5.6e-05,
-    "tangent": [
-     0.163294,
-     0.115731,
-     0.979766
-    ],
-    "yaw_deg": 80.5377,
-    "yaw_delta_deg": 2.2e-05,
-    "grade_pct": 11.6513,
-    "grade_delta_pct": 0.0,
-    "surface_id": "hk026:surface:walk_wc_ml_west_stair",
-    "level": "terrace",
-    "segment_index": 0
-   },
-   "crossing_test": {
-    "id": "HK026-PORT-WAN_CHAI_MID_LEVELS-WALK_PRIMARY",
-    "method": "march the frozen edge polyline 12 m either side of the port station at 0.05 m, interpolate the border plane crossing, compare with the signed port sample, then re-run the march reversed",
-    "owner_to_neighbour": {
-     "direction": "owner_to_neighbour",
-     "approach_station_m": 10.3035,
-     "approach_pos": [
-      673.6939,
-      1.3005,
-      372.1633
-     ],
-     "exit_station_m": 34.3035,
-     "exit_pos": [
-      677.5164,
-      4.0969,
-      395.8565
-     ],
-     "approach_tangent": [
-      0.163294,
-      0.115731,
-      0.979766
-     ],
-     "approach_yaw_deg": 80.5377,
-     "run_m": 24.0,
-     "checks": {
-      "crossing_found": true,
-      "port_position_delta_m": 0.0001,
-      "port_position_within_tolerance": true,
-      "along_border_offset_m": 0.0,
-      "along_border_within_tolerance": true,
-      "station_delta_m": 0.0,
-      "station_within_tolerance": true,
-      "start_district": "wan_chai",
-      "end_district": "mid_levels",
-      "start_is_expected_side": true,
-      "end_is_expected_side": true,
-      "surface_before": "hk026:surface:walk_wc_ml_west_stair",
-      "surface_after": "hk026:surface:walk_wc_ml_west_stair",
-      "surface_unchanged_across_border": true,
-      "level_before": "terrace",
-      "level_after": "terrace",
-      "level_equals_port_level": true,
-      "grade_pct": 11.6513,
-      "grade_within_limit": true,
-      "grade_limit_pct": 60.0,
-      "clear_width_m": 2.4,
-      "clear_width_ok": true,
-      "min_clear_width_m": 1.5,
-      "rise_observed_m": 2.7964,
-      "rise_expected_from_grade_m": 2.7964,
-      "rise_matches_grade": true,
-      "traversal_requirement": "pedestrian",
-      "traversal_mask": [
-       "pedestrian"
-      ],
-      "traversal_ok": true,
-      "pass": true
-     }
-    },
-    "neighbour_to_owner": {
-     "direction": "neighbour_to_owner",
-     "approach_station_m": 34.3035,
-     "approach_pos": [
-      677.5164,
-      4.0969,
-      395.8565
-     ],
-     "exit_station_m": 10.3035,
-     "exit_pos": [
-      673.6939,
-      1.3005,
-      372.1633
-     ],
-     "approach_tangent": [
-      -0.163294,
-      -0.115731,
-      -0.979766
-     ],
-     "approach_yaw_deg": -99.4623,
-     "run_m": 24.0,
-     "checks": {
-      "crossing_found": true,
-      "port_position_delta_m": 0.0001,
-      "port_position_within_tolerance": true,
-      "along_border_offset_m": 0.0,
-      "along_border_within_tolerance": true,
-      "station_delta_m": 0.0,
-      "station_within_tolerance": true,
-      "start_district": "mid_levels",
-      "end_district": "wan_chai",
-      "start_is_expected_side": true,
-      "end_is_expected_side": true,
-      "surface_before": "hk026:surface:walk_wc_ml_west_stair",
-      "surface_after": "hk026:surface:walk_wc_ml_west_stair",
-      "surface_unchanged_across_border": true,
-      "level_before": "terrace",
-      "level_after": "terrace",
-      "level_equals_port_level": true,
-      "grade_pct": 11.6513,
-      "grade_within_limit": true,
-      "grade_limit_pct": 60.0,
-      "clear_width_m": 2.4,
-      "clear_width_ok": true,
-      "min_clear_width_m": 1.5,
-      "rise_observed_m": -2.7964,
-      "rise_expected_from_grade_m": -2.7964,
-      "rise_matches_grade": true,
-      "traversal_requirement": "pedestrian",
-      "traversal_mask": [
-       "pedestrian"
-      ],
-      "traversal_ok": true,
-      "pass": true
-     }
-    },
-    "verdict": "pass",
-    "symmetric": true
-   }
+   ]
   }
  ],
  "border_ports": [
@@ -1298,45 +2114,118 @@
   },
   "pct_frontage_served_by_doors_or_active_uses": {
    "before_measured": 20.49,
-   "after_proposed": 50.0,
-   "source": "v024_world_fixture.json#frontage 100*sum(covered_frontage_m)/sum(buildable_frontage_m) over the district chunks"
+   "after_proposed": 48.68,
+   "source": "v024_world_fixture.json#frontage 100*sum(covered)/sum(buildable) over the district chunks"
   },
   "playable_level_changes": {
    "before_measured": 1,
    "after_proposed": 2,
-   "source": "metamap.json nodes at y>=0.5 m excluding named flyovers"
+   "source": "metamap.json nodes at y>=0.5 m excluding named flyovers, plus the proposed 0.1/6.0 m pair"
   },
   "distinct_silhouettes": {
    "before_measured": 4,
-   "after_proposed": 6,
-   "source": "building_lots.json archetypes over the district chunks plus the parcel silhouettes that replace covered lots"
+   "after_proposed": 8,
+   "source": "building_lots.json archetypes kept outside the parcels plus the W3 recipe silhouettes"
   },
   "public_dead_ends": {
    "before_measured": 2,
    "after_proposed": 0,
    "source": "metamap.json lane nodes of degree 1 inside the district, map-edge stubs excluded"
+  },
+  "by_rectangle": {
+   "A": {
+    "bounds": [
+     -384,
+     256,
+     384,
+     384
+    ],
+    "chunks": 6,
+    "longest_blank_eligible_frontage_m": {
+     "before_measured": 128.0,
+     "after_proposed": 36.0
+    },
+    "pct_frontage_served_by_doors_or_active_uses": {
+     "before_measured": 23.75,
+     "after_proposed": 50.0
+    },
+    "playable_level_changes": {
+     "before_measured": 1,
+     "after_proposed": 2
+    },
+    "distinct_silhouettes": {
+     "before_measured": 4,
+     "after_proposed": 8
+    },
+    "public_dead_ends": {
+     "before_measured": 2,
+     "after_proposed": 0,
+     "names": [
+      "pottinger_street_top",
+      "shelley_street_top"
+     ]
+    }
+   },
+   "B": {
+    "bounds": [
+     -384,
+     384,
+     896,
+     512
+    ],
+    "chunks": 10,
+    "longest_blank_eligible_frontage_m": {
+     "before_measured": 128.0,
+     "after_proposed": 28.0
+    },
+    "pct_frontage_served_by_doors_or_active_uses": {
+     "before_measured": 18.83,
+     "after_proposed": 48.0
+    },
+    "playable_level_changes": {
+     "before_measured": 0,
+     "after_proposed": 2
+    },
+    "distinct_silhouettes": {
+     "before_measured": 4,
+     "after_proposed": 8
+    },
+    "public_dead_ends": {
+     "before_measured": 0,
+     "after_proposed": 0,
+     "names": []
+    }
+   }
   }
  },
  "obligations": [
   {
    "requirement": "two street levels on one building",
-   "design": "two_level_podium with a 0.1 m loading door and a 6.0 m uphill public entrance"
+   "design": "12 two-level buildings, each with a 0.1 m loading door and a 6.0 m public entrance; the four open-space chunks stay building-free above the same stepped foundation"
   },
   {
    "requirement": "lower loading door, uphill public entrance",
-   "design": "lower door on the sunken lane at (184,296); upper door on the terrace walk at (184,368)"
+   "design": "every building row carries lower_door_xyz at 0.1 m and upper_door_xyz at 6.0 m; the hero podium is (184,0.1,296) -> (184,6.0,368)"
   },
   {
    "requirement": "stepped foundations and retaining walls",
-   "design": "stepped foundation from -8.0 to 6.0 m; west wall at z=256 and east wall at z=384; the missing x=384 z[256,384) leg is flagged for W1"
+   "design": "foundation bottom -8.0 m, step 0.1 m, top 6.0 m; per-building 1.2 m retaining edge plus the frozen leg A/C walls; leg B stays the proposed wall"
   },
   {
    "requirement": "P3 links into an upper walk",
-   "design": "P3 lands at (-39,326) at 6.0 m and the terrace walk continues east to the two-level podium"
+   "design": "P3 lands at (-39,326) at 6.0 m; the terrace walk continues east past the hero podium to the crescent crown"
+  },
+  {
+   "requirement": "R4/R5 provide graded vehicle access",
+   "design": "R4 and R5 remain the frozen vehicle ascents; the A-lane adds a 72 m 8.19% service ramp inside the terrace, and R5 stays staged/unusable"
+  },
+  {
+   "requirement": "lower service lanes dark but navigable",
+   "design": "three 6.0 m service lanes at 0.1 m with back-of-house lighting only; all doors stay reachable"
   },
   {
    "requirement": "prove the L-shaped border",
-   "design": "border audit covers leg A z=256 x[-384,384), leg B x=384 z[256,384) with a 5.9 m step and no port, and leg C z=384 x[384,896) with three ports"
+   "design": "border_audit legs A/B/C unchanged; leg B carries zero ports, zero openings and the proposed 5.9 m retaining wall"
   }
  ],
  "limits": {
@@ -1367,13 +2256,29 @@
   "route_png": "route_capture.png",
   "route_json": "route_capture.json",
   "report": "REPORT.md",
-  "verify": "verify.py"
+  "verify": "verify.py",
+  "evidence_dir": "captures/v026/mid_levels",
+  "wave3": [
+   "captures/v026/mid_levels/reference_log.md",
+   "captures/v026/mid_levels/recipe_table.md",
+   "captures/v026/mid_levels/pose_manifest.md",
+   "captures/v026/mid_levels/route_replay.md",
+   "captures/v026/mid_levels/metrics.md",
+   "captures/v026/mid_levels/cost_table.md",
+   "captures/v026/mid_levels/port_signature_diff.md",
+   "captures/v026/mid_levels/leg_b_proposal.md",
+   "captures/v026/mid_levels/environment_skip.md",
+   "captures/v026/mid_levels/verify_output.txt",
+   "captures/v026/mid_levels/overlay_detail.svg"
+  ]
  },
  "validation": {
   "script": "verify.py",
-  "checks": 105,
+  "checks": 567,
+  "baseline_checks": 105,
   "result": "pass",
-  "failed": []
+  "failed": [],
+  "note": "The 105-check contract baseline is preserved; the W3 extension adds signed port-copy, 16-chunk detail, service-lane, recipe/cost, drive-replay and evidence checks."
  },
  "structures": [
   {
@@ -1483,5 +2388,1544 @@
    }
   ],
   "proof": "legs A+B+C cover the L border without overlap; leg counts 8/0/3 ports; leg B carries zero openings and is closed by hk026:proposed_structure:d5_leg_b_retaining_wall"
- }
+ },
+ "reference_log": [
+  {
+   "stage": [
+    "kickoff",
+    "handoff"
+   ],
+   "filename": "target_look/targetlook4.tiff",
+   "sha256": "08f4a5f1d62830c0bb9c6ed0d0248bb8f6d34b535f33337fbc2bd2b2f9e3c06d",
+   "role": "district look authority for D5 massing and light",
+   "visible_fact": "A diagonal overhead guideway crosses the frame from upper left; a round crown/billboard closes the right side; fan arrays and cable runs hang against a low sun in the gap between towers.",
+   "inference": "The round crown terminating the diagonal is the district landmark, and the lower street under the guideway reads as a service level beneath the terrace, not as one tall wall.",
+   "design_or_test": "Put the crescent crown at the east end of the upper terrace walk, cut a 0.1 m service lane 5.9 m below the 6.0 m terrace, and test an uphill public entrance, a different-elevation exit, a 72 m return grade and the reverse low-angle view from the lower lane.",
+   "matching_pose": {
+    "pos": [
+     370.0,
+     1.8,
+     292.0
+    ],
+    "yaw_rad": -0.896,
+    "pitch_rad": 0.53,
+    "fov_deg": 70.0
+   }
+  },
+  {
+   "stage": [
+    "kickoff",
+    "handoff"
+   ],
+   "filename": "target_look/city_plan.png",
+   "sha256": "f95c4e7e9c250d3090df66a874acf955461b0f19cf981312a4da9a34b02c9b57",
+   "role": "mood reference only; blocked third-party Night City plan; never traced, digitised, used as a base map or redistributed",
+   "visible_fact": "A dark basemap carries a few emphasised yellow through-routes over a much denser pale local network, with an enclosed central basin and limited crossings.",
+   "inference": "Readability comes from a small number of legible through-routes and one landmark edge, not from drawing every street; D5 keeps one terrace walk and one return grade rather than adding lanes.",
+   "design_or_test": "No D5 coordinate, boundary, port or grade is taken from this image; the test is that the upper walk and the A-lane return grade stay legible at thumbnail scale in the derived SVG.",
+   "matching_pose": {
+    "pos": [
+     32.0,
+     7.7,
+     340.0
+    ],
+    "yaw_rad": 1.5708,
+    "pitch_rad": 0.0,
+    "fov_deg": 70.0
+   }
+  },
+  {
+   "stage": [
+    "kickoff"
+   ],
+   "filename": "roadmaps/v0.2.6-city-framework-b.svg",
+   "sha256": "026bd17d6b58a739eaace9dc0135c10682c9e9f9c6117f8e9f325a8489b3e80b",
+   "role": "sole layout authority",
+   "visible_fact": "The D5 envelope path is M-384 256H384V384H896V512H-384Z; R4 and R5 climb the hill from opposite ends and P3 is the only pedestrian stair into the terrace.",
+   "inference": "The L-shaped footprint has three border legs and only leg A and leg C carry frozen crossings; leg B is a step, not a street.",
+   "design_or_test": "Every new dock stays inside the L, the A-lane ends 12 m short of x=384, the B-lanes sit at z>=500, and verify.py recomputes that no lane, port or edge crosses leg B.",
+   "matching_pose": {
+    "pos": [
+     -252.0,
+     7.7,
+     300.0
+    ],
+    "yaw_rad": 0.0,
+    "pitch_rad": 0.0,
+    "fov_deg": 70.0
+   }
+  }
+ ],
+ "service_lanes": [
+  {
+   "id": "hk026:proposed_surface:ml_service_lane_a",
+   "rectangle": "A",
+   "level_y_m": 0.1,
+   "width_m": 6.0,
+   "polyline_xz": [
+    [
+     -360,
+     291
+    ],
+    [
+     300,
+     291
+    ]
+   ],
+   "ramp": {
+    "polyline_xz": [
+     [
+      300,
+      291
+     ],
+     [
+      372,
+      291
+     ]
+    ],
+    "from_y_m": 0.1,
+    "to_y_m": 6.0,
+    "run_m": 72.0,
+    "grade_pct": 8.19
+   },
+   "lighting": "unlit back-of-house pools at 2.5 m mounting height; dark but navigable",
+   "serves": [
+    "hk026:parcel:ml_two_level_west",
+    "hk026:parcel:ml_service_megablock",
+    "hk026:parcel:ml_two_level_podium",
+    "hk026:parcel:ml_crown_podium"
+   ]
+  },
+  {
+   "id": "hk026:proposed_surface:ml_service_lane_b_west",
+   "rectangle": "B",
+   "level_y_m": 0.1,
+   "width_m": 6.0,
+   "polyline_xz": [
+    [
+     -300,
+     503
+    ],
+    [
+     -136,
+     503
+    ]
+   ],
+   "ramp": {
+    "polyline_xz": [
+     [
+      -300,
+      503
+     ],
+     [
+      -372,
+      503
+     ]
+    ],
+    "from_y_m": 0.1,
+    "to_y_m": 6.0,
+    "run_m": 72.0,
+    "grade_pct": 8.19
+   },
+   "lighting": "unlit back-of-house pools at 2.5 m mounting height; dark but navigable",
+   "serves": [
+    "hk026:parcel:ml_terrace_perforated_west",
+    "hk026:parcel:ml_terrace_step_west"
+   ]
+  },
+  {
+   "id": "hk026:proposed_surface:ml_service_lane_b_east",
+   "rectangle": "B",
+   "level_y_m": 0.1,
+   "width_m": 6.0,
+   "polyline_xz": [
+    [
+     136,
+     503
+    ],
+    [
+     808,
+     503
+    ]
+   ],
+   "ramp": {
+    "polyline_xz": [
+     [
+      808,
+      503
+     ],
+     [
+      880,
+      503
+     ]
+    ],
+    "from_y_m": 0.1,
+    "to_y_m": 6.0,
+    "run_m": 72.0,
+    "grade_pct": 8.19
+   },
+   "lighting": "unlit back-of-house pools at 2.5 m mounting height; dark but navigable",
+   "serves": [
+    "hk026:parcel:ml_terrace_block_west",
+    "hk026:parcel:ml_terrace_block_east",
+    "hk026:parcel:ml_crown_east",
+    "hk026:parcel:ml_service_base_mid",
+    "hk026:parcel:ml_service_base_east",
+    "hk026:parcel:ml_terrace_arm"
+   ]
+  }
+ ],
+ "chunk_detail": [
+  {
+   "chunk": "hk026:chunk:-3,2",
+   "coord": [
+    -3,
+    2
+   ],
+   "rect_xz": [
+    -384,
+    256,
+    -256,
+    384
+   ],
+   "rectangle": "A",
+   "disposition": "reworked",
+   "building": "hk026:parcel:ml_two_level_west",
+   "recipe": "stepped_terrace",
+   "frontage_condition": "arcade",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "lower_door_xyz": [
+    -366.0,
+    0.1,
+    332.0
+   ],
+   "upper_door_xyz": [
+    -366.0,
+    6.0,
+    380.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "south",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      -366,
+      332
+     ],
+     [
+      -366,
+      291
+     ],
+     [
+      -354,
+      291
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_a"
+   },
+   "notes": "Two street levels on one building: 0.1 m loading door, 6.0 m uphill public entrance, stepped foundation and retaining edge."
+  },
+  {
+   "chunk": "hk026:chunk:-2,2",
+   "coord": [
+    -2,
+    2
+   ],
+   "rect_xz": [
+    -256,
+    256,
+    -128,
+    384
+   ],
+   "rectangle": "A",
+   "disposition": "reworked",
+   "building": "hk026:parcel:ml_service_megablock",
+   "recipe": "perforated_megablock",
+   "frontage_condition": "service",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "lower_door_xyz": [
+    -146.0,
+    0.1,
+    300.0
+   ],
+   "upper_door_xyz": [
+    -146.0,
+    6.0,
+    380.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "south",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      -146,
+      300
+     ],
+     [
+      -146,
+      291
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_a"
+   },
+   "notes": "Two street levels on one building: 0.1 m loading door, 6.0 m uphill public entrance, stepped foundation and retaining edge."
+  },
+  {
+   "chunk": "hk026:chunk:-1,2",
+   "coord": [
+    -1,
+    2
+   ],
+   "rect_xz": [
+    -128,
+    256,
+    0,
+    384
+   ],
+   "rectangle": "A",
+   "disposition": "public_open_space",
+   "building": null,
+   "recipe": "terrace_park",
+   "frontage_condition": "open",
+   "levels_m": [
+    6.0
+   ],
+   "lower_door_xyz": null,
+   "upper_door_xyz": null,
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "south",
+    "openings": 0
+   },
+   "service_dock": null,
+   "notes": "Public open-space reserve kept building-free: the 6.0 m terrace park sits above the 0.1 m A-lane / stepped foundation; the lower level is reached from the adjacent lane, not through this chunk."
+  },
+  {
+   "chunk": "hk026:chunk:0,2",
+   "coord": [
+    0,
+    2
+   ],
+   "rect_xz": [
+    0,
+    256,
+    128,
+    384
+   ],
+   "rectangle": "A",
+   "disposition": "public_open_space",
+   "building": null,
+   "recipe": "terrace_park",
+   "frontage_condition": "open",
+   "levels_m": [
+    6.0
+   ],
+   "lower_door_xyz": null,
+   "upper_door_xyz": null,
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "south",
+    "openings": 0
+   },
+   "service_dock": null,
+   "notes": "Public open-space reserve kept building-free: the 6.0 m terrace park sits above the 0.1 m A-lane / stepped foundation; the lower level is reached from the adjacent lane, not through this chunk."
+  },
+  {
+   "chunk": "hk026:chunk:1,2",
+   "coord": [
+    1,
+    2
+   ],
+   "rect_xz": [
+    128,
+    256,
+    256,
+    384
+   ],
+   "rectangle": "A",
+   "disposition": "reworked",
+   "building": "hk026:parcel:ml_two_level_podium",
+   "recipe": "recessed_service_base",
+   "frontage_condition": "service",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "lower_door_xyz": [
+    184.0,
+    0.1,
+    296.0
+   ],
+   "upper_door_xyz": [
+    184.0,
+    6.0,
+    368.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "south",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      184,
+      296
+     ],
+     [
+      184,
+      291
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_a"
+   },
+   "notes": "Two street levels on one building: 0.1 m loading door, 6.0 m uphill public entrance, stepped foundation and retaining edge."
+  },
+  {
+   "chunk": "hk026:chunk:2,2",
+   "coord": [
+    2,
+    2
+   ],
+   "rect_xz": [
+    256,
+    256,
+    384,
+    384
+   ],
+   "rectangle": "A",
+   "disposition": "reworked",
+   "building": "hk026:parcel:ml_crown_podium",
+   "recipe": "crescent_podium",
+   "frontage_condition": "arcade",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "lower_door_xyz": [
+    290.0,
+    0.1,
+    300.0
+   ],
+   "upper_door_xyz": [
+    310.0,
+    6.0,
+    380.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "south",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      290,
+      300
+     ],
+     [
+      290,
+      291
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_a"
+   },
+   "notes": "Two street levels on one building: 0.1 m loading door, 6.0 m uphill public entrance, stepped foundation and retaining edge."
+  },
+  {
+   "chunk": "hk026:chunk:-3,3",
+   "coord": [
+    -3,
+    3
+   ],
+   "rect_xz": [
+    -384,
+    384,
+    -256,
+    512
+   ],
+   "rectangle": "B",
+   "disposition": "reworked",
+   "building": "hk026:parcel:ml_terrace_perforated_west",
+   "recipe": "perforated_megablock",
+   "frontage_condition": "arcade",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "lower_door_xyz": [
+    -298.0,
+    0.1,
+    476.0
+   ],
+   "upper_door_xyz": [
+    -298.0,
+    6.0,
+    404.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "north",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      -298,
+      476
+     ],
+     [
+      -298,
+      503
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_b_west"
+   },
+   "notes": "Two street levels on one building: 0.1 m loading door, 6.0 m uphill public entrance, stepped foundation and retaining edge."
+  },
+  {
+   "chunk": "hk026:chunk:-2,3",
+   "coord": [
+    -2,
+    3
+   ],
+   "rect_xz": [
+    -256,
+    384,
+    -128,
+    512
+   ],
+   "rectangle": "B",
+   "disposition": "reworked",
+   "building": "hk026:parcel:ml_terrace_step_west",
+   "recipe": "stepped_terrace",
+   "frontage_condition": "service",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "lower_door_xyz": [
+    -156.0,
+    0.1,
+    476.0
+   ],
+   "upper_door_xyz": [
+    -156.0,
+    6.0,
+    400.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "north",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      -156,
+      476
+     ],
+     [
+      -156,
+      503
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_b_west"
+   },
+   "notes": "Two street levels on one building: 0.1 m loading door, 6.0 m uphill public entrance, stepped foundation and retaining edge."
+  },
+  {
+   "chunk": "hk026:chunk:-1,3",
+   "coord": [
+    -1,
+    3
+   ],
+   "rect_xz": [
+    -128,
+    384,
+    0,
+    512
+   ],
+   "rectangle": "B",
+   "disposition": "public_open_space",
+   "building": null,
+   "recipe": "terrace_park",
+   "frontage_condition": "open",
+   "levels_m": [
+    6.0
+   ],
+   "lower_door_xyz": null,
+   "upper_door_xyz": null,
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "south",
+    "openings": 0
+   },
+   "service_dock": null,
+   "notes": "Public open-space reserve kept building-free: the 6.0 m terrace park sits above the 0.1 m A-lane / stepped foundation; the lower level is reached from the adjacent lane, not through this chunk."
+  },
+  {
+   "chunk": "hk026:chunk:0,3",
+   "coord": [
+    0,
+    3
+   ],
+   "rect_xz": [
+    0,
+    384,
+    128,
+    512
+   ],
+   "rectangle": "B",
+   "disposition": "public_open_space",
+   "building": null,
+   "recipe": "terrace_park",
+   "frontage_condition": "open",
+   "levels_m": [
+    6.0
+   ],
+   "lower_door_xyz": null,
+   "upper_door_xyz": null,
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "south",
+    "openings": 0
+   },
+   "service_dock": null,
+   "notes": "Public open-space reserve kept building-free: the 6.0 m terrace park sits above the 0.1 m A-lane / stepped foundation; the lower level is reached from the adjacent lane, not through this chunk."
+  },
+  {
+   "chunk": "hk026:chunk:1,3",
+   "coord": [
+    1,
+    3
+   ],
+   "rect_xz": [
+    128,
+    384,
+    256,
+    512
+   ],
+   "rectangle": "B",
+   "disposition": "reworked",
+   "building": "hk026:parcel:ml_terrace_block_west",
+   "recipe": "stepped_terrace",
+   "frontage_condition": "arcade",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "lower_door_xyz": [
+    188.0,
+    0.1,
+    472.0
+   ],
+   "upper_door_xyz": [
+    188.0,
+    6.0,
+    404.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "north",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      188,
+      472
+     ],
+     [
+      188,
+      503
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_b_east"
+   },
+   "notes": "Two street levels on one building: 0.1 m loading door, 6.0 m uphill public entrance, stepped foundation and retaining edge."
+  },
+  {
+   "chunk": "hk026:chunk:2,3",
+   "coord": [
+    2,
+    3
+   ],
+   "rect_xz": [
+    256,
+    384,
+    384,
+    512
+   ],
+   "rectangle": "B",
+   "disposition": "reworked",
+   "building": "hk026:parcel:ml_terrace_block_east",
+   "recipe": "stepped_terrace",
+   "frontage_condition": "arcade",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "lower_door_xyz": [
+    312.0,
+    0.1,
+    472.0
+   ],
+   "upper_door_xyz": [
+    312.0,
+    6.0,
+    400.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "north",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      312,
+      472
+     ],
+     [
+      312,
+      503
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_b_east"
+   },
+   "notes": "Two street levels on one building: 0.1 m loading door, 6.0 m uphill public entrance, stepped foundation and retaining edge."
+  },
+  {
+   "chunk": "hk026:chunk:3,3",
+   "coord": [
+    3,
+    3
+   ],
+   "rect_xz": [
+    384,
+    384,
+    512,
+    512
+   ],
+   "rectangle": "B",
+   "disposition": "reworked",
+   "building": "hk026:parcel:ml_crown_east",
+   "recipe": "crescent_podium",
+   "frontage_condition": "service",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "lower_door_xyz": [
+    448.0,
+    0.1,
+    476.0
+   ],
+   "upper_door_xyz": [
+    448.0,
+    6.0,
+    400.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "north",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      448,
+      476
+     ],
+     [
+      448,
+      503
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_b_east"
+   },
+   "notes": "Two street levels on one building: 0.1 m loading door, 6.0 m uphill public entrance, stepped foundation and retaining edge."
+  },
+  {
+   "chunk": "hk026:chunk:4,3",
+   "coord": [
+    4,
+    3
+   ],
+   "rect_xz": [
+    512,
+    384,
+    640,
+    512
+   ],
+   "rectangle": "B",
+   "disposition": "reworked",
+   "building": "hk026:parcel:ml_service_base_mid",
+   "recipe": "recessed_service_base",
+   "frontage_condition": "service",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "lower_door_xyz": [
+    560.0,
+    0.1,
+    440.0
+   ],
+   "upper_door_xyz": [
+    560.0,
+    6.0,
+    392.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "north",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      560,
+      440
+     ],
+     [
+      560,
+      503
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_b_east"
+   },
+   "notes": "Two street levels on one building: 0.1 m loading door, 6.0 m uphill public entrance, stepped foundation and retaining edge."
+  },
+  {
+   "chunk": "hk026:chunk:5,3",
+   "coord": [
+    5,
+    3
+   ],
+   "rect_xz": [
+    640,
+    384,
+    768,
+    512
+   ],
+   "rectangle": "B",
+   "disposition": "reworked",
+   "building": "hk026:parcel:ml_service_base_east",
+   "recipe": "recessed_service_base",
+   "frontage_condition": "service",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "lower_door_xyz": [
+    680.0,
+    0.1,
+    496.0
+   ],
+   "upper_door_xyz": [
+    680.0,
+    6.0,
+    460.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "north",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      680,
+      496
+     ],
+     [
+      680,
+      503
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_b_east"
+   },
+   "notes": "Two street levels on one building: 0.1 m loading door, 6.0 m uphill public entrance, stepped foundation and retaining edge."
+  },
+  {
+   "chunk": "hk026:chunk:6,3",
+   "coord": [
+    6,
+    3
+   ],
+   "rect_xz": [
+    768,
+    384,
+    896,
+    512
+   ],
+   "rectangle": "B",
+   "disposition": "reworked",
+   "building": "hk026:parcel:ml_terrace_arm",
+   "recipe": "stepped_terrace",
+   "frontage_condition": "arcade",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "lower_door_xyz": [
+    804.0,
+    0.1,
+    412.0
+   ],
+   "upper_door_xyz": [
+    840.0,
+    6.0,
+    472.0
+   ],
+   "foundation": {
+    "top_y_m": 6.0,
+    "bottom_y_m": -8.0,
+    "step_y_m": 0.1,
+    "stepped": true
+   },
+   "retaining_wall": {
+    "base_y_m": 0.1,
+    "top_y_m": 6.0,
+    "thickness_m": 1.2,
+    "face": "north",
+    "openings": 1,
+    "note": "one dock opening; the wall is the 5.9 m terrace step, not a port"
+   },
+   "service_dock": {
+    "level_y_m": 0.1,
+    "width_m": 6.0,
+    "polyline_xz": [
+     [
+      804,
+      412
+     ],
+     [
+      804,
+      503
+     ]
+    ],
+    "connects_to": "hk026:proposed_surface:ml_service_lane_b_east"
+   },
+   "notes": "Two street levels on one building: 0.1 m loading door, 6.0 m uphill public entrance, stepped foundation and retaining edge."
+  }
+ ],
+ "recipes": [
+  {
+   "parcel": "hk026:parcel:ml_two_level_west",
+   "chunk": "hk026:chunk:-3,2",
+   "recipe": "stepped_terrace",
+   "frontage_condition": "arcade",
+   "family_label": "Stepped terrace",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "high_tris": 936,
+   "hlod_tris": 48,
+   "atlas_tiles": 7,
+   "batch_note": "merged by existing atlas tile, so repeats share the same batch"
+  },
+  {
+   "parcel": "hk026:parcel:ml_service_megablock",
+   "chunk": "hk026:chunk:-2,2",
+   "recipe": "perforated_megablock",
+   "frontage_condition": "service",
+   "family_label": "Perforated megablock",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "high_tris": 996,
+   "hlod_tris": 36,
+   "atlas_tiles": 5,
+   "batch_note": "merged by existing atlas tile, so repeats share the same batch"
+  },
+  {
+   "parcel": "hk026:parcel:ml_two_level_podium",
+   "chunk": "hk026:chunk:1,2",
+   "recipe": "recessed_service_base",
+   "frontage_condition": "service",
+   "family_label": "Recessed service base",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "high_tris": 552,
+   "hlod_tris": 24,
+   "atlas_tiles": 4,
+   "batch_note": "merged by existing atlas tile, so repeats share the same batch"
+  },
+  {
+   "parcel": "hk026:parcel:ml_crown_podium",
+   "chunk": "hk026:chunk:2,2",
+   "recipe": "crescent_podium",
+   "frontage_condition": "arcade",
+   "family_label": "Crescent podium",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "high_tris": 852,
+   "hlod_tris": 24,
+   "atlas_tiles": 5,
+   "batch_note": "merged by existing atlas tile, so repeats share the same batch"
+  },
+  {
+   "parcel": "hk026:parcel:ml_terrace_perforated_west",
+   "chunk": "hk026:chunk:-3,3",
+   "recipe": "perforated_megablock",
+   "frontage_condition": "arcade",
+   "family_label": "Perforated megablock",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "high_tris": 996,
+   "hlod_tris": 36,
+   "atlas_tiles": 5,
+   "batch_note": "merged by existing atlas tile, so repeats share the same batch"
+  },
+  {
+   "parcel": "hk026:parcel:ml_terrace_step_west",
+   "chunk": "hk026:chunk:-2,3",
+   "recipe": "stepped_terrace",
+   "frontage_condition": "service",
+   "family_label": "Stepped terrace",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "high_tris": 936,
+   "hlod_tris": 48,
+   "atlas_tiles": 7,
+   "batch_note": "merged by existing atlas tile, so repeats share the same batch"
+  },
+  {
+   "parcel": "hk026:parcel:ml_terrace_block_west",
+   "chunk": "hk026:chunk:1,3",
+   "recipe": "stepped_terrace",
+   "frontage_condition": "arcade",
+   "family_label": "Stepped terrace",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "high_tris": 936,
+   "hlod_tris": 48,
+   "atlas_tiles": 7,
+   "batch_note": "merged by existing atlas tile, so repeats share the same batch"
+  },
+  {
+   "parcel": "hk026:parcel:ml_terrace_block_east",
+   "chunk": "hk026:chunk:2,3",
+   "recipe": "stepped_terrace",
+   "frontage_condition": "arcade",
+   "family_label": "Stepped terrace",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "high_tris": 936,
+   "hlod_tris": 48,
+   "atlas_tiles": 7,
+   "batch_note": "merged by existing atlas tile, so repeats share the same batch"
+  },
+  {
+   "parcel": "hk026:parcel:ml_crown_east",
+   "chunk": "hk026:chunk:3,3",
+   "recipe": "crescent_podium",
+   "frontage_condition": "service",
+   "family_label": "Crescent podium",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "high_tris": 852,
+   "hlod_tris": 24,
+   "atlas_tiles": 5,
+   "batch_note": "merged by existing atlas tile, so repeats share the same batch"
+  },
+  {
+   "parcel": "hk026:parcel:ml_service_base_mid",
+   "chunk": "hk026:chunk:4,3",
+   "recipe": "recessed_service_base",
+   "frontage_condition": "service",
+   "family_label": "Recessed service base",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "high_tris": 552,
+   "hlod_tris": 24,
+   "atlas_tiles": 4,
+   "batch_note": "merged by existing atlas tile, so repeats share the same batch"
+  },
+  {
+   "parcel": "hk026:parcel:ml_service_base_east",
+   "chunk": "hk026:chunk:5,3",
+   "recipe": "recessed_service_base",
+   "frontage_condition": "service",
+   "family_label": "Recessed service base",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "high_tris": 552,
+   "hlod_tris": 24,
+   "atlas_tiles": 4,
+   "batch_note": "merged by existing atlas tile, so repeats share the same batch"
+  },
+  {
+   "parcel": "hk026:parcel:ml_terrace_arm",
+   "chunk": "hk026:chunk:6,3",
+   "recipe": "stepped_terrace",
+   "frontage_condition": "arcade",
+   "family_label": "Stepped terrace",
+   "levels_m": [
+    0.1,
+    6.0
+   ],
+   "high_tris": 936,
+   "hlod_tris": 48,
+   "atlas_tiles": 7,
+   "batch_note": "merged by existing atlas tile, so repeats share the same batch"
+  }
+ ],
+ "port_countersignature": {
+  "instrument": "ports.json#ports (revision 2, frozen_at 2026-12-16)",
+  "signed_at": "2026-12-16",
+  "ports": 11,
+  "rule": "The D5 copy keeps ports.json revision-2 order and the frozen status/signed_by/signed_at; verify.py asserts the copy equals ports.json for status, signed_by, signed_at, pos, tangent, yaw, grade and width.",
+  "sheung_wan_side": [
+   "hk026:port:sheung-wan-mid-levels:road",
+   "hk026:port:sheung-wan-mid-levels:walk-alternate",
+   "hk026:port:sheung-wan-mid-levels:walk-primary"
+  ],
+  "wan_chai_side": [
+   "hk026:port:wan-chai-mid-levels:road",
+   "hk026:port:wan-chai-mid-levels:walk-alternate",
+   "hk026:port:wan-chai-mid-levels:walk-primary"
+  ],
+  "r5_staged": {
+   "id": "hk026:pending:wan-chai-mid-levels:road-east",
+   "status": "pending",
+   "bound": false,
+   "reason": "R5 stays staged and unusable: the pending record is not promoted, so no lane or port uses the R5 seam."
+  }
+ },
+ "drive_route": {
+  "id": "d5_service_return_drive",
+  "mode": "drive",
+  "surface_id": "hk026:proposed_surface:ml_service_lane_a",
+  "points_xz": [
+   [
+    372,
+    291
+   ],
+   [
+    300,
+    291
+   ],
+   [
+    -360,
+    291
+   ],
+   [
+    300,
+    291
+   ],
+   [
+    372,
+    291
+   ]
+  ],
+  "stations_m": [
+   0.0,
+   72.0,
+   732.0,
+   1392.0,
+   1464.0
+  ],
+  "levels_m": [
+   6.0,
+   0.1,
+   0.1,
+   0.1,
+   6.0
+  ],
+  "legs": [
+   {
+    "index": 1,
+    "traversal": "ramp:down 8.19%",
+    "from_y_m": 6.0,
+    "to_y_m": 0.1,
+    "run_m": 72.0
+   },
+   {
+    "index": 2,
+    "traversal": "lane:flat",
+    "from_y_m": 0.1,
+    "to_y_m": 0.1,
+    "run_m": 660.0
+   },
+   {
+    "index": 3,
+    "traversal": "lane:flat return",
+    "from_y_m": 0.1,
+    "to_y_m": 0.1,
+    "run_m": 660.0
+   },
+   {
+    "index": 4,
+    "traversal": "ramp:up 8.19%",
+    "from_y_m": 0.1,
+    "to_y_m": 6.0,
+    "run_m": 72.0
+   }
+  ],
+  "station_poses": [
+   {
+    "index": 0,
+    "station_m": 0.0,
+    "cam_pos": [
+     372,
+     7.7,
+     291
+    ],
+    "cam_yaw_rad": -1.5708,
+    "cam_pitch_rad": 0.0,
+    "level_m": 6.0,
+    "cli": "--cam-pos 372,7.7,291 --cam-yaw -1.5708 --cam-pitch 0"
+   },
+   {
+    "index": 1,
+    "station_m": 72.0,
+    "cam_pos": [
+     300,
+     1.8,
+     291
+    ],
+    "cam_yaw_rad": -1.5708,
+    "cam_pitch_rad": 0.0,
+    "level_m": 0.1,
+    "cli": "--cam-pos 300,1.8,291 --cam-yaw -1.5708 --cam-pitch 0"
+   },
+   {
+    "index": 2,
+    "station_m": 732.0,
+    "cam_pos": [
+     -360,
+     1.8,
+     291
+    ],
+    "cam_yaw_rad": -1.5708,
+    "cam_pitch_rad": 0.0,
+    "level_m": 0.1,
+    "cli": "--cam-pos -360,1.8,291 --cam-yaw -1.5708 --cam-pitch 0"
+   },
+   {
+    "index": 3,
+    "station_m": 1392.0,
+    "cam_pos": [
+     300,
+     1.8,
+     291
+    ],
+    "cam_yaw_rad": 1.5708,
+    "cam_pitch_rad": 0.0,
+    "level_m": 0.1,
+    "cli": "--cam-pos 300,1.8,291 --cam-yaw 1.5708 --cam-pitch 0"
+   },
+   {
+    "index": 4,
+    "station_m": 1464.0,
+    "cam_pos": [
+     372,
+     7.7,
+     291
+    ],
+    "cam_yaw_rad": -0.896,
+    "cam_pitch_rad": 0.12,
+    "level_m": 6.0,
+    "cli": "--cam-pos 372,7.7,291 --cam-yaw -0.896 --cam-pitch 0.12"
+   }
+  ],
+  "landmark_visibility": "From station 4 the crescent crown at (310,6,340) is 78 m away and 46 m tall, so the round silhouette reappears above the terrace after the climb.",
+  "grounding_test": "Wheel contact over the 72 m 8.19% ramp and the 660 m flat lane is declared but environment-skipped: no engine run in this sandbox.",
+  "engine_skipped": true
+ },
+ "cost": {
+  "basis": "W3 kit per-recipe census (kit_w3.rs ParcelStats) multiplied by the recipe count; batches merge by existing atlas tile, so the two rectangles share one 9-batch set instead of adding 18.",
+  "budget": {
+   "high_batches": 64,
+   "parcel_hlod_tris": 1500
+  },
+  "rectangles": {
+   "A": {
+    "buildings": 4,
+    "high_tris": 3336,
+    "hlod_tris": 132,
+    "max_parcel_hlod_tris": 48,
+    "atlas_tiles_union": 9,
+    "batches": 9
+   },
+   "B": {
+    "buildings": 8,
+    "high_tris": 6696,
+    "hlod_tris": 300,
+    "max_parcel_hlod_tris": 48,
+    "atlas_tiles_union": 9,
+    "batches": 9
+   }
+  },
+  "total": {
+   "buildings": 12,
+   "high_tris": 10032,
+   "hlod_tris": 432,
+   "max_parcel_hlod_tris": 48,
+   "batches": 9
+  }
+ },
+ "precision_poses": [
+  {
+   "id": "backlit_low_angle",
+   "purpose": "D5 required backlit low-angle view",
+   "pos": [
+    370.0,
+    1.8,
+    292.0
+   ],
+   "yaw_rad": -0.896,
+   "pitch_rad": 0.53,
+   "fov_deg": 70.0,
+   "cli": "--cam-pos 370,1.8,292 --cam-yaw -0.896 --cam-pitch 0.53",
+   "engine_skipped": true
+  },
+  {
+   "id": "reverse_service",
+   "purpose": "unflattering reverse/service view",
+   "pos": [
+    184.0,
+    1.8,
+    296.0
+   ],
+   "yaw_rad": 3.1416,
+   "pitch_rad": 0.05,
+   "fov_deg": 70.0,
+   "cli": "--cam-pos 184,1.8,296 --cam-yaw 3.1416 --cam-pitch 0.05",
+   "engine_skipped": true
+  },
+  {
+   "id": "camera_height_walkthrough",
+   "purpose": "camera-height walk from P3 landing to the crown",
+   "pos": [
+    32.0,
+    7.7,
+    340.0
+   ],
+   "yaw_rad": 1.5708,
+   "pitch_rad": 0.0,
+   "fov_deg": 70.0,
+   "cli": "--cam-pos 32,7.7,340 --cam-yaw 1.5708 --cam-pitch 0",
+   "engine_skipped": true
+  },
+  {
+   "id": "signs_on",
+   "purpose": "sign emission on at the backlit pose",
+   "pos": [
+    370.0,
+    1.8,
+    292.0
+   ],
+   "yaw_rad": -0.896,
+   "pitch_rad": 0.53,
+   "fov_deg": 70.0,
+   "cli": "--cam-pos 370,1.8,292 --cam-yaw -0.896 --cam-pitch 0.53",
+   "engine_skipped": true,
+   "note": "requires a sign-emission toggle; main.rs has none, so the pair is staged as a W4/W3 request"
+  },
+  {
+   "id": "signs_off",
+   "purpose": "same pose with sign emission off",
+   "pos": [
+    370.0,
+    1.8,
+    292.0
+   ],
+   "yaw_rad": -0.896,
+   "pitch_rad": 0.53,
+   "fov_deg": 70.0,
+   "cli": "--cam-pos 370,1.8,292 --cam-yaw -0.896 --cam-pitch 0.53",
+   "engine_skipped": true,
+   "note": "same toggle request; no image bytes or renders are claimed"
+  }
+ ]
 }
