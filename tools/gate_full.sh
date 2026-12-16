@@ -67,13 +67,15 @@ PYTHON="${PYTHON:-python3}"
 OUT_DIR="${GTCSA_GATE_OUT:-${TMPDIR:-/tmp}/gtcsa-gate-full}"
 
 # The live suite on this tree, measured with `cargo test --workspace` on the
-# v0.2.6 Wave 2 integration (5d4e42f): 752 pass, 1 is `#[ignore]`d, 753 are
-# discovered. The assertion below is exact in both directions: a smaller suite
-# means tests were deleted, a larger one means this baseline and the denominator
-# in tools/gate_quick_tests.txt must be raised in the same commit.
-BASE_PASSING=752
+# v0.2.6 Wave 3 W1 regen tree (983861e): 756 pass, 1 is `#[ignore]`d, 757 are
+# discovered. Wave 2 (83a2f00) had 752/1/753; W1's four district-compilation
+# tests in `city_chunks::district_plan::tests::` account for the difference and
+# no test was cut. The assertion below is exact in both directions: a smaller
+# suite means tests were deleted, a larger one means this baseline and the
+# denominator in tools/gate_quick_tests.txt must be raised in the same commit.
+BASE_PASSING=756
 BASE_IGNORED=1
-BASE_DISCOVERED=753
+BASE_DISCOVERED=757
 
 KEEP_GOING=0
 LIST_ONLY=0
