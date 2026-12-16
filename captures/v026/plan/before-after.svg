@@ -1,0 +1,890 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 1140" role="img" aria-labelledby="title desc">
+<title id="title">GTCSA v0.2.6 W0 before/after overlay</title>
+<desc id="desc">GTCSA v0.2.6 W0 derived vector. World X east, Z south, Y up, metres. Design input, not an as-built survey. No reference image content is embedded or traced.</desc>
+<style>
+text{font-family:Helvetica,Arial,sans-serif;fill:#20302c}
+.title{font-size:30px;font-weight:bold}
+.sub{font-size:13px;fill:#4b5b55}
+.label{font-size:10px;font-weight:bold;fill:#20302c}
+.micro{font-size:9px;fill:#4b5b55}
+.chunk{font-size:9px;font-weight:bold;fill:#20302c}
+.legend{font-size:12px}
+.edge{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.asbuilt{fill:none;stroke:#8b9388;stroke-width:1.1;opacity:.45}
+.parcel{fill:#6b5a4f;opacity:.55}
+.port{fill:#fff6dc;stroke:#243b36;stroke-width:1.8}
+.pier{fill:#5f4a3c;stroke:#2e241d;stroke-width:1.2}
+.wall{stroke:#7b5a44;stroke-width:4;stroke-linecap:round}
+.clear{fill:none;stroke:#467c8f;stroke-width:1.4;stroke-dasharray:6 4}
+.hero{fill:none;stroke:#a83a54;stroke-width:2;stroke-dasharray:8 5}
+.grid{stroke:#b9c4bd;stroke-width:.7;opacity:.55}
+.scale{stroke:#20302c;stroke-width:2}
+</style>
+<rect width="100%" height="100%" fill="#f7f3e7"/>
+<text x="54.00" y="30.00" class="title">v0.2.5 as-built vs v0.2.6 plan / identical coordinates</text>
+<g transform="translate(0 30)">
+<text x="54.00" y="52.00" class="label">BEFORE / v0.2.5 as-built centre lines</text>
+<g id="before" data-layer="before">
+<path class="asbuilt" data-id="as-built:lane:0" d="M297.06 179.59 L297.62 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:1" d="M297.62 179.59 L304.38 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:2" d="M304.38 179.59 L311.12 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:3" d="M311.12 179.59 L317.88 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:4" d="M317.88 179.59 L324.06 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:5" d="M324.06 182.91 L322.38 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:6" d="M322.38 182.91 L317.88 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:7" d="M317.88 182.91 L311.12 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:8" d="M311.12 182.91 L297.06 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:9" d="M297.62 179.67 L311.12 179.67"/>
+<path class="asbuilt" data-id="as-built:lane:10" d="M311.12 179.67 L317.88 179.67"/>
+<path class="asbuilt" data-id="as-built:lane:11" d="M317.88 182.83 L311.12 182.83"/>
+<path class="asbuilt" data-id="as-built:lane:12" d="M311.12 182.83 L297.62 182.83"/>
+<path class="asbuilt" data-id="as-built:lane:13" d="M324.06 179.59 L326.88 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:14" d="M326.88 182.91 L324.06 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:15" d="M326.88 179.59 L346.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:16" d="M346.00 179.59 L361.75 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:17" d="M361.75 179.59 L366.81 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:18" d="M366.81 182.91 L361.75 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:19" d="M361.75 182.91 L346.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:20" d="M346.00 182.91 L326.88 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:21" d="M347.91 202.62 L347.91 188.00"/>
+<path class="asbuilt" data-id="as-built:lane:22" d="M347.91 188.00 L347.91 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:23" d="M347.91 181.25 L347.91 165.50"/>
+<path class="asbuilt" data-id="as-built:lane:24" d="M344.09 165.50 L344.09 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:25" d="M344.09 181.25 L344.09 188.00"/>
+<path class="asbuilt" data-id="as-built:lane:26" d="M344.09 188.00 L344.09 202.62"/>
+<path class="asbuilt" data-id="as-built:lane:27" d="M326.88 146.09 L346.00 146.09"/>
+<path class="asbuilt" data-id="as-built:lane:28" d="M346.00 146.09 L362.88 146.09"/>
+<path class="asbuilt" data-id="as-built:lane:29" d="M362.88 148.91 L346.00 148.91"/>
+<path class="asbuilt" data-id="as-built:lane:30" d="M346.00 148.91 L326.88 148.91"/>
+<path class="asbuilt" data-id="as-built:lane:31" d="M347.91 162.12 L347.91 147.50"/>
+<path class="asbuilt" data-id="as-built:lane:32" d="M347.91 147.50 L347.91 140.75"/>
+<path class="asbuilt" data-id="as-built:lane:33" d="M344.09 140.75 L344.09 147.50"/>
+<path class="asbuilt" data-id="as-built:lane:34" d="M344.09 147.50 L344.09 162.12"/>
+<path class="asbuilt" data-id="as-built:lane:35" d="M346.00 179.59 L347.91 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:36" d="M346.00 182.91 L344.09 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:37" d="M346.00 179.59 L344.09 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:38" d="M346.00 182.91 L347.91 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:39" d="M347.91 165.50 L347.91 162.12"/>
+<path class="asbuilt" data-id="as-built:lane:40" d="M344.09 162.12 L344.09 165.50"/>
+<path class="asbuilt" data-id="as-built:lane:41" d="M347.91 165.50 L344.09 162.12"/>
+<path class="asbuilt" data-id="as-built:lane:42" d="M347.91 147.50 L346.00 146.09"/>
+<path class="asbuilt" data-id="as-built:lane:43" d="M344.09 147.50 L346.00 148.91"/>
+<path class="asbuilt" data-id="as-built:lane:44" d="M347.91 147.50 L346.00 148.91"/>
+<path class="asbuilt" data-id="as-built:lane:45" d="M344.09 147.50 L346.00 146.09"/>
+<path class="asbuilt" data-id="as-built:lane:46" d="M347.91 140.75 L351.01 141.54"/>
+<path class="asbuilt" data-id="as-built:lane:47" d="M351.01 141.54 L352.52 140.52"/>
+<path class="asbuilt" data-id="as-built:lane:48" d="M352.52 140.52 L355.00 140.50"/>
+<path class="asbuilt" data-id="as-built:lane:49" d="M355.00 140.50 L352.52 140.52"/>
+<path class="asbuilt" data-id="as-built:lane:50" d="M352.52 140.52 L351.01 141.54"/>
+<path class="asbuilt" data-id="as-built:lane:51" d="M361.75 179.59 L360.96 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:52" d="M361.75 182.91 L362.54 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:53" d="M361.75 179.59 L362.54 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:54" d="M361.75 182.91 L360.96 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:55" d="M360.96 203.75 L360.96 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:56" d="M360.96 181.25 L360.96 167.19"/>
+<path class="asbuilt" data-id="as-built:lane:57" d="M362.54 167.19 L362.54 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:58" d="M362.54 181.25 L362.54 203.75"/>
+<path class="asbuilt" data-id="as-built:lane:59" d="M360.96 167.19 L364.56 166.62"/>
+<path class="asbuilt" data-id="as-built:lane:60" d="M362.54 167.19 L364.56 164.38"/>
+<path class="asbuilt" data-id="as-built:lane:61" d="M360.96 167.19 L364.56 164.38"/>
+<path class="asbuilt" data-id="as-built:lane:62" d="M362.54 167.19 L364.56 166.62"/>
+<path class="asbuilt" data-id="as-built:lane:63" d="M364.56 166.62 L369.06 166.62"/>
+<path class="asbuilt" data-id="as-built:lane:64" d="M369.06 166.62 L374.69 166.62"/>
+<path class="asbuilt" data-id="as-built:lane:65" d="M374.69 164.38 L369.06 164.38"/>
+<path class="asbuilt" data-id="as-built:lane:66" d="M369.06 164.38 L364.56 164.38"/>
+<path class="asbuilt" data-id="as-built:lane:67" d="M374.69 166.62 L374.69 164.38"/>
+<path class="asbuilt" data-id="as-built:lane:68" d="M364.56 164.38 L364.56 166.62"/>
+<path class="asbuilt" data-id="as-built:lane:69" d="M297.06 179.59 L297.06 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:70" d="M297.06 179.59 L297.62 179.67"/>
+<path class="asbuilt" data-id="as-built:lane:71" d="M317.88 179.59 L317.88 179.67"/>
+<path class="asbuilt" data-id="as-built:lane:72" d="M297.06 182.91 L297.62 182.83"/>
+<path class="asbuilt" data-id="as-built:lane:73" d="M317.88 182.91 L317.88 182.83"/>
+<path class="asbuilt" data-id="as-built:lane:74" d="M366.81 179.59 L366.81 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:75" d="M324.06 179.59 L324.06 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:76" d="M322.38 182.91 L324.06 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:77" d="M347.91 202.62 L344.09 202.62"/>
+<path class="asbuilt" data-id="as-built:lane:78" d="M326.88 146.09 L326.88 148.91"/>
+<path class="asbuilt" data-id="as-built:lane:79" d="M362.88 146.09 L362.88 148.91"/>
+<path class="asbuilt" data-id="as-built:lane:80" d="M360.96 203.75 L362.54 203.75"/>
+<path class="asbuilt" data-id="as-built:lane:81" d="M347.91 140.75 L344.09 140.75"/>
+<path class="asbuilt" data-id="as-built:lane:82" d="M130.00 69.99 L166.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:83" d="M166.00 69.99 L202.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:84" d="M202.00 69.99 L247.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:85" d="M247.00 69.99 L346.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:86" d="M346.00 69.99 L445.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:87" d="M445.00 69.99 L517.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:88" d="M517.00 69.99 L616.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:89" d="M616.00 69.99 L670.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:90" d="M670.00 69.99 L706.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:91" d="M706.00 69.99 L751.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:92" d="M751.00 69.99 L787.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:93" d="M787.00 69.99 L850.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:94" d="M130.00 67.96 L166.00 67.96"/>
+<path class="asbuilt" data-id="as-built:lane:95" d="M166.00 67.96 L202.00 67.96"/>
+<path class="asbuilt" data-id="as-built:lane:96" d="M202.00 67.96 L247.00 67.96"/>
+<path class="asbuilt" data-id="as-built:lane:97" d="M247.00 67.96 L346.00 67.96"/>
+<path class="asbuilt" data-id="as-built:lane:98" d="M346.00 67.96 L445.00 67.96"/>
+<path class="asbuilt" data-id="as-built:lane:99" d="M445.00 67.96 L517.00 67.96"/>
+<path class="asbuilt" data-id="as-built:lane:100" d="M517.00 67.96 L616.00 67.96"/>
+<path class="asbuilt" data-id="as-built:lane:101" d="M616.00 67.96 L670.00 67.96"/>
+<path class="asbuilt" data-id="as-built:lane:102" d="M670.00 67.96 L706.00 67.96"/>
+<path class="asbuilt" data-id="as-built:lane:103" d="M706.00 67.96 L751.00 67.96"/>
+<path class="asbuilt" data-id="as-built:lane:104" d="M751.00 67.96 L787.00 67.96"/>
+<path class="asbuilt" data-id="as-built:lane:105" d="M787.00 67.96 L850.00 67.96"/>
+<path class="asbuilt" data-id="as-built:lane:106" d="M130.00 65.94 L166.00 65.94"/>
+<path class="asbuilt" data-id="as-built:lane:107" d="M166.00 65.94 L202.00 65.94"/>
+<path class="asbuilt" data-id="as-built:lane:108" d="M202.00 65.94 L247.00 65.94"/>
+<path class="asbuilt" data-id="as-built:lane:109" d="M247.00 65.94 L346.00 65.94"/>
+<path class="asbuilt" data-id="as-built:lane:110" d="M346.00 65.94 L445.00 65.94"/>
+<path class="asbuilt" data-id="as-built:lane:111" d="M445.00 65.94 L517.00 65.94"/>
+<path class="asbuilt" data-id="as-built:lane:112" d="M517.00 65.94 L616.00 65.94"/>
+<path class="asbuilt" data-id="as-built:lane:113" d="M616.00 65.94 L670.00 65.94"/>
+<path class="asbuilt" data-id="as-built:lane:114" d="M670.00 65.94 L706.00 65.94"/>
+<path class="asbuilt" data-id="as-built:lane:115" d="M706.00 65.94 L751.00 65.94"/>
+<path class="asbuilt" data-id="as-built:lane:116" d="M751.00 65.94 L787.00 65.94"/>
+<path class="asbuilt" data-id="as-built:lane:117" d="M787.00 65.94 L850.00 65.94"/>
+<path class="asbuilt" data-id="as-built:lane:118" d="M850.00 72.01 L787.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:119" d="M787.00 72.01 L751.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:120" d="M751.00 72.01 L706.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:121" d="M706.00 72.01 L670.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:122" d="M670.00 72.01 L616.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:123" d="M616.00 72.01 L517.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:124" d="M517.00 72.01 L445.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:125" d="M445.00 72.01 L346.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:126" d="M346.00 72.01 L247.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:127" d="M247.00 72.01 L202.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:128" d="M202.00 72.01 L166.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:129" d="M166.00 72.01 L130.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:130" d="M850.00 74.04 L787.00 74.04"/>
+<path class="asbuilt" data-id="as-built:lane:131" d="M787.00 74.04 L751.00 74.04"/>
+<path class="asbuilt" data-id="as-built:lane:132" d="M751.00 74.04 L706.00 74.04"/>
+<path class="asbuilt" data-id="as-built:lane:133" d="M706.00 74.04 L670.00 74.04"/>
+<path class="asbuilt" data-id="as-built:lane:134" d="M670.00 74.04 L616.00 74.04"/>
+<path class="asbuilt" data-id="as-built:lane:135" d="M616.00 74.04 L517.00 74.04"/>
+<path class="asbuilt" data-id="as-built:lane:136" d="M517.00 74.04 L445.00 74.04"/>
+<path class="asbuilt" data-id="as-built:lane:137" d="M445.00 74.04 L346.00 74.04"/>
+<path class="asbuilt" data-id="as-built:lane:138" d="M346.00 74.04 L247.00 74.04"/>
+<path class="asbuilt" data-id="as-built:lane:139" d="M247.00 74.04 L202.00 74.04"/>
+<path class="asbuilt" data-id="as-built:lane:140" d="M202.00 74.04 L166.00 74.04"/>
+<path class="asbuilt" data-id="as-built:lane:141" d="M166.00 74.04 L130.00 74.04"/>
+<path class="asbuilt" data-id="as-built:lane:142" d="M850.00 76.06 L787.00 76.06"/>
+<path class="asbuilt" data-id="as-built:lane:143" d="M787.00 76.06 L751.00 76.06"/>
+<path class="asbuilt" data-id="as-built:lane:144" d="M751.00 76.06 L706.00 76.06"/>
+<path class="asbuilt" data-id="as-built:lane:145" d="M706.00 76.06 L670.00 76.06"/>
+<path class="asbuilt" data-id="as-built:lane:146" d="M670.00 76.06 L616.00 76.06"/>
+<path class="asbuilt" data-id="as-built:lane:147" d="M616.00 76.06 L517.00 76.06"/>
+<path class="asbuilt" data-id="as-built:lane:148" d="M517.00 76.06 L445.00 76.06"/>
+<path class="asbuilt" data-id="as-built:lane:149" d="M445.00 76.06 L346.00 76.06"/>
+<path class="asbuilt" data-id="as-built:lane:150" d="M346.00 76.06 L247.00 76.06"/>
+<path class="asbuilt" data-id="as-built:lane:151" d="M247.00 76.06 L202.00 76.06"/>
+<path class="asbuilt" data-id="as-built:lane:152" d="M202.00 76.06 L166.00 76.06"/>
+<path class="asbuilt" data-id="as-built:lane:153" d="M166.00 76.06 L130.00 76.06"/>
+<path class="asbuilt" data-id="as-built:lane:154" d="M130.00 179.59 L166.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:155" d="M166.00 179.59 L202.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:156" d="M202.00 179.59 L247.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:157" d="M247.00 179.59 L297.06 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:158" d="M130.00 177.57 L166.00 177.57"/>
+<path class="asbuilt" data-id="as-built:lane:159" d="M166.00 177.57 L202.00 177.57"/>
+<path class="asbuilt" data-id="as-built:lane:160" d="M202.00 177.57 L247.00 177.57"/>
+<path class="asbuilt" data-id="as-built:lane:161" d="M247.00 177.57 L274.00 177.57"/>
+<path class="asbuilt" data-id="as-built:lane:162" d="M285.25 178.58 L297.06 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:163" d="M297.06 182.91 L247.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:164" d="M247.00 182.91 L202.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:165" d="M202.00 182.91 L166.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:166" d="M166.00 182.91 L130.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:167" d="M285.25 183.92 L274.00 184.93"/>
+<path class="asbuilt" data-id="as-built:lane:168" d="M247.00 184.93 L202.00 184.93"/>
+<path class="asbuilt" data-id="as-built:lane:169" d="M202.00 184.93 L166.00 184.93"/>
+<path class="asbuilt" data-id="as-built:lane:170" d="M166.00 184.93 L130.00 184.93"/>
+<path class="asbuilt" data-id="as-built:lane:171" d="M130.00 184.93 L274.00 184.93"/>
+<path class="asbuilt" data-id="as-built:lane:172" d="M377.50 179.59 L388.75 177.57"/>
+<path class="asbuilt" data-id="as-built:lane:173" d="M366.81 179.59 L445.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:174" d="M445.00 179.59 L517.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:175" d="M517.00 179.59 L616.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:176" d="M616.00 179.59 L670.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:177" d="M670.00 179.59 L706.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:178" d="M706.00 179.59 L751.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:179" d="M751.00 179.59 L787.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:180" d="M787.00 179.59 L850.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:181" d="M388.75 177.57 L445.00 177.57"/>
+<path class="asbuilt" data-id="as-built:lane:182" d="M445.00 177.57 L517.00 177.57"/>
+<path class="asbuilt" data-id="as-built:lane:183" d="M517.00 177.57 L616.00 177.57"/>
+<path class="asbuilt" data-id="as-built:lane:184" d="M616.00 177.57 L670.00 177.57"/>
+<path class="asbuilt" data-id="as-built:lane:185" d="M670.00 177.57 L706.00 177.57"/>
+<path class="asbuilt" data-id="as-built:lane:186" d="M706.00 177.57 L751.00 177.57"/>
+<path class="asbuilt" data-id="as-built:lane:187" d="M751.00 177.57 L787.00 177.57"/>
+<path class="asbuilt" data-id="as-built:lane:188" d="M787.00 177.57 L850.00 177.57"/>
+<path class="asbuilt" data-id="as-built:lane:189" d="M377.50 184.93 L366.81 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:190" d="M366.81 182.91 L850.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:191" d="M850.00 182.91 L787.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:192" d="M787.00 182.91 L751.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:193" d="M751.00 182.91 L706.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:194" d="M706.00 182.91 L670.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:195" d="M670.00 182.91 L616.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:196" d="M616.00 182.91 L517.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:197" d="M517.00 182.91 L445.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:198" d="M850.00 184.93 L787.00 184.93"/>
+<path class="asbuilt" data-id="as-built:lane:199" d="M787.00 184.93 L751.00 184.93"/>
+<path class="asbuilt" data-id="as-built:lane:200" d="M751.00 184.93 L706.00 184.93"/>
+<path class="asbuilt" data-id="as-built:lane:201" d="M706.00 184.93 L670.00 184.93"/>
+<path class="asbuilt" data-id="as-built:lane:202" d="M670.00 184.93 L616.00 184.93"/>
+<path class="asbuilt" data-id="as-built:lane:203" d="M616.00 184.93 L517.00 184.93"/>
+<path class="asbuilt" data-id="as-built:lane:204" d="M517.00 184.93 L445.00 184.93"/>
+<path class="asbuilt" data-id="as-built:lane:205" d="M445.00 184.93 L388.75 184.93"/>
+<path class="asbuilt" data-id="as-built:lane:206" d="M130.00 179.67 L166.00 179.67"/>
+<path class="asbuilt" data-id="as-built:lane:207" d="M166.00 179.67 L202.00 179.67"/>
+<path class="asbuilt" data-id="as-built:lane:208" d="M202.00 179.67 L247.00 179.67"/>
+<path class="asbuilt" data-id="as-built:lane:209" d="M247.00 179.67 L297.62 179.67"/>
+<path class="asbuilt" data-id="as-built:lane:210" d="M297.62 182.83 L247.00 182.83"/>
+<path class="asbuilt" data-id="as-built:lane:211" d="M247.00 182.83 L202.00 182.83"/>
+<path class="asbuilt" data-id="as-built:lane:212" d="M202.00 182.83 L166.00 182.83"/>
+<path class="asbuilt" data-id="as-built:lane:213" d="M166.00 182.83 L130.00 182.83"/>
+<path class="asbuilt" data-id="as-built:lane:214" d="M317.88 179.67 L445.00 179.67"/>
+<path class="asbuilt" data-id="as-built:lane:215" d="M445.00 179.67 L517.00 179.67"/>
+<path class="asbuilt" data-id="as-built:lane:216" d="M517.00 179.67 L616.00 179.67"/>
+<path class="asbuilt" data-id="as-built:lane:217" d="M616.00 179.67 L670.00 179.67"/>
+<path class="asbuilt" data-id="as-built:lane:218" d="M670.00 179.67 L706.00 179.67"/>
+<path class="asbuilt" data-id="as-built:lane:219" d="M706.00 179.67 L751.00 179.67"/>
+<path class="asbuilt" data-id="as-built:lane:220" d="M751.00 179.67 L787.00 179.67"/>
+<path class="asbuilt" data-id="as-built:lane:221" d="M787.00 179.67 L850.00 179.67"/>
+<path class="asbuilt" data-id="as-built:lane:222" d="M850.00 182.83 L787.00 182.83"/>
+<path class="asbuilt" data-id="as-built:lane:223" d="M787.00 182.83 L751.00 182.83"/>
+<path class="asbuilt" data-id="as-built:lane:224" d="M751.00 182.83 L706.00 182.83"/>
+<path class="asbuilt" data-id="as-built:lane:225" d="M706.00 182.83 L670.00 182.83"/>
+<path class="asbuilt" data-id="as-built:lane:226" d="M670.00 182.83 L616.00 182.83"/>
+<path class="asbuilt" data-id="as-built:lane:227" d="M616.00 182.83 L517.00 182.83"/>
+<path class="asbuilt" data-id="as-built:lane:228" d="M517.00 182.83 L445.00 182.83"/>
+<path class="asbuilt" data-id="as-built:lane:229" d="M445.00 182.83 L317.88 182.83"/>
+<path class="asbuilt" data-id="as-built:lane:230" d="M130.00 240.65 L166.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:231" d="M166.00 240.65 L202.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:232" d="M202.00 240.65 L247.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:233" d="M247.00 240.65 L346.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:234" d="M346.00 240.65 L361.75 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:235" d="M361.75 240.65 L445.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:236" d="M445.00 240.65 L517.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:237" d="M517.00 240.65 L616.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:238" d="M616.00 240.65 L670.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:239" d="M670.00 240.65 L706.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:240" d="M706.00 240.65 L751.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:241" d="M751.00 240.65 L787.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:242" d="M787.00 240.65 L850.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:243" d="M130.00 238.62 L166.00 238.62"/>
+<path class="asbuilt" data-id="as-built:lane:244" d="M166.00 238.62 L202.00 238.62"/>
+<path class="asbuilt" data-id="as-built:lane:245" d="M202.00 238.62 L247.00 238.62"/>
+<path class="asbuilt" data-id="as-built:lane:246" d="M247.00 238.62 L346.00 238.62"/>
+<path class="asbuilt" data-id="as-built:lane:247" d="M346.00 238.62 L361.75 238.62"/>
+<path class="asbuilt" data-id="as-built:lane:248" d="M361.75 238.62 L445.00 238.62"/>
+<path class="asbuilt" data-id="as-built:lane:249" d="M445.00 238.62 L517.00 238.62"/>
+<path class="asbuilt" data-id="as-built:lane:250" d="M517.00 238.62 L616.00 238.62"/>
+<path class="asbuilt" data-id="as-built:lane:251" d="M616.00 238.62 L670.00 238.62"/>
+<path class="asbuilt" data-id="as-built:lane:252" d="M670.00 238.62 L706.00 238.62"/>
+<path class="asbuilt" data-id="as-built:lane:253" d="M706.00 238.62 L751.00 238.62"/>
+<path class="asbuilt" data-id="as-built:lane:254" d="M751.00 238.62 L787.00 238.62"/>
+<path class="asbuilt" data-id="as-built:lane:255" d="M787.00 238.62 L850.00 238.62"/>
+<path class="asbuilt" data-id="as-built:lane:256" d="M850.00 243.35 L787.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:257" d="M787.00 243.35 L751.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:258" d="M751.00 243.35 L706.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:259" d="M706.00 243.35 L670.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:260" d="M670.00 243.35 L616.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:261" d="M616.00 243.35 L517.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:262" d="M517.00 243.35 L445.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:263" d="M445.00 243.35 L361.75 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:264" d="M361.75 243.35 L346.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:265" d="M346.00 243.35 L247.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:266" d="M247.00 243.35 L202.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:267" d="M202.00 243.35 L166.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:268" d="M166.00 243.35 L130.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:269" d="M850.00 245.38 L787.00 245.38"/>
+<path class="asbuilt" data-id="as-built:lane:270" d="M787.00 245.38 L751.00 245.38"/>
+<path class="asbuilt" data-id="as-built:lane:271" d="M751.00 245.38 L706.00 245.38"/>
+<path class="asbuilt" data-id="as-built:lane:272" d="M706.00 245.38 L670.00 245.38"/>
+<path class="asbuilt" data-id="as-built:lane:273" d="M670.00 245.38 L616.00 245.38"/>
+<path class="asbuilt" data-id="as-built:lane:274" d="M616.00 245.38 L517.00 245.38"/>
+<path class="asbuilt" data-id="as-built:lane:275" d="M517.00 245.38 L445.00 245.38"/>
+<path class="asbuilt" data-id="as-built:lane:276" d="M445.00 245.38 L361.75 245.38"/>
+<path class="asbuilt" data-id="as-built:lane:277" d="M361.75 245.38 L346.00 245.38"/>
+<path class="asbuilt" data-id="as-built:lane:278" d="M346.00 245.38 L247.00 245.38"/>
+<path class="asbuilt" data-id="as-built:lane:279" d="M247.00 245.38 L202.00 245.38"/>
+<path class="asbuilt" data-id="as-built:lane:280" d="M202.00 245.38 L166.00 245.38"/>
+<path class="asbuilt" data-id="as-built:lane:281" d="M166.00 245.38 L130.00 245.38"/>
+<path class="asbuilt" data-id="as-built:lane:282" d="M130.00 312.88 L166.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:283" d="M166.00 312.88 L188.50 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:284" d="M188.50 312.88 L202.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:285" d="M202.00 312.88 L239.12 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:286" d="M239.12 312.88 L247.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:287" d="M247.00 312.88 L346.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:288" d="M346.00 312.88 L445.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:289" d="M445.00 312.88 L517.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:290" d="M517.00 312.88 L616.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:291" d="M616.00 312.88 L670.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:292" d="M670.00 312.88 L706.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:293" d="M706.00 312.88 L751.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:294" d="M751.00 312.88 L787.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:295" d="M787.00 312.88 L832.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:296" d="M832.00 312.88 L850.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:297" d="M850.00 315.12 L832.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:298" d="M832.00 315.12 L787.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:299" d="M787.00 315.12 L751.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:300" d="M751.00 315.12 L706.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:301" d="M706.00 315.12 L670.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:302" d="M670.00 315.12 L616.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:303" d="M616.00 315.12 L517.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:304" d="M517.00 315.12 L445.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:305" d="M445.00 315.12 L346.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:306" d="M346.00 315.12 L247.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:307" d="M247.00 315.12 L239.12 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:308" d="M239.12 315.12 L202.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:309" d="M202.00 315.12 L188.50 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:310" d="M188.50 315.12 L166.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:311" d="M166.00 315.12 L130.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:312" d="M167.35 44.00 L167.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:313" d="M167.35 71.00 L167.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:314" d="M167.35 181.25 L167.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:315" d="M167.35 242.00 L167.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:316" d="M167.35 314.00 L167.35 404.00"/>
+<path class="asbuilt" data-id="as-built:lane:317" d="M167.35 404.00 L167.35 476.00"/>
+<path class="asbuilt" data-id="as-built:lane:318" d="M164.65 476.00 L164.65 404.00"/>
+<path class="asbuilt" data-id="as-built:lane:319" d="M164.65 404.00 L164.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:320" d="M164.65 314.00 L164.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:321" d="M164.65 242.00 L164.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:322" d="M164.65 181.25 L164.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:323" d="M164.65 71.00 L164.65 44.00"/>
+<path class="asbuilt" data-id="as-built:lane:324" d="M203.35 44.00 L203.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:325" d="M203.35 71.00 L203.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:326" d="M203.35 181.25 L203.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:327" d="M203.35 242.00 L203.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:328" d="M203.35 314.00 L203.35 404.00"/>
+<path class="asbuilt" data-id="as-built:lane:329" d="M203.35 404.00 L203.35 476.00"/>
+<path class="asbuilt" data-id="as-built:lane:330" d="M200.65 476.00 L200.65 404.00"/>
+<path class="asbuilt" data-id="as-built:lane:331" d="M200.65 404.00 L200.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:332" d="M200.65 314.00 L200.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:333" d="M200.65 242.00 L200.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:334" d="M200.65 181.25 L200.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:335" d="M200.65 71.00 L200.65 44.00"/>
+<path class="asbuilt" data-id="as-built:lane:336" d="M248.35 44.00 L248.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:337" d="M248.35 71.00 L248.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:338" d="M248.35 181.25 L248.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:339" d="M248.35 242.00 L248.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:340" d="M248.35 314.00 L248.35 404.00"/>
+<path class="asbuilt" data-id="as-built:lane:341" d="M248.35 404.00 L248.35 476.00"/>
+<path class="asbuilt" data-id="as-built:lane:342" d="M245.65 476.00 L245.65 404.00"/>
+<path class="asbuilt" data-id="as-built:lane:343" d="M245.65 404.00 L245.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:344" d="M245.65 314.00 L245.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:345" d="M245.65 242.00 L245.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:346" d="M245.65 181.25 L245.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:347" d="M245.65 71.00 L245.65 44.00"/>
+<path class="asbuilt" data-id="as-built:lane:348" d="M446.35 44.00 L446.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:349" d="M446.35 71.00 L446.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:350" d="M446.35 181.25 L446.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:351" d="M446.35 242.00 L446.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:352" d="M446.35 314.00 L446.35 404.00"/>
+<path class="asbuilt" data-id="as-built:lane:353" d="M446.35 404.00 L446.35 476.00"/>
+<path class="asbuilt" data-id="as-built:lane:354" d="M443.65 476.00 L443.65 404.00"/>
+<path class="asbuilt" data-id="as-built:lane:355" d="M443.65 404.00 L443.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:356" d="M443.65 314.00 L443.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:357" d="M443.65 242.00 L443.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:358" d="M443.65 181.25 L443.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:359" d="M443.65 71.00 L443.65 44.00"/>
+<path class="asbuilt" data-id="as-built:lane:360" d="M518.35 44.00 L518.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:361" d="M518.35 71.00 L518.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:362" d="M518.35 181.25 L518.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:363" d="M518.35 242.00 L518.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:364" d="M518.35 314.00 L518.35 404.00"/>
+<path class="asbuilt" data-id="as-built:lane:365" d="M518.35 404.00 L518.35 476.00"/>
+<path class="asbuilt" data-id="as-built:lane:366" d="M515.65 476.00 L515.65 404.00"/>
+<path class="asbuilt" data-id="as-built:lane:367" d="M515.65 404.00 L515.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:368" d="M515.65 314.00 L515.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:369" d="M515.65 242.00 L515.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:370" d="M515.65 181.25 L515.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:371" d="M515.65 71.00 L515.65 44.00"/>
+<path class="asbuilt" data-id="as-built:lane:372" d="M617.35 44.00 L617.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:373" d="M617.35 71.00 L617.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:374" d="M617.35 181.25 L617.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:375" d="M617.35 242.00 L617.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:376" d="M617.35 314.00 L617.35 404.00"/>
+<path class="asbuilt" data-id="as-built:lane:377" d="M617.35 404.00 L617.35 476.00"/>
+<path class="asbuilt" data-id="as-built:lane:378" d="M614.65 476.00 L614.65 404.00"/>
+<path class="asbuilt" data-id="as-built:lane:379" d="M614.65 404.00 L614.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:380" d="M614.65 314.00 L614.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:381" d="M614.65 242.00 L614.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:382" d="M614.65 181.25 L614.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:383" d="M614.65 71.00 L614.65 44.00"/>
+<path class="asbuilt" data-id="as-built:lane:384" d="M671.35 44.00 L671.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:385" d="M671.35 71.00 L671.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:386" d="M671.35 181.25 L671.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:387" d="M671.35 242.00 L671.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:388" d="M671.35 314.00 L671.35 404.00"/>
+<path class="asbuilt" data-id="as-built:lane:389" d="M671.35 404.00 L671.35 476.00"/>
+<path class="asbuilt" data-id="as-built:lane:390" d="M668.65 476.00 L668.65 404.00"/>
+<path class="asbuilt" data-id="as-built:lane:391" d="M668.65 404.00 L668.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:392" d="M668.65 314.00 L668.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:393" d="M668.65 242.00 L668.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:394" d="M668.65 181.25 L668.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:395" d="M668.65 71.00 L668.65 44.00"/>
+<path class="asbuilt" data-id="as-built:lane:396" d="M707.35 44.00 L707.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:397" d="M707.35 71.00 L707.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:398" d="M707.35 181.25 L707.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:399" d="M707.35 242.00 L707.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:400" d="M707.35 314.00 L707.35 404.00"/>
+<path class="asbuilt" data-id="as-built:lane:401" d="M707.35 404.00 L707.35 476.00"/>
+<path class="asbuilt" data-id="as-built:lane:402" d="M704.65 476.00 L704.65 404.00"/>
+<path class="asbuilt" data-id="as-built:lane:403" d="M704.65 404.00 L704.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:404" d="M704.65 314.00 L704.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:405" d="M704.65 242.00 L704.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:406" d="M704.65 181.25 L704.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:407" d="M704.65 71.00 L704.65 44.00"/>
+<path class="asbuilt" data-id="as-built:lane:408" d="M752.35 44.00 L752.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:409" d="M752.35 71.00 L752.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:410" d="M752.35 181.25 L752.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:411" d="M752.35 242.00 L752.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:412" d="M752.35 314.00 L752.35 404.00"/>
+<path class="asbuilt" data-id="as-built:lane:413" d="M752.35 404.00 L752.35 476.00"/>
+<path class="asbuilt" data-id="as-built:lane:414" d="M749.65 476.00 L749.65 404.00"/>
+<path class="asbuilt" data-id="as-built:lane:415" d="M749.65 404.00 L749.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:416" d="M749.65 314.00 L749.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:417" d="M749.65 242.00 L749.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:418" d="M749.65 181.25 L749.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:419" d="M749.65 71.00 L749.65 44.00"/>
+<path class="asbuilt" data-id="as-built:lane:420" d="M788.35 44.00 L788.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:421" d="M788.35 71.00 L788.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:422" d="M788.35 181.25 L788.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:423" d="M788.35 242.00 L788.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:424" d="M788.35 314.00 L788.35 404.00"/>
+<path class="asbuilt" data-id="as-built:lane:425" d="M788.35 404.00 L788.35 476.00"/>
+<path class="asbuilt" data-id="as-built:lane:426" d="M785.65 476.00 L785.65 404.00"/>
+<path class="asbuilt" data-id="as-built:lane:427" d="M785.65 404.00 L785.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:428" d="M785.65 314.00 L785.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:429" d="M785.65 242.00 L785.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:430" d="M785.65 181.25 L785.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:431" d="M785.65 71.00 L785.65 44.00"/>
+<path class="asbuilt" data-id="as-built:lane:432" d="M239.12 341.00 L239.12 368.00"/>
+<path class="asbuilt" data-id="as-built:lane:433" d="M239.12 312.88 L239.12 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:434" d="M239.12 315.12 L239.12 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:435" d="M188.50 341.00 L188.50 368.00"/>
+<path class="asbuilt" data-id="as-built:lane:436" d="M188.50 312.88 L188.50 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:437" d="M188.50 315.12 L188.50 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:438" d="M832.00 341.00 L832.00 368.00"/>
+<path class="asbuilt" data-id="as-built:lane:439" d="M832.00 312.88 L832.00 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:440" d="M832.00 315.12 L832.00 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:441" d="M166.00 85.74 L184.00 85.74"/>
+<path class="asbuilt" data-id="as-built:lane:442" d="M184.00 85.74 L229.00 85.74"/>
+<path class="asbuilt" data-id="as-built:lane:443" d="M229.00 85.74 L247.00 85.74"/>
+<path class="asbuilt" data-id="as-built:lane:444" d="M247.00 87.76 L229.00 87.76"/>
+<path class="asbuilt" data-id="as-built:lane:445" d="M229.00 87.76 L184.00 87.76"/>
+<path class="asbuilt" data-id="as-built:lane:446" d="M184.00 87.76 L166.00 87.76"/>
+<path class="asbuilt" data-id="as-built:lane:447" d="M166.00 77.86 L166.00 85.74"/>
+<path class="asbuilt" data-id="as-built:lane:448" d="M247.00 77.86 L247.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:449" d="M247.00 79.89 L247.00 87.76"/>
+<path class="asbuilt" data-id="as-built:lane:450" d="M166.00 79.89 L166.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:451" d="M344.09 221.75 L344.09 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:452" d="M344.09 242.00 L346.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:453" d="M344.09 242.00 L346.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:454" d="M347.91 221.75 L347.91 202.62"/>
+<path class="asbuilt" data-id="as-built:lane:455" d="M346.00 240.65 L347.91 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:456" d="M346.00 243.35 L347.91 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:457" d="M362.54 221.75 L362.54 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:458" d="M362.54 242.00 L361.75 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:459" d="M362.54 242.00 L361.75 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:460" d="M360.96 221.75 L360.96 203.75"/>
+<path class="asbuilt" data-id="as-built:lane:461" d="M361.75 240.65 L360.96 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:462" d="M361.75 243.35 L360.96 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:463" d="M166.00 69.99 L167.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:464" d="M166.00 69.99 L164.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:465" d="M166.00 72.01 L167.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:466" d="M166.00 72.01 L164.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:467" d="M167.35 71.00 L166.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:468" d="M167.35 71.00 L166.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:469" d="M164.65 71.00 L166.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:470" d="M164.65 71.00 L166.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:471" d="M166.00 179.59 L167.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:472" d="M166.00 179.59 L164.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:473" d="M166.00 182.91 L167.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:474" d="M166.00 182.91 L164.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:475" d="M167.35 181.25 L166.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:476" d="M167.35 181.25 L166.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:477" d="M164.65 181.25 L166.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:478" d="M164.65 181.25 L166.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:479" d="M166.00 240.65 L167.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:480" d="M166.00 240.65 L164.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:481" d="M166.00 243.35 L167.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:482" d="M166.00 243.35 L164.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:483" d="M167.35 242.00 L166.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:484" d="M167.35 242.00 L166.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:485" d="M164.65 242.00 L166.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:486" d="M164.65 242.00 L166.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:487" d="M166.00 312.88 L167.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:488" d="M166.00 312.88 L164.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:489" d="M166.00 315.12 L167.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:490" d="M166.00 315.12 L164.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:491" d="M167.35 314.00 L166.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:492" d="M167.35 314.00 L166.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:493" d="M164.65 314.00 L166.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:494" d="M164.65 314.00 L166.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:495" d="M202.00 69.99 L203.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:496" d="M202.00 69.99 L200.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:497" d="M202.00 72.01 L203.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:498" d="M202.00 72.01 L200.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:499" d="M203.35 71.00 L202.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:500" d="M203.35 71.00 L202.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:501" d="M200.65 71.00 L202.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:502" d="M200.65 71.00 L202.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:503" d="M202.00 179.59 L203.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:504" d="M202.00 179.59 L200.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:505" d="M202.00 182.91 L203.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:506" d="M202.00 182.91 L200.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:507" d="M203.35 181.25 L202.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:508" d="M203.35 181.25 L202.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:509" d="M200.65 181.25 L202.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:510" d="M200.65 181.25 L202.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:511" d="M202.00 240.65 L203.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:512" d="M202.00 240.65 L200.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:513" d="M202.00 243.35 L203.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:514" d="M202.00 243.35 L200.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:515" d="M203.35 242.00 L202.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:516" d="M203.35 242.00 L202.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:517" d="M200.65 242.00 L202.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:518" d="M200.65 242.00 L202.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:519" d="M202.00 312.88 L203.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:520" d="M202.00 312.88 L200.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:521" d="M202.00 315.12 L203.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:522" d="M202.00 315.12 L200.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:523" d="M203.35 314.00 L202.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:524" d="M203.35 314.00 L202.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:525" d="M200.65 314.00 L202.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:526" d="M200.65 314.00 L202.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:527" d="M247.00 69.99 L248.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:528" d="M247.00 69.99 L245.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:529" d="M247.00 72.01 L248.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:530" d="M247.00 72.01 L245.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:531" d="M248.35 71.00 L247.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:532" d="M248.35 71.00 L247.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:533" d="M245.65 71.00 L247.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:534" d="M245.65 71.00 L247.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:535" d="M247.00 179.59 L248.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:536" d="M247.00 179.59 L245.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:537" d="M247.00 182.91 L248.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:538" d="M247.00 182.91 L245.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:539" d="M248.35 181.25 L247.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:540" d="M248.35 181.25 L247.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:541" d="M245.65 181.25 L247.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:542" d="M245.65 181.25 L247.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:543" d="M247.00 240.65 L248.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:544" d="M247.00 240.65 L245.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:545" d="M247.00 243.35 L248.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:546" d="M247.00 243.35 L245.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:547" d="M248.35 242.00 L247.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:548" d="M248.35 242.00 L247.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:549" d="M245.65 242.00 L247.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:550" d="M245.65 242.00 L247.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:551" d="M247.00 312.88 L248.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:552" d="M247.00 312.88 L245.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:553" d="M247.00 315.12 L248.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:554" d="M247.00 315.12 L245.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:555" d="M248.35 314.00 L247.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:556" d="M248.35 314.00 L247.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:557" d="M245.65 314.00 L247.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:558" d="M245.65 314.00 L247.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:559" d="M445.00 69.99 L446.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:560" d="M445.00 69.99 L443.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:561" d="M445.00 72.01 L446.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:562" d="M445.00 72.01 L443.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:563" d="M446.35 71.00 L445.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:564" d="M446.35 71.00 L445.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:565" d="M443.65 71.00 L445.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:566" d="M443.65 71.00 L445.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:567" d="M445.00 179.59 L446.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:568" d="M445.00 179.59 L443.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:569" d="M445.00 182.91 L446.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:570" d="M445.00 182.91 L443.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:571" d="M446.35 181.25 L445.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:572" d="M446.35 181.25 L445.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:573" d="M443.65 181.25 L445.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:574" d="M443.65 181.25 L445.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:575" d="M445.00 240.65 L446.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:576" d="M445.00 240.65 L443.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:577" d="M445.00 243.35 L446.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:578" d="M445.00 243.35 L443.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:579" d="M446.35 242.00 L445.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:580" d="M446.35 242.00 L445.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:581" d="M443.65 242.00 L445.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:582" d="M443.65 242.00 L445.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:583" d="M445.00 312.88 L446.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:584" d="M445.00 312.88 L443.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:585" d="M445.00 315.12 L446.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:586" d="M445.00 315.12 L443.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:587" d="M446.35 314.00 L445.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:588" d="M446.35 314.00 L445.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:589" d="M443.65 314.00 L445.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:590" d="M443.65 314.00 L445.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:591" d="M517.00 69.99 L518.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:592" d="M517.00 69.99 L515.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:593" d="M517.00 72.01 L518.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:594" d="M517.00 72.01 L515.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:595" d="M518.35 71.00 L517.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:596" d="M518.35 71.00 L517.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:597" d="M515.65 71.00 L517.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:598" d="M515.65 71.00 L517.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:599" d="M517.00 179.59 L518.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:600" d="M517.00 179.59 L515.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:601" d="M517.00 182.91 L518.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:602" d="M517.00 182.91 L515.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:603" d="M518.35 181.25 L517.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:604" d="M518.35 181.25 L517.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:605" d="M515.65 181.25 L517.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:606" d="M515.65 181.25 L517.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:607" d="M517.00 240.65 L518.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:608" d="M517.00 240.65 L515.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:609" d="M517.00 243.35 L518.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:610" d="M517.00 243.35 L515.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:611" d="M518.35 242.00 L517.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:612" d="M518.35 242.00 L517.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:613" d="M515.65 242.00 L517.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:614" d="M515.65 242.00 L517.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:615" d="M517.00 312.88 L518.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:616" d="M517.00 312.88 L515.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:617" d="M517.00 315.12 L518.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:618" d="M517.00 315.12 L515.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:619" d="M518.35 314.00 L517.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:620" d="M518.35 314.00 L517.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:621" d="M515.65 314.00 L517.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:622" d="M515.65 314.00 L517.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:623" d="M616.00 69.99 L617.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:624" d="M616.00 69.99 L614.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:625" d="M616.00 72.01 L617.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:626" d="M616.00 72.01 L614.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:627" d="M617.35 71.00 L616.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:628" d="M617.35 71.00 L616.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:629" d="M614.65 71.00 L616.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:630" d="M614.65 71.00 L616.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:631" d="M616.00 179.59 L617.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:632" d="M616.00 179.59 L614.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:633" d="M616.00 182.91 L617.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:634" d="M616.00 182.91 L614.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:635" d="M617.35 181.25 L616.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:636" d="M617.35 181.25 L616.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:637" d="M614.65 181.25 L616.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:638" d="M614.65 181.25 L616.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:639" d="M616.00 240.65 L617.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:640" d="M616.00 240.65 L614.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:641" d="M616.00 243.35 L617.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:642" d="M616.00 243.35 L614.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:643" d="M617.35 242.00 L616.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:644" d="M617.35 242.00 L616.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:645" d="M614.65 242.00 L616.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:646" d="M614.65 242.00 L616.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:647" d="M616.00 312.88 L617.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:648" d="M616.00 312.88 L614.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:649" d="M616.00 315.12 L617.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:650" d="M616.00 315.12 L614.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:651" d="M617.35 314.00 L616.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:652" d="M617.35 314.00 L616.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:653" d="M614.65 314.00 L616.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:654" d="M614.65 314.00 L616.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:655" d="M670.00 69.99 L671.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:656" d="M670.00 69.99 L668.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:657" d="M670.00 72.01 L671.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:658" d="M670.00 72.01 L668.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:659" d="M671.35 71.00 L670.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:660" d="M671.35 71.00 L670.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:661" d="M668.65 71.00 L670.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:662" d="M668.65 71.00 L670.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:663" d="M670.00 179.59 L671.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:664" d="M670.00 179.59 L668.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:665" d="M670.00 182.91 L671.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:666" d="M670.00 182.91 L668.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:667" d="M671.35 181.25 L670.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:668" d="M671.35 181.25 L670.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:669" d="M668.65 181.25 L670.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:670" d="M668.65 181.25 L670.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:671" d="M670.00 240.65 L671.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:672" d="M670.00 240.65 L668.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:673" d="M670.00 243.35 L671.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:674" d="M670.00 243.35 L668.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:675" d="M671.35 242.00 L670.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:676" d="M671.35 242.00 L670.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:677" d="M668.65 242.00 L670.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:678" d="M668.65 242.00 L670.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:679" d="M670.00 312.88 L671.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:680" d="M670.00 312.88 L668.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:681" d="M670.00 315.12 L671.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:682" d="M670.00 315.12 L668.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:683" d="M671.35 314.00 L670.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:684" d="M671.35 314.00 L670.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:685" d="M668.65 314.00 L670.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:686" d="M668.65 314.00 L670.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:687" d="M706.00 69.99 L707.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:688" d="M706.00 69.99 L704.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:689" d="M706.00 72.01 L707.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:690" d="M706.00 72.01 L704.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:691" d="M707.35 71.00 L706.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:692" d="M707.35 71.00 L706.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:693" d="M704.65 71.00 L706.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:694" d="M704.65 71.00 L706.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:695" d="M706.00 179.59 L707.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:696" d="M706.00 179.59 L704.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:697" d="M706.00 182.91 L707.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:698" d="M706.00 182.91 L704.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:699" d="M707.35 181.25 L706.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:700" d="M707.35 181.25 L706.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:701" d="M704.65 181.25 L706.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:702" d="M704.65 181.25 L706.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:703" d="M706.00 240.65 L707.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:704" d="M706.00 240.65 L704.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:705" d="M706.00 243.35 L707.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:706" d="M706.00 243.35 L704.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:707" d="M707.35 242.00 L706.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:708" d="M707.35 242.00 L706.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:709" d="M704.65 242.00 L706.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:710" d="M704.65 242.00 L706.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:711" d="M706.00 312.88 L707.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:712" d="M706.00 312.88 L704.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:713" d="M706.00 315.12 L707.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:714" d="M706.00 315.12 L704.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:715" d="M707.35 314.00 L706.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:716" d="M707.35 314.00 L706.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:717" d="M704.65 314.00 L706.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:718" d="M704.65 314.00 L706.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:719" d="M751.00 69.99 L752.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:720" d="M751.00 69.99 L749.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:721" d="M751.00 72.01 L752.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:722" d="M751.00 72.01 L749.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:723" d="M752.35 71.00 L751.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:724" d="M752.35 71.00 L751.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:725" d="M749.65 71.00 L751.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:726" d="M749.65 71.00 L751.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:727" d="M751.00 179.59 L752.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:728" d="M751.00 179.59 L749.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:729" d="M751.00 182.91 L752.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:730" d="M751.00 182.91 L749.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:731" d="M752.35 181.25 L751.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:732" d="M752.35 181.25 L751.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:733" d="M749.65 181.25 L751.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:734" d="M749.65 181.25 L751.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:735" d="M751.00 240.65 L752.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:736" d="M751.00 240.65 L749.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:737" d="M751.00 243.35 L752.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:738" d="M751.00 243.35 L749.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:739" d="M752.35 242.00 L751.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:740" d="M752.35 242.00 L751.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:741" d="M749.65 242.00 L751.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:742" d="M749.65 242.00 L751.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:743" d="M751.00 312.88 L752.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:744" d="M751.00 312.88 L749.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:745" d="M751.00 315.12 L752.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:746" d="M751.00 315.12 L749.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:747" d="M752.35 314.00 L751.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:748" d="M752.35 314.00 L751.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:749" d="M749.65 314.00 L751.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:750" d="M749.65 314.00 L751.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:751" d="M787.00 69.99 L788.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:752" d="M787.00 69.99 L785.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:753" d="M787.00 72.01 L788.35 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:754" d="M787.00 72.01 L785.65 71.00"/>
+<path class="asbuilt" data-id="as-built:lane:755" d="M788.35 71.00 L787.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:756" d="M788.35 71.00 L787.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:757" d="M785.65 71.00 L787.00 69.99"/>
+<path class="asbuilt" data-id="as-built:lane:758" d="M785.65 71.00 L787.00 72.01"/>
+<path class="asbuilt" data-id="as-built:lane:759" d="M787.00 179.59 L788.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:760" d="M787.00 179.59 L785.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:761" d="M787.00 182.91 L788.35 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:762" d="M787.00 182.91 L785.65 181.25"/>
+<path class="asbuilt" data-id="as-built:lane:763" d="M788.35 181.25 L787.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:764" d="M788.35 181.25 L787.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:765" d="M785.65 181.25 L787.00 179.59"/>
+<path class="asbuilt" data-id="as-built:lane:766" d="M785.65 181.25 L787.00 182.91"/>
+<path class="asbuilt" data-id="as-built:lane:767" d="M787.00 240.65 L788.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:768" d="M787.00 240.65 L785.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:769" d="M787.00 243.35 L788.35 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:770" d="M787.00 243.35 L785.65 242.00"/>
+<path class="asbuilt" data-id="as-built:lane:771" d="M788.35 242.00 L787.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:772" d="M788.35 242.00 L787.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:773" d="M785.65 242.00 L787.00 240.65"/>
+<path class="asbuilt" data-id="as-built:lane:774" d="M785.65 242.00 L787.00 243.35"/>
+<path class="asbuilt" data-id="as-built:lane:775" d="M787.00 312.88 L788.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:776" d="M787.00 312.88 L785.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:777" d="M787.00 315.12 L788.35 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:778" d="M787.00 315.12 L785.65 314.00"/>
+<path class="asbuilt" data-id="as-built:lane:779" d="M788.35 314.00 L787.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:780" d="M788.35 314.00 L787.00 315.12"/>
+<path class="asbuilt" data-id="as-built:lane:781" d="M785.65 314.00 L787.00 312.88"/>
+<path class="asbuilt" data-id="as-built:lane:782" d="M785.65 314.00 L787.00 315.12"/>
+<rect id="hk026:chunk:2,-2" data-id="hk026:chunk:2,-2" class="chunk-area" x="490.00" y="44.00" width="72.00" height="72.00" fill="#b6544c" fill-opacity="0.30" stroke="#b6544c" stroke-width="1"><title>hk026:chunk:2,-2 | excluded | As-built zero eligible land in building_lots.json (waterfront or infrastructure reservation); v0.2.6 adds no parcels here.</title></rect>
+<rect id="hk026:chunk:3,-2" data-id="hk026:chunk:3,-2" class="chunk-area" x="562.00" y="44.00" width="72.00" height="72.00" fill="#b6544c" fill-opacity="0.30" stroke="#b6544c" stroke-width="1"><title>hk026:chunk:3,-2 | excluded | As-built zero eligible land in building_lots.json (waterfront or infrastructure reservation); v0.2.6 adds no parcels here.</title></rect>
+<rect id="hk026:chunk:4,-2" data-id="hk026:chunk:4,-2" class="chunk-area" x="634.00" y="44.00" width="72.00" height="72.00" fill="#b6544c" fill-opacity="0.30" stroke="#b6544c" stroke-width="1"><title>hk026:chunk:4,-2 | excluded | As-built zero eligible land in building_lots.json (waterfront or infrastructure reservation); v0.2.6 adds no parcels here.</title></rect>
+<rect id="hk026:chunk:5,-2" data-id="hk026:chunk:5,-2" class="chunk-area" x="706.00" y="44.00" width="72.00" height="72.00" fill="#b6544c" fill-opacity="0.30" stroke="#b6544c" stroke-width="1"><title>hk026:chunk:5,-2 | excluded | As-built zero eligible land in building_lots.json (waterfront or infrastructure reservation); v0.2.6 adds no parcels here.</title></rect>
+<rect id="hk026:chunk:6,-2" data-id="hk026:chunk:6,-2" class="chunk-area" x="778.00" y="44.00" width="72.00" height="72.00" fill="#b6544c" fill-opacity="0.30" stroke="#b6544c" stroke-width="1"><title>hk026:chunk:6,-2 | excluded | As-built zero eligible land in building_lots.json (waterfront or infrastructure reservation); v0.2.6 adds no parcels here.</title></rect>
+<rect id="hk026:chunk:3,-1" data-id="hk026:chunk:3,-1" class="chunk-area" x="562.00" y="116.00" width="72.00" height="72.00" fill="#b6544c" fill-opacity="0.30" stroke="#b6544c" stroke-width="1"><title>hk026:chunk:3,-1 | excluded | As-built zero eligible land in building_lots.json (waterfront or infrastructure reservation); v0.2.6 adds no parcels here.</title></rect>
+<rect id="hk026:chunk:4,-1" data-id="hk026:chunk:4,-1" class="chunk-area" x="634.00" y="116.00" width="72.00" height="72.00" fill="#b6544c" fill-opacity="0.30" stroke="#b6544c" stroke-width="1"><title>hk026:chunk:4,-1 | excluded | As-built zero eligible land in building_lots.json (waterfront or infrastructure reservation); v0.2.6 adds no parcels here.</title></rect>
+</g>
+</g>
+<g transform="translate(0 572)">
+<text x="54.00" y="52.00" class="label">AFTER / plan_v026 trunk, walks and proposed ports</text>
+<g id="after" data-layer="after">
+<path id="hk026:edge:P1" data-id="hk026:edge:P1" data-mode="walk" data-level="arcade" data-alignment="P1" class="edge" d="M440.50 215.00 L454.56 207.69 L473.12 223.44 L478.75 242.00 L491.69 254.94 L504.06 264.50" stroke="#62c4a8" stroke-width="2.60"><title>hk026:edge:P1 | walk/pedestrian/arcade | 166.3 m | 3.6 m clear | max grade 0.00%</title></path>
+<path data-for="hk026:edge:P1" class="edge" d="M440.50 215.00 L454.56 207.69 L473.12 223.44 L478.75 242.00 L491.69 254.94 L504.06 264.50" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:P2" data-id="hk026:edge:P2" data-mode="walk" data-level="ground" data-alignment="P2" class="edge" d="M189.62 126.69 L194.12 142.44 L212.12 150.88 L223.38 163.81 L238.56 166.62" stroke="#e5c264" stroke-width="2.60"><title>hk026:edge:P2 | walk/pedestrian/ground | 122.4 m | 3.6 m clear | max grade 0.00%</title></path>
+<path data-for="hk026:edge:P2" class="edge" d="M189.62 126.69 L194.12 142.44 L212.12 150.88 L223.38 163.81 L238.56 166.62" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:P3" data-id="hk026:edge:P3" data-mode="stair" data-level="terrace" data-alignment="P3" class="edge" d="M364.00 314.00 L358.38 332.00 L344.88 339.31 L349.94 345.50 L333.62 353.38 L339.25 358.44 L324.06 371.38" stroke="#c7874f" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:P3 | stair/pedestrian/terrace | 156.2 m | 2.4 m clear | max grade 5.52%</title></path>
+<path data-for="hk026:edge:P3" class="edge" d="M364.00 314.00 L358.38 332.00 L344.88 339.31 L349.94 345.50 L333.62 353.38 L339.25 358.44 L324.06 371.38" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:R1" data-id="hk026:edge:R1" data-mode="road" data-level="ground" data-alignment="R1" class="edge" d="M140.12 83.38 L191.31 63.12 L221.69 106.44 L266.69 101.38 L308.88 80.56 L338.12 89.00 L392.69 126.12 L428.12 117.12 L475.94 68.19 L527.12 80.56 L586.19 128.38 L625.00 110.94 L686.88 78.88 L738.62 113.75 L801.62 123.31 L834.81 92.94" stroke="#e5c264" stroke-width="8.40"><title>hk026:edge:R1 | road/arterial/ground | 1446.6 m | 20.0 m clear | max grade 0.00%</title></path>
+<path id="hk026:edge:R2" data-id="hk026:edge:R2" data-mode="road" data-level="ground" data-alignment="R2" class="edge" d="M140.12 208.25 L162.62 191.38 L195.25 155.94 L215.50 157.62 L238.56 166.62 L260.50 182.94 L274.00 181.25 L319.56 174.50 L339.25 218.94 L383.12 204.88 L419.12 185.19 L440.50 215.00 L460.19 238.62 L479.88 197.56 L514.75 185.75 L561.44 186.88 L591.25 171.69 L645.25 201.50 L689.12 168.88 L770.12 163.81 L814.56 199.81 L832.56 206.00" stroke="#e5c264" stroke-width="8.40"><title>hk026:edge:R2 | road/arterial/ground | 1507.2 m | 20.0 m clear | max grade 0.00%</title></path>
+<path id="hk026:edge:R3" data-id="hk026:edge:R3" data-mode="road" data-level="ground" data-alignment="R3" class="edge" d="M140.69 292.06 L176.12 271.25 L204.81 292.06 L247.56 303.31 L293.12 284.75 L320.69 300.50 L364.00 314.00 L408.44 322.44 L429.25 272.94 L446.12 259.44 L459.06 284.19 L483.25 297.12 L544.00 320.75 L571.56 305.56 L618.81 285.88 L642.44 306.69 L664.94 333.69 L679.56 329.19 L713.88 302.19 L748.19 312.88 L806.69 294.31 L831.44 277.44" stroke="#e5c264" stroke-width="6.72"><title>hk026:edge:R3 | road/arterial/ground | 1464.3 m | 16.0 m clear | max grade 0.00%</title></path>
+<path id="hk026:edge:R4" data-id="hk026:edge:R4" data-mode="road" data-level="terrace" data-alignment="R4" class="edge" d="M189.62 72.69 L213.81 88.44 L205.38 103.62 L171.62 128.38 L148.00 147.50 L162.62 191.38 L187.38 218.94 L171.06 240.88 L157.00 276.31 L162.06 288.12 L176.69 284.75 L204.25 287.00 L221.69 317.38 L198.06 334.81 L151.94 350.00 L166.56 367.44 L240.81 352.81 L249.81 364.62 L203.12 384.31 L198.06 403.44 L208.19 429.31 L224.50 434.38" stroke="#c7874f" stroke-width="5.00"><title>hk026:edge:R4 | road/arterial/terrace | 1181.0 m | 9.0 m clear | max grade 4.27%</title></path>
+<path id="hk026:edge:R5" data-id="hk026:edge:R5" data-mode="road" data-level="terrace" data-alignment="R5" class="edge" d="M738.62 113.75 L771.81 117.12 L774.06 132.31 L744.81 163.25 L716.69 181.81 L733.00 206.00 L733.00 248.75 L705.44 267.31 L718.94 287.56 L748.19 312.88 L782.50 333.69 L766.75 356.75 L711.06 375.31 L675.06 374.19 L684.62 388.81 L754.94 397.81 L795.44 407.94 L765.06 425.38 L699.81 442.81" stroke="#c7874f" stroke-width="5.00"><title>hk026:edge:R5 | road/arterial/terrace | 1224.2 m | 9.0 m clear | max grade 4.06%</title></path>
+<path id="hk026:edge:T1" data-id="hk026:edge:T1" data-mode="tram" data-level="ground" data-alignment="R2" class="edge" d="M140.12 208.25 L162.62 191.38 L195.25 155.94 L215.50 157.62 L238.56 166.62 L260.50 182.94 L274.00 181.25 L319.56 174.50 L339.25 218.94 L383.12 204.88 L419.12 185.19 L440.50 215.00 L460.19 238.62 L479.88 197.56 L514.75 185.75 L561.44 186.88 L591.25 171.69 L645.25 201.50 L689.12 168.88 L770.12 163.81 L814.56 199.81 L832.56 206.00" stroke="#d7e3a2" stroke-width="3.00" stroke-dasharray="11 5"><title>hk026:edge:T1 | tram/tram/ground | 1507.2 m | 7.0 m clear | max grade 0.00%</title></path>
+<path id="hk026:edge:U1" data-id="hk026:edge:U1" data-mode="road" data-level="upper" data-alignment="U1" class="edge" d="M429.25 272.94 L442.19 280.25 L448.38 256.06 L463.00 248.75 L471.44 244.25 L478.75 242.00 L506.31 233.00 L517.00 210.50 L540.06 215.00 L563.69 252.12 L592.38 250.44 L640.75 221.75 L662.12 226.81" stroke="#7aa8ff" stroke-width="7.00"><title>hk026:edge:U1 | road/arterial/upper | 536.4 m | 12.0 m clear | max grade 0.00%</title></path>
+<path id="hk026:edge:adm_ml_ramp" data-id="hk026:edge:adm_ml_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M514.75 311.75 L512.50 323.00 L510.25 334.25 L508.00 345.50" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:adm_ml_ramp | ramp/local/terrace | 61.2 m | 9.0 m clear | max grade 9.81%</title></path>
+<path id="hk026:edge:p1_stair_east" data-id="hk026:edge:p1_stair_east" data-mode="stair" data-level="arcade" data-alignment="" class="edge" d="M504.06 264.50 L509.69 270.69 L514.75 276.88" stroke="#62c4a8" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:p1_stair_east | stair/pedestrian/arcade | 29.1 m | 2.4 m clear | max grade 24.07%</title></path>
+<path data-for="hk026:edge:p1_stair_east" class="edge" d="M504.06 264.50 L509.69 270.69 L514.75 276.88" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:p1_stair_west" data-id="hk026:edge:p1_stair_west" data-mode="stair" data-level="arcade" data-alignment="" class="edge" d="M432.62 225.12 L436.56 219.50 L440.50 215.00" stroke="#62c4a8" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:p1_stair_west | stair/pedestrian/arcade | 22.8 m | 2.4 m clear | max grade 30.65%</title></path>
+<path data-for="hk026:edge:p1_stair_west" class="edge" d="M432.62 225.12 L436.56 219.50 L440.50 215.00" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:u1_ramp_east" data-id="hk026:edge:u1_ramp_east" data-mode="ramp" data-level="upper" data-alignment="" class="edge" d="M662.12 226.81 L683.50 221.75 L711.62 216.12 L739.75 210.50 L748.75 208.25" stroke="#7aa8ff" stroke-width="4.50"><title>hk026:edge:u1_ramp_east | ramp/arterial/upper | 157.5 m | 7.0 m clear | max grade 8.89%</title></path>
+<path id="hk026:edge:u1_ramp_west" data-id="hk026:edge:u1_ramp_west" data-mode="ramp" data-level="upper" data-alignment="" class="edge" d="M368.50 300.50 L391.00 291.50 L409.00 283.62 L422.50 277.44 L429.25 272.94" stroke="#7aa8ff" stroke-width="4.50"><title>hk026:edge:u1_ramp_west | ramp/arterial/upper | 118.8 m | 7.0 m clear | max grade 11.78%</title></path>
+<path id="hk026:edge:walk_adm_ml_east_ramp" data-id="hk026:edge:walk_adm_ml_east_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M535.00 323.00 L532.75 336.50 L530.50 351.12" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:walk_adm_ml_east_ramp | ramp/pedestrian/terrace | 50.6 m | 2.4 m clear | max grade 11.65%</title></path>
+<path id="hk026:edge:walk_adm_ml_west_ramp" data-id="hk026:edge:walk_adm_ml_west_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M490.00 321.88 L487.75 335.38 L485.50 350.00" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:walk_adm_ml_west_ramp | ramp/pedestrian/terrace | 50.6 m | 2.4 m clear | max grade 11.65%</title></path>
+<path id="hk026:edge:walk_admiralty_wc_north" data-id="hk026:edge:walk_admiralty_wc_north" data-mode="walk" data-level="ground" data-alignment="" class="edge" d="M553.00 289.25 L562.00 291.50 L571.00 293.75" stroke="#e5c264" stroke-width="2.60"><title>hk026:edge:walk_admiralty_wc_north | walk/pedestrian/ground | 33.0 m | 3.0 m clear | max grade 0.00%</title></path>
+<path data-for="hk026:edge:walk_admiralty_wc_north" class="edge" d="M553.00 289.25 L562.00 291.50 L571.00 293.75" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:walk_admiralty_wc_queensway" data-id="hk026:edge:walk_admiralty_wc_queensway" data-mode="walk" data-level="ground" data-alignment="" class="edge" d="M553.00 255.50 L562.00 257.75 L571.00 260.00" stroke="#e5c264" stroke-width="2.60"><title>hk026:edge:walk_admiralty_wc_queensway | walk/pedestrian/ground | 33.0 m | 4.0 m clear | max grade 0.00%</title></path>
+<path data-for="hk026:edge:walk_admiralty_wc_queensway" class="edge" d="M553.00 255.50 L562.00 257.75 L571.00 260.00" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:walk_central_admiralty_queensway" data-id="hk026:edge:walk_central_admiralty_queensway" data-mode="walk" data-level="ground" data-alignment="" class="edge" d="M409.00 212.75 L418.00 215.00 L427.00 217.25" stroke="#e5c264" stroke-width="2.60"><title>hk026:edge:walk_central_admiralty_queensway | walk/pedestrian/ground | 33.0 m | 4.0 m clear | max grade 0.00%</title></path>
+<path data-for="hk026:edge:walk_central_admiralty_queensway" class="edge" d="M409.00 212.75 L418.00 215.00 L427.00 217.25" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:walk_central_admiralty_waterfront" data-id="hk026:edge:walk_central_admiralty_waterfront" data-mode="walk" data-level="ground" data-alignment="" class="edge" d="M409.00 299.38 L418.00 301.62 L427.00 303.88" stroke="#e5c264" stroke-width="2.60"><title>hk026:edge:walk_central_admiralty_waterfront | walk/pedestrian/ground | 33.0 m | 3.0 m clear | max grade 0.00%</title></path>
+<path data-for="hk026:edge:walk_central_admiralty_waterfront" class="edge" d="M409.00 299.38 L418.00 301.62 L427.00 303.88" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:walk_central_ml_east_ramp" data-id="hk026:edge:walk_central_ml_east_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M391.00 320.75 L393.25 335.38 L395.50 352.25" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:walk_central_ml_east_ramp | ramp/pedestrian/terrace | 56.6 m | 2.4 m clear | max grade 10.43%</title></path>
+<path id="hk026:edge:walk_sw_central_market" data-id="hk026:edge:walk_sw_central_market" data-mode="walk" data-level="ground" data-alignment="" class="edge" d="M267.25 195.88 L274.00 193.62 L280.75 191.38" stroke="#e5c264" stroke-width="2.60"><title>hk026:edge:walk_sw_central_market | walk/pedestrian/ground | 25.3 m | 4.0 m clear | max grade 0.00%</title></path>
+<path data-for="hk026:edge:walk_sw_central_market" class="edge" d="M267.25 195.88 L274.00 193.62 L280.75 191.38" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:walk_sw_central_waterfront" data-id="hk026:edge:walk_sw_central_waterfront" data-mode="walk" data-level="ground" data-alignment="" class="edge" d="M267.25 76.62 L274.00 78.88 L280.75 81.12" stroke="#e5c264" stroke-width="2.60"><title>hk026:edge:walk_sw_central_waterfront | walk/pedestrian/ground | 25.3 m | 3.0 m clear | max grade 0.00%</title></path>
+<path data-for="hk026:edge:walk_sw_central_waterfront" class="edge" d="M267.25 76.62 L274.00 78.88 L280.75 81.12" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:walk_sw_ml_gallery_stair" data-id="hk026:edge:walk_sw_ml_gallery_stair" data-mode="stair" data-level="terrace" data-alignment="" class="edge" d="M134.50 323.00 L136.75 335.38 L139.00 348.88" stroke="#c7874f" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:walk_sw_ml_gallery_stair | stair/pedestrian/terrace | 46.7 m | 2.4 m clear | max grade 12.64%</title></path>
+<path data-for="hk026:edge:walk_sw_ml_gallery_stair" class="edge" d="M134.50 323.00 L136.75 335.38 L139.00 348.88" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:walk_sw_ml_west_stair" data-id="hk026:edge:walk_sw_ml_west_stair" data-mode="stair" data-level="terrace" data-alignment="" class="edge" d="M150.25 320.75 L152.50 333.12 L154.75 346.62" stroke="#c7874f" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:walk_sw_ml_west_stair | stair/pedestrian/terrace | 46.7 m | 2.4 m clear | max grade 12.64%</title></path>
+<path data-for="hk026:edge:walk_sw_ml_west_stair" class="edge" d="M150.25 320.75 L152.50 333.12 L154.75 346.62" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:walk_wc_ml_east_stair" data-id="hk026:edge:walk_wc_ml_east_stair" data-mode="stair" data-level="terrace" data-alignment="" class="edge" d="M773.50 392.75 L775.75 406.25 L778.00 420.88" stroke="#c7874f" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:walk_wc_ml_east_stair | stair/pedestrian/terrace | 50.6 m | 2.4 m clear | max grade 11.65%</title></path>
+<path data-for="hk026:edge:walk_wc_ml_east_stair" class="edge" d="M773.50 392.75 L775.75 406.25 L778.00 420.88" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:walk_wc_ml_west_stair" data-id="hk026:edge:walk_wc_ml_west_stair" data-mode="stair" data-level="terrace" data-alignment="" class="edge" d="M724.00 391.62 L726.25 405.12 L728.50 419.75" stroke="#c7874f" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:walk_wc_ml_west_stair | stair/pedestrian/terrace | 50.6 m | 2.4 m clear | max grade 11.65%</title></path>
+<path data-for="hk026:edge:walk_wc_ml_west_stair" class="edge" d="M724.00 391.62 L726.25 405.12 L728.50 419.75" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:wc_ml_ramp" data-id="hk026:edge:wc_ml_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M739.75 384.88 L742.00 395.00 L739.75 405.12 L737.50 415.25" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:wc_ml_ramp | ramp/local/terrace | 55.3 m | 9.0 m clear | max grade 10.85%</title></path>
+<path id="hk026:edge:x1_freight" data-id="hk026:edge:x1_freight" data-mode="road" data-level="ground" data-alignment="X1" class="edge" d="M429.25 272.94 L435.44 250.44 L451.75 244.81 L478.75 242.00 L493.94 249.31 L504.06 264.50 L534.44 282.50 L558.62 282.50 L573.81 261.69" stroke="#e5c264" stroke-width="3.36"><title>hk026:edge:x1_freight | road/service/ground | 334.4 m | 8.0 m clear | max grade 0.00%</title></path>
+<circle class="port" data-id="hk026:port:admiralty-mid-levels:road" cx="510.70" cy="332.00" r="4.2"/>
+<circle class="port" data-id="hk026:port:admiralty-mid-levels:walk-alternate" cx="533.50" cy="332.00" r="4.2"/>
+<circle class="port" data-id="hk026:port:admiralty-mid-levels:walk-primary" cx="488.31" cy="332.00" r="4.2"/>
+<circle class="port" data-id="hk026:port:admiralty-wan-chai:road" cx="562.00" cy="186.59" r="4.2"/>
+<circle class="port" data-id="hk026:port:admiralty-wan-chai:walk-alternate" cx="562.00" cy="291.50" r="4.2"/>
+<circle class="port" data-id="hk026:port:admiralty-wan-chai:walk-primary" cx="562.00" cy="257.75" r="4.2"/>
+<circle class="port" data-id="hk026:port:central-admiralty:road" cx="418.00" cy="185.80" r="4.2"/>
+<circle class="port" data-id="hk026:port:central-admiralty:walk-alternate" cx="418.00" cy="301.62" r="4.2"/>
+<circle class="port" data-id="hk026:port:central-admiralty:walk-primary" cx="418.00" cy="215.00" r="4.2"/>
+<circle class="port" data-id="hk026:port:central-mid-levels:walk-alternate" cx="392.73" cy="332.00" r="4.2"/>
+<circle class="port" data-id="hk026:port:central-mid-levels:walk-primary" cx="358.38" cy="332.00" r="4.2"/>
+<circle class="port" data-id="hk026:port:sheung-wan-mid-levels:road" cx="201.87" cy="332.00" r="4.2"/>
+<circle class="port" data-id="hk026:port:sheung-wan-mid-levels:walk-alternate" cx="136.14" cy="332.00" r="4.2"/>
+<circle class="port" data-id="hk026:port:sheung-wan-mid-levels:walk-primary" cx="152.30" cy="332.00" r="4.2"/>
+<circle class="port" data-id="hk026:port:sw-central:road" cx="274.00" cy="181.25" r="4.2"/>
+<circle class="port" data-id="hk026:port:sw-central:walk-alternate" cx="274.00" cy="78.88" r="4.2"/>
+<circle class="port" data-id="hk026:port:sw-central:walk-primary" cx="274.00" cy="193.62" r="4.2"/>
+<circle class="port" data-id="hk026:port:wan-chai-mid-levels:road" cx="740.00" cy="404.00" r="4.2"/>
+<circle class="port" data-id="hk026:port:wan-chai-mid-levels:walk-alternate" cx="775.37" cy="404.00" r="4.2"/>
+<circle class="port" data-id="hk026:port:wan-chai-mid-levels:walk-primary" cx="726.06" cy="404.00" r="4.2"/>
+</g>
+</g>
+</svg>

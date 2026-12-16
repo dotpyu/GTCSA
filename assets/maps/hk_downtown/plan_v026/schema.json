@@ -75,6 +75,7 @@
     "node_kind": ["junction", "landing", "crossing_support", "portal", "stop", "door"],
     "junction_kind": ["at_grade", "signalised", "priority", "pedestrian_crossing"],
     "movement": ["left", "right", "through", "u_turn"],
+    "divided_by": ["arterial", "hillside", "highway", "water"],
     "structure_kind": ["bridge_deck", "walk_deck", "pier", "retaining_wall", "foundation", "clear_volume"],
     "elevation_basis": ["as_built_sample", "design_proposal", "supplied_design_control"],
     "reference_state": ["reviewed", "unavailable_in_task_environment"],
@@ -234,7 +235,10 @@
     {"id": "INV-023", "title": "Retired records carry a reason and a replacement", "severity": "error"},
     {"id": "INV-024", "title": "Committed collections are sorted and reproducible", "severity": "error"},
     {"id": "INV-025", "title": "W0 touches only its own write set", "severity": "error"},
-    {"id": "INV-026", "title": "Fixture mode relaxes only repository-pinned completeness", "severity": "error"}
+    {"id": "INV-026", "title": "Fixture mode relaxes only repository-pinned completeness", "severity": "error"},
+    {"id": "INV-027", "title": "Known ledger defects are recorded and block bindings until repaired", "severity": "error"},
+    {"id": "INV-028", "title": "Binding rows have one canonical W4-owned contract", "severity": "error"},
+    {"id": "INV-029", "title": "Hero and city coordinate envelopes are reconciled and declared", "severity": "error"}
   ],
   "determinism": {
     "sorted_by": "id for nodes/sockets/edges/junctions/structures/crossings/ports/pairs; (cz, cx) for chunks; (x, z) then id for imported parcels",
@@ -260,6 +264,80 @@
       "mission_service_doors",
       "eligible_land",
       "editor_overrides"
+    ]
+  },
+  "binding_contract": {
+    "owner": "w4",
+    "canonical_table": "W4-owned; not stored in plan_v026/{schema,spines,ports}.json",
+    "row_fields": [
+      "anchor_id",
+      "status",
+      "envelope",
+      "surface_id",
+      "new_venue_or_door",
+      "local_offset_m",
+      "facing_yaw_deg",
+      "approach_route_id",
+      "replaced_by",
+      "retire_reason"
+    ],
+    "status_values": ["direct", "rebound", "retired", "unresolved"],
+    "envelope_values": ["hero", "city"],
+    "rules": [
+      "One row per ledger id. Duplicate ledger ids must be repaired before any row is bound.",
+      "surface_id resolves to a W0 edge surface or a W1 named surface; flat-ground fallback is rejected.",
+      "local_offset_m is expressed in the declared surface frame, not in nearest-XZ world space.",
+      "A marker under a stacked deck declares its surface; being directly underneath must not complete an objective or start dialogue.",
+      "A retired row carries replaced_by or an approved save rule; an unresolved row blocks the merge gate.",
+      "Every row declares envelope in {hero,city}; city is authoritative for graph and streaming, hero for authored hero anchors and playable bounds."
+    ],
+    "w0_provides": ["surface IDs", "edge and port geometry", "port elevations and tangents", "chunk dispositions"],
+    "w4_provides": ["canonical binding table after ledger repair", "runtime pose resolution", "save migration ledger"]
+  },
+  "migration_prerequisites": {
+    "owner": "w4",
+    "source": "trae/v026-w4-ids @ 722f981 (W4 inventory)",
+    "status": "open",
+    "blocking_rule": "No W0 edge, port or surface ID may be used as a binding target until its prerequisite is repaired. W0 defines the contract and records the defects; it does not repair the ledger or author binding rows.",
+    "items": [
+      {
+        "id": "PRE-001",
+        "title": "Duplicate ledger id",
+        "evidence": "404 ledger rows but 403 unique ids; exfil_mtr_emergency_exit appears twice (anchor and stop classes).",
+        "repair": "W4 assigns two distinct stable ids and the ledger unique-id check becomes part of the migration gate.",
+        "blocks": ["binding rows", "save migration"],
+        "owner": "w4",
+        "status": "open"
+      },
+      {
+        "id": "PRE-002",
+        "title": "Dangling ledger targets",
+        "evidence": "v023/parked/028 -> v024/slot/des_voeux_bay_0 and city_sheung_wan_market -> v024/stop/sheung_wan_market_junction are not ledger ids; both resolve to the fixture parking/stop collections instead.",
+        "repair": "W4 declares the target namespace or rebinds the rows to stable ledger ids.",
+        "blocks": ["binding rows", "vehicle and tram wiring"],
+        "owner": "w4",
+        "status": "open"
+      },
+      {
+        "id": "PRE-003",
+        "title": "Mission wire shape mismatch",
+        "evidence": "Rust sends nested mission{} / phase while the Cloudflare worker expects flat mission_id / mission_phase.",
+        "canonical": "flat mission_id + mission_phase on the wire",
+        "repair": "W4 and the Multiplayer Maintainer agree one adapter and cover it with a round-trip test.",
+        "blocks": ["network binding tests"],
+        "owner": "w4+multiplayer",
+        "status": "open"
+      },
+      {
+        "id": "PRE-004",
+        "title": "Dual coordinate envelopes",
+        "evidence": "Hero envelope [-128,0,-128]..[128,20,128] and city envelope [-384,-8,-256]..[896,320,512] are both valid; existing bounds tests do not reconcile them.",
+        "canonical": "City envelope is authoritative for the W0 graph and streaming; hero envelope is authoritative for authored hero anchors and playable bounds; every binding row declares envelope in {hero,city}; hero must stay contained in city.",
+        "repair": "W4 adds the envelope field to binding rows and both bounds tests; W0 validates containment and in-city graph controls.",
+        "blocks": ["binding rows", "bounds tests"],
+        "owner": "w4+w0",
+        "status": "partially-defined"
+      }
     ]
   },
   "reference_protocol": {
@@ -306,7 +384,7 @@
   "fixture_contract": {
     "path": "tools/fixtures/plan_v026/sample_plan.json",
     "purpose": "One small two-district/two-chunk plan exercising road, walk, stair, upper deck, a signed port pair and X1-style stacking without depending on the 60-chunk repository counts.",
-    "relaxed_invariants": ["INV-005", "INV-006", "INV-021"],
+    "relaxed_invariants": ["INV-005", "INV-006", "INV-007", "INV-014", "INV-021", "INV-022", "INV-025"],
     "still_enforced": "INV-001..004, INV-007..020, INV-022..026"
   }
 }

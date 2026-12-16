@@ -1,0 +1,53 @@
+{
+  "generated_by": "tools/export_plan_v026_svg.py",
+  "notes": "Derived vectors are committed. Rebuild with --check to prove byte equality.",
+  "outputs": [
+    {
+      "path": "before-after.svg",
+      "sha256": "29b0c505b5ed592fef736143214aabd4c36c08eac3c2c09964bf70fd157f153c"
+    },
+    {
+      "path": "city-plan.svg",
+      "sha256": "d8db7871b86fcd7beffaa4d7ab28e95ad978abee34729330f6ff8fdf684fc332"
+    },
+    {
+      "path": "districts/admiralty.svg",
+      "sha256": "7c1c1d2d1f5e322b819dfa310e3b6de312c757eed9986387c9cc7bac5507cd07"
+    },
+    {
+      "path": "districts/central.svg",
+      "sha256": "43e8a0675b700fddaaf9810f10b1a7a03f1a26b8ea6d21c1974a5038552ddb1f"
+    },
+    {
+      "path": "districts/mid_levels.svg",
+      "sha256": "ab0669593ec185a5be1358328005ca2b8572504f633415db496601e412755bd4"
+    },
+    {
+      "path": "districts/sheung_wan.svg",
+      "sha256": "486cfa7f533a3ae1f6db633b05ec7164fb57d204d0a98777ac01bd91879d5e8d"
+    },
+    {
+      "path": "districts/wan_chai.svg",
+      "sha256": "2a476ad2efe66e3adbca338107543e488503870a68df860a70cfe5d335d2cd3f"
+    },
+    {
+      "path": "profiles/r4-west-ascent.svg",
+      "sha256": "1066db05ceaa82b75547f6dc04c11f9fe6d2c92f223be3373891640801d1c5e3"
+    },
+    {
+      "path": "profiles/r5-east-ascent.svg",
+      "sha256": "977d1014ce24bf7054e522b6aa1d51df0405fd57b79ad7d5d66553ed803af94c"
+    },
+    {
+      "path": "sections/x1.svg",
+      "sha256": "e9538f3da506468b915ee96d3d25d0ef3fb32242bdc86af890e8b777e3fca1e5"
+    }
+  ],
+  "schema": "assets/maps/hk_downtown/plan_v026/schema.json",
+  "sources": {
+    "assets/maps/hk_downtown/building_lots.json": "307c9ba6cee19c1813b14c0bc43c84ab33ee69916f7410801f471e803edd05bd",
+    "assets/maps/hk_downtown/metamap.json": "b61154a517bbdcf827f0e0f187bc2b6bf5fc1d59d06eb298a589e2e28bde88fc",
+    "assets/maps/hk_downtown/plan_v026/ports.json": "afadfbba66930e9a8b805b3e5670ce6c65269ec287d401a9bd136b29ade4ac23",
+    "assets/maps/hk_downtown/plan_v026/spines.json": "42b330d702d23dae560a3d222eebb767b45f6f231cde051736c3fad91d9f4cf9"
+  }
+}
