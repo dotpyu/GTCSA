@@ -27,6 +27,8 @@
 use engine_render::mesh::{CpuMesh, Vertex};
 use glam::{Quat, Vec2, Vec3};
 
+use crate::city_chunks::district_plan::FLYOVER_DECK_THICKNESS_M;
+
 /// Standard curb rise (metres).
 pub const CURB_HEIGHT_M: f32 = 0.12;
 /// Curb stone width (metres).
@@ -889,6 +891,245 @@ fn push_deck(out: &mut MeshAcc, center: Vec3, half: Vec3, yaw: Quat) {
             ];
             out.quad(p, uv, n);
         }
+    }
+}
+
+/// Runtime input for one generated-district lane ribbon.
+///
+/// The hero corridor is a single authored [`StreetSpec`]; the rest of the city
+/// comes from the metamap as many short polylines.  This is the same section in
+/// a form that can be built from runtime lane data.
+pub struct LanePath<'a> {
+    pub points: &'a [Vec3],
+    pub width_m: f32,
+    pub elevated: bool,
+    /// Coplanar-overlap guard: crossing lanes get sub-centimetre offsets so two
+    /// asphalt surfaces never z-fight at a junction.
+    pub surface_offset_m: f32,
+}
+
+/// Meshes every generated lane run with the hero section: wet asphalt with
+/// metre UVs, a granite curb, a paving footpath where another lane does not
+/// occupy it, and a bridge box (top, fascia, underside, piers) for elevated
+/// runs.  All runs of the city merge into the same four meshes, so the whole
+/// generated network costs at most four extra street draw submissions.
+pub fn build_lane_meshes(lanes: &[LanePath<'_>]) -> StreetMeshes {
+    use std::collections::HashMap;
+    let mut asphalt = MeshAcc::default();
+    let mut paving = MeshAcc::default();
+    let mut curb = MeshAcc::default();
+    let mut bridge = MeshAcc::default();
+    let mut occupancy: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
+    let cell = |point: Vec3| ((point.x / 2.0).floor() as i32, (point.z / 2.0).floor() as i32);
+    for (index, lane) in lanes.iter().enumerate() {
+        for pair in lane.points.windows(2) {
+            let steps = (pair[0].distance(pair[1]) / 2.0).ceil().max(1.0) as usize;
+            for step in 0..=steps {
+                let point = pair[0].lerp(pair[1], step as f32 / steps as f32);
+                occupancy.entry(cell(point)).or_default().push(index);
+            }
+        }
+    }
+    let blocked_by_other = |point: Vec3, index: usize| {
+        occupancy
+            .get(&cell(point))
+            .is_some_and(|owners| owners.iter().any(|owner| *owner != index))
+    };
+
+    for (index, lane) in lanes.iter().enumerate() {
+        let mut points: Vec<Vec3> = Vec::with_capacity(lane.points.len());
+        for point in lane.points {
+            if points
+                .last()
+                .is_none_or(|last: &Vec3| last.distance(*point) > 0.05)
+            {
+                points.push(*point);
+            }
+        }
+        if points.len() < 2 {
+            continue;
+        }
+        let half = lane.width_m.max(1.0) * 0.5;
+        let thickness = FLYOVER_DECK_THICKNESS_M;
+        let mut station = 0.0_f32;
+        for pair in points.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            let planar = Vec2::new(b.x - a.x, b.z - a.z);
+            let length = planar.length();
+            if length < 0.05 {
+                continue;
+            }
+            let dir = planar / length;
+            let normal = Vec3::new(-dir.y, 0.0, dir.x);
+            let y0 = a.y + lane.surface_offset_m;
+            let y1 = b.y + lane.surface_offset_m;
+            let u0 = station / 4.0;
+            let u1 = (station + length) / 4.0;
+            let at = |point: Vec3, lateral: f32, y: f32| {
+                Vec3::new(
+                    point.x + normal.x * lateral,
+                    y,
+                    point.z + normal.z * lateral,
+                )
+            };
+            // Carriageway.
+            asphalt.quad(
+                [
+                    at(a, -half, y0),
+                    at(b, -half, y1),
+                    at(b, half, y1),
+                    at(a, half, y0),
+                ],
+                [
+                    Vec2::new(u0, 0.0),
+                    Vec2::new(u1, 0.0),
+                    Vec2::new(u1, half * 0.5),
+                    Vec2::new(u0, half * 0.5),
+                ],
+                Vec3::Y,
+            );
+            if lane.elevated {
+                let underside = thickness;
+                for side in [1.0_f32, -1.0] {
+                    bridge.quad(
+                        [
+                            at(a, side * half, y0),
+                            at(b, side * half, y1),
+                            at(b, side * half, y1 - underside),
+                            at(a, side * half, y0 - underside),
+                        ],
+                        [
+                            Vec2::new(u0, 0.0),
+                            Vec2::new(u1, 0.0),
+                            Vec2::new(u1, underside),
+                            Vec2::new(u0, underside),
+                        ],
+                        normal * side,
+                    );
+                }
+                bridge.quad(
+                    [
+                        at(a, half, y0 - underside),
+                        at(b, half, y1 - underside),
+                        at(b, -half, y1 - underside),
+                        at(a, -half, y0 - underside),
+                    ],
+                    [
+                        Vec2::new(u0, 0.0),
+                        Vec2::new(u1, 0.0),
+                        Vec2::new(u1, half * 0.5),
+                        Vec2::new(u0, half * 0.5),
+                    ],
+                    Vec3::NEG_Y,
+                );
+                if y0 - underside > 0.5 {
+                    let mut pier = 0.0;
+                    while pier <= length {
+                        let point = a.lerp(b, pier / length);
+                        let height = (point.y - underside).max(0.5);
+                        push_deck(
+                            &mut bridge,
+                            Vec3::new(point.x, height * 0.5, point.z),
+                            Vec3::new(0.35, height * 0.5, 0.35),
+                            Quat::IDENTITY,
+                        );
+                        pier += 24.0;
+                    }
+                }
+            } else {
+                let curb_x = half + CURB_WIDTH_M;
+                let walk_outer = curb_x + WALK_WIDTH_M;
+                for side in [1.0_f32, -1.0] {
+                    curb.quad(
+                        [
+                            at(a, side * curb_x, y0),
+                            at(b, side * curb_x, y1),
+                            at(b, side * curb_x, y1 + CURB_HEIGHT_M),
+                            at(a, side * curb_x, y0 + CURB_HEIGHT_M),
+                        ],
+                        [
+                            Vec2::new(u0, 0.0),
+                            Vec2::new(u1, 0.0),
+                            Vec2::new(u1, CURB_HEIGHT_M),
+                            Vec2::new(u0, CURB_HEIGHT_M),
+                        ],
+                        normal * side,
+                    );
+                    let walk_mid = at(
+                        (a + b) * 0.5,
+                        side * (curb_x + WALK_WIDTH_M * 0.5),
+                        0.0,
+                    );
+                    if blocked_by_other(walk_mid, index) {
+                        continue;
+                    }
+                    paving.quad(
+                        [
+                            at(a, side * curb_x, y0 + CURB_HEIGHT_M),
+                            at(b, side * curb_x, y1 + CURB_HEIGHT_M),
+                            at(b, side * walk_outer, y1 + CURB_HEIGHT_M),
+                            at(a, side * walk_outer, y0 + CURB_HEIGHT_M),
+                        ],
+                        [
+                            Vec2::new(u0, 0.0),
+                            Vec2::new(u1, 0.0),
+                            Vec2::new(u1, WALK_WIDTH_M * 0.5),
+                            Vec2::new(u0, WALK_WIDTH_M * 0.5),
+                        ],
+                        Vec3::Y,
+                    );
+                }
+            }
+            station += length;
+        }
+        // Corner patch: 2 m sampling leaves a small wedge on a sharp turn.
+        for index_point in 1..points.len().saturating_sub(1) {
+            let before = Vec2::new(
+                points[index_point].x - points[index_point - 1].x,
+                points[index_point].z - points[index_point - 1].z,
+            );
+            let after = Vec2::new(
+                points[index_point + 1].x - points[index_point].x,
+                points[index_point + 1].z - points[index_point].z,
+            );
+            let (before, after) = (before.normalize_or_zero(), after.normalize_or_zero());
+            if before.dot(after) > 0.998 {
+                continue;
+            }
+            let bisector = (before + after).normalize_or_zero();
+            let across = Vec2::new(-bisector.y, bisector.x);
+            let center = points[index_point];
+            let y = center.y + lane.surface_offset_m - 0.0008;
+            let corner = |u: f32, v: f32| {
+                Vec3::new(
+                    center.x + bisector.x * u + across.x * v,
+                    y,
+                    center.z + bisector.y * u + across.y * v,
+                )
+            };
+            asphalt.quad(
+                [
+                    corner(half, -half),
+                    corner(half, half),
+                    corner(-half, half),
+                    corner(-half, -half),
+                ],
+                [
+                    Vec2::new(0.0, 0.0),
+                    Vec2::new(half * 0.5, 0.0),
+                    Vec2::new(half * 0.5, half * 0.5),
+                    Vec2::new(0.0, half * 0.5),
+                ],
+                Vec3::Y,
+            );
+        }
+    }
+
+    StreetMeshes {
+        asphalt: asphalt.into_mesh(),
+        paving: paving.into_mesh(),
+        curb: curb.into_mesh(),
+        bridge: bridge.into_mesh(),
     }
 }
 

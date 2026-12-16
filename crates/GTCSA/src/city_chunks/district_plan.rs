@@ -118,6 +118,9 @@ pub enum LotSource {
     Filled,
     /// Non-building content parcel (D2).
     Content,
+    /// W3 district massing parcel (frontage run or skyline landmark) placed by
+    /// this compiler, not by the committed lot document.
+    Massing,
 }
 
 impl LotSource {
@@ -128,6 +131,7 @@ impl LotSource {
             Self::Created => "created",
             Self::Filled => "filled",
             Self::Content => "content",
+            Self::Massing => "massing",
         }
     }
 }
@@ -202,6 +206,15 @@ impl PlanLot {
 pub enum PlanLotKind {
     Building(Archetype),
     Content(ContentKind),
+}
+
+/// The canonical district id (`sheung_wan`, `central`, ...) of a chunk, as the
+/// lot document publishes it.
+fn chunk_district(chunk: (i16, i16)) -> &'static str {
+    crate::city_chunks::building_lots()
+        .chunk(chunk.0, chunk.1)
+        .map(|entry| entry.district.as_str())
+        .unwrap_or("unknown")
 }
 
 fn district_label(chunk: (i16, i16)) -> String {
@@ -1499,6 +1512,8 @@ pub struct DensityRow {
     pub lots: usize,
     /// District D6 floor for occupied building lots (0 on a waterfront chunk).
     pub required_lots: usize,
+    /// Parcels added by the W3 district massing pass.
+    pub massing_lots: usize,
     /// Area taken by metamap carriageways, sidewalks and the seam keep-out.
     pub road_m2: f32,
     pub exceptions: Vec<String>,
@@ -1523,6 +1538,132 @@ pub struct BlockAudit {
     pub lane_conflicts: usize,
     pub corridor_clear: bool,
 }
+
+/// One placed skyline landmark (W3).
+#[derive(Clone, Debug)]
+pub struct LandmarkPlacement {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub district: &'static str,
+    pub chunk: (i16, i16),
+    /// Stable lot id the landmark resolves to.
+    pub stable_id: String,
+    pub center: Vec2,
+    pub height_m: f32,
+    pub archetype: &'static str,
+}
+
+/// Frontage / density audit for one sampled chunk (W3).
+///
+/// `base_*` values are measured with the committed D6 parcels only; the
+/// unprefixed values are measured after the W3 massing pass, so the fixture
+/// carries its own before/after evidence.
+#[derive(Clone, Debug)]
+pub struct FrontageAudit {
+    pub chunk: (i16, i16),
+    pub district: String,
+    pub rule: &'static str,
+    /// Buildable land measured with the D6 4 m cell contract.
+    pub eligible_m2: f32,
+    /// Chunk area excluded from building (roads, sidewalks, water, parks).
+    pub excluded_m2: f32,
+    pub excluded_reasons: Vec<String>,
+    pub buildable_frontage_m: f32,
+    pub covered_frontage_m: f32,
+    pub longest_blank_m: f32,
+    pub blank_runs: usize,
+    pub entrances: usize,
+    pub landmarks: usize,
+    pub landmark_ids: Vec<String>,
+    pub boundary_links: usize,
+    pub minimap_only_road_m: f32,
+    pub minimap_only_lanes: Vec<String>,
+    pub massing_lots: usize,
+    pub base_covered_frontage_m: f32,
+    pub base_longest_blank_m: f32,
+    pub base_entrances: usize,
+}
+
+impl FrontageAudit {
+    /// Covered share of the buildable frontage, in percent.
+    pub fn covered_pct(&self) -> f32 {
+        if self.buildable_frontage_m <= 0.0 {
+            0.0
+        } else {
+            self.covered_frontage_m / self.buildable_frontage_m * 100.0
+        }
+    }
+
+    pub fn base_covered_pct(&self) -> f32 {
+        if self.buildable_frontage_m <= 0.0 {
+            0.0
+        } else {
+            self.base_covered_frontage_m / self.buildable_frontage_m * 100.0
+        }
+    }
+}
+
+/// One published pedestrian or taxi route across the hero/generated boundary.
+#[derive(Clone, Copy, Debug)]
+pub struct PublishedRoute {
+    pub id: &'static str,
+    pub kind: &'static str,
+    pub label: &'static str,
+    pub points: &'static [(f32, f32)],
+    pub layer: &'static str,
+    pub crosses: &'static [&'static str],
+}
+
+/// Continuous pedestrian route from the hero Des Voeux footpath, through the
+/// reworked seam, down Rumsey Street and west along Connaught Road West into the
+/// non-adjacent trial district.
+pub const WALK_ROUTE: PublishedRoute = PublishedRoute {
+    id: "v025/route/seam_market_walk",
+    kind: "walk",
+    label: "Hero edge -> Des Voeux seam -> Rumsey Street -> Connaught Road West",
+    points: &[
+        (-120.0, -12.0),
+        (-160.0, -13.0),
+        (-200.0, -13.5),
+        (-240.0, -14.0),
+        (-256.0, -12.0),
+        (-258.0, -40.0),
+        (-258.0, -80.0),
+        (-258.0, -120.0),
+        (-258.0, -160.0),
+        (-258.0, -190.0),
+        (-270.0, -199.0),
+        (-300.0, -199.0),
+    ],
+    layer: "street",
+    crosses: &["hero_envelope", "seam_chunk", "trial_chunk"],
+};
+
+/// Continuous taxi route along the same corridor, then south on Hillier Street
+/// into the trial chunk.  Every leg lies on a published metamap lane.
+pub const TAXI_ROUTE: PublishedRoute = PublishedRoute {
+    id: "v025/route/des_voeux_taxi",
+    kind: "taxi",
+    label: "Hero Des Voeux -> west junction -> Hillier Street -> Connaught Road West",
+    points: &[
+        (-120.0, -15.0),
+        (-180.0, -15.0),
+        (-250.0, -15.0),
+        (-256.0, -15.0),
+        (-256.0, -9.0),
+        (-280.0, -9.0),
+        (-315.0, -9.0),
+        (-318.0, -20.0),
+        (-318.0, -80.0),
+        (-318.0, -150.0),
+        (-318.0, -200.0),
+    ],
+    layer: "street",
+    crosses: &["hero_envelope", "seam_chunk", "trial_chunk"],
+};
+
+/// Both published routes, in fixture order.
+pub const ROUTES: [PublishedRoute; 2] = [WALK_ROUTE, TAXI_ROUTE];
 
 /// Resolves every v0.2.3 public id against the compiled world.
 ///
@@ -1612,6 +1753,7 @@ fn resolved_stable_position(stable_id: &str) -> Option<Vec3> {
         .seam_lots
         .iter()
         .chain(world.fill.iter())
+        .chain(world.massing.iter())
         .chain(world.content.iter())
         .find(|lot| lot.stable_id == stable_id)
         .map(|lot| Vec3::new(lot.center.x, 0.0, lot.center.y))
@@ -1658,10 +1800,19 @@ pub struct CompiledWorld {
     pub seam_lots: Vec<PlanLot>,
     /// D6 parcels added to the seam chunk to clear the density target.
     pub fill: Vec<PlanLot>,
+    /// W3 street-frontage and landmark parcels for the generated districts.
+    pub massing: Vec<PlanLot>,
+    pub landmarks: Vec<LandmarkPlacement>,
+    pub frontage: Vec<FrontageAudit>,
     pub content: Vec<PlanLot>,
     pub retired: Vec<(u32, String)>,
     pub reconfigured: Vec<u32>,
     pub lanes: Vec<PlanLane>,
+    /// Generated-district lanes whose street surface is meshed from the
+    /// metamap (everything the compiled Des Voeux ribbon does not cover).
+    pub road_lanes: Vec<RoadLane>,
+    /// Elevated spans of [`Self::road_lanes`], drawn on the bridge layer.
+    pub flyover_decks: Vec<FlyoverDeck>,
     pub stops: Vec<PlanStop>,
     pub parking: Vec<PlanSlot>,
     pub sockets: Vec<PlanSocket>,
@@ -1686,7 +1837,8 @@ impl CompiledWorld {
         &self.digest
     }
 
-    /// Every resolved lot of one chunk (buildings, D6 fill, then content).
+    /// Every resolved lot of one chunk (buildings, D6 fill, W3 massing, then
+    /// content).
     pub fn lots_of(&self, chunk: (i16, i16)) -> Vec<PlanLot> {
         let mut out = if chunk == SEAM_CHUNK {
             let mut lots = self.seam_lots.clone();
@@ -1695,6 +1847,12 @@ impl CompiledWorld {
         } else {
             base_lots_of(chunk)
         };
+        out.extend(
+            self.massing
+                .iter()
+                .filter(|lot| lot.chunk == chunk)
+                .cloned(),
+        );
         out.extend(
             self.content
                 .iter()
@@ -1812,9 +1970,88 @@ fn build_world() -> CompiledWorld {
     building_colliders(&fill, &mut colliders);
     facility_colliders(&content, &mut colliders);
 
+    // v0.2.5 road meshing: every lane outside the compiled corridor gets a
+    // ribbon, and elevated spans are published as bridge-layer deck boxes so the
+    // ground query and the physics boxes agree on top and underside.
+    let road_lanes = generated_road_lanes(&street);
+    let flyover_decks = flyover_decks_of(&road_lanes);
+    for deck in &flyover_decks {
+        let underside = deck.collider_underside_m();
+        let deck_center_y = (deck.top_m() + underside) * 0.5;
+        let deck_half_y = (deck.top_m() - underside) * 0.5;
+        colliders.push(PublishedCollider {
+            center: Vec3::new(deck.center.x, deck_center_y, deck.center.z),
+            half: Vec3::new(deck.half.x, deck_half_y, deck.half.z),
+            kind: "bridge_deck",
+            layer: "bridge",
+            owner: ownership_of_point(deck.center),
+        });
+        let (sin, cos) = deck.yaw_rad.sin_cos();
+        let mut offset = -deck.half.x + 6.0;
+        while offset <= deck.half.x - 6.0 {
+            let pier_height = underside.max(0.5);
+            let center = Vec3::new(
+                deck.center.x + cos * offset,
+                pier_height * 0.5,
+                deck.center.z + sin * offset,
+            );
+            colliders.push(PublishedCollider {
+                center,
+                half: Vec3::new(0.35, pier_height * 0.5, 0.35),
+                kind: "bridge_pier",
+                layer: "bridge",
+                owner: ownership_of_point(center),
+            });
+            offset += 24.0;
+        }
+    }
+
     let ledger = build_ledger(&resolution, &street);
     let lane_conflicts = audit_lane_conflicts();
-    let density = build_density(&resolution, &fill, &street);
+    let buildable_mask = road_mask();
+    let massing_lanes = city_lane_segments();
+    let (massing, landmarks, massing_notes) = massing_lots(&buildable_mask, &massing_lanes);
+    let density = build_density(
+        &resolution,
+        &fill,
+        &massing,
+        &buildable_mask,
+        &street,
+    );
+    let lot_map = build_lot_map(&resolution, &fill, &massing, &content);
+    let frontage: Vec<FrontageAudit> = crate::city_chunks::building_lots()
+        .generated_chunks()
+        .map(|chunk| {
+            let coord = (chunk.cx, chunk.cz);
+            let lots = lot_map.get(&coord).cloned().unwrap_or_default();
+            let base_lots: Vec<PlanLot> = if coord == SEAM_CHUNK {
+                resolution
+                    .lots
+                    .iter()
+                    .filter(|lot| lot.is_building())
+                    .cloned()
+                    .chain(fill.iter().cloned())
+                    .collect()
+            } else {
+                base_lots_of(coord)
+            };
+            let buildings: Vec<PlanLot> =
+                lots.iter().filter(|lot| lot.is_building()).cloned().collect();
+            let base_buildings: Vec<PlanLot> =
+                base_lots.iter().filter(|lot| lot.is_building()).cloned().collect();
+            audit_frontage(
+                coord,
+                &chunk.district,
+                &buildable_mask,
+                &massing_lanes,
+                &street,
+                &buildings,
+                &base_buildings,
+                massing.iter().filter(|lot| lot.chunk == coord).count(),
+                &lot_map,
+            )
+        })
+        .collect();
     let block_audits = vec![
         audit_block(SEAM_CHUNK, &street, &lane_conflicts),
         audit_block(TRIAL_CHUNK, &street, &lane_conflicts),
@@ -1838,6 +2075,19 @@ fn build_world() -> CompiledWorld {
         "lane conflicts citywide: {} v0.2.3 parcels overlap a metamap carriageway; every D6-added parcel was rasterised clear of the lanes",
         lane_conflicts.len()
     ));
+    for note in &massing_notes {
+        exceptions.push(note.clone());
+    }
+    exceptions.push(format!(
+        "W3 massing: {} contiguous frontage/landmark parcels across {} chunks; {} named skyline landmarks",
+        massing.len(),
+        massing
+            .iter()
+            .map(|lot| lot.chunk)
+            .collect::<BTreeSet<_>>()
+            .len(),
+        landmarks.len()
+    ));
 
     let mut world = CompiledWorld {
         alignment,
@@ -1845,10 +2095,15 @@ fn build_world() -> CompiledWorld {
         street,
         seam_lots: resolution.lots,
         fill,
+        massing,
+        landmarks,
+        frontage,
         content,
         retired: resolution.retired,
         reconfigured: resolution.reconfigured,
         lanes,
+        road_lanes,
+        flyover_decks,
         stops,
         parking,
         sockets,
@@ -2089,14 +2344,15 @@ fn buildable_area(chunk: (i16, i16), mask: &BTreeSet<(i32, i32)>, street: Option
 fn build_density(
     resolution: &SeamResolution,
     fill: &[PlanLot],
+    massing: &[PlanLot],
+    mask: &BTreeSet<(i32, i32)>,
     street: &Street,
 ) -> Vec<DensityRow> {
-    let mask = road_mask();
     let chunk_area = CITY_CHUNK_SIZE_M * CITY_CHUNK_SIZE_M;
     let mut rows = Vec::new();
     for chunk in crate::city_chunks::building_lots().generated_chunks() {
         let coord = (chunk.cx, chunk.cz);
-        let lots: Vec<PlanLot> = if coord == SEAM_CHUNK {
+        let mut lots: Vec<PlanLot> = if coord == SEAM_CHUNK {
             resolution
                 .lots
                 .iter()
@@ -2107,6 +2363,14 @@ fn build_density(
         } else {
             base_lots_of(coord)
         };
+        let base_count = lots.len();
+        lots.extend(
+            massing
+                .iter()
+                .filter(|lot| lot.chunk == coord)
+                .cloned(),
+        );
+        let massing_lots = lots.len() - base_count;
         let waterfront = chunk.building_lots == 0;
         let required = if waterfront {
             0
@@ -2118,7 +2382,7 @@ fn build_density(
             exceptions.push("waterfront: no buildable land".to_string());
             (0.0, 0.0)
         } else {
-            let buildable = buildable_area(coord, &mask, (coord == SEAM_CHUNK).then_some(street));
+            let buildable = buildable_area(coord, mask, (coord == SEAM_CHUNK).then_some(street));
             let road = (chunk_area - buildable).max(0.0);
             if coord == SEAM_CHUNK {
                 exceptions.push(format!(
@@ -2160,6 +2424,27 @@ fn build_density(
                 resolution.retired.len()
             ));
         }
+        if massing_lots > 0 {
+            exceptions.push(format!(
+                "W3 massing adds {massing_lots} contiguous street-frontage parcel(s)"
+            ));
+        } else if coord == SEAM_CHUNK {
+            exceptions.push(
+                "no W3 massing: the signed D5 seam slice keeps its compiled parcels".to_string(),
+            );
+        } else if !waterfront {
+            let remaining = buildable * W3_FOOTPRINT_CAP_PCT / 100.0 - building;
+            if remaining < 40.0 {
+                exceptions.push(format!(
+                    "no W3 massing: {remaining:.0} m2 of headroom below the {W3_FOOTPRINT_CAP_PCT:.0}% cap"
+                ));
+            } else {
+                exceptions.push(
+                    "no W3 massing: no free lane-facing strip wide enough for a 5 m parcel inside the coarse buildable mask"
+                        .to_string(),
+                );
+            }
+        }
         rows.push(DensityRow {
             chunk: coord,
             district: chunk.district.clone(),
@@ -2168,6 +2453,7 @@ fn build_density(
             footprint_pct: pct,
             lots: lots.len(),
             required_lots: required,
+            massing_lots,
             road_m2,
             exceptions,
         });
@@ -2290,6 +2576,1406 @@ fn audit_block(chunk: (i16, i16), street: &Street, lane_conflicts: &[LaneConflic
             .count(),
         corridor_clear: resolved_conflicts == 0,
     }
+}
+
+// ---------------------------------------------------------------------------
+// W3: district massing, frontage continuity and skyline landmarks
+// ---------------------------------------------------------------------------
+
+/// Footprint share of buildable land the massing pass may reach.  Kept just
+/// under the D6 `45%` ceiling so the published density band stays valid.
+pub const W3_FOOTPRINT_CAP_PCT: f32 = 44.0;
+/// Parcels one generated chunk may gain from the massing pass.
+pub const W3_MAX_PARCELS_PER_CHUNK: usize = 10;
+/// Clear distance a massing parcel keeps from its chunk edge, so a boundary
+/// crossing is never sealed by the new block.
+pub const W3_CHUNK_MARGIN_M: f32 = 5.0;
+/// Gap kept between two massing parcels (Hong Kong party walls).
+pub const W3_PARCEL_GAP_M: f32 = 0.45;
+/// A parcel must touch another parcel within this gap to count as block
+/// frontage instead of a filler box.
+pub const W3_CONTIGUITY_M: f32 = 0.9;
+/// Nearest frontage line the massing pass searches beyond the 6 m sidewalk.
+pub const W3_FRONTAGE_OFFSET_MIN_M: f32 = 8.5;
+/// Farthest frontage setback searched inside a coarse free-cell strip.
+pub const W3_FRONTAGE_OFFSET_MAX_M: f32 = 34.0;
+/// Offset search increment.
+pub const W3_OFFSET_STEP_M: f32 = 1.0;
+/// A frontage sample counts as covered within this distance of a facade.
+pub const W3_FRONTAGE_TOLERANCE_M: f32 = 2.0;
+/// Frontage sampling step.
+pub const W3_FRONTAGE_STEP_M: f32 = 1.0;
+/// Narrowest gap between buildings that still reads as a walkable chunk link.
+pub const W3_WALK_LINK_MIN_M: f32 = 3.0;
+/// Height at which a building reads as a skyline landmark.
+pub const W3_LANDMARK_HEIGHT_M: f32 = 80.0;
+/// Bay-width pattern, indexed by parcel order, so a run keeps a varied rhythm
+/// without ever leaving a gap a player cannot read as frontage.
+const W3_BAY_PATTERN: [f32; 4] = [0.0, 0.55, 0.25, 0.8];
+
+/// One district's massing rule: the street-level block character the generated
+/// city uses beyond the hero area.
+#[derive(Clone, Copy, Debug)]
+pub struct DistrictMassingRule {
+    pub district: &'static str,
+    /// Stable rule id published in the fixture.
+    pub id: &'static str,
+    pub label: &'static str,
+    pub note: &'static str,
+    /// Parcel depth away from the street.
+    pub depth_m: f32,
+    pub bay_min_m: f32,
+    pub bay_span_m: f32,
+    pub height_min_m: f32,
+    pub height_max_m: f32,
+    pub archetypes: &'static [Archetype],
+    /// A full-width alley every N parcels of a run.
+    pub alley_every: usize,
+    pub alley_m: f32,
+}
+
+/// Five rules, one per district.  Each keeps the same metric contract (parcels
+/// touch, face a lane and stay inside a coarse free-cell strip) and differs only
+/// in massing, rhythm and roof height, so two districts are distinguishable
+/// without relying on signage or colour.
+pub const DISTRICT_MASSING_RULES: [DistrictMassingRule; 5] = [
+    DistrictMassingRule {
+        district: "sheung_wan",
+        id: "w3_market_terrace",
+        label: "Sheung Wan market terrace",
+        note: "low tong lau and market annexes on a 3-parcel rhythm, 4 m service alleys",
+        depth_m: 11.0,
+        bay_min_m: 5.0,
+        bay_span_m: 3.0,
+        height_min_m: 12.0,
+        height_max_m: 24.0,
+        archetypes: &[
+            Archetype::TongLauShophouse,
+            Archetype::AlleyShophouse,
+            Archetype::ColonialBankColonnade,
+        ],
+        alley_every: 3,
+        alley_m: 4.0,
+    },
+    DistrictMassingRule {
+        district: "central",
+        id: "w3_financial_canyon",
+        label: "Central financial canyon",
+        note: "deeper mid-rise street walls with a taller setback every fourth parcel",
+        depth_m: 13.0,
+        bay_min_m: 6.0,
+        bay_span_m: 4.0,
+        height_min_m: 26.0,
+        height_max_m: 54.0,
+        archetypes: &[
+            Archetype::GlassCurtainWallTower,
+            Archetype::BrutalistFinancialTower,
+            Archetype::ColonialBankColonnade,
+        ],
+        alley_every: 4,
+        alley_m: 4.5,
+    },
+    DistrictMassingRule {
+        district: "admiralty",
+        id: "w3_civic_colonnade",
+        label: "Admiralty civic colonnade",
+        note: "wide civic frontages with 6 m plazas between colonnade blocks",
+        depth_m: 13.0,
+        bay_min_m: 7.0,
+        bay_span_m: 5.0,
+        height_min_m: 22.0,
+        height_max_m: 46.0,
+        archetypes: &[
+            Archetype::ColonialBankColonnade,
+            Archetype::GlassCurtainWallTower,
+            Archetype::MidRiseResidential,
+        ],
+        alley_every: 4,
+        alley_m: 6.0,
+    },
+    DistrictMassingRule {
+        district: "wan_chai",
+        id: "w3_neon_arcade",
+        label: "Wan Chai neon arcade",
+        note: "tight arcade shophouses with a deep alley every third parcel",
+        depth_m: 11.0,
+        bay_min_m: 5.0,
+        bay_span_m: 4.0,
+        height_min_m: 16.0,
+        height_max_m: 38.0,
+        archetypes: &[
+            Archetype::NeonCyberArcade,
+            Archetype::TongLauShophouse,
+            Archetype::AlleyShophouse,
+        ],
+        alley_every: 3,
+        alley_m: 4.0,
+    },
+    DistrictMassingRule {
+        district: "mid_levels",
+        id: "w3_stepped_terrace",
+        label: "Mid-Levels stepped terrace",
+        note: "shallow stepped terraces that climb the ridge with the tallest tier last",
+        depth_m: 10.0,
+        bay_min_m: 6.0,
+        bay_span_m: 4.0,
+        height_min_m: 20.0,
+        height_max_m: 66.0,
+        archetypes: &[
+            Archetype::MidRiseResidential,
+            Archetype::MidRiseResidential,
+            Archetype::AlleyShophouse,
+        ],
+        alley_every: 5,
+        alley_m: 6.0,
+    },
+];
+
+/// The district rule for a chunk, falling back to Wan Chai's tight block.
+pub fn massing_rule(district: &str) -> &'static DistrictMassingRule {
+    DISTRICT_MASSING_RULES
+        .iter()
+        .find(|rule| rule.district == district)
+        .unwrap_or(&DISTRICT_MASSING_RULES[3])
+}
+
+/// One planned skyline landmark: a named tower in a chosen generated chunk.
+#[derive(Clone, Copy, Debug)]
+pub struct LandmarkPlan {
+    pub district: &'static str,
+    pub chunk: (i16, i16),
+    pub id: &'static str,
+    pub label: &'static str,
+    pub archetype: Archetype,
+    pub height_m: f32,
+    pub width_m: f32,
+    pub depth_m: f32,
+}
+
+/// Five landmarks, one per district, placed in chunks that keep headroom below
+/// [`W3_FOOTPRINT_CAP_PCT`].  Heights are original compositions, not traced from
+/// any reference.
+pub const LANDMARKS: [LandmarkPlan; 5] = [
+    LandmarkPlan {
+        district: "sheung_wan",
+        chunk: (-3, -1),
+        id: "v025/landmark/sheung_wan_market_crown",
+        label: "Sheung Wan market crown",
+        archetype: Archetype::NeonCyberArcade,
+        height_m: 96.0,
+        width_m: 22.0,
+        depth_m: 20.0,
+    },
+    LandmarkPlan {
+        district: "central",
+        chunk: (0, -2),
+        id: "v025/landmark/central_financial_spire",
+        label: "Central financial spire",
+        archetype: Archetype::BrutalistFinancialTower,
+        height_m: 148.0,
+        width_m: 16.0,
+        depth_m: 16.0,
+    },
+    LandmarkPlan {
+        district: "admiralty",
+        chunk: (1, 0),
+        id: "v025/landmark/admiralty_harbour_glass",
+        label: "Admiralty harbour glass",
+        archetype: Archetype::GlassCurtainWallTower,
+        height_m: 132.0,
+        width_m: 26.0,
+        depth_m: 22.0,
+    },
+    LandmarkPlan {
+        district: "wan_chai",
+        chunk: (6, 0),
+        id: "v025/landmark/wan_chai_neon_crown",
+        label: "Wan Chai neon crown",
+        archetype: Archetype::NeonCyberArcade,
+        height_m: 104.0,
+        width_m: 18.0,
+        depth_m: 20.0,
+    },
+    LandmarkPlan {
+        district: "mid_levels",
+        chunk: (-2, 3),
+        id: "v025/landmark/mid_levels_ridge_tower",
+        label: "Mid-Levels ridge tower",
+        archetype: Archetype::MidRiseResidential,
+        height_m: 118.0,
+        width_m: 18.0,
+        depth_m: 18.0,
+    },
+];
+
+/// One lane segment of the canonical metamap, flattened for massing and audit.
+#[derive(Clone, Debug)]
+struct LaneSegment {
+    id: u32,
+    a: Vec2,
+    b: Vec2,
+    half_width_m: f32,
+    junction: bool,
+    street_name: String,
+}
+
+impl LaneSegment {
+    fn length(&self) -> f32 {
+        self.a.distance(self.b)
+    }
+}
+
+fn city_lane_segments() -> Vec<LaneSegment> {
+    let map = city_metamap();
+    let mut out = Vec::new();
+    for lane in &map.lanes {
+        let mut points: Vec<Vec2> = lane
+            .control_points
+            .iter()
+            .map(|point| Vec2::new(point[0], point[2]))
+            .collect();
+        if points.len() < 2 {
+            let Some((start, end)) = map.lane_ends(lane.id) else {
+                continue;
+            };
+            points = vec![Vec2::new(start.x, start.z), Vec2::new(end.x, end.z)];
+        }
+        for pair in points.windows(2) {
+            if pair[0].distance(pair[1]) < 0.25 {
+                continue;
+            }
+            out.push(LaneSegment {
+                id: lane.id,
+                a: pair[0],
+                b: pair[1],
+                half_width_m: lane.width_m * 0.5,
+                junction: lane.lane_kind == crate::metamap::schema::LaneKindTag::Junction,
+                street_name: lane.street_name.clone(),
+            });
+        }
+    }
+    out.sort_by(|a, b| {
+        (a.id, q(a.a.x), q(a.a.y))
+            .partial_cmp(&(b.id, q(b.a.x), q(b.a.y)))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    out
+}
+
+/// Thickness of the generated flyover deck (metres).  The underside is exactly
+/// this far below the metamap node elevation, so the deck and the ground below
+/// are two separate walkable surfaces.
+pub const FLYOVER_DECK_THICKNESS_M: f32 = 1.0;
+/// Deck top at or above which a generated lane span is meshed and published as
+/// a bridge (the Rumsey flyover ramps from grade to y≈6.5).
+pub const FLYOVER_MIN_DECK_TOP_M: f32 = 0.6;
+
+/// One run of a generated-district lane that the compiled hero ribbon does not
+/// cover, with the metamap node elevation kept per point.  Several runs may
+/// share a lane id when the lane crosses the Des Voeux corridor.
+#[derive(Clone, Debug)]
+pub struct RoadLane {
+    pub id: u32,
+    pub name: String,
+    /// Centreline points in world space; `y` is the lane surface height.
+    pub points: Vec<Vec3>,
+    pub width_m: f32,
+    pub junction: bool,
+}
+
+impl RoadLane {
+    pub fn length_m(&self) -> f32 {
+        self.points
+            .windows(2)
+            .map(|pair| pair[0].distance(pair[1]))
+            .sum()
+    }
+
+    pub fn elevated(&self) -> bool {
+        self.points
+            .iter()
+            .any(|point| point.y >= FLYOVER_MIN_DECK_TOP_M)
+    }
+}
+
+/// One straight deck span of an elevated generated lane.
+///
+/// `center.y` is the deck's mid-thickness, so `center.y + half.y` is the top the
+/// ground query answers on the bridge layer and `center.y - half.y` is the
+/// underside a pedestrian walks beneath.
+#[derive(Clone, Copy, Debug)]
+pub struct FlyoverDeck {
+    pub lane_id: u32,
+    pub center: Vec3,
+    pub half: Vec3,
+    pub yaw_rad: f32,
+}
+
+impl FlyoverDeck {
+    pub fn top_m(&self) -> f32 {
+        self.center.y + self.half.y
+    }
+
+    pub fn underside_m(&self) -> f32 {
+        self.center.y - self.half.y
+    }
+
+    /// Published collider underside: a ramp within two metres of grade is
+    /// solid down to the street, so no collider box ever starts between 0 and
+    /// 1 m (the physics invariant every building envelope already follows).
+    pub fn collider_underside_m(&self) -> f32 {
+        if self.top_m() > 2.0 * FLYOVER_DECK_THICKNESS_M + 1e-3 {
+            self.top_m() - FLYOVER_DECK_THICKNESS_M
+        } else {
+            0.0
+        }
+    }
+
+    pub fn contains(&self, x: f32, z: f32) -> bool {
+        let (sin, cos) = self.yaw_rad.sin_cos();
+        let dx = x - self.center.x;
+        let dz = z - self.center.z;
+        let local_x = dx * cos + dz * sin;
+        let local_z = -dx * sin + dz * cos;
+        local_x.abs() <= self.half.x && local_z.abs() <= self.half.z
+    }
+}
+
+/// Samples one lane centreline and splits it into the runs that fall outside
+/// the compiled hero ribbon.  The corridor is tested with the same
+/// station/lateral predicate as [`minimap_only_roads`], so "minimap-only" and
+/// "gets a generated ribbon" are the same set by construction.
+fn generated_road_lanes(street: &Street) -> Vec<RoadLane> {
+    let map = city_metamap();
+    let mut out = Vec::new();
+    for lane in &map.lanes {
+        let mut points: Vec<Vec3> = if lane.control_points.len() >= 2 {
+            lane.control_points
+                .iter()
+                .map(|point| Vec3::new(point[0], point[1], point[2]))
+                .collect()
+        } else if let Some((start, end)) = map.lane_ends(lane.id) {
+            vec![start, end]
+        } else {
+            continue;
+        };
+        points.dedup_by(|a, b| a.distance(*b) < 0.25);
+        if points.len() < 2 {
+            continue;
+        }
+        let mut run: Vec<Vec3> = Vec::new();
+        let mut runs: Vec<Vec<Vec3>> = Vec::new();
+        for pair in points.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            let length = a.distance(b);
+            if length < 0.25 {
+                continue;
+            }
+            let steps = (length / 2.0).ceil() as usize;
+            for index in 0..=steps {
+                let t = index as f32 / steps as f32;
+                let point = a.lerp(b, t);
+                let (station, lateral) = street.project(Vec2::new(point.x, point.z));
+                let covered = station >= street.start_station_m()
+                    && station <= street.end_station_m()
+                    && lateral.abs() <= street.outer_half_m();
+                if covered {
+                    if run.len() >= 2 {
+                        runs.push(std::mem::take(&mut run));
+                    } else {
+                        run.clear();
+                    }
+                } else {
+                    if run.last().is_none_or(|last| last.distance(point) > 0.05) {
+                        run.push(point);
+                    }
+                }
+            }
+        }
+        if run.len() >= 2 {
+            runs.push(run);
+        }
+        for run in runs {
+            if run.windows(2).all(|pair| pair[0].distance(pair[1]) < 0.25) {
+                continue;
+            }
+            out.push(RoadLane {
+                id: lane.id,
+                name: lane.street_name.clone(),
+                points: run,
+                width_m: lane.width_m,
+                junction: lane.lane_kind == crate::metamap::schema::LaneKindTag::Junction,
+            });
+        }
+    }
+    out.sort_by(|a, b| {
+        (a.id, q(a.points[0].x), q(a.points[0].z))
+            .partial_cmp(&(b.id, q(b.points[0].x), q(b.points[0].z)))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    out
+}
+
+/// Splits every elevated run into deck spans.  Spans are drawn on the bridge
+/// layer, so the street below keeps its own surface and collider.
+fn flyover_decks_of(lanes: &[RoadLane]) -> Vec<FlyoverDeck> {
+    let mut out = Vec::new();
+    for lane in lanes {
+        for pair in lane.points.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            let top = (a.y + b.y) * 0.5;
+            if top < FLYOVER_MIN_DECK_TOP_M {
+                continue;
+            }
+            let length = Vec2::new(b.x - a.x, b.z - a.z).length();
+            if length < 0.5 {
+                continue;
+            }
+            let yaw = (b.z - a.z).atan2(b.x - a.x);
+            out.push(FlyoverDeck {
+                lane_id: lane.id,
+                center: Vec3::new(
+                    (a.x + b.x) * 0.5,
+                    top - FLYOVER_DECK_THICKNESS_M * 0.5,
+                    (a.z + b.z) * 0.5,
+                ),
+                half: Vec3::new(
+                    length * 0.5,
+                    FLYOVER_DECK_THICKNESS_M * 0.5,
+                    lane.width_m * 0.5,
+                ),
+                yaw_rad: yaw,
+            });
+        }
+    }
+    out
+}
+
+/// Bridge-layer surface height at `(x, z)`, if a generated flyover deck covers
+/// it.  The street layer below is intentionally untouched: a pedestrian walks
+/// under the deck, a vehicle drives on top of it.
+pub fn flyover_deck_top_at(x: f32, z: f32) -> Option<f32> {
+    compile()
+        .flyover_decks
+        .iter()
+        .find(|deck| deck.contains(x, z))
+        .map(FlyoverDeck::top_m)
+}
+
+fn cell_of(point: Vec2) -> (i32, i32) {
+    (
+        (point.x as f64 / D6_CELL_M).floor() as i32,
+        (point.y as f64 / D6_CELL_M).floor() as i32,
+    )
+}
+
+fn rect_polygon(center: Vec2, size: Vec2, yaw: f32) -> [Vec2; 4] {
+    let (sin, cos) = yaw.sin_cos();
+    let hx = size.x * 0.5;
+    let hz = size.y * 0.5;
+    [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]].map(|[x, z]| {
+        Vec2::new(
+            center.x + x * cos - z * sin,
+            center.y + x * sin + z * cos,
+        )
+    })
+}
+
+fn project_polygon(polygon: &[Vec2; 4], axis: Vec2) -> (f32, f32) {
+    let mut min = f32::MAX;
+    let mut max = f32::MIN;
+    for point in polygon {
+        let value = point.dot(axis);
+        min = min.min(value);
+        max = max.max(value);
+    }
+    (min, max)
+}
+
+/// Separating-axis overlap for two oriented footprints, inflated by `pad`.
+fn obb_overlap(a: &[Vec2; 4], b: &[Vec2; 4], pad: f32) -> bool {
+    for polygon in [a, b] {
+        for index in 0..4 {
+            let edge = polygon[(index + 1) % 4] - polygon[index];
+            let axis = Vec2::new(-edge.y, edge.x);
+            if axis.length_squared() < 1e-9 {
+                continue;
+            }
+            let axis = axis.normalize();
+            let (a_min, a_max) = project_polygon(a, axis);
+            let (b_min, b_max) = project_polygon(b, axis);
+            if a_max + pad <= b_min || b_max + pad <= a_min {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn segments_intersect(p: Vec2, q: Vec2, r: Vec2, s: Vec2) -> bool {
+    let cross = |a: Vec2, b: Vec2| a.x * b.y - a.y * b.x;
+    let d1 = cross(q - p, r - p);
+    let d2 = cross(q - p, s - p);
+    let d3 = cross(s - r, p - r);
+    let d4 = cross(s - r, q - r);
+    (d1 * d2 < 0.0) && (d3 * d4 < 0.0)
+}
+
+fn polygon_distance(a: &[Vec2; 4], b: &[Vec2; 4]) -> f32 {
+    if obb_overlap(a, b, 0.0) {
+        return 0.0;
+    }
+    let mut best = f32::MAX;
+    for i in 0..4 {
+        let a0 = a[i];
+        let a1 = a[(i + 1) % 4];
+        for j in 0..4 {
+            let b0 = b[j];
+            let b1 = b[(j + 1) % 4];
+            let distance = if segments_intersect(a0, a1, b0, b1) {
+                0.0
+            } else {
+                distance_to_segment(a0, b0, b1)
+                    .min(distance_to_segment(a1, b0, b1))
+                    .min(distance_to_segment(b0, a0, a1))
+                    .min(distance_to_segment(b1, a0, a1))
+            };
+            best = best.min(distance);
+        }
+    }
+    best
+}
+
+fn rect_inside_chunk(poly: &[Vec2; 4], chunk: (i16, i16), margin: f32) -> bool {
+    let origin = Vec2::new(
+        chunk.0 as f32 * CITY_CHUNK_SIZE_M,
+        chunk.1 as f32 * CITY_CHUNK_SIZE_M,
+    );
+    let min = poly.iter().fold(Vec2::splat(f32::MAX), |a, b| a.min(*b));
+    let max = poly.iter().fold(Vec2::splat(f32::MIN), |a, b| a.max(*b));
+    min.x >= origin.x + margin
+        && max.x <= origin.x + CITY_CHUNK_SIZE_M - margin
+        && min.y >= origin.y + margin
+        && max.y <= origin.y + CITY_CHUNK_SIZE_M - margin
+}
+
+fn rect_cells_free(mask: &BTreeSet<(i32, i32)>, poly: &[Vec2; 4]) -> bool {
+    for u in [0.1_f32, 0.5, 0.9] {
+        for v in [0.1_f32, 0.5, 0.9] {
+            let point = poly[0] + (poly[1] - poly[0]) * u + (poly[3] - poly[0]) * v;
+            if mask.contains(&cell_of(point)) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn overlaps_any(poly: &[Vec2; 4], others: &[[Vec2; 4]], pad: f32) -> bool {
+    others.iter().any(|other| obb_overlap(poly, other, pad))
+}
+
+fn contains_any(poly: &[Vec2; 4], points: &[Vec2]) -> bool {
+    points
+        .iter()
+        .any(|point| point_in_polygon(*point, poly.as_slice()))
+}
+
+/// First offset from the lane at which a `depth`-deep footprint is clear of the
+/// coarse buildable mask, measured from the lane centreline.
+fn frontage_offset(
+    mask: &BTreeSet<(i32, i32)>,
+    segment: &LaneSegment,
+    dir: Vec2,
+    normal: Vec2,
+    side: f32,
+    station: f32,
+    depth: f32,
+) -> Option<f32> {
+    let mut offset = W3_FRONTAGE_OFFSET_MIN_M;
+    while offset <= W3_FRONTAGE_OFFSET_MAX_M {
+        let near = segment.a + dir * station + normal * side * offset;
+        let far = segment.a + dir * station + normal * side * (offset + depth);
+        if !mask.contains(&cell_of(near)) && !mask.contains(&cell_of(far)) {
+            return Some(offset);
+        }
+        offset += W3_OFFSET_STEP_M;
+    }
+    None
+}
+
+fn massing_lot(
+    chunk: (i16, i16),
+    index: usize,
+    archetype: Archetype,
+    center: Vec2,
+    size: Vec2,
+    yaw_rad: f32,
+    height_m: f32,
+    landmark_id: Option<&'static str>,
+) -> PlanLot {
+    let stable_id = landmark_id
+        .map(str::to_string)
+        .unwrap_or_else(|| format!("v025/massing/{}_{}_{:02}", chunk.0, chunk.1, index));
+    let floors = ((height_m / 3.8).round() as u16).max(2);
+    PlanLot {
+        id: 700 + index as u32,
+        stable_id,
+        chunk,
+        kind: PlanLotKind::Building(archetype),
+        center,
+        size,
+        yaw_rad,
+        floors,
+        height_m,
+        ownership: ownership_of(chunk, center),
+        source: LotSource::Massing,
+        frontage_station_m: None,
+    }
+}
+
+/// Places the five district landmarks on the largest free pocket that still
+/// faces a lane.  The search is a deterministic 4 m grid walk.
+fn place_landmark(
+    plan: &LandmarkPlan,
+    lots: &[PlanLot],
+    facilities: &[PlanLot],
+    mask: &BTreeSet<(i32, i32)>,
+    lanes: &[&LaneSegment],
+) -> Option<PlanLot> {
+    let chunk = plan.chunk;
+    let origin = Vec2::new(
+        chunk.0 as f32 * CITY_CHUNK_SIZE_M,
+        chunk.1 as f32 * CITY_CHUNK_SIZE_M,
+    );
+    let size = Vec2::new(plan.width_m, plan.depth_m);
+    let occupied: Vec<[Vec2; 4]> = lots
+        .iter()
+        .chain(facilities.iter())
+        .map(|lot| lot.corners())
+        .collect();
+    let mut candidates: Vec<(f32, f32, f32)> = Vec::new();
+    let mut x = 20.0;
+    while x <= CITY_CHUNK_SIZE_M - 20.0 {
+        let mut z = 20.0;
+        while z <= CITY_CHUNK_SIZE_M - 20.0 {
+            let center = origin + Vec2::new(x, z);
+            let poly = rect_polygon(center, size, 0.0);
+            if rect_inside_chunk(&poly, chunk, W3_CHUNK_MARGIN_M)
+                && rect_cells_free(mask, &poly)
+                && !overlaps_any(&poly, &occupied, W3_PARCEL_GAP_M)
+            {
+                let nearest = lanes
+                    .iter()
+                    .copied()
+                    .map(|lane| distance_to_segment(center, lane.a, lane.b) - lane.half_width_m)
+                    .fold(f32::MAX, f32::min);
+                if (8.0..=30.0).contains(&nearest) {
+                    candidates.push(((nearest - 15.0).abs(), x, z));
+                }
+            }
+            z += 4.0;
+        }
+        x += 4.0;
+    }
+    candidates.sort_by(|a, b| {
+        a.0.total_cmp(&b.0)
+            .then(a.1.total_cmp(&b.1))
+            .then(a.2.total_cmp(&b.2))
+    });
+    let (_, x, z) = *candidates.first()?;
+    let center = origin + Vec2::new(x, z);
+    let lot = massing_lot(
+        chunk,
+        90,
+        plan.archetype,
+        center,
+        size,
+        0.0,
+        plan.height_m,
+        Some(plan.id),
+    );
+    Some(lot)
+}
+
+/// The W3 massing pass: contiguous street frontage plus one landmark per
+/// district on eligible generated land.
+fn massing_lots(
+    mask: &BTreeSet<(i32, i32)>,
+    lanes: &[LaneSegment],
+) -> (Vec<PlanLot>, Vec<LandmarkPlacement>, Vec<String>) {
+    let facilities_all = document_facilities();
+    let anchors: Vec<Vec2> = anchor_points();
+    let mut out = Vec::new();
+    let mut landmarks = Vec::new();
+    let mut notes = Vec::new();
+    let mut chunks: Vec<(i16, i16)> = crate::city_chunks::building_lots()
+        .generated_chunks()
+        .map(|chunk| (chunk.cx, chunk.cz))
+        .collect();
+    chunks.sort();
+    for chunk in chunks {
+        if chunk == SEAM_CHUNK {
+            notes.push(format!(
+                "chunk({},{}): the signed D5 seam slice keeps its compiled parcels; W3 adds no massing here",
+                chunk.0, chunk.1
+            ));
+            continue;
+        }
+        let Some(entry) = crate::city_chunks::building_lots().chunk(chunk.0, chunk.1) else {
+            continue;
+        };
+        if entry.building_lots == 0 {
+            notes.push(format!(
+                "chunk({},{}): waterfront, kept open by D6",
+                chunk.0, chunk.1
+            ));
+            continue;
+        }
+        let rule = massing_rule(&entry.district);
+        let base = base_lots_of(chunk);
+        let facilities: Vec<PlanLot> = facilities_all
+            .iter()
+            .filter(|lot| lot.chunk == chunk)
+            .cloned()
+            .collect();
+        let buildable = buildable_area(chunk, mask, None);
+        let used: f32 = base.iter().map(PlanLot::footprint_m2).sum();
+        let mut remaining = buildable * W3_FOOTPRINT_CAP_PCT / 100.0 - used;
+        if remaining < 40.0 {
+            notes.push(format!(
+                "chunk({},{}): no footprint headroom below the {:.0}% massing cap",
+                chunk.0, chunk.1, W3_FOOTPRINT_CAP_PCT
+            ));
+            continue;
+        }
+        let mut occupied: Vec<[Vec2; 4]> = base
+            .iter()
+            .chain(facilities.iter())
+            .map(|lot| lot.corners())
+            .collect();
+        let local_lanes: Vec<&LaneSegment> = lanes
+            .iter()
+            .filter(|lane| !lane.junction && lane_near_chunk(lane, chunk, 40.0))
+            .collect();
+        // Reuse the facade materials the chunk already draws, so a denser block
+        // never multiplies the far-field batch count.
+        let chunk_materials: BTreeSet<&'static str> = base
+            .iter()
+            .filter_map(|lot| match lot.kind {
+                PlanLotKind::Building(archetype) => Some(archetype.primary_material().id()),
+                PlanLotKind::Content(_) => None,
+            })
+            .collect();
+        let massing_archetypes: Vec<Archetype> = {
+            let preferred: Vec<Archetype> = rule
+                .archetypes
+                .iter()
+                .copied()
+                .filter(|archetype| {
+                    chunk_materials.contains(archetype.primary_material().id())
+                })
+                .collect();
+            if preferred.is_empty() {
+                vec![rule.archetypes[0]]
+            } else {
+                preferred
+            }
+        };
+
+        // Landmark first: it anchors the district silhouette before the street
+        // wall is packed around it.
+        if let Some(plan) = LANDMARKS.iter().find(|plan| plan.chunk == chunk) {
+            if let Some(lot) = place_landmark(plan, &base, &facilities, mask, &local_lanes) {
+                if lot.footprint_m2() <= remaining {
+                    remaining -= lot.footprint_m2();
+                    occupied.push(lot.corners());
+                    landmarks.push(LandmarkPlacement {
+                        id: plan.id,
+                        label: plan.label,
+                        district: plan.district,
+                        chunk,
+                        stable_id: lot.stable_id.clone(),
+                        center: lot.center,
+                        height_m: lot.height_m,
+                        archetype: plan.archetype.id(),
+                    });
+                    out.push(lot);
+                } else {
+                    notes.push(format!(
+                        "chunk({},{}): landmark {} skipped, no footprint headroom",
+                        chunk.0, chunk.1, plan.id
+                    ));
+                }
+            } else {
+                notes.push(format!(
+                    "chunk({},{}): landmark {} has no lane-facing pocket",
+                    chunk.0, chunk.1, plan.id
+                ));
+            }
+        }
+
+        let mut chunk_lots: Vec<PlanLot> = Vec::new();
+        let mut added = 0usize;
+        let mut lanes_sorted: Vec<&LaneSegment> = local_lanes.clone();
+        lanes_sorted.sort_by(|a, b| {
+            (a.id, q(a.a.x * 1000.0), q(a.a.y * 1000.0))
+                .partial_cmp(&(b.id, q(b.a.x * 1000.0), q(b.a.y * 1000.0)))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        'lanes: for lane in lanes_sorted {
+            let length = lane.length();
+            if length < 6.0 {
+                continue;
+            }
+            let dir = (lane.b - lane.a) / length;
+            let normal = Vec2::new(-dir.y, dir.x);
+            let yaw = dir.y.atan2(dir.x);
+            let mut side = 1.0_f32;
+            while side >= -1.0 {
+                let mut station = 4.0_f32;
+                let mut run_index = 0usize;
+                let mut run_offset: Option<f32> = None;
+                while station < length - 4.0 && added < W3_MAX_PARCELS_PER_CHUNK {
+                    let bay = rule.bay_min_m
+                        + rule.bay_span_m
+                            * W3_BAY_PATTERN[(station as usize + lane.id as usize) % 4];
+                    let mut placed = false;
+                    for depth in [rule.depth_m, (rule.depth_m * 0.8).max(8.0), 8.0, 6.0] {
+                        let Some(offset) =
+                            frontage_offset(mask, lane, dir, normal, side, station, depth)
+                        else {
+                            continue;
+                        };
+                        let center = lane.a
+                            + dir * station
+                            + normal * side * (offset + depth * 0.5);
+                        let poly = rect_polygon(center, Vec2::new(bay, depth), yaw);
+                        let aligned = run_offset.is_none_or(|previous| (offset - previous).abs() <= 1.01);
+                        if !aligned
+                            || !rect_inside_chunk(&poly, chunk, W3_CHUNK_MARGIN_M)
+                            || !rect_cells_free(mask, &poly)
+                            || bay * depth > remaining
+                            || overlaps_any(&poly, &occupied, W3_PARCEL_GAP_M)
+                            || contains_any(&poly, &anchors)
+                        {
+                            continue;
+                        }
+                        let height = rule.height_min_m
+                            + (rule.height_max_m - rule.height_min_m)
+                                * (((run_index * 5 + lane.id as usize + added) % 9) as f32 / 8.0);
+                        let lot = massing_lot(
+                            chunk,
+                            added,
+                            massing_archetypes[run_index % massing_archetypes.len()],
+                            center,
+                            Vec2::new(bay, depth),
+                            yaw,
+                            height.round(),
+                            None,
+                        );
+                        remaining -= lot.footprint_m2();
+                        occupied.push(poly);
+                        run_offset = Some(offset);
+                        run_index += 1;
+                        added += 1;
+                        chunk_lots.push(lot);
+                        let gap = if run_index % rule.alley_every == 0 {
+                            rule.alley_m
+                        } else {
+                            W3_PARCEL_GAP_M
+                        };
+                        station += bay + gap;
+                        placed = true;
+                        break;
+                    }
+                    if !placed {
+                        run_offset = None;
+                        run_index = 0;
+                        station += 2.0;
+                    }
+                }
+                side -= 2.0;
+            }
+            if added >= W3_MAX_PARCELS_PER_CHUNK {
+                break 'lanes;
+            }
+        }
+        // Reject an isolated filler box: every surviving parcel must touch
+        // another parcel, so the pass extends blocks instead of dotting land.
+        let block_polys: Vec<[Vec2; 4]> = base
+            .iter()
+            .chain(facilities.iter())
+            .map(|lot| lot.corners())
+            .collect();
+        let mut keep = vec![false; chunk_lots.len()];
+        for index in 0..chunk_lots.len() {
+            let poly = chunk_lots[index].corners();
+            if block_polys
+                .iter()
+                .any(|other| polygon_distance(&poly, other) <= W3_CONTIGUITY_M)
+            {
+                keep[index] = true;
+                continue;
+            }
+            for other in 0..chunk_lots.len() {
+                if other != index
+                    && polygon_distance(&poly, &chunk_lots[other].corners())
+                        <= W3_CONTIGUITY_M
+                {
+                    keep[index] = true;
+                    break;
+                }
+            }
+        }
+        let mut cursor = 0usize;
+        chunk_lots.retain(|_| {
+            let keep_this = keep[cursor];
+            cursor += 1;
+            keep_this
+        });
+        out.extend(chunk_lots);
+    }
+    (out, landmarks, notes)
+}
+
+#[derive(Clone, Copy)]
+struct FrontageMetrics {
+    total_m: f32,
+    covered_m: f32,
+    longest_blank_m: f32,
+    blank_runs: usize,
+    entrances: usize,
+}
+
+/// True when a lane segment can reach a chunk, so per-chunk work never walks the
+/// whole city lane table.
+fn lane_near_chunk(lane: &LaneSegment, chunk: (i16, i16), margin: f32) -> bool {
+    let origin = Vec2::new(
+        chunk.0 as f32 * CITY_CHUNK_SIZE_M,
+        chunk.1 as f32 * CITY_CHUNK_SIZE_M,
+    );
+    let min = lane.a.min(lane.b);
+    let max = lane.a.max(lane.b);
+    max.x >= origin.x - margin
+        && min.x <= origin.x + CITY_CHUNK_SIZE_M + margin
+        && max.y >= origin.y - margin
+        && min.y <= origin.y + CITY_CHUNK_SIZE_M + margin
+}
+
+/// Rasterised facade coverage at a 2 m grid: a sample is covered when its cell
+/// lies within [`W3_FRONTAGE_TOLERANCE_M`] of a building footprint.
+fn coverage_cells(lots: &[PlanLot], tolerance: f32) -> BTreeSet<(i32, i32)> {
+    let mut cells = BTreeSet::new();
+    for lot in lots {
+        let corners = lot.corners();
+        let min = corners.iter().fold(Vec2::splat(f32::MAX), |a, b| a.min(*b));
+        let max = corners.iter().fold(Vec2::splat(f32::MIN), |a, b| a.max(*b));
+        let mut x = min.x - tolerance;
+        while x <= max.x + tolerance {
+            let mut z = min.y - tolerance;
+            while z <= max.y + tolerance {
+                let point = Vec2::new(x, z);
+                if distance_to_polygon(point, corners.as_slice()) <= tolerance {
+                    cells.insert(((x / 2.0).floor() as i32, (z / 2.0).floor() as i32));
+                }
+                z += 2.0;
+            }
+            x += 2.0;
+        }
+    }
+    cells
+}
+
+fn covered_by(cells: &BTreeSet<(i32, i32)>, point: Vec2) -> bool {
+    cells.contains(&((point.x / 2.0).floor() as i32, (point.y / 2.0).floor() as i32))
+}
+
+/// Measures buildable frontage once and reports the pre-W3 and post-W3 state.
+///
+/// The frontage line is the first buildable offset from the lane centreline, so
+/// it follows the same coarse free-cell edge the massing pass builds against.
+/// Samples are deduplicated on a 0.5 m grid, which keeps two parallel lanes from
+/// counting the same block edge twice.
+fn frontage_metrics_pair(
+    chunk: (i16, i16),
+    base_lots: &[PlanLot],
+    lots: &[PlanLot],
+    mask: &BTreeSet<(i32, i32)>,
+    lanes: &[LaneSegment],
+) -> (FrontageMetrics, FrontageMetrics) {
+    let origin = Vec2::new(
+        chunk.0 as f32 * CITY_CHUNK_SIZE_M,
+        chunk.1 as f32 * CITY_CHUNK_SIZE_M,
+    );
+    let max = origin + Vec2::splat(CITY_CHUNK_SIZE_M);
+    let base_cells = coverage_cells(base_lots, W3_FRONTAGE_TOLERANCE_M);
+    let all_cells = coverage_cells(lots, W3_FRONTAGE_TOLERANCE_M);
+    let mut seen: BTreeSet<(i32, i32)> = BTreeSet::new();
+    let mut base = FrontageMetrics {
+        total_m: 0.0,
+        covered_m: 0.0,
+        longest_blank_m: 0.0,
+        blank_runs: 0,
+        entrances: 0,
+    };
+    let mut all = FrontageMetrics {
+        total_m: 0.0,
+        covered_m: 0.0,
+        longest_blank_m: 0.0,
+        blank_runs: 0,
+        entrances: 0,
+    };
+    let local: Vec<&LaneSegment> = lanes
+        .iter()
+        .filter(|lane| !lane.junction && lane_near_chunk(lane, chunk, 16.0))
+        .collect();
+    for lane in &local {
+        let length = lane.length();
+        if length < 2.0 {
+            continue;
+        }
+        let dir = (lane.b - lane.a) / length;
+        let normal = Vec2::new(-dir.y, dir.x);
+        for side in [1.0_f32, -1.0] {
+            let mut station = 0.5_f32;
+            let mut base_run = 0.0_f32;
+            let mut all_run = 0.0_f32;
+            while station < length {
+                let Some(offset) = frontage_offset(mask, lane, dir, normal, side, station, 6.0)
+                else {
+                    if base_run >= 6.0 {
+                        base.blank_runs += 1;
+                    }
+                    if all_run >= 6.0 {
+                        all.blank_runs += 1;
+                    }
+                    base_run = 0.0;
+                    all_run = 0.0;
+                    station += W3_FRONTAGE_STEP_M;
+                    continue;
+                };
+                let point = lane.a + dir * station + normal * side * offset;
+                if point.x < origin.x || point.y < origin.y || point.x > max.x || point.y > max.y {
+                    if base_run >= 6.0 {
+                        base.blank_runs += 1;
+                    }
+                    if all_run >= 6.0 {
+                        all.blank_runs += 1;
+                    }
+                    base_run = 0.0;
+                    all_run = 0.0;
+                    station += W3_FRONTAGE_STEP_M;
+                    continue;
+                }
+                let key = (
+                    (point.x * 2.0).round() as i32,
+                    (point.y * 2.0).round() as i32,
+                );
+                if !seen.insert(key) {
+                    station += W3_FRONTAGE_STEP_M;
+                    continue;
+                }
+                base.total_m += W3_FRONTAGE_STEP_M;
+                all.total_m += W3_FRONTAGE_STEP_M;
+                if covered_by(&base_cells, point) {
+                    base.covered_m += W3_FRONTAGE_STEP_M;
+                    if base_run >= 6.0 {
+                        base.blank_runs += 1;
+                    }
+                    base_run = 0.0;
+                } else {
+                    base_run += W3_FRONTAGE_STEP_M;
+                    base.longest_blank_m = base.longest_blank_m.max(base_run);
+                }
+                if covered_by(&all_cells, point) {
+                    all.covered_m += W3_FRONTAGE_STEP_M;
+                    if all_run >= 6.0 {
+                        all.blank_runs += 1;
+                    }
+                    all_run = 0.0;
+                } else {
+                    all_run += W3_FRONTAGE_STEP_M;
+                    all.longest_blank_m = all.longest_blank_m.max(all_run);
+                }
+                station += W3_FRONTAGE_STEP_M;
+            }
+            if base_run >= 6.0 {
+                base.blank_runs += 1;
+            }
+            if all_run >= 6.0 {
+                all.blank_runs += 1;
+            }
+        }
+    }
+    base.entrances = entrance_count(base_lots, &local);
+    all.entrances = entrance_count(lots, &local);
+    (base, all)
+}
+
+/// A parcel has a usable entrance when one facade edge of at least 3 m sits in
+/// the sidewalk band of a published lane.
+fn entrance_count(lots: &[PlanLot], lanes: &[&LaneSegment]) -> usize {
+    lots.iter()
+        .filter(|lot| {
+            let corners = lot.corners();
+            (0..4).any(|edge| {
+                let a = corners[edge];
+                let b = corners[(edge + 1) % 4];
+                if a.distance(b) < 3.0 {
+                    return false;
+                }
+                let mid = (a + b) * 0.5;
+                lanes
+                    .iter()
+                    .copied()
+                    .filter(|lane| !lane.junction)
+                    .map(|lane| distance_to_segment(mid, lane.a, lane.b) - lane.half_width_m)
+                    .fold(f32::MAX, f32::min)
+                    <= 15.0
+            })
+        })
+        .count()
+}
+
+fn point_inside_lots(point: Vec2, lots: &[PlanLot]) -> bool {
+    lots.iter()
+        .filter(|lot| lot.is_building())
+        .any(|lot| point_in_polygon(point, lot.corners().as_slice()))
+}
+
+/// Every compiled lot of every generated chunk, keyed by chunk, for the
+/// cross-boundary audits.
+fn build_lot_map(
+    resolution: &SeamResolution,
+    fill: &[PlanLot],
+    massing: &[PlanLot],
+    content: &[PlanLot],
+) -> std::collections::BTreeMap<(i16, i16), Vec<PlanLot>> {
+    let mut map = std::collections::BTreeMap::new();
+    for chunk in crate::city_chunks::building_lots().generated_chunks() {
+        let coord = (chunk.cx, chunk.cz);
+        let mut lots: Vec<PlanLot> = if coord == SEAM_CHUNK {
+            resolution
+                .lots
+                .iter()
+                .filter(|lot| lot.is_building())
+                .cloned()
+                .chain(fill.iter().cloned())
+                .collect()
+        } else {
+            base_lots_of(coord)
+        };
+        lots.extend(massing.iter().filter(|lot| lot.chunk == coord).cloned());
+        lots.extend(content.iter().filter(|lot| lot.chunk == coord).cloned());
+        map.insert(coord, lots);
+    }
+    map
+}
+
+/// Pedestrian links across the four chunk edges: a contiguous run of at least
+/// 3 m clear of buildings on both sides of the boundary.  A boundary appears in
+/// both neighbouring rows by design, so the column is a per-chunk access count.
+fn boundary_links(
+    chunk: (i16, i16),
+    lots: &[PlanLot],
+    lot_map: &std::collections::BTreeMap<(i16, i16), Vec<PlanLot>>,
+) -> usize {
+    let origin = Vec2::new(
+        chunk.0 as f32 * CITY_CHUNK_SIZE_M,
+        chunk.1 as f32 * CITY_CHUNK_SIZE_M,
+    );
+    let neighbors = [
+        ((chunk.0 - 1, chunk.1), Vec2::new(-1.0, 0.0), Vec2::new(0.0, 1.0)),
+        ((chunk.0 + 1, chunk.1), Vec2::new(1.0, 0.0), Vec2::new(0.0, 1.0)),
+        ((chunk.0, chunk.1 - 1), Vec2::new(0.0, -1.0), Vec2::new(1.0, 0.0)),
+        ((chunk.0, chunk.1 + 1), Vec2::new(0.0, 1.0), Vec2::new(1.0, 0.0)),
+    ];
+    let mut links = 0usize;
+    for (neighbor, outward, along) in neighbors {
+        let Some(neighbor_lots) = lot_map.get(&neighbor) else {
+            continue;
+        };
+        let edge_origin = match (outward.x, outward.y) {
+            (-1.0, _) => origin,
+            (1.0, _) => origin + Vec2::new(CITY_CHUNK_SIZE_M, 0.0),
+            (_, -1.0) => origin,
+            _ => origin + Vec2::new(0.0, CITY_CHUNK_SIZE_M),
+        };
+        let mut run = 0.0_f32;
+        let mut station = 0.0_f32;
+        while station <= CITY_CHUNK_SIZE_M {
+            let base = edge_origin + along * station;
+            let inside = base - outward * 1.2;
+            let outside = base + outward * 1.2;
+            let clear = !point_inside_lots(inside, lots) && !point_inside_lots(outside, neighbor_lots);
+            if clear {
+                run += 1.0;
+            } else {
+                if run >= W3_WALK_LINK_MIN_M {
+                    links += 1;
+                }
+                run = 0.0;
+            }
+            station += 1.0;
+        }
+        if run >= W3_WALK_LINK_MIN_M {
+            links += 1;
+        }
+    }
+    links
+}
+
+/// Lane metres inside one chunk that the minimap draws but no compiled street
+/// ribbon covers.  Only the Des Voeux corridor is compiled to a ribbon mesh, so
+/// this is the honest "reads on the minimap, not underfoot" measurement.
+fn minimap_only_roads(
+    chunk: (i16, i16),
+    lanes: &[LaneSegment],
+    street: &Street,
+) -> (f32, Vec<String>) {
+    let origin = Vec2::new(
+        chunk.0 as f32 * CITY_CHUNK_SIZE_M,
+        chunk.1 as f32 * CITY_CHUNK_SIZE_M,
+    );
+    let max = origin + Vec2::splat(CITY_CHUNK_SIZE_M);
+    let mut metres = 0.0_f32;
+    let mut names: BTreeSet<String> = BTreeSet::new();
+    for lane in lanes
+        .iter()
+        .filter(|lane| !lane.junction && lane_near_chunk(lane, chunk, 8.0))
+    {
+        let length = lane.length();
+        if length < 1.0 {
+            continue;
+        }
+        let dir = (lane.b - lane.a) / length;
+        let steps = (length / 2.0).ceil() as usize;
+        let step = length / steps as f32;
+        for index in 0..steps {
+            let point = lane.a + dir * (index as f32 * step + step * 0.5);
+            if point.x < origin.x || point.y < origin.y || point.x > max.x || point.y > max.y {
+                continue;
+            }
+            let (station, lateral) = street.project(point);
+            let covered = station >= street.start_station_m()
+                && station <= street.end_station_m()
+                && lateral.abs() <= street.outer_half_m();
+            if !covered {
+                metres += step;
+                names.insert(lane.street_name.clone());
+            }
+        }
+    }
+    let mut names: Vec<String> = names.into_iter().collect();
+    names.truncate(8);
+    (metres, names)
+}
+
+fn audit_frontage(
+    chunk: (i16, i16),
+    district: &str,
+    mask: &BTreeSet<(i32, i32)>,
+    lanes: &[LaneSegment],
+    street: &Street,
+    lots: &[PlanLot],
+    base_lots: &[PlanLot],
+    massing: usize,
+    lot_map: &std::collections::BTreeMap<(i16, i16), Vec<PlanLot>>,
+) -> FrontageAudit {
+    let chunk_area = CITY_CHUNK_SIZE_M * CITY_CHUNK_SIZE_M;
+    let waterfront = crate::city_chunks::building_lots()
+        .chunk(chunk.0, chunk.1)
+        .is_some_and(|entry| entry.building_lots == 0);
+    let buildable = if waterfront {
+        0.0
+    } else {
+        buildable_area(chunk, mask, (chunk == SEAM_CHUNK).then_some(street))
+    };
+    let mut excluded_reasons = Vec::new();
+    if waterfront {
+        excluded_reasons.push("waterfront: no buildable land".to_string());
+    } else {
+        excluded_reasons.push(format!(
+            "carriageways, 6 m sidewalks and lane clearances consume {:.0} m2",
+            chunk_area - buildable
+        ));
+        if chunk == SEAM_CHUNK {
+            excluded_reasons.push(
+                "the reworked Des Voeux corridor keep-out is subtracted from this chunk".to_string(),
+            );
+        }
+        let facilities: Vec<&PlanLot> = lots.iter().filter(|lot| !lot.is_building()).collect();
+        let open: f32 = facilities
+            .iter()
+            .filter(|lot| matches!(lot.kind, PlanLotKind::Content(kind) if kind.is_open_air()))
+            .map(|lot| lot.footprint_m2())
+            .sum();
+        if open > 0.0 {
+            excluded_reasons.push(format!(
+                "{} m2 of parks and plazas stay open by design",
+                open.round()
+            ));
+        }
+    }
+    let (base_metrics, metrics) = if waterfront {
+        let empty = FrontageMetrics {
+            total_m: 0.0,
+            covered_m: 0.0,
+            longest_blank_m: 0.0,
+            blank_runs: 0,
+            entrances: 0,
+        };
+        (empty, empty)
+    } else {
+        frontage_metrics_pair(chunk, base_lots, lots, mask, lanes)
+    };
+    let landmark_ids: Vec<String> = lots
+        .iter()
+        .filter(|lot| lot.is_building() && lot.height_m >= W3_LANDMARK_HEIGHT_M)
+        .map(|lot| lot.stable_id.clone())
+        .collect();
+    let minimap = minimap_only_roads(chunk, lanes, street);
+    FrontageAudit {
+        chunk,
+        district: district.to_string(),
+        rule: massing_rule(district).id,
+        eligible_m2: buildable,
+        excluded_m2: (chunk_area - buildable).max(0.0),
+        excluded_reasons,
+        buildable_frontage_m: metrics.total_m,
+        covered_frontage_m: metrics.covered_m,
+        longest_blank_m: metrics.longest_blank_m,
+        blank_runs: metrics.blank_runs,
+        entrances: metrics.entrances,
+        landmarks: landmark_ids.len(),
+        landmark_ids,
+        boundary_links: boundary_links(chunk, lots, lot_map),
+        minimap_only_road_m: minimap.0,
+        minimap_only_lanes: minimap.1,
+        massing_lots: massing,
+        base_covered_frontage_m: base_metrics.covered_m,
+        base_longest_blank_m: base_metrics.longest_blank_m,
+        base_entrances: base_metrics.entrances,
+    }
+}
+
+fn anchor_points() -> Vec<Vec2> {
+    let mut points = Vec::new();
+    for anchor in crate::map_hk_cyberpunk::EXTRACTION_ANCHORS
+        .iter()
+        .chain(crate::map_hk_cyberpunk::HIGH_VALUE_LOOT_ANCHORS.iter())
+    {
+        points.push(Vec2::new(anchor.pos.x, anchor.pos.z));
+    }
+    for anchor in crate::map_hk_cyberpunk::v022_gta_anchors::all_anchors_raw() {
+        points.push(Vec2::new(anchor.pos.x, anchor.pos.z));
+    }
+    for spawn in &city_metamap().parked_vehicles {
+        let pos = spawn.position();
+        points.push(Vec2::new(pos.x, pos.z));
+    }
+    points
 }
 
 fn fnv1a64(bytes: &[u8]) -> String {
@@ -2467,8 +4153,111 @@ fn build_fixture(world: &CompiledWorld) -> String {
                 "footprint_pct": q(row.footprint_pct),
                 "building_lots": row.lots,
                 "required_lots": row.required_lots,
+                "massing_lots": row.massing_lots,
                 "road_m2": q(row.road_m2),
                 "exceptions": row.exceptions,
+            })
+        })
+        .collect();
+
+    let massing_rules: Vec<Value> = DISTRICT_MASSING_RULES
+        .iter()
+        .map(|rule| {
+            json!({
+                "district": rule.district,
+                "id": rule.id,
+                "label": rule.label,
+                "note": rule.note,
+                "depth_m": q(rule.depth_m),
+                "bay_m": [q(rule.bay_min_m), q(rule.bay_min_m + rule.bay_span_m)],
+                "height_m": [q(rule.height_min_m), q(rule.height_max_m)],
+                "archetypes": rule.archetypes.iter().map(|archetype| archetype.id()).collect::<Vec<_>>(),
+                "alley_every": rule.alley_every,
+                "alley_m": q(rule.alley_m),
+            })
+        })
+        .collect();
+
+    let landmarks: Vec<Value> = world
+        .landmarks
+        .iter()
+        .map(|landmark| {
+            json!({
+                "id": landmark.id,
+                "label": landmark.label,
+                "district": landmark.district,
+                "chunk": [landmark.chunk.0, landmark.chunk.1],
+                "lot_id": landmark.stable_id,
+                "center": q2(landmark.center.x, landmark.center.y),
+                "height_m": q(landmark.height_m),
+                "archetype": landmark.archetype,
+            })
+        })
+        .collect();
+
+    let massing: Vec<Value> = world
+        .massing
+        .iter()
+        .map(|lot| {
+            json!({
+                "id": lot.stable_id,
+                "chunk": [lot.chunk.0, lot.chunk.1],
+                "rule": massing_rule(chunk_district(lot.chunk)).id,
+                "owner": lot.ownership.id(),
+                "role": if lot.height_m >= W3_LANDMARK_HEIGHT_M { "landmark" } else { "frontage" },
+                "archetype": lot.archetype_or_content_id(),
+                "center": q2(lot.center.x, lot.center.y),
+                "size": [q(lot.size.x), q(lot.size.y)],
+                "yaw_rad": q(lot.yaw_rad),
+                "height_m": q(lot.height_m),
+                "floors": lot.floors,
+            })
+        })
+        .collect();
+
+    let frontage: Vec<Value> = world
+        .frontage
+        .iter()
+        .map(|row| {
+            json!({
+                "chunk": [row.chunk.0, row.chunk.1],
+                "district": row.district,
+                "rule": row.rule,
+                "eligible_m2": q(row.eligible_m2),
+                "excluded_m2": q(row.excluded_m2),
+                "excluded_reasons": row.excluded_reasons,
+                "buildable_frontage_m": q(row.buildable_frontage_m),
+                "covered_frontage_m": q(row.covered_frontage_m),
+                "covered_pct": q(row.covered_pct()),
+                "longest_blank_m": q(row.longest_blank_m),
+                "blank_runs": row.blank_runs,
+                "entrances": row.entrances,
+                "landmarks": row.landmarks,
+                "landmark_ids": row.landmark_ids,
+                "boundary_links": row.boundary_links,
+                "minimap_only_road_m": q(row.minimap_only_road_m),
+                "minimap_only_lanes": row.minimap_only_lanes,
+                "massing_lots": row.massing_lots,
+                "base": {
+                    "covered_frontage_m": q(row.base_covered_frontage_m),
+                    "covered_pct": q(row.base_covered_pct()),
+                    "longest_blank_m": q(row.base_longest_blank_m),
+                    "entrances": row.base_entrances,
+                },
+            })
+        })
+        .collect();
+
+    let routes: Vec<Value> = ROUTES
+        .iter()
+        .map(|route| {
+            json!({
+                "id": route.id,
+                "kind": route.kind,
+                "label": route.label,
+                "layer": route.layer,
+                "crosses": route.crosses,
+                "points": route.points.iter().map(|(x, z)| q2(*x, *z)).collect::<Vec<_>>(),
             })
         })
         .collect();
@@ -2503,6 +4292,7 @@ fn build_fixture(world: &CompiledWorld) -> String {
 
     let mut lots: Vec<Value> = world.seam_lots.iter().map(lot_json).collect();
     lots.extend(world.fill.iter().map(lot_json));
+    lots.extend(world.massing.iter().map(lot_json));
     lots.extend(world.content.iter().map(lot_json));
     lots.sort_by(|a, b| {
         a["id"]
@@ -2553,6 +4343,19 @@ fn build_fixture(world: &CompiledWorld) -> String {
             "waterfront_exception": "building_lots == 0 chunks keep a quay and receive pier/park facilities instead of buildings",
         },
         "lots": lots,
+        "massing": {
+            "cap_pct": q(W3_FOOTPRINT_CAP_PCT),
+            "parcels_per_chunk": W3_MAX_PARCELS_PER_CHUNK,
+            "parcel_gap_m": q(W3_PARCEL_GAP_M),
+            "contiguity_m": q(W3_CONTIGUITY_M),
+            "chunk_margin_m": q(W3_CHUNK_MARGIN_M),
+            "landmark_height_m": q(W3_LANDMARK_HEIGHT_M),
+            "rules": massing_rules,
+            "landmarks": landmarks,
+            "parcels": massing,
+        },
+        "frontage": frontage,
+        "routes": routes,
         "lanes": lanes,
         "stops": stops,
         "parking": parking,
@@ -3671,5 +5474,337 @@ mod tests {
             .map(|chunk| chunk.lots.len() + chunk.facilities.len())
             .sum();
         assert_eq!(ids.len(), expected);
+    }
+
+    fn route_samples(route: &PublishedRoute) -> Vec<Vec2> {
+        let mut out = Vec::new();
+        for pair in route.points.windows(2) {
+            let a = Vec2::new(pair[0].0, pair[0].1);
+            let b = Vec2::new(pair[1].0, pair[1].1);
+            let steps = ((a.distance(b) / 2.0).ceil() as usize).max(1);
+            for index in 0..=steps {
+                out.push(a.lerp(b, index as f32 / steps as f32));
+            }
+        }
+        out
+    }
+
+    fn chunk_of_point(point: Vec2) -> (i16, i16) {
+        (
+            (point.x / CITY_CHUNK_SIZE_M).floor() as i16,
+            (point.y / CITY_CHUNK_SIZE_M).floor() as i16,
+        )
+    }
+
+    #[test]
+    fn w3_frontage_audit_measures_the_seam_and_the_trial_block() {
+        let world = compile();
+        let seam = world
+            .frontage
+            .iter()
+            .find(|row| row.chunk == SEAM_CHUNK)
+            .expect("seam frontage row");
+        let trial = world
+            .frontage
+            .iter()
+            .find(|row| row.chunk == TRIAL_CHUNK)
+            .expect("trial frontage row");
+        for row in [seam, trial] {
+            assert!(row.eligible_m2 > 0.0, "{:?} has no buildable land", row.chunk);
+            assert!(row.excluded_m2 > 0.0);
+            assert!(!row.excluded_reasons.is_empty());
+            assert!(
+                row.buildable_frontage_m > 100.0,
+                "{:?} frontage {:.1} m",
+                row.chunk,
+                row.buildable_frontage_m
+            );
+            // Every generated chunk still shows lanes the minimap draws but no
+            // ribbon mesh covers: the honest "unreadable on foot" measurement.
+            assert!(row.minimap_only_road_m > 0.0);
+            assert!(!row.minimap_only_lanes.is_empty());
+        }
+        // The signed D5 seam is deliberately left alone.
+        assert_eq!(seam.massing_lots, 0);
+        assert!(
+            seam.excluded_reasons
+                .iter()
+                .any(|reason| reason.contains("keep-out"))
+        );
+        assert!(
+            seam.blank_runs > 0,
+            "the seam must record its open frontage honestly"
+        );
+        // The trial block is extended with contiguous frontage.
+        assert!(
+            trial.massing_lots >= 2,
+            "trial block gained {} parcels",
+            trial.massing_lots
+        );
+        assert!(trial.covered_frontage_m > trial.base_covered_frontage_m);
+        assert!(trial.entrances > trial.base_entrances);
+        // Citywide the pass raises coverage on the same buildable land.
+        let base: f32 = world
+            .frontage
+            .iter()
+            .map(|row| row.base_covered_frontage_m)
+            .sum();
+        let now: f32 = world
+            .frontage
+            .iter()
+            .map(|row| row.covered_frontage_m)
+            .sum();
+        let total: f32 = world
+            .frontage
+            .iter()
+            .map(|row| row.buildable_frontage_m)
+            .sum();
+        assert!(now > base * 1.5, "frontage coverage {base:.0} -> {now:.0} m");
+        assert!(
+            now / total >= 0.15,
+            "citywide covered frontage is only {:.1}%",
+            now / total * 100.0
+        );
+        // No massing on the waterfront or the signed seam slice.
+        for row in &world.frontage {
+            let waterfront = crate::city_chunks::building_lots()
+                .chunk(row.chunk.0, row.chunk.1)
+                .is_some_and(|entry| entry.building_lots == 0);
+            if waterfront || row.chunk == SEAM_CHUNK {
+                assert_eq!(row.massing_lots, 0, "{:?}", row.chunk);
+            }
+        }
+    }
+
+    #[test]
+    fn w3_massing_parcels_extend_blocks_and_stay_clear() {
+        let world = compile();
+        assert!(
+            world.massing.len() >= 100,
+            "only {} massing parcels",
+            world.massing.len()
+        );
+        let lanes = city_lane_segments();
+        let anchors = anchor_points();
+        let mut ids = std::collections::BTreeSet::new();
+        for lot in &world.massing {
+            assert!(
+                ids.insert(lot.stable_id.clone()),
+                "duplicate massing id {}",
+                lot.stable_id
+            );
+            assert_eq!(lot.source, LotSource::Massing);
+            let is_landmark = lot.stable_id.starts_with("v025/landmark/");
+            let poly = lot.corners();
+            assert!(
+                rect_inside_chunk(&poly, lot.chunk, W3_CHUNK_MARGIN_M - 0.01),
+                "{} escapes its chunk",
+                lot.stable_id
+            );
+            assert!(
+                !contains_any(&poly, &anchors),
+                "{} swallows an authored anchor",
+                lot.stable_id
+            );
+            for lane in lanes
+                .iter()
+                .filter(|lane| lane_near_chunk(lane, lot.chunk, 40.0))
+            {
+                for u in [0.1_f32, 0.5, 0.9] {
+                    for v in [0.1_f32, 0.5, 0.9] {
+                        let point =
+                            poly[0] + (poly[1] - poly[0]) * u + (poly[3] - poly[0]) * v;
+                        assert!(
+                            distance_to_segment(point, lane.a, lane.b)
+                                >= lane.half_width_m + 5.5,
+                            "{} enters lane {}",
+                            lot.stable_id,
+                            lane.id
+                        );
+                    }
+                }
+            }
+            // No neighbouring parcel may share footprint area with it.
+            let others = world.lots_of(lot.chunk);
+            for other in &others {
+                if other.stable_id == lot.stable_id {
+                    continue;
+                }
+                assert!(
+                    polygon_distance(&poly, &other.corners()) > 0.05,
+                    "{} overlaps {}",
+                    lot.stable_id,
+                    other.stable_id
+                );
+            }
+            // Every street-frontage parcel touches a block instead of dotting
+            // land; landmarks are deliberately standalone towers.
+            if !is_landmark {
+                let touching = others.iter().any(|other| {
+                    other.stable_id != lot.stable_id
+                        && polygon_distance(&poly, &other.corners()) <= W3_CONTIGUITY_M + 0.01
+                });
+                assert!(
+                    touching,
+                    "{} is an isolated filler box",
+                    lot.stable_id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn w3_landmarks_anchor_five_district_skylines() {
+        let world = compile();
+        assert_eq!(world.landmarks.len(), 5);
+        let districts: std::collections::BTreeSet<&str> =
+            world.landmarks.iter().map(|landmark| landmark.district).collect();
+        assert_eq!(districts.len(), 5);
+        for landmark in &world.landmarks {
+            assert!(
+                landmark.height_m >= W3_LANDMARK_HEIGHT_M,
+                "{} is only {:.0} m",
+                landmark.id,
+                landmark.height_m
+            );
+            let resolved = resolve_world_anchor(landmark.id).expect("landmark id resolves");
+            assert!((resolved.pos.x - landmark.center.x).abs() < 0.01);
+            assert!((resolved.pos.z - landmark.center.y).abs() < 0.01);
+            let tall_in_chunk = world
+                .buildings_of(landmark.chunk)
+                .iter()
+                .filter(|lot| lot.height_m >= W3_LANDMARK_HEIGHT_M)
+                .count();
+            assert!(
+                tall_in_chunk >= 1,
+                "{} left {:?} without a skyline anchor",
+                landmark.id,
+                landmark.chunk
+            );
+        }
+    }
+
+    #[test]
+    fn w3_walk_and_taxi_routes_cross_the_hero_boundary() {
+        let world = compile();
+        assert_eq!(ROUTES.len(), 2);
+        for route in ROUTES {
+            assert!(route.points.len() >= 2);
+            let start = Vec2::new(route.points[0].0, route.points[0].1);
+            let end = Vec2::new(
+                route.points.last().unwrap().0,
+                route.points.last().unwrap().1,
+            );
+            assert!(
+                start.x >= HERO_ENVELOPE_MIN.x
+                    && start.x <= HERO_ENVELOPE_MAX.x
+                    && start.y >= HERO_ENVELOPE_MIN.z
+                    && start.y <= HERO_ENVELOPE_MAX.z,
+                "{} does not start in the hero block",
+                route.id
+            );
+            assert!(
+                end.x < HERO_ENVELOPE_MIN.x || end.y < HERO_ENVELOPE_MIN.z,
+                "{} never leaves the hero block",
+                route.id
+            );
+            assert!(route.crosses.contains(&"seam_chunk"));
+        }
+        // The walk route threads the sidewalk band without entering a building.
+        for point in route_samples(&WALK_ROUTE) {
+            let chunk = chunk_of_point(point);
+            for lot in world.buildings_of(chunk) {
+                assert!(
+                    !point_in_polygon(point, lot.corners().as_slice()),
+                    "walk route enters {} at {point:?}",
+                    lot.stable_id
+                );
+            }
+        }
+        // The taxi route stays inside a published lane corridor.
+        let lanes = city_lane_segments();
+        for point in route_samples(&TAXI_ROUTE) {
+            let clearance = lanes
+                .iter()
+                .filter(|lane| lane_near_chunk(lane, chunk_of_point(point), 40.0))
+                .map(|lane| distance_to_segment(point, lane.a, lane.b) - lane.half_width_m)
+                .fold(f32::MAX, f32::min);
+            assert!(
+                clearance <= 4.0,
+                "taxi route leaves the lane network at {point:?} ({clearance:.1} m)"
+            );
+        }
+    }
+
+    #[test]
+    fn w3_density_rows_publish_massing_and_exclusions() {
+        let world = compile();
+        for row in &world.density {
+            let count = world
+                .massing
+                .iter()
+                .filter(|lot| lot.chunk == row.chunk)
+                .count();
+            assert_eq!(row.massing_lots, count, "{:?}", row.chunk);
+            if row.massing_lots > 0 {
+                assert!(
+                    row.footprint_pct <= W3_FOOTPRINT_CAP_PCT + 0.6,
+                    "{:?} massing pushes footprint to {:.1}%",
+                    row.chunk,
+                    row.footprint_pct
+                );
+                assert!(
+                    row.exceptions
+                        .iter()
+                        .any(|exception| exception.contains("W3 massing adds")),
+                    "{:?} omits its massing exception",
+                    row.chunk
+                );
+            }
+            if row.buildable_m2 > 0.0 && row.massing_lots == 0 {
+                assert!(
+                    row.exceptions.iter().any(|exception| {
+                        exception.contains("no W3 massing")
+                            || exception.contains("waterfront")
+                            || exception.contains("corridor")
+                    }),
+                    "{:?} gained no massing without a published reason: {:?}",
+                    row.chunk,
+                    row.exceptions
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn w3_regeneration_is_deterministic_for_massing_and_frontage() {
+        let first = build_world();
+        let second = build_world();
+        assert_eq!(first.digest(), second.digest());
+        assert_eq!(first.fixture_json(), second.fixture_json());
+        let ids = |world: &CompiledWorld| -> Vec<String> {
+            world
+                .massing
+                .iter()
+                .map(|lot| lot.stable_id.clone())
+                .collect()
+        };
+        assert_eq!(ids(&first), ids(&second));
+        assert_eq!(first.massing.len(), second.massing.len());
+        let audit = |world: &CompiledWorld| -> Vec<(i16, i16, f32, f32)> {
+            world
+                .frontage
+                .iter()
+                .map(|row| {
+                    (
+                        row.chunk.0,
+                        row.chunk.1,
+                        row.covered_frontage_m,
+                        row.longest_blank_m,
+                    )
+                })
+                .collect()
+        };
+        assert_eq!(audit(&first), audit(&second));
     }
 }

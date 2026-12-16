@@ -331,9 +331,34 @@ pub fn ground_height_at(x: f32, z: f32) -> Option<f32> {
 /// Layered ground query: `None` layer means whichever surface owns the point
 /// (street first, then bridge deck).  Used by the bridge-over-road test.
 pub fn ground_height_on_layer(x: f32, z: f32, layer: street_net::StreetLayer) -> Option<f32> {
-    district_plan::compile()
+    let street = district_plan::compile()
         .street
-        .surface_height(Vec3::new(x, 0.0, z), layer)
+        .surface_height(Vec3::new(x, 0.0, z), layer);
+    match layer {
+        street_net::StreetLayer::Bridge => {
+            street.or_else(|| district_plan::flyover_deck_top_at(x, z))
+        }
+        street_net::StreetLayer::Street => street,
+    }
+}
+
+/// Merged meshes for every generated-district lane the compiled corridor does
+/// not cover.  All runs share four meshes, so the whole network adds at most
+/// four street draw submissions (the 63/64 high-batch budget is untouched).
+pub fn generated_road_meshes() -> street_net::StreetMeshes {
+    let world = district_plan::compile();
+    let paths: Vec<street_net::LanePath<'_>> = world
+        .road_lanes
+        .iter()
+        .enumerate()
+        .map(|(index, lane)| street_net::LanePath {
+            points: &lane.points,
+            width_m: lane.width_m,
+            elevated: lane.elevated(),
+            surface_offset_m: 0.001 + (index % 8) as f32 * 0.0006,
+        })
+        .collect();
+    street_net::build_lane_meshes(&paths)
 }
 
 /// Editor palette / GTA anchor query rows for every non-building content lot
@@ -519,12 +544,14 @@ pub struct HkCityStats {
     pub hlod_meshes: usize,
     pub hlod_tris: usize,
     pub high_tris: usize,
+    /// Triangles in the merged generated-road meshes (four draws at most).
+    pub road_tris: usize,
 }
 
 impl HkCityStats {
     pub fn summary(&self) -> String {
         format!(
-            "hk_city chunks={} authored={} lots={} batches={} hlod_meshes={} hlod_tris={} high_tris={}",
+            "hk_city chunks={} authored={} lots={} batches={} hlod_meshes={} hlod_tris={} high_tris={} road_tris={}",
             self.chunks,
             self.authored_chunks,
             self.lots,
@@ -532,6 +559,7 @@ impl HkCityStats {
             self.hlod_meshes,
             self.hlod_tris,
             self.high_tris,
+            self.road_tris,
         )
     }
 }
@@ -749,6 +777,11 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
     // v0.2.4 corridor ribbons: asphalt, paving, curb and bridge, each with its
     // own committed facade/road material.
     let street_meshes = district_plan::compile().street.build_meshes();
+    // v0.2.5: every minimap-only lane (including the Rumsey flyover) merges
+    // into the same four categories, so the generated network adds at most
+    // four submissions to the street list.
+    let generated_meshes = generated_road_meshes();
+    stats.road_tris = generated_meshes.tri_count();
     let mut street_draws = Vec::new();
     for (label, mesh, material) in [
         (
@@ -769,6 +802,26 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
         (
             "hk_v024_street_bridge",
             &street_meshes.bridge,
+            FacadeMaterial::CorrugatedRollShutter,
+        ),
+        (
+            "hk_v025_roads_asphalt",
+            &generated_meshes.asphalt,
+            FacadeMaterial::WetHkAsphalt,
+        ),
+        (
+            "hk_v025_roads_paving",
+            &generated_meshes.paving,
+            FacadeMaterial::SidewalkPavingBlocks,
+        ),
+        (
+            "hk_v025_roads_curb",
+            &generated_meshes.curb,
+            FacadeMaterial::GraniteRetainingWall,
+        ),
+        (
+            "hk_v025_roads_bridge",
+            &generated_meshes.bridge,
             FacadeMaterial::CorrugatedRollShutter,
         ),
     ] {
@@ -1272,5 +1325,231 @@ mod tests {
                 material.id()
             );
         }
+    }
+
+    fn asphalt_grid(mesh: &engine_render::mesh::CpuMesh) -> std::collections::HashMap<(i32, i32), Vec<usize>> {
+        let mut grid: std::collections::HashMap<(i32, i32), Vec<usize>> =
+            std::collections::HashMap::new();
+        for (index, tri) in mesh.indices.chunks(3).enumerate() {
+            let p: Vec<Vec3> = tri
+                .iter()
+                .map(|i| {
+                    let v = mesh.verts[*i as usize].pos;
+                    Vec3::new(v[0], v[1], v[2])
+                })
+                .collect();
+            let min_x = p.iter().map(|v| v.x).fold(f32::MAX, f32::min) - 1.0;
+            let max_x = p.iter().map(|v| v.x).fold(f32::MIN, f32::max) + 1.0;
+            let min_z = p.iter().map(|v| v.z).fold(f32::MAX, f32::min) - 1.0;
+            let max_z = p.iter().map(|v| v.z).fold(f32::MIN, f32::max) + 1.0;
+            for cx in (min_x / 2.0).floor() as i32..=(max_x / 2.0).ceil() as i32 {
+                for cz in (min_z / 2.0).floor() as i32..=(max_z / 2.0).ceil() as i32 {
+                    grid.entry((cx, cz)).or_default().push(index);
+                }
+            }
+        }
+        grid
+    }
+
+    fn point_on_triangle(a: Vec3, b: Vec3, c: Vec3, x: f32, z: f32) -> bool {
+        let sign = |p: Vec3, q: Vec3, s: f32, t: f32| {
+            (p.x - s) * (q.z - t) - (q.x - s) * (p.z - t)
+        };
+        let d1 = sign(a, b, x, z);
+        let d2 = sign(b, c, x, z);
+        let d3 = sign(c, a, x, z);
+        let has_neg = d1 < -1e-4 || d2 < -1e-4 || d3 < -1e-4;
+        let has_pos = d1 > 1e-4 || d2 > 1e-4 || d3 > 1e-4;
+        !(has_neg && has_pos)
+    }
+
+    #[test]
+    fn generated_road_meshes_cover_every_minimap_only_lane_segment() {
+        use crate::city_chunks::district_plan;
+        let world = district_plan::compile();
+        assert!(
+            !world.road_lanes.is_empty(),
+            "the metamap has lanes outside the compiled corridor"
+        );
+        let meshes = generated_road_meshes();
+        assert!(!meshes.asphalt.indices.is_empty());
+        let grid = asphalt_grid(&meshes.asphalt);
+        let covered = |x: f32, z: f32| {
+            let key = ((x / 2.0).floor() as i32, (z / 2.0).floor() as i32);
+            grid.get(&key).is_some_and(|tris| {
+                tris.iter().any(|index| {
+                    let tri = &meshes.asphalt.indices[index * 3..index * 3 + 3];
+                    let p: Vec<Vec3> = tri
+                        .iter()
+                        .map(|i| {
+                            let v = meshes.asphalt.verts[*i as usize].pos;
+                            Vec3::new(v[0], v[1], v[2])
+                        })
+                        .collect();
+                    point_on_triangle(p[0], p[1], p[2], x, z)
+                })
+            })
+        };
+        let mut chunk_hits: std::collections::HashSet<(i16, i16)> = std::collections::HashSet::new();
+        let mut unmeshed = Vec::new();
+        for lane in &world.road_lanes {
+            for pair in lane.points.windows(2) {
+                let length = pair[0].distance(pair[1]);
+                let steps = (length / 2.0).ceil().max(1.0) as usize;
+                for step in 0..=steps {
+                    let point = pair[0].lerp(pair[1], step as f32 / steps as f32);
+                    if covered(point.x, point.z) {
+                        chunk_hits.insert((
+                            (point.x / 128.0).floor() as i16,
+                            (point.z / 128.0).floor() as i16,
+                        ));
+                    } else {
+                        unmeshed.push((point.x, point.z, lane.id));
+                    }
+                }
+            }
+        }
+        assert!(
+            unmeshed.is_empty(),
+            "{} lane samples have no asphalt: {:?}",
+            unmeshed.len(),
+            &unmeshed[..unmeshed.len().min(4)]
+        );
+        // Every chunk whose audit reports minimap-only metres got a ribbon.
+        for row in district_plan::compile().frontage.iter() {
+            if row.minimap_only_road_m > 0.0 {
+                assert!(
+                    chunk_hits.contains(&(row.chunk.0, row.chunk.1)),
+                    "chunk {:?} reports {:.0} minimap-only metres but has no road mesh",
+                    row.chunk,
+                    row.minimap_only_road_m
+                );
+            }
+        }
+        let lane_m: f32 = world.road_lanes.iter().map(|lane| lane.length_m()).sum();
+        let audited: f32 = district_plan::compile()
+            .frontage
+            .iter()
+            .map(|row| row.minimap_only_road_m)
+            .sum();
+        assert!(
+            lane_m > audited * 0.9,
+            "meshed {lane_m:.0} m against {audited:.0} audited minimap-only m"
+        );
+    }
+
+    #[test]
+    fn flyover_deck_has_an_underside_and_its_own_walkable_layer() {
+        use crate::city_chunks::district_plan;
+        use crate::city_chunks::street_net::StreetLayer;
+        let world = district_plan::compile();
+        assert!(!world.flyover_decks.is_empty(), "the Rumsey flyover is elevated");
+        let deck = world
+            .flyover_decks
+            .iter()
+            .max_by(|a, b| a.top_m().total_cmp(&b.top_m()))
+            .unwrap();
+        assert!(
+            (deck.top_m() - 6.5).abs() < 0.6,
+            "flyover top {:.2} m should follow the metamap y≈6.5",
+            deck.top_m()
+        );
+        for deck in &world.flyover_decks {
+            assert!(
+                (deck.top_m() - deck.underside_m()
+                    - district_plan::FLYOVER_DECK_THICKNESS_M)
+                    .abs()
+                    < 1e-4,
+                "deck/underside separation drifted"
+            );
+            assert!(
+                deck.top_m() >= district_plan::FLYOVER_MIN_DECK_TOP_M,
+                "deck top {:.2} m is below the bridge threshold",
+                deck.top_m()
+            );
+        }
+        let (x, z) = (deck.center.x, deck.center.z);
+        let bridge = super::ground_height_on_layer(x, z, StreetLayer::Bridge)
+            .expect("bridge layer answers on the deck");
+        assert!((bridge - deck.top_m()).abs() < 1e-3);
+        let street = super::ground_height_at(x, z).expect("ground under the deck");
+        assert!(
+            street.abs() < 0.05,
+            "walking under the flyover is still street level, got {street}"
+        );
+        assert!(super::ground_height_on_layer(x, z, StreetLayer::Street).is_none_or(|h| h.abs() < 0.05));
+        assert!(world.colliders.iter().any(|collider| {
+            collider.kind == "bridge_deck"
+                && collider.layer == "bridge"
+                && (collider.center.y + collider.half.y - deck.top_m()).abs() < 1e-3
+                && (collider.center.y - collider.half.y - deck.collider_underside_m()).abs()
+                    < 1e-3
+        }));
+        assert!(super::generated_road_meshes().bridge.indices.len() > 0);
+    }
+
+    #[test]
+    fn generated_roads_keep_the_street_draw_budget() {
+        let meshes = generated_road_meshes();
+        let groups = [
+            &meshes.asphalt,
+            &meshes.paving,
+            &meshes.curb,
+            &meshes.bridge,
+        ]
+        .iter()
+        .filter(|mesh| !mesh.indices.is_empty())
+        .count();
+        assert!(groups > 0 && groups <= 4, "road groups = {groups}");
+        // Four hero ribbon draws plus at most four generated draws stay far
+        // below the 64-submission street budget.
+        assert!(4 + groups <= 64);
+        assert!(
+            meshes.tri_count() < 400_000,
+            "generated road mesh is {} tris",
+            meshes.tri_count()
+        );
+        // The chunk facade budget is untouched: the same worst-case count as
+        // v0.2.4 still fits in 64 submissions.
+        let plans = city_chunk_plans();
+        let mut worst = 0usize;
+        for probe in &plans {
+            let center = Vec3::new(
+                probe.cx as f32 * 128.0 + 64.0,
+                0.0,
+                probe.cz as f32 * 128.0 + 64.0,
+            );
+            let mut submitted = 0usize;
+            for other in &plans {
+                let min = Vec3::new(other.cx as f32 * 128.0, 0.0, other.cz as f32 * 128.0);
+                let max = min + Vec3::new(128.0, 40.0, 128.0);
+                if center.clamp(min, max).distance(center) <= CITY_HIGH_DETAIL_DIST {
+                    submitted += other.mesh.high_batches.len();
+                }
+            }
+            worst = worst.max(submitted);
+        }
+        assert!(
+            worst <= 64,
+            "worst high-batch submissions = {worst} after road meshing"
+        );
+    }
+
+    #[test]
+    fn generated_road_meshes_regenerate_identically() {
+        fn same(a: &engine_render::mesh::CpuMesh, b: &engine_render::mesh::CpuMesh) -> bool {
+            a.indices == b.indices
+                && a.verts.len() == b.verts.len()
+                && a.verts
+                    .iter()
+                    .zip(b.verts.iter())
+                    .all(|(x, y)| x.pos == y.pos && x.uv == y.uv && x.normal == y.normal)
+        }
+        let first = generated_road_meshes();
+        let second = generated_road_meshes();
+        assert!(same(&first.asphalt, &second.asphalt));
+        assert!(same(&first.paving, &second.paving));
+        assert!(same(&first.curb, &second.curb));
+        assert!(same(&first.bridge, &second.bridge));
     }
 }
