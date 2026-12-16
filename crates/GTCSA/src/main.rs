@@ -563,8 +563,6 @@ impl GameApp {
         let mut editor_requested = false;
         let mut editor_output: Option<std::path::PathBuf> = None;
         let mut editor_focus: Option<String> = None;
-        // W3 W4: repeated `--district-off <id>` rejects one district per flag.
-        let mut district_rejections: Vec<String> = Vec::new();
         let mut ai = 1;
         while ai < args.len() {
             match args[ai].as_str() {
@@ -1012,31 +1010,13 @@ impl GameApp {
                     view_mode = ViewMode::Thermal;
                     ai += 1;
                 }
-                "--district-off" if ai + 1 < args.len() => {
-                    district_rejections.push(args[ai + 1].clone());
-                    ai += 2;
-                }
-                "--district-off" => {
-                    eprintln!("[w4] --district-off needs a district id");
-                    ai += 1;
-                }
                 _ => ai += 1,
             }
         }
-        // W3 W4: the host-only environment selector plus the CLI rejections.
-        let mut district_selector = crate::w4_manifest::DistrictSelector::from_env()
-            .unwrap_or_else(|err| {
-                eprintln!("[w4] {err}; every district stays enabled");
-                crate::w4_manifest::DistrictSelector::all_enabled()
-            });
-        for district in &district_rejections {
-            district_selector = district_selector
-                .set(district, false)
-                .unwrap_or_else(|err| {
-                    eprintln!("[w4] --district-off: {err}");
-                    crate::w4_manifest::DistrictSelector::all_enabled()
-                });
-        }
+        // Release surface: the manifest owner selector is fixed to all five
+        // districts. No environment variable or CLI flag can mask one; the
+        // rejection capability exists only under `cfg(test)`.
+        let district_selector = crate::w4_manifest::DistrictSelector::all_enabled();
         println!("[w4] {}", district_selector.summary());
         if test_hp {
             player.set_max_hp(10_000.0);
@@ -9545,56 +9525,29 @@ mod w4_manifest {
         "mid_levels",
     ];
 
-    /// `GTCSA_DISTRICT_OWNER_SELECTOR="sheung_wan=off,central=on"` (host only).
-    pub const SELECTOR_ENV: &str = "GTCSA_DISTRICT_OWNER_SELECTOR";
-
-    /// One switch per district; the default permits all five.
+    /// One switch per district; the release surface always permits all five.
     #[derive(Clone, Debug, Default, PartialEq, Eq)]
     pub struct DistrictSelector {
         rejected: Vec<&'static str>,
     }
 
     impl DistrictSelector {
-        /// All five districts enabled.
+        /// All five districts enabled. This is the only constructor a release
+        /// binary can reach: the masking path is `cfg(test)`-only.
         pub fn all_enabled() -> Self {
             Self::default()
         }
 
-        /// Parses the host-only environment selector. Unknown names are errors,
-        /// and rejecting all five is refused: a build with no district is not a
-        /// useful rehearsal.
-        pub fn from_env() -> Result<Self, String> {
-            let Ok(value) = std::env::var(SELECTOR_ENV) else {
-                return Ok(Self::all_enabled());
-            };
-            let mut selector = Self::all_enabled();
-            for part in value.split(',') {
-                let part = part.trim();
-                if part.is_empty() {
-                    continue;
-                }
-                let (name, enabled) = match part.split_once('=') {
-                    Some((name, flag)) => (name.trim(), flag.trim() != "off"),
-                    None => (part, false),
-                };
-                if !DISTRICTS.contains(&name) {
-                    return Err(format!(
-                        "{SELECTOR_ENV}: '{name}' is not one of {}",
-                        DISTRICTS.join(", ")
-                    ));
-                }
-                selector = selector.set(name, enabled)?;
-            }
-            Ok(selector)
-        }
-
-        /// Rejects exactly one district (the rehearsal switch).
-        #[allow(dead_code)]
+        /// Rejects exactly one district. Test-only: no shipped flag or
+        /// environment variable can call this.
+        #[cfg(test)]
         pub fn reject(district: &str) -> Result<Self, String> {
             Self::all_enabled().set(district, false)
         }
 
         /// Sets one district on or off, refusing to disable every district.
+        /// Test-only, like [`Self::reject`].
+        #[cfg(test)]
         pub fn set(mut self, district: &str, enabled: bool) -> Result<Self, String> {
             let Some(canonical) = DISTRICTS.iter().copied().find(|id| *id == district) else {
                 return Err(format!(
@@ -9641,56 +9594,6 @@ mod w4_manifest {
                 }
             )
         }
-    }
-
-    /// Headless rehearsal: rejects one district and reports that the minimap,
-    /// the editor and the packaged inputs all keep the other four.
-    ///
-    /// This runs before any GPU/event-loop work, so a machine with no Vulkan ICD
-    /// can still record the owner-selector evidence.
-    pub fn district_rehearsal(reject: &str) -> Result<String, String> {
-        let selector = DistrictSelector::reject(reject)?;
-        let (_, index) = crate::minimap_data::build_compiled_minimap(
-            &selector,
-            crate::city_chunks::geography::city_metamap(),
-            &crate::city_chunks::building_lot_aabbs(),
-        )?;
-        let metamap = crate::runtime_paths::asset_path("assets/maps/hk_downtown/metamap.json");
-        let lots = crate::runtime_paths::asset_path("assets/maps/hk_downtown/building_lots.json");
-        let mut world = crate::editor::world::EditorWorld::load_from_paths(&metamap, &lots, &[])?;
-        let hidden = world.apply_district_selector(|district| selector.permits(district));
-        let inputs = preflight_map_inputs()?;
-        let visible_districts = world
-            .entities()
-            .filter_map(|entity| world.district_of(entity))
-            .collect::<std::collections::BTreeSet<_>>();
-        if visible_districts.contains(reject) {
-            return Err(format!("{reject} still has visible detail"));
-        }
-        for district in DISTRICTS.iter().filter(|district| **district != reject) {
-            if !visible_districts.contains(district) {
-                return Err(format!(
-                    "{district} lost all detail after rejecting {reject}"
-                ));
-            }
-        }
-        Ok(format!(
-            "rehearsal reject={reject} -> {} | minimap chunks={} lanes={} routes={} markers={} | editor entities={} hidden={} districts={:?} | packaged chunks={} parcels={} entrances={} match={}/{}/{}",
-            selector.summary(),
-            index.chunk_ids.len(),
-            index.lane_ids.len(),
-            index.route_ids.len(),
-            index.marker_ids.len(),
-            world.entities().count(),
-            hidden,
-            visible_districts,
-            inputs.chunks,
-            inputs.parcels,
-            inputs.entrances,
-            inputs.chunks_match,
-            inputs.parcels_match,
-            inputs.entrances_match
-        ))
     }
 
     /// Map documents the packaged executable resolved through `assets/`.
@@ -9791,7 +9694,18 @@ mod w4_manifest {
 
         #[test]
         fn one_switch_per_district_keeps_the_other_four_on() {
-            let rejected = DistrictSelector::reject("sheung_wan").expect("rehearsal");
+            // Release path: `all_enabled` is the only reachable constructor and
+            // permits every district.
+            let shipped = DistrictSelector::all_enabled();
+            assert_eq!(shipped.rejected().count(), 0);
+            assert!(shipped.summary().contains("5/5"));
+            for district in DISTRICTS {
+                assert!(shipped.permits(district), "{district} ships enabled");
+            }
+
+            // Internal capability retained for tests (`cfg(test)` only), used
+            // here to prove the four-district rehearsal.
+            let rejected = DistrictSelector::reject("sheung_wan").expect("internal switch");
             assert_eq!(rejected.rejected().collect::<Vec<_>>(), vec!["sheung_wan"]);
             for district in ["central", "admiralty", "wan_chai", "mid_levels"] {
                 assert!(rejected.permits(district), "{district} stays on");
@@ -13259,24 +13173,6 @@ fn main() {
                 std::process::exit(2);
             }
         }
-    }
-    // W4 owner-selector rehearsal: reject one district on the CPU path and
-    // report that the other four and the integration still pass.
-    let args: Vec<String> = std::env::args().collect();
-    if let Some(index) = args.iter().position(|arg| arg == "--district-rehearsal") {
-        let reject = args
-            .get(index + 1)
-            .filter(|value| !value.starts_with("--"))
-            .cloned()
-            .unwrap_or_else(|| "sheung_wan".to_string());
-        match w4_manifest::district_rehearsal(&reject) {
-            Ok(report) => println!("[w4] {report}"),
-            Err(err) => {
-                eprintln!("[w4] district rehearsal FAILED: {err}");
-                std::process::exit(2);
-            }
-        }
-        std::process::exit(0);
     }
     let event_loop = EventLoop::new().expect("create event loop");
     event_loop.set_control_flow(ControlFlow::Poll);
