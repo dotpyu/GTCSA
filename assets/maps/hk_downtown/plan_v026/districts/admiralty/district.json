@@ -6,13 +6,13 @@
  "district_id": "hk026:district:admiralty",
  "label": "Admiralty",
  "owner": "d3",
- "lane": "P9",
- "gate": "contract",
- "base_commit": "5401be0db8f42f17f9483bd250e050bacfb51c34",
- "base_branch": "origin/v026/w2-w0",
- "branch": "v026/w2-districts",
+ "lane": "W3",
+ "gate": "detail",
+ "base_commit": "5d4e42f47e202809594ef758c18589cfd44e5682",
+ "base_branch": "v026/w2-integration",
+ "branch": "v026/w3-d3-admiralty",
  "authored_utc": "2026-12-16",
- "author": "Level Designer (D1-D5 district lane, Wave 2 P9)",
+ "author": "Level Designer (D3 Admiralty, Wave 3 detail)",
  "environment": {
   "gpu": "no /dev/dri, no vulkaninfo; no GPU/Vulkan in this sandbox; all captures are CPU vector greybox",
   "push": "no credentials; git push --dry-run fails 'could not read Username'; stage bundle+patch",
@@ -171,18 +171,46 @@
    "yaw_rad": 3.1416,
    "pitch_rad": 0.25,
    "fov_deg": 70.0,
-   "note": "Proposed lower X1 pose looking toward the crossing; unshot, no GPU/Vulkan."
+   "note": "Lower X1 pose looking toward the shaded crossing; unshot, no GPU/Vulkan."
   },
   "secondary_pose": {
    "pos": [
     236.0,
-    8.5,
+    8.8,
     96.0
    ],
    "yaw_rad": 1.99,
    "pitch_rad": -0.05,
    "fov_deg": 70.0,
-   "note": "Upper arcade pose looking along P1."
+   "note": "Upper P1 arcade pose looking along the +7.1 m deck; unshot, no GPU/Vulkan."
+  },
+  "handoff": {
+   "filename": "target_look/targetlook2.tiff",
+   "sha256": "9d1c244fe923255a06e8f9e5d5fef3e44fc5cbf0fd910876f05093a61b40b7ce",
+   "visible_fact": "At handoff the yellow-and-black striped crossing still reads in direct sun beyond the dark P1 soffit, the white-and-gold banded facade still faces it, and the two overhead spans still separate by thickness and angle.",
+   "inference": "The shade/sun boundary and the different span thicknesses, not signage, are what make the three X1 levels legible; a second deck of the same depth would flatten them into one.",
+   "design_or_test": "Keep the lower freight crossing shaded under P1 (+7.1 m), keep the eastern junction open to the sky, keep U1 at +14.1 m on a different heading, and re-run the lower/upper views plus the no-wrong-level-turn check.",
+   "camera_pose": {
+    "pos": [
+     236.0,
+     1.7,
+     112.0
+    ],
+    "yaw_rad": 3.1416,
+    "pitch_rad": 0.25,
+    "fov_deg": 70.0,
+    "note": "same lower X1 pose as kickoff; unshot, no GPU/Vulkan"
+   }
+  },
+  "mood_reference": {
+   "filename": "target_look/city_plan.png",
+   "sha256": "f95c4e7e9c250d3090df66a874acf955461b0f19cf981312a4da9a34b02c9b57",
+   "provenance": "blocked_third_party",
+   "authoritative_plan": false,
+   "visible_fact": "A few bright yellow arterial ribbons and red service icons carry the hierarchy over dense dark blocks and teal water.",
+   "inference": "One continuous bright through-route reads more clearly than block-by-block decoration.",
+   "design_or_test": "Keep U1 as one uninterrupted ribbon at +14.1 m, distinct from the P1 arcade, and test it only as a mood/hierarchy check.",
+   "usage": "mood_reference_only; never traced, digitised, used as a base map or redistributed"
   }
  },
  "parcels": [
@@ -217,7 +245,8 @@
     "hk026:edge:R2"
    ],
    "doors": 6,
-   "reason": "North commercial block between R1 and the R2 bend; its south frontage faces the X1 approach."
+   "reason": "North commercial block between R1 and the R2 bend; its south frontage faces the X1 approach.",
+   "recipe": "crescent_podium"
   },
   {
    "id": "hk026:parcel:admiralty:north_service_podium",
@@ -249,7 +278,8 @@
     "hk026:edge:R2"
    ],
    "doors": 3,
-   "reason": "Service podium east of the north commercial block with an 8 m service gap; no arcade."
+   "reason": "Service podium east of the north commercial block with an 8 m service gap; no arcade.",
+   "recipe": "recessed_service_base"
   },
   {
    "id": "hk026:parcel:admiralty:x1_east_block",
@@ -281,7 +311,8 @@
     "hk026:edge:U1"
    ],
    "doors": 3,
-   "reason": "Low block under the U1 east approach, 10 m clear of the deck; frontage on the upper-road shadow line."
+   "reason": "Low block under the U1 east approach, 10 m clear of the deck; frontage on the upper-road shadow line.",
+   "recipe": "stepped_terrace"
   },
   {
    "id": "hk026:parcel:admiralty:rounded_corner_tower",
@@ -314,7 +345,8 @@
     "hk026:edge:P1"
    ],
    "doors": 2,
-   "reason": "Rounded corner tower at the P1 east landing; two reachable podium entrances, one from the arcade and one from x1_freight."
+   "reason": "Rounded corner tower at the P1 east landing; two reachable podium entrances, one from the arcade and one from x1_freight.",
+   "recipe": "crescent_podium"
   },
   {
    "id": "hk026:parcel:admiralty:south_commercial_block",
@@ -341,12 +373,13 @@
    "levels": [
     0.1
    ],
-   "silhouette": "terraced_slab",
+   "silhouette": "stepped_terrace",
    "frontage_on": [
     "hk026:edge:R3"
    ],
    "doors": 4,
-   "reason": "South commercial block on R3; keeps the waterfront walk and the X1 landing clear."
+   "reason": "South commercial block on R3; keeps the waterfront walk and the X1 landing clear.",
+   "recipe": "stepped_terrace"
   }
  ],
  "open_space": [
@@ -494,9 +527,12 @@
    "affected_districts": [
     "wan_chai"
    ],
-   "status": "proposed",
-   "signed_by": null,
-   "signed_at": null,
+   "status": "signed",
+   "signed_by": [
+    "admiralty",
+    "wan_chai"
+   ],
+   "signed_at": "2026-12-16",
    "replaced_by": null,
    "crossing_test_id": "HK026-PORT-ADMIRALTY_WAN_CHAI-ROAD",
    "border": {
@@ -675,9 +711,12 @@
    "affected_districts": [
     "mid_levels"
    ],
-   "status": "proposed",
-   "signed_by": null,
-   "signed_at": null,
+   "status": "signed",
+   "signed_by": [
+    "admiralty",
+    "mid_levels"
+   ],
+   "signed_at": "2026-12-16",
    "replaced_by": null,
    "crossing_test_id": "HK026-PORT-ADMIRALTY_MID_LEVELS-ROAD",
    "border": {
@@ -940,13 +979,9 @@
   }
  ],
  "route": {
-  "id": "d3_greybox_route",
-  "mode": "mixed",
+  "id": "d3_x1_walk_loop",
+  "mode": "walk",
   "points_xz": [
-   [
-    236,
-    112
-   ],
    [
     236,
     96
@@ -960,6 +995,18 @@
     158
    ],
    [
+    281,
+    136
+   ],
+   [
+    306,
+    132
+   ],
+   [
+    236,
+    96
+   ],
+   [
     168,
     48
    ],
@@ -970,60 +1017,62 @@
    [
     236,
     96
-   ],
-   [
-    300,
-    60
    ]
   ],
   "stations_m": [
    0.0,
-   16.0,
-   76.2,
-   105.3,
-   277.1,
-   299.9,
-   387.2,
-   460.6
+   60.208,
+   89.2769,
+   118.3457,
+   143.6637,
+   222.3784,
+   305.613,
+   328.4165,
+   415.732
   ],
   "levels_m": [
    0.1,
    0.1,
-   7.1,
    0.1,
    7.1,
-   0.1,
    7.1,
-   14.1
+   7.1,
+   7.1,
+   0.1,
+   0.1
   ],
   "legs": [
    {
     "index": 1,
-    "traversal": "walk"
+    "traversal": "walk:x1_freight"
    },
    {
     "index": 2,
-    "traversal": "stair:p1_stair_east"
+    "traversal": "walk:x1_freight_to_p1_east_stair"
    },
    {
     "index": 3,
-    "traversal": "walk"
+    "traversal": "stair:p1_stair_east"
    },
    {
     "index": 4,
-    "traversal": "stair:p1_stair_west"
+    "traversal": "walk:hk026:link:adm_p1_east_arcade"
    },
    {
     "index": 5,
-    "traversal": "walk"
+    "traversal": "walk:P1"
    },
    {
     "index": 6,
-    "traversal": "ramp:u1_ramp_west"
+    "traversal": "walk:P1"
    },
    {
     "index": 7,
-    "traversal": "ramp:u1_ramp_west"
+    "traversal": "stair:p1_stair_west"
+   },
+   {
+    "index": 8,
+    "traversal": "walk:R2_return"
    }
   ],
   "bounds_exempt_indices": [],
@@ -1031,20 +1080,6 @@
    {
     "index": 0,
     "station_m": 0.0,
-    "cam_pos": [
-     236,
-     1.8,
-     112
-    ],
-    "cam_yaw_rad": 3.1416,
-    "cam_pitch_rad": 0.0,
-    "fov_deg": 70.0,
-    "level_m": 0.1,
-    "cli": "--cam-pos 236,1.8,112 --cam-yaw 3.1416 --cam-pitch 0"
-   },
-   {
-    "index": 1,
-    "station_m": 16.0,
     "cam_pos": [
      236,
      1.8,
@@ -1057,36 +1092,78 @@
     "cli": "--cam-pos 236,1.8,96 --cam-yaw 0.8442 --cam-pitch 0"
    },
    {
-    "index": 2,
-    "station_m": 76.2,
+    "index": 1,
+    "station_m": 60.208,
     "cam_pos": [
      281,
-     8.8,
+     1.8,
      136
     ],
     "cam_yaw_rad": 0.7124,
     "cam_pitch_rad": 0.0,
     "fov_deg": 70.0,
-    "level_m": 7.1,
-    "cli": "--cam-pos 281,8.8,136 --cam-yaw 0.7124 --cam-pitch 0"
+    "level_m": 0.1,
+    "cli": "--cam-pos 281,1.8,136 --cam-yaw 0.7124 --cam-pitch 0"
    },
    {
-    "index": 3,
-    "station_m": 105.3,
+    "index": 2,
+    "station_m": 89.2769,
     "cam_pos": [
      300,
      1.8,
      158
     ],
-    "cam_yaw_rad": -2.2655,
+    "cam_yaw_rad": -2.4292,
     "cam_pitch_rad": 0.0,
     "fov_deg": 70.0,
     "level_m": 0.1,
-    "cli": "--cam-pos 300,1.8,158 --cam-yaw -2.2655 --cam-pitch 0"
+    "cli": "--cam-pos 300,1.8,158 --cam-yaw -2.4292 --cam-pitch 0"
+   },
+   {
+    "index": 3,
+    "station_m": 118.3457,
+    "cam_pos": [
+     281,
+     8.8,
+     136
+    ],
+    "cam_yaw_rad": 1.7295,
+    "cam_pitch_rad": 0.0,
+    "fov_deg": 70.0,
+    "level_m": 7.1,
+    "cli": "--cam-pos 281,8.8,136 --cam-yaw 1.7295 --cam-pitch 0"
    },
    {
     "index": 4,
-    "station_m": 277.1,
+    "station_m": 143.6637,
+    "cam_pos": [
+     306,
+     8.8,
+     132
+    ],
+    "cam_yaw_rad": -2.0458,
+    "cam_pitch_rad": 0.0,
+    "fov_deg": 70.0,
+    "level_m": 7.1,
+    "cli": "--cam-pos 306,8.8,132 --cam-yaw -2.0458 --cam-pitch 0"
+   },
+   {
+    "index": 5,
+    "station_m": 222.3784,
+    "cam_pos": [
+     236,
+     8.8,
+     96
+    ],
+    "cam_yaw_rad": -2.1855,
+    "cam_pitch_rad": 0.0,
+    "fov_deg": 70.0,
+    "level_m": 7.1,
+    "cli": "--cam-pos 236,8.8,96 --cam-yaw -2.1855 --cam-pitch 0"
+   },
+   {
+    "index": 6,
+    "station_m": 305.613,
     "cam_pos": [
      168,
      8.8,
@@ -1096,11 +1173,11 @@
     "cam_pitch_rad": 0.0,
     "fov_deg": 70.0,
     "level_m": 7.1,
-    "cli": "--cam-pos 168,8.8,48 --cam-yaw -0.6610 --cam-pitch 0"
+    "cli": "--cam-pos 168,8.8,48 --cam-yaw -0.661 --cam-pitch 0"
    },
    {
-    "index": 5,
-    "station_m": 299.9,
+    "index": 7,
+    "station_m": 328.4165,
     "cam_pos": [
      154,
      1.8,
@@ -1113,47 +1190,33 @@
     "cli": "--cam-pos 154,1.8,66 --cam-yaw 1.2201 --cam-pitch 0"
    },
    {
-    "index": 6,
-    "station_m": 387.2,
+    "index": 8,
+    "station_m": 415.732,
     "cam_pos": [
      236,
-     8.8,
+     1.8,
      96
     ],
-    "cam_yaw_rad": 2.0832,
+    "cam_yaw_rad": 1.2201,
     "cam_pitch_rad": 0.0,
     "fov_deg": 70.0,
-    "level_m": 7.1,
-    "cli": "--cam-pos 236,8.8,96 --cam-yaw 2.0832 --cam-pitch 0"
-   },
-   {
-    "index": 7,
-    "station_m": 460.6,
-    "cam_pos": [
-     300,
-     15.8,
-     60
-    ],
-    "cam_yaw_rad": 2.0832,
-    "cam_pitch_rad": 0.0,
-    "fov_deg": 70.0,
-    "level_m": 14.1,
-    "cli": "--cam-pos 300,15.8,60 --cam-yaw 2.0832 --cam-pitch 0"
+    "level_m": 0.1,
+    "cli": "--cam-pos 236,1.8,96 --cam-yaw 1.2201 --cam-pitch 0"
    }
   ],
-  "notes": "Lower X1 crossing -> P1 arcade -> east stair -> x1_freight -> west stair -> P1 -> U1 landing. Walk the lower route and drive U1 separately.",
+  "notes": "Lower X1 -> P1 east stair -> arcade link to the rounded-tower door -> P1 west -> west stair -> lower X1. Every level change is a declared stair edge; no leg leaves D3.",
   "capture": "route_capture.svg",
   "capture_png": "route_capture.png"
  },
  "metrics": {
   "longest_blank_eligible_frontage_m": {
    "before_measured": 80.0,
-   "after_proposed": 30.0,
+   "after_proposed": 24.0,
    "source": "v024_world_fixture.json#frontage max(longest_blank_m) over the district chunks"
   },
   "pct_frontage_served_by_doors_or_active_uses": {
    "before_measured": 23.89,
-   "after_proposed": 52.0,
+   "after_proposed": 58.0,
    "source": "v024_world_fixture.json#frontage 100*sum(covered_frontage_m)/sum(buildable_frontage_m) over the district chunks"
   },
   "playable_level_changes": {
@@ -1163,7 +1226,7 @@
   },
   "distinct_silhouettes": {
    "before_measured": 5,
-   "after_proposed": 9,
+   "after_proposed": 10,
    "source": "building_lots.json archetypes over the district chunks plus the parcel silhouettes that replace covered lots"
   },
   "public_dead_ends": {
@@ -1175,23 +1238,27 @@
  "obligations": [
   {
    "requirement": "own X1 landings and adjacent commercial parcels",
-   "design": "four landing sockets adopted; five parcels around X1; U1 deck stays W0-owned"
+   "design": "eight owned chunks detailed; five authored parcels plus generic W3 massing; U1 deck stays W0-owned"
   },
   {
    "requirement": "W0 owns the U1 through-deck",
-   "design": "U1 excluded from district geometry; D3 only shapes the landings and parcels"
+   "design": "U1 is an exclusion and an input only; D3 shapes the west landing, the P1 east landing link and the parcels beside them"
   },
   {
    "requirement": "rounded corner tower",
-   "design": "rounded corner tower at the P1 east landing (306-356, 120-160)"
+   "design": "rounded corner tower at (306-356, 120-160) with a round W3 crescent crown"
   },
   {
    "requirement": "arcade",
-   "design": "P1 arcade at +7.1 m, shaded lower crossing, sunlit east junction"
+   "design": "P1 arcade at +7.1 m over the shaded lower crossing; the east junction stays open to the sky"
   },
   {
    "requirement": "two reachable podium entrances",
-   "design": "one from the P1 arcade landing and one from x1_freight, both at grade/arcade level"
+   "design": "arcade door at (306,7.1,132) via the named arcade link; grade door at (330,0.1,160) onto the x1_freight footway"
+  },
+  {
+   "requirement": "three distinct X1 support ids",
+   "design": "x1_freight at grade, P1 at +7.1 m and U1 at +14.1 m; only the four declared stair/ramp edges change level"
   }
  ],
  "limits": {
@@ -1218,16 +1285,830 @@
  "captures": {
   "overlay": "overlay.svg",
   "overlay_png": "overlay.png",
-  "route": "route_capture.svg",
+  "route": "route_replay.json",
   "route_png": "route_capture.png",
-  "route_json": "route_capture.json",
   "report": "REPORT.md",
-  "verify": "verify.py"
+  "verify": "verify.py",
+  "pose_manifest": "../../../../../captures/v026/admiralty/pose_manifest.json",
+  "cost_table": "../../../../../captures/v026/admiralty/cost_table.json",
+  "route_replay": "../../../../../captures/v026/admiralty/route_replay.json",
+  "verify_output": "../../../../../captures/v026/admiralty/verify_output.txt",
+  "port_signature_diff": "../../../../../captures/v026/admiralty/port_signature.diff",
+  "precision_dir": "../../../../../captures/v026/admiralty"
  },
  "validation": {
   "script": "verify.py",
-  "checks": 100,
+  "checks": 205,
   "result": "pass",
   "failed": []
- }
+ },
+ "x1": {
+  "crossing_id": "hk026:crossing:X1",
+  "at_xz": [
+   236.0,
+   96.0
+  ],
+  "support_ids_distinct": true,
+  "no_implicit_turn": true,
+  "levels": [
+   {
+    "support_id": "hk026:edge:x1_freight",
+    "surface_id": "hk026:surface:x1_freight",
+    "level": "ground",
+    "traversal_mask": [
+     "vehicle"
+    ],
+    "at_grade": true,
+    "top_y_m": 0.1,
+    "edge_thickness_m": 0.4,
+    "width_m": 8.0,
+    "note": "Freight street at grade; its top is the 0.10 m street datum used by both clearances."
+   },
+   {
+    "support_id": "hk026:edge:P1",
+    "surface_id": "hk026:surface:P1",
+    "level": "arcade",
+    "traversal_mask": [
+     "pedestrian"
+    ],
+    "top_y_m": 7.1,
+    "thickness_m": 0.65,
+    "underside_y_m": 6.45,
+    "width_m": 3.6,
+    "note": "W0 arcade deck; D3 keeps the clear volume below it."
+   },
+   {
+    "support_id": "hk026:edge:U1",
+    "surface_id": "hk026:surface:U1",
+    "level": "upper",
+    "traversal_mask": [
+     "vehicle"
+    ],
+    "top_y_m": 14.1,
+    "thickness_m": 1.2,
+    "underside_y_m": 12.9,
+    "width_m": 12.0,
+    "note": "W0 through-deck; D3 owns only the west landing and the parcels beside it."
+   }
+  ],
+  "clearances": [
+   {
+    "under": "hk026:edge:P1",
+    "over": "hk026:edge:x1_freight",
+    "formula": "7.10 - 0.65 - 0.10",
+    "clear_m": 6.35,
+    "requirement": "vehicle",
+    "min_m": 4.6,
+    "pass": true
+   },
+   {
+    "under": "hk026:edge:U1",
+    "over": "hk026:edge:P1",
+    "formula": "14.10 - 1.20 - 7.10",
+    "clear_m": 5.8,
+    "requirement": "pedestrian",
+    "min_m": 2.7,
+    "pass": true
+   },
+   {
+    "under": "hk026:edge:U1",
+    "over": "hk026:edge:x1_freight",
+    "formula": "14.10 - 1.20 - 0.10",
+    "clear_m": 12.8,
+    "requirement": "clear_volume",
+    "min_m": 4.6,
+    "pass": true
+   }
+  ],
+  "level_links": [
+   {
+    "edge_id": "hk026:edge:p1_stair_west",
+    "mode": "stair",
+    "traversal_mask": [
+     "pedestrian"
+    ],
+    "from_level": "ground",
+    "to_level": "arcade",
+    "run_m": 22.84,
+    "grade_pct": 30.6526
+   },
+   {
+    "edge_id": "hk026:edge:p1_stair_east",
+    "mode": "stair",
+    "traversal_mask": [
+     "pedestrian"
+    ],
+    "from_level": "ground",
+    "to_level": "arcade",
+    "run_m": 29.07,
+    "grade_pct": 24.073
+   },
+   {
+    "edge_id": "hk026:edge:u1_ramp_west",
+    "mode": "ramp",
+    "traversal_mask": [
+     "vehicle"
+    ],
+    "from_level": "ground",
+    "to_level": "upper",
+    "run_m": 118.83,
+    "grade_pct": 11.7815
+   },
+   {
+    "edge_id": "hk026:edge:u1_ramp_east",
+    "mode": "ramp",
+    "traversal_mask": [
+     "vehicle"
+    ],
+    "from_level": "ground",
+    "to_level": "upper",
+    "run_m": 157.52,
+    "grade_pct": 8.89
+   }
+  ],
+  "notes": "Three support ids (x1_freight/P1/U1) stay distinct. The only level changes are the four declared stair/ramp edges; no plan stroke touching another is a turn."
+ },
+ "links": [
+  {
+   "id": "hk026:link:adm_p1_east_arcade",
+   "mode": "walk",
+   "level": "arcade",
+   "proposed": true,
+   "from_door": "adm:door:p1:east-landing",
+   "to_door": "adm:door:rounded_tower:arcade",
+   "from_pos": [
+    281.0,
+    7.1,
+    136.0
+   ],
+   "to_pos": [
+    306.0,
+    7.1,
+    132.0
+   ],
+   "run_m": 25.3179,
+   "rise_m": 0.0,
+   "grade_pct": 0.0,
+   "clear_width_m": 3.6,
+   "deck_thickness_m": 0.65,
+   "clear_below_m": 6.35,
+   "traversal_mask": [
+    "pedestrian"
+   ],
+   "note": "Arcade landing extension from the P1 east end to the rounded tower arcade door. It is an edge with a pedestrian mask, not a magic level change; its 6.45 m underside keeps 6.35 m over the x1_freight datum and never enters the U1 deck."
+  }
+ ],
+ "podium_entrances": [
+  {
+   "id": "adm:door:rounded_tower:arcade",
+   "parcel_id": "hk026:parcel:admiralty:rounded_corner_tower",
+   "pos": [
+    306.0,
+    7.1,
+    132.0
+   ],
+   "level": "arcade",
+   "facing": "west",
+   "approach": "hk026:link:adm_p1_east_arcade",
+   "approach_edge_id": "hk026:edge:P1",
+   "traversal_mask": [
+    "pedestrian"
+   ],
+   "reachable": true
+  },
+  {
+   "id": "adm:door:rounded_tower:grade",
+   "parcel_id": "hk026:parcel:admiralty:rounded_corner_tower",
+   "pos": [
+    330.0,
+    0.1,
+    160.0
+   ],
+   "level": "ground",
+   "facing": "south",
+   "approach": "x1_freight south footway",
+   "approach_edge_id": "hk026:edge:x1_freight",
+   "traversal_mask": [
+    "pedestrian"
+   ],
+   "reachable": true
+  }
+ ],
+ "chunk_detail": [
+  {
+   "chunk": "hk026:chunk:1,-2",
+   "coord": [
+    1,
+    -2
+   ],
+   "rect_xz": [
+    128,
+    -256,
+    256,
+    -128
+   ],
+   "disposition": "reworked",
+   "role": "r1_waterfront_setback",
+   "recipe_counts": {
+    "stepped_terrace": 1,
+    "recessed_service_base": 1
+   },
+   "masses": 2,
+   "authored_parcels": [],
+   "authored_doors": 0,
+   "max_height_m": 34,
+   "doors": 2,
+   "frontage_condition": "service",
+   "transit_node": null,
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 1488,
+    "hlod_tris": 72,
+    "high_batches": 9,
+    "signs": 7
+   },
+   "notes": "Waterfront setback behind R1: a stepped terrace and a service base sit outside the 20 m trunk and its 3 m walks."
+  },
+  {
+   "chunk": "hk026:chunk:2,-2",
+   "coord": [
+    2,
+    -2
+   ],
+   "rect_xz": [
+    256,
+    -256,
+    384,
+    -128
+   ],
+   "disposition": "excluded",
+   "role": "waterfront_reservation",
+   "recipe_counts": {},
+   "masses": 0,
+   "authored_parcels": [],
+   "authored_doors": 0,
+   "max_height_m": 0.0,
+   "doors": 0,
+   "frontage_condition": "none",
+   "transit_node": null,
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 0,
+    "hlod_tris": 0,
+    "high_batches": 0,
+    "signs": 0
+   },
+   "notes": "As-built zero eligible land in building_lots.json (waterfront reservation); no massing is added."
+  },
+  {
+   "chunk": "hk026:chunk:1,-1",
+   "coord": [
+    1,
+    -1
+   ],
+   "rect_xz": [
+    128,
+    -128,
+    256,
+    0
+   ],
+   "disposition": "reworked",
+   "role": "r1_r2_north_commercial",
+   "recipe_counts": {
+    "crescent_podium": 1,
+    "recessed_service_base": 2
+   },
+   "masses": 3,
+   "authored_parcels": [
+    "hk026:parcel:admiralty:north_commercial_block",
+    "hk026:parcel:admiralty:north_service_podium"
+   ],
+   "authored_doors": 9,
+   "max_height_m": 46,
+   "doors": 10,
+   "frontage_condition": "active",
+   "transit_node": null,
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 1956,
+    "hlod_tris": 72,
+    "high_batches": 8,
+    "signs": 9
+   },
+   "notes": "Two authored parcels plus one generic service mass between R1 and the R2 bend; the south frontage frames the X1 approach."
+  },
+  {
+   "chunk": "hk026:chunk:2,-1",
+   "coord": [
+    2,
+    -1
+   ],
+   "rect_xz": [
+    256,
+    -128,
+    384,
+    0
+   ],
+   "disposition": "reworked",
+   "role": "r2_north_frontage",
+   "recipe_counts": {
+    "perforated_megablock": 1,
+    "recessed_service_base": 1
+   },
+   "masses": 2,
+   "authored_parcels": [],
+   "authored_doors": 0,
+   "max_height_m": 52,
+   "doors": 2,
+   "frontage_condition": "active",
+   "transit_node": null,
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 1548,
+    "hlod_tris": 60,
+    "high_batches": 6,
+    "signs": 4
+   },
+   "notes": "R2 north frontage: one perforated megablock and one service base sited north of the tram arterial and clear of the U1 deck."
+  },
+  {
+   "chunk": "hk026:chunk:1,0",
+   "coord": [
+    1,
+    0
+   ],
+   "rect_xz": [
+    128,
+    0,
+    256,
+    128
+   ],
+   "disposition": "reworked",
+   "role": "r2_p1_west_landing",
+   "recipe_counts": {
+    "crescent_podium": 1,
+    "recessed_service_base": 1
+   },
+   "masses": 2,
+   "authored_parcels": [],
+   "authored_doors": 0,
+   "max_height_m": 46,
+   "doors": 2,
+   "frontage_condition": "active",
+   "transit_node": "P1 west landing",
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 1404,
+    "hlod_tris": 48,
+    "high_batches": 8,
+    "signs": 7
+   },
+   "notes": "P1 west landing block: a round-crown podium and a service base frame the stair foot at (154, 66) without touching the arcade clear volume."
+  },
+  {
+   "chunk": "hk026:chunk:2,0",
+   "coord": [
+    2,
+    0
+   ],
+   "rect_xz": [
+    256,
+    0,
+    384,
+    128
+   ],
+   "disposition": "reworked",
+   "role": "x1_east_arcade_block",
+   "recipe_counts": {
+    "stepped_terrace": 1
+   },
+   "masses": 1,
+   "authored_parcels": [
+    "hk026:parcel:admiralty:x1_east_block"
+   ],
+   "authored_doors": 3,
+   "max_height_m": 34,
+   "doors": 3,
+   "frontage_condition": "active",
+   "transit_node": "P1 east arcade approach",
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 936,
+    "hlod_tris": 48,
+    "high_batches": 8,
+    "signs": 5
+   },
+   "notes": "The x1_east_block sits 10 m clear of the U1 east approach and faces the upper-road shadow line; it is the low block under the arcade approach."
+  },
+  {
+   "chunk": "hk026:chunk:1,1",
+   "coord": [
+    1,
+    1
+   ],
+   "rect_xz": [
+    128,
+    128,
+    256,
+    256
+   ],
+   "disposition": "reworked",
+   "role": "r3_south_commercial",
+   "recipe_counts": {
+    "stepped_terrace": 1,
+    "recessed_service_base": 1
+   },
+   "masses": 2,
+   "authored_parcels": [
+    "hk026:parcel:admiralty:south_commercial_block"
+   ],
+   "authored_doors": 4,
+   "max_height_m": 34,
+   "doors": 5,
+   "frontage_condition": "active",
+   "transit_node": null,
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 1488,
+    "hlod_tris": 72,
+    "high_batches": 9,
+    "signs": 7
+   },
+   "notes": "R3 south commercial block plus one service mass; keeps the waterfront walk and the west X1 landing clear."
+  },
+  {
+   "chunk": "hk026:chunk:2,1",
+   "coord": [
+    2,
+    1
+   ],
+   "rect_xz": [
+    256,
+    128,
+    384,
+    256
+   ],
+   "disposition": "reworked",
+   "role": "x1_rounded_tower_forecourt",
+   "recipe_counts": {
+    "crescent_podium": 1,
+    "recessed_service_base": 1
+   },
+   "masses": 2,
+   "authored_parcels": [
+    "hk026:parcel:admiralty:rounded_corner_tower"
+   ],
+   "authored_doors": 2,
+   "max_height_m": 46,
+   "doors": 3,
+   "frontage_condition": "active",
+   "transit_node": "X1 rounded tower",
+   "above_grade_links": [
+    "hk026:link:adm_p1_east_arcade"
+   ],
+   "link_role": "within_chunk",
+   "open_space": [
+    "hk026:open:admiralty:x1_east_forecourt"
+   ],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 1404,
+    "hlod_tris": 48,
+    "high_batches": 8,
+    "signs": 7
+   },
+   "notes": "Rounded corner tower at the P1 east landing, its 288 m2 public forecourt, and one service mass. The two podium entrances face the arcade link and the x1_freight footway."
+  }
+ ],
+ "detail_cost": {
+  "model": "W3 kit census per recipe (high/hlod triangles, one sign batch per recipe) applied to chunk_detail.recipe_counts; batches are the union of the recipe material sets capped at the 12 atlas tiles.",
+  "per_chunk_envelope": {
+   "max_high_tris": 1956,
+   "hot_chunk": "hk026:chunk:1,-1",
+   "max_hlod_tris": 72,
+   "max_high_batches": 9,
+   "max_signs": 9,
+   "hlod_per_parcel_budget": 1500,
+   "high_batch_budget": 64
+  },
+  "district_total": {
+   "masses": 14,
+   "high_tris": 10224,
+   "hlod_tris": 420,
+   "signs": 46,
+   "doors": 27
+  },
+  "note": "The district total is a roll-up only; streaming and budgets are read per chunk so a hot chunk cannot hide inside the sum."
+ },
+ "drive_route": {
+  "id": "d3_u1_drive",
+  "mode": "drive",
+  "surface_id": "hk026:surface:U1",
+  "level_m": 14.1,
+  "points_xz": [
+   [
+    148,
+    151
+   ],
+   [
+    171,
+    164
+   ],
+   [
+    182,
+    121
+   ],
+   [
+    208,
+    108
+   ],
+   [
+    223,
+    100
+   ],
+   [
+    236,
+    96
+   ],
+   [
+    285,
+    80
+   ],
+   [
+    304,
+    40
+   ],
+   [
+    345,
+    48
+   ],
+   [
+    383.9,
+    109.14
+   ]
+  ],
+  "stations_m": [
+   0.0,
+   26.4197,
+   70.8044,
+   99.8733,
+   116.8733,
+   130.4747,
+   182.0208,
+   226.304,
+   268.0772,
+   340.5431
+  ],
+  "levels_m": [
+   14.1,
+   14.1,
+   14.1,
+   14.1,
+   14.1,
+   14.1,
+   14.1,
+   14.1,
+   14.1,
+   14.1
+  ],
+  "legs": [
+   {
+    "index": 1,
+    "traversal": "drive:U1"
+   },
+   {
+    "index": 2,
+    "traversal": "drive:U1"
+   },
+   {
+    "index": 3,
+    "traversal": "drive:U1"
+   },
+   {
+    "index": 4,
+    "traversal": "drive:U1"
+   },
+   {
+    "index": 5,
+    "traversal": "drive:U1"
+   },
+   {
+    "index": 6,
+    "traversal": "drive:U1"
+   },
+   {
+    "index": 7,
+    "traversal": "drive:U1"
+   },
+   {
+    "index": 8,
+    "traversal": "drive:U1"
+   },
+   {
+    "index": 9,
+    "traversal": "drive:U1"
+   }
+  ],
+  "station_poses": [
+   {
+    "index": 0,
+    "station_m": 0.0,
+    "cam_pos": [
+     148,
+     15.8,
+     151
+    ],
+    "cam_yaw_rad": 1.0563,
+    "cam_pitch_rad": 0.0,
+    "fov_deg": 70.0,
+    "level_m": 14.1,
+    "cli": "--cam-pos 148,15.8,151 --cam-yaw 1.0563 --cam-pitch 0"
+   },
+   {
+    "index": 1,
+    "station_m": 26.4197,
+    "cam_pos": [
+     171,
+     15.8,
+     164
+    ],
+    "cam_yaw_rad": 2.8911,
+    "cam_pitch_rad": 0.0,
+    "fov_deg": 70.0,
+    "level_m": 14.1,
+    "cli": "--cam-pos 171,15.8,164 --cam-yaw 2.8911 --cam-pitch 0"
+   },
+   {
+    "index": 2,
+    "station_m": 70.8044,
+    "cam_pos": [
+     182,
+     15.8,
+     121
+    ],
+    "cam_yaw_rad": 2.0344,
+    "cam_pitch_rad": 0.0,
+    "fov_deg": 70.0,
+    "level_m": 14.1,
+    "cli": "--cam-pos 182,15.8,121 --cam-yaw 2.0344 --cam-pitch 0"
+   },
+   {
+    "index": 3,
+    "station_m": 99.8733,
+    "cam_pos": [
+     208,
+     15.8,
+     108
+    ],
+    "cam_yaw_rad": 2.0608,
+    "cam_pitch_rad": 0.0,
+    "fov_deg": 70.0,
+    "level_m": 14.1,
+    "cli": "--cam-pos 208,15.8,108 --cam-yaw 2.0608 --cam-pitch 0"
+   },
+   {
+    "index": 4,
+    "station_m": 116.8733,
+    "cam_pos": [
+     223,
+     15.8,
+     100
+    ],
+    "cam_yaw_rad": 1.8693,
+    "cam_pitch_rad": 0.0,
+    "fov_deg": 70.0,
+    "level_m": 14.1,
+    "cli": "--cam-pos 223,15.8,100 --cam-yaw 1.8693 --cam-pitch 0"
+   },
+   {
+    "index": 5,
+    "station_m": 130.4747,
+    "cam_pos": [
+     236,
+     15.8,
+     96
+    ],
+    "cam_yaw_rad": 1.8864,
+    "cam_pitch_rad": 0.0,
+    "fov_deg": 70.0,
+    "level_m": 14.1,
+    "cli": "--cam-pos 236,15.8,96 --cam-yaw 1.8864 --cam-pitch 0"
+   },
+   {
+    "index": 6,
+    "station_m": 182.0208,
+    "cam_pos": [
+     285,
+     15.8,
+     80
+    ],
+    "cam_yaw_rad": 2.6981,
+    "cam_pitch_rad": 0.0,
+    "fov_deg": 70.0,
+    "level_m": 14.1,
+    "cli": "--cam-pos 285,15.8,80 --cam-yaw 2.6981 --cam-pitch 0"
+   },
+   {
+    "index": 7,
+    "station_m": 226.304,
+    "cam_pos": [
+     304,
+     15.8,
+     40
+    ],
+    "cam_yaw_rad": 1.3781,
+    "cam_pitch_rad": 0.0,
+    "fov_deg": 70.0,
+    "level_m": 14.1,
+    "cli": "--cam-pos 304,15.8,40 --cam-yaw 1.3781 --cam-pitch 0"
+   },
+   {
+    "index": 8,
+    "station_m": 268.0772,
+    "cam_pos": [
+     345,
+     15.8,
+     48
+    ],
+    "cam_yaw_rad": 0.5666,
+    "cam_pitch_rad": 0.0,
+    "fov_deg": 70.0,
+    "level_m": 14.1,
+    "cli": "--cam-pos 345,15.8,48 --cam-yaw 0.5666 --cam-pitch 0"
+   },
+   {
+    "index": 9,
+    "station_m": 340.5431,
+    "cam_pos": [
+     383.9,
+     15.8,
+     109.14
+    ],
+    "cam_yaw_rad": 0.5666,
+    "cam_pitch_rad": 0.0,
+    "fov_deg": 70.0,
+    "level_m": 14.1,
+    "cli": "--cam-pos 383.9,15.8,109.14 --cam-yaw 0.5666 --cam-pitch 0"
+   }
+  ],
+  "notes": "U1 drive from the D3 west landing (148,151) through the X1 crossing (236,96) to the east approach (387,114). Traffic AI and wheel contact need a GPU/engine run; the station table is the exact replay to hand to that host."
+ },
+ "environment_skips": [
+  {
+   "id": "ES-01",
+   "item": "U1 in-traffic drive and X1 no-wrong-level-turn observation",
+   "why": "no /dev/dri, no vulkaninfo and no GPU/Vulkan; no engine run is possible in this sandbox",
+   "recorded_route": "d3_u1_drive",
+   "recorded_pose": "P8_u1_drive_start"
+  },
+  {
+   "id": "ES-02",
+   "item": "signs-off engine capture",
+   "why": "the build exposes no sign-emission switch; sign ownership is a compile-time W3 pass",
+   "recorded_route": null,
+   "recorded_pose": "P5_signs_off"
+  },
+  {
+   "id": "ES-03",
+   "item": "LOD and real-frame precision captures",
+   "why": "needs the engine renderer; every PNG here is a CPU vector greybox, not a rendered clearance pass",
+   "recorded_route": null,
+   "recorded_pose": "P1_shaded_to_sunlit"
+  }
+ ],
+ "door_sockets": [
+  {
+   "id": "adm:door:p1:east-landing",
+   "pos": [
+    281.0,
+    7.1,
+    136.0
+   ],
+   "level": "arcade",
+   "edge_id": "hk026:edge:P1",
+   "kind": "landing",
+   "note": "P1 east end; the arcade landing extension starts here and is not a podium door."
+  }
+ ]
 }

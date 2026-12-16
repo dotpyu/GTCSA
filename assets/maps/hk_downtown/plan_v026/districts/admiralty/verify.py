@@ -373,6 +373,292 @@ for key, way in DIRECTION.items():
         check('baseline metric moves the right way ' + key, good,
               '%s -> %s' % (mm['before_measured'], mm['after_proposed']))
 
+# ---------------------------------------------------------------- F2: signed port copy == ports.json
+PORT_SIG_FIELDS = ('status', 'signed_by', 'signed_at')
+PORT_GEO_FIELDS = ('pos', 'tangent', 'yaw_deg', 'grade_pct', 'clear_width_m')
+for pr in DJ['ports']:
+    pid = pr['id'].split(':')[-1]
+    live = PORTS[pr['id']]
+    check('F2 port status copy %s' % pid, pr.get('status') == live.get('status'),
+          '%s vs %s' % (pr.get('status'), live.get('status')))
+    check('F2 port signed_by copy %s' % pid, pr.get('signed_by') == live.get('signed_by'),
+          '%s vs %s' % (pr.get('signed_by'), live.get('signed_by')))
+    check('F2 port signed_at copy %s' % pid, pr.get('signed_at') == live.get('signed_at'),
+          '%s vs %s' % (pr.get('signed_at'), live.get('signed_at')))
+    geo = {f: pr.get(f) for f in PORT_GEO_FIELDS}
+    live_geo = {f: live.get(f) for f in PORT_GEO_FIELDS}
+    check('F2 port geometry copy %s' % pid, geo == live_geo,
+          'pos/tangent/yaw/grade/width equal ports.json' if geo == live_geo else 'pos/tangent/yaw/grade/width differ from ports.json')
+    check('F2 port width copy %s' % pid, pr.get('width_m') == live.get('clear_width_m'),
+          '%s vs %s' % (pr.get('width_m'), live.get('clear_width_m')))
+check('ports.json is revision 2 frozen at 2026-12-16',
+      P.get('revision', {}).get('number') == 2 and P.get('revision', {}).get('frozen_at') == '2026-12-16')
+touching = [p for p in P['ports'] if p['owner_district'] == name or name in p['affected_districts']]
+check('nine frozen seams touch admiralty', len(touching) == 9,
+      ', '.join(p['id'].split(':')[-1] for p in touching))
+bp = {r['port']: r for r in DJ.get('border_ports', [])}
+bad = [p['id'] for p in touching if p['id'] not in bp or bp[p['id']]['pos'] != p['pos']]
+check('every frozen seam (road + walk) keeps its byte-identical position', not bad, ', '.join(bad))
+
+# ---------------------------------------------------------------- 8-chunk detail
+COST_MODEL = {
+    'crescent_podium': dict(high=852, hlod=24, signs=5,
+        mats=['HkMosaicTileCream', 'TerrazzoPodiumStone', 'BrutalistBoardConcrete',
+              'CurtainGlassWarm', 'CorrugatedRollShutter', 'SidewalkPavingBlocks']),
+    'stepped_terrace': dict(high=936, hlod=48, signs=5,
+        mats=['HkMosaicTileCream', 'HkMosaicTileTeal', 'TerrazzoPodiumStone', 'BrutalistBoardConcrete',
+              'GraniteRetainingWall', 'CurtainGlassWarm', 'CorrugatedRollShutter', 'SidewalkPavingBlocks']),
+    'perforated_megablock': dict(high=996, hlod=36, signs=2,
+        mats=['BrutalistBoardConcrete', 'HkMosaicTileTeal', 'CurtainGlassModern',
+              'GraniteRetainingWall', 'CorrugatedRollShutter', 'SidewalkPavingBlocks']),
+    'recessed_service_base': dict(high=552, hlod=24, signs=2,
+        mats=['GraniteRetainingWall', 'BrutalistBoardConcrete', 'CorrugatedRollShutter',
+              'CurtainGlassModern', 'SidewalkPavingBlocks']),
+}
+DETAIL = DJ.get('chunk_detail', [])
+chunk_ids = set(c['id'] for c in S['chunks'] if c['district'] == name)
+check('all 8 chunks detailed', len(DETAIL) == 8 and set(r['chunk'] for r in DETAIL) == chunk_ids,
+      '%d rows' % len(DETAIL))
+bad = sorted(set(r for row in DETAIL for r in row['recipe_counts']) - set(COST_MODEL))
+check('every recipe id is a W3 kit id', not bad, ', '.join(bad))
+bad = [r['chunk'] for r in DETAIL if r['disposition'] == 'excluded' and r['masses'] != 0]
+check('excluded chunks carry no massing', not bad, ', '.join(bad))
+bad = [r['chunk'] for r in DETAIL if r['disposition'] == 'reworked' and r['masses'] < 1]
+check('every reworked chunk carries massing', not bad, ', '.join(bad))
+bad = []
+for row in DETAIL:
+    authored = sum(p['doors'] for p in DJ['parcels'] if p['id'] in row['authored_parcels'])
+    expect = authored + (row['masses'] - len(row['authored_parcels']))
+    if row['doors'] != expect:
+        bad.append('%s %d!=%d' % (row['chunk'], row['doors'], expect))
+check('chunk door counts recompute', not bad, ', '.join(bad))
+for row in DETAIL:
+    high = hlod = signs = 0
+    mats = set()
+    for rid, n in row['recipe_counts'].items():
+        c = COST_MODEL[rid]
+        high += c['high'] * n
+        hlod += c['hlod'] * n
+        signs += c['signs'] * n
+        mats.update(c['mats'])
+    got = dict(high_tris=high, hlod_tris=hlod, high_batches=min(12, len(mats)) if row['masses'] else 0, signs=signs)
+    check('chunk cost recomputes %s' % row['chunk'].split(':')[-1], row['cost'] == got,
+          '%s vs %s' % (row['cost'], got))
+authored_ids = set(p['id'] for p in DJ['parcels'])
+bad = []
+for p in DJ['parcels']:
+    if p.get('recipe') not in COST_MODEL:
+        bad.append(p['id'])
+        continue
+    cx = sum(q[0] for q in p['polygon_xz']) / len(p['polygon_xz'])
+    cz = sum(q[1] for q in p['polygon_xz']) / len(p['polygon_xz'])
+    owner = [r for r in DETAIL if p['id'] in r['authored_parcels']]
+    if len(owner) != 1:
+        bad.append('%s owners=%d' % (p['id'], len(owner)))
+        continue
+    row = owner[0]
+    x0, z0, x1, z1 = row['rect_xz']
+    if not (x0 <= cx < x1 and z0 <= cz < z1):
+        bad.append('%s centroid outside %s' % (p['id'], row['chunk']))
+check('authored parcels resolve to one detailed chunk', not bad, ', '.join(bad))
+covered = set(p for r in DETAIL for p in r['authored_parcels'])
+check('every authored parcel is claimed exactly once', covered == authored_ids,
+      '%d covered' % len(covered))
+
+# ---------------------------------------------------------------- per-chunk envelope
+env = DJ['detail_cost']['per_chunk_envelope']
+hot = max(DETAIL, key=lambda r: (r['cost']['high_tris'], r['cost']['hlod_tris'], r['cost']['high_batches']))
+check('per-chunk high-tris envelope matches detail', env['max_high_tris'] == hot['cost']['high_tris'],
+      '%s %d' % (hot['chunk'], hot['cost']['high_tris']))
+check('per-chunk HLOD stays inside 1500 per parcel',
+      all(r['cost']['hlod_tris'] <= 1500 * max(1, r['masses']) for r in DETAIL))
+check('per-chunk batches stay inside 12 atlas tiles',
+      all(r['cost']['high_batches'] <= 12 for r in DETAIL))
+tot = DJ['detail_cost']['district_total']
+check('district total recomputes',
+      tot['masses'] == sum(r['masses'] for r in DETAIL) and
+      tot['high_tris'] == sum(r['cost']['high_tris'] for r in DETAIL) and
+      tot['hlod_tris'] == sum(r['cost']['hlod_tris'] for r in DETAIL) and
+      tot['signs'] == sum(r['cost']['signs'] for r in DETAIL) and
+      tot['doors'] == sum(r['doors'] for r in DETAIL), str(tot))
+
+# ---------------------------------------------------------------- X1 three distinct supports
+x1 = DJ.get('x1', {})
+check('X1 crossing id is the frozen record', x1.get('crossing_id') == 'hk026:crossing:X1')
+check('X1 records three supports', len(x1.get('levels', [])) == 3)
+lev = {l['support_id']: l for l in x1.get('levels', [])}
+check('X1 support ids are distinct', len(lev) == 3 and set(lev) ==
+      {'hk026:edge:x1_freight', 'hk026:edge:P1', 'hk026:edge:U1'}, ', '.join(sorted(lev)))
+for sid, top in (('hk026:edge:x1_freight', 0.1), ('hk026:edge:P1', 7.1), ('hk026:edge:U1', 14.1)):
+    check('X1 %s top is %s m' % (sid.split(':')[-1], top), lev[sid]['top_y_m'] == top, str(lev[sid]['top_y_m']))
+for sid in ('hk026:edge:P1', 'hk026:edge:U1'):
+    l = lev[sid]
+    check('X1 %s underside recomputes' % sid.split(':')[-1],
+          abs(l['underside_y_m'] - (l['top_y_m'] - l['thickness_m'])) <= 1e-9,
+          '%.2f - %.2f' % (l['top_y_m'], l['thickness_m']))
+cl = {c['under'] + '>' + c['over']: c for c in x1.get('clearances', [])}
+check('X1 records three clearances', len(cl) == 3, ', '.join(sorted(cl)))
+for under, over, expect, req in (
+        ('hk026:edge:P1', 'hk026:edge:x1_freight', 6.35, 'vehicle'),
+        ('hk026:edge:U1', 'hk026:edge:P1', 5.80, 'pedestrian'),
+        ('hk026:edge:U1', 'hk026:edge:x1_freight', 12.80, 'clear_volume')):
+    key = under + '>' + over
+    c = cl[key]
+    got = lev[under]['underside_y_m'] - lev[over]['top_y_m']
+    check('X1 clearance %s recomputes to %.2f m' % (key.split(':')[-1], expect),
+          abs(got - expect) <= 1e-9 and abs(c['clear_m'] - expect) <= 1e-9 and c['requirement'] == req,
+          '%.4f vs %.2f' % (got, expect))
+    floor = LIM['min_vehicle_clearance_m'] if req in ('vehicle', 'clear_volume') else LIM['min_pedestrian_clearance_m']
+    check('X1 clearance %s meets %.1f m' % (key.split(':')[-1], floor), expect >= floor, '%.2f' % expect)
+check('X1 has no implicit turn', x1.get('no_implicit_turn') is True)
+for ll in x1.get('level_links', []):
+    e = EDGES.get(ll['edge_id'])
+    check('X1 level link is a frozen edge %s' % ll['edge_id'].split(':')[-1], e is not None)
+    if e:
+        check('X1 level link mode matches %s' % ll['edge_id'].split(':')[-1], e['mode'] == ll['mode'],
+              '%s vs %s' % (e['mode'], ll['mode']))
+        check('X1 level link mask matches %s' % ll['edge_id'].split(':')[-1],
+              e['traversal_mask'] == ll['traversal_mask'], str(ll['traversal_mask']))
+check('X1 level links are exactly the four declared stairs/ramps',
+      set(ll['edge_id'] for ll in x1.get('level_links', [])) ==
+      {'hk026:edge:p1_stair_west', 'hk026:edge:p1_stair_east',
+       'hk026:edge:u1_ramp_west', 'hk026:edge:u1_ramp_east'})
+
+# ---------------------------------------------------------------- arcade link and two podium entrances
+links = DJ.get('links', [])
+check('exactly one proposed arcade link', len(links) == 1, '%d' % len(links))
+if links:
+    l = links[0]
+    run = math.hypot(l['to_pos'][0] - l['from_pos'][0], l['to_pos'][2] - l['from_pos'][2])
+    check('arcade link run matches its two ends', abs(run - l['run_m']) <= 0.1, '%.3f vs %.3f' % (run, l['run_m']))
+    check('arcade link width meets the walk minimum', l['clear_width_m'] >= LIM['min_clear_width_m']['walk'],
+          '%.2f' % l['clear_width_m'])
+    check('arcade link clears the freight datum', l['clear_below_m'] >= LIM['min_pedestrian_clearance_m'],
+          '%.2f' % l['clear_below_m'])
+    check('arcade link is an edge with a pedestrian mask',
+          l['traversal_mask'] == ['pedestrian'] and l['mode'] == 'walk')
+ents = DJ.get('podium_entrances', [])
+check('two podium entrances are declared', len(ents) == 2, '%d' % len(ents))
+lvls = sorted(e['level'] for e in ents)
+check('one entrance is at the arcade and one at grade', lvls == ['arcade', 'ground'], str(lvls))
+check('both podium entrances are reachable', all(e.get('reachable') is True for e in ents))
+door_ids = set(e['id'] for e in ents) | set(e['id'] for e in DJ.get('door_sockets', []))
+if links:
+    check('arcade link joins two declared doors',
+          links[0]['from_door'] in door_ids and links[0]['to_door'] in door_ids,
+          '%s / %s' % (links[0]['from_door'], links[0]['to_door']))
+    arc = [e for e in ents if e['level'] == 'arcade'][0]
+    check('arcade door sits at the link landing', arc['pos'] == links[0]['to_pos'], str(arc['pos']))
+grade = [e for e in ents if e['level'] == 'ground'][0]
+gd, _ = nearest(EDGES['hk026:edge:x1_freight'], (grade['pos'][0], grade['pos'][2]))
+check('grade door reaches the x1_freight footway',
+      gd <= EDGES['hk026:edge:x1_freight']['width_m'] / 2 + 3.0, '%.2f m' % gd)
+
+# ---------------------------------------------------------------- drive route and walk level links
+def chord_checks(label, route):
+    pts_r = route['points_xz']; st_r = route['stations_m']; lv_r = route['levels_m']
+    check('%s counts agree' % label, len(pts_r) == len(st_r) == len(lv_r))
+    rec = [0.0]
+    for a, b in zip(pts_r, pts_r[1:]):
+        rec.append(rec[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+    check('%s stations equal measured distances' % label,
+          max(abs(x - y) for x, y in zip(st_r, rec)) <= 0.15,
+          'max delta %.3f' % max(abs(x - y) for x, y in zip(st_r, rec)))
+    out_r = [i for i, p in enumerate(pts_r) if not inside(p[0], p[1], DJ['footprint']['bounds'])]
+    check('%s inside footprint' % label, not out_r, str(out_r))
+    check('%s station poses present' % label, len(route['station_poses']) == len(pts_r))
+
+dr = DJ.get('drive_route', {})
+chord_checks('U1 drive route', dr)
+check('U1 drive stays on the +14.1 m deck', all(v == 14.1 for v in dr.get('levels_m', [])), str(set(dr.get('levels_m', []))))
+xi = [i for i, p in enumerate(dr.get('points_xz', [])) if p == [236, 96]]
+check('U1 drive cross X1 at (236,96) on the upper deck', bool(xi) and dr['levels_m'][xi[0]] == 14.1)
+check('U1 drive route has no level change',
+      all(a == b for a, b in zip(dr.get('levels_m', []), dr.get('levels_m', [])[1:])))
+walk_lv = DJ['route']['levels_m']
+check('walk route changes level exactly at the two stairs',
+      sum(1 for a, b in zip(walk_lv, walk_lv[1:]) if a != b) == 2, str(walk_lv))
+for leg in DJ['route']['legs']:
+    t = leg['traversal']
+    if t.startswith('stair:') or t.startswith('ramp:'):
+        eid = 'hk026:edge:' + t.split(':', 1)[1]
+        check('walk leg %s is a frozen %s edge' % (t, t.split(':')[0]), eid in EDGES)
+
+# ---------------------------------------------------------------- pose manifest, route replay, cost table
+REPO = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..', '..', '..'))
+CAP = os.path.join(REPO, 'captures', 'v026', 'admiralty')
+pm_path = os.path.join(CAP, 'pose_manifest.json')
+check('pose manifest present', os.path.exists(pm_path))
+if os.path.exists(pm_path):
+    PM = json.load(open(pm_path))
+    ids = set(p['id'] for p in PM['poses'])
+    need = {'P0_kickoff_reference', 'P1_shaded_to_sunlit', 'P2_reverse_service',
+            'P3_pedestrian_height_walkthrough', 'P4_signs_on', 'P5_signs_off',
+            'P6_lower_crossing_view', 'P7_upper_arcade_view', 'P8_u1_drive_start',
+            'P9_u1_x1_crossing', 'P10_u1_east_approach'}
+    check('precision, playable and drive pose ids present', need <= ids, ', '.join(sorted(need - ids)))
+    bad = []
+    for p in PM['poses']:
+        x, z = p['pos'][0], p['pos'][2]
+        if not inside(x, z, DJ['footprint']['bounds']):
+            bad.append(p['id'])
+        if '--cam-pos' not in p.get('cli', ''):
+            bad.append(p['id'] + ' cli')
+    check('every pose sits in the footprint and has a CLI', not bad, ', '.join(bad))
+    on = [p for p in PM['poses'] if p['id'] == 'P4_signs_on'][0]
+    off = [p for p in PM['poses'] if p['id'] == 'P5_signs_off'][0]
+    check('signs on/off share one pose', on['pos'] == off['pos'] and on['yaw_rad'] == off['yaw_rad']
+          and on['pitch_rad'] == off['pitch_rad'] and on.get('signs') == 'on' and off.get('signs') == 'off')
+    check('U1 drive start is environment-skipped',
+          [p for p in PM['poses'] if p['id'] == 'P8_u1_drive_start'][0]['status'] == 'environment_skipped')
+    for f in ('precision_shaded_to_sunlit.png', 'precision_reverse_service.png',
+              'precision_walkthrough.png', 'precision_signs_on.png', 'precision_signs_off.png'):
+        check('precision capture present ' + f, os.path.exists(os.path.join(CAP, f)))
+
+rp_path = os.path.join(CAP, 'route_replay.json')
+check('route replay present', os.path.exists(rp_path))
+if os.path.exists(rp_path):
+    RR = json.load(open(rp_path))
+    check('route replay has the walk and drive routes',
+          set(RR.get('routes', {})) == {'d3_x1_walk_loop', 'd3_u1_drive'}, str(set(RR.get('routes', {}))))
+    check('route replay walk crosses the +7.1 m level change',
+          RR['checks']['walk_level_change_count'] >= 2)
+    check('route replay drive stays at +14.1 m',
+          RR['checks']['drive_levels'] == [14.1])
+    check('route replay recomputes distances',
+          RR['checks']['distance_recomputed_max_delta_m'] <= 0.15,
+          '%.4f m' % RR['checks']['distance_recomputed_max_delta_m'])
+
+ct_path = os.path.join(CAP, 'cost_table.json')
+check('cost table present', os.path.exists(ct_path))
+if os.path.exists(ct_path):
+    CT = json.load(open(ct_path))
+    check('cost table has 8 rows', len(CT['per_chunk']) == 8)
+    cmap = {r['chunk']: r for r in CT['per_chunk']}
+    check('cost table matches district detail',
+          all(cmap[r['chunk']]['high_tris'] == r['cost']['high_tris'] and
+              cmap[r['chunk']]['hlod_tris'] == r['cost']['hlod_tris'] and
+              cmap[r['chunk']]['high_batches'] == r['cost']['high_batches'] for r in DETAIL))
+
+diff_path = os.path.join(CAP, 'port_signature.diff')
+check('port signature diff present', os.path.exists(diff_path))
+if os.path.exists(diff_path):
+    check('port signature diff records status/signed_by', 'status =' in open(diff_path).read())
+
+# ---------------------------------------------------------------- reference protocol
+ref = DJ.get('reference', {})
+schema_files = {f['path']: f for f in SCHEMA['reference_protocol']['files']}
+check('kickoff reference is the assigned D3 look', ref.get('filename') == 'target_look/targetlook2.tiff' and
+      ref.get('sha256') == schema_files['target_look/targetlook2.tiff']['sha256'])
+hand = ref.get('handoff', {})
+check('handoff reference repeats the protocol record',
+      hand.get('filename') == ref.get('filename') and hand.get('sha256') == ref.get('sha256') and
+      all(k in hand for k in ('visible_fact', 'inference', 'design_or_test', 'camera_pose')))
+mood = ref.get('mood_reference', {})
+check('city_plan.png is recorded as mood only',
+      mood.get('sha256') == schema_files['target_look/city_plan.png']['sha256'] and
+      mood.get('authoritative_plan') is False and 'mood_reference_only' in mood.get('usage', ''))
+
 print('')
 print('%s: %d checks, %d failed' % (DISTRICT, COUNT[0], len(FAILS)))
 if FAILS:
