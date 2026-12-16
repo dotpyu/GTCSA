@@ -493,8 +493,7 @@ impl MeshBuilder {
             t = orthogonal_axis(n);
         }
         let t = t.normalize();
-        let w = if frame.bitangent.length_squared() > 1e-12
-            && n.cross(t).dot(frame.bitangent) < 0.0
+        let w = if frame.bitangent.length_squared() > 1e-12 && n.cross(t).dot(frame.bitangent) < 0.0
         {
             -1.0
         } else {
@@ -714,7 +713,6 @@ fn push_prism8(out: &mut MeshBuilder, center: Vec3, half: Vec3, mode: UvMode) {
         Vec2::new(-hx, -hz + cut),
     ];
     let bottom = center.y - hy;
-    let top = center.y + hy;
     // Cumulative perimeter length: a stable, monotonic U axis for every side
     // face, including the 45-degree chamfers where `x + z` is constant.
     let mut perimeter = [0.0f32; 9];
@@ -2408,7 +2406,10 @@ mod tests {
         assert_eq!(mesh.degenerate_uv_faces, 1);
         let cpu = mesh.into_mesh();
         for v in &cpu.verts {
-            assert!(v.tangent.iter().all(|c| c.is_finite()), "fallback emitted NaN");
+            assert!(
+                v.tangent.iter().all(|c| c.is_finite()),
+                "fallback emitted NaN"
+            );
             let t = Vec3::new(v.tangent[0], v.tangent[1], v.tangent[2]);
             let n = Vec3::from(v.normal);
             assert!((t.length() - 1.0).abs() < 1e-3);

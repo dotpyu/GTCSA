@@ -304,8 +304,11 @@ pub fn plan_bays(length_m: f32, seed: u64) -> Vec<BaySpec> {
     let mut previous: Option<OpeningKind> = None;
     for (index, width) in widths.iter().copied().enumerate() {
         let pick = (hash_unit(seed, index, 23) * 3.0) as usize;
-        let mut opening = [OpeningKind::Open, OpeningKind::HalfShutter, OpeningKind::Closed]
-            [pick.min(2)];
+        let mut opening = [
+            OpeningKind::Open,
+            OpeningKind::HalfShutter,
+            OpeningKind::Closed,
+        ][pick.min(2)];
         if previous == Some(opening) {
             opening = match opening {
                 OpeningKind::Open => OpeningKind::HalfShutter,
@@ -742,8 +745,20 @@ fn emit_open_tenancy(kit: &mut KitBuilder, bay: &BaySpec, x0: f32, width: f32, m
 
     // Jambs: they hold the opening's depth so it cannot read as a painted door.
     for side in [1.0f32, -1.0] {
-        let x = if side > 0.0 { x0 + 0.045 } else { x0 + width - 0.045 };
-        kit.box_local(reveal, x, head * 0.5, -REVEAL_DEPTH_M * 0.5, 0.045, head * 0.5, REVEAL_DEPTH_M * 0.5);
+        let x = if side > 0.0 {
+            x0 + 0.045
+        } else {
+            x0 + width - 0.045
+        };
+        kit.box_local(
+            reveal,
+            x,
+            head * 0.5,
+            -REVEAL_DEPTH_M * 0.5,
+            0.045,
+            head * 0.5,
+            REVEAL_DEPTH_M * 0.5,
+        );
     }
     // Soffit of the reveal + raised shop floor (the visible threshold).
     kit.box_local(
@@ -765,10 +780,20 @@ fn emit_open_tenancy(kit: &mut KitBuilder, bay: &BaySpec, x0: f32, width: f32, m
         0.16,
     );
 
-    let depth = bay.interior_depth_m.clamp(INTERIOR_DEPTH_MIN_M, INTERIOR_DEPTH_MAX_M);
+    let depth = bay
+        .interior_depth_m
+        .clamp(INTERIOR_DEPTH_MIN_M, INTERIOR_DEPTH_MAX_M);
     let back = -REVEAL_DEPTH_M - depth;
     // Opaque interior box: one back wall, two jambs, a ceiling and a floor.
-    kit.box_local(inner, mid, 1.45, back + 0.06, width * 0.5 - 0.02, 1.45, 0.06);
+    kit.box_local(
+        inner,
+        mid,
+        1.45,
+        back + 0.06,
+        width * 0.5 - 0.02,
+        1.45,
+        0.06,
+    );
     for side in [1.0f32, -1.0] {
         kit.box_local(
             inner,
@@ -848,15 +873,7 @@ fn emit_hlod_massing(kit: &mut KitBuilder, bay: &BaySpec) {
             0.20,
         );
     } else {
-        kit.box_local(
-            wall,
-            mid_x,
-            mid_y,
-            -0.20,
-            bay.width_m * 0.5,
-            half_h,
-            0.20,
-        );
+        kit.box_local(wall, mid_x, mid_y, -0.20, bay.width_m * 0.5, half_h, 0.20);
     }
 }
 
@@ -956,7 +973,15 @@ fn emit_upper_bay(kit: &mut KitBuilder, bay: &BaySpec, x0: f32, x1: f32, mid: f3
     // opening or a door.
     let ac_x = x0 + PIER_W_M + 0.32;
     let ac_y = 5.05;
-    kit.box_local(FacadeMaterial::OfficeConcreteGrid, ac_x, ac_y, 0.30, 0.30, 0.24, 0.18);
+    kit.box_local(
+        FacadeMaterial::OfficeConcreteGrid,
+        ac_x,
+        ac_y,
+        0.30,
+        0.30,
+        0.24,
+        0.18,
+    );
     kit.box_local(
         FacadeMaterial::CorrugatedRollShutter,
         ac_x,
@@ -1080,12 +1105,7 @@ pub struct FrontagePlan {
 /// runs along `z = -14.95` at `y = 0.10` from `x = -86` to `x = -39`.  The kit
 /// stands on the south alignment, facing the road.
 pub fn hero_street_frame() -> Option<StreetFrame> {
-    StreetFrame::new(
-        Vec3::new(-86.0, 0.0, -14.95),
-        Vec3::X,
-        Vec3::Z,
-        40.0,
-    )
+    StreetFrame::new(Vec3::new(-86.0, 0.0, -14.95), Vec3::X, Vec3::Z, 40.0)
 }
 
 /// Hero adapter: the authored 40 m market approach.
@@ -1243,12 +1263,13 @@ mod tests {
         let plan = plan();
         let kit = build_frontage(&plan.frame, &plan.bays, KitLod::Full);
         assert_eq!(kit.sockets_of(SocketKind::Door).count(), plan.bays.len());
-        assert_eq!(kit.sockets_of(SocketKind::Threshold).count(), plan.bays.len());
+        assert_eq!(
+            kit.sockets_of(SocketKind::Threshold).count(),
+            plan.bays.len()
+        );
         assert_eq!(kit.sockets_of(SocketKind::Fascia).count(), plan.bays.len());
         for bay in &plan.bays {
-            assert!(
-                (INTERIOR_DEPTH_MIN_M..=INTERIOR_DEPTH_MAX_M).contains(&bay.interior_depth_m)
-            );
+            assert!((INTERIOR_DEPTH_MIN_M..=INTERIOR_DEPTH_MAX_M).contains(&bay.interior_depth_m));
             let back = kit
                 .sockets
                 .iter()
@@ -1336,8 +1357,10 @@ mod tests {
                 for bay in &plan.bays {
                     let x0 = bay.start_m + PIER_W_M + 0.15;
                     let x1 = bay.end_m() - 0.15;
-                    let in_window =
-                        along_m > x0 && along_m < x1 && up_m > 0.20 && up_m < SHOP_OPENING_TOP_M - 0.15;
+                    let in_window = along_m > x0
+                        && along_m < x1
+                        && up_m > 0.20
+                        && up_m < SHOP_OPENING_TOP_M - 0.15;
                     if in_window {
                         assert!(
                             out_m < -0.30,
@@ -1388,7 +1411,10 @@ mod tests {
         }
         // Sockets survive every LOD so dressing stays on the wall.  Only the
         // cable anchors are added by the LOD0 strand pass.
-        assert_eq!(baked.sockets_of(SocketKind::Canopy).count(), plan.bays.len());
+        assert_eq!(
+            baked.sockets_of(SocketKind::Canopy).count(),
+            plan.bays.len()
+        );
         assert_eq!(
             hlod.sockets.len(),
             baked.sockets.len(),
