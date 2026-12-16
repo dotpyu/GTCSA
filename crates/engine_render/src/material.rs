@@ -26,12 +26,25 @@ pub struct MaterialTextures {
     pub arm: wgpu::Texture,
 }
 
+/// Neutral 1x1 stand-in for the optional packed surface mask. Presence (A) = 0
+/// means "no mask", so the shader keeps the legacy wetness/emission behaviour.
+pub const SURFACE_MASK_NEUTRAL: [u8; 4] = [255, 0, 255, 0];
+
+/// Optional per-material packed mask shipped beside the albedo/normal/ARM set.
+/// Channels: R = gutter/basin, G = cover/shelter, B = sign-letter emission,
+/// A = presence. ARM alpha (height) is never repurposed for this.
+pub const SURFACE_MASK_FILE: &str = "surface_mask.png";
+
 impl MaterialTextures {
-    /// Builds a bind group over three channel textures.
+    /// Builds a bind group over three channel textures plus the packed surface
+    /// mask. When `mask` is `None` a 1x1 neutral stand-in is bound so the layout
+    /// stays identical for every material and no shader permutation is needed.
     pub fn bind_group(
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         layout: &wgpu::BindGroupLayout,
         textures: &MaterialTextures,
+        mask: Option<&wgpu::Texture>,
     ) -> wgpu::BindGroup {
         let av = textures
             .albedo
@@ -42,6 +55,21 @@ impl MaterialTextures {
         let rv = textures
             .arm
             .create_view(&wgpu::TextureViewDescriptor::default());
+        let neutral;
+        let mask_texture = match mask {
+            Some(tex) => tex,
+            None => {
+                neutral = solid_tex(
+                    device,
+                    queue,
+                    "neutral_surface_mask",
+                    SURFACE_MASK_NEUTRAL,
+                    false,
+                );
+                &neutral
+            }
+        };
+        let mv = mask_texture.create_view(&wgpu::TextureViewDescriptor::default());
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("pbr_mat_bg"),
             layout,
@@ -58,6 +86,10 @@ impl MaterialTextures {
                     binding: 2,
                     resource: wgpu::BindingResource::TextureView(&rv),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(&mv),
+                },
             ],
         })
     }
@@ -68,6 +100,9 @@ pub struct PbrMaterial {
     /// Retained channel textures for world materials; `None` for procedural /
     /// solid-colour materials.
     pub textures: Option<MaterialTextures>,
+    /// Optional packed surface mask (R basin, G cover, B emission, A presence).
+    /// `None` binds the neutral 1x1 stand-in and keeps the legacy shading path.
+    pub mask: Option<wgpu::Texture>,
     /// Source texture directory, used by proximity texture streaming.
     pub source_dir: Option<PathBuf>,
 }
@@ -76,7 +111,7 @@ impl PbrMaterial {
     pub fn bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
         device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("pbr_mat_layout"),
-            entries: &[tex_entry(0), tex_entry(1), tex_entry(2)],
+            entries: &[tex_entry(0), tex_entry(1), tex_entry(2), tex_entry(3)],
         })
     }
 
@@ -190,15 +225,20 @@ impl PbrMaterial {
                 solid_tex(device, queue, "solid_arm", [255, r, m, 255], false)
             });
 
+        let mask = dir
+            .and_then(|d| load_surface_mask(device, queue, &d.join(SURFACE_MASK_FILE), max_size));
+
         let textures = MaterialTextures {
             albedo: albedo_tex,
             normal: normal_tex,
             arm: arm_tex,
         };
-        let bind_group = MaterialTextures::bind_group(device, layout, &textures);
+        let bind_group =
+            MaterialTextures::bind_group(device, queue, layout, &textures, mask.as_ref());
         Self {
             bind_group,
             textures: Some(textures),
+            mask,
             source_dir: dir.map(Path::to_path_buf),
         }
     }
@@ -262,6 +302,14 @@ impl PbrMaterial {
             .create_view(&wgpu::TextureViewDescriptor::default());
         let rv = upload_rgba(device, queue, "ceramic_arm", sz, sz, &arm, false)
             .create_view(&wgpu::TextureViewDescriptor::default());
+        let neutral_mask = solid_tex(
+            device,
+            queue,
+            "neutral_surface_mask",
+            SURFACE_MASK_NEUTRAL,
+            false,
+        );
+        let mv = neutral_mask.create_view(&wgpu::TextureViewDescriptor::default());
 
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("ceramic_mat_bg"),
@@ -279,11 +327,16 @@ impl PbrMaterial {
                     binding: 2,
                     resource: wgpu::BindingResource::TextureView(&rv),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(&mv),
+                },
             ],
         });
         Self {
             bind_group,
             textures: None,
+            mask: None,
             source_dir: None,
         }
     }
@@ -515,6 +568,14 @@ impl PbrMaterial {
             .create_view(&wgpu::TextureViewDescriptor::default());
         let rv = upload_rgba(device, queue, &format!("{tag}_arm"), sz, sz, &arm, false)
             .create_view(&wgpu::TextureViewDescriptor::default());
+        let neutral_mask = solid_tex(
+            device,
+            queue,
+            "neutral_surface_mask",
+            SURFACE_MASK_NEUTRAL,
+            false,
+        );
+        let mv = neutral_mask.create_view(&wgpu::TextureViewDescriptor::default());
 
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some(&tag),
@@ -532,16 +593,22 @@ impl PbrMaterial {
                     binding: 2,
                     resource: wgpu::BindingResource::TextureView(&rv),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(&mv),
+                },
             ],
         });
         Self {
             bind_group,
             textures: None,
+            mask: None,
             source_dir: None,
         }
     }
 
     /// Creates a PBR material directly from decoded RGBA8 images (used by CS2 glTF/GLB importer).
+    #[allow(clippy::too_many_arguments)]
     pub fn from_rgba_images(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -549,6 +616,36 @@ impl PbrMaterial {
         albedo: Option<(u32, u32, &[u8])>,
         normal: Option<(u32, u32, &[u8])>,
         arm: Option<(u32, u32, &[u8])>,
+        fallback_rgb: Vec3,
+        rough: f32,
+        metallic: f32,
+    ) -> Self {
+        Self::from_rgba_images_masked(
+            device,
+            queue,
+            layout,
+            albedo,
+            normal,
+            arm,
+            None,
+            fallback_rgb,
+            rough,
+            metallic,
+        )
+    }
+
+    /// Same as [`Self::from_rgba_images`] plus an optional packed surface mask
+    /// (R basin, G cover, B sign-letter emission; alpha is forced to 255 to mark
+    /// presence). Passing `None` is the legacy material.
+    #[allow(clippy::too_many_arguments)]
+    pub fn from_rgba_images_masked(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        layout: &wgpu::BindGroupLayout,
+        albedo: Option<(u32, u32, &[u8])>,
+        normal: Option<(u32, u32, &[u8])>,
+        arm: Option<(u32, u32, &[u8])>,
+        mask: Option<(u32, u32, &[u8])>,
         fallback_rgb: Vec3,
         rough: f32,
         metallic: f32,
@@ -580,6 +677,21 @@ impl PbrMaterial {
                 solid_tex(device, queue, "cs2_solid_arm", [255, r, m, 255], false)
             })
             .create_view(&wgpu::TextureViewDescriptor::default());
+        let mask_tex = mask.and_then(|(w, h, d)| {
+            surface_mask_rgba(w, h, d)
+                .map(|rgba| upload_rgba(device, queue, "cs2_surface_mask", w, h, &rgba, false))
+        });
+        let mv = match &mask_tex {
+            Some(tex) => tex.create_view(&wgpu::TextureViewDescriptor::default()),
+            None => solid_tex(
+                device,
+                queue,
+                "neutral_surface_mask",
+                SURFACE_MASK_NEUTRAL,
+                false,
+            )
+            .create_view(&wgpu::TextureViewDescriptor::default()),
+        };
 
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("cs2_mat_bg"),
@@ -597,13 +709,42 @@ impl PbrMaterial {
                     binding: 2,
                     resource: wgpu::BindingResource::TextureView(&rv),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(&mv),
+                },
             ],
         });
         Self {
             bind_group,
             textures: None,
+            mask: mask_tex,
             source_dir: None,
         }
+    }
+
+    /// Replaces the packed surface mask on a texture-backed material. Returns
+    /// `false` (and leaves the material untouched) for procedural materials or a
+    /// buffer whose length does not match `w * h * 4`.
+    pub fn set_surface_mask(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        layout: &wgpu::BindGroupLayout,
+        w: u32,
+        h: u32,
+        data: &[u8],
+    ) -> bool {
+        let Some(rgba) = surface_mask_rgba(w, h, data) else {
+            return false;
+        };
+        let Some(textures) = self.textures.as_ref() else {
+            return false;
+        };
+        let tex = upload_rgba(device, queue, "surface_mask", w, h, &rgba, false);
+        self.bind_group = MaterialTextures::bind_group(device, queue, layout, textures, Some(&tex));
+        self.mask = Some(tex);
+        true
     }
 
     /// Loads unpacked albedo/normal image files directly (used when workshop VPKs extract sidecar `.png` textures).
@@ -883,6 +1024,53 @@ fn load_tex_from_candidates(
     None
 }
 
+/// Validates and prepares a packed surface mask: the buffer must be exactly
+/// `w * h * 4` bytes and every alpha byte is forced to 255 so presence (A >= 0.5
+/// in the shader) cannot be defeated by an authoring tool that writes alpha 0.
+pub fn surface_mask_rgba(w: u32, h: u32, data: &[u8]) -> Option<Vec<u8>> {
+    let expected = (w as usize).checked_mul(h as usize)?.checked_mul(4)?;
+    if w == 0 || h == 0 || data.len() != expected {
+        return None;
+    }
+    let mut rgba = data.to_vec();
+    for px in rgba.chunks_exact_mut(4) {
+        px[3] = 255;
+    }
+    Some(rgba)
+}
+
+/// Loads an optional `surface_mask.png`/`.jpg` next to the albedo set.
+fn load_surface_mask(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    path: &Path,
+    max_size: Option<u32>,
+) -> Option<wgpu::Texture> {
+    let mut rgba = image::open(path).ok()?.to_rgba8();
+    let (mut w, mut h) = rgba.dimensions();
+    if let Some(limit) = max_size {
+        if w > limit || h > limit {
+            rgba = image::imageops::resize(
+                &rgba,
+                w.min(limit),
+                h.min(limit),
+                image::imageops::FilterType::Triangle,
+            );
+            (w, h) = rgba.dimensions();
+        }
+    }
+    let prepared = surface_mask_rgba(w, h, rgba.as_raw())?;
+    Some(upload_rgba(
+        device,
+        queue,
+        &path.to_string_lossy(),
+        w,
+        h,
+        &prepared,
+        false,
+    ))
+}
+
 fn solid_tex(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -1063,5 +1251,30 @@ pub(crate) fn downsample_wrapped(
             let acc: u32 = p.iter().map(|&pi| src[pi + 3] as u32).sum();
             dst[out + 3] = (acc / 4) as u8;
         }
+    }
+}
+
+#[cfg(test)]
+mod mask_tests {
+    use super::*;
+
+    #[test]
+    fn surface_mask_forces_presence_and_rejects_bad_sizes() {
+        // Neutral fallback must read as "no mask".
+        assert_eq!(SURFACE_MASK_NEUTRAL[3], 0);
+        assert_eq!(SURFACE_MASK_FILE, "surface_mask.png");
+
+        let data = vec![10u8, 20, 30, 0, 40, 50, 60, 0];
+        let prepared = surface_mask_rgba(2, 1, &data).expect("2x1 mask");
+        assert_eq!(prepared.len(), 8);
+        assert_eq!(prepared[3], 255);
+        assert_eq!(prepared[7], 255);
+        assert_eq!(&prepared[..3], &[10, 20, 30], "channels are untouched");
+        // The input buffer is not modified in place.
+        assert_eq!(data[3], 0);
+
+        assert_eq!(surface_mask_rgba(2, 1, &data[..7]), None);
+        assert_eq!(surface_mask_rgba(0, 1, &[]), None);
+        assert_eq!(surface_mask_rgba(u32::MAX, u32::MAX, &data), None);
     }
 }

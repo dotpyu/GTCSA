@@ -31,9 +31,12 @@ pub struct ContextOptions {
     pub max_frame_latency: Option<u32>,
 }
 
-/// Owns the core wgpu device, queue, and window surface.
+/// Owns the core wgpu device, queue, and (for windowed runs) the swapchain surface.
 pub struct RenderContext {
-    pub surface: wgpu::Surface<'static>,
+    /// `None` for headless capture/testing contexts built with
+    /// [`RenderContext::new_headless`]; such a context can only render through
+    /// `Renderer::capture_frame_png`, never present.
+    pub surface: Option<wgpu::Surface<'static>>,
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
     pub config: wgpu::SurfaceConfiguration,
@@ -100,12 +103,46 @@ impl RenderContext {
         surface.configure(&device, &config);
 
         Self {
-            surface,
+            surface: Some(surface),
             device,
             queue,
             config,
             size: (width, height),
             dpi_scale,
+        }
+    }
+
+    /// Builds a context without a swapchain, for offscreen capture and tests.
+    ///
+    /// Only `capture_frame_png` can drive this context: presenting a frame needs a
+    /// real window surface. Everything else (pipelines, shadows, post targets, the
+    /// HUD atlas) is identical to the windowed path.
+    pub fn new_headless(
+        device: wgpu::Device,
+        queue: wgpu::Queue,
+        format: wgpu::TextureFormat,
+        size: (u32, u32),
+    ) -> Self {
+        let width = size.0.max(1);
+        let height = size.1.max(1);
+        let config = wgpu::SurfaceConfiguration {
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            format,
+            color_space: wgpu::SurfaceColorSpace::Auto,
+            width,
+            height,
+            present_mode: wgpu::PresentMode::Fifo,
+            desired_maximum_frame_latency: 2,
+            alpha_mode: wgpu::CompositeAlphaMode::Auto,
+            view_formats: Vec::new(),
+        };
+        Self {
+            surface: None,
+            device,
+            queue,
+            config,
+            size: (width, height),
+            dpi_scale: 1.0,
         }
     }
 
@@ -116,7 +153,9 @@ impl RenderContext {
         self.size = (width, height);
         self.config.width = width;
         self.config.height = height;
-        self.surface.configure(&self.device, &self.config);
+        if let Some(surface) = &self.surface {
+            surface.configure(&self.device, &self.config);
+        }
     }
 
     pub fn load_shader_with_common(&self, label: &str, wgsl_body: &str) -> wgpu::ShaderModule {

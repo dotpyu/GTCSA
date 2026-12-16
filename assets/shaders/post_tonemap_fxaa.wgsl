@@ -63,6 +63,14 @@ fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
     let suv = clamp(in.uv, vec2<f32>(0.001), vec2<f32>(0.999));
     var hdr = textureSampleLevel(t_hdr, s_linear, suv, 0.0).rgb;
 
+    // Diagnostic views (workstream I) show the raw shading input: no AO, bloom,
+    // volumetrics, streak, night-ops overlay or tonemap. Only the fixed exposure
+    // and the display gamma are applied so values stay comparable between captures.
+    if (u_frame.debug_params.x > 0.5) {
+        let dbg = hdr * clamp(u_frame.sky_horizon.w, 0.05, 8.0);
+        return vec4<f32>(pow(clamp(dbg, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(1.0 / 2.2)), 1.0);
+    }
+
     // AO / contact shadows only touch opaque scene geometry (never the sky).
     let depth_dims = textureDimensions(t_depth);
     let px = clamp(vec2<i32>(suv * vec2<f32>(depth_dims)), vec2<i32>(0), vec2<i32>(depth_dims) - 1);
@@ -80,7 +88,10 @@ fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
     let streak = min(textureSampleLevel(t_streak, s_linear, suv, 0.0).rgb, vec3<f32>(3.0));
     col += streak * vec3<f32>(0.55, 0.72, 1.25) * clamp(u_frame.post_params.x, 0.0, 1.0);
 
-    col *= u_frame.sky_horizon.w; // eye adaptation
+    // Eye adaptation. Clamped so a capture-time exposure lock, a bad dt or a NaN
+    // cannot drive the whole frame to black or white.
+    col *= clamp(u_frame.sky_horizon.w, 0.05, 8.0);
+
     var ldr = tonemap(col);
 
     // Flashbang whiteout (applied in display space so it saturates cleanly)

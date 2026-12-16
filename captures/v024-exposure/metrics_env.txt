@@ -1,0 +1,4 @@
+env_card_mean_abs_diff 0.0231
+env_card_warm_shift_without -0.0576
+env_card_warm_shift_with 0.1546
+env_card_restore_drift 0.0000

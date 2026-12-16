@@ -11,6 +11,7 @@ use crate::flat::{
 use crate::fx::FrameFx;
 use crate::gi::{DynamicGiSystem, LocalLightGpu, PROBE_CELL_SIZE, PROBE_DIMS, PROBE_GRID_MIN};
 use crate::hud::Hud2d;
+use crate::lighting::{AtmosphereSettings, DebugView, StreetEnvCard};
 use crate::lod::{LOD1_DIVISIONS, LOD2_DIVISIONS, LodGroup, LodRegistry, simplify_cpu_mesh};
 use crate::material::PbrMaterial;
 use crate::mesh::{CpuMesh, GpuMesh, Vertex};
@@ -58,6 +59,12 @@ pub struct FrameUniforms {
     pub quality0: [f32; 4],
     pub quality1: [f32; 4],
     pub csm_params: [f32; 4],
+    /// Workstream I: mist band edges (m) + maximum mix.
+    pub atmosphere: [f32; 4],
+    /// Debug view code, spare, street-env strength, scene-grading enable.
+    pub debug_params: [f32; 4],
+    /// Baked local street environment (L0, L1x, L1y, L1z).
+    pub street_env_sh: [[f32; 4]; 4],
 }
 
 /// One entry of the world/shadow instance storage buffer. Read in the vertex
@@ -245,6 +252,17 @@ pub struct Renderer {
     /// Selected render path. Defaults to `RenderPath::HdrPbr`; only an editor
     /// entry point should switch it through [`Self::request_flat_editor`].
     pub render_path: RenderPath,
+    /// Atmospheric mist bands; defaults reproduce the previous single ramp.
+    pub atmosphere: AtmosphereSettings,
+    /// Active diagnostic view; `Off` in every normal run.
+    pub debug_view: DebugView,
+    /// District colour grading. Disable it for non-HK scenes; night-ops optics
+    /// skip grading in the shader regardless of this flag.
+    pub scene_grading: bool,
+    /// Baked street environment card, already projected to L0+L1.
+    street_env_sh: [[f32; 4]; 4],
+    /// 0.0 when no card is assigned (analytic sky fallback).
+    street_env_strength: f32,
     /// Flat editor path, present only when the surface format is supported.
     pub flat: Option<FlatRenderer>,
     /// Editor overlays consumed only by the flat path; empty by default.
@@ -783,6 +801,11 @@ impl Renderer {
             quality_preset: preset,
             render_size,
             render_path: RenderPath::default(),
+            atmosphere: AtmosphereSettings::default(),
+            debug_view: DebugView::Off,
+            scene_grading: true,
+            street_env_sh: [[0.0; 4]; 4],
+            street_env_strength: 0.0,
             flat,
             flat_overlays: FlatOverlays::default(),
             visible_draws: Vec::with_capacity(512),
@@ -974,6 +997,61 @@ impl Renderer {
     /// incrementally.
     pub fn flat_overlays_mut(&mut self) -> &mut FlatOverlays {
         &mut self.flat_overlays
+    }
+
+    /// Pins the eye exposure for before/after captures, or `None` to resume the
+    /// adaptive iris. A dry/rain or sign/doorway comparison must hold exposure
+    /// fixed, otherwise the tonemap difference is mistaken for a lighting change.
+    pub fn set_exposure_lock(&mut self, exposure: Option<f32>) {
+        self.post.set_exposure_lock(exposure);
+    }
+
+    pub fn exposure_lock(&self) -> Option<f32> {
+        self.post.exposure_lock
+    }
+
+    /// Exposure the composite pass will apply on the next frame.
+    pub fn current_exposure(&self) -> f32 {
+        self.post.current_exposure
+    }
+
+    /// Selects an opt-in diagnostic view (roughness, emission, cover, pool,
+    /// geometric up, street environment). `Off` is the shipped default.
+    pub fn set_debug_view(&mut self, view: DebugView) {
+        self.debug_view = view;
+    }
+
+    /// Enables the district colour grade. Turn it off for non-HK scenes and for a
+    /// neutral daylight review; night-ops optics never grade.
+    pub fn set_scene_grading(&mut self, enabled: bool) {
+        self.scene_grading = enabled;
+    }
+
+    /// Overrides the three mist band edges and the maximum mix.
+    pub fn set_atmosphere(&mut self, atmosphere: AtmosphereSettings) {
+        self.atmosphere = atmosphere.sanitized();
+    }
+
+    /// Assigns the baked local street/sky environment for the current region, or
+    /// `None` to fall back to the analytic sky reflection. The card is prefiltered
+    /// on the CPU; nothing is captured per frame.
+    pub fn set_street_env_card(&mut self, card: Option<StreetEnvCard>) {
+        match card {
+            Some(card) => {
+                let clean = card.sanitized();
+                self.street_env_sh = clean.bake_sh();
+                self.street_env_strength = if clean.intensity > 0.0 { 1.0 } else { 0.0 };
+            }
+            None => {
+                self.street_env_sh = [[0.0; 4]; 4];
+                self.street_env_strength = 0.0;
+            }
+        }
+    }
+
+    /// 0.0 when the analytic sky reflection is in use, 1.0 with a card assigned.
+    pub fn street_env_strength(&self) -> f32 {
+        self.street_env_strength
     }
 
     pub fn active_cascades(&self) -> usize {
@@ -1191,7 +1269,11 @@ impl Renderer {
         });
 
         let surface_output = if capture_tex.is_none() {
-            match self.ctx.surface.get_current_texture() {
+            // Headless contexts have no swapchain; only capture runs can draw.
+            let Some(surface) = self.ctx.surface.as_ref() else {
+                return;
+            };
+            match surface.get_current_texture() {
                 wgpu::CurrentSurfaceTexture::Success(t)
                 | wgpu::CurrentSurfaceTexture::Suboptimal(t) => Some(t),
                 _ => {
@@ -1529,6 +1611,19 @@ impl Renderer {
                 if self.quality.csm_soft_pcf { 1.0 } else { 0.0 },
                 0.0,
             ],
+            atmosphere: [
+                self.atmosphere.band_edges_m[0],
+                self.atmosphere.band_edges_m[1],
+                self.atmosphere.band_edges_m[2],
+                self.atmosphere.max_mix,
+            ],
+            debug_params: [
+                self.debug_view.code(),
+                0.0,
+                self.street_env_strength,
+                if self.scene_grading { 1.0 } else { 0.0 },
+            ],
+            street_env_sh: self.street_env_sh,
         };
         self.ctx
             .queue
@@ -1669,7 +1764,11 @@ impl Renderer {
         });
 
         let surface_output = if capture_tex.is_none() {
-            match self.ctx.surface.get_current_texture() {
+            // Headless contexts have no swapchain; only capture runs can draw.
+            let Some(surface) = self.ctx.surface.as_ref() else {
+                return;
+            };
+            match surface.get_current_texture() {
                 wgpu::CurrentSurfaceTexture::Success(t)
                 | wgpu::CurrentSurfaceTexture::Suboptimal(t) => Some(t),
                 _ => {

@@ -28,6 +28,9 @@ struct FrameUniforms {
     quality0: vec4<f32>,        // x = GTAO dirs, y = GTAO steps, z = contact steps, w = bilateral blur (0/1)
     quality1: vec4<f32>,        // x = bloom scatter, y = volumetric steps, z = volumetric local lights, w = RCAS (0/1)
     csm_params: vec4<f32>,      // x = active cascades, y = PCF taps, z = soft PCF, w = spare
+    atmosphere: vec4<f32>,      // x = near band end m, y = mid band end m, z = far band end m, w = max mist mix
+    debug_params: vec4<f32>,    // x = debug view code (0 = off), y = spare, z = street env strength (0 = sky), w = scene grading (0/1)
+    street_env_sh: array<vec4<f32>, 4>, // baked local street/sky SH: L0 RGB, L1x RGB, L1y RGB, L1z RGB
 };
 
 struct LocalLight {

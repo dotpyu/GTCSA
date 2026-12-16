@@ -1,0 +1,9 @@
+pool_signal_basin 0.0199
+pool_stability_dry_band 0.0000
+cover_signal_sheltered 0.0344
+cover_stability_open 0.0000
+dry_rain_response_basin 0.1929
+legacy_control_dry_band_gap 0.0272
+debug_pool_basin 0.9889
+debug_pool_dry_band 0.0016
+debug_pool_sheltered 0.0530
