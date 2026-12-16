@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="470" viewBox="0 0 920 470">
+  <title>Sheung Wan market aisle section at z=-80 m, looking north</title>
+  <rect width="100%" height="100%" fill="#fbf9f2"/>
+  <text x="24" y="26" font-size="14" font-weight="bold" font-family="DejaVu Sans, Arial, sans-serif">Sheung Wan market aisle section at z = -80 m (looking north)</text>
+  <text x="24" y="44" font-size="10" font-family="DejaVu Sans, Arial, sans-serif">Three overhead layers staggered in plan: stall awning 3.0 m, lantern string 4.5 m, gallery soffit 5.35 m. Aisle stays 6.0 m wide.</text>
+
+  <g stroke="#bdb8a8" stroke-width="1">
+    <line x1="60" y1="330" x2="860" y2="330"/>
+  </g>
+  <text x="60" y="352" font-size="10" font-family="DejaVu Sans, Arial, sans-serif">ground 0.10 m</text>
+
+  <!-- gallery deck -262..-250 -->
+  <polygon points="60,123.5 240,123.5 240,146.25 60,146.25" fill="#1f6fb2" fill-opacity="0.25" stroke="#1f6fb2" stroke-width="1.4"/>
+  <text x="66" y="116" font-size="10" font-family="DejaVu Sans, Arial, sans-serif">gallery deck +6.00 m</text>
+  <line x1="240" y1="85" x2="240" y2="123.5" stroke="#1f6fb2" stroke-width="2"/>
+  <line x1="234" y1="85" x2="246" y2="85" stroke="#1f6fb2" stroke-width="2"/>
+  <text x="248" y="88" font-size="9" fill="#124a78" font-family="DejaVu Sans, Arial, sans-serif">rail +7.10 m</text>
+
+  <!-- support columns outside aisle -->
+  <rect x="60" y="146.25" width="8" height="183.75" fill="#8a8578"/>
+  <rect x="232" y="146.25" width="8" height="183.75" fill="#8a8578"/>
+  <text x="66" y="366" font-size="8" font-family="DejaVu Sans, Arial, sans-serif">support outside the 6 m aisle</text>
+
+  <!-- stall awning 3.0 m over stall side -->
+  <polygon points="375,228.5 690,228.5 690,236 375,236" fill="#c58a1b" fill-opacity="0.5" stroke="#8a5f0f"/>
+  <text x="470" y="222" font-size="10" font-family="DejaVu Sans, Arial, sans-serif">stall awning soffit 3.00 m</text>
+  <line x1="690" y1="236" x2="690" y2="330" stroke="#8a8578" stroke-width="3"/>
+  <text x="698" y="300" font-size="9" font-family="DejaVu Sans, Arial, sans-serif">stall bay</text>
+
+  <!-- lantern string 4.5 m -->
+  <line x1="285" y1="176" x2="375" y2="176" stroke="#8a2a2a" stroke-width="1.2"/>
+  <circle cx="300" cy="176" r="6" fill="#c0392b" fill-opacity="0.75" stroke="#7a1f1f"/>
+  <circle cx="330" cy="176" r="6" fill="#c0392b" fill-opacity="0.75" stroke="#7a1f1f"/>
+  <circle cx="360" cy="176" r="6" fill="#c0392b" fill-opacity="0.75" stroke="#7a1f1f"/>
+  <text x="300" y="164" font-size="10" font-family="DejaVu Sans, Arial, sans-serif">lantern string 4.50 m (7 m beat)</text>
+
+  <!-- aisle clear slot -->
+  <rect x="285" y="236" width="90" height="94" fill="none" stroke="#137b72" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <text x="286" y="258" font-size="10" fill="#0f5f57" font-family="DejaVu Sans, Arial, sans-serif">6.0 m aisle</text>
+  <line x1="285" y1="386" x2="375" y2="386" stroke="#137b72" stroke-width="1.4"/>
+  <line x1="285" y1="381" x2="285" y2="391" stroke="#137b72" stroke-width="1.4"/>
+  <line x1="375" y1="381" x2="375" y2="391" stroke="#137b72" stroke-width="1.4"/>
+  <text x="300" y="404" font-size="10" fill="#0f5f57" font-family="DejaVu Sans, Arial, sans-serif">clear width 6.00 m</text>
+
+  <!-- clear height arrows -->
+  <line x1="330" y1="330" x2="330" y2="236" stroke="#333" stroke-width="1" stroke-dasharray="3 3"/>
+  <text x="336" y="290" font-size="9" font-family="DejaVu Sans, Arial, sans-serif">awning clear 2.90 m</text>
+  <line x1="380" y1="330" x2="380" y2="176" stroke="#333" stroke-width="1" stroke-dasharray="3 3"/>
+  <text x="386" y="270" font-size="9" font-family="DejaVu Sans, Arial, sans-serif">lantern clear 4.40 m</text>
+  <line x1="250" y1="330" x2="250" y2="146.25" stroke="#333" stroke-width="1" stroke-dasharray="3 3"/>
+  <text x="256" y="200" font-size="9" font-family="DejaVu Sans, Arial, sans-serif">gallery soffit clear 5.35 m</text>
+
+  <!-- sight line from gallery eye -->
+  <circle cx="255" cy="59.5" r="3.5" fill="#111"/>
+  <text x="262" y="58" font-size="9" font-family="DejaVu Sans, Arial, sans-serif">gallery eye 7.80 m</text>
+  <line x1="255" y1="59.5" x2="430" y2="330" stroke="#111" stroke-width="1.2" stroke-dasharray="6 3"/>
+  <text x="436" y="322" font-size="9" font-family="DejaVu Sans, Arial, sans-serif">sight line to aisle floor; all three layers in frame</text>
+
+  <text x="24" y="446" font-size="9" fill="#6b6558" font-family="DejaVu Sans, Arial, sans-serif">Vector section from district.json detail.aisle and detail.gallery; not a surveyed drawing and not an engine render.</text>
+</svg>

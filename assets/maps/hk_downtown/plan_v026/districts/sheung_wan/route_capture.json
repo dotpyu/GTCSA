@@ -1,44 +1,64 @@
 {
- "id": "d1_greybox_route",
+ "id": "d1_gallery_route",
  "mode": "walk",
  "points_xz": [
   [
-   -262,
-   -18
-  ],
-  [
-   -278,
-   -109
-  ],
-  [
-   -262,
-   -96
+   -218,
+   -43
   ],
   [
    -238,
    -66
   ],
   [
-   -191,
-   -38
+   -248,
+   -86
   ],
   [
-   -160,
-   -13
+   -256,
+   -94
   ],
   [
-   -136,
-   44
+   -278,
+   -109
+  ],
+  [
+   -280,
+   -118
+  ],
+  [
+   -262,
+   -101
+  ],
+  [
+   -256,
+   -84
+  ],
+  [
+   -252,
+   -70
+  ],
+  [
+   -236,
+   -70
+  ],
+  [
+   -218,
+   -43
   ]
  ],
  "stations_m": [
   0.0,
-  92.4,
-  113.0,
-  151.4,
-  206.1,
-  245.9,
-  307.7
+  30.5,
+  52.9,
+  64.2,
+  90.8,
+  100.0,
+  124.8,
+  142.8,
+  157.4,
+  173.4,
+  205.8
  ],
  "levels_m": [
   0.1,
@@ -46,6 +66,10 @@
   0.1,
   0.1,
   0.1,
+  0.1,
+  6.0,
+  6.0,
+  6.0,
   0.1,
   0.1
  ],
@@ -72,6 +96,22 @@
   },
   {
    "index": 6,
+   "traversal": "stair"
+  },
+  {
+   "index": 7,
+   "traversal": "walk"
+  },
+  {
+   "index": 8,
+   "traversal": "walk"
+  },
+  {
+   "index": 9,
+   "traversal": "stair"
+  },
+  {
+   "index": 10,
    "traversal": "walk"
   }
  ],
@@ -81,102 +121,157 @@
    "index": 0,
    "station_m": 0.0,
    "cam_pos": [
-    -262,
-    1.8,
-    -18
+    -218,
+    1.9,
+    -43
    ],
-   "cam_yaw_rad": -2.9675,
+   "cam_yaw_rad": 0.7157,
    "cam_pitch_rad": 0.0,
    "fov_deg": 70.0,
    "level_m": 0.1,
-   "cli": "--cam-pos -262,1.8,-18 --cam-yaw -2.9675 --cam-pitch 0"
+   "cli": "--cam-pos -218.0,1.90,-43.0 --cam-yaw 0.7157 --cam-pitch 0.00"
   },
   {
    "index": 1,
-   "station_m": 92.4,
+   "station_m": 30.5,
    "cam_pos": [
-    -278,
-    1.8,
-    -109
+    -238,
+    1.9,
+    -66
    ],
-   "cam_yaw_rad": 0.8885,
+   "cam_yaw_rad": 0.4636,
    "cam_pitch_rad": 0.0,
    "fov_deg": 70.0,
    "level_m": 0.1,
-   "cli": "--cam-pos -278,1.8,-109 --cam-yaw 0.8885 --cam-pitch 0"
+   "cli": "--cam-pos -238.0,1.90,-66.0 --cam-yaw 0.4636 --cam-pitch 0.00"
   },
   {
    "index": 2,
-   "station_m": 113.0,
+   "station_m": 52.9,
    "cam_pos": [
-    -262,
-    1.8,
-    -96
+    -248,
+    1.9,
+    -86
    ],
-   "cam_yaw_rad": 0.6747,
+   "cam_yaw_rad": 0.7854,
    "cam_pitch_rad": 0.0,
    "fov_deg": 70.0,
    "level_m": 0.1,
-   "cli": "--cam-pos -262,1.8,-96 --cam-yaw 0.6747 --cam-pitch 0"
+   "cli": "--cam-pos -248.0,1.90,-86.0 --cam-yaw 0.7854 --cam-pitch 0.00"
   },
   {
    "index": 3,
-   "station_m": 151.4,
+   "station_m": 64.2,
    "cam_pos": [
-    -238,
-    1.8,
-    -66
+    -256,
+    1.9,
+    -94
    ],
-   "cam_yaw_rad": 1.0335,
+   "cam_yaw_rad": 0.9724,
    "cam_pitch_rad": 0.0,
    "fov_deg": 70.0,
    "level_m": 0.1,
-   "cli": "--cam-pos -238,1.8,-66 --cam-yaw 1.0335 --cam-pitch 0"
+   "cli": "--cam-pos -256.0,1.90,-94.0 --cam-yaw 0.9724 --cam-pitch 0.00"
   },
   {
    "index": 4,
-   "station_m": 206.1,
+   "station_m": 90.8,
    "cam_pos": [
-    -191,
-    1.8,
-    -38
+    -278,
+    1.9,
+    -109
    ],
-   "cam_yaw_rad": 0.8921,
+   "cam_yaw_rad": 0.2187,
    "cam_pitch_rad": 0.0,
    "fov_deg": 70.0,
    "level_m": 0.1,
-   "cli": "--cam-pos -191,1.8,-38 --cam-yaw 0.8921 --cam-pitch 0"
+   "cli": "--cam-pos -278.0,1.90,-109.0 --cam-yaw 0.2187 --cam-pitch 0.00"
   },
   {
    "index": 5,
-   "station_m": 245.9,
+   "station_m": 100.0,
    "cam_pos": [
-    -160,
-    1.8,
-    -13
+    -280,
+    1.9,
+    -118
    ],
-   "cam_yaw_rad": 0.3985,
+   "cam_yaw_rad": -2.3276,
    "cam_pitch_rad": 0.0,
    "fov_deg": 70.0,
    "level_m": 0.1,
-   "cli": "--cam-pos -160,1.8,-13 --cam-yaw 0.3985 --cam-pitch 0"
+   "cli": "--cam-pos -280.0,1.90,-118.0 --cam-yaw -2.3276 --cam-pitch 0.00"
   },
   {
    "index": 6,
-   "station_m": 307.7,
+   "station_m": 124.8,
    "cam_pos": [
-    -136,
-    1.8,
-    44
+    -262,
+    7.8,
+    -101
    ],
-   "cam_yaw_rad": 0.3985,
+   "cam_yaw_rad": -2.8023,
+   "cam_pitch_rad": -0.3,
+   "fov_deg": 70.0,
+   "level_m": 6.0,
+   "cli": "--cam-pos -262.0,7.80,-101.0 --cam-yaw -2.8023 --cam-pitch -0.30"
+  },
+  {
+   "index": 7,
+   "station_m": 142.8,
+   "cam_pos": [
+    -256,
+    7.8,
+    -84
+   ],
+   "cam_yaw_rad": -2.8633,
+   "cam_pitch_rad": -0.42,
+   "fov_deg": 70.0,
+   "level_m": 6.0,
+   "cli": "--cam-pos -256.0,7.80,-84.0 --cam-yaw -2.8633 --cam-pitch -0.42"
+  },
+  {
+   "index": 8,
+   "station_m": 157.4,
+   "cam_pos": [
+    -252,
+    7.8,
+    -70
+   ],
+   "cam_yaw_rad": -1.5708,
+   "cam_pitch_rad": -0.3,
+   "fov_deg": 70.0,
+   "level_m": 6.0,
+   "cli": "--cam-pos -252.0,7.80,-70.0 --cam-yaw -1.5708 --cam-pitch -0.30"
+  },
+  {
+   "index": 9,
+   "station_m": 173.4,
+   "cam_pos": [
+    -236,
+    1.9,
+    -70
+   ],
+   "cam_yaw_rad": -2.5536,
    "cam_pitch_rad": 0.0,
    "fov_deg": 70.0,
    "level_m": 0.1,
-   "cli": "--cam-pos -136,1.8,44 --cam-yaw 0.3985 --cam-pitch 0"
+   "cli": "--cam-pos -236.0,1.90,-70.0 --cam-yaw -2.5536 --cam-pitch 0.00"
+  },
+  {
+   "index": 10,
+   "station_m": 205.8,
+   "cam_pos": [
+    -218,
+    1.9,
+    -43
+   ],
+   "cam_yaw_rad": 0.588,
+   "cam_pitch_rad": 0.0,
+   "fov_deg": 70.0,
+   "level_m": 0.1,
+   "cli": "--cam-pos -218.0,1.90,-43.0 --cam-yaw 0.5880 --cam-pitch 0.00"
   }
  ],
- "notes": "Tram frontage -> market bay west -> market court -> P2 -> R2 return -> market edge podium. Gallery loop at +6 m from the P2 west landing.",
- "capture": "route_capture.svg",
- "capture_png": "route_capture.png"
+ "notes": "Tram frontage -> market court -> 6 m aisle -> P2 west landing -> 24.76 m stair to the +6 m viewing gallery -> gallery aisle view -> 16 m return stair into the court -> P2 end -> tram frontage. Two ways round the aisle; every station is recorded.",
+ "capture": "route_capture.svg"
 }
