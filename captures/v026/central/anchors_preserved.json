@@ -1,0 +1,161 @@
+{
+ "doc": "w4_anchor_ledger_preservation",
+ "source": "crates/GTCSA/src/main.rs#w4_ledger (LEDGER_VERSION = 2)",
+ "ledger_row_count": 100,
+ "kind_count": 12,
+ "unique_id_count": 100,
+ "moved": 0,
+ "rebound": 0,
+ "retired": 0,
+ "rule": "No mission start, stage, finish, marker, volume, fixer spawn, cohort, patrol waypoint, cleanup, active mission, save id or editor override is moved, retyped or re-indexed by this detailing pass. The four hero chunks keep their authored v0.2.2 geometry and collision.",
+ "kinds": {
+  "mission_start": 4,
+  "mission_stage": 12,
+  "mission_finish": 4,
+  "marker": 14,
+  "interaction_volume": 3,
+  "npc_spawn": 4,
+  "cohort_origin": 6,
+  "patrol_waypoint": 41,
+  "cleanup_bound": 6,
+  "active_mission": 4,
+  "save_id": 1,
+  "editor_override": 1
+ },
+ "ids_by_kind": {
+  "mission_start": [
+   "start_neon_shakedown",
+   "start_canal_courier",
+   "start_data_cathedral",
+   "start_harbour_haul"
+  ],
+  "mission_stage": [
+   "stage_neon_shakedown_0",
+   "stage_neon_shakedown_1",
+   "stage_neon_shakedown_2",
+   "stage_canal_courier_0",
+   "stage_canal_courier_1",
+   "stage_canal_courier_2",
+   "stage_data_cathedral_0",
+   "stage_data_cathedral_1",
+   "stage_data_cathedral_2",
+   "stage_harbour_haul_0",
+   "stage_harbour_haul_1",
+   "stage_harbour_haul_2"
+  ],
+  "mission_finish": [
+   "finish_neon_shakedown",
+   "finish_canal_courier",
+   "finish_data_cathedral",
+   "finish_harbour_haul"
+  ],
+  "marker": [
+   "marker_mission_neon_dragon_entry",
+   "marker_mission_neon_dragon_cashier",
+   "marker_mission_inspection_l2_skybridge",
+   "marker_mission_inspection_l3_skybridge",
+   "marker_mission_inspection_rooftop",
+   "marker_mission_warehouse_contraband_crates",
+   "marker_mission_warehouse_loading_shutter",
+   "marker_mission_tram_heist_tram_stop",
+   "marker_mission_tram_heist_east_switch",
+   "marker_mission_tram_heist_lkf_junction",
+   "marker_mission_tram_heist_mtr_exit",
+   "marker_cash_route_armored_pickup",
+   "marker_cash_route_tram_stop_transfer",
+   "marker_fixer_kieran_vance"
+  ],
+  "interaction_volume": [
+   "volume_event_turf_war_des_voeux_tramway",
+   "volume_event_vip_cash_drop_midlevels_plaza",
+   "volume_event_vip_cash_drop_lkf_terrace"
+  ],
+  "npc_spawn": [
+   "npc_fixer_auntie_mei",
+   "npc_fixer_kieran_vance",
+   "npc_fixer_zero_nine",
+   "npc_fixer_big_fai"
+  ],
+  "cohort_origin": [
+   "cohort_neon_dragon_den",
+   "cohort_des_voeux_contraband",
+   "cohort_l2_skybridge_watch",
+   "cohort_rooftop_relay_watch",
+   "cohort_ledger_van_crew",
+   "cohort_tramway_patrol"
+  ],
+  "patrol_waypoint": [
+   "wp_neon_entry_street",
+   "wp_neon_front_door",
+   "wp_neon_floor_west",
+   "wp_neon_floor_east",
+   "wp_neon_backroom_door",
+   "wp_neon_backroom",
+   "wp_neon_stair_foot",
+   "wp_neon_upper_gallery",
+   "wp_neon_upper_back",
+   "wp_neon_escape_lane",
+   "wp_bank_fixer_mouth",
+   "wp_underpass_north",
+   "wp_underpass_mid",
+   "wp_underpass_yard",
+   "wp_bank_service_west",
+   "wp_bank_service_east",
+   "wp_bank_vault",
+   "wp_bank_vault_door",
+   "wp_bank_hall_south",
+   "wp_bank_hall_mid",
+   "wp_bank_entrance",
+   "wp_bank_vault_loot",
+   "wp_garage_apron",
+   "wp_garage_front",
+   "wp_garage_bay",
+   "wp_garage_bench",
+   "wp_garage_side",
+   "wp_garage_side_lane",
+   "wp_roof_stair_head",
+   "wp_roof_walk_a",
+   "wp_roof_walk_b",
+   "wp_roof_walk_c",
+   "wp_relay_door",
+   "wp_relay_inside",
+   "wp_relay_rack",
+   "wp_wh_crates_outside",
+   "wp_wh_loading_bay",
+   "wp_wh_hall_mid",
+   "wp_wh_barrels",
+   "wp_wh_office",
+   "wp_wh_rear_door"
+  ],
+  "cleanup_bound": [
+   "cleanup_cohort_neon_dragon_den",
+   "cleanup_cohort_des_voeux_contraband",
+   "cleanup_cohort_l2_skybridge_watch",
+   "cleanup_cohort_rooftop_relay_watch",
+   "cleanup_cohort_ledger_van_crew",
+   "cleanup_cohort_tramway_patrol"
+  ],
+  "active_mission": [
+   "active_neon_shakedown",
+   "active_canal_courier",
+   "active_data_cathedral",
+   "active_harbour_haul"
+  ],
+  "save_id": [
+   "save_gta_profile"
+  ],
+  "editor_override": [
+   "lot:0:1:0"
+  ]
+ },
+ "deferred_world_targets": [
+  [
+   "v024/slot/des_voeux_bay_0",
+   "W4 ledger notes this target retired without an alias; not touched by D2"
+  ],
+  [
+   "v024/stop/sheung_wan_market_junction",
+   "W4 ledger notes this target absent; not touched by D2"
+  ]
+ ]
+}

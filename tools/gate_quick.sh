@@ -45,12 +45,17 @@ MANIFEST="$ROOT_DIR/tools/gate_quick_tests.txt"
 CARGO="${CARGO:-cargo}"
 PYTHON="${PYTHON:-python3}"
 # Denominators for the coverage line, measured on this tree with
-# `cargo test --workspace` (v0.2.6 Wave 1, a900c85): 689 tests pass and 7 are
-# `#[ignore]`d, so 696 are discovered. tools/gate_full.sh asserts both numbers,
-# so a stale baseline fails the release gate instead of skewing the percentage.
-FULL_SUITE_DISCOVERED=696
-FULL_SUITE_PASSING=689
-FULL_SUITE_IGNORED=7
+# `cargo test --workspace` (v0.2.6 Wave 3 W1 regen, 983861e): 756 tests pass and
+# 1 is `#[ignore]`d, so 757 are discovered. tools/gate_full.sh asserts all three
+# exactly, so a stale baseline fails the release gate instead of skewing the
+# percentage.
+FULL_SUITE_DISCOVERED=757
+FULL_SUITE_PASSING=756
+FULL_SUITE_IGNORED=1
+# Curated selection size (30.6% of the 756-test suite). tools/gate_quick_tests.txt
+# must add up to exactly this, so removing a row fails the gate instead of
+# silently shrinking the selection.
+SELECTION_TOTAL=231
 
 LIST_ONLY=0
 if [[ "${1:-}" == "--list" ]]; then
@@ -124,6 +129,17 @@ for i in "${!P_EXPECTED[@]}"; do
     expected_total=$((expected_total + P_EXPECTED[i]))
     ignored_total=$((ignored_total + P_IGNORED[i]))
 done
+
+# The curated selection size is part of the contract. Without this check a
+# deleted row (or a renamed filter) would quietly shrink the iteration gate and
+# lower the reported percentage; re-curating the file and raising this number is
+# a reviewed edit, deleting coverage is not.
+if [[ $expected_total -ne $SELECTION_TOTAL ]]; then
+    echo "gate_quick: FAIL - manifest selects ${expected_total} tests, the curated selection is" \
+        "${SELECTION_TOTAL}; restore the row/filter, or re-curate tools/gate_quick_tests.txt and" \
+        "update SELECTION_TOTAL in this script in the same commit" >&2
+    exit 1
+fi
 
 if [[ $LIST_ONLY -eq 1 ]]; then
     echo "gate_quick: selection from tools/gate_quick_tests.txt"

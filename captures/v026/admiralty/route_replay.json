@@ -1,0 +1,496 @@
+{
+ "doc": "d3_route_replay",
+ "district": "admiralty",
+ "routes": {
+  "d3_x1_walk_loop": {
+   "mode": "walk",
+   "points_xz": [
+    [
+     236,
+     96
+    ],
+    [
+     281,
+     136
+    ],
+    [
+     300,
+     158
+    ],
+    [
+     281,
+     136
+    ],
+    [
+     306,
+     132
+    ],
+    [
+     236,
+     96
+    ],
+    [
+     168,
+     48
+    ],
+    [
+     154,
+     66
+    ],
+    [
+     236,
+     96
+    ]
+   ],
+   "stations_m": [
+    0.0,
+    60.208,
+    89.2769,
+    118.3457,
+    143.6637,
+    222.3784,
+    305.613,
+    328.4165,
+    415.732
+   ],
+   "levels_m": [
+    0.1,
+    0.1,
+    0.1,
+    7.1,
+    7.1,
+    7.1,
+    7.1,
+    0.1,
+    0.1
+   ],
+   "legs": [
+    {
+     "index": 1,
+     "traversal": "walk:x1_freight"
+    },
+    {
+     "index": 2,
+     "traversal": "walk:x1_freight_to_p1_east_stair"
+    },
+    {
+     "index": 3,
+     "traversal": "stair:p1_stair_east"
+    },
+    {
+     "index": 4,
+     "traversal": "walk:hk026:link:adm_p1_east_arcade"
+    },
+    {
+     "index": 5,
+     "traversal": "walk:P1"
+    },
+    {
+     "index": 6,
+     "traversal": "walk:P1"
+    },
+    {
+     "index": 7,
+     "traversal": "stair:p1_stair_west"
+    },
+    {
+     "index": 8,
+     "traversal": "walk:R2_return"
+    }
+   ],
+   "station_poses": [
+    {
+     "index": 0,
+     "station_m": 0.0,
+     "cam_pos": [
+      236,
+      1.8,
+      96
+     ],
+     "cam_yaw_rad": 0.8442,
+     "cam_pitch_rad": 0.0,
+     "fov_deg": 70.0,
+     "level_m": 0.1,
+     "cli": "--cam-pos 236,1.8,96 --cam-yaw 0.8442 --cam-pitch 0"
+    },
+    {
+     "index": 1,
+     "station_m": 60.208,
+     "cam_pos": [
+      281,
+      1.8,
+      136
+     ],
+     "cam_yaw_rad": 0.7124,
+     "cam_pitch_rad": 0.0,
+     "fov_deg": 70.0,
+     "level_m": 0.1,
+     "cli": "--cam-pos 281,1.8,136 --cam-yaw 0.7124 --cam-pitch 0"
+    },
+    {
+     "index": 2,
+     "station_m": 89.2769,
+     "cam_pos": [
+      300,
+      1.8,
+      158
+     ],
+     "cam_yaw_rad": -2.4292,
+     "cam_pitch_rad": 0.0,
+     "fov_deg": 70.0,
+     "level_m": 0.1,
+     "cli": "--cam-pos 300,1.8,158 --cam-yaw -2.4292 --cam-pitch 0"
+    },
+    {
+     "index": 3,
+     "station_m": 118.3457,
+     "cam_pos": [
+      281,
+      8.8,
+      136
+     ],
+     "cam_yaw_rad": 1.7295,
+     "cam_pitch_rad": 0.0,
+     "fov_deg": 70.0,
+     "level_m": 7.1,
+     "cli": "--cam-pos 281,8.8,136 --cam-yaw 1.7295 --cam-pitch 0"
+    },
+    {
+     "index": 4,
+     "station_m": 143.6637,
+     "cam_pos": [
+      306,
+      8.8,
+      132
+     ],
+     "cam_yaw_rad": -2.0458,
+     "cam_pitch_rad": 0.0,
+     "fov_deg": 70.0,
+     "level_m": 7.1,
+     "cli": "--cam-pos 306,8.8,132 --cam-yaw -2.0458 --cam-pitch 0"
+    },
+    {
+     "index": 5,
+     "station_m": 222.3784,
+     "cam_pos": [
+      236,
+      8.8,
+      96
+     ],
+     "cam_yaw_rad": -2.1855,
+     "cam_pitch_rad": 0.0,
+     "fov_deg": 70.0,
+     "level_m": 7.1,
+     "cli": "--cam-pos 236,8.8,96 --cam-yaw -2.1855 --cam-pitch 0"
+    },
+    {
+     "index": 6,
+     "station_m": 305.613,
+     "cam_pos": [
+      168,
+      8.8,
+      48
+     ],
+     "cam_yaw_rad": -0.661,
+     "cam_pitch_rad": 0.0,
+     "fov_deg": 70.0,
+     "level_m": 7.1,
+     "cli": "--cam-pos 168,8.8,48 --cam-yaw -0.661 --cam-pitch 0"
+    },
+    {
+     "index": 7,
+     "station_m": 328.4165,
+     "cam_pos": [
+      154,
+      1.8,
+      66
+     ],
+     "cam_yaw_rad": 1.2201,
+     "cam_pitch_rad": 0.0,
+     "fov_deg": 70.0,
+     "level_m": 0.1,
+     "cli": "--cam-pos 154,1.8,66 --cam-yaw 1.2201 --cam-pitch 0"
+    },
+    {
+     "index": 8,
+     "station_m": 415.732,
+     "cam_pos": [
+      236,
+      1.8,
+      96
+     ],
+     "cam_yaw_rad": 1.2201,
+     "cam_pitch_rad": 0.0,
+     "fov_deg": 70.0,
+     "level_m": 0.1,
+     "cli": "--cam-pos 236,1.8,96 --cam-yaw 1.2201 --cam-pitch 0"
+    }
+   ],
+   "notes": "Lower X1 -> P1 east stair -> arcade link to the rounded-tower door -> P1 west -> west stair -> lower X1. Every level change is a declared stair edge; no leg leaves D3."
+  },
+  "d3_u1_drive": {
+   "mode": "drive",
+   "surface_id": "hk026:surface:U1",
+   "level_m": 14.1,
+   "points_xz": [
+    [
+     148,
+     151
+    ],
+    [
+     171,
+     164
+    ],
+    [
+     182,
+     121
+    ],
+    [
+     208,
+     108
+    ],
+    [
+     223,
+     100
+    ],
+    [
+     236,
+     96
+    ],
+    [
+     285,
+     80
+    ],
+    [
+     304,
+     40
+    ],
+    [
+     345,
+     48
+    ],
+    [
+     383.9,
+     109.14
+    ]
+   ],
+   "stations_m": [
+    0.0,
+    26.4197,
+    70.8044,
+    99.8733,
+    116.8733,
+    130.4747,
+    182.0208,
+    226.304,
+    268.0772,
+    340.5431
+   ],
+   "levels_m": [
+    14.1,
+    14.1,
+    14.1,
+    14.1,
+    14.1,
+    14.1,
+    14.1,
+    14.1,
+    14.1,
+    14.1
+   ],
+   "legs": [
+    {
+     "index": 1,
+     "traversal": "drive:U1"
+    },
+    {
+     "index": 2,
+     "traversal": "drive:U1"
+    },
+    {
+     "index": 3,
+     "traversal": "drive:U1"
+    },
+    {
+     "index": 4,
+     "traversal": "drive:U1"
+    },
+    {
+     "index": 5,
+     "traversal": "drive:U1"
+    },
+    {
+     "index": 6,
+     "traversal": "drive:U1"
+    },
+    {
+     "index": 7,
+     "traversal": "drive:U1"
+    },
+    {
+     "index": 8,
+     "traversal": "drive:U1"
+    },
+    {
+     "index": 9,
+     "traversal": "drive:U1"
+    }
+   ],
+   "station_poses": [
+    {
+     "index": 0,
+     "station_m": 0.0,
+     "cam_pos": [
+      148,
+      15.8,
+      151
+     ],
+     "cam_yaw_rad": 1.0563,
+     "cam_pitch_rad": 0.0,
+     "fov_deg": 70.0,
+     "level_m": 14.1,
+     "cli": "--cam-pos 148,15.8,151 --cam-yaw 1.0563 --cam-pitch 0"
+    },
+    {
+     "index": 1,
+     "station_m": 26.4197,
+     "cam_pos": [
+      171,
+      15.8,
+      164
+     ],
+     "cam_yaw_rad": 2.8911,
+     "cam_pitch_rad": 0.0,
+     "fov_deg": 70.0,
+     "level_m": 14.1,
+     "cli": "--cam-pos 171,15.8,164 --cam-yaw 2.8911 --cam-pitch 0"
+    },
+    {
+     "index": 2,
+     "station_m": 70.8044,
+     "cam_pos": [
+      182,
+      15.8,
+      121
+     ],
+     "cam_yaw_rad": 2.0344,
+     "cam_pitch_rad": 0.0,
+     "fov_deg": 70.0,
+     "level_m": 14.1,
+     "cli": "--cam-pos 182,15.8,121 --cam-yaw 2.0344 --cam-pitch 0"
+    },
+    {
+     "index": 3,
+     "station_m": 99.8733,
+     "cam_pos": [
+      208,
+      15.8,
+      108
+     ],
+     "cam_yaw_rad": 2.0608,
+     "cam_pitch_rad": 0.0,
+     "fov_deg": 70.0,
+     "level_m": 14.1,
+     "cli": "--cam-pos 208,15.8,108 --cam-yaw 2.0608 --cam-pitch 0"
+    },
+    {
+     "index": 4,
+     "station_m": 116.8733,
+     "cam_pos": [
+      223,
+      15.8,
+      100
+     ],
+     "cam_yaw_rad": 1.8693,
+     "cam_pitch_rad": 0.0,
+     "fov_deg": 70.0,
+     "level_m": 14.1,
+     "cli": "--cam-pos 223,15.8,100 --cam-yaw 1.8693 --cam-pitch 0"
+    },
+    {
+     "index": 5,
+     "station_m": 130.4747,
+     "cam_pos": [
+      236,
+      15.8,
+      96
+     ],
+     "cam_yaw_rad": 1.8864,
+     "cam_pitch_rad": 0.0,
+     "fov_deg": 70.0,
+     "level_m": 14.1,
+     "cli": "--cam-pos 236,15.8,96 --cam-yaw 1.8864 --cam-pitch 0"
+    },
+    {
+     "index": 6,
+     "station_m": 182.0208,
+     "cam_pos": [
+      285,
+      15.8,
+      80
+     ],
+     "cam_yaw_rad": 2.6981,
+     "cam_pitch_rad": 0.0,
+     "fov_deg": 70.0,
+     "level_m": 14.1,
+     "cli": "--cam-pos 285,15.8,80 --cam-yaw 2.6981 --cam-pitch 0"
+    },
+    {
+     "index": 7,
+     "station_m": 226.304,
+     "cam_pos": [
+      304,
+      15.8,
+      40
+     ],
+     "cam_yaw_rad": 1.3781,
+     "cam_pitch_rad": 0.0,
+     "fov_deg": 70.0,
+     "level_m": 14.1,
+     "cli": "--cam-pos 304,15.8,40 --cam-yaw 1.3781 --cam-pitch 0"
+    },
+    {
+     "index": 8,
+     "station_m": 268.0772,
+     "cam_pos": [
+      345,
+      15.8,
+      48
+     ],
+     "cam_yaw_rad": 0.5666,
+     "cam_pitch_rad": 0.0,
+     "fov_deg": 70.0,
+     "level_m": 14.1,
+     "cli": "--cam-pos 345,15.8,48 --cam-yaw 0.5666 --cam-pitch 0"
+    },
+    {
+     "index": 9,
+     "station_m": 340.5431,
+     "cam_pos": [
+      383.9,
+      15.8,
+      109.14
+     ],
+     "cam_yaw_rad": 0.5666,
+     "cam_pitch_rad": 0.0,
+     "fov_deg": 70.0,
+     "level_m": 14.1,
+     "cli": "--cam-pos 383.9,15.8,109.14 --cam-yaw 0.5666 --cam-pitch 0"
+    }
+   ],
+   "notes": "U1 drive from the D3 west landing (148,151) through the X1 crossing (236,96) to the east approach (387,114). Traffic AI and wheel contact need a GPU/engine run; the station table is the exact replay to hand to that host."
+  }
+ },
+ "checks": {
+  "walk_station_count": 9,
+  "drive_station_count": 10,
+  "distance_recomputed_max_delta_m": 4.5e-05,
+  "walk_level_change_count": 2,
+  "drive_levels": [
+   14.1
+  ],
+  "drive_x1_level_m": 14.1,
+  "wrong_level_turn": false,
+  "wrong_level_turn_reason": "U1 is a separate road edge at +14.1 m with no junction to P1 or x1_freight; the only level links are the four frozen stairs/ramps."
+ }
+}

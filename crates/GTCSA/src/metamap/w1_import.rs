@@ -77,11 +77,12 @@ pub const LOTS_SHA256: &str = "307c9ba6cee19c1813b14c0bc43c84ab33ee69916f7410801
 /// See [`OSM_CACHE_SHA256`].
 pub const OVERRIDES_SHA256: &str =
     "a3cf8bf22d83aa1754f7324478ab9608720bae475c77041ad2918ab611612dce";
-/// See [`OSM_CACHE_SHA256`].  The fixture is output, so it must stay unchanged.
-pub const FIXTURE_SHA256: &str = "e65caf777de66bb7b5b90b378bd934a3a7d7af60ef74b209b4a25ddb3fbb76be";
+/// See [`OSM_CACHE_SHA256`].  The fixture is W1 output; the reviewed Wave 3
+/// combined regeneration is the only event allowed to move this pin.
+pub const FIXTURE_SHA256: &str = "08879ac46592706a616a9d12fd3225c62afc64e99824030ddabbbe403dcf4341";
 
-/// Compile-order digest published inside the fixture.
-pub const FIXTURE_COMPILE_DIGEST: &str = "12a31ef35868c314";
+/// Compile-order digest published inside the reviewed Wave 3 fixture.
+pub const FIXTURE_COMPILE_DIGEST: &str = "d7bfce570a788960";
 /// Derived revision of the saved editor patch (`hk_editor_overrides.layout_revision`).
 pub const LAYOUT_REVISION: &str = "layout-eb792024241a38ee";
 

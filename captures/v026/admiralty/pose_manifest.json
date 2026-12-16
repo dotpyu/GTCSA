@@ -1,0 +1,197 @@
+{
+ "doc": "d3_pose_manifest",
+ "district": "admiralty",
+ "branch": "v026/w3-d3-admiralty",
+ "environment": "no /dev/dri, no vulkaninfo, no Vulkan/GPU, no engine run; P1/P2/P3/P4/P6/P7 are CPU vector greyboxes, P0/P5/P8/P9/P10 are environment-skipped",
+ "poses": [
+  {
+   "id": "P0_kickoff_reference",
+   "kind": "reference_protocol",
+   "pos": [
+    236.0,
+    1.7,
+    112.0
+   ],
+   "yaw_rad": 3.1416,
+   "pitch_rad": 0.25,
+   "fov_deg": 70.0,
+   "level_m": 0.1,
+   "surface_id": "hk026:surface:x1_freight",
+   "status": "environment_skipped",
+   "cli": "--cam-pos 236,1.7,112 --cam-yaw 3.1416 --cam-pitch 0.25 --screenshot captures/v026/admiralty/P0_kickoff_reference.png",
+   "expected_visible": "yellow-and-black striped crossing in sun beyond the dark P1 soffit; white/gold banded facade; two decks at different angles"
+  },
+  {
+   "id": "P1_shaded_to_sunlit",
+   "kind": "precision",
+   "pos": [
+    236.0,
+    1.7,
+    112.0
+   ],
+   "yaw_rad": 3.1416,
+   "pitch_rad": 0.18,
+   "fov_deg": 70.0,
+   "level_m": 0.1,
+   "surface_id": "hk026:surface:x1_freight",
+   "status": "cpu_vector_greybox",
+   "cli": "--cam-pos 236,1.7,112 --cam-yaw 3.1416 --cam-pitch 0.18 --screenshot captures/v026/admiralty/P1_shaded_to_sunlit.png",
+   "expected_visible": "shaded lower crossing under the P1 soffit, sunlit east junction beyond, U1 higher and on a different heading"
+  },
+  {
+   "id": "P2_reverse_service",
+   "kind": "precision",
+   "pos": [
+    356.0,
+    1.7,
+    196.0
+   ],
+   "yaw_rad": -2.71,
+   "pitch_rad": 0.05,
+   "fov_deg": 70.0,
+   "level_m": 0.1,
+   "surface_id": "hk026:surface:R3",
+   "status": "cpu_vector_greybox",
+   "cli": "--cam-pos 356,1.7,196 --cam-yaw -2.71 --cam-pitch 0.05 --screenshot captures/v026/admiralty/P2_reverse_service.png",
+   "expected_visible": "unflattering reverse view from the R3/service side: tower back wall, vents, forecourt edge, no staged seam"
+  },
+  {
+   "id": "P3_pedestrian_height_walkthrough",
+   "kind": "precision",
+   "pos": [
+    236.0,
+    1.7,
+    96.0
+   ],
+   "yaw_rad": 0.8442,
+   "pitch_rad": 0.0,
+   "fov_deg": 70.0,
+   "level_m": 0.1,
+   "surface_id": "hk026:surface:x1_freight",
+   "status": "cpu_vector_greybox",
+   "cli": "--cam-pos 236,1.7,96 --cam-yaw 0.8442 --cam-pitch 0.0 --screenshot captures/v026/admiralty/P3_pedestrian_height_walkthrough.png",
+   "expected_visible": "pedestrian-height walk east along x1_freight toward the P1 east landing and the rounded tower"
+  },
+  {
+   "id": "P4_signs_on",
+   "kind": "precision",
+   "pos": [
+    300.0,
+    1.7,
+    150.0
+   ],
+   "yaw_rad": 1.893,
+   "pitch_rad": 0.08,
+   "fov_deg": 70.0,
+   "level_m": 0.1,
+   "surface_id": "hk026:surface:x1_freight",
+   "status": "cpu_vector_greybox",
+   "cli": "--cam-pos 300,1.7,150 --cam-yaw 1.893 --cam-pitch 0.08 --screenshot captures/v026/admiralty/P4_signs_on.png",
+   "expected_visible": "rounded tower forecourt with tenancy signs on; two podium entrances legible",
+   "signs": "on"
+  },
+  {
+   "id": "P5_signs_off",
+   "kind": "precision",
+   "pos": [
+    300.0,
+    1.7,
+    150.0
+   ],
+   "yaw_rad": 1.893,
+   "pitch_rad": 0.08,
+   "fov_deg": 70.0,
+   "level_m": 0.1,
+   "surface_id": "hk026:surface:x1_freight",
+   "status": "environment_skipped",
+   "cli": "--cam-pos 300,1.7,150 --cam-yaw 1.893 --cam-pitch 0.08 --screenshot captures/v026/admiralty/P5_signs_off.png",
+   "expected_visible": "same pose with sign emission off; massing and entrances must still read",
+   "signs": "off"
+  },
+  {
+   "id": "P6_lower_crossing_view",
+   "kind": "playable_proof",
+   "pos": [
+    236.0,
+    1.7,
+    112.0
+   ],
+   "yaw_rad": 3.1416,
+   "pitch_rad": 0.25,
+   "fov_deg": 70.0,
+   "level_m": 0.1,
+   "surface_id": "hk026:surface:x1_freight",
+   "status": "cpu_vector_greybox",
+   "cli": "--cam-pos 236,1.7,112 --cam-yaw 3.1416 --cam-pitch 0.25 --screenshot captures/v026/admiralty/P6_lower_crossing_view.png",
+   "expected_visible": "X1 viewed from the lower crossing: three distinct levels and 6.35 m vehicle clearance under P1"
+  },
+  {
+   "id": "P7_upper_arcade_view",
+   "kind": "playable_proof",
+   "pos": [
+    236.0,
+    8.8,
+    96.0
+   ],
+   "yaw_rad": 1.99,
+   "pitch_rad": -0.05,
+   "fov_deg": 70.0,
+   "level_m": 7.1,
+   "surface_id": "hk026:surface:P1",
+   "status": "cpu_vector_greybox",
+   "cli": "--cam-pos 236,8.8,96 --cam-yaw 1.99 --cam-pitch -0.05 --screenshot captures/v026/admiralty/P7_upper_arcade_view.png",
+   "expected_visible": "X1 viewed from the upper arcade: 5.80 m clear to the U1 underside and no turn to the upper deck"
+  },
+  {
+   "id": "P8_u1_drive_start",
+   "kind": "playable_proof",
+   "pos": [
+    148.0,
+    15.8,
+    151.0
+   ],
+   "yaw_rad": 1.057,
+   "pitch_rad": 0.0,
+   "fov_deg": 70.0,
+   "level_m": 14.1,
+   "surface_id": "hk026:surface:U1",
+   "status": "environment_skipped",
+   "cli": "--cam-pos 148,15.8,151 --cam-yaw 1.057 --cam-pitch 0.0 --screenshot captures/v026/admiralty/P8_u1_drive_start.png",
+   "expected_visible": "U1 drive start at the D3 west landing; route d3_u1_drive, 10 stations, 346.3 m"
+  },
+  {
+   "id": "P9_u1_x1_crossing",
+   "kind": "playable_proof",
+   "pos": [
+    236.0,
+    15.8,
+    96.0
+   ],
+   "yaw_rad": 1.8864,
+   "pitch_rad": 0.0,
+   "fov_deg": 70.0,
+   "level_m": 14.1,
+   "surface_id": "hk026:surface:U1",
+   "status": "environment_skipped",
+   "cli": "--cam-pos 236,15.8,96 --cam-yaw 1.8864 --cam-pitch 0.0 --screenshot captures/v026/admiralty/P9_u1_x1_crossing.png",
+   "expected_visible": "U1 at the X1 crossing; no junction, no wrong-level turn, traffic stays on the upper deck"
+  },
+  {
+   "id": "P10_u1_east_approach",
+   "kind": "playable_proof",
+   "pos": [
+    345.0,
+    15.8,
+    48.0
+   ],
+   "yaw_rad": 0.5666,
+   "pitch_rad": 0.0,
+   "fov_deg": 70.0,
+   "level_m": 14.1,
+   "surface_id": "hk026:surface:U1",
+   "status": "environment_skipped",
+   "cli": "--cam-pos 345,15.8,48 --cam-yaw 0.5666 --cam-pitch 0.0 --screenshot captures/v026/admiralty/P10_u1_east_approach.png",
+   "expected_visible": "U1 east approach leaving D3; another car below must stay on the x1_freight asphalt"
+  }
+ ]
+}

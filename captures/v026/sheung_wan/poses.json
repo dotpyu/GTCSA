@@ -1,0 +1,81 @@
+{
+  "doc": "v026_d1_sheung_wan_pose_manifest",
+  "schema_version": 1,
+  "district": "sheung_wan",
+  "branch": "v026/w3-d1-sheung-wan",
+  "base_commit": "5d4e42f47e202809594ef758c18589cfd44e5682",
+  "environment": {
+    "host": "Linux, no /dev/dri, no vulkaninfo, no GPU/Vulkan surface",
+    "captures_here": "CPU vector greybox only (overlay.svg/png, route_capture.svg/png, aisle_section.svg)",
+    "engine_captures": "environment-skipped; not rendered, not claimed as rendered",
+    "binary_expected": "target/release/GTCSA after cargo build --release -p GTCSA --bin GTCSA",
+    "common_flags": "--quality performance --screenshot-size 1280x720 --no-hud"
+  },
+  "poses": [
+    {
+      "id": "01_high_angle_market",
+      "status": "environment-skipped",
+      "proves": "The 6 m aisle reads through three overhead layers from the +6 m viewing gallery.",
+      "pose": {"pos": [-256.0, 7.8, -84.0], "yaw_rad": -2.8633, "pitch_rad": -0.42, "fov_deg": 70.0, "tod": 21.0, "weather": "rain", "exposure_lock": 1.0},
+      "file": "captures/v026/sheung_wan/01_high_angle_market.png",
+      "command": "cargo run --release -p GTCSA -- --screenshot captures/v026/sheung_wan/01_high_angle_market.png --quality performance --screenshot-size 1280x720 --no-hud --tod 21.0 --weather rain --exposure-lock 1.0 --cam-pos -256,7.8,-84 --cam-yaw -2.8633 --cam-pitch -0.42"
+    },
+    {
+      "id": "02_street_eye_level",
+      "status": "environment-skipped",
+      "proves": "Pedestrian eye height from the tram-frontage/P2 end into the market court and aisle.",
+      "pose": {"pos": [-238.0, 1.9, -66.0], "yaw_rad": 0.4636, "pitch_rad": 0.0, "fov_deg": 70.0, "tod": 21.0, "weather": "rain", "exposure_lock": 0.8},
+      "file": "captures/v026/sheung_wan/02_street_eye_level.png",
+      "command": "cargo run --release -p GTCSA -- --screenshot captures/v026/sheung_wan/02_street_eye_level.png --quality performance --screenshot-size 1280x720 --no-hud --tod 21.0 --weather rain --exposure-lock 0.8 --cam-pos -238,1.9,-66 --cam-yaw 0.4636 --cam-pitch 0"
+    },
+    {
+      "id": "03_street_reverse",
+      "status": "environment-skipped",
+      "proves": "The same market street in reverse, reading the stall frontage back toward the tram frontage.",
+      "pose": {"pos": [-248.0, 1.9, -86.0], "yaw_rad": -2.6779, "pitch_rad": 0.0, "fov_deg": 70.0, "tod": 21.0, "weather": "rain", "exposure_lock": 0.8},
+      "file": "captures/v026/sheung_wan/03_street_reverse.png",
+      "command": "cargo run --release -p GTCSA -- --screenshot captures/v026/sheung_wan/03_street_reverse.png --quality performance --screenshot-size 1280x720 --no-hud --tod 21.0 --weather rain --exposure-lock 0.8 --cam-pos -248,1.9,-86 --cam-yaw -2.6779 --cam-pitch 0"
+    },
+    {
+      "id": "04_signs_on",
+      "status": "environment-skipped",
+      "proves": "Same eye-level pose with the tenancy/sign boards and their emission on.",
+      "pose": {"pos": [-238.0, 1.9, -66.0], "yaw_rad": 0.4636, "pitch_rad": 0.0, "fov_deg": 70.0, "tod": 21.0, "weather": "rain", "exposure_lock": 0.8},
+      "file": "captures/v026/sheung_wan/04_signs_on.png",
+      "command": "cargo run --release -p GTCSA -- --screenshot captures/v026/sheung_wan/04_signs_on.png --quality performance --screenshot-size 1280x720 --no-hud --tod 21.0 --weather rain --exposure-lock 0.8 --cam-pos -238,1.9,-66 --cam-yaw 0.4636 --cam-pitch 0"
+    },
+    {
+      "id": "05_sign_emission_off",
+      "status": "environment-skipped",
+      "proves": "Same pose with the emission channel isolated, so sign geometry can be read without bloom.",
+      "pose": {"pos": [-238.0, 1.9, -66.0], "yaw_rad": 0.4636, "pitch_rad": 0.0, "fov_deg": 70.0, "tod": 21.0, "weather": "rain", "exposure_lock": 0.8},
+      "file": "captures/v026/sheung_wan/05_sign_emission_off.png",
+      "command": "cargo run --release -p GTCSA -- --screenshot captures/v026/sheung_wan/05_sign_emission_off.png --quality performance --screenshot-size 1280x720 --no-hud --tod 21.0 --weather rain --exposure-lock 0.8 --debug-view emission --cam-pos -238,1.9,-66 --cam-yaw 0.4636 --cam-pitch 0",
+      "limitation": "main.rs at 5d4e42f exposes --debug-view emission but no runtime sign-emission disable switch. This row records the closest authored control (emission isolated); a true emission-off frame needs W4's proposed --no-sign-emission flag and is not claimed."
+    },
+    {
+      "id": "06_gallery_north",
+      "status": "environment-skipped",
+      "proves": "The gallery deck itself: rail, soffit and the aisle edge below the walker.",
+      "pose": {"pos": [-252.0, 7.8, -70.0], "yaw_rad": 0.2783, "pitch_rad": -0.30, "fov_deg": 70.0, "tod": 21.0, "weather": "rain", "exposure_lock": 1.0},
+      "file": "captures/v026/sheung_wan/06_gallery_north.png",
+      "command": "cargo run --release -p GTCSA -- --screenshot captures/v026/sheung_wan/06_gallery_north.png --quality performance --screenshot-size 1280x720 --no-hud --tod 21.0 --weather rain --exposure-lock 1.0 --cam-pos -252,7.8,-70 --cam-yaw 0.2783 --cam-pitch -0.30"
+    }
+  ],
+  "environment_skip_list": [
+    "01_high_angle_market",
+    "02_street_eye_level",
+    "03_street_reverse",
+    "04_signs_on",
+    "05_sign_emission_off",
+    "06_gallery_north"
+  ],
+  "cpu_vector_evidence": [
+    "overlay.svg",
+    "overlay.png",
+    "route_capture.svg",
+    "route_capture.png",
+    "detailed_plan.svg",
+    "aisle_section.svg"
+  ]
+}

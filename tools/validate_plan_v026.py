@@ -848,6 +848,14 @@ def main(argv=None):
                 report.require("INV-031", abs(direction.get("approach_station_m", 0.0) - station) <= 12.0 + 1e-6
                                and abs(direction.get("exit_station_m", 0.0) - station) <= 12.0 + 1e-6,
                                f"{where}: {name} must march 12 m either side of the port station")
+                run_m = direction.get("run_m")
+                report.require("INV-031", isinstance(run_m, (int, float)) and not isinstance(run_m, bool)
+                               and run_m > 0.0,
+                               f"{where}: {name}.run_m must be a positive march length, got {run_m!r}")
+                report.require("INV-031", isinstance(run_m, (int, float)) and not isinstance(run_m, bool)
+                               and abs(run_m - abs(direction.get("exit_station_m", 0.0)
+                                                   - direction.get("approach_station_m", 0.0))) <= 1e-6,
+                               f"{where}: {name}.run_m must equal |exit_station_m - approach_station_m|")
                 edge = edge_by_id.get(p.get("edge_id"))
                 if edge:
                     for leg in ("approach", "exit"):

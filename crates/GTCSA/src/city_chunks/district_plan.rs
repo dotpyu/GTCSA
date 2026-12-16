@@ -29,10 +29,11 @@
 
 #![allow(dead_code)] // consumed by B/E/H after the D merge
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
 use glam::{Vec2, Vec3};
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::city_chunks::archetypes::{Archetype, ContentKind};
@@ -43,6 +44,7 @@ use crate::city_chunks::street_net::{
     BridgeSpec, FRONTAGE_BAY_M, GradeKey, MIN_TURN_RADIUS_M, Street, StreetLayer, StreetSpec,
     WALK_WIDTH_M,
 };
+use crate::metamap::schema::{SAMPLED_STATION_COLUMNS, SampledStationTable, sampled_station_table};
 
 /// Committed canonical fixture path (B/E/H read this, the compiler writes it).
 pub const FIXTURE_PATH: &str = "assets/maps/hk_downtown/v024_world_fixture.json";
@@ -1821,6 +1823,8 @@ pub struct CompiledWorld {
     pub colliders: Vec<PublishedCollider>,
     pub ledger: Vec<MigrationRow>,
     pub density: Vec<DensityRow>,
+    /// Accepted v0.2.6 districts compiled from `plan_v026/districts/*`.
+    pub districts: DistrictCompile,
     pub lane_conflicts: Vec<LaneConflict>,
     pub block_audits: Vec<BlockAudit>,
     pub exceptions: Vec<String>,
@@ -2014,6 +2018,7 @@ fn build_world() -> CompiledWorld {
     let massing_lanes = city_lane_segments();
     let (massing, landmarks, massing_notes) = massing_lots(&buildable_mask, &massing_lanes);
     let density = build_density(&resolution, &fill, &massing, &buildable_mask, &street);
+    let districts = compile_districts();
     let lot_map = build_lot_map(&resolution, &fill, &massing, &content);
     let frontage: Vec<FrontageAudit> = crate::city_chunks::building_lots()
         .generated_chunks()
@@ -2112,18 +2117,1141 @@ fn build_world() -> CompiledWorld {
         colliders,
         ledger,
         density,
+        districts,
         lane_conflicts,
         block_audits,
         exceptions,
         digest: String::new(),
         fixture: String::new(),
     };
+    assert_reserved_structures_clear(&world);
     let fixture = build_fixture(&world);
     world.digest = fnv1a64(fixture.as_bytes());
     // The digest is part of the document, so rebuild it once with the digest in
     // place; both compiles produce the same bytes.
     world.fixture = build_fixture(&world);
     world
+}
+
+// ---------------------------------------------------------------------------
+// v0.2.6 W1: accepted districts -> one compiled world
+// ---------------------------------------------------------------------------
+
+/// The five accepted Wave 3 district documents, in D1-D5 order.
+///
+/// The documents are read-only inputs owned by the district lanes; this
+/// compiler only consumes them.  They are embedded so a build never depends on
+/// the working directory, exactly like the W0 spine document above.
+const DISTRICT_DOCUMENTS: [(&str, &str); 5] = [
+    (
+        "sheung_wan",
+        include_str!(
+            "../../../../assets/maps/hk_downtown/plan_v026/districts/sheung_wan/district.json"
+        ),
+    ),
+    (
+        "central",
+        include_str!(
+            "../../../../assets/maps/hk_downtown/plan_v026/districts/central/district.json"
+        ),
+    ),
+    (
+        "admiralty",
+        include_str!(
+            "../../../../assets/maps/hk_downtown/plan_v026/districts/admiralty/district.json"
+        ),
+    ),
+    (
+        "wan_chai",
+        include_str!(
+            "../../../../assets/maps/hk_downtown/plan_v026/districts/wan_chai/district.json"
+        ),
+    ),
+    (
+        "mid_levels",
+        include_str!(
+            "../../../../assets/maps/hk_downtown/plan_v026/districts/mid_levels/district.json"
+        ),
+    ),
+];
+
+/// Signed W0 port manifest the sampled station table is validated against.
+const DISTRICT_PORTS_TEXT: &str =
+    include_str!("../../../../assets/maps/hk_downtown/plan_v026/ports.json");
+
+/// Expected chunk count of each accepted district, D1-D5 order.
+pub const ACCEPTED_DISTRICT_CHUNKS: [(&str, usize); 5] = [
+    ("sheung_wan", 8),
+    ("central", 8),
+    ("admiralty", 8),
+    ("wan_chai", 20),
+    ("mid_levels", 16),
+];
+
+/// The D5 leg-B retaining wall the world reserves but does not own.
+pub const D5_WALL_ID: &str = "hk026:proposed_structure:d5_leg_b_retaining_wall";
+/// Reserved leg-B volume: west face, east face and z range in metres.
+pub const D5_WALL_MIN: (f32, f32) = (383.4, 256.0);
+/// Reserved leg-B volume: east face and z range in metres.
+pub const D5_WALL_MAX: (f32, f32) = (384.6, 384.0);
+/// Reserved leg-B wall base and top elevations in metres.
+pub const D5_WALL_BASE_Y_M: f32 = 0.1;
+/// Reserved leg-B wall top elevation in metres.
+pub const D5_WALL_TOP_Y_M: f32 = 6.0;
+/// Reserved leg-B wall thickness in metres.
+pub const D5_WALL_THICKNESS_M: f32 = 1.2;
+
+/// One accepted district chunk disposition row (60 rows citywide).
+#[derive(Clone, Debug)]
+pub struct DistrictChunkRow {
+    pub coord: (i16, i16),
+    pub district: String,
+    pub disposition: String,
+    pub reason: String,
+    pub rect_xz: Option<[f32; 4]>,
+    pub recipes: Vec<String>,
+    pub parcels: Vec<String>,
+}
+
+/// One authored district parcel, compiled into the world document.
+#[derive(Clone, Debug)]
+pub struct DistrictParcelRow {
+    pub id: String,
+    pub district: String,
+    pub chunk: (i16, i16),
+    pub polygon: Vec<Vec2>,
+    pub recipe: String,
+    pub frontage_condition: String,
+    pub levels_m: Vec<f32>,
+    pub doors: u32,
+    pub area_m2: f32,
+}
+
+/// One authored entrance socket (D1 entrances, D3 door sockets, D5 two-level
+/// doors).  Districts that only record a door *count* add no socket: the
+/// compiler never invents a coordinate.
+#[derive(Clone, Debug)]
+pub struct DistrictEntranceRow {
+    pub id: String,
+    pub parcel: String,
+    pub district: String,
+    pub kind: String,
+    pub pos: Vec3,
+    pub level: String,
+    pub surface_id: String,
+    pub clear_width_m: f32,
+}
+
+/// One authored reserved void or reserve volume.
+#[derive(Clone, Debug)]
+pub struct DistrictVoidRow {
+    pub id: String,
+    pub parcel: String,
+    pub district: String,
+    pub kind: String,
+    pub polygon: Vec<Vec2>,
+    pub base_y_m: f32,
+    pub top_y_m: f32,
+    pub thickness_m: f32,
+}
+
+/// One reserved structure a district proposed but W0 has not frozen.
+#[derive(Clone, Debug)]
+pub struct ReservedStructureRow {
+    pub id: String,
+    pub kind: String,
+    pub owner: String,
+    pub district: String,
+    pub status: String,
+    pub polyline: Vec<Vec2>,
+    pub center: Vec3,
+    pub half: Vec3,
+    pub base_y_m: f32,
+    pub top_y_m: f32,
+    pub thickness_m: f32,
+    pub openings: usize,
+    pub ports: usize,
+}
+
+/// One authored route or service lane polyline used by the intrusion assert.
+#[derive(Clone, Debug)]
+pub struct DistrictRouteRow {
+    pub id: String,
+    pub district: String,
+    pub points: Vec<Vec2>,
+}
+
+/// The compiled accepted-district set: one row per chunk, parcel, entrance,
+/// reserved void and reserved structure, plus the shared station table.
+#[derive(Clone, Debug)]
+pub struct DistrictCompile {
+    pub accepted: Vec<String>,
+    pub chunk_counts: BTreeMap<String, usize>,
+    pub disposition_counts: BTreeMap<String, usize>,
+    pub chunks: Vec<DistrictChunkRow>,
+    pub parcels: Vec<DistrictParcelRow>,
+    pub entrances: Vec<DistrictEntranceRow>,
+    pub voids: Vec<DistrictVoidRow>,
+    pub structures: Vec<ReservedStructureRow>,
+    pub routes: Vec<DistrictRouteRow>,
+    pub stations: &'static SampledStationTable,
+    /// Signed W0 ports resolved against [`Self::stations`].
+    pub ports_resolved: usize,
+}
+
+impl DistrictCompile {
+    /// Accepted chunk count of one district.
+    pub fn chunk_count(&self, district: &str) -> usize {
+        self.chunk_counts.get(district).copied().unwrap_or(0)
+    }
+
+    /// Chunk row of one coord.
+    pub fn chunk(&self, coord: (i16, i16)) -> Option<&DistrictChunkRow> {
+        self.chunks.iter().find(|row| row.coord == coord)
+    }
+
+    /// Parcels authored in one district.
+    pub fn parcels_of(&self, district: &str) -> impl Iterator<Item = &DistrictParcelRow> {
+        self.parcels
+            .iter()
+            .filter(move |row| row.district == district)
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct DistrictDocument {
+    district: String,
+    #[serde(default)]
+    footprint: DistrictFootprint,
+    #[serde(default)]
+    parcels: Vec<DistrictParcel>,
+    #[serde(default)]
+    detail: Option<DistrictDetail>,
+    #[serde(default)]
+    chunk_detail: Option<Vec<DistrictDetailChunk>>,
+    #[serde(default)]
+    structures: Vec<DistrictStructure>,
+    #[serde(default)]
+    door_sockets: Vec<DistrictDoorSocket>,
+    #[serde(default)]
+    route: Option<DistrictRoute>,
+    #[serde(default)]
+    drive_route: Option<DistrictRoute>,
+    #[serde(default)]
+    service_lanes: Vec<DistrictServiceLane>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+struct DistrictFootprint {
+    #[serde(default)]
+    chunks: Vec<DistrictFootprintChunk>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+struct DistrictFootprintChunk {
+    #[serde(default)]
+    coord: [i16; 2],
+    #[serde(default)]
+    disposition: String,
+    #[serde(default)]
+    reason: String,
+    #[serde(default)]
+    rect_xz: Option<[f32; 4]>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+struct DistrictParcel {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    polygon_xz: Vec<[f32; 2]>,
+    #[serde(default)]
+    area_m2: f32,
+    #[serde(default, rename = "use")]
+    usage: String,
+    #[serde(default)]
+    levels: Vec<f32>,
+    #[serde(default)]
+    levels_m: Vec<f32>,
+    #[serde(default)]
+    height_m: Option<f32>,
+    #[serde(default)]
+    chunk: Option<String>,
+    #[serde(default)]
+    recipe: Option<String>,
+    #[serde(default)]
+    recipe_id: Option<String>,
+    #[serde(default)]
+    frontage_condition: Option<String>,
+    #[serde(default)]
+    doors: Option<u32>,
+    #[serde(default)]
+    entrances: Vec<DistrictEntrance>,
+    #[serde(default)]
+    reserved_voids: Vec<DistrictVoid>,
+    #[serde(default)]
+    lower_door_xyz: Option<[f32; 3]>,
+    #[serde(default)]
+    upper_door_xyz: Option<[f32; 3]>,
+    #[serde(default)]
+    foundation: Option<DistrictFoundation>,
+    #[serde(default)]
+    retaining_wall: Option<DistrictRetainingWall>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+struct DistrictEntrance {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    kind: String,
+    #[serde(default)]
+    pos: [f32; 3],
+    #[serde(default)]
+    surface_id: String,
+    #[serde(default)]
+    clear_width_m: f32,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+struct DistrictVoid {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    kind: String,
+    #[serde(default)]
+    polygon_xz: Vec<[f32; 2]>,
+    #[serde(default)]
+    clear_width_m: f32,
+    #[serde(default)]
+    clear_height_m: f32,
+    #[serde(default)]
+    level_y_m: Option<f32>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+struct DistrictFoundation {
+    #[serde(default)]
+    top_y_m: f32,
+    #[serde(default)]
+    bottom_y_m: f32,
+    #[serde(default)]
+    stepped: bool,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+struct DistrictRetainingWall {
+    #[serde(default)]
+    base_y_m: f32,
+    #[serde(default)]
+    top_y_m: f32,
+    #[serde(default)]
+    thickness_m: f32,
+    #[serde(default)]
+    openings: u32,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+struct DistrictDetail {
+    #[serde(default)]
+    chunks: Vec<DistrictDetailChunk>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+struct DistrictDetailChunk {
+    #[serde(default)]
+    coord: Option<[i16; 2]>,
+    #[serde(default)]
+    chunk: Option<String>,
+    #[serde(default)]
+    disposition: Option<String>,
+    #[serde(default)]
+    recipe_id: Option<String>,
+    #[serde(default)]
+    recipe: Option<String>,
+    #[serde(default)]
+    frontage_condition: Option<String>,
+    #[serde(default)]
+    parcels: Vec<String>,
+    #[serde(default)]
+    recipes: Vec<DistrictDetailRecipe>,
+    #[serde(default)]
+    recipe_counts: BTreeMap<String, u32>,
+    #[serde(default)]
+    levels_m: Vec<f32>,
+    #[serde(default)]
+    building: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+struct DistrictDetailRecipe {
+    #[serde(default)]
+    target: String,
+    #[serde(default)]
+    recipe_id: String,
+    #[serde(default)]
+    frontage_condition: String,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+struct DistrictStructure {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    kind: String,
+    #[serde(default)]
+    polyline_xz: Vec<[f32; 2]>,
+    #[serde(default)]
+    base_y_m: f32,
+    #[serde(default)]
+    top_y_m: f32,
+    #[serde(default)]
+    thickness_m: f32,
+    #[serde(default)]
+    openings: Vec<Value>,
+    #[serde(default)]
+    ports: Vec<Value>,
+    #[serde(default)]
+    owner: String,
+    #[serde(default)]
+    district: String,
+    #[serde(default)]
+    status: String,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+struct DistrictDoorSocket {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    pos: [f32; 3],
+    #[serde(default)]
+    level: String,
+    #[serde(default)]
+    kind: String,
+    #[serde(default)]
+    edge_id: String,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+struct DistrictRoute {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    points_xz: Vec<[f32; 2]>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+struct DistrictServiceLane {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    polyline_xz: Vec<[f32; 2]>,
+    #[serde(default)]
+    ramp: Option<DistrictServiceRamp>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+struct DistrictServiceRamp {
+    #[serde(default)]
+    polyline_xz: Vec<[f32; 2]>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+struct PortsDocument {
+    #[serde(default)]
+    ports: Vec<PortDocumentRow>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+struct PortDocumentRow {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    edge_id: String,
+    #[serde(default)]
+    station_m: f32,
+    #[serde(default)]
+    pos: [f32; 3],
+    #[serde(default)]
+    grade_pct: f32,
+}
+
+/// Compiles the five accepted district documents into the shared world rows
+/// and validates them against the frozen graph.  Panics on a dispatch bug; the
+/// Wave 3 contract says a district that breaks the freeze must be rejected, not
+/// hand-resolved.
+fn compile_districts() -> DistrictCompile {
+    let mut accepted = Vec::new();
+    let mut chunk_counts = BTreeMap::new();
+    let mut disposition_counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut chunks = Vec::new();
+    let mut parcels = Vec::new();
+    let mut entrances = Vec::new();
+    let mut voids = Vec::new();
+    let mut structures = Vec::new();
+    let mut routes = Vec::new();
+
+    for (wire, text) in DISTRICT_DOCUMENTS {
+        let document: DistrictDocument = serde_json::from_str(text).unwrap_or_else(|error| {
+            panic!("{wire}/district.json must stay parseable for the world compiler: {error}")
+        });
+        assert_eq!(
+            document.district, wire,
+            "{wire}/district.json declares district {:?}",
+            document.district
+        );
+        accepted.push(wire.to_string());
+
+        let details = detail_chunks(&document);
+        let mut footprint = document.footprint.chunks.clone();
+        footprint.sort_by_key(|chunk| (chunk.coord[0], chunk.coord[1]));
+        let expected = ACCEPTED_DISTRICT_CHUNKS
+            .iter()
+            .find(|(district, _)| *district == wire)
+            .map(|(_, count)| *count)
+            .unwrap_or(0);
+        assert_eq!(
+            footprint.len(),
+            expected,
+            "{wire} must keep its accepted {expected}-chunk footprint"
+        );
+        chunk_counts.insert(wire.to_string(), footprint.len());
+
+        let mut recipe_by_target: BTreeMap<String, (String, String)> = BTreeMap::new();
+        let mut frontage_by_chunk: BTreeMap<(i16, i16), String> = BTreeMap::new();
+        for detail in &details {
+            let Some(coord) = detail_coord(detail) else {
+                continue;
+            };
+            if let Some(frontage) = &detail.frontage_condition {
+                frontage_by_chunk.insert(coord, frontage.clone());
+            }
+            for recipe in &detail.recipes {
+                if !recipe.target.is_empty() {
+                    recipe_by_target.insert(
+                        recipe.target.clone(),
+                        (recipe.recipe_id.clone(), recipe.frontage_condition.clone()),
+                    );
+                }
+            }
+        }
+
+        for chunk in &footprint {
+            *disposition_counts
+                .entry(chunk.disposition.clone())
+                .or_insert(0) += 1;
+            let coord = (chunk.coord[0], chunk.coord[1]);
+            let detail = details.iter().find(|row| detail_coord(row) == Some(coord));
+            let mut recipes: BTreeSet<String> = BTreeSet::new();
+            let mut parcel_ids: BTreeSet<String> = document
+                .parcels
+                .iter()
+                .filter(|parcel| parcel_chunk(parcel) == coord)
+                .map(|parcel| parcel.id.clone())
+                .collect();
+            if let Some(detail) = detail {
+                if let Some(recipe) = &detail.recipe_id {
+                    recipes.insert(recipe.clone());
+                }
+                if let Some(recipe) = &detail.recipe {
+                    recipes.insert(recipe.clone());
+                }
+                for recipe in &detail.recipes {
+                    if !recipe.recipe_id.is_empty() {
+                        recipes.insert(recipe.recipe_id.clone());
+                    }
+                    parcel_ids.insert(recipe.target.clone());
+                }
+                for recipe in detail.recipe_counts.keys() {
+                    recipes.insert(recipe.clone());
+                }
+                parcel_ids.extend(detail.parcels.iter().cloned());
+                if let Some(building) = &detail.building {
+                    parcel_ids.insert(building.clone());
+                }
+            }
+            chunks.push(DistrictChunkRow {
+                coord,
+                district: wire.to_string(),
+                disposition: chunk.disposition.clone(),
+                reason: chunk.reason.clone(),
+                rect_xz: chunk.rect_xz,
+                recipes: recipes.into_iter().collect(),
+                parcels: parcel_ids.into_iter().collect(),
+            });
+        }
+
+        for parcel in &document.parcels {
+            let coord = parcel_chunk(parcel);
+            let (recipe, frontage_from_target) = recipe_by_target
+                .get(&parcel.id)
+                .cloned()
+                .unwrap_or_default();
+            let recipe = parcel
+                .recipe
+                .clone()
+                .or_else(|| parcel.recipe_id.clone())
+                .filter(|value| !value.is_empty())
+                .unwrap_or(recipe);
+            assert!(
+                !recipe.is_empty(),
+                "{} has no compiled recipe id; the district must name one",
+                parcel.id
+            );
+            let frontage = parcel
+                .frontage_condition
+                .clone()
+                .filter(|value| !value.is_empty())
+                .or_else(|| (!frontage_from_target.is_empty()).then_some(frontage_from_target))
+                .or_else(|| frontage_by_chunk.get(&coord).cloned())
+                .unwrap_or_else(|| "none".to_string());
+            let levels = if parcel.levels_m.is_empty() {
+                parcel.levels.clone()
+            } else {
+                parcel.levels_m.clone()
+            };
+            let polygon: Vec<Vec2> = parcel
+                .polygon_xz
+                .iter()
+                .map(|point| Vec2::new(point[0], point[1]))
+                .collect();
+            assert!(
+                polygon.len() >= 3,
+                "{} must keep an authored parcel polygon",
+                parcel.id
+            );
+            parcels.push(DistrictParcelRow {
+                id: parcel.id.clone(),
+                district: wire.to_string(),
+                chunk: coord,
+                polygon,
+                recipe,
+                frontage_condition: frontage,
+                levels_m: levels,
+                doors: parcel.doors.unwrap_or(0),
+                area_m2: parcel.area_m2,
+            });
+
+            for entrance in &parcel.entrances {
+                entrances.push(DistrictEntranceRow {
+                    id: entrance.id.clone(),
+                    parcel: parcel.id.clone(),
+                    district: wire.to_string(),
+                    kind: entrance.kind.clone(),
+                    pos: Vec3::from(entrance.pos),
+                    level: format!("{:.1}", entrance.pos[1]),
+                    surface_id: entrance.surface_id.clone(),
+                    clear_width_m: entrance.clear_width_m,
+                });
+            }
+            for void in &parcel.reserved_voids {
+                let polygon: Vec<Vec2> = void
+                    .polygon_xz
+                    .iter()
+                    .map(|point| Vec2::new(point[0], point[1]))
+                    .collect();
+                voids.push(DistrictVoidRow {
+                    id: void.id.clone(),
+                    parcel: parcel.id.clone(),
+                    district: wire.to_string(),
+                    kind: void.kind.clone(),
+                    polygon,
+                    base_y_m: void.level_y_m.unwrap_or(0.0),
+                    top_y_m: void.level_y_m.unwrap_or(0.0) + void.clear_height_m,
+                    thickness_m: void.clear_width_m,
+                });
+            }
+            if let Some(door) = parcel.lower_door_xyz {
+                entrances.push(DistrictEntranceRow {
+                    id: format!("{}:lower_door", parcel.id),
+                    parcel: parcel.id.clone(),
+                    district: wire.to_string(),
+                    kind: "lower_door".to_string(),
+                    pos: Vec3::from(door),
+                    level: format!("{:.1}", door[1]),
+                    surface_id: String::new(),
+                    clear_width_m: 3.0,
+                });
+            }
+            if let Some(door) = parcel.upper_door_xyz {
+                entrances.push(DistrictEntranceRow {
+                    id: format!("{}:upper_door", parcel.id),
+                    parcel: parcel.id.clone(),
+                    district: wire.to_string(),
+                    kind: "upper_door".to_string(),
+                    pos: Vec3::from(door),
+                    level: format!("{:.1}", door[1]),
+                    surface_id: String::new(),
+                    clear_width_m: 3.0,
+                });
+            }
+            if let Some(foundation) = &parcel.foundation {
+                voids.push(DistrictVoidRow {
+                    id: format!("{}:foundation", parcel.id),
+                    parcel: parcel.id.clone(),
+                    district: wire.to_string(),
+                    kind: "foundation".to_string(),
+                    polygon: parcel
+                        .polygon_xz
+                        .iter()
+                        .map(|point| Vec2::new(point[0], point[1]))
+                        .collect(),
+                    base_y_m: foundation.bottom_y_m,
+                    top_y_m: foundation.top_y_m,
+                    thickness_m: 0.0,
+                });
+            }
+            if let Some(wall) = &parcel.retaining_wall {
+                voids.push(DistrictVoidRow {
+                    id: format!("{}:retaining_wall", parcel.id),
+                    parcel: parcel.id.clone(),
+                    district: wire.to_string(),
+                    kind: "retaining_wall".to_string(),
+                    polygon: parcel
+                        .polygon_xz
+                        .iter()
+                        .map(|point| Vec2::new(point[0], point[1]))
+                        .collect(),
+                    base_y_m: wall.base_y_m,
+                    top_y_m: wall.top_y_m,
+                    thickness_m: wall.thickness_m,
+                });
+            }
+        }
+
+        for socket in &document.door_sockets {
+            entrances.push(DistrictEntranceRow {
+                id: socket.id.clone(),
+                parcel: String::new(),
+                district: wire.to_string(),
+                kind: socket.kind.clone(),
+                pos: Vec3::from(socket.pos),
+                level: socket.level.clone(),
+                surface_id: socket.edge_id.clone(),
+                clear_width_m: 0.0,
+            });
+        }
+
+        for structure in &document.structures {
+            let polyline: Vec<Vec2> = structure
+                .polyline_xz
+                .iter()
+                .map(|point| Vec2::new(point[0], point[1]))
+                .collect();
+            assert!(!polyline.is_empty(), "{} needs a polyline", structure.id);
+            let (center, half) = structure_box(&polyline, structure.thickness_m);
+            structures.push(ReservedStructureRow {
+                id: structure.id.clone(),
+                kind: structure.kind.clone(),
+                owner: structure.owner.clone(),
+                district: structure.district.clone(),
+                status: structure.status.clone(),
+                polyline,
+                center,
+                half,
+                base_y_m: structure.base_y_m,
+                top_y_m: structure.top_y_m,
+                thickness_m: structure.thickness_m,
+                openings: structure.openings.len(),
+                ports: structure.ports.len(),
+            });
+        }
+
+        if let Some(route) = &document.route {
+            routes.push(DistrictRouteRow {
+                id: route.id.clone(),
+                district: wire.to_string(),
+                points: route
+                    .points_xz
+                    .iter()
+                    .map(|point| Vec2::new(point[0], point[1]))
+                    .collect(),
+            });
+        }
+        if let Some(route) = &document.drive_route {
+            routes.push(DistrictRouteRow {
+                id: route.id.clone(),
+                district: wire.to_string(),
+                points: route
+                    .points_xz
+                    .iter()
+                    .map(|point| Vec2::new(point[0], point[1]))
+                    .collect(),
+            });
+        }
+        for lane in &document.service_lanes {
+            routes.push(DistrictRouteRow {
+                id: lane.id.clone(),
+                district: wire.to_string(),
+                points: lane
+                    .polyline_xz
+                    .iter()
+                    .map(|point| Vec2::new(point[0], point[1]))
+                    .collect(),
+            });
+            if let Some(ramp) = &lane.ramp {
+                routes.push(DistrictRouteRow {
+                    id: format!("{}:ramp", lane.id),
+                    district: wire.to_string(),
+                    points: ramp
+                        .polyline_xz
+                        .iter()
+                        .map(|point| Vec2::new(point[0], point[1]))
+                        .collect(),
+                });
+            }
+        }
+    }
+
+    // Every chunk of the 60-chunk city belongs to exactly one accepted
+    // district; a duplicate or gap is a dispatch bug, not a compiler choice.
+    let mut coords: BTreeSet<(i16, i16)> = BTreeSet::new();
+    for chunk in &chunks {
+        assert!(
+            coords.insert(chunk.coord),
+            "chunk {:?} is claimed by more than one district",
+            chunk.coord
+        );
+    }
+    assert_eq!(coords.len(), 60, "the five districts must cover 60 chunks");
+    for (district, count) in ACCEPTED_DISTRICT_CHUNKS {
+        assert_eq!(
+            chunk_counts.get(district).copied().unwrap_or(0),
+            count,
+            "{district} chunk count"
+        );
+    }
+
+    structures.sort_by(|a, b| a.id.cmp(&b.id));
+    entrances.sort_by(|a, b| a.id.cmp(&b.id));
+    voids.sort_by(|a, b| a.id.cmp(&b.id));
+    parcels.sort_by(|a, b| a.id.cmp(&b.id));
+    chunks.sort_by_key(|row| row.coord);
+
+    let wall = structures
+        .iter()
+        .find(|structure| structure.id == D5_WALL_ID)
+        .unwrap_or_else(|| panic!("{D5_WALL_ID} must stay in the accepted D5 submission"));
+    assert_eq!(wall.owner, "d5", "the leg-B wall stays a D5 proposal");
+    assert_eq!(wall.status, "proposed", "the leg-B wall is not frozen");
+    assert_eq!(wall.openings, 0, "the leg-B wall has zero openings");
+    assert_eq!(wall.ports, 0, "the leg-B wall carries zero ports");
+    assert_eq!(wall.polyline.len(), 2, "the leg-B wall is one straight run");
+    assert!((wall.base_y_m - D5_WALL_BASE_Y_M).abs() < 1e-4);
+    assert!((wall.top_y_m - D5_WALL_TOP_Y_M).abs() < 1e-4);
+    assert!((wall.thickness_m - D5_WALL_THICKNESS_M).abs() < 1e-4);
+    assert!((wall.center.x - (D5_WALL_MIN.0 + D5_WALL_MAX.0) * 0.5).abs() < 1e-3);
+    assert!((wall.half.x - D5_WALL_THICKNESS_M * 0.5).abs() < 1e-3);
+    assert!((wall.half.z - (D5_WALL_MAX.1 - D5_WALL_MIN.1) * 0.5).abs() < 1e-3);
+
+    // W1 adds no spine, port or lane across the reserved volume: no frozen edge
+    // may cross it, and therefore no signed port can sit on it.
+    let wall_min = Vec2::new(D5_WALL_MIN.0, D5_WALL_MIN.1) + Vec2::splat(1e-3);
+    let wall_max = Vec2::new(D5_WALL_MAX.0, D5_WALL_MAX.1) - Vec2::splat(1e-3);
+    for edge in &crate::metamap::schema::plan_spines().edges {
+        for pair in edge.controls_x_y_z_m.windows(2) {
+            assert!(
+                !segment_hits_aabb(
+                    Vec2::new(pair[0][0], pair[0][2]),
+                    Vec2::new(pair[1][0], pair[1][2]),
+                    wall_min,
+                    wall_max
+                ),
+                "frozen edge {} crosses {D5_WALL_ID}",
+                edge.id
+            );
+        }
+    }
+
+    let stations = sampled_station_table();
+    let ports: PortsDocument = serde_json::from_str(DISTRICT_PORTS_TEXT)
+        .expect("plan_v026/ports.json must stay parseable");
+    let mut ports_resolved = 0;
+    for port in &ports.ports {
+        let sampled = stations
+            .position_at(&port.edge_id, port.station_m)
+            .unwrap_or_else(|| panic!("{} references an unsampled edge", port.id));
+        let residual = Vec3::from(sampled).distance(Vec3::from(port.pos));
+        assert!(
+            residual <= 0.01,
+            "{} is {residual:.4} m off the one sampled station table",
+            port.id
+        );
+        let grade = stations
+            .grade_at(&port.edge_id, port.station_m)
+            .expect("sampled grade");
+        assert!(
+            (grade - port.grade_pct).abs() <= 0.01,
+            "{} grade {grade:.4} vs sampled {:.4}",
+            port.id,
+            port.grade_pct
+        );
+        ports_resolved += 1;
+    }
+    assert_eq!(
+        ports_resolved,
+        ports.ports.len(),
+        "every signed port must resolve on the station table"
+    );
+
+    DistrictCompile {
+        accepted,
+        chunk_counts,
+        disposition_counts,
+        chunks,
+        parcels,
+        entrances,
+        voids,
+        structures,
+        routes,
+        stations,
+        ports_resolved,
+    }
+}
+
+fn detail_chunks(document: &DistrictDocument) -> Vec<DistrictDetailChunk> {
+    if let Some(rows) = &document.chunk_detail {
+        return rows.clone();
+    }
+    document
+        .detail
+        .as_ref()
+        .map(|detail| detail.chunks.clone())
+        .unwrap_or_default()
+}
+
+fn detail_coord(row: &DistrictDetailChunk) -> Option<(i16, i16)> {
+    if let Some(coord) = row.coord {
+        return Some((coord[0], coord[1]));
+    }
+    row.chunk.as_deref().and_then(parse_chunk_tag)
+}
+
+fn parse_chunk_tag(tag: &str) -> Option<(i16, i16)> {
+    let rest = tag.strip_prefix("hk026:chunk:")?;
+    let first = rest.split('/').next()?.trim();
+    let (x, z) = first.split_once(',')?;
+    Some((x.trim().parse().ok()?, z.trim().parse().ok()?))
+}
+
+fn parcel_chunk(parcel: &DistrictParcel) -> (i16, i16) {
+    if let Some(tag) = &parcel.chunk {
+        if let Some(coord) = parse_chunk_tag(tag) {
+            return coord;
+        }
+    }
+    let count = parcel.polygon_xz.len().max(1) as f32;
+    let (x, z) = parcel
+        .polygon_xz
+        .iter()
+        .fold((0.0_f32, 0.0_f32), |acc, point| {
+            (acc.0 + point[0], acc.1 + point[1])
+        });
+    crate::metamap::schema::ChunkCoord::from_position(Vec3::new(x / count, 0.0, z / count)).into()
+}
+
+fn structure_box(polyline: &[Vec2], thickness_m: f32) -> (Vec3, Vec3) {
+    let (mut min, mut max) = (polyline[0], polyline[0]);
+    for point in polyline {
+        min = min.min(*point);
+        max = max.max(*point);
+    }
+    let center = (min + max) * 0.5;
+    let half = Vec2::new(
+        ((max.x - min.x) * 0.5).max(thickness_m * 0.5),
+        ((max.y - min.y) * 0.5).max(thickness_m * 0.5),
+    );
+    (
+        Vec3::new(center.x, 0.0, center.y),
+        Vec3::new(half.x, 0.0, half.y),
+    )
+}
+
+/// Resolves `ChunkCoord` into the tuple the compiler publishes.
+impl From<crate::metamap::schema::ChunkCoord> for (i16, i16) {
+    fn from(coord: crate::metamap::schema::ChunkCoord) -> Self {
+        (coord.cx, coord.cz)
+    }
+}
+
+/// Panics if any lane, route, parcel or building intrudes the reserved leg-B
+/// volume.  This is the Wave 3 contract's W1 intrusion assert.
+fn assert_reserved_structures_clear(world: &CompiledWorld) {
+    for structure in &world.districts.structures {
+        let min = Vec2::new(
+            structure.center.x - structure.half.x,
+            structure.center.z - structure.half.z,
+        ) + Vec2::splat(1e-3);
+        let max = Vec2::new(
+            structure.center.x + structure.half.x,
+            structure.center.z + structure.half.z,
+        ) - Vec2::splat(1e-3);
+        for lane in &world.lanes {
+            assert!(
+                !segment_hits_aabb(
+                    Vec2::new(lane.start.x, lane.start.z),
+                    Vec2::new(lane.end.x, lane.end.z),
+                    min,
+                    max
+                ),
+                "lane {} intrudes {}",
+                lane.id,
+                structure.id
+            );
+        }
+        for lane in &world.road_lanes {
+            for pair in lane.points.windows(2) {
+                assert!(
+                    !segment_hits_aabb(
+                        Vec2::new(pair[0].x, pair[0].z),
+                        Vec2::new(pair[1].x, pair[1].z),
+                        min,
+                        max
+                    ),
+                    "road lane {} intrudes {}",
+                    lane.id,
+                    structure.id
+                );
+            }
+        }
+        let map = city_metamap();
+        for lane in &map.lanes {
+            let from = map.nodes[lane.from_node as usize].position();
+            let to = map.nodes[lane.to_node as usize].position();
+            let mut points: Vec<Vec2> = Vec::new();
+            points.push(Vec2::new(from.x, from.z));
+            points.extend(
+                lane.control_points
+                    .iter()
+                    .map(|point| Vec2::new(point[0], point[2])),
+            );
+            points.push(Vec2::new(to.x, to.z));
+            for pair in points.windows(2) {
+                assert!(
+                    !segment_hits_aabb(pair[0], pair[1], min, max),
+                    "metamap lane {} intrudes {}",
+                    lane.id,
+                    structure.id
+                );
+            }
+        }
+        for route in &world.districts.routes {
+            for pair in route.points.windows(2) {
+                assert!(
+                    !segment_hits_aabb(pair[0], pair[1], min, max),
+                    "route {} intrudes {}",
+                    route.id,
+                    structure.id
+                );
+            }
+        }
+        for parcel in &world.districts.parcels {
+            assert!(
+                !polygon_hits_aabb(&parcel.polygon, min, max),
+                "district parcel {} intrudes {}",
+                parcel.id,
+                structure.id
+            );
+        }
+        for chunk in crate::city_chunks::building_lots().generated_chunks() {
+            for lot in &chunk.lots {
+                let corners =
+                    rect_polygon(Vec2::from(lot.center), Vec2::from(lot.size), lot.yaw_rad);
+                assert!(
+                    !polygon_hits_aabb(&corners, min, max),
+                    "building lot {},{}/{} intrudes {}",
+                    chunk.cx,
+                    chunk.cz,
+                    lot.id,
+                    structure.id
+                );
+            }
+        }
+        for lot in &world.massing {
+            assert!(
+                !polygon_hits_aabb(&lot.corners(), min, max),
+                "massing parcel {} intrudes {}",
+                lot.stable_id,
+                structure.id
+            );
+        }
+        for structure_check in &world.districts.voids {
+            if structure_check.polygon.len() >= 3 {
+                assert!(
+                    !polygon_hits_aabb(&structure_check.polygon, min, max),
+                    "reserved void {} intrudes {}",
+                    structure_check.id,
+                    structure.id
+                );
+            }
+        }
+    }
+}
+
+fn segment_hits_aabb(a: Vec2, b: Vec2, min: Vec2, max: Vec2) -> bool {
+    let direction = b - a;
+    let mut t0 = 0.0_f32;
+    let mut t1 = 1.0_f32;
+    for (p, q) in [
+        (-direction.x, a.x - min.x),
+        (direction.x, max.x - a.x),
+        (-direction.y, a.y - min.y),
+        (direction.y, max.y - a.y),
+    ] {
+        if p.abs() < 1e-9 {
+            if q < 0.0 {
+                return false;
+            }
+        } else {
+            let r = q / p;
+            if p < 0.0 {
+                if r > t1 {
+                    return false;
+                }
+                if r > t0 {
+                    t0 = r;
+                }
+            } else {
+                if r < t0 {
+                    return false;
+                }
+                if r < t1 {
+                    t1 = r;
+                }
+            }
+        }
+    }
+    t0 <= t1
+}
+
+fn polygon_hits_aabb(polygon: &[Vec2], min: Vec2, max: Vec2) -> bool {
+    if polygon
+        .iter()
+        .any(|point| point.x >= min.x && point.x <= max.x && point.y >= min.y && point.y <= max.y)
+    {
+        return true;
+    }
+    let corners = [
+        Vec2::new(min.x, min.y),
+        Vec2::new(max.x, min.y),
+        Vec2::new(max.x, max.y),
+        Vec2::new(min.x, max.y),
+    ];
+    for pair in polygon.windows(2) {
+        for edge in corners.windows(2) {
+            if segments_intersect(pair[0], pair[1], edge[0], edge[1]) {
+                return true;
+            }
+        }
+    }
+    let last = polygon[polygon.len() - 1];
+    for edge in corners.windows(2) {
+        if segments_intersect(last, polygon[0], edge[0], edge[1]) {
+            return true;
+        }
+    }
+    false
 }
 
 fn build_ledger(resolution: &SeamResolution, street: &Street) -> Vec<MigrationRow> {
@@ -4312,6 +5440,128 @@ fn build_fixture(world: &CompiledWorld) -> String {
             .cmp(b["id"].as_str().unwrap_or_default())
     });
 
+    let district_chunks: Vec<Value> = world
+        .districts
+        .chunks
+        .iter()
+        .map(|row| {
+            json!({
+                "chunk": [row.coord.0, row.coord.1],
+                "district": row.district,
+                "disposition": row.disposition,
+                "reason": row.reason,
+                "rect_xz": row.rect_xz.map(|rect| [q(rect[0]), q(rect[1]), q(rect[2]), q(rect[3])]),
+                "recipes": row.recipes,
+                "parcels": row.parcels,
+            })
+        })
+        .collect();
+    let district_parcels: Vec<Value> = world
+        .districts
+        .parcels
+        .iter()
+        .map(|row| {
+            json!({
+                "id": row.id,
+                "district": row.district,
+                "chunk": [row.chunk.0, row.chunk.1],
+                "polygon_xz": row.polygon.iter().map(|point| q2(point.x, point.y)).collect::<Vec<_>>(),
+                "recipe": row.recipe,
+                "frontage_condition": row.frontage_condition,
+                "levels_m": row.levels_m.iter().map(|level| q(*level)).collect::<Vec<_>>(),
+                "doors": row.doors,
+                "area_m2": q(row.area_m2),
+            })
+        })
+        .collect();
+    let district_entrances: Vec<Value> = world
+        .districts
+        .entrances
+        .iter()
+        .map(|row| {
+            json!({
+                "id": row.id,
+                "parcel": row.parcel,
+                "district": row.district,
+                "kind": row.kind,
+                "pos": q3(row.pos.x, row.pos.y, row.pos.z),
+                "level": row.level,
+                "surface_id": row.surface_id,
+                "clear_width_m": q(row.clear_width_m),
+            })
+        })
+        .collect();
+    let district_voids: Vec<Value> = world
+        .districts
+        .voids
+        .iter()
+        .map(|row| {
+            json!({
+                "id": row.id,
+                "parcel": row.parcel,
+                "district": row.district,
+                "kind": row.kind,
+                "polygon_xz": row.polygon.iter().map(|point| q2(point.x, point.y)).collect::<Vec<_>>(),
+                "base_y_m": q(row.base_y_m),
+                "top_y_m": q(row.top_y_m),
+                "thickness_m": q(row.thickness_m),
+            })
+        })
+        .collect();
+    let reserved_structures: Vec<Value> = world
+        .districts
+        .structures
+        .iter()
+        .map(|row| {
+            json!({
+                "id": row.id,
+                "kind": row.kind,
+                "owner": row.owner,
+                "district": row.district,
+                "status": row.status,
+                "polyline_xz": row.polyline.iter().map(|point| q2(point.x, point.y)).collect::<Vec<_>>(),
+                "center": q3(row.center.x, row.center.y, row.center.z),
+                "half": q3(row.half.x, row.half.y, row.half.z),
+                "base_y_m": q(row.base_y_m),
+                "top_y_m": q(row.top_y_m),
+                "thickness_m": q(row.thickness_m),
+                "openings": row.openings,
+                "ports": row.ports,
+                "reserved_by": "w1",
+            })
+        })
+        .collect();
+    let sampled_rows: Vec<Value> = world
+        .districts
+        .stations
+        .rows
+        .iter()
+        .map(|row| {
+            json!([
+                row.edge_id,
+                row.surface_id,
+                row.owner,
+                row.mode,
+                row.level,
+                q(row.station_m),
+                q(row.pos[0]),
+                q(row.pos[1]),
+                q(row.pos[2]),
+                q(row.grade_pct),
+                q(row.yaw_rad),
+                q(row.width_m),
+            ])
+        })
+        .collect();
+    let sampled_edge_count = world
+        .districts
+        .stations
+        .rows
+        .iter()
+        .map(|row| row.edge_id.as_str())
+        .collect::<BTreeSet<_>>()
+        .len();
+
     let document = json!({
         "schema_version": FIXTURE_SCHEMA_VERSION,
         "generated_by": GENERATED_BY,
@@ -4374,6 +5624,26 @@ fn build_fixture(world: &CompiledWorld) -> String {
         "colliders": colliders,
         "ledger": ledger,
         "density": density,
+        "districts": {
+            "source": "assets/maps/hk_downtown/plan_v026/districts/*/district.json",
+            "accepted": world.districts.accepted,
+            "chunk_counts": world.districts.chunk_counts,
+            "disposition_counts": world.districts.disposition_counts,
+            "chunks": district_chunks,
+            "parcels": district_parcels,
+            "entrances": district_entrances,
+            "reserved_voids": district_voids,
+            "ports_resolved": world.districts.ports_resolved,
+        },
+        "reserved_structures": reserved_structures,
+        "sampled_stations": {
+            "source": "assets/maps/hk_downtown/plan_v026/spines.json",
+            "step_m": q(world.districts.stations.step_m),
+            "columns": SAMPLED_STATION_COLUMNS,
+            "edge_count": sampled_edge_count,
+            "row_count": sampled_rows.len(),
+            "rows": sampled_rows,
+        },
         "audit": {
             "lane_conflicts_total": world.lane_conflicts.len(),
             "lane_conflicts": lane_conflicts,
@@ -5821,5 +7091,183 @@ mod tests {
                 .collect()
         };
         assert_eq!(audit(&first), audit(&second));
+    }
+
+    #[test]
+    fn accepted_districts_compile_all_sixty_chunk_dispositions() {
+        let world = compile();
+        let districts = &world.districts;
+        assert_eq!(
+            districts.accepted,
+            vec![
+                "sheung_wan".to_string(),
+                "central".to_string(),
+                "admiralty".to_string(),
+                "wan_chai".to_string(),
+                "mid_levels".to_string()
+            ]
+        );
+        for (district, count) in ACCEPTED_DISTRICT_CHUNKS {
+            assert_eq!(districts.chunk_count(district), count, "{district}");
+        }
+        assert_eq!(districts.chunks.len(), 60);
+        let coords: BTreeSet<(i16, i16)> = districts.chunks.iter().map(|row| row.coord).collect();
+        assert_eq!(coords.len(), 60, "no chunk may be claimed twice");
+        for (disposition, count) in [
+            ("reworked", 44_usize),
+            ("excluded", 7),
+            ("retained", 5),
+            ("public_open_space", 4),
+        ] {
+            assert_eq!(
+                districts.disposition_counts.get(disposition).copied(),
+                Some(count),
+                "{disposition} rows"
+            );
+        }
+        assert_eq!(districts.parcels.len(), 39);
+        assert_eq!(districts.entrances.len(), 62);
+        assert_eq!(districts.voids.len(), 39);
+        for row in &districts.chunks {
+            assert!(!row.disposition.is_empty());
+            if row.disposition == "reworked" {
+                assert!(
+                    !row.recipes.is_empty(),
+                    "reworked chunk {:?} publishes no recipe",
+                    row.coord
+                );
+            }
+        }
+        let document: Value = serde_json::from_str(world.fixture_json()).expect("fixture json");
+        assert_eq!(
+            document["districts"]["chunks"].as_array().unwrap().len(),
+            60
+        );
+        assert_eq!(document["districts"]["chunk_counts"]["wan_chai"], 20);
+        assert_eq!(document["districts"]["chunk_counts"]["mid_levels"], 16);
+        assert_eq!(
+            document["districts"]["disposition_counts"]["public_open_space"],
+            4
+        );
+    }
+
+    #[test]
+    fn d5_leg_b_wall_is_reserved_without_an_intruding_lane_route_or_building() {
+        let world = compile();
+        let wall = world
+            .districts
+            .structures
+            .iter()
+            .find(|row| row.id == D5_WALL_ID)
+            .expect("the D5 leg-B wall must stay compiled");
+        assert_eq!(wall.owner, "d5");
+        assert_eq!(wall.status, "proposed");
+        assert_eq!(wall.openings, 0);
+        assert_eq!(wall.ports, 0);
+        assert!((wall.base_y_m - 0.1).abs() < 1e-4);
+        assert!((wall.top_y_m - 6.0).abs() < 1e-4);
+        assert!((wall.thickness_m - 1.2).abs() < 1e-4);
+        assert!((wall.half.x - 0.6).abs() < 1e-4);
+        assert!((wall.half.z - 64.0).abs() < 1e-4);
+        // The compiler runs this assert while building; running it again here
+        // keeps the evidence explicit and fails on a future input drift.
+        assert_reserved_structures_clear(world);
+        let min = Vec2::new(D5_WALL_MIN.0, D5_WALL_MIN.1) + Vec2::splat(1e-3);
+        let max = Vec2::new(D5_WALL_MAX.0, D5_WALL_MAX.1) - Vec2::splat(1e-3);
+        for parcel in &world.districts.parcels {
+            assert!(
+                !polygon_hits_aabb(&parcel.polygon, min, max),
+                "district parcel {} intrudes the reserved wall",
+                parcel.id
+            );
+        }
+        for route in &world.districts.routes {
+            for pair in route.points.windows(2) {
+                assert!(
+                    !segment_hits_aabb(pair[0], pair[1], min, max),
+                    "district route {} intrudes the reserved wall",
+                    route.id
+                );
+            }
+        }
+        for lane in &world.road_lanes {
+            for pair in lane.points.windows(2) {
+                assert!(
+                    !segment_hits_aabb(
+                        Vec2::new(pair[0].x, pair[0].z),
+                        Vec2::new(pair[1].x, pair[1].z),
+                        min,
+                        max
+                    ),
+                    "meshed lane {} intrudes the reserved wall",
+                    lane.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn one_sampled_station_table_resolves_every_signed_port() {
+        let world = compile();
+        let table = world.districts.stations;
+        assert_eq!(table.step_m, crate::metamap::schema::STATION_SAMPLE_M);
+        assert!(table.rows.len() > 2_000, "table rows {}", table.rows.len());
+        assert_eq!(world.districts.ports_resolved, 20);
+        let spines = crate::metamap::schema::plan_spines();
+        let sampled_edges: BTreeSet<&str> =
+            table.rows.iter().map(|row| row.edge_id.as_str()).collect();
+        assert_eq!(sampled_edges.len(), spines.edges.len());
+        for edge in &spines.edges {
+            let stations: Vec<f32> = table.rows_for(&edge.id).map(|row| row.station_m).collect();
+            assert!(stations.len() >= 2, "{} has no sample", edge.id);
+            assert!(
+                stations.windows(2).all(|pair| pair[0] <= pair[1]),
+                "{} samples are not sorted",
+                edge.id
+            );
+            let residual = table
+                .position_at(&edge.id, edge.length_m)
+                .expect("edge end samples");
+            assert!(
+                Vec3::from(residual).distance(Vec3::new(
+                    edge.controls_x_y_z_m.last().unwrap()[0],
+                    edge.controls_x_y_z_m.last().unwrap()[1],
+                    edge.controls_x_y_z_m.last().unwrap()[2]
+                )) < 0.01,
+                "{} end sample drifted",
+                edge.id
+            );
+        }
+        let document: Value = serde_json::from_str(world.fixture_json()).expect("fixture json");
+        assert_eq!(
+            document["sampled_stations"]["columns"],
+            serde_json::to_value(SAMPLED_STATION_COLUMNS).unwrap()
+        );
+        assert_eq!(document["sampled_stations"]["row_count"], table.rows.len());
+    }
+
+    #[test]
+    fn district_compilation_preserves_the_v025_world_budgets() {
+        let world = compile();
+        assert_eq!(world.road_lanes.len(), 778, "meshed lane runs");
+        assert_eq!(world.massing.len(), 142, "district parcels");
+        assert_eq!(
+            world
+                .frontage
+                .iter()
+                .map(|row| row.entrances)
+                .sum::<usize>(),
+            339,
+            "frontage entrances"
+        );
+        let document: Value = serde_json::from_str(world.fixture_json()).expect("fixture json");
+        assert_eq!(document["lots"].as_array().unwrap().len(), 219);
+        assert_eq!(world.districts.chunks.len(), 60);
+        // The district rows add compiled ids; they do not replace a lot, so the
+        // citywide detail budget is untouched.
+        assert_eq!(
+            document["massing"]["parcels"].as_array().unwrap().len(),
+            142
+        );
     }
 }

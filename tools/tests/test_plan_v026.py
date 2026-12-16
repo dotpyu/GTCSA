@@ -194,6 +194,20 @@ class PlanDocumentsTests(unittest.TestCase):
                 self.assertEqual(direction["exit_pos"], test[reverse]["approach_pos"], (port["id"], name))
             self.assertEqual(set(test["directions"]), {"owner_to_neighbour", "neighbour_to_owner"})
 
+    def test_crossing_run_lengths_are_positive_for_every_direction(self):
+        checked = 0
+        for port in self.ports["ports"]:
+            test = port["crossing_test"]
+            for name in ("owner_to_neighbour", "neighbour_to_owner"):
+                direction = test[name]
+                run_m = direction["run_m"]
+                self.assertGreater(run_m, 0.0, (port["id"], name))
+                self.assertAlmostEqual(
+                    run_m, abs(direction["exit_station_m"] - direction["approach_station_m"]),
+                    places=6, msg=(port["id"], name))
+                checked += 1
+        self.assertEqual(checked, 40)
+
     def test_signoff_splits_district_tests_from_w0_marches(self):
         sources = {}
         for port in self.ports["ports"]:
@@ -325,6 +339,14 @@ class MutatedDocumentTests(PlanMutationMixin, unittest.TestCase):
 
     def test_crossing_test_must_be_the_reverse_march(self):
         self.ports["ports"][0]["crossing_test"]["neighbour_to_owner"]["approach_pos"] = [0.0, 0.0, 0.0]
+        self.assert_fails("INV-031")
+
+    def test_negative_run_length_fails(self):
+        self.ports["ports"][0]["crossing_test"]["neighbour_to_owner"]["run_m"] = -24.0
+        self.assert_fails("INV-031")
+
+    def test_run_length_not_matching_the_station_span_fails(self):
+        self.ports["ports"][0]["crossing_test"]["neighbour_to_owner"]["run_m"] = 12.0
         self.assert_fails("INV-031")
 
     def test_promoted_staged_seam_fails(self):
