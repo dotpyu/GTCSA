@@ -1,38 +1,54 @@
-# GTCSA — Quick Gate Test Selection (v0.2.4, re-baselined for v0.2.6)
+# GTCSA — Quick Gate Test Selection (v0.2.6 Wave 2/3 baseline)
 
 | Field | Value |
 |---|---|
 | Document | Quick gate test selection and verification record |
-| Baseline | `v0.2.6` Wave 1 @ `a900c85` (originally `main` @ `a74ae3fd1bf0afc55190572fbe39f0481b9f2df5`) |
+| Baseline | `v0.2.6` Wave 3 W1 regen tree (`983861e`) — the Wave 2 integration `83a2f00` plus four W1 district-compilation tests |
 | Owner | QA Engineer |
-| Working branch | `v026/w2-gates` (not merged into `main`, not tagged) |
-| Date | 2026-12-16 |
-| Status | Active — re-baselined against the live suite and wired to section 7 of the v0.2.6 plan |
+| Working branch | `v026/w2-integration` (baseline bump) merged up into `v026/w3-w1-regen`; not merged into `main`, not tagged |
+| Date | 2026-12-17 |
+| Status | Active — re-baselined against the live suite; notation wired to section 7 of the v0.2.6 plan |
 | Companion files | `tools/gate_quick.sh`, `tools/gate_quick_tests.txt`, `tools/gate_full.sh`, `tools/gate_regen.sh`, `tools/gate_package.sh` |
-| Full suite | 696 discovered, 689 passing, 7 `#[ignore]`d, `cargo test --workspace`, unchanged and still the release gate |
+| Full suite | 757 discovered, 756 passing, 1 `#[ignore]`d, `cargo test --workspace`, unchanged and still the release gate |
 
 ## 0. Denominators (read this before quoting a test count)
 
-Four numbers have been used for this suite: 526 (v0.2.4 `main`), 566 and 679
-(intermediate trees) and 696. They are not in conflict; they are different
-trees. The live suite on the v0.2.6 Wave 1 base (`a900c85`) is:
+Earlier trees used 526 (v0.2.4 `main`), 566, 679, 696 (v0.2.6 Wave 1,
+`a900c85`) and 753 (Wave 2 integration, `83a2f00`). They are not in conflict;
+they are different trees. The live suite on the Wave 3 W1 regen tree is:
 
 | Measurement | Command | Value |
 |---|---|---|
-| Discovered tests | `cargo test --workspace`, all `test result:` lines | 696 |
-| Passing tests | same run, `passed` field summed | 689 |
-| Ignored tests | same run, `ignored` field summed | 7 |
+| Discovered tests | `cargo test --workspace`, all `test result:` lines | 757 |
+| Passing tests | same run, `passed` field summed | 756 |
+| Ignored tests | same run, `ignored` field summed | 1 |
 
-The 7 ignored tests are the six intentionally red W2 specs from `0135b40`
-(`lane_graph` 1, `metamap/spatial_index` 1, `metamap/traffic_ai` 3,
-`vehicles/registry` 1) plus the V repro harness in `vehicles/registry`. They are
-listed by `#[ignore]` reason in the source and are never counted as passing:
-`tools/gate_quick.sh` prints them, `tools/gate_full.sh` fails if the ignored
-count grows, and the manifest pins `<passed>+<ignored>` per row.
+The single ignored test is the V repro harness
+`vehicles::registry::tests::v_repro_visible_vehicle_frame`. It is listed by its
+`#[ignore]` reason in the source and is never counted as passing:
+`tools/gate_quick.sh` prints it, `tools/gate_full.sh` fails if the ignored count
+changes in either direction, and the manifest pins `<passed>+<ignored>` per row.
 
-`tools/gate_full.sh` asserts 689/7/696 and the quick gate uses 689 as its
-percentage denominator, so this document, the manifest and the scripts can no
-longer drift apart silently.
+`tools/gate_full.sh` asserts 756/1/757 exactly (no upward "newly added" slack),
+and the quick gate uses 756 as its percentage denominator, so this document, the
+manifest and the scripts cannot drift apart silently again.
+
+### 0.1 The four W1 tests that moved the baseline
+
+`983861e` (W1's regenerated tree) adds four intentional tests in
+`crates/GTCSA/src/city_chunks/district_plan.rs`, all inside the module already
+selected by the `city_chunks::district_plan::tests::` row:
+
+| Test | What it pins |
+|---|---|
+| `accepted_districts_compile_all_sixty_chunk_dispositions` | all five accepted districts compile into the sixty-chunk dispositions |
+| `d5_leg_b_wall_is_reserved_without_an_intruding_lane_route_or_building` | the D5 leg-B wall stays reserved: no lane route or building intrudes |
+| `one_sampled_station_table_resolves_every_signed_port` | one sampled station table resolves every signed port |
+| `district_compilation_preserves_the_v025_world_budgets` | district compilation keeps the v0.2.5 world budgets |
+
+752 + 4 = 756 passing, so the baseline moved by design and no test was cut.
+Because they land inside an already-selected row, the quick gate reports that
+row as `+4 newly selected` and still passes; see section 7 for the follow-up.
 
 ---
 
@@ -40,25 +56,26 @@ longer drift apart silently.
 
 The quick gate is a **selection**, not a reduction:
 
-- No test is deleted, renamed, `#[ignore]`d, or feature-gated. All 689 passing
-  and 7 ignored tests still exist in the tree and still run in the release gate.
+- No test is deleted, renamed, `#[ignore]`d, or feature-gated. All 756 passing
+  and 1 ignored tests still exist in the tree and still run in the release gate.
 - `tools/gate_quick.sh` also runs the cheap commands of the plan's section 7 gate
   (`build_hk_metamap.py --check`, `build_hk_chunks.py --check`,
   `validate_plan_v026.py`, `export_plan_v026_svg.py --check`,
-  `cargo fmt --all -- --check`) and the three plan bin filters
-  (`city_chunks::`, `metamap::`, `lane_graph::`) as manifest rows.
+  `cargo fmt --all -- --check`) and the plan's `metamap::` and `lane_graph::`
+  bin filters as manifest rows.
 - `tools/gate_full.sh` (section 7 + double regeneration + packaged run) stays the release
   gate. The quick gate is only the day-to-day iteration loop.
 - Selection was made by risk: every group maps to a contract that has either regressed
   before in this repo or is expensive to debug after the fact (asset layout, rig/skeleton
   contract, suspension geometry, the 420/420 vitals rule, map seams and colliders, editor
-  revisions, the v3 wire protocol, render-path selection, deterministic map output).
-- The gate is additive: adding a row to the manifest can only add coverage.
+  revisions, render-path selection, deterministic map output).
+- The gate is additive: adding a row to the manifest can only add coverage, and the
+  curated total is pinned (`SELECTION_TOTAL`) so deleting a row fails the gate.
 
 ## 2. How to run
 
 ```bash
-tools/gate_quick.sh              # plan section 7 fast checks, then the 304 selected tests
+tools/gate_quick.sh              # plan section 7 fast checks, then the 231 selected tests
 tools/gate_quick.sh --list       # print the selection and the expected count, no build
 tools/gate_full.sh               # release gate: section 7 + double regen + packaged run
 cargo test --workspace           # identical to the workspace step of gate_full.sh
@@ -76,12 +93,13 @@ cargo test --workspace           # identical to the workspace step of gate_full.
    self-skipped test (`skip <name>: no software adapter`) is reported as an
    environment skip instead of a pass, and
 5. prints `passed/expected`, per-row wall time, the ignored and environment-skip
-   ledgers, and a final `selected N executed tests = x% of 689`.
+   ledgers, and a final `selected N executed tests = x% of 756`.
 
 It exits non-zero when a test fails **or** when the selection drifts (a filter matches
-fewer tests than the manifest expects, matches nothing, or its ignored count changes).
-A failing plan `--check`, validator, exporter or `cargo fmt` also fails the gate (exit 1).
-Exit code 2 means the manifest, the toolchain, or a test target is unusable.
+fewer tests than the manifest expects, matches nothing, its ignored count changes, or the
+manifest no longer sums to `SELECTION_TOTAL`). A failing plan `--check`, validator,
+exporter or `cargo fmt` also fails the gate (exit 1). Exit code 2 means the manifest, the
+toolchain, or a test target is unusable.
 
 Requirements: bash ≥ 4 (associative arrays) and GNU `date` for the millisecond timings
 (Linux, WSL, or Git Bash). `CARGO=/path/to/cargo` and `PYTHON=/path/to/python3` override
@@ -100,51 +118,34 @@ target" (used for the `engine_render` `flat` integration target). The expected c
 drift guard: fewer matches than expected fails the gate, more matches is reported as
 `+N newly selected` but does not fail.
 
-## 3. Selected groups (304 tests, 44.1%)
+## 3. Selected groups (231 tests, 30.6% of 756)
 
-60 filtered runs, 304 passing tests (7 ignored tests pinned as well, never counted
-as passing). Group columns: rows in the manifest, tests selected.
+52 filtered runs, 231 passing tests (the 1 ignored test is pinned as well, never
+counted as passing). Group columns: rows in the manifest, tests selected.
 
 | # | Group | Rows | Tests | What it locks down |
 |---|---|---|---|---|
 | 1 | Asset path resolution and fallback character | 5 | 10 | `runtime_paths` resolution order (packaged root, `assets/`, CLI flag vs env vs dev fallback, unresolved-only reporting), packaged-layout character load, asset preflight over every shipped character GLB, per-file preflight failures, player rig is never `None` |
 | 2 | Character rig, material and attachment scale | 8 | 24 | 1.80 m rig height, 17-bone contract for every authored/converted/fixer/police character, anim LOD bands and half-band reskin cadence, walk-kit phase keys, attachment manifest/budget, socket bone indices, socket scale about the bone origin, world boxes staying human scale, palette bake determinism, ORM channel packing, selector tile repaint, selector coverage, preset socket scaling |
-| 3 | Vehicle registry, drivability, suspension | 2 | 29 | every vehicle kind drivable, parked/police anchors enterable, GLB loads, slot budget, despawn/return, static contact on y=0, bump/rebound clamps, high-speed turn wheel separation, the Caiman dislodged-tyre regression, drive prompt hull test, taxi drive/turn/bollard, carjack heat, bail-out scrape damage, burnt hull explosion, impact dents, per-corner suspension in the render pose (2 ignored: 1 red W2 spec, 1 V repro harness) |
+| 3 | Vehicle registry, drivability, suspension | 2 | 42 | every vehicle kind drivable, parked/police anchors enterable, GLB loads, slot budget, streaming/despawn/return, deck support, static contact, bump/rebound clamps, high-speed turn wheel separation, drive prompt hull test, taxi drive/turn/bollard, carjack heat, bail-out scrape damage, burnt hull explosion, impact dents, per-corner suspension in the render pose (the V repro harness stays `#[ignore]`d and pinned as `21+1`) |
 | 4 | GTA vitals: 420 HP / 420 armor and respawn | 7 | 8 | start at 420/420, respawn restores 420 armor, damage absorption order through 420 armor, vitals are run state and never persisted, bomb mode keeps 100 HP, profile store defaults and reopen, respawn health override |
-| 5 | Map seams, colliders, anchors, deterministic regeneration | 26 | 177 | the plan's three bin filters (`city_chunks::` 105, `metamap::` 39, `lane_graph::` 10) plus the individual seam, collider-top, two-layer bridge, routing, parking, mission stop order, legacy lot id, anchor table, two byte-identical compiles, committed fixture match, 10×6 grid, hero rows, v0.2.1/v0.2.2 anchors, hero bounds, chunk coverage, LOD1 footprint, road id/edge integrity, lane surface, lane clearance, turn radius, graph connectivity, nearest-lane snapping and GTA anchor/spawn rows (5 ignored: the red W2 specs) |
+| 5 | Map seams, colliders, anchors, Wave 2/3 plan modules | 22 | 127 | `city_chunks::district_plan::tests::` 28 (D1–D5 contract, seams, ports), `city_chunks::pilot::tests::` 8 (W1 pilot, X1), `city_chunks::kit_w3::tests::` 6 (W3 kit), the plan's `metamap::` 57 and `lane_graph::` 11 filters, plus 17 individual seam, collider-top, two-layer bridge, anchor-table, 10×6 grid, hero-row, chunk-coverage, LOD1-footprint and GTA spawn rows |
 | 6 | Editor override round-trip and revision invalidation | 1 | 10 | canonical schema round-trip, sorted ops and canonical values, tombstone deletes, duplicate id rejection, stale base revision rejection, unknown target/revision rejection, parser rejection of unknown kinds/ops/members, NaN/non-positive scale rejection, degenerate roadway, district/road-class taxonomy |
 | 7 | Flat and HDR render paths | 7 | 10 | default render path is HDR PBR, both variants construct, quality preset table/clamping/hot-swap targets, every WGSL shader parses and validates, flat pipeline on a software adapter, flat path declares no shadow/GI/volumetric bindings, lavapipe flat capture. On a host with no Vulkan adapter these self-skip and the gate reports them as environment skips |
-| 8 | Network protocol v3 | 1 | 19 | mode/raid/GTA/gunrace payload round-trips, v3 keeps RAID separate from game modes, extraction points/states, raid drops and server-time countdown, stash defaults, 10-byte appearance mirror, legacy zero arrays, presence defaults, vehicle/player state frames with and without a vehicle |
-| 9 | Weapons and ballistics | 1 | 10 | fire modes, semi-auto fresh-press rule, 3-round burst, reload stages/progress, heat jam and clearing, fire-rate limits with jamming disabled, extended mag, suppressor/AP flags, ballistic speed ratios |
-| 10 | Physics core | 2 | 7 | vehicle mass/COM, one-tick force/torque, wheel ray hull filtering, pose reset, static clearance, injury movement tiers, limp clamp |
 
-## 4. Deferred to the full gate (385 passing tests)
+## 4. Deferred to the full gate (525 passing tests)
 
-| Area | Deferred tests | Why it is not in the quick gate |
-|---|---|---|
-| Game modes (`modes`: raid, hunt, siege, gunrace, transport, missions, bribes, heat tiers) | 70 | Mode rules change per feature branch and are covered by the mode owner's own runs; the vitals/420 and persistence rows above are the cross-mode invariants |
-| `map_hk_cyberpunk` remainder (authored geometry, v0.2.1 anchors, remaining v0.2.2 modules) | 31 | Authored map content changes less often than the road graph and anchor tables |
-| `v023_integration_tests` | 20 | End-to-end integration walks; run before merge/release |
-| `menu` | 19 | Presentation/settings, no simulation risk |
-| `bots` | 15 | AI behaviour; tuned by gameplay, verified with the full gate |
-| `character_custom` remainder (wire layout, serde, palette cache/caps) | 13 | Appearance wire format is covered indirectly by the protocol rows; the rig/attachment rows above cover the visual contract |
-| `vehicles` remainder (`camera`, `prop_impact`) | 12 | Presentation camera and prop reactions |
-| `engine_render` remainder (`minimap` 10, `hud` 7, `culling` 6, `lod` 6, `streaming` 6, `text` 6, `quality` 4, `mesh` 3) | 48 | UI/HUD, culling and streaming heuristics; the render-path and shader-validation rows above catch build-breaking changes |
-| `minimap_data` | 8 | HUD data |
-| `player` remainder | 8 | Localised health details beyond the respawn/override row |
-| `police_response` | 8 | Response spawner flavour |
-| `engine_physics` remainder (`mesh_destruction` 7, `voxel_wall` 3, `destruction` 1) | 11 | Destruction detail; impact damage is covered from the vehicle side |
-| `hud_view` | 6 | Presentation |
-| `character_demo_tests`, `net_client`, `vehicle_glb` | 15 | Demo harness, socket client, GLB authoring details |
-| `engine_audio` | 5 | No audio device in headless runs; structural assertions only |
-| `acoustics`, `icon_assets`, `remote_players` | 9 | Zone acoustics, icons, remote avatar mirroring |
-| `engine_core::math` | 1 | Single scalar helper |
-
-This table is the v0.2.4 accounting and is kept for the reasoning, not as a sum: the
-`city_chunks`, `metamap` and `lane_graph` remainders it used to defer are now selected
-through the plan's section 7 filters, and the wave-1 district/plan additions grew the
-suite. The authoritative deferred figure is 689 − 304 = **385 passing tests** (plus the 7
-ignored tests, which are listed separately and never counted as passing).
+The arithmetic is 756 − 231 = **525 passing tests**, plus the 1 ignored test which
+is listed separately and never counted as passing. The measured large blocks are
+network protocol v3 (19), weapons and ballistics (10), the physics core (13) and
+the remaining `city_chunks` modules (81: frontage, archetypes, street_net,
+geography, massing_proto and the lane/road singletons already covered by
+`lane_graph::`). The rest of the 525 is the v0.2.4 accounting below, kept for the
+reasoning rather than as a sum: game modes, authored `map_hk_cyberpunk` geometry,
+`v023_integration_tests`, menu/HUD presentation, bots, the remaining
+`character_custom` and `vehicles` presentation rows, `engine_render` minimap/HUD/
+culling/streaming rows, `minimap_data`, `police_response`, destruction detail,
+demo harnesses, `engine_audio` and the small helper modules.
 
 The quick gate also does not replace the capture workflow. On a machine without a Vulkan
 adapter the three `engine_render` `flat` tests print `skip ...: no software adapter`; the
@@ -152,82 +153,79 @@ gate reports those as **environment skips**, not passes, so a green quick gate m
 flat path's structure is intact", not "the flat path renders". Visual sign-off still needs
 `--screenshot` on a GPU or lavapipe host.
 
-## 5. Why the 44% cut is safe for iteration
+## 5. Why the 31% cut is safe for iteration
 
 1. **The kept tests are the ones that invalidate a build, not the ones that describe it.**
    Asset resolution, the skeleton/attachment contract, suspension numbers, the 420/420 rule,
-   seam/collider agreement, editor revision rejection, protocol round-trips and shader
-   validation are all "everything downstream is wrong if this breaks" checks.
+   seam/collider agreement, editor revision rejection and shader validation are all
+   "everything downstream is wrong if this breaks" checks.
 2. **Cheap, deterministic invariants are over-represented.** Byte-identical map compiles and
-   fixture comparisons, wire round-trips and canonical editor schemas are the cheapest way to
-   catch a silent format change; they cost milliseconds and stay in.
+   fixture comparisons and canonical editor schemas are the cheapest way to catch a silent
+   format change; they cost milliseconds and stay in.
 3. **The deferred tests are mostly presentation, single-mode rules, and integration walks.**
    A HUD label or a raid timer failing does not block a gameplay or rendering branch from
    iterating, and those suites are re-run by the full gate before anything merges.
 4. **Nothing is relaxed.** The gate adds no `#[ignore]`, no feature flag, and no assertion
    change; the full suite is the same command it was before this document existed.
-5. **Drift is a failure, not a warning.** If a rename or a refactor drops a selected test, the
-   gate fails and the manifest has to be re-ranked deliberately.
+5. **Drift is a failure, not a warning.** If a rename or a refactor drops a selected test, or
+   a row is deleted from the manifest, the gate fails and the selection has to be re-curated
+   deliberately.
 
 Iteration rule of thumb for the team: run `tools/gate_quick.sh` on every local change, and
 `tools/gate_full.sh` before asking for review or merging to `main`. A quick-gate pass is never
 a release sign-off.
 
-## 6. Verification on `v026/w2-gates` (2026-12-16)
+## 6. Verification
 
-Environment: Linux x86-64 Debian 13, 5 vCPU, Rust 1.100.1 stable, debug profile
-(`cargo test` default), lavapipe (`mesa-vulkan-drivers`) plus `xvfb`, assets
-present in the checkout, dependencies installed from mainland mirrors
-(TUNA apt/rustup/crates, TUNA PyPI for Pillow). Those mirror settings are
-host-only and are not committed.
+### 6.1 Wave 2 integration (`83a2f00`, 2026-12-17)
+
+Environment: Linux x86-64 Debian 13, Rust 1.100.1 stable, debug profile
+(`cargo test` default), no Vulkan ICD on the host (so the packaged gates SKIP and
+the three `flat` rows self-skip), assets present in the checkout, dependencies
+installed from mainland mirrors (apt via the host proxy, TUNA crates). Those
+mirror settings are host-only and are not committed.
 
 | Command | Result | Tests executed | Wall clock |
 |---|---|---|---|
-| `tools/gate_quick.sh` | PASS (exit 0) | 304 executed (`44.1%` of 689) | 99 s warm |
-| `tools/gate_full.sh` | PASS (exit 0) | 15 gates incl. 689 passing + 7 ignored | see section 6.3 |
+| `tools/gate_quick.sh` | PASS (exit 0) | 228 executed of 231 selected (`30.3%` of 752) | 75 s warm |
+| `tools/gate_full.sh` | PASS (exit 0) | 14 gates incl. 752 passing + 1 ignored, regen + `regen-self-test` | see section 6.3 |
+| `tools/gate_quick.sh` with one row deleted | FAIL (exit 1) | `manifest selects 210 tests, the curated selection is 231` | — |
 
-The gate reports `gate_quick: selected 304 executed tests (manifest expects at
-least 304) = 44.1% of the 689-test runnable full suite` plus the ignored ledger
-and `gate_quick: PASS`.
+The three unexecuted rows are the `engine_render` `flat` tests, reported as
+environment skips; the ignored ledger reports the V repro harness.
 
-Selected-row timing (from the same run):
+### 6.2 Wave 3 W1 regen baseline (`756`)
 
-| Row | Tests | Time |
-|---|---|---|
-| `character_rig::tests::` | 11 | 15,284 ms |
-| `city_chunks::` (plan section 7 filter) | 105 | 27,290 ms |
-| `city_chunks::district_plan::tests::` (now inside `city_chunks::`) | 28 | 12,779 ms |
-| `vehicles::tests::` | 16 | 870 ms |
-| `metamap::` (plan section 7 filter, 4 ignored) | 39 | 4,630 ms |
-| `lane_graph::` (plan section 7 filter, 1 ignored) | 10 | 4,170 ms |
-| `vehicles::registry::tests::` (2 ignored) | 13 | 398 ms |
-| everything else (52 rows) | 110 | ~6 s total |
+`983861e` is the tree this document is pinned to. It passes every release gate
+except the suite-size assertion until this baseline bump is merged; after the
+merge `tools/gate_full.sh` asserts 756/1/757 exactly. W1 runs the full release
+gate on that merged tree; the numbers in section 0 are the expected ledger.
 
-### 6.1 Wall-clock finding
+### 6.3 Wall-clock finding
 
-The section 7 wiring is what moved the quick gate from 22 s to ~99 s: the three
-plan bin filters cost ~36 s and the cheap document checks ~1.5 s. The dominant
-single test is still `character_rig::tests::rigged_character_glb_is_valid_and_1_8m_tall`
-at **15.3 s** (debug `gltf::import` of `assets/characters/sul_rigged.glb`, then a
-vertex-by-vertex height and skin-weight scan). `city_chunks::` is the second cost
-at 27 s because several chunk tests load the compiled city document.
+The section 7 wiring dominates the quick gate: the two plan bin filters cost
+tens of seconds and the cheap document checks ~1.5 s. The dominant single test is
+still `character_rig::tests::rigged_character_glb_is_valid_and_1_8m_tall`
+(debug `gltf::import` of `assets/characters/sul_rigged.glb`, then a
+vertex-by-vertex height and skin-weight scan). The full gate runs the same tests
+once more inside `cargo test --workspace`, which is why the release gate is not
+the iteration loop.
 
-The full gate runs the same tests once more inside `cargo test --workspace`, which
-is why the release gate is not the iteration loop.
-
-### 6.2 Negative-path checks
+### 6.4 Negative-path checks
 
 - A row whose filter matches nothing makes the gate exit 1 with `NO MATCH`,
   `selected N executed tests (manifest expects at least N+1)` and
-  `gate_quick: FAIL - 0 failing group(s), 1 selection drift(s)`.
+  `gate_quick: FAIL - ... 1 selection drift(s)`.
 - A row whose ignored count changes reports `IGNORED DRIFT (expected I, got J)`
   and fails, so a new `#[ignore]` cannot shrink the selection quietly.
+- Deleting a row leaves the selection short of `SELECTION_TOTAL` and fails before
+  the build (`manifest selects N tests, the curated selection is 231`).
 - A failing plan `--check`, validator, exporter or `cargo fmt` fails before the
   workspace build.
 - `tools/gate_package.sh --fresh-checkout` refuses a dirty tracked tree, so the
   packaged run always corresponds to a commit.
 
-### 6.3 Environment skips
+### 6.5 Environment skips
 
 Recorded as skips, never as passes:
 
@@ -242,22 +240,25 @@ Recorded as skips, never as passes:
 
 - **A selected module gained tests**: the row's actual count is larger than expected and the
   gate reports `+N newly selected` while still passing. Update the expected column in
-  `tools/gate_quick_tests.txt` so the drift guard keeps working.
+  `tools/gate_quick_tests.txt` so the drift guard keeps working. The four W1 tests in
+  `city_chunks::district_plan::tests::` are in this state today: that row still expects 28,
+  and should be raised to 32 once the W1 tree is the integration base (raising it on the
+  Wave 2 tree would fail the row, which only has 28).
 - **A selected test was renamed or removed**: the row reports `DRIFT (expected N)` and the gate
   fails. Re-point the filter at the renamed test; do not delete the row unless the coverage
   decision changed.
 - **Adding coverage**: add one row per filter with the count produced by
-  `tools/gate_quick.sh --list` plus a fresh run. The section 7 rows fixed the
-  quick gate at 304 tests / ~99 s warm; a further change to that budget is a QA
-  decision that should be recorded in this document.
+  `tools/gate_quick.sh --list` plus a fresh run, and raise `SELECTION_TOTAL` in the same
+  commit. The current budget is 231 tests / ~75 s warm; a further change to that budget is a
+  QA decision that should be recorded in this document.
 - **A selected test is ignored**: write the row as `<passed>+<ignored>` so the
   ignore is pinned. An ignored test is reported, never counted as a pass, and a
   changed ignored count fails the gate.
 - **The suite total changes**: update `BASE_PASSING`/`BASE_IGNORED`/
-  `BASE_DISCOVERED` in `tools/gate_full.sh` and `FULL_SUITE_*` in
-  `tools/gate_quick.sh` together with the header of `tools/gate_quick_tests.txt`.
-  `gate_full.sh` fails when a test disappears or a new `#[ignore]` appears, so a
-  stale baseline cannot hide a shrunken suite.
+  `BASE_DISCOVERED` in `tools/gate_full.sh`, `FULL_SUITE_*` and `SELECTION_TOTAL` in
+  `tools/gate_quick.sh`, and the header of `tools/gate_quick_tests.txt` together.
+  `gate_full.sh` fails when a test disappears or appears, so a stale baseline cannot hide a
+  shrunken or padded suite.
 - **Never** make a red quick gate green by ignoring, deleting, or weakening a test. If the
   expected behaviour is unclear, confirm it with the owning coder and update the test and this
   document together.

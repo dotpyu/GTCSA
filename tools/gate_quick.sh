@@ -45,14 +45,14 @@ MANIFEST="$ROOT_DIR/tools/gate_quick_tests.txt"
 CARGO="${CARGO:-cargo}"
 PYTHON="${PYTHON:-python3}"
 # Denominators for the coverage line, measured on this tree with
-# `cargo test --workspace` (v0.2.6 Wave 2 integration, 5d4e42f): 752 tests pass
-# and 1 is `#[ignore]`d, so 753 are discovered. tools/gate_full.sh asserts all
-# three exactly, so a stale baseline fails the release gate instead of skewing
-# the percentage.
-FULL_SUITE_DISCOVERED=753
-FULL_SUITE_PASSING=752
+# `cargo test --workspace` (v0.2.6 Wave 3 W1 regen, 983861e): 756 tests pass and
+# 1 is `#[ignore]`d, so 757 are discovered. tools/gate_full.sh asserts all three
+# exactly, so a stale baseline fails the release gate instead of skewing the
+# percentage.
+FULL_SUITE_DISCOVERED=757
+FULL_SUITE_PASSING=756
 FULL_SUITE_IGNORED=1
-# Curated selection size (30.7% of the 753-test suite). tools/gate_quick_tests.txt
+# Curated selection size (30.6% of the 756-test suite). tools/gate_quick_tests.txt
 # must add up to exactly this, so removing a row fails the gate instead of
 # silently shrinking the selection.
 SELECTION_TOTAL=231

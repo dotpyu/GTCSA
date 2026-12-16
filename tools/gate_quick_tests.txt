@@ -16,14 +16,16 @@
 #
 # Nothing here deletes, renames or ignores a test. `cargo test --workspace`
 # stays the release gate; this file only picks a subset for the iteration loop.
-# Live suite after the v0.2.6 Wave 2 integration (5d4e42f, re-baselined here):
-# 753 tests discovered, 752 passing, 1 ignored (the V repro harness
-# `vehicles::registry::tests::v_repro_visible_vehicle_frame`).
+# Live suite after the v0.2.6 Wave 3 W1 regen (983861e, re-baselined here):
+# 757 tests discovered, 756 passing, 1 ignored (the V repro harness
+# `vehicles::registry::tests::v_repro_visible_vehicle_frame`). The four W1
+# district-compilation tests in `city_chunks::district_plan::tests::` are
+# absorbed by that already-selected row, so the selection needs no new row.
 # tools/gate_full.sh asserts those totals exactly, so this header cannot drift
 # away from the suite again. Rationale and the deferred list live in
 # docs/gate-test-selection.md.
 #
-# Curation budget: the rows below select 231 tests, 30.7% of the 753-test live
+# Curation budget: the rows below select 231 tests, 30.6% of the 756-test live
 # suite, against a target of roughly 30% (~225). The kept groups are the ones
 # that regress silently: asset loading, character rigs, vehicles, GTA vitals,
 # map seams/anchors plus the plan filters, editor overrides and render paths.
