@@ -28,6 +28,9 @@ pub enum SoundId {
     BulletWhiz,
     WoodBreak,
     GlassBreak,
+    /// Dry, non-tonal transient for an ordinary bullet strike on a hard
+    /// surface. Exists so metal/concrete hits never borrow a ringing cue.
+    SurfaceImpact,
     FlashRing,
     SmokeHiss,
     CityAmbience,
@@ -56,6 +59,18 @@ impl SoundId {
             | Self::ShotgunShot => Self::SuppressedShot,
             other => other,
         }
+    }
+
+    /// Tonal cue that reads as a whistle or ring rather than an impact: the
+    /// 3.9 kHz tinnitus mask, the flashbang ring, the helmet dink and the
+    /// metallic casing ping. Ordinary surface hits must not select any of
+    /// these. [`Self::BulletWhiz`] is deliberately excluded: it is a 120 ms
+    /// projectile snap that stays reserved for genuine pass-by and ricochet.
+    pub const fn is_ringing_cue(self) -> bool {
+        matches!(
+            self,
+            Self::Tinnitus | Self::FlashRing | Self::HelmetDink | Self::CasingBounce
+        )
     }
 
     /// Relative loudness used by the AI hearing model. Suppressed variants are
@@ -246,36 +261,7 @@ pub struct AudioSystem {
 impl AudioSystem {
     pub fn new() -> Self {
         let manager = AudioManager::<DefaultBackend>::new(AudioManagerSettings::default()).ok();
-        let mut dry = HashMap::new();
-        dry.insert(SoundId::RifleShot, synth::gunshot(false));
-        dry.insert(SoundId::SniperShot, synth::gunshot(true));
-        dry.insert(SoundId::PistolShot, synth::gunshot(false));
-        dry.insert(SoundId::SmgShot, synth::smg_shot());
-        dry.insert(SoundId::ShotgunShot, synth::shotgun_shot());
-        dry.insert(SoundId::HitmarkerBody, synth::hitmarker(false));
-        dry.insert(SoundId::HitmarkerHead, synth::hitmarker(true));
-        dry.insert(SoundId::HelmetDink, synth::helmet_dink());
-        dry.insert(SoundId::Explosion, synth::explosion());
-        dry.insert(SoundId::FootstepSnow, synth::footstep(true));
-        dry.insert(SoundId::FootstepConcrete, synth::footstep(false));
-        dry.insert(SoundId::BulletWhiz, synth::whiz_crack());
-        dry.insert(SoundId::WoodBreak, synth::glass_wood_break(false));
-        dry.insert(SoundId::GlassBreak, synth::glass_wood_break(true));
-        dry.insert(SoundId::FlashRing, synth::flash_ring());
-        dry.insert(SoundId::SmokeHiss, synth::footstep(true));
-        dry.insert(SoundId::CityAmbience, synth::city_ambience_loop());
-        dry.insert(SoundId::NeonBuzz, synth::neon_buzz());
-        dry.insert(SoundId::SkytrainWhoosh, synth::skytrain_whoosh());
-        dry.insert(SoundId::SuppressedShot, synth::suppressed_shot());
-        dry.insert(SoundId::CasingBounce, synth::casing_bounce());
-        dry.insert(SoundId::DryFire, synth::dry_fire());
-        dry.insert(SoundId::MagRelease, synth::reload_click(0));
-        dry.insert(SoundId::MagDraw, synth::reload_click(1));
-        dry.insert(SoundId::MagInsert, synth::reload_click(2));
-        dry.insert(SoundId::BoltRack, synth::reload_click(3));
-        dry.insert(SoundId::MedWrap, synth::med_wrap());
-        dry.insert(SoundId::Splint, synth::splint_crack());
-        dry.insert(SoundId::Tinnitus, synth::tinnitus());
+        let dry = build_dry_bank();
         let muffled = dry
             .iter()
             .map(|(id, data)| (*id, synth::muffle(data)))
@@ -590,6 +576,46 @@ impl AudioSystem {
     }
 }
 
+/// Synthesizes the dry sample bank. Kept independent of the audio backend so
+/// cue definitions (which ID maps to which sample) can be tested on machines
+/// with no output device.
+fn build_dry_bank() -> HashMap<SoundId, StaticSoundData> {
+    let mut dry = HashMap::new();
+    dry.insert(SoundId::RifleShot, synth::gunshot(false));
+    dry.insert(SoundId::SniperShot, synth::gunshot(true));
+    dry.insert(SoundId::PistolShot, synth::gunshot(false));
+    dry.insert(SoundId::SmgShot, synth::smg_shot());
+    dry.insert(SoundId::ShotgunShot, synth::shotgun_shot());
+    dry.insert(SoundId::HitmarkerBody, synth::hitmarker(false));
+    dry.insert(SoundId::HitmarkerHead, synth::hitmarker(true));
+    dry.insert(SoundId::HelmetDink, synth::helmet_dink());
+    dry.insert(SoundId::Explosion, synth::explosion());
+    dry.insert(SoundId::FootstepSnow, synth::footstep(true));
+    dry.insert(SoundId::FootstepConcrete, synth::footstep(false));
+    dry.insert(SoundId::BulletWhiz, synth::whiz_crack());
+    dry.insert(SoundId::WoodBreak, synth::glass_wood_break(false));
+    dry.insert(SoundId::GlassBreak, synth::glass_wood_break(true));
+    // Reuses the concrete transient generator (a ~35 ms low-passed noise
+    // burst): no tonal component, so an ordinary hit cannot ring.
+    dry.insert(SoundId::SurfaceImpact, synth::footstep(false));
+    dry.insert(SoundId::FlashRing, synth::flash_ring());
+    dry.insert(SoundId::SmokeHiss, synth::footstep(true));
+    dry.insert(SoundId::CityAmbience, synth::city_ambience_loop());
+    dry.insert(SoundId::NeonBuzz, synth::neon_buzz());
+    dry.insert(SoundId::SkytrainWhoosh, synth::skytrain_whoosh());
+    dry.insert(SoundId::SuppressedShot, synth::suppressed_shot());
+    dry.insert(SoundId::CasingBounce, synth::casing_bounce());
+    dry.insert(SoundId::DryFire, synth::dry_fire());
+    dry.insert(SoundId::MagRelease, synth::reload_click(0));
+    dry.insert(SoundId::MagDraw, synth::reload_click(1));
+    dry.insert(SoundId::MagInsert, synth::reload_click(2));
+    dry.insert(SoundId::BoltRack, synth::reload_click(3));
+    dry.insert(SoundId::MedWrap, synth::med_wrap());
+    dry.insert(SoundId::Splint, synth::splint_crack());
+    dry.insert(SoundId::Tinnitus, synth::tinnitus());
+    dry
+}
+
 fn load_radio_tracks() -> Vec<RadioTrack> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/radio");
     let entries = match std::fs::read_dir(&root) {
@@ -687,6 +713,32 @@ mod tests {
         );
         assert_eq!(SoundId::MagInsert.suppressed_variant(), SoundId::MagInsert);
         assert!(SoundId::SuppressedShot.noise_radius() < SoundId::RifleShot.noise_radius());
+    }
+
+    #[test]
+    fn surface_impact_is_a_banked_dry_cue_and_ring_cues_stay_ringing() {
+        let bank = build_dry_bank();
+        assert!(
+            bank.contains_key(&SoundId::SurfaceImpact),
+            "ordinary impacts need a real dry sample, not a silent fallback"
+        );
+        assert!(!SoundId::SurfaceImpact.is_ringing_cue());
+        // Intentional ring masks must stay available: helmet ricochet and
+        // flashbang feedback are the positive controls for this fix.
+        for id in [
+            SoundId::Tinnitus,
+            SoundId::FlashRing,
+            SoundId::HelmetDink,
+            SoundId::CasingBounce,
+        ] {
+            assert!(id.is_ringing_cue(), "{id:?} should be a ringing cue");
+            assert!(bank.contains_key(&id), "{id:?} must stay in the bank");
+        }
+        assert!(
+            !SoundId::BulletWhiz.is_ringing_cue(),
+            "the brief projectile snap stays reserved for real pass/ricochet"
+        );
+        assert!(bank.contains_key(&SoundId::BulletWhiz));
     }
 
     #[test]
