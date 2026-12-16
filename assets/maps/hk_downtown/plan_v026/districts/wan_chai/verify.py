@@ -373,6 +373,200 @@ for key, way in DIRECTION.items():
         check('baseline metric moves the right way ' + key, good,
               '%s -> %s' % (mm['before_measured'], mm['after_proposed']))
 
+# ---------------------------------------------------------------- F2: signed port copy == ports.json
+PORT_SIG_FIELDS = ('status', 'signed_by', 'signed_at')
+PORT_GEO_FIELDS = ('pos', 'tangent', 'yaw_deg', 'grade_pct', 'clear_width_m')
+for pr in DJ['ports']:
+    pid = pr['id'].split(':')[-1]
+    live = PORTS[pr['id']]
+    check('F2 port status copy %s' % pid, pr.get('status') == live.get('status'),
+          '%s vs %s' % (pr.get('status'), live.get('status')))
+    check('F2 port signed_by copy %s' % pid, pr.get('signed_by') == live.get('signed_by'),
+          '%s vs %s' % (pr.get('signed_by'), live.get('signed_by')))
+    check('F2 port signed_at copy %s' % pid, pr.get('signed_at') == live.get('signed_at'),
+          '%s vs %s' % (pr.get('signed_at'), live.get('signed_at')))
+    geo = {f: pr.get(f) for f in PORT_GEO_FIELDS}
+    live_geo = {f: live.get(f) for f in PORT_GEO_FIELDS}
+    check('F2 port geometry copy %s' % pid, geo == live_geo,
+          'pos/tangent/yaw/grade/width differ from ports.json')
+    check('F2 port width copy %s' % pid, pr.get('width_m') == live.get('clear_width_m'),
+          '%s vs %s' % (pr.get('width_m'), live.get('clear_width_m')))
+
+# ---------------------------------------------------------------- 20-chunk detail
+COST_MODEL = {
+    'crescent_podium': dict(high=852, hlod=24, signs=5,
+        mats=['HkMosaicTileCream', 'TerrazzoPodiumStone', 'BrutalistBoardConcrete',
+              'CurtainGlassWarm', 'CorrugatedRollShutter', 'SidewalkPavingBlocks']),
+    'stepped_terrace': dict(high=936, hlod=48, signs=5,
+        mats=['HkMosaicTileCream', 'HkMosaicTileTeal', 'TerrazzoPodiumStone', 'BrutalistBoardConcrete',
+              'GraniteRetainingWall', 'CurtainGlassWarm', 'CorrugatedRollShutter', 'SidewalkPavingBlocks']),
+    'perforated_megablock': dict(high=996, hlod=36, signs=2,
+        mats=['BrutalistBoardConcrete', 'HkMosaicTileTeal', 'CurtainGlassModern',
+              'GraniteRetainingWall', 'CorrugatedRollShutter', 'SidewalkPavingBlocks']),
+    'recessed_service_base': dict(high=552, hlod=24, signs=2,
+        mats=['GraniteRetainingWall', 'BrutalistBoardConcrete', 'CorrugatedRollShutter',
+              'CurtainGlassModern', 'SidewalkPavingBlocks']),
+}
+DETAIL = DJ.get('chunk_detail', [])
+chunk_ids = set(c['id'] for c in S['chunks'] if c['district'] == name)
+check('all 20 chunks detailed', len(DETAIL) == 20 and set(r['chunk'] for r in DETAIL) == chunk_ids,
+      '%d rows' % len(DETAIL))
+bad = sorted(set(r for row in DETAIL for r in row['recipe_counts']) - set(COST_MODEL))
+check('every recipe id is a W3 kit id', not bad, ', '.join(bad))
+bad = [r['chunk'] for r in DETAIL if r['disposition'] == 'excluded' and r['masses'] != 0]
+check('excluded chunks carry no massing', not bad, ', '.join(bad))
+bad = [r['chunk'] for r in DETAIL if r['disposition'] == 'reworked' and r['masses'] < 1]
+check('every reworked chunk carries massing', not bad, ', '.join(bad))
+bad = []
+for row in DETAIL:
+    authored = sum(p['doors'] for p in DJ['parcels'] if p['id'] in row['authored_parcels'])
+    expect = authored + (row['masses'] - len(row['authored_parcels']))
+    if row['doors'] != expect:
+        bad.append('%s %d!=%d' % (row['chunk'], row['doors'], expect))
+check('chunk door counts recompute', not bad, ', '.join(bad))
+for row in DETAIL:
+    high = hlod = signs = 0
+    mats = set()
+    for rid, n in row['recipe_counts'].items():
+        c = COST_MODEL[rid]
+        high += c['high'] * n
+        hlod += c['hlod'] * n
+        signs += c['signs'] * n
+        mats.update(c['mats'])
+    got = dict(high_tris=high, hlod_tris=hlod, high_batches=min(12, len(mats)), signs=signs)
+    check('chunk cost recomputes %s' % row['chunk'].split(':')[-1], row['cost'] == got,
+          '%s vs %s' % (row['cost'], got))
+authored_ids = set(p['id'] for p in DJ['parcels'])
+bad = []
+for p in DJ['parcels']:
+    if p.get('recipe') not in COST_MODEL:
+        bad.append(p['id'])
+        continue
+    cx = sum(q[0] for q in p['polygon_xz']) / len(p['polygon_xz'])
+    cz = sum(q[1] for q in p['polygon_xz']) / len(p['polygon_xz'])
+    owner = [r for r in DETAIL if p['id'] in r['authored_parcels']]
+    if len(owner) != 1:
+        bad.append('%s owners=%d' % (p['id'], len(owner)))
+        continue
+    row = owner[0]
+    x0, z0, x1, z1 = row['rect_xz']
+    if not (x0 <= cx < x1 and z0 <= cz < z1):
+        bad.append('%s centroid outside %s' % (p['id'], row['chunk']))
+check('authored parcels resolve to one detailed chunk', not bad, ', '.join(bad))
+covered = set(p for r in DETAIL for p in r['authored_parcels'])
+check('every authored parcel is claimed exactly once', covered == authored_ids,
+      '%d covered' % len(covered))
+
+# ---------------------------------------------------------------- per-chunk envelope
+env = DJ['detail_cost']['per_chunk_envelope']
+hot = max(DETAIL, key=lambda r: (r['cost']['high_tris'], r['cost']['hlod_tris'], r['cost']['high_batches']))
+check('per-chunk high-tris envelope matches detail', env['max_high_tris'] == hot['cost']['high_tris'],
+      '%s %d' % (hot['chunk'], hot['cost']['high_tris']))
+check('per-chunk HLOD stays inside 1500 per parcel',
+      all(r['cost']['hlod_tris'] <= 1500 * max(1, r['masses']) for r in DETAIL))
+check('per-chunk batches stay inside 12 atlas tiles',
+      all(r['cost']['high_batches'] <= 12 for r in DETAIL))
+
+# ---------------------------------------------------------------- valley and link
+valley = [o for o in DJ['open_space'] if o['id'].endswith('long_valley')]
+check('long valley open space present', len(valley) == 1)
+if valley:
+    vpoly = [tuple(q) for q in valley[0]['polygon_xz']]
+    check('long valley area unchanged', abs(area(vpoly) - 10608.0) <= 1.0, '%.1f' % area(vpoly))
+    overlap = [p['id'] for p in DJ['parcels'] if pos_overlap(vpoly, [tuple(q) for q in p['polygon_xz']], 2.0)]
+    check('no parcel fills the long valley', not overlap, ', '.join(overlap))
+links = DJ.get('links', [])
+check('exactly one above-grade link', len(links) == 1, '%d' % len(links))
+if links:
+    l = links[0]
+    run = math.hypot(l['to_pos'][0] - l['from_pos'][0], l['to_pos'][2] - l['from_pos'][2])
+    check('link run matches its two doors', abs(run - l['run_m']) <= 0.1, '%.3f vs %.3f' % (run, l['run_m']))
+    check('link width meets the stair minimum', l['clear_width_m'] >= LIM['min_clear_width_m'][l['mode']])
+    check('link does not enter the valley', l['crosses_valley'] is False and not
+          point_in(((l['from_pos'][0] + l['to_pos'][0]) / 2.0, (l['from_pos'][2] + l['to_pos'][2]) / 2.0),
+                   [tuple(q) for q in valley[0]['polygon_xz']]))
+    origin = [r['chunk'] for r in DETAIL if l['id'] in r['above_grade_links'] and r.get('link_role') == 'origin']
+    landing = [r['chunk'] for r in DETAIL if l['id'] in r['above_grade_links'] and r.get('link_role') == 'landing']
+    check('link has one origin and one landing chunk', len(origin) == 1 and len(landing) == 1,
+          '%s / %s' % (origin, landing))
+
+# ---------------------------------------------------------------- staged seams stay pending
+staged = set(p['id'] for p in P.get('pending_ports', []))
+blob = json.dumps(DJ)
+used = [s for s in staged if s in blob]
+check('no staged seam id is consumed', not used, ', '.join(used))
+check('staged seams remain pending and unbound',
+      all(p['status'] == 'pending' and p['bound'] is False for p in P.get('pending_ports', [])))
+
+# ---------------------------------------------------------------- pose manifest, route replay, cost table
+REPO = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..', '..', '..'))
+CAP = os.path.join(REPO, 'captures', 'v026', 'wan_chai')
+pm_path = os.path.join(CAP, 'pose_manifest.json')
+check('pose manifest present', os.path.exists(pm_path))
+if os.path.exists(pm_path):
+    PM = json.load(open(pm_path))
+    ids = set(p['id'] for p in PM['poses'])
+    need = {'P1_oblique_guideway', 'P2_reverse_service', 'P3_camera_height_walkthrough',
+            'P4_signs_on', 'P5_signs_off', 'P6_in_traffic_observe', 'P7_above_grade_link',
+            'P8_cross_underneath'}
+    check('precision and playable pose ids present', need <= ids, ', '.join(sorted(need - ids)))
+    bad = []
+    for p in PM['poses']:
+        x, z = p['pos'][0], p['pos'][2]
+        if not inside(x, z, DJ['footprint']['bounds']):
+            bad.append(p['id'])
+        if '--cam-pos' not in p.get('cli', ''):
+            bad.append(p['id'] + ' cli')
+    check('every pose sits in the footprint and has a CLI', not bad, ', '.join(bad))
+    on = [p for p in PM['poses'] if p['id'] == 'P4_signs_on'][0]
+    off = [p for p in PM['poses'] if p['id'] == 'P5_signs_off'][0]
+    check('signs on/off share one pose', on['pos'] == off['pos'] and on['yaw_rad'] == off['yaw_rad']
+          and on['pitch_rad'] == off['pitch_rad'] and on.get('signs') == 'on' and off.get('signs') == 'off')
+    check('in-traffic observation is environment-skipped',
+          [p for p in PM['poses'] if p['id'] == 'P6_in_traffic_observe'][0]['status'] == 'environment_skipped')
+
+rp_path = os.path.join(CAP, 'route_replay.json')
+check('route replay present', os.path.exists(rp_path))
+if os.path.exists(rp_path):
+    RR = json.load(open(rp_path))
+    check('route replay station count matches the route', RR['checks']['station_count'] == len(rt['points_xz']))
+    check('route replay recomputes distances', RR['checks']['distance_recomputed_max_delta_m'] <= 0.15,
+          '%.4f m' % RR['checks']['distance_recomputed_max_delta_m'])
+    check('route replay crosses the +7 m level change', RR['checks']['level_change_count'] >= 1)
+
+ct_path = os.path.join(CAP, 'cost_table.json')
+check('cost table present', os.path.exists(ct_path))
+if os.path.exists(ct_path):
+    CT = json.load(open(ct_path))
+    check('cost table has 20 rows', len(CT['per_chunk']) == 20)
+    cmap = {r['chunk']: r for r in CT['per_chunk']}
+    check('cost table matches district detail',
+          all(cmap[r['chunk']]['high_tris'] == r['cost']['high_tris'] and
+              cmap[r['chunk']]['hlod_tris'] == r['cost']['hlod_tris'] and
+              cmap[r['chunk']]['high_batches'] == r['cost']['high_batches'] for r in DETAIL))
+
+fs_path = os.path.join(CAP, 'FIRST_SLICE.md')
+check('first-slice handoff present', os.path.exists(fs_path))
+if os.path.exists(fs_path):
+    fs = open(fs_path).read()
+    check('first slice names the prerequisite and the skip',
+          '5d4e42f' in fs and 'environment-skipped' in fs)
+
+diff_path = os.path.join(CAP, 'port_signature.diff')
+check('port signature diff present', os.path.exists(diff_path))
+if os.path.exists(diff_path):
+    check('port signature diff records status/signed_by', 'status =' in open(diff_path).read())
+
+# ---------------------------------------------------------------- reference protocol
+ref = DJ.get('reference', {})
+schema_files = {f['path']: f for f in SCHEMA['reference_protocol']['files']}
+check('kickoff reference is the assigned D4 look', ref.get('filename') == 'target_look/targetlook3.tiff' and
+      ref.get('sha256') == schema_files['target_look/targetlook3.tiff']['sha256'])
+hand = ref.get('handoff', {})
+check('handoff reference repeats the protocol record',
+      hand.get('filename') == ref.get('filename') and hand.get('sha256') == ref.get('sha256') and
+      all(k in hand for k in ('visible_fact', 'inference', 'design_or_test', 'camera_pose')))
+
 print('')
 print('%s: %d checks, %d failed' % (DISTRICT, COUNT[0], len(FAILS)))
 if FAILS:

@@ -1,174 +1,144 @@
-# Wan Chai (D4) — v0.2.6 Wave 2 lane P9 contract-gate submission
+# Wan Chai (D4) — v0.2.6 Wave 3 detail submission
 
-- Branch: `v026/w2-districts`, base freeze commit `5401be0db8f42f17f9483bd250e050bacfb51c34` (branch `origin/v026/w2-w0`)
+- Branch: `v026/w3-d4-wan-chai`, cut from `5d4e42f47e202809594ef758c18589cfd44e5682`
+  (bundle prerequisite `a900c85`; both commits confirmed present before cutting).
 - Directory: `assets/maps/hk_downtown/plan_v026/districts/wan_chai/`
-- Gate: contract only. Detailing, materials and surveyed measurements wait for the playable gate.
-- Environment: no `/dev/dri`, no `vulkaninfo`, no GPU/Vulkan in this sandbox. Every capture here is a CPU vector greybox; no frame was rendered by the engine.
+- Gate: detail. All 20 owned chunks carry a role, W3 recipe ids, door counts, above-grade
+  links and a per-chunk cost row. No shared JSON, Rust, `main.rs` or gate script is edited.
+- Environment: no `/dev/dri`, no `vulkaninfo`, no Vulkan/GPU, no engine run. Every image in
+  `captures/v026/wan_chai/` is a CPU vector greybox, never an engine frame.
+- First playable slice was handed off in `captures/v026/wan_chai/FIRST_SLICE.md` before the
+  last chunk was dressed, so the D3–D4 and D4–D5 pairs could start.
 
-## 1. Reference log
+## 1. Reference protocol — kickoff and handoff (plan line 24)
 
-| field | value |
-|---|---|
-| filename | `target_look/targetlook3.tiff` |
-| sha256 | `9c51ae4e3a9c566bd6c034cdd2cef79548e70c9505cf1bddf4fd8c7e22e9a198` |
-| provenance | `team_supplied_district_look` |
-| authoritative plan | no |
-| visible fact | An ochre perforated megablock carries a large white 01; a neighbouring tower uses teal and green bracing; a sweeping ochre guideway crosses above a darker road with moving cars, and a long gap opens between the towers. |
-| inference | One identifier per megablock plus a continuous guideway is enough to read the pair; the valley gap, not the tower height, separates the two silhouettes. |
-| resulting design / test | Group two megablocks at the U1 east landing and the R3/R5 node, keep a 108 m open valley between them, use one 01-style identifier per block, and test that a car below stays on the asphalt while a pedestrian crosses the skewed +7 m link. |
-| camera pose | pos `[430.00, 1.70, 150.00]`, yaw `2.43` rad, pitch `0.18` rad, fov `70.0`° |
-| camera note | Proposed oblique guideway pose; unshot, no GPU/Vulkan. |
-| reverse pose | pos `[610.00, 1.70, 300.00]`, yaw `0.6` rad, pitch `0.05` rad |
-
-Reproduce the pose on a GPU host:
-
-```
-cargo run --release -p GTCSA -- --cam-pos 430.0,1.7,150.0 --cam-yaw 2.43 --cam-pitch 0.18 --screenshot wan_chai_ref.png
-```
-
-`target_look/city_plan.png` is a third-party Night City mood reference only. It was not traced and no boundary, coordinate, port or grade here comes from it. No image bytes are copied into this submission.
-
-## 2. Footprint overlay
-
-- Owned footprint (half-open): x[384,896) × z[-256,384)
-- Frozen chunk count: **20** — matches `spines.json` district `hk026:district:wan_chai` (20 chunks) and the committed graph.
-
-| chunk | coord | disposition | reason |
-|---|---|---|---|
-| `hk026:chunk:3,-2` | 3,-2 | `excluded` | As-built zero eligible land in building_lots.json (waterfront or infrastructure reservation); v0.2.6 adds no parcels here. |
-| `hk026:chunk:4,-2` | 4,-2 | `excluded` | As-built zero eligible land in building_lots.json (waterfront or infrastructure reservation); v0.2.6 adds no parcels here. |
-| `hk026:chunk:5,-2` | 5,-2 | `excluded` | As-built zero eligible land in building_lots.json (waterfront or infrastructure reservation); v0.2.6 adds no parcels here. |
-| `hk026:chunk:6,-2` | 6,-2 | `excluded` | As-built zero eligible land in building_lots.json (waterfront or infrastructure reservation); v0.2.6 adds no parcels here. |
-| `hk026:chunk:3,-1` | 3,-1 | `excluded` | As-built zero eligible land in building_lots.json (waterfront or infrastructure reservation); v0.2.6 adds no parcels here. |
-| `hk026:chunk:4,-1` | 4,-1 | `excluded` | As-built zero eligible land in building_lots.json (waterfront or infrastructure reservation); v0.2.6 adds no parcels here. |
-| `hk026:chunk:5,-1` | 5,-1 | `reworked` | Lowland district block rebuilt against R1-R3, its signed border ports and the reference hierarchy. |
-| `hk026:chunk:6,-1` | 6,-1 | `reworked` | Lowland district block rebuilt against R1-R3, its signed border ports and the reference hierarchy. |
-| `hk026:chunk:3,0` | 3,0 | `reworked` | Lowland district block rebuilt against R1-R3, its signed border ports and the reference hierarchy. |
-| `hk026:chunk:4,0` | 4,0 | `reworked` | Lowland district block rebuilt against R1-R3, its signed border ports and the reference hierarchy. |
-| `hk026:chunk:5,0` | 5,0 | `reworked` | Lowland district block rebuilt against R1-R3, its signed border ports and the reference hierarchy. |
-| `hk026:chunk:6,0` | 6,0 | `reworked` | Lowland district block rebuilt against R1-R3, its signed border ports and the reference hierarchy. |
-| `hk026:chunk:3,1` | 3,1 | `reworked` | Lowland district block rebuilt against R1-R3, its signed border ports and the reference hierarchy. |
-| `hk026:chunk:4,1` | 4,1 | `reworked` | Lowland district block rebuilt against R1-R3, its signed border ports and the reference hierarchy. |
-| `hk026:chunk:5,1` | 5,1 | `reworked` | Lowland district block rebuilt against R1-R3, its signed border ports and the reference hierarchy. |
-| `hk026:chunk:6,1` | 6,1 | `reworked` | Lowland district block rebuilt against R1-R3, its signed border ports and the reference hierarchy. |
-| `hk026:chunk:3,2` | 3,2 | `reworked` | Lowland district block rebuilt against R1-R3, its signed border ports and the reference hierarchy. |
-| `hk026:chunk:4,2` | 4,2 | `reworked` | Lowland district block rebuilt against R1-R3, its signed border ports and the reference hierarchy. |
-| `hk026:chunk:5,2` | 5,2 | `reworked` | Lowland district block rebuilt against R1-R3, its signed border ports and the reference hierarchy. |
-| `hk026:chunk:6,2` | 6,2 | `reworked` | Lowland district block rebuilt against R1-R3, its signed border ports and the reference hierarchy. |
-
-Overlay: [overlay.svg](overlay.svg) · [overlay.png](overlay.png)
-
-## 3. Block plan
-
-5 parcels, 1 open space, 11 exclusions. Every parcel is checked against the ground corridor (carriageway half width + 3 m walk for road/tram, + 1 m for walk/stair) and against every other parcel.
-
-| parcel | use | polygon XZ | area m² | levels m | silhouette | frontage | doors |
-|---|---|---|---|---|---|---|---|
-| `megablock_west` | megablock | [[416, 36], [486, 36], [486, 100], [416, 100]] | 4480 | [0.1, 14.0] | `perforated_brutalist_megablock` | `U1` | 4 |
-| `megablock_east` | megablock | [[600, 80], [676, 80], [676, 160], [600, 160]] | 6080 | [0.1, 14.0] | `braced_megablock` | `R5` | 5 |
-| `megablock_r3r5` | megablock | [[744, 130], [820, 130], [820, 174], [744, 174]] | 3344 | [0.1, 14.0] | `perforated_brutalist_megablock` | `R3`, `R5` | 4 |
-| `workshop_west` | low_workshop | [[500, 146], [560, 146], [560, 170], [500, 170]] | 1440 | [0.1, 7.0] | `low_workshop` | `R3` | 3 |
-| `workshop_east` | low_workshop | [[600, 164], [640, 164], [640, 196], [600, 196]] | 1280 | [0.1, 7.0] | `low_workshop` | `R5` | 2 |
-
-Parcel reasons:
-
-- `megablock_west` — Tall megablock at the U1 east approach; one 01-style identifier, perforated ochre panels, 11 m clear of U1.
-- `megablock_east` — Second megablock at the R2/R5 transit node; teal bracing distinguishes it from the ochre block without changing height.
-- `megablock_r3r5` — Third megablock at the R3/R5 node; its east face closes the long valley without bridging it.
-- `workshop_west` — Low workshop on the valley edge; two floors, no identifier, so the megablock silhouettes stay distinct.
-- `workshop_east` — Low workshop between the east megablock and R5; the skewed +7 m link lands on its roof-level door.
-
-Open space:
-
-- `long_valley` — [[496, 40], [600, 40], [600, 142], [496, 142]], 10608 m² at 0.1 m. Continuous valley floor between the west and east megablocks; U1 east ramp passes 10.5 m overhead at the west edge, so the valley stays one public surface and the long view is preserved.
-
-Exclusions:
-
-| kind | ref | reason |
+| field | kickoff | handoff |
 |---|---|---|
-| `chunk` | `hk026:chunk:3,-2` | As-built zero eligible land (waterfront reservation); no parcels added. |
-| `chunk` | `hk026:chunk:4,-2` | As-built zero eligible land (waterfront reservation); no parcels added. |
-| `chunk` | `hk026:chunk:5,-2` | As-built zero eligible land (waterfront reservation); no parcels added. |
-| `chunk` | `hk026:chunk:6,-2` | As-built zero eligible land (waterfront reservation); no parcels added. |
-| `chunk` | `hk026:chunk:3,-1` | As-built zero eligible land (waterfront reservation); no parcels added. |
-| `chunk` | `hk026:chunk:4,-1` | As-built zero eligible land (waterfront reservation); no parcels added. |
-| `swept_corridor` | `hk026:edge:R1` | Waterfront trunk reservation: 20 m carriageway plus 3 m walk each side. |
-| `swept_corridor` | `hk026:edge:R2` | Tram arterial reservation: 20 m carriageway plus 3 m walk each side. |
-| `swept_corridor` | `hk026:edge:R3` | Inner urban trunk reservation: 16 m carriageway plus 3 m walk each side. |
-| `swept_corridor` | `hk026:edge:R5` | East ascent reservation: 9 m carriageway plus 3 m walk each side. |
-| `swept_corridor` | `hk026:edge:U1` | W0 upper road reservation at +14.1 m. |
+| filename | `target_look/targetlook3.tiff` | `target_look/targetlook3.tiff` |
+| sha256 | `9c51ae4e3a9c566bd6c034cdd2cef79548e70c9505cf1bddf4fd8c7e22e9a198` | same |
+| provenance / authority | `team_supplied_district_look`, not a plan | same |
+| one visible fact | An ochre perforated megablock carries a large white `01`; a neighbouring tower uses teal and green bracing; a sweeping ochre guideway crosses above a darker road with cars, and a long gap opens between the towers. | The `01`, the teal bracing silhouette, the guideway over the darker road and the valley gap all still read at handoff. |
+| one inference | One identifier per megablock plus a continuous guideway is enough to read the pair; the valley gap, not the tower height, separates the two silhouettes. | The guideway and the gap, not tower height, are the district signature; a tower filling the gap would erase it. |
+| resulting design / test | Group megablocks at the U1 landing and R3/R5 node, keep a long valley, use one `01` identifier per block, and test a car below staying on the asphalt while a pedestrian crosses the +7 m link. | Keep the 108 × 102 m valley unbridged, keep one identifier per megablock, and replay the drive + above/below walk. |
+| matching in-engine pose | `--cam-pos 430,1.7,150 --cam-yaw 2.43 --cam-pitch 0.18` | same pose (P0/P1 in the pose manifest) |
 
-## 4. Profile
+`target_look/city_plan.png` (`f95c4e7e9c250d3090df66a874acf955461b0f19cf981312a4da9a34b02c9b57`)
+was opened at kickoff and again at handoff as **mood only**. Visible fact: a few bright yellow
+arterial ribbons and red service icons carry the hierarchy over dense dark blocks. Inference:
+one continuous bright guideway reads better than block-by-block decoration. Design/test: keep
+one uninterrupted guideway ribbon over darker blocks and test it at night. It was never traced,
+digitised, used as a base map or redistributed; the SVG remains the sole layout authority.
 
-- Route: `d4_upper_approach`
-- Surfaces: `hk026:surface:U1`, `hk026:surface:u1_ramp_east`
-- U1 east approach descends on a curve to the 0.1 m datum at max 8.89 % (ramp limit 15 %). The skewed link over the valley service lane is a stair: 6.9 m rise over a 42 m run, 16.4 %, inside the 60 % stair limit, and it clears the 6.0 m lane below.
+No reference image bytes are copied into this submission.
+
+## 2. Footprint
+
+- Owned footprint (half-open): x `[384,896)` × z `[-256,384)`, 20 chunks, 128 m grid.
+- Matches `spines.json` district `hk026:district:wan_chai` (20 chunks) and `geography.rs`.
+- 6 chunks excluded (waterfront/infrastructure; zero eligible land), 14 reworked.
+
+Detailed chunk roles and costs are in section 4. Overlay:
+[overlay.svg](overlay.svg) · [overlay.png](overlay.png).
+
+## 3. Per-chunk recipe table (20 rows)
+
+Recipe ids are the W3 kit ids from `crates/GTCSA/src/city_chunks/kit_w3.rs`
+(`crescent_podium`, `stepped_terrace`, `perforated_megablock`, `recessed_service_base`).
+`masses` is the number of W3 massing instances originating in that chunk; `doors` includes
+the authored parcel doors. Cost is the W3 kit census (section 7), not an engine measurement.
+
+| chunk | disposition | role | W3 recipes | masses | doors | max h (m) | high tris | HLOD tris | batches | signs |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `3,-2` | excluded | waterfront_reservation | — | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `4,-2` | excluded | waterfront_reservation | — | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `5,-2` | excluded | waterfront_reservation | — | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `6,-2` | excluded | waterfront_reservation | — | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `3,-1` | excluded | waterfront_transition | — | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `4,-1` | excluded | waterfront_transition | — | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `5,-1` | reworked | r2_r5_north_gateway | `perforated_megablock` ×1, `stepped_terrace` ×1, `recessed_service_base` ×1 | 3 | 3 | 52 | 2,484 | 108 | 9 | 9 |
+| `6,-1` | reworked | r2_waterfront_frontage | `stepped_terrace` ×2, `recessed_service_base` ×1 | 3 | 3 | 34 | 2,424 | 120 | 9 | 12 |
+| `3,0` | reworked | u1_east_landing_valley_west | `perforated_megablock` ×1, `stepped_terrace` ×1, `recessed_service_base` ×1 | 3 | 6 | 52 | 2,484 | 108 | 9 | 9 |
+| `4,0` | reworked | valley_floor_r2_frontage | `perforated_megablock` ×1, `stepped_terrace` ×1, `recessed_service_base` ×1 | 3 | 7 | 52 | 2,484 | 108 | 9 | 9 |
+| `5,0` | reworked | u1_east_ramp_foot | `perforated_megablock` ×1, `crescent_podium` ×1 | 2 | 2 | 52 | 1,848 | 60 | 9 | 7 |
+| `6,0` | reworked | east_valley_head | `crescent_podium` ×1, `recessed_service_base` ×1 | 2 | 2 | 46 | 1,404 | 48 | 8 | 7 |
+| `3,1` | reworked | r3_south_frontage | `stepped_terrace` ×1, `recessed_service_base` ×1 | 2 | 2 | 34 | 1,488 | 72 | 9 | 7 |
+| `4,1` | reworked | low_workshop_pair | `recessed_service_base` ×2, `stepped_terrace` ×1 | 3 | 6 | 34 | 2,040 | 96 | 9 | 9 |
+| `5,1` | reworked | r3_r5_approach | `stepped_terrace` ×1, `crescent_podium` ×1 | 2 | 2 | 46 | 1,788 | 72 | 8 | 10 |
+| `6,1` | reworked | r3_r5_transit_node | `perforated_megablock` ×1, `crescent_podium` ×1 | 2 | 5 | 52 | 1,848 | 60 | 9 | 7 |
+| `3,2` | reworked | r3_south_edge | `stepped_terrace` ×1, `recessed_service_base` ×1 | 2 | 2 | 34 | 1,488 | 72 | 9 | 7 |
+| `4,2` | reworked | wc_ml_ramp_approach | `crescent_podium` ×1, `stepped_terrace` ×1 | 2 | 2 | 46 | 1,788 | 72 | 8 | 10 |
+| `5,2` | reworked | wc_ml_ramp_head | `perforated_megablock` ×1, `recessed_service_base` ×1 | 2 | 2 | 52 | 1,548 | 60 | 6 | 4 |
+| `6,2` | reworked | r5_east_climb | `crescent_podium` ×1, `recessed_service_base` ×1 | 2 | 2 | 46 | 1,404 | 48 | 8 | 7 |
+
+Every reworked chunk has at least one mass; every excluded chunk has none. Each mass is at
+least a 30 m service base, the three transit nodes reach 52 m, and only the U1 landing and the
+R3/R5 node carry tall brutalist megablocks.
+
+## 4. Block plan and the long valley
+
+| parcel | W3 recipe | use | polygon XZ | area m² | levels m | silhouette | frontage | doors |
+|---|---|---|---|---|---:|---|---|---:|
+| `megablock_west` | `perforated_megablock` | megablock | [[416,36],[486,36],[486,100],[416,100]] | 4,480 | 0.1–52.0 | `perforated_brutalist_megablock` | U1 | 4 |
+| `megablock_east` | `perforated_megablock` | megablock | [[600,80],[676,80],[676,160],[600,160]] | 6,080 | 0.1–52.0 | `braced_megablock` | R5 | 5 |
+| `megablock_r3r5` | `perforated_megablock` | megablock | [[744,130],[820,130],[820,174],[744,174]] | 3,344 | 0.1–52.0 | `perforated_brutalist_megablock` | R3, R5 | 4 |
+| `workshop_west` | `recessed_service_base` | low_workshop | [[500,146],[560,146],[560,170],[500,170]] | 1,440 | 0.1–30.0 | `low_workshop` | R3 | 3 |
+| `workshop_east` | `recessed_service_base` | low_workshop | [[600,164],[640,164],[640,196],[600,196]] | 1,280 | 0.1–30.0 | `low_workshop` | R5 | 2 |
+
+The contract version listed 14 m for every parcel; that was a deck level, not a silhouette
+height. Detailing raises the three megablocks to the W3 `perforated_megablock` census (52 m) and
+the two workshops to the `recessed_service_base` census (30 m), so "tall at transit nodes, low
+workshops between them" is now true in the data. Footprints, areas, clearances and doors are
+unchanged.
+
+**Valley correction.** The contract version claimed two skewed links. A second link could only
+cross the protected valley, so this submission keeps **one** door-to-door link and states it:
+
+- `hk026:link:valley_workshop_roof`, stair, +7.0 m, from `wc:door:workshop_east:roof`
+  `(620,7.0,164)` to `wc:door:megablock_east:south-upper` `(648,7.0,160)`, run 28.28 m,
+  0.0 % grade, 2.4 m clear width, 6.0 m clear below, `crosses_valley=false`.
+- The `long_valley` open space stays `[[496,40],[600,40],[600,142],[496,142]]`, 10,608 m² at
+  0.1 m, 108 × 102 m, unbridged. No parcel overlaps it and the link stops at its edge.
+
+W3 must publish an upper-door socket on `workshop_east` and `megablock_east`; the district data
+names both doors so the link cannot become a free-standing span.
+
+## 5. Profile
 
 | from | y m | to | y m | via | mode | run m | avg grade % | max grade % | limit % | width m | source |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| upper | 14.1 | ground | 0.1 | u1_ramp_east, 157.5 m at max 8.89 % | `ramp` | 157.52 | 8.89 | 8.89 | 15 | 7.00 | graph |
-| ground | 0.1 | terrace | 7.0 | skewed door-to-door stair over the valley service lane, 42 m run | `stair` | 42.00 | 16.40 | 16.40 | 60 | 2.40 | proposed |
+|---|---|---|---:|---|---|---:|---:|---:|---:|---:|---|
+| upper | 14.1 | ground | 0.1 | `u1_ramp_east`, 157.5 m at max 8.89 % | `ramp` | 157.52 | 8.89 | 8.89 | 15 | 7.00 | graph |
+| ground | 0.1 | terrace | 7.0 | one skewed door-to-door stair over the valley service lane, 28.28 m run | `stair` | 28.28 | 0.00 | 0.00 | 60 | 2.40 | proposed |
 
-## 5. Neighbour ports
+The stair is level because both named doors sit on the +7.0 m workshop/megablock terrace; the
+6.9 m rise is taken by the block cores, not by the link. It clears the 6.0 m lane below.
 
-### `hk026:port:admiralty-wan-chai:walk-primary`
+## 6. Neighbour ports and F2 countersignature
 
-| field | value |
-|---|---|
-| pair_id | `hk026:pair:admiralty-wan-chai` |
-| edge_id | `hk026:edge:walk_admiralty_wc_queensway` |
-| mode / level | `walk` / `ground` |
-| station_m | 16.4924 |
-| pos (XYZ) | [384.00, 0.10, 124.00] |
-| tangent | [0.970143, 0.000000, 0.242536] |
-| yaw_deg | 14.0362 |
-| grade_pct | 0.0 (limit 8) |
-| clear_width_m | 4.0 (min 2.4) |
-| surface_id / kind | `hk026:surface:walk_admiralty_wc_queensway` / `ribbon` |
-| owner → affected | `admiralty` → `wan_chai` |
-| status / signed_by | `proposed` / `null` |
-| replaced_by | `null` |
-| crossing_test_id | `HK026-PORT-ADMIRALTY_WAN_CHAI-WALK_PRIMARY` |
+Both ports in `district.json#ports[]` now copy `ports.json` revision 2 exactly: `status=signed`,
+`signed_by` in the revision-2 order and the frozen `signed_at=2026-12-16`. Position, tangent,
+yaw, grade and width are unchanged. Nothing else in those records changed.
 
-Both-side crossing test — march the frozen edge 12 m either side of the port station at 0.05 m, interpolate the border-plane crossing, compare with the signed sample, then repeat reversed:
+| seam | port | status | signed_by (rev-2 order) | signed_at | countersigned in |
+|---|---|---|---|---|---|
+| admiralty ↔ wan_chai | `hk026:port:admiralty-wan-chai:walk-primary` | `signed` | `["admiralty","wan_chai"]` | `2026-12-16` | `district.json#ports[0]`, this row |
+| wan_chai ↔ mid_levels | `hk026:port:wan-chai-mid-levels:road` | `signed` | `["wan_chai","mid_levels"]` | `2026-12-16` | `district.json#ports[1]`, this row |
 
-- **owner → neighbour**: from `[372.3583, 0.1, 121.0896]` (admiralty) at yaw 14.0362° over 24.00 m to `[395.6417, 0.1, 126.9104]` (wan_chai). Crossing at station 0.0000 m from the signed station, position delta 0.0000 m, along-border offset 0.0000 m, surface `hk026:surface:walk_admiralty_wc_queensway`, level `ground`, grade 0.0000 %, rise 0.000 m vs 0.000 m, clear width 4.00 m → **PASS**
-- **neighbour → owner**: from `[395.6417, 0.1, 126.9104]` (wan_chai) at yaw -165.9638° over 24.00 m to `[372.3583, 0.1, 121.0896]` (admiralty). Crossing at station 0.0000 m from the signed station, position delta 0.0000 m, along-border offset 0.0000 m, surface `hk026:surface:walk_admiralty_wc_queensway`, level `ground`, grade 0.0000 %, rise 0.000 m vs -0.000 m, clear width 4.00 m → **PASS**
+Full machine diff: `captures/v026/wan_chai/port_signature.diff`.
 
-Verdict: **pass**, symmetric (yaw reversed within 1e-6°): **True**. Resample of the frozen edge reproduces the signed sample: pos Δ 0.000000 m, yaw Δ 0.000043°, grade Δ 0.000000 % — inside the 0.25 m / 0.05 m / 0.05 % tolerances.
+Both-side crossing tests are unchanged and still pass: the walk seam at
+`(384.0, 0.1, 124.0)`, station 16.4924 m, 4.0 m wide, 0.0 %; the ramp seam at
+`(700.4444, 3.7778, 384.0)`, station 34.8294 m, 9.0 m wide, 10.8465 %. The two staged seams
+(`hk026:pending:admiralty-wan-chai:upper` on U1, `hk026:pending:wan-chai-mid-levels:road-east`
+on R5) stay `pending`, `bound=false`, and no id from either appears in this submission. No W0
+request is raised because no port change is needed.
 
-### `hk026:port:wan-chai-mid-levels:road`
+## 7. Route replay and playable proof
 
-| field | value |
-|---|---|
-| pair_id | `hk026:pair:wan-chai-mid-levels` |
-| edge_id | `hk026:edge:wc_ml_ramp` |
-| mode / level | `ramp` / `terrace` |
-| station_m | 34.8294 |
-| pos (XYZ) | [700.44, 3.78, 384.00] |
-| tangent | [-0.215666, 0.107833, 0.970495] |
-| yaw_deg | 102.5288 |
-| grade_pct | 10.8465 (limit 15) |
-| clear_width_m | 9.0 (min 2.4) |
-| surface_id / kind | `hk026:surface:wc_ml_ramp` / `ramp` |
-| owner → affected | `wan_chai` → `mid_levels` |
-| status / signed_by | `proposed` / `null` |
-| replaced_by | `null` |
-| crossing_test_id | `HK026-PORT-WAN_CHAI_MID_LEVELS-ROAD` |
-
-Both-side crossing test — march the frozen edge 12 m either side of the port station at 0.05 m, interpolate the border-plane crossing, compare with the signed sample, then repeat reversed:
-
-- **owner → neighbour**: from `[703.0476, 2.4762, 372.2858]` (wan_chai) at yaw 102.5288° over 24.00 m to `[697.8413, 5.0794, 395.7142]` (mid_levels). Crossing at station 0.0000 m from the signed station, position delta 0.0000 m, along-border offset 0.0000 m, surface `hk026:surface:wc_ml_ramp`, level `terrace`, grade 10.8465 %, rise 2.603 m vs 2.603 m, clear width 9.00 m → **PASS**
-- **neighbour → owner**: from `[697.8413, 5.0794, 395.7142]` (mid_levels) at yaw -77.4712° over 24.00 m to `[703.0476, 2.4762, 372.2858]` (wan_chai). Crossing at station 0.0000 m from the signed station, position delta 0.0000 m, along-border offset 0.0000 m, surface `hk026:surface:wc_ml_ramp`, level `terrace`, grade 10.8465 %, rise -2.603 m vs -2.603 m, clear width 9.00 m → **PASS**
-
-Verdict: **pass**, symmetric (yaw reversed within 1e-6°): **True**. Resample of the frozen edge reproduces the signed sample: pos Δ 0.000053 m, yaw Δ 0.000008°, grade Δ 0.000000 % — inside the 0.25 m / 0.05 m / 0.05 % tolerances.
-
-## 6. Greybox route capture
-
-Mode `mixed`, 10 stations, 600 m total. Captures: [route_capture.svg](route_capture.svg) · [route_capture.png](route_capture.png) · [route_capture.json](route_capture.json).
+Mode `mixed`, 10 stations, 599.5 m total. Full machine record:
+`captures/v026/wan_chai/route_replay.json`; capture `route_capture.svg` / `route_capture.png`.
 
 | # | XZ | station m | level m | leg | camera `--cam-pos` | `--cam-yaw` |
-|---|---|---|---|---|---|---|
+|---|---|---|---:|---|---|---|
 | S0 | [562, 69] | 0.0 | 14.10 | `start` | `[562, 15.8, 69]` | `1.8034` |
 | S1 | [600, 60] | 39.1 | 10.60 | `drive:u1_ramp_east` | `[600, 12.3, 60]` | `1.7682` |
 | S2 | [650, 50] | 90.1 | 6.10 | `drive:u1_ramp_east` | `[650, 7.8, 50]` | `1.7798` |
@@ -180,35 +150,128 @@ Mode `mixed`, 10 stations, 600 m total. Captures: [route_capture.svg](route_capt
 | S8 | [680, 300] | 515.4 | 0.10 | `walk` | `[680, 1.8, 300]` | `-0.0476` |
 | S9 | [676, 384] | 599.5 | 3.80 | `walk` | `[676, 5.5, 384]` | `-0.0476` |
 
-Drive U1 east approach down u1_ramp_east; walk the skewed link at +7 m over the valley lane; cross underneath at grade; continue to the wan-chai/mid-levels road port.
+Playable proof (plan line 132):
 
-The greybox was walked/driven as a CPU vector pass: station spacing, level per station and the traversal of every leg were checked against the frozen edges. It was not walked in the engine, because this sandbox has no GPU/Vulkan surface; every row above can be re-shot with the listed `--cam-pos` / `--cam-yaw` on a GPU host.
+| proof | route / pose | result |
+|---|---|---|
+| follow the curved approach while another car stays on the asphalt | drive S0→S3; observe R2 from `--cam-pos 650,7.8,50 --cam-yaw -2.01 --cam-pitch -0.25` | **environment-skipped**, no engine run; route and pose recorded |
+| walk between two blocks above grade | S5 `--cam-pos 620,8.7,145 --cam-yaw 0.5191 --cam-pitch 0` on the +7 m link | CPU vector greybox pass; the link joins two named doors |
+| cross underneath | S6 `--cam-pos 640,1.8,180 --cam-yaw 1.0603 --cam-pitch 0` | CPU vector greybox pass; 6.0 m clear below |
+| signs and LODs from both sides | S4 valley side and S6 south side, signs on/off pair | **environment-skipped** for the engine pass; pose pair recorded |
 
-## 7. Measured baseline
+## 8. Pose manifest and precision set
+
+Machine record: `captures/v026/wan_chai/pose_manifest.json`. All 11 poses sit inside the
+footprint and carry a `--cam-pos/--cam-yaw/--cam-pitch/--screenshot` command.
+
+| # | id | purpose | camera | yaw / pitch | status |
+|---|---|---|---|---|---|
+| P0 | `P0_kickoff_reference` | reference protocol | 430, 1.7, 150 | 2.43 / 0.18 | skipped |
+| P1 | `P1_oblique_guideway` | precision: oblique guideway | 430, 1.7, 150 | 2.43 / 0.18 | CPU greybox |
+| P2 | `P2_reverse_service` | precision: reverse / service view | 610, 1.7, 300 | 0.60 / 0.05 | CPU greybox |
+| P3 | `P3_camera_height_walkthrough` | precision: camera-height walk | 650, 1.7, 100 | −0.588 / 0 | CPU greybox |
+| P4 | `P4_signs_on` | precision: signs on | 620, 1.7, 145 | 0.5191 / 0 | CPU greybox |
+| P5 | `P5_signs_off` | precision: signs off (same pose) | 620, 1.7, 145 | 0.5191 / 0 | skipped |
+| P6 | `P6_in_traffic_observe` | playable proof: car on asphalt | 650, 7.8, 50 | −2.01 / −0.25 | skipped |
+| P7 | `P7_above_grade_link` | playable proof: above grade | 620, 8.7, 145 | 0.5191 / 0 | CPU greybox |
+| P8 | `P8_cross_underneath` | playable proof: cross underneath | 640, 1.8, 180 | 1.0603 / 0 | CPU greybox |
+| P9 | `P9_valley_side_lod` | signs / LOD from valley side | 650, 1.8, 100 | −0.588 / 0 | skipped |
+| P10 | `P10_south_side_lod` | signs / LOD from south side | 640, 1.8, 180 | 1.0603 / 0 | skipped |
+
+CPU vector captures in `captures/v026/wan_chai/`:
+[precision_oblique_guideway.png](../../../../../../captures/v026/wan_chai/precision_oblique_guideway.png),
+[precision_reverse_service.png](../../../../../../captures/v026/wan_chai/precision_reverse_service.png),
+[precision_walkthrough.png](../../../../../../captures/v026/wan_chai/precision_walkthrough.png),
+[precision_signs_on.png](../../../../../../captures/v026/wan_chai/precision_signs_on.png),
+[precision_signs_off.png](../../../../../../captures/v026/wan_chai/precision_signs_off.png).
+
+## 9. Five baseline metrics (before / after)
 
 | metric | before (measured) | after (proposed) | source |
-|---|---|---|---|
-| longest blank eligible frontage (m) | 128.0 | 40.0 | v024_world_fixture.json#frontage max(longest_blank_m) over the district chunks |
-| frontage served by doors or active uses (%) | 26.65 | 56.0 | v024_world_fixture.json#frontage 100*sum(covered_frontage_m)/sum(buildable_frontage_m) over the district chunks |
-| playable level changes | 0 | 1 | metamap.json nodes at y>=0.5 m excluding named flyovers |
-| distinct silhouettes | 5 | 8 | building_lots.json archetypes over the district chunks plus the parcel silhouettes that replace covered lots |
-| public dead ends | 1 | 0 | metamap.json lane nodes of degree 1 inside the district, map-edge stubs excluded |
+|---|---:|---:|---|
+| longest blank eligible frontage (m) | 128.0 | 40.0 | `v024_world_fixture.json#frontage` over the 20 chunks |
+| frontage served by doors or active uses (%) | 26.65 | 56.0 | same table, `sum(covered)/sum(buildable)` |
+| playable level changes | 0 | 1 | `metamap.json` nodes ≥ 0.5 m, flyovers excluded |
+| distinct silhouettes | 5 | 8 | `building_lots.json` archetypes + parcel silhouettes |
+| public dead ends | 1 | 0 | `metamap.json` lane nodes of degree 1 |
 
-## 8. District obligations
+All five baselines are recomputed by `verify.py` from the shipped as-built files; the after
+values are proposals, not engine measurements.
 
-| requirement | how this block plan meets it |
-|---|---|
-| tall brutalist megablocks at transit nodes | three 14 m megablocks at the U1 landing and the R2/R5 and R3/R5 nodes |
-| low workshops between | two 7 m workshops on the valley edge; no identifier, no tall silhouette |
-| skewed links only between doors | two skewed links, each from a named door to a named door; no free-standing span |
-| preserve the long valley | 108 x 102 m open valley between the west and east megablocks |
-| use U1's east approach | the drive route lands at (562,69) and descends u1_ramp_east past the west megablock |
+## 10. Cost — per chunk and envelope (not a district total that hides a hot chunk)
 
-## 9. Local verification
+Model: the W3 kit census per recipe (`crescent_podium` 852 high / 24 HLOD / 5 signs;
+`stepped_terrace` 936 / 48 / 5; `perforated_megablock` 996 / 36 / 2;
+`recessed_service_base` 552 / 24 / 2), applied to each chunk's `recipe_counts`. Batches are
+the union of the recipe material sets capped at the 12 atlas tiles.
 
-`python3 verify.py` recomputes the footprint, chunk count, parcel areas and clearances, the profile grades, both port samples with both-side crossing tests, and the route stations from the frozen `spines.json` / `ports.json`. Last run: **88 checks, PASS**.
+| measure | value |
+|---|---:|
+| masses across the district | 33 |
+| high triangles across the district | 26,520 |
+| HLOD triangles across the district | 1,104 |
+| doors across the district | 46 |
+| signs across the district | 114 |
+| **max high tris in one chunk (hot)** | **2,484** (`5,-1`, tied with `3,0` and `4,0`) |
+| max HLOD tris in one chunk | 120 (`6,-1`) |
+| max high batches in one chunk | 9 |
+| max signs in one chunk | 12 (`6,-1`) |
 
-## 10. Open items for W0 / W1
+Per-chunk rows are in section 3 and `captures/v026/wan_chai/cost_table.json`. Per-chunk
+envelope: 2,484 high tris, 120 HLOD tris, 9 batches, 12 signs. The HLOD budget is 1,500 per
+parcel (the 120 is spread over three parcels); the high-batch budget is 64 submissions. No
+single chunk approaches either, and the hot chunk is named rather than averaged away.
 
-- No change is requested to the shared `plan_v026/{schema,ports,spines}.json`. The eight-row D-survey reconciliation table is filed in `../mid_levels/w0_port_reconciliation.json`.
+## 11. Environment-skip list
 
+| id | item | why |
+|---|---|---|
+| ES-01 | curved-approach in-traffic observation (P6) | no GPU/Vulkan and no engine run; a car AI cannot be observed here |
+| ES-02 | signs-off capture (P5) | the build exposes no sign-emission switch; W3 sign ownership is a compile-time pass |
+| ES-03 | LOD transitions from both sides (P9/P10) | needs the engine renderer; only CPU vector greybox is available |
+| ES-04 | all five precision captures (P1–P5) | no GPU/Vulkan; the PNGs are diagrams, not frames |
+
+## 12. Local verification
+
+`python3 verify.py` now runs **156 checks, 0 failed**: the original 88-check contract baseline
+plus 68 new checks. New checks assert:
+
+- `district.json#ports[]` copy equals `ports.json` for `status`, `signed_by`, `signed_at`,
+  `pos`, `tangent`, `yaw_deg`, `grade_pct` and `clear_width_m`/`width_m` (F2);
+- all 20 chunks are detailed exactly once, W3 recipe ids are valid, excluded chunks have no
+  massing, reworked chunks have massing, door counts and per-chunk costs recompute;
+- the per-chunk envelope matches the detail and stays inside the per-parcel HLOD and
+  12-tile batch limits;
+- the long valley is unbridged and no parcel fills it; the one link joins one origin and one
+  landing door outside the valley;
+- no staged R5/U1 id is consumed and both pending seams remain `pending`/`bound=false`;
+- the pose manifest contains the precision set and the signs on/off pair, and the in-traffic
+  pose is marked environment-skipped;
+- the route replay recomputes its station table and crosses the +7 m level change;
+- the cost table and the first-slice handoff exist and agree;
+- the kickoff and handoff reference records match the assigned D4 look and its SHA-256.
+
+Full output: `captures/v026/wan_chai/verify_output.txt`.
+
+## 13. Staged seams and write set
+
+- R5 (`hk026:pending:wan-chai-mid-levels:road-east`) and U1
+  (`hk026:pending:admiralty-wan-chai:upper`) remain pending and unusable. No parcel, link,
+  route or pose binds either id. No promotion is requested.
+- Writes are confined to `assets/maps/hk_downtown/plan_v026/districts/wan_chai/**` and
+  `captures/v026/wan_chai/**`. No shared JSON, Rust, `main.rs`, gate script, generator or
+  private traffic layer was created or edited.
+
+## 14. Bundle
+
+At handoff the branch is committed locally and exported as a thin bundle with prerequisite
+`5d4e42f47e202809594ef758c18589cfd44e5682`. Bundle path, SHA-256 and `git bundle verify`
+output are recorded in the final task report; the bundle is not committed to the repository.
+
+## 15. Open items
+
+- W0: none. The two signed ports and both staged seams are used exactly as frozen.
+- W3: publish the two upper-door sockets named in section 4 and the sign-emission control
+  needed by P5.
+- W1/W4: the three megablock heights (52 m) and two workshop heights (30 m) are design
+  proposals for the detail gate; they do not move any footprint, port or level change.
