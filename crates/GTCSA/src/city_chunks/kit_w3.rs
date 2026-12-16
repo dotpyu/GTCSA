@@ -25,8 +25,9 @@
 //! walls, collapses corniche duplicates and snaps the survivors to a measured
 //! beat.
 //!
-//! The module is a development slice: [`crate::city_chunks::mod`] only uploads
-//! it when `GTCSA_PILOT_BLOCK=1`, so the release world is unchanged.
+//! The module is verification scaffolding: [`crate::city_chunks::mod`] only
+//! uploads it in the crate's test build, so a release binary never includes it
+//! and the release world is unchanged.
 
 #![allow(dead_code)]
 

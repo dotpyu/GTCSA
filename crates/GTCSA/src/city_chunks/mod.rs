@@ -20,8 +20,10 @@ pub mod archetypes;
 pub mod district_plan;
 pub mod frontage;
 pub mod geography;
+#[cfg(test)]
 pub mod kit_w3;
 pub mod massing_proto;
+#[cfg(test)]
 pub mod pilot;
 pub mod street_net;
 
@@ -324,6 +326,7 @@ pub fn expansion_colliders() -> Vec<ExpansionCollider> {
 /// The compiled street surface answers first (it carries the ramp and curb), and
 /// the flat expansion plate answers everywhere else.
 pub fn ground_height_at(x: f32, z: f32) -> Option<f32> {
+    #[cfg(test)]
     if pilot::pilot_enabled() {
         if let Some(height) = pilot::compile_pilot().ground_height_at(x, z) {
             return Some(height);
@@ -385,17 +388,20 @@ pub fn world_digest() -> &'static str {
     district_plan::compile().digest()
 }
 
-/// The pilot block's own deterministic fixture (development selector only).
+/// The pilot block's own deterministic fixture (test-build verification path).
+#[cfg(test)]
 pub fn pilot_fixture_json() -> &'static str {
     pilot::compile_pilot().fixture_json()
 }
 
 /// Compile-order digest of the pilot fixture.
+#[cfg(test)]
 pub fn pilot_digest() -> &'static str {
     pilot::compile_pilot().digest()
 }
 
 /// Measured W3 pilot-kit census (parcels, budgets, signs, frontage).
+#[cfg(test)]
 pub fn pilot_kit_stats() -> &'static kit_w3::W3KitStats {
     &kit_w3::compile_pilot_kit().stats
 }
@@ -425,6 +431,19 @@ pub struct CityChunkPlan {
     pub mesh: ChunkMesh,
 }
 
+/// True when the test-build pilot kit owns `center`; always false in a release.
+fn pilot_claims(center: Vec2) -> bool {
+    #[cfg(test)]
+    {
+        pilot::pilot_enabled() && kit_w3::pilot_claims_point(center)
+    }
+    #[cfg(not(test))]
+    {
+        let _ = center;
+        false
+    }
+}
+
 /// Builds every generated chunk's `high_batches` and HLOD without a GPU.
 ///
 /// The seam chunk is built from the v0.2.4 compiled lots (re-cut parcels,
@@ -432,11 +451,10 @@ pub struct CityChunkPlan {
 /// falls back to the unchanged v0.2.3 base document.
 pub fn city_chunk_plans() -> Vec<CityChunkPlan> {
     let world = district_plan::compile();
-    // The W3 pilot is a development slice: when its selector is on, the four
-    // kit parcels own that ground and the generated lots underneath them are
-    // suppressed instead of growing through the new street wall.  With the
-    // selector off this filter is inert and the release world is unchanged.
-    let pilot_kit = pilot::pilot_enabled();
+    // The W3 pilot is verification scaffolding compiled only by the test build:
+    // when it is present, the four kit parcels own that ground and the generated
+    // lots underneath them are suppressed instead of growing through the new
+    // street wall.  A release binary never reaches this branch.
     building_lots()
         .generated_chunks()
         .filter_map(|chunk| {
@@ -444,7 +462,7 @@ pub fn city_chunk_plans() -> Vec<CityChunkPlan> {
             let lots: Vec<LotSpec> = world
                 .buildings_of(coord)
                 .into_iter()
-                .filter(|lot| !pilot_kit || !kit_w3::pilot_claims_point(lot.center))
+                .filter(|lot| !pilot_claims(lot.center))
                 .map(|lot| {
                     let archetype = match lot.kind {
                         district_plan::PlanLotKind::Building(archetype) => archetype,
@@ -466,7 +484,7 @@ pub fn city_chunk_plans() -> Vec<CityChunkPlan> {
             let content: Vec<ContentLotSpec> = world
                 .content_of(coord)
                 .into_iter()
-                .filter(|lot| !pilot_kit || !kit_w3::pilot_claims_point(lot.center))
+                .filter(|lot| !pilot_claims(lot.center))
                 .filter_map(|lot| match lot.kind {
                     district_plan::PlanLotKind::Content(kind) => Some(ContentLotSpec {
                         id: lot.id,
@@ -889,8 +907,9 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
         street_draws.push((mesh_id, facade_materials[material.index()]));
     }
 
-    // v0.2.6 W1 pilot block: registered only through the development selector,
-    // so the release world keeps exactly the four shipped street submissions.
+    // v0.2.6 W1 pilot block: test-build verification only.  A release binary
+    // keeps exactly the four shipped street submissions and never uploads it.
+    #[cfg(test)]
     if pilot::pilot_enabled() {
         for (level, meshes) in pilot::compile_pilot().meshes().iter().enumerate() {
             for (suffix, mesh, material) in [
@@ -918,12 +937,19 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
         }
     }
 
-    // v0.2.6 W3 pilot building kit: four massing families and two frontage
-    // conditions on the selected parcels.  One high batch per existing atlas
-    // material, so the whole kit stays inside the 64-submission budget, and one
-    // combined HLOD beyond the city high-detail radius.
+    // v0.2.6 W3 pilot building kit (test build only): four massing families and
+    // two frontage conditions on the selected parcels.  One high batch per
+    // existing atlas material, so the whole kit stays inside the 64-submission
+    // budget, and one combined HLOD beyond the city high-detail radius.
+    #[cfg(test)]
     let mut kit_draws = Vec::new();
+    #[cfg(not(test))]
+    let kit_draws: Vec<(usize, usize)> = Vec::new();
+    #[cfg(test)]
     let mut kit_hlod = None;
+    #[cfg(not(test))]
+    let kit_hlod: Option<(usize, usize)> = None;
+    #[cfg(test)]
     if pilot::pilot_enabled() {
         let kit = kit_w3::compile_pilot_kit();
         for batch in &kit.batches {
