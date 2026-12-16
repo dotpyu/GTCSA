@@ -29,6 +29,10 @@ pub mod registry;
 use engine_physics::{BodyKinematics, ColliderHandle, HybridPhysicsWorld, RigidBodyHandle};
 use glam::{Quat, Vec3};
 
+use crate::metamap::traffic_ai::{
+    AmbientTrafficPool, LaneNetwork, PhysicalTrafficBody, SweptEnvelope, TRAFFIC_LANE_PROBE_M,
+    TrafficActorKind,
+};
 use crate::vehicle_glb::{VehicleGraph, WheelCorner};
 
 #[allow(unused_imports)]
@@ -547,6 +551,31 @@ impl VehicleActor {
         self.exploded = true;
         Some(self.kind.explosion())
     }
+
+    /// Traffic-authority view of this hull. `lane` comes from the registry
+    /// projection, and `center` is the tyre-contact ground point so the
+    /// occupancy envelope sits on the lane rather than on the collider centre.
+    pub fn traffic_body(
+        &self,
+        kin: &BodyKinematics,
+        lane: Option<(u32, f32)>,
+    ) -> PhysicalTrafficBody {
+        PhysicalTrafficBody {
+            vehicle_id: self.id,
+            center: Vec3::new(kin.pos.x, kin.pos.y - self.rig.collision_half.y, kin.pos.z),
+            yaw: kin.rot.to_euler(glam::EulerRot::YXZ).0,
+            half_length_m: self.rig.collision_half.z,
+            half_width_m: self.rig.collision_half.x,
+            height_m: self.rig.collision_half.y * 2.0,
+            speed_mps: kin.linvel.length(),
+            lane,
+        }
+    }
+
+    /// World-space hull box for the low-speed contact resolver.
+    pub fn hull_box(&self, kin: &BodyKinematics) -> physics::HullBox {
+        physics::HullBox::new(kin.pos, self.rig.collision_half)
+    }
 }
 
 /// Where the player is placed when leaving a vehicle.
@@ -1062,6 +1091,117 @@ impl VehicleManager {
         self.events.push(VehicleEvent::HitNpc { id, kind, impact });
         Some(impact)
     }
+
+    // -----------------------------------------------------------------------
+    // Traffic occupancy hand-off (W2)
+    // -----------------------------------------------------------------------
+
+    /// Publishes every live hull to the traffic authority. Call once per fixed
+    /// tick, before [`AmbientTrafficPool::update`], so ambient cars stop behind
+    /// physical bodies instead of sharing their lane slot.
+    pub fn publish_traffic(
+        &self,
+        world: &HybridPhysicsWorld,
+        net: &LaneNetwork,
+        pool: &mut AmbientTrafficPool,
+    ) -> usize {
+        let bodies: Vec<PhysicalTrafficBody> = self
+            .actors
+            .iter()
+            .filter_map(|actor| {
+                let kin = world.body_kinematics(actor.body)?;
+                let ground =
+                    Vec3::new(kin.pos.x, kin.pos.y - actor.rig.collision_half.y, kin.pos.z);
+                let lane = net
+                    .project(ground, TRAFFIC_LANE_PROBE_M)
+                    .map(|(lane, along, _)| (lane, along));
+                Some(actor.traffic_body(&kin, lane))
+            })
+            .collect();
+        pool.publish_physical(bodies)
+    }
+
+    /// Atomic ambient → physical promotion.
+    ///
+    /// The pool drops its kinematic actor in the same call that reserves the
+    /// slot, so no tick can simulate both bodies. The new body spawns at the
+    /// ticket pose and keeps the reserved vehicle id.
+    pub fn adopt_ambient(
+        &mut self,
+        world: &mut HybridPhysicsWorld,
+        net: &LaneNetwork,
+        pool: &mut AmbientTrafficPool,
+        ambient_id: u64,
+        rig: VehicleRig,
+    ) -> Option<u32> {
+        let archetype = pool.ambient_archetype(ambient_id)?;
+        let kind = VehicleKind::from_asset(archetype.asset())?;
+        let vehicle_id = self.next_id;
+        let ticket = pool.promote_to_physical(net, ambient_id, vehicle_id)?;
+        let id = self.spawn(
+            world,
+            kind,
+            rig,
+            ticket.position,
+            ticket.yaw,
+            Occupant::Civilian,
+        );
+        if id != vehicle_id {
+            pool.release_physical(vehicle_id);
+            return None;
+        }
+        Some(id)
+    }
+
+    /// Releases lane-slot ownership for a hull that leaves the world.
+    pub fn release_traffic(&mut self, pool: &mut AmbientTrafficPool, vehicle_id: u32) -> bool {
+        pool.release_physical(vehicle_id)
+    }
+
+    /// Bounded low-speed separation against ambient hulls that could not yield
+    /// (the player pushing into the tail of a stopped queue). Returns how many
+    /// physical hulls were adjusted.
+    pub fn resolve_traffic_contacts(
+        &mut self,
+        world: &mut HybridPhysicsWorld,
+        pool: &AmbientTrafficPool,
+    ) -> usize {
+        let occupancy = pool.occupancy();
+        let ambient: Vec<SweptEnvelope> = occupancy
+            .envelopes()
+            .iter()
+            .copied()
+            .filter(|envelope| envelope.actor.kind == TrafficActorKind::Ambient)
+            .collect();
+        if ambient.is_empty() {
+            return 0;
+        }
+        let mut adjusted = 0;
+        for actor in &self.actors {
+            if actor.destroyed {
+                continue;
+            }
+            let Some(kin) = world.body_kinematics(actor.body) else {
+                continue;
+            };
+            let own = actor.hull_box(&kin);
+            for envelope in &ambient {
+                let other = physics::HullBox::new(
+                    envelope.center(),
+                    Vec3::new(
+                        0.5 * (envelope.max_x - envelope.min_x),
+                        0.5 * (envelope.top_y - envelope.bottom_y),
+                        0.5 * (envelope.max_z - envelope.min_z),
+                    ),
+                );
+                if physics::resolve_low_speed_contact(world, actor.body, own, other).is_some() {
+                    adjusted += 1;
+                    break;
+                }
+            }
+        }
+        adjusted
+    }
 }
 
 #[cfg(test)]
@@ -1097,6 +1237,53 @@ mod tests {
     fn tick(world: &mut HybridPhysicsWorld, manager: &mut VehicleManager, input: VehicleInput) {
         manager.step(world, DT, input);
         world.step();
+    }
+
+    #[test]
+    fn ambient_promotion_is_atomic_and_publishes_one_body() {
+        use crate::metamap::schema::central_v022_fixture;
+        use crate::metamap::traffic_ai::{
+            AmbientArchetype, AmbientTrafficPool, LaneNetwork, LaneSlot, TrafficQuality,
+        };
+
+        let net = LaneNetwork::from_metamap(central_v022_fixture());
+        let lane = net
+            .lanes()
+            .iter()
+            .find(|lane| !lane.is_tram_track && lane.length_m > 24.0)
+            .map(|lane| lane.id)
+            .expect("the fixture has a road lane");
+        let mut pool = AmbientTrafficPool::new(TrafficQuality::Performance, 4);
+        let ambient = pool.insert_ambient(lane, 6.0, AmbientArchetype::Taxi);
+        let mut world = flat_world();
+        let mut manager = VehicleManager::new();
+        let rig = load_vehicle_rig(VehicleKind::HkTaxi).expect("taxi rig");
+        let id = manager
+            .adopt_ambient(&mut world, &net, &mut pool, ambient, rig)
+            .expect("promotion ticket");
+
+        // One authority only: the kinematic actor is gone, the body exists.
+        assert_eq!(manager.actors.len(), 1);
+        assert!(manager.actor(id).is_some());
+        assert!(pool.vehicles().iter().all(|car| car.id != ambient));
+        assert_eq!(pool.promoted_total(), 1);
+        let slot = LaneSlot::containing(lane, 6.0);
+        assert_eq!(pool.lane_slot_owner(slot), Some(id));
+        assert!(
+            pool.promote_to_physical(&net, ambient, 99).is_none(),
+            "an ambient actor can only be promoted once"
+        );
+
+        // The registry republishes the hull every tick; ownership is unchanged.
+        assert!(manager.publish_traffic(&world, &net, &mut pool) > 0);
+        assert_eq!(pool.physical().len(), 1);
+        assert_eq!(pool.physical()[0].vehicle_id, id);
+        assert_eq!(pool.lane_slot_owner(slot), Some(id));
+
+        // Despawning releases the slot for ambient traffic again.
+        assert!(manager.release_traffic(&mut pool, id));
+        assert_eq!(pool.lane_slot_owner(slot), None);
+        assert!(pool.physical().is_empty());
     }
 
     fn body_bounds(graph: &VehicleGraph) -> (Vec3, Vec3) {
