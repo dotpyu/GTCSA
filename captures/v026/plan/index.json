@@ -47,7 +47,7 @@
   "sources": {
     "assets/maps/hk_downtown/building_lots.json": "307c9ba6cee19c1813b14c0bc43c84ab33ee69916f7410801f471e803edd05bd",
     "assets/maps/hk_downtown/metamap.json": "b61154a517bbdcf827f0e0f187bc2b6bf5fc1d59d06eb298a589e2e28bde88fc",
-    "assets/maps/hk_downtown/plan_v026/ports.json": "afadfbba66930e9a8b805b3e5670ce6c65269ec287d401a9bd136b29ade4ac23",
-    "assets/maps/hk_downtown/plan_v026/spines.json": "07f8cb5a48224d4cee9b286facdcadcf46608d06b5916420c7d0846372d198ef"
+    "assets/maps/hk_downtown/plan_v026/ports.json": "a9e25b5b9a72bc749e7d6dd3a5965188055e8f9c0f457c12b840ae8a2c0ad1d5",
+    "assets/maps/hk_downtown/plan_v026/spines.json": "21b55676353940952296737754e69d5ee0a96cd858241e0d89ea3182fb1ace38"
   }
 }

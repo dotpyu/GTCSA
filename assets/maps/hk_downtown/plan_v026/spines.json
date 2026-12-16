@@ -5726,5 +5726,373 @@
       "target_look/target.tiff does not exist; D2's assigned reference is the repo-root target.tiff (schema.reference_protocol.path_reconciliation)."
     ]
   },
+  "option_a_supersession": {
+  "frozen_at": "2026-12-16",
+  "revision": 1,
+  "authority": "roadmaps/v0.2.6-city-framework-b.svg is the sole layout authority; roadmaps/v0.2.6-city-framework.svg is a comparison only.",
+  "coordinate_rule": "Both sheets author path coordinates in world metres. The Option A plan group carries translate(498 316) scale(.9) and Option B translate(444 380); those transforms are page presentation only and are not applied when the two coordinate sets are compared.",
+  "known_conflicts": [
+    "P1",
+    "P2",
+    "P3",
+    "R5",
+    "U1"
+  ],
+  "no_row_rule": "market-ring and the Terrace walk label are new in Option B and have no Option A counterpart, so they are additions rather than supersessions.",
+  "rows": [
+    {
+      "id": "hk026:option_a:R1",
+      "control": "R1",
+      "known_conflict": false,
+      "option_a_source": "roadmaps/v0.2.6-city-framework.svg#R1",
+      "option_a_path": "M-360 -208H-128H128H384H840",
+      "option_a_endpoints_xz": [
+        [
+          -360.0,
+          -208.0
+        ],
+        [
+          840.0,
+          -208.0
+        ]
+      ],
+      "option_b_source": "roadmaps/v0.2.6-city-framework-b.svg#R1",
+      "option_b_path": "M-366 -186C-275 -222 -221 -145 -141 -154S-66 -191 -14 -176S83 -110 146 -126S231 -213 322 -191S427 -106 496 -137S606 -194 698 -132S810 -115 869 -169",
+      "option_b_endpoints_xz": [
+        [
+          -366.0,
+          -186.0
+        ],
+        [
+          869.0,
+          -169.0
+        ]
+      ],
+      "option_b_edge_id": "hk026:edge:R1",
+      "replaced_by": "hk026:edge:R1",
+      "decision": "Superseded by the Option B control and its frozen edge record. W0 uses only the Option B sampled controls; the Option A path below is recorded for comparison and audit, never sampled."
+    },
+    {
+      "id": "hk026:option_a:R2",
+      "control": "R2",
+      "known_conflict": false,
+      "option_a_source": "roadmaps/v0.2.6-city-framework.svg#R2",
+      "option_a_path": "M-360 -15L-256 -15L-190 -23L-128 -12H128H384Q480 -12 520 -38T610 -12L850 -12",
+      "option_a_endpoints_xz": [
+        [
+          -360.0,
+          -15.0
+        ],
+        [
+          850.0,
+          -12.0
+        ]
+      ],
+      "option_b_source": "roadmaps/v0.2.6-city-framework-b.svg#R2",
+      "option_b_path": "M-366 36Q-348 19 -326 6C-268 -57 -232 -54 -191 -38S-152 -9 -128 -12C-47 -24 -12 55 66 30S130 -5 168 48C203 90 238 17 300 -4S383 -2 436 -29S532 24 610 -34S754 -43 833 21L865 32",
+      "option_b_endpoints_xz": [
+        [
+          -366.0,
+          36.0
+        ],
+        [
+          865.0,
+          32.0
+        ]
+      ],
+      "option_b_edge_id": "hk026:edge:R2",
+      "replaced_by": "hk026:edge:R2",
+      "decision": "Superseded by the Option B control and its frozen edge record. W0 uses only the Option B sampled controls; the Option A path below is recorded for comparison and audit, never sampled."
+    },
+    {
+      "id": "hk026:option_a:R3",
+      "control": "R3",
+      "known_conflict": false,
+      "option_a_source": "roadmaps/v0.2.6-city-framework.svg#R3",
+      "option_a_path": "M-350 224H-128H128H384Q550 224 630 224T820 278",
+      "option_a_endpoints_xz": [
+        [
+          -350.0,
+          224.0
+        ],
+        [
+          820.0,
+          278.0
+        ]
+      ],
+      "option_b_source": "roadmaps/v0.2.6-city-framework-b.svg#R3",
+      "option_b_path": "M-365 185Q-302 148 -251 185T-175 205Q-94 172 -45 200T32 224Q111 239 148 151C178 127 201 171 244 194S352 236 401 209S485 174 527 211S567 259 593 251Q654 203 715 222T819 189L863 159",
+      "option_b_endpoints_xz": [
+        [
+          -365.0,
+          185.0
+        ],
+        [
+          863.0,
+          159.0
+        ]
+      ],
+      "option_b_edge_id": "hk026:edge:R3",
+      "replaced_by": "hk026:edge:R3",
+      "decision": "Superseded by the Option B control and its frozen edge record. W0 uses only the Option B sampled controls; the Option A path below is recorded for comparison and audit, never sampled."
+    },
+    {
+      "id": "hk026:option_a:R4",
+      "control": "R4",
+      "known_conflict": false,
+      "option_a_source": "roadmaps/v0.2.6-city-framework.svg#R4",
+      "option_a_path": "M-310 -208V-16Q-310 48 -340 100T-300 224Q-260 280 -200 306T-90 370",
+      "option_a_endpoints_xz": [
+        [
+          -310.0,
+          -208.0
+        ],
+        [
+          -90.0,
+          370.0
+        ]
+      ],
+      "option_b_source": "roadmaps/v0.2.6-city-framework-b.svg#R4",
+      "option_b_path": "M-278 -205Q-235 -177 -250 -150T-310 -106Q-352 -72 -326 6Q-282 55 -311 94T-336 157Q-327 178 -301 172C-252 176 -221 230 -263 261S-345 288 -319 319S-187 293 -171 314S-254 349 -263 383S-245 429 -216 438",
+      "option_b_endpoints_xz": [
+        [
+          -278.0,
+          -205.0
+        ],
+        [
+          -216.0,
+          438.0
+        ]
+      ],
+      "option_b_edge_id": "hk026:edge:R4",
+      "replaced_by": "hk026:edge:R4",
+      "decision": "Superseded by the Option B control and its frozen edge record. W0 uses only the Option B sampled controls; the Option A path below is recorded for comparison and audit, never sampled."
+    },
+    {
+      "id": "hk026:option_a:R5",
+      "control": "R5",
+      "known_conflict": true,
+      "option_a_source": "roadmaps/v0.2.6-city-framework.svg#R5",
+      "option_a_path": "M680 -208L680 -12Q655 78 630 96V224Q610 296 670 340T734 424",
+      "option_a_endpoints_xz": [
+        [
+          680.0,
+          -208.0
+        ],
+        [
+          734.0,
+          424.0
+        ]
+      ],
+      "option_b_source": "roadmaps/v0.2.6-city-framework-b.svg#R5",
+      "option_b_path": "M698 -132Q757 -126 761 -99T709 -44Q659 -11 688 32T688 108Q639 141 663 177T715 222Q776 259 748 300T649 333Q585 331 602 357T727 373Q799 391 745 422T629 453",
+      "option_b_endpoints_xz": [
+        [
+          698.0,
+          -132.0
+        ],
+        [
+          629.0,
+          453.0
+        ]
+      ],
+      "option_b_edge_id": "hk026:edge:R5",
+      "replaced_by": "hk026:edge:R5",
+      "decision": "Superseded by the Option B control and its frozen edge record. W0 uses only the Option B sampled controls; the Option A path below is recorded for comparison and audit, never sampled."
+    },
+    {
+      "id": "hk026:option_a:U1",
+      "control": "U1",
+      "known_conflict": true,
+      "option_a_source": "roadmaps/v0.2.6-city-framework.svg#U1",
+      "option_a_path": "M128 224Q170 200 188 152T236 96Q281 72 320 72L384 80Q434 95 454 130L520 172",
+      "option_a_endpoints_xz": [
+        [
+          128.0,
+          224.0
+        ],
+        [
+          520.0,
+          172.0
+        ]
+      ],
+      "option_b_source": "roadmaps/v0.2.6-city-framework-b.svg#U1",
+      "option_b_path": "M148 151C171 164 182 121 208 108Q223 100 236 96C285 80 304 40 345 48S387 114 438 111S524 60 562 69",
+      "option_b_endpoints_xz": [
+        [
+          148.0,
+          151.0
+        ],
+        [
+          562.0,
+          69.0
+        ]
+      ],
+      "option_b_edge_id": "hk026:edge:U1",
+      "replaced_by": "hk026:edge:U1",
+      "decision": "Superseded by the Option B control and its frozen edge record. W0 uses only the Option B sampled controls; the Option A path below is recorded for comparison and audit, never sampled."
+    },
+    {
+      "id": "hk026:option_a:P1",
+      "control": "P1",
+      "known_conflict": true,
+      "option_a_source": "roadmaps/v0.2.6-city-framework.svg#P1",
+      "option_a_path": "M188 135L216 118L236 96L269 68L305 55",
+      "option_a_endpoints_xz": [
+        [
+          188.0,
+          135.0
+        ],
+        [
+          305.0,
+          55.0
+        ]
+      ],
+      "option_b_source": "roadmaps/v0.2.6-city-framework-b.svg#P1",
+      "option_b_path": "M168 48L193 35L226 63L236 96L259 119L281 136",
+      "option_b_endpoints_xz": [
+        [
+          168.0,
+          48.0
+        ],
+        [
+          281.0,
+          136.0
+        ]
+      ],
+      "option_b_edge_id": "hk026:edge:P1",
+      "replaced_by": "hk026:edge:P1",
+      "decision": "Superseded by the Option B control and its frozen edge record. W0 uses only the Option B sampled controls; the Option A path below is recorded for comparison and audit, never sampled."
+    },
+    {
+      "id": "hk026:option_a:P2",
+      "control": "P2",
+      "known_conflict": true,
+      "option_a_source": "roadmaps/v0.2.6-city-framework.svg#P2",
+      "option_a_path": "M-310 -16L-275 18L-247 37L-215 56L-192 -20",
+      "option_a_endpoints_xz": [
+        [
+          -310.0,
+          -16.0
+        ],
+        [
+          -192.0,
+          -20.0
+        ]
+      ],
+      "option_b_source": "roadmaps/v0.2.6-city-framework-b.svg#P2",
+      "option_b_path": "M-278 -109L-270 -81L-238 -66L-218 -43L-191 -38",
+      "option_b_endpoints_xz": [
+        [
+          -278.0,
+          -109.0
+        ],
+        [
+          -191.0,
+          -38.0
+        ]
+      ],
+      "option_b_edge_id": "hk026:edge:P2",
+      "replaced_by": "hk026:edge:P2",
+      "decision": "Superseded by the Option B control and its frozen edge record. W0 uses only the Option B sampled controls; the Option A path below is recorded for comparison and audit, never sampled."
+    },
+    {
+      "id": "hk026:option_a:P3",
+      "control": "P3",
+      "known_conflict": true,
+      "option_a_source": "roadmaps/v0.2.6-city-framework.svg#P3",
+      "option_a_path": "M32 224L60 278L24 312L60 352",
+      "option_a_endpoints_xz": [
+        [
+          32.0,
+          224.0
+        ],
+        [
+          60.0,
+          352.0
+        ]
+      ],
+      "option_b_source": "roadmaps/v0.2.6-city-framework-b.svg#P3",
+      "option_b_path": "M32 224L22 256L-2 269L7 280L-22 294L-12 303L-39 326",
+      "option_b_endpoints_xz": [
+        [
+          32.0,
+          224.0
+        ],
+        [
+          -39.0,
+          326.0
+        ]
+      ],
+      "option_b_edge_id": "hk026:edge:P3",
+      "replaced_by": "hk026:edge:P3",
+      "decision": "Superseded by the Option B control and its frozen edge record. W0 uses only the Option B sampled controls; the Option A path below is recorded for comparison and audit, never sampled."
+    },
+    {
+      "id": "hk026:option_a:X1",
+      "control": "X1",
+      "known_conflict": false,
+      "option_a_source": "roadmaps/v0.2.6-city-framework.svg#lower-X1 (local road through the section anchor at 236,96)",
+      "option_a_path": "M160 96L236 96L268 146L352 146L384 172",
+      "option_a_endpoints_xz": [
+        [
+          160.0,
+          96.0
+        ],
+        [
+          384.0,
+          172.0
+        ]
+      ],
+      "option_b_source": "roadmaps/v0.2.6-city-framework-b.svg#freight-X1 (and the circled X1 anchor)",
+      "option_b_path": "M148 151Q159 111 188 101T236 96Q263 109 281 136T335 168Q378 168 405 131",
+      "option_b_endpoints_xz": [
+        [
+          148.0,
+          151.0
+        ],
+        [
+          405.0,
+          131.0
+        ]
+      ],
+      "option_b_edge_id": null,
+      "replaced_by": "hk026:crossing:X1",
+      "decision": "Option A supplied the (236,96) anchor and only a section intent. Option B fixes three support IDs; the crossing record hk026:crossing:X1 supersedes the single-level sketch. The anchor is identical; no implicit turn exists between levels."
+    },
+    {
+      "id": "hk026:option_a:ridge-collector",
+      "control": "ridge-collector",
+      "known_conflict": false,
+      "option_a_source": "roadmaps/v0.2.6-city-framework.svg#hillside-local",
+      "option_a_path": "M-335 448Q-300 402 -220 404T-90 370T60 352T210 380T340 402T515 434T734 424L856 454",
+      "option_a_endpoints_xz": [
+        [
+          -335.0,
+          448.0
+        ],
+        [
+          856.0,
+          454.0
+        ]
+      ],
+      "option_b_source": "roadmaps/v0.2.6-city-framework-b.svg#ridge-collector",
+      "option_b_path": "M-216 438Q-300 411 -218 377T-39 326Q42 260 119 301T213 342Q273 365 328 331T427 309Q492 310 536 365T626 405Q654 425 629 453",
+      "option_b_endpoints_xz": [
+        [
+          -216.0,
+          438.0
+        ],
+        [
+          629.0,
+          453.0
+        ]
+      ],
+      "option_b_edge_id": null,
+      "replaced_by": "roadmaps/v0.2.6-city-framework-b.svg#ridge-collector",
+      "decision": "Option A hillside-local is superseded by the Option B ridge-collector control. plan_v026 has no edge for it yet, so replaced_by names the Option B control, not an edge ID; W1 owns the terrain that could authorise the edge."
+    }
+  ]
+},
   "retired": []
 }

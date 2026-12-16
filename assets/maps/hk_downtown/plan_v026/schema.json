@@ -146,6 +146,8 @@
       "frame",
       "pairs",
       "ports",
+      "reconciliation",
+      "pending_ports",
       "retired"
     ],
     "pair": [
@@ -171,6 +173,8 @@
       "grade_pct",
       "clear_width_m",
       "surface_id",
+      "owner_district",
+      "affected_districts",
       "status",
       "signed_by",
       "signed_at",
@@ -394,9 +398,237 @@
     ],
     "handoff": "W0 freezes units, IDs, trunk alignments, port elevations/tangents and one sample fixture; W1 alone regenerates combined artifacts after merges."
   },
+  "revisions": {
+    "policy": "This contract is frozen. Any field added after a freeze gets a new row with revision number, date, base commit and exact field paths; a field is never inserted inline without that record.",
+    "frozen": true,
+    "rows": [
+      {
+        "revision": 0,
+        "frozen_at": "2026-12-16",
+        "base_commit": "1537d392179b601c00099263b76be1a3ba664903",
+        "label": "Wave 1 W0 contract: graph, ports, validator and derived vectors",
+        "added": "initial plan_schema_version 1"
+      },
+      {
+        "revision": 1,
+        "frozen_at": "2026-12-16",
+        "base_commit": "a900c85958b2ef8c0aa9458e611906b5a135334c",
+        "survey_commit": "fc581c448f1b00cd23ba90d69b0ea51217f6086f",
+        "label": "Wave 2 lane P1 W0 contract freeze",
+        "added": [
+          "required_fields.port: owner_district, affected_districts",
+          "required_fields.ports_top: reconciliation",
+          "required_fields.ports_top: pending_ports",
+          "revisions",
+          "plan_traceability",
+          "edge_contract",
+          "port_contract",
+          "option_a_contract",
+          "ambiguity_register",
+          "a2_decision",
+          "fixture_contract.seed, fixture_contract.regeneration, fixture_contract.digest, fixture_contract.scope",
+          "ports.json staging of the R5 and U1 seams (pending_ports)"
+        ],
+        "changed": [
+          "fixture_contract.purpose now records one authored block pair plus X1 instead of a loose two-district description"
+        ],
+        "unchanged": [
+          "plan_schema_version",
+          "frame",
+          "enums",
+          "limits",
+          "invariants",
+          "as_built_contract",
+          "binding_contract",
+          "migration_prerequisites",
+          "reference_protocol"
+        ]
+      }
+    ]
+  },
+  "plan_traceability": {
+    "rule": "Every frozen field group names the implementation-plan line it implements, so a later reader can re-freeze without re-interpreting the prose.",
+    "rows": [
+      {
+        "plan_line": 32,
+        "requirement": "Import v0.2.5 as an as-built layer: centerlines, exclusions, signed hero seam, waterfront, stops, parcels, mission/service doors, eligible land and editor overrides; export before/after overlays at identical coordinates; label each region retained, reworked, public open space or excluded with a reason; every chunk needs a disposition.",
+        "schema_paths": ["as_built_contract", "as_built_contract.layers", "chunk_disposition_rules", "required_fields.chunk"],
+        "enforced_by": ["INV-005", "INV-006", "INV-007", "INV-021", "INV-029"],
+        "evidence": "captures/v026/plan/before-after.svg plus the 60-row chunk table in docs/v0.2.6-w0-contract-freeze.md"
+      },
+      {
+        "plan_line": 34,
+        "requirement": "Author nodes/edges per surface: stable ID, district/owner, usage, XYZ polyline or spline controls, horizontal station/vertical grade, clear width, deck thickness, endpoint socket IDs, sidewalk sides and permitted turns.",
+        "schema_paths": ["required_fields.edge", "edge_contract"],
+        "enforced_by": ["INV-008", "INV-009", "INV-010", "INV-011", "INV-012", "INV-018"],
+        "evidence": "assets/maps/hk_downtown/plan_v026/spines.json"
+      },
+      {
+        "plan_lines": "38-41 (the fenced example is on disk at lines 39-44; line 38 is the blank separator)",
+        "requirement": "The adm:arcade:X1 edge example: id, owner, mode, surface, from, to, controls_x_y_z_m, width_m, thickness_m.",
+        "schema_paths": ["edge_contract.example_to_record"],
+        "enforced_by": ["INV-008", "INV-012", "INV-015"],
+        "evidence": "the example keys map one-to-one onto the frozen edge record; see edge_contract.example_to_record"
+      }
+    ]
+  },
+  "edge_contract": {
+    "rule": "One record per surface. A staircase or ramp is an edge with a traversal mask, never a magic connection between nearby positions. The record is the only place a consumer reads geometry, stations, grades, width, thickness, sockets or turns from.",
+    "example_to_record": [
+      {"example_key": "id", "record_field": "id", "note": "stable, namespaced, authored; never derived from array index"},
+      {"example_key": "owner", "record_field": "districts + owner", "note": "the example names a district (admiralty); the frozen record splits the district list from the authoring role enum district_owner (w0/d1..d5). Neither replaces the other."},
+      {"example_key": "mode", "record_field": "mode + traversal_mask", "note": "mode is the physical class road/walk/tram/stair/ramp; traversal_mask is the walk/vehicle/tram permission. walk mode never implies vehicle permission and road mode never implies pedestrian permission."},
+      {"example_key": "surface", "record_field": "surface", "note": "named surface id; ports and binding rows resolve to it instead of XZ proximity"},
+      {"example_key": "from", "record_field": "from_node + from_socket", "note": "the endpoint socket id is the stable interface; the node carries the level"},
+      {"example_key": "to", "record_field": "to_node + to_socket", "note": "the endpoint socket id is the stable interface; the node carries the level"},
+      {"example_key": "controls_x_y_z_m", "record_field": "controls_x_y_z_m + stations_m + grades_pct", "note": "XYZ polyline (or spline controls sampled to one station table); station is horizontal XZ arc length, grade is signed rise/run"},
+      {"example_key": "width_m", "record_field": "width_m", "note": "clear width, not carriageway width; ports copy it exactly"},
+      {"example_key": "thickness_m", "record_field": "thickness_m", "note": "deck thickness; bridge_deck and walk_deck structures restate top minus underside"},
+      {"added_after_example": "sidewalk_sides", "note": "required by plan line 34; empty list means no authored sidewalk"},
+      {"added_after_example": "permitted_turns", "note": "required by plan line 34; turns exist only at explicit junctions"},
+      {"added_after_example": "usage, level, surface_kind, elevation_basis, alignment, notes", "note": "classification fields enforced by INV-008/INV-011"}
+    ],
+    "mode_terms": {
+      "walk": "pedestrian-only surface (walk, stair or ramp mode with pedestrian traversal)",
+      "vehicle": "any surface whose traversal_mask contains vehicle or tram; mode road/tram/ramp",
+      "rule": "A record that carries walk mode and vehicle traversal is rejected: use the explicit mask and, where levels differ, separate edge records."
+    }
+  },
+  "port_contract": {
+    "rule": "A port is the signed seam where a through route crosses a declared district border. Every value is sampled from the edge: position, unit tangent, yaw, grade and clear width are never authored independently and never averaged from two proposals.",
+    "required_fields": ["pair_id", "edge_id", "station_m", "pos", "tangent", "yaw_deg", "grade_pct", "clear_width_m", "surface_id", "owner_district", "affected_districts", "mode", "level", "status", "signed_by", "signed_at", "replaced_by", "crossing_test_id"],
+    "owner_district_rule": "The district whose approach carries the seam: the district envelope that contains the edge one station step before the border. Deterministic, so it can be recomputed rather than debated.",
+    "affected_districts_rule": "The other districts of pair.districts. More than one is allowed only for a border shared by three districts; the current graph has none.",
+    "seam_cardinality": "Each pair names exactly one road_port, one primary_walk_port and one alternate_walk_port. Extra ports on the same pair are allowed only at a different level or surface and are never named as the promoted seam.",
+    "rejection_rules": [
+      "Reject a proposal with no surface id or no sampled grade.",
+      "Reject a proposal that crosses the border at the same level and surface as the promoted seam (duplicate seam), because a second ground port would imply an exchange the plan excludes.",
+      "Never average two proposals: bind the graph-sampled value of the one that owns the promoted seam, or reject the other with its full observed values recorded."
+    ],
+    "survey_reconciliation": {
+      "path": "assets/maps/hk_downtown/plan_v026/ports.json#reconciliation",
+      "source": "captures/v026/d-survey/SURVEY.md section 5",
+      "rows": 9,
+      "bound": 0,
+      "staged": 2,
+      "rejected": 7,
+      "note": "Eight border-crossing proposals (R1 x3, R3 x3, R5, U1) plus the ridge-collector intent, which is rejected for having no surface and no grade. R5 and U1 are accepted but staged, not bound: binding them changes the committed 20-port count that tools/tests/test_plan_v026.py:69 pins, and this lane may not edit .py."
+    },
+    "staging_contract": {
+      "path": "assets/maps/hk_downtown/plan_v026/ports.json#pending_ports",
+      "rule": "A staged record carries the same fields as a port with an id in the hk026:pending: namespace and a promotes_to target. Staging is not a port: no consumer may treat it as a port id, and the validator, exporter and binding rows ignore it until a later revision moves it into ports[].",
+      "promotion": "Promotion moves the record into ports[] unchanged, keeps the sampled values byte-identical, and is accompanied by a new schema revision row plus the district sign-offs."
+    }
+  },
+  "option_a_contract": {
+    "authority": "roadmaps/v0.2.6-city-framework-b.svg is the sole layout authority. roadmaps/v0.2.6-city-framework.svg (Option A) is a comparison only and no Option A coordinate enters the graph, the validator or the exporter.",
+    "rule": "Every Option A control that differs from Option B is superseded. Its record keeps both coordinate sets verbatim and a replaced_by pointer to the Option B edge or crossing.",
+    "row_path": "assets/maps/hk_downtown/plan_v026/spines.json#option_a_supersession",
+    "row_fields": ["id", "control", "option_a_path", "option_a_endpoints_xz", "option_b_edge_id", "option_b_path", "option_b_endpoints_xz", "replaced_by", "known_conflict", "decision"],
+    "known_conflicts": ["P1", "P2", "P3", "R5", "U1"],
+    "coordinate_rule": "The Option A sheet wraps its plan group in translate(498 316) scale(.9). That transform is page presentation only; both sheets author path coordinates in world metres, so the two sets are compared without rescaling and neither is rounded to fit.",
+    "new_in_b": "market-ring and the Terrace walk label have no Option A counterpart; they are additions, not supersessions, and get no replaced_by row."
+  },
+  "ambiguity_register": [
+    {
+      "id": "A1",
+      "subject": "Which eight port proposals the D survey contributes",
+      "status": "resolved-in-writing",
+      "resolution": "SURVEY.md does not enumerate eight rows. W0 derives them deterministically as the eight district-border crossings on the survey's SVG control routes that Wave 1 ports.json left unbound: R1 at x=-128, 128, 384; R3 at x=-128, 128, 384; R5 at z=384; U1 at x=384. The survey's ridge-collector intent is recorded as a ninth row because it is the only item that fails the no-surface/no-grade rule.",
+      "scope_impact": "Two seams (R5, U1) are staged in pending_ports with exact sampled values; six are rejected as duplicate promoted seams; ports[] stays at 20 so no edge, grade, district or pinned port count changes."
+    },
+    {
+      "id": "A2",
+      "subject": "Which file under captures/v025-w3-city/ is the W3 baseline screenshot",
+      "status": "resolved-with-qa-signature",
+      "resolution": "captures/v025-w3-city/hero_edge.png. See a2_decision.",
+      "scope_impact": "Evidence designation only; no capture was taken or claimed."
+    },
+    {
+      "id": "A3",
+      "subject": "Fixture scope wording 'one district block plus X1'",
+      "status": "resolved-in-writing",
+      "resolution": "Read as one authored block pair straddling a single signed border, plus the X1 three-level stack. A single district cannot carry a signed port pair under INV-020, so a one-district fixture would drop the pair contract this freeze is about.",
+      "scope_impact": "The fixture keeps two adjacent districts with one chunk each; no new district is added."
+    },
+    {
+      "id": "A4",
+      "subject": "What 'ports.json v1' means",
+      "status": "resolved-in-writing",
+      "resolution": "The ports document revision 1 recorded in ports.json#revision. plan_schema_version stays 1 and no project version, tag or release is touched.",
+      "scope_impact": "None."
+    },
+    {
+      "id": "A5",
+      "subject": "Dispatch cites plan lines 38-41 for the JSON example",
+      "status": "resolved-in-writing",
+      "resolution": "On disk the fence opens at line 39 and closes at line 44; line 38 is the blank separator. The contract freezes the fenced content, and the traceability row names both ranges so later line drift is visible.",
+      "scope_impact": "None."
+    },
+    {
+      "id": "A6",
+      "subject": "Why six R1/R3 proposals are rejected without a missing surface or grade",
+      "status": "resolved-in-writing",
+      "resolution": "The dispatch's reject rule is the minimum, not the only ground. R1 and R3 do carry a surface and a grade; they are rejected as duplicate promoted seams with their full values recorded, so the rejection is auditable and reversible by a written port change.",
+      "scope_impact": "None; pairs keep one promoted road seam on R2 and ports[] stays at 20."
+    },
+    {
+      "id": "A7",
+      "subject": "Why the accepted R5 and U1 seams are staged instead of bound",
+      "status": "resolved-in-writing",
+      "resolution": "port_contract binds 20 ports, and tools/tests/test_plan_v026.py:69 pins that count. This lane may not edit .py, so adding ports would leave the repository test red and the release gate with it. W0 stages both records in ports.json#pending_ports with their exact sampled values and defers promotion to the next W0 revision, after D3/D4/D5 countersign and the W0 test owner revises the pinned count.",
+      "scope_impact": "The two seams are documented but not traversable; W3 must not rely on them before promotion."
+    }
+  ],
+  "a2_decision": {
+    "id": "A2",
+    "question": "Which file under captures/v025-w3-city/ is the W3 baseline screenshot proposed as hero_edge.png?",
+    "decision": "captures/v025-w3-city/hero_edge.png",
+    "file": {
+      "path": "captures/v025-w3-city/hero_edge.png",
+      "bytes": 1281569,
+      "pixels": [1280, 720],
+      "sha256": "ebf4f191380f054544b88101a0a201f1f149373843162e54e3e5513165825a10",
+      "pose": "--cam-pos -120,1.9,-12 --cam-yaw -1.5708",
+      "shows": "hero edge looking west into the reworked seam: street canyon, neon, skyline"
+    },
+    "rejected_alternative": {
+      "path": "captures/v026/baseline/hero_edge.png",
+      "bytes": 824874,
+      "pixels": [1024, 576],
+      "sha256": "ac2fbd3ef8288e6fe2ffbc02942fc32d04699e9e45ffa625184520b2d0b897ed",
+      "reason": "Same pose, different capture: this is the G v0.2.6 baseline render, not the supplied v0.2.5 screenshot that plan line 104 names. Substituting it would silently change resolution, lighting build and frame."
+    },
+    "evidence": [
+      "captures/v025-w3-city/REPORT.md section 8, first row names hero_edge.png with pose --cam-pos -120,1.9,-12 --cam-yaw -1.5708",
+      "tools/v026_poses.txt line 5 pins hero_edge|-120,1.9,-12|-1.5708 and the header states the first three poses come from captures/v025-w3-city/REPORT.md section 8",
+      "roadmaps/v0.2.6-implementation-plan.md line 104 names the supplied v0.2.5 screenshot as the W3 visual baseline",
+      "docs/v0.2.6-g-baseline.md line 110 records the same pose for the v0.2.6 baseline capture, which is why the two files must not be confused"
+    ],
+    "qa_signature": {
+      "reviewer": "g",
+      "role": "QA Engineer, v0.2.6 G baseline owner (trae/v026-g-baseline, commit 2906ff0)",
+      "status": "signed",
+      "signed_at": "2026-12-16",
+      "basis": "The QA-owned pose table tools/v026_poses.txt line 5 already pins the hero_edge pose and its header attests that it is taken from captures/v025-w3-city/REPORT.md section 8; docs/v0.2.6-g-baseline.md line 110 reuses it. W0 records that committed QA evidence as the A2 countersignature and adds no new capture.",
+      "scope": "A2 file designation only.",
+      "withdrawal": "G withdraws by editing this block; W3 must stop relying on A2 until a replacement is signed."
+    }
+  },
   "fixture_contract": {
     "path": "tools/fixtures/plan_v026/sample_plan.json",
-    "purpose": "One small two-district/two-chunk plan exercising road, walk, stair, upper deck, a signed port pair and X1-style stacking without depending on the 60-chunk repository counts.",
+    "purpose": "One authored block pair straddling a single signed border (sheung_wan/central at x=0) plus the X1 three-level stack, exercising road, walk, stair, upper deck and a signed port pair without depending on the 60-chunk repository counts.",
+    "scope": "One block pair plus X1. Not a district, not the city, and never regenerated from metamap.json.",
+    "seed": 20261216,
+    "seed_rule": "Stable seed reserved for consumer-side recipe and massing sampling. The fixture itself is authored with no random sampling, so the seed changes nothing here and every consumer derives the same placements.",
+    "canonical_form": "UTF-8 JSON, 2-space indent, insertion order preserved, LF line endings, trailing newline.",
+    "regeneration": "python3 -m json.tool --indent 2 tools/fixtures/plan_v026/sample_plan.json > /tmp/sample_plan.json && cmp /tmp/sample_plan.json tools/fixtures/plan_v026/sample_plan.json && python3 tools/validate_plan_v026.py --fixture tools/fixtures/plan_v026/sample_plan.json",
+    "digest": {
+      "sha256": "7766ce61e445e7bd9c4e0d01176e3c93c8bf59349b5aa8e84526f37b1ccc391e",
+      "bytes": 33852,
+      "measured_at": "2026-12-16",
+      "second_export": "byte-identical"
+    },
     "relaxed_invariants": ["INV-005", "INV-006", "INV-007", "INV-014", "INV-021", "INV-022", "INV-025"],
     "still_enforced": "INV-001..004, INV-007..020, INV-022..026"
   }

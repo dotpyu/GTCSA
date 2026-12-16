@@ -1,13 +1,24 @@
 {
   "doc": "ports",
   "schema_version": 1,
-  "generated_by": "v0.2.6 W0 data (Game Planner), main 1537d392 + target_look 4455a2e",
+  "generated_by": "v0.2.6 W0 contract freeze (Game Planner), base a900c85 + D survey fc581c4",
   "authored_utc": "2026-12-16",
   "status": "proposed",
   "frame": {
     "units": "m",
     "up_axis": "Y",
     "yaw_semantics": "degrees clockwise from +X viewed from +Y"
+  },
+  "revision": {
+    "number": 1,
+    "frozen_at": "2026-12-16",
+    "base_commit": "a900c85958b2ef8c0aa9458e611906b5a135334c",
+    "survey_commit": "fc581c448f1b00cd23ba90d69b0ea51217f6086f",
+    "changes": [
+      "added owner_district and affected_districts to every port",
+      "reconciled the eight D-survey border proposals plus the ridge-collector rejection",
+      "staged the R5 and U1 seams in pending_ports with exact sampled values; ports[] stays at 20"
+    ]
   },
   "pairs": [
     {
@@ -177,7 +188,11 @@
       "signed_by": null,
       "signed_at": null,
       "replaced_by": null,
-      "crossing_test_id": "HK026-PORT-ADMIRALTY_MID_LEVELS-ROAD"
+      "crossing_test_id": "HK026-PORT-ADMIRALTY_MID_LEVELS-ROAD",
+      "owner_district": "admiralty",
+      "affected_districts": [
+        "mid_levels"
+      ]
     },
     {
       "id": "hk026:port:admiralty-mid-levels:walk-alternate",
@@ -204,7 +219,11 @@
       "signed_by": null,
       "signed_at": null,
       "replaced_by": null,
-      "crossing_test_id": "HK026-PORT-ADMIRALTY_MID_LEVELS-WALK_ALTERNATE"
+      "crossing_test_id": "HK026-PORT-ADMIRALTY_MID_LEVELS-WALK_ALTERNATE",
+      "owner_district": "admiralty",
+      "affected_districts": [
+        "mid_levels"
+      ]
     },
     {
       "id": "hk026:port:admiralty-mid-levels:walk-primary",
@@ -231,7 +250,11 @@
       "signed_by": null,
       "signed_at": null,
       "replaced_by": null,
-      "crossing_test_id": "HK026-PORT-ADMIRALTY_MID_LEVELS-WALK_PRIMARY"
+      "crossing_test_id": "HK026-PORT-ADMIRALTY_MID_LEVELS-WALK_PRIMARY",
+      "owner_district": "admiralty",
+      "affected_districts": [
+        "mid_levels"
+      ]
     },
     {
       "id": "hk026:port:admiralty-wan-chai:road",
@@ -258,7 +281,11 @@
       "signed_by": null,
       "signed_at": null,
       "replaced_by": null,
-      "crossing_test_id": "HK026-PORT-ADMIRALTY_WAN_CHAI-ROAD"
+      "crossing_test_id": "HK026-PORT-ADMIRALTY_WAN_CHAI-ROAD",
+      "owner_district": "admiralty",
+      "affected_districts": [
+        "wan_chai"
+      ]
     },
     {
       "id": "hk026:port:admiralty-wan-chai:walk-alternate",
@@ -285,7 +312,11 @@
       "signed_by": null,
       "signed_at": null,
       "replaced_by": null,
-      "crossing_test_id": "HK026-PORT-ADMIRALTY_WAN_CHAI-WALK_ALTERNATE"
+      "crossing_test_id": "HK026-PORT-ADMIRALTY_WAN_CHAI-WALK_ALTERNATE",
+      "owner_district": "admiralty",
+      "affected_districts": [
+        "wan_chai"
+      ]
     },
     {
       "id": "hk026:port:admiralty-wan-chai:walk-primary",
@@ -312,7 +343,11 @@
       "signed_by": null,
       "signed_at": null,
       "replaced_by": null,
-      "crossing_test_id": "HK026-PORT-ADMIRALTY_WAN_CHAI-WALK_PRIMARY"
+      "crossing_test_id": "HK026-PORT-ADMIRALTY_WAN_CHAI-WALK_PRIMARY",
+      "owner_district": "admiralty",
+      "affected_districts": [
+        "wan_chai"
+      ]
     },
     {
       "id": "hk026:port:central-admiralty:road",
@@ -339,7 +374,11 @@
       "signed_by": null,
       "signed_at": null,
       "replaced_by": null,
-      "crossing_test_id": "HK026-PORT-CENTRAL_ADMIRALTY-ROAD"
+      "crossing_test_id": "HK026-PORT-CENTRAL_ADMIRALTY-ROAD",
+      "owner_district": "central",
+      "affected_districts": [
+        "admiralty"
+      ]
     },
     {
       "id": "hk026:port:central-admiralty:walk-alternate",
@@ -366,7 +405,11 @@
       "signed_by": null,
       "signed_at": null,
       "replaced_by": null,
-      "crossing_test_id": "HK026-PORT-CENTRAL_ADMIRALTY-WALK_ALTERNATE"
+      "crossing_test_id": "HK026-PORT-CENTRAL_ADMIRALTY-WALK_ALTERNATE",
+      "owner_district": "central",
+      "affected_districts": [
+        "admiralty"
+      ]
     },
     {
       "id": "hk026:port:central-admiralty:walk-primary",
@@ -393,7 +436,11 @@
       "signed_by": null,
       "signed_at": null,
       "replaced_by": null,
-      "crossing_test_id": "HK026-PORT-CENTRAL_ADMIRALTY-WALK_PRIMARY"
+      "crossing_test_id": "HK026-PORT-CENTRAL_ADMIRALTY-WALK_PRIMARY",
+      "owner_district": "central",
+      "affected_districts": [
+        "admiralty"
+      ]
     },
     {
       "id": "hk026:port:central-mid-levels:walk-alternate",
@@ -420,7 +467,11 @@
       "signed_by": null,
       "signed_at": null,
       "replaced_by": null,
-      "crossing_test_id": "HK026-PORT-CENTRAL_MID_LEVELS-WALK_ALTERNATE"
+      "crossing_test_id": "HK026-PORT-CENTRAL_MID_LEVELS-WALK_ALTERNATE",
+      "owner_district": "central",
+      "affected_districts": [
+        "mid_levels"
+      ]
     },
     {
       "id": "hk026:port:central-mid-levels:walk-primary",
@@ -447,7 +498,11 @@
       "signed_by": null,
       "signed_at": null,
       "replaced_by": null,
-      "crossing_test_id": "HK026-PORT-CENTRAL_MID_LEVELS-WALK_PRIMARY"
+      "crossing_test_id": "HK026-PORT-CENTRAL_MID_LEVELS-WALK_PRIMARY",
+      "owner_district": "central",
+      "affected_districts": [
+        "mid_levels"
+      ]
     },
     {
       "id": "hk026:port:sheung-wan-mid-levels:road",
@@ -474,7 +529,11 @@
       "signed_by": null,
       "signed_at": null,
       "replaced_by": null,
-      "crossing_test_id": "HK026-PORT-SHEUNG_WAN_MID_LEVELS-ROAD"
+      "crossing_test_id": "HK026-PORT-SHEUNG_WAN_MID_LEVELS-ROAD",
+      "owner_district": "sheung_wan",
+      "affected_districts": [
+        "mid_levels"
+      ]
     },
     {
       "id": "hk026:port:sheung-wan-mid-levels:walk-alternate",
@@ -501,7 +560,11 @@
       "signed_by": null,
       "signed_at": null,
       "replaced_by": null,
-      "crossing_test_id": "HK026-PORT-SHEUNG_WAN_MID_LEVELS-WALK_ALTERNATE"
+      "crossing_test_id": "HK026-PORT-SHEUNG_WAN_MID_LEVELS-WALK_ALTERNATE",
+      "owner_district": "sheung_wan",
+      "affected_districts": [
+        "mid_levels"
+      ]
     },
     {
       "id": "hk026:port:sheung-wan-mid-levels:walk-primary",
@@ -528,7 +591,11 @@
       "signed_by": null,
       "signed_at": null,
       "replaced_by": null,
-      "crossing_test_id": "HK026-PORT-SHEUNG_WAN_MID_LEVELS-WALK_PRIMARY"
+      "crossing_test_id": "HK026-PORT-SHEUNG_WAN_MID_LEVELS-WALK_PRIMARY",
+      "owner_district": "sheung_wan",
+      "affected_districts": [
+        "mid_levels"
+      ]
     },
     {
       "id": "hk026:port:sw-central:road",
@@ -555,7 +622,11 @@
       "signed_by": null,
       "signed_at": null,
       "replaced_by": null,
-      "crossing_test_id": "HK026-PORT-SW_CENTRAL-ROAD"
+      "crossing_test_id": "HK026-PORT-SW_CENTRAL-ROAD",
+      "owner_district": "sheung_wan",
+      "affected_districts": [
+        "central"
+      ]
     },
     {
       "id": "hk026:port:sw-central:walk-alternate",
@@ -582,7 +653,11 @@
       "signed_by": null,
       "signed_at": null,
       "replaced_by": null,
-      "crossing_test_id": "HK026-PORT-SW_CENTRAL-WALK_ALTERNATE"
+      "crossing_test_id": "HK026-PORT-SW_CENTRAL-WALK_ALTERNATE",
+      "owner_district": "sheung_wan",
+      "affected_districts": [
+        "central"
+      ]
     },
     {
       "id": "hk026:port:sw-central:walk-primary",
@@ -609,7 +684,11 @@
       "signed_by": null,
       "signed_at": null,
       "replaced_by": null,
-      "crossing_test_id": "HK026-PORT-SW_CENTRAL-WALK_PRIMARY"
+      "crossing_test_id": "HK026-PORT-SW_CENTRAL-WALK_PRIMARY",
+      "owner_district": "sheung_wan",
+      "affected_districts": [
+        "central"
+      ]
     },
     {
       "id": "hk026:port:wan-chai-mid-levels:road",
@@ -636,7 +715,11 @@
       "signed_by": null,
       "signed_at": null,
       "replaced_by": null,
-      "crossing_test_id": "HK026-PORT-WAN_CHAI_MID_LEVELS-ROAD"
+      "crossing_test_id": "HK026-PORT-WAN_CHAI_MID_LEVELS-ROAD",
+      "owner_district": "wan_chai",
+      "affected_districts": [
+        "mid_levels"
+      ]
     },
     {
       "id": "hk026:port:wan-chai-mid-levels:walk-alternate",
@@ -663,7 +746,11 @@
       "signed_by": null,
       "signed_at": null,
       "replaced_by": null,
-      "crossing_test_id": "HK026-PORT-WAN_CHAI_MID_LEVELS-WALK_ALTERNATE"
+      "crossing_test_id": "HK026-PORT-WAN_CHAI_MID_LEVELS-WALK_ALTERNATE",
+      "owner_district": "wan_chai",
+      "affected_districts": [
+        "mid_levels"
+      ]
     },
     {
       "id": "hk026:port:wan-chai-mid-levels:walk-primary",
@@ -690,7 +777,363 @@
       "signed_by": null,
       "signed_at": null,
       "replaced_by": null,
-      "crossing_test_id": "HK026-PORT-WAN_CHAI_MID_LEVELS-WALK_PRIMARY"
+      "crossing_test_id": "HK026-PORT-WAN_CHAI_MID_LEVELS-WALK_PRIMARY",
+      "owner_district": "wan_chai",
+      "affected_districts": [
+        "mid_levels"
+      ]
+    }
+  ],
+  "reconciliation": {
+    "policy": "One row per D-survey border proposal. A proposal is bound only to a graph-sampled edge station that already has a surface id and a sampled grade; two proposals for one seam are never averaged. A proposal with no surface or no grade is rejected outright. Rejected proposals keep their full observed XYZ, tangent, yaw, grade, clear width, surface, owner and neighbours so the rejection is auditable. A proposal that is accepted but cannot be bound in this revision is staged in pending_ports with its exact sampled values and a promotes_to id; staging is not a port.",
+    "rows": [
+      {
+        "id": "hk026:proposal:d-survey:r1-admiralty-wan-chai",
+        "source": "captures/v026/d-survey/SURVEY.md#5",
+        "control": "R1",
+        "pair_id": "hk026:pair:admiralty-wan-chai",
+        "verdict": "rejected",
+        "reject_code": "duplicate_promoted_seam",
+        "reject_reason": "R1 crosses admiralty-wan-chai at grade with the same level, no mode change and no declared junction. The pair already binds one promoted road seam on R2; a second ground port would double-bind the border and imply an exchange the plan excludes.",
+        "replaced_by": "hk026:port:admiralty-wan-chai:road",
+        "observed": {
+          "edge_id": "hk026:edge:R1",
+          "station_m": 887.5105,
+          "pos": [
+            384.0,
+            0.1,
+            -140.8095
+          ],
+          "tangent": [
+            0.777245,
+            0.0,
+            0.629198
+          ],
+          "yaw_deg": 38.991,
+          "grade_pct": 0.0,
+          "clear_width_m": 20.0,
+          "surface_id": "hk026:surface:R1",
+          "level": "ground",
+          "owner_district": "admiralty",
+          "affected_districts": [
+            "wan_chai"
+          ]
+        }
+      },
+      {
+        "id": "hk026:proposal:d-survey:r1-central-admiralty",
+        "source": "captures/v026/d-survey/SURVEY.md#5",
+        "control": "R1",
+        "pair_id": "hk026:pair:central-admiralty",
+        "verdict": "rejected",
+        "reject_code": "duplicate_promoted_seam",
+        "reject_reason": "R1 crosses central-admiralty at grade with the same level, no mode change and no declared junction. The pair already binds one promoted road seam on R2; a second ground port would double-bind the border and imply an exchange the plan excludes.",
+        "replaced_by": "hk026:port:central-admiralty:road",
+        "observed": {
+          "edge_id": "hk026:edge:R1",
+          "station_m": 573.918,
+          "pos": [
+            128.0,
+            0.1,
+            -121.4286
+          ],
+          "tangent": [
+            0.969231,
+            0.0,
+            -0.246154
+          ],
+          "yaw_deg": -14.25,
+          "grade_pct": 0.0,
+          "clear_width_m": 20.0,
+          "surface_id": "hk026:surface:R1",
+          "level": "ground",
+          "owner_district": "central",
+          "affected_districts": [
+            "admiralty"
+          ]
+        }
+      },
+      {
+        "id": "hk026:proposal:d-survey:r1-sw-central",
+        "source": "captures/v026/d-survey/SURVEY.md#5",
+        "control": "R1",
+        "pair_id": "hk026:pair:sw-central",
+        "verdict": "rejected",
+        "reject_code": "duplicate_promoted_seam",
+        "reject_reason": "R1 crosses sw-central at grade with the same level, no mode change and no declared junction. The pair already binds one promoted road seam on R2; a second ground port would double-bind the border and imply an exchange the plan excludes.",
+        "replaced_by": "hk026:port:sw-central:road",
+        "observed": {
+          "edge_id": "hk026:edge:R1",
+          "station_m": 286.9106,
+          "pos": [
+            -128.0,
+            0.1,
+            -160.4133
+          ],
+          "tangent": [
+            0.896806,
+            0.0,
+            -0.442424
+          ],
+          "yaw_deg": -26.2587,
+          "grade_pct": 0.0,
+          "clear_width_m": 20.0,
+          "surface_id": "hk026:surface:R1",
+          "level": "ground",
+          "owner_district": "sheung_wan",
+          "affected_districts": [
+            "central"
+          ]
+        }
+      },
+      {
+        "id": "hk026:proposal:d-survey:r3-admiralty-wan-chai",
+        "source": "captures/v026/d-survey/SURVEY.md#5",
+        "control": "R3",
+        "pair_id": "hk026:pair:admiralty-wan-chai",
+        "verdict": "rejected",
+        "reject_code": "duplicate_promoted_seam",
+        "reject_reason": "R3 crosses admiralty-wan-chai at grade with the same level, no mode change and no declared junction. The pair already binds one promoted road seam on R2; a second ground port would double-bind the border and imply an exchange the plan excludes.",
+        "replaced_by": "hk026:port:admiralty-wan-chai:road",
+        "observed": {
+          "edge_id": "hk026:edge:R3",
+          "station_m": 904.3321,
+          "pos": [
+            384.0,
+            0.1,
+            218.3673
+          ],
+          "tangent": [
+            0.875838,
+            0.0,
+            -0.482605
+          ],
+          "yaw_deg": -28.8557,
+          "grade_pct": 0.0,
+          "clear_width_m": 16.0,
+          "surface_id": "hk026:surface:R3",
+          "level": "ground",
+          "owner_district": "admiralty",
+          "affected_districts": [
+            "wan_chai"
+          ]
+        }
+      },
+      {
+        "id": "hk026:proposal:d-survey:r3-central-admiralty",
+        "source": "captures/v026/d-survey/SURVEY.md#5",
+        "control": "R3",
+        "pair_id": "hk026:pair:central-admiralty",
+        "verdict": "rejected",
+        "reject_code": "duplicate_promoted_seam",
+        "reject_reason": "R3 crosses central-admiralty at grade with the same level, no mode change and no declared junction. The pair already binds one promoted road seam on R2; a second ground port would double-bind the border and imply an exchange the plan excludes.",
+        "replaced_by": "hk026:port:central-admiralty:road",
+        "observed": {
+          "edge_id": "hk026:edge:R3",
+          "station_m": 563.4831,
+          "pos": [
+            128.0,
+            0.1,
+            198.5676
+          ],
+          "tangent": [
+            0.387589,
+            0.0,
+            -0.921832
+          ],
+          "yaw_deg": -67.1955,
+          "grade_pct": 0.0,
+          "clear_width_m": 16.0,
+          "surface_id": "hk026:surface:R3",
+          "level": "ground",
+          "owner_district": "central",
+          "affected_districts": [
+            "admiralty"
+          ]
+        }
+      },
+      {
+        "id": "hk026:proposal:d-survey:r3-sw-central",
+        "source": "captures/v026/d-survey/SURVEY.md#5",
+        "control": "R3",
+        "pair_id": "hk026:pair:sw-central",
+        "verdict": "rejected",
+        "reject_code": "duplicate_promoted_seam",
+        "reject_reason": "R3 crosses sw-central at grade with the same level, no mode change and no declared junction. The pair already binds one promoted road seam on R2; a second ground port would double-bind the border and imply an exchange the plan excludes.",
+        "replaced_by": "hk026:port:sw-central:road",
+        "observed": {
+          "edge_id": "hk026:edge:R3",
+          "station_m": 265.408,
+          "pos": [
+            -128.0,
+            0.1,
+            185.8519
+          ],
+          "tangent": [
+            0.926092,
+            0.0,
+            -0.377297
+          ],
+          "yaw_deg": -22.1663,
+          "grade_pct": 0.0,
+          "clear_width_m": 16.0,
+          "surface_id": "hk026:surface:R3",
+          "level": "ground",
+          "owner_district": "sheung_wan",
+          "affected_districts": [
+            "central"
+          ]
+        }
+      },
+      {
+        "id": "hk026:proposal:d-survey:r5-wan-chai-mid-levels",
+        "source": "captures/v026/d-survey/SURVEY.md#5",
+        "control": "R5",
+        "pair_id": "hk026:pair:wan-chai-mid-levels",
+        "verdict": "accepted_pending_record",
+        "reject_code": null,
+        "reject_reason": null,
+        "accept_reason": "R5 reaches the border at terrace top 6.0 m, which no existing port on this pair covers (wc_ml_ramp crosses at 3.78 m). Bound at the graph-sampled station; nothing averaged. Staged in ports.json#pending_ports with the exact sampled values; not added to ports[] in revision 1 because that would change the committed 20-port count the plan test pins and this lane may not edit .py.",
+        "replaced_by": null,
+        "port_id": "hk026:pending:wan-chai-mid-levels:road-east",
+        "observed": {
+          "edge_id": "hk026:edge:R5",
+          "station_m": 1012.9911,
+          "pos": [
+            771.0,
+            6.0,
+            384.0
+          ],
+          "tangent": [
+            0.970143,
+            0.0,
+            0.242536
+          ],
+          "yaw_deg": 14.0362,
+          "grade_pct": 0.0,
+          "clear_width_m": 9.0,
+          "surface_id": "hk026:surface:R5",
+          "level": "terrace",
+          "owner_district": "wan_chai",
+          "affected_districts": [
+            "mid_levels"
+          ]
+        }
+      },
+      {
+        "id": "hk026:proposal:d-survey:ridge-collector",
+        "source": "captures/v026/d-survey/SURVEY.md#5",
+        "control": "ridge-collector",
+        "pair_id": null,
+        "verdict": "rejected",
+        "reject_code": "no_surface_no_grade",
+        "reject_reason": "The D survey records ridge-collector as absent across the Mid-Levels core: plan_v026 has no edge, surface id or sampled grade for it, so it cannot be a port until W1 authors terrain.",
+        "replaced_by": null,
+        "observed": null
+      },
+      {
+        "id": "hk026:proposal:d-survey:u1-admiralty-wan-chai",
+        "source": "captures/v026/d-survey/SURVEY.md#5",
+        "control": "U1",
+        "pair_id": "hk026:pair:admiralty-wan-chai",
+        "verdict": "accepted_pending_record",
+        "reject_code": null,
+        "reject_reason": null,
+        "accept_reason": "U1 is the only +14.1 m deck crossing the border and D3 needs its exact seam. Bound at the graph-sampled station; the ground R2 port keeps its own level and surface. Staged in ports.json#pending_ports with the exact sampled values; not added to ports[] in revision 1 because that would change the committed 20-port count the plan test pins and this lane may not edit .py.",
+        "replaced_by": null,
+        "port_id": "hk026:pending:admiralty-wan-chai:upper",
+        "observed": {
+          "edge_id": "hk026:edge:U1",
+          "station_m": 340.7197,
+          "pos": [
+            384.0,
+            14.1,
+            109.2857
+          ],
+          "tangent": [
+            0.536875,
+            0.0,
+            0.843661
+          ],
+          "yaw_deg": 57.5288,
+          "grade_pct": 0.0,
+          "clear_width_m": 12.0,
+          "surface_id": "hk026:surface:U1",
+          "level": "upper",
+          "owner_district": "admiralty",
+          "affected_districts": [
+            "wan_chai"
+          ]
+        }
+      }
+    ]
+  },
+  "pending_ports": [
+    {
+      "id": "hk026:pending:admiralty-wan-chai:upper",
+      "pair_id": "hk026:pair:admiralty-wan-chai",
+      "mode": "road",
+      "level": "upper",
+      "edge_id": "hk026:edge:U1",
+      "station_m": 340.7197,
+      "pos": [
+        384.0,
+        14.1,
+        109.2857
+      ],
+      "tangent": [
+        0.536875,
+        0.0,
+        0.843661
+      ],
+      "yaw_deg": 57.5288,
+      "grade_pct": 0.0,
+      "clear_width_m": 12.0,
+      "surface_id": "hk026:surface:U1",
+      "owner_district": "admiralty",
+      "affected_districts": [
+        "wan_chai"
+      ],
+      "status": "proposed",
+      "signed_by": null,
+      "signed_at": null,
+      "replaced_by": null,
+      "crossing_test_id": "HK026-PORT-ADMIRALTY_WAN_CHAI-UPPER",
+      "notes": "U1 upper through-deck seam at +14.1 m. Same border as the ground R2 port but a different level, surface and owner; no implicit turn between them. Staged, not bound: promoting this record changes the frozen port count that tools/tests/test_plan_v026.py:69 pins, and this lane may not edit .py. Promote in the next W0 revision once D3/D4/D5 countersign and the expectation is revised.",
+      "promotes_to": "hk026:port:admiralty-wan-chai:upper"
+    },
+    {
+      "id": "hk026:pending:wan-chai-mid-levels:road-east",
+      "pair_id": "hk026:pair:wan-chai-mid-levels",
+      "mode": "road",
+      "level": "terrace",
+      "edge_id": "hk026:edge:R5",
+      "station_m": 1012.9911,
+      "pos": [
+        771.0,
+        6.0,
+        384.0
+      ],
+      "tangent": [
+        0.970143,
+        0.0,
+        0.242536
+      ],
+      "yaw_deg": 14.0362,
+      "grade_pct": 0.0,
+      "clear_width_m": 9.0,
+      "surface_id": "hk026:surface:R5",
+      "owner_district": "wan_chai",
+      "affected_districts": [
+        "mid_levels"
+      ],
+      "status": "proposed",
+      "signed_by": null,
+      "signed_at": null,
+      "replaced_by": null,
+      "crossing_test_id": "HK026-PORT-WAN_CHAI_MID_LEVELS-ROAD_EAST",
+      "notes": "R5 east-ascent seam at the L-shaped border. Terrace top 6.0 m; the pair road port stays the wc_ml_ramp (3.78 m) because they are separate vertical approaches, not an average. Staged, not bound: promoting this record changes the frozen port count that tools/tests/test_plan_v026.py:69 pins, and this lane may not edit .py. Promote in the next W0 revision once D3/D4/D5 countersign and the expectation is revised.",
+      "promotes_to": "hk026:port:wan-chai-mid-levels:road-east"
     }
   ],
   "retired": []
