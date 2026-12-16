@@ -245,7 +245,7 @@
     {"id": "INV-028", "title": "Binding rows have one canonical W4-owned contract", "severity": "error"},
     {"id": "INV-029", "title": "Hero and city coordinate envelopes are reconciled and declared", "severity": "error"},
     {"id": "INV-030", "title": "Every bound port is signed by both districts of its pair", "severity": "error"},
-    {"id": "INV-031", "title": "Every signed port proves the crossing in both directions against district evidence", "severity": "error"},
+    {"id": "INV-031", "title": "Every signed port proves the crossing in both directions against district evidence", "severity": "error", "rule": "Each direction carries a positive run length: run_m > 0 and run_m == abs(exit_station_m - approach_station_m). The reversed heading carries the direction, so a march length never goes negative and a neighbour_to_owner leg is not a signed copy of the owner_to_neighbour leg."},
     {"id": "INV-032", "title": "Staged seams stay pending and never enter the bound port set", "severity": "error"}
   ],
   "determinism": {
@@ -562,7 +562,7 @@
       "direction_ids": "<crossing_test_id>-A_TO_B for owner_to_neighbour and <crossing_test_id>-B_TO_A for neighbour_to_owner, so either direction can be cited alone.",
       "recomputation": "The validator re-samples the frozen edge at both approach stations and requires the stored positions to sit on it, so neither direction can be hand-typed.",
       "bound_count": 20,
-      "count_rule": "The bound port count is 20. Promoting a staged seam needs a recorded reason, a new schema revision row, both district countersignatures and a revision of the pinned expectation in tools/tests/test_plan_v026.py."
+      "count_rule": "The bound port count is 20. Promoting a staged seam needs a recorded reason, a new schema revision row, countersignature by the two districts of that seam's own pair (U1 hk026:pending:admiralty-wan-chai:upper: admiralty D3 and wan_chai D4; R5 hk026:pending:wan-chai-mid-levels:road-east: wan_chai D4 and mid_levels D5) and a revision of the pinned expectation in tools/tests/test_plan_v026.py."
     }
   },
   "option_a_contract": {
@@ -621,7 +621,7 @@
       "id": "A7",
       "subject": "Why the accepted R5 and U1 seams are staged instead of bound",
       "status": "resolved-in-writing",
-      "resolution": "port_contract binds 20 ports. Promoting R5 or U1 is a count change: it needs a recorded reason, a new schema revision row, both districts countersigning the upper/east seams and a revision of the pinned expectation in tools/tests/test_plan_v026.py. The audit-remediation dispatch explicitly keeps both staged, so the count and the test stay at 20. W0 keeps both records in ports.json#pending_ports with their exact sampled values and defers promotion to a later W0 revision.",
+      "resolution": "port_contract binds 20 ports. Promoting R5 or U1 is a count change: it needs a recorded reason, a new schema revision row, countersignature by the two districts of that seam's own pair and a revision of the pinned expectation in tools/tests/test_plan_v026.py. U1 is the admiralty-wan-chai seam, so it takes admiralty (D3) and wan_chai (D4); R5 is the wan-chai-mid-levels seam, so it takes wan_chai (D4) and mid_levels (D5). Neither seam waits on a third district and no single three-district signature covers both. The audit-remediation dispatch explicitly keeps both staged, so the count and the test stay at 20. W0 keeps both records in ports.json#pending_ports with their exact sampled values and defers promotion to a later W0 revision.",
       "scope_impact": "The two seams are documented but not traversable; W3 must not rely on them before promotion."
     }
   ],
