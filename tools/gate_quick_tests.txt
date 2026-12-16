@@ -1,0 +1,113 @@
+# GTCSA quick incremental QA gate — test selection manifest
+#
+# Consumed by tools/gate_quick.sh. Each row runs one filtered `cargo test`
+# invocation: `cargo test -p <package> --<target> -- <filter>`.
+#
+# Format: <package> | <target> | <test filter> | <expected tests> | <why it is here>
+#   <target>   lib, bin:<name> or test:<name>
+#   <filter>   libtest substring match against the full test path
+#              (empty = every test in that target)
+#   <expected> number of tests the filter matched when the row was added.
+#              Fewer matches than expected fails the gate (a rename or removal
+#              silently dropped coverage); more is reported as newly absorbed
+#              tests, not a failure.
+#
+# Nothing here deletes, renames or ignores a test. `cargo test --workspace`
+# (526 tests) stays the release gate; this file only picks a ~30% subset for
+# the iteration loop. Rationale and the deferred list live in
+# docs/gate-test-selection.md.
+
+# --- 1. Asset path resolution and the fallback character -------------------
+# The shipped-layout resolver is the first thing a packaged build gets wrong,
+# and the fallback mannequin is the last line of defence when a rig is missing.
+GTCSA | bin:GTCSA | runtime_paths::tests:: | 6 | asset root resolution, CLI/env precedence, dev fallback, unresolved reporting
+GTCSA | bin:GTCSA | character_load_resolves_from_packaged_layout | 1 | character load against the packaged bundle layout
+GTCSA | bin:GTCSA | preflight_reports_every_shipped_character_asset | 1 | preflight walks every shipped character GLB
+GTCSA | bin:GTCSA | preflight_lists_per_file_failures_when_the_bundle_is_incomplete | 1 | preflight reports per-file damage instead of one blob
+GTCSA | bin:GTCSA | player_rig_is_never_none_with_shipped_assets | 1 | player rig (or fallback) always resolves
+
+# --- 2. Character rig + material + attachment scale ------------------------
+# Rig contract breakage (bone count/order) and attachment scaling are the two
+# character regressions that are invisible until a model looks wrong in game.
+GTCSA | bin:GTCSA | character_rig::tests:: | 11 | 1.80 m rig height, 17-bone contract for every character, anim LOD bands, walk keys
+GTCSA | bin:GTCSA | character_custom::attachments::tests:: | 7 | attachment manifest/budget, socket indices, socket scale about the bone origin, world boxes
+GTCSA | bin:GTCSA | bake_is_deterministic_per_appearance | 1 | palette bake determinism
+GTCSA | bin:GTCSA | orm_channels_stay_in_range_and_follow_the_material_family | 1 | material family -> ORM channel packing
+GTCSA | bin:GTCSA | selectors_repaint_the_matching_tiles_only | 1 | selector changes only touch their own palette tiles
+GTCSA | bin:GTCSA | palette_tables_cover_every_selector_value | 1 | every selector id has a palette entry
+GTCSA | bin:GTCSA | build_presets_keep_standard_identity_and_scale_the_socket | 1 | presets keep identity and scale the attachment socket
+GTCSA | bin:GTCSA | authored_glb_heights_and_17_bone_contract_are_unchanged | 1 | authored GLB heights and bone contract unchanged
+
+# --- 3. Vehicle registry, drivability and suspension -----------------------
+# Vehicles are the most physics-coupled gameplay feature; the registry and the
+# per-corner suspension numbers are what break when the hull or wheel mounts
+# move.
+GTCSA | bin:GTCSA | vehicles::registry::tests:: | 7 | every kind drivable, parked/police anchors enterable, GLBs load, slot budget, despawn/return
+GTCSA | bin:GTCSA | vehicles::tests:: | 15 | suspension clamp/travel, static contact, drive prompt, GLB contact patch, driving, carjack heat, scrape/explosion damage, render pose
+
+# --- 4. GTA vitals: 420 HP / 420 armor and respawn -------------------------
+# The 420/420 contract is a gameplay rule that has already regressed once, and
+# it is cheap to check.
+GTCSA | bin:GTCSA | gta_mode_starts_with_420_hp_and_420_armor | 1 | GTA mode starts at 420 HP / 420 armor
+GTCSA | bin:GTCSA | gta_respawn_restores_420_armor | 1 | respawn restores the 420 armor pool
+GTCSA | bin:GTCSA | damage_absorbs_through_420_armor | 1 | damage order through the 420 armor pool
+GTCSA | bin:GTCSA | hp_and_armor_are_run_state_and_are_never_persisted | 1 | vitals stay run state, never written to the profile
+GTCSA | bin:GTCSA | bomb_mode_keeps_100_hp | 1 | non-GTA modes keep their own HP rule
+GTCSA | bin:GTCSA | gta_persist::tests:: | 2 | profile store defaults and reopen round-trip
+GTCSA | bin:GTCSA | test_health_override_scales_body_and_survives_respawn | 1 | health override scales body parts and survives respawn
+
+# --- 5. Map seams, colliders and anchors, deterministic regeneration ------
+# Seams, collider tops and anchor lookups are the map failures that block
+# traversal; the determinism rows prove two compiles are byte-identical.
+GTCSA | bin:GTCSA | city_chunks::district_plan::tests:: | 16 | seam reconfiguration, collider tops vs ground query, two-layer bridges, routes, stops, parking, legacy ids, byte-identical compiles, fixture match
+GTCSA | bin:GTCSA | city_document_is_a_contiguous_ten_by_six_chunk_grid | 1 | 10x6 chunk grid with no gaps
+GTCSA | bin:GTCSA | hero_block_rows_are_byte_identical_to_the_shipped_fixture | 1 | hero rows byte-identical to the committed fixture
+GTCSA | bin:GTCSA | v022_gta_anchors_resolve_inside_the_city | 1 | every GTA anchor resolves inside the city
+GTCSA | bin:GTCSA | hero_playable_bounds_are_untouched_and_smaller_than_the_city | 1 | hero playable bounds unchanged
+GTCSA | bin:GTCSA | city_chunk_lookups_serve_the_streaming_layer | 1 | chunk lookups serve streaming
+GTCSA | bin:GTCSA | chunk_coverage_is_sixty_chunks_with_no_gaps | 1 | 60 chunks covered, no holes
+GTCSA | bin:GTCSA | every_v021_and_v022_anchor_still_resolves | 1 | v0.2.1 and v0.2.2 anchors still resolve
+GTCSA | bin:GTCSA | hero_chunks_own_no_generated_geometry_and_keep_their_authored_anchors | 1 | hero chunks keep authored geometry/anchors
+GTCSA | bin:GTCSA | lod1_decimation_keeps_the_chunk_inside_its_footprint | 1 | LOD1 decimation stays inside the chunk footprint
+GTCSA | bin:GTCSA | map_hk_cyberpunk::v022_roads::tests::ids_are_unique_and_edges_resolve | 1 | road ids unique, edges resolve
+GTCSA | bin:GTCSA | every_lane_sample_lies_on_a_drivable_surface | 1 | every lane sample is on a drivable surface
+GTCSA | bin:GTCSA | lanes_clear_buildings_and_collision_meshes | 1 | lanes clear buildings and colliders
+GTCSA | bin:GTCSA | turns_respect_the_vehicle_radius | 1 | turns respect the vehicle turn radius
+GTCSA | bin:GTCSA | graph_is_connected_from_the_des_voeux_hub | 1 | road graph connected from the Des Voeux hub
+GTCSA | bin:GTCSA | lookup_helpers_snap_to_the_nearest_lane | 1 | lane lookup snaps to the nearest lane
+GTCSA | bin:GTCSA | map_hk_cyberpunk::v022_gta_anchors::tests::anchor_ids_are_unique | 1 | GTA anchor ids unique
+GTCSA | bin:GTCSA | map_hk_cyberpunk::v022_gta_anchors::tests::anchors_are_inside_playable_bounds | 1 | GTA anchors inside playable bounds
+GTCSA | bin:GTCSA | anchors_sit_on_known_walkable_floor_levels | 1 | anchors sit on known walkable floor levels
+GTCSA | bin:GTCSA | lookup_apis_resolve_every_category | 1 | anchor lookup resolves every category
+GTCSA | bin:GTCSA | gta_spawn_is_the_storefront_pavement_not_the_ct_plaza | 1 | GTA spawns on the storefront pavement
+GTCSA | bin:GTCSA | intersections_are_trimmed_instead_of_overlapped | 1 | street intersections trimmed, not overlapped
+GTCSA | bin:GTCSA | section_heights_and_ground_query_agree_with_every_collider | 1 | section heights agree with every collider
+GTCSA | bin:GTCSA | bridge_is_a_separate_layer_over_the_street | 1 | bridge stays a separate layer
+
+# --- 6. Editor override round-trip and revision invalidation --------------
+# The editor save path is the only writer of gameplay overrides; a bad
+# revision check or a lossy round-trip corrupts the map for everyone.
+GTCSA | bin:GTCSA | editor::tests:: | 10 | canonical schema round-trip, op sorting, tombstones, duplicate ids, stale base revision, unknown kinds/members, NaN/scale rejection, degenerate roadway
+
+# --- 7. Flat + HDR render paths -------------------------------------------
+# Both render paths must construct and the flat editor path must stay free of
+# shadow/GI bindings; these run headless (flat tests skip without an adapter).
+engine_render | lib | renderer::tests:: | 2 | default path is HDR PBR, both paths construct
+engine_render | lib | quality::tests::default_preset_is_standard | 1 | default quality preset
+engine_render | lib | quality::tests::preset_table_matches_design_spec | 1 | preset ladder matches the design spec
+engine_render | lib | quality::tests::clamping_rejects_out_of_range_values | 1 | out-of-range preset values are clamped
+engine_render | lib | quality::tests::hot_swap_diff_targets_the_right_subsystems | 1 | preset hot-swap targets the right subsystems
+engine_render | lib | context::tests:: | 1 | every WGSL shader parses and validates
+engine_render | test:flat | | 3 | flat pipeline on a software adapter, no shadow/GI bindings, lavapipe capture
+
+# --- 8. Network protocol v3 ----------------------------------------------
+# Multiplayer state is serialised by hand; a wire change silently breaks mixed
+# clients. These are pure round-trip tests and cost almost nothing.
+engine_core | lib | net_protocol::tests:: | 19 | mode/raid/gta/gunrace payloads, appearance mirror, presence, vehicle/player state, v3 compatibility
+
+# --- 9. Weapons and ballistics -------------------------------------------
+GTCSA | bin:GTCSA | weapons::tests:: | 10 | fire modes, burst/semi-auto, reload stages, heat/jam, mag/suppressor/AP, bullet speed ratios
+
+# --- 10. Physics core ----------------------------------------------------
+engine_physics | lib | world::tests:: | 5 | vehicle mass/COM, one-tick force/torque, wheel ray filtering, pose reset, clearance
+engine_physics | lib | controller::tests:: | 2 | injury scales movement tiers, limp clamp
