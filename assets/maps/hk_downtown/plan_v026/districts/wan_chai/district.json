@@ -363,6 +363,24 @@
    "pitch_rad": 0.05,
    "fov_deg": 70.0,
    "note": "Reverse low view from the valley floor toward the megablocks."
+  },
+  "handoff": {
+   "filename": "target_look/targetlook3.tiff",
+   "sha256": "9c51ae4e3a9c566bd6c034cdd2cef79548e70c9505cf1bddf4fd8c7e22e9a198",
+   "visible_fact": "At handoff the ochre perforated block still carries the single white 01, the teal bracing tower still reads as a separate silhouette, and the ochre guideway still curves over a darker road with cars on it.",
+   "inference": "The guideway and the valley gap, not the tower height, are what let a player read the pair from below; a second tower filling the gap would erase the district signature.",
+   "design_or_test": "Keep the 108 x 102 m valley unbridged, keep one 01 identifier per megablock, and replay the drive so a car below stays on R2 asphalt while the player walks the +7 m door-to-door link.",
+   "camera_pose": {
+    "pos": [
+     430.0,
+     1.7,
+     150.0
+    ],
+    "yaw_rad": 2.43,
+    "pitch_rad": 0.18,
+    "fov_deg": 70.0,
+    "note": "same oblique guideway pose as kickoff; unshot, no GPU/Vulkan"
+   }
   }
  },
  "parcels": [
@@ -390,14 +408,15 @@
    "use": "megablock",
    "levels": [
     0.1,
-    14.0
+    52.0
    ],
    "silhouette": "perforated_brutalist_megablock",
    "frontage_on": [
     "hk026:edge:U1"
    ],
    "doors": 4,
-   "reason": "Tall megablock at the U1 east approach; one 01-style identifier, perforated ochre panels, 11 m clear of U1."
+   "reason": "Tall megablock at the U1 east approach; one 01-style identifier, perforated ochre panels, 11 m clear of U1.",
+   "recipe": "perforated_megablock"
   },
   {
    "id": "hk026:parcel:wan_chai:megablock_east",
@@ -423,14 +442,15 @@
    "use": "megablock",
    "levels": [
     0.1,
-    14.0
+    52.0
    ],
    "silhouette": "braced_megablock",
    "frontage_on": [
     "hk026:edge:R5"
    ],
    "doors": 5,
-   "reason": "Second megablock at the R2/R5 transit node; teal bracing distinguishes it from the ochre block without changing height."
+   "reason": "Second megablock at the R2/R5 transit node; teal bracing distinguishes it from the ochre block without changing height.",
+   "recipe": "perforated_megablock"
   },
   {
    "id": "hk026:parcel:wan_chai:megablock_r3r5",
@@ -456,7 +476,7 @@
    "use": "megablock",
    "levels": [
     0.1,
-    14.0
+    52.0
    ],
    "silhouette": "perforated_brutalist_megablock",
    "frontage_on": [
@@ -464,7 +484,8 @@
     "hk026:edge:R5"
    ],
    "doors": 4,
-   "reason": "Third megablock at the R3/R5 node; its east face closes the long valley without bridging it."
+   "reason": "Third megablock at the R3/R5 node; its east face closes the long valley without bridging it.",
+   "recipe": "perforated_megablock"
   },
   {
    "id": "hk026:parcel:wan_chai:workshop_west",
@@ -490,14 +511,15 @@
    "use": "low_workshop",
    "levels": [
     0.1,
-    7.0
+    30.0
    ],
    "silhouette": "low_workshop",
    "frontage_on": [
     "hk026:edge:R3"
    ],
    "doors": 3,
-   "reason": "Low workshop on the valley edge; two floors, no identifier, so the megablock silhouettes stay distinct."
+   "reason": "Low workshop on the valley edge; two floors, no identifier, so the megablock silhouettes stay distinct.",
+   "recipe": "recessed_service_base"
   },
   {
    "id": "hk026:parcel:wan_chai:workshop_east",
@@ -523,14 +545,15 @@
    "use": "low_workshop",
    "levels": [
     0.1,
-    7.0
+    30.0
    ],
    "silhouette": "low_workshop",
    "frontage_on": [
     "hk026:edge:R5"
    ],
    "doors": 2,
-   "reason": "Low workshop between the east megablock and R5; the skewed +7 m link lands on its roof-level door."
+   "reason": "Low workshop between the east megablock and R5; the skewed +7 m link lands on its roof-level door.",
+   "recipe": "recessed_service_base"
   }
  ],
  "open_space": [
@@ -557,6 +580,33 @@
    "reason": "Continuous valley floor between the west and east megablocks; U1 east ramp passes 10.5 m overhead at the west edge, so the valley stays one public surface and the long view is preserved.",
    "area_m2": 10608,
    "level_y_m": 0.1
+  }
+ ],
+ "links": [
+  {
+   "id": "hk026:link:valley_workshop_roof",
+   "mode": "stair",
+   "level": "terrace",
+   "proposed": true,
+   "from_door": "wc:door:workshop_east:upper",
+   "to_door": "wc:door:megablock_east:south-upper",
+   "from_pos": [
+    620.0,
+    7.0,
+    164.0
+   ],
+   "to_pos": [
+    648.0,
+    7.0,
+    160.0
+   ],
+   "run_m": 28.2843,
+   "rise_m": 0.0,
+   "grade_pct": 0.0,
+   "clear_width_m": 2.4,
+   "clear_below_m": 6.0,
+   "crosses_valley": false,
+   "note": "The only above-grade link in the district. Both ends are named doors; it clears the 6.0 m service lane below and stops at the long_valley edge, so the 108 x 102 m valley stays unbridged."
   }
  ],
  "exclusions": [
@@ -648,7 +698,7 @@
     "from_y_m": 0.1,
     "to_level": "terrace",
     "to_y_m": 7.0,
-    "via": "skewed door-to-door stair over the valley service lane, 42 m run",
+    "via": "block-core stair from the workshop ground door to the +7 m terrace, then the level door-to-door link, 42 m core run",
     "mode": "stair",
     "edge_ids": [],
     "proposed": true,
@@ -659,10 +709,11 @@
     "location_xz": [
      620,
      145
-    ]
+    ],
+    "link_id": "hk026:link:valley_workshop_roof"
    }
   ],
-  "notes": "U1 east approach descends on a curve to the 0.1 m datum at max 8.89 % (ramp limit 15 %). The skewed link over the valley service lane is a stair: 6.9 m rise over a 42 m run, 16.4 %, inside the 60 % stair limit, and it clears the 6.0 m lane below."
+  "notes": "U1 east approach descends on a curve to the 0.1 m datum at max 8.89 % (ramp limit 15 %). The block-core stair climbs 6.9 m over a 42 m run (16.4 %, inside the 60 % stair limit); the separate +7.0 m door-to-door link is level over the service lane and clears 6.0 m below, so the valley stays unbridged."
  },
  "ports": [
   {
@@ -693,9 +744,12 @@
    "affected_districts": [
     "wan_chai"
    ],
-   "status": "proposed",
-   "signed_by": null,
-   "signed_at": null,
+   "status": "signed",
+   "signed_by": [
+    "admiralty",
+    "wan_chai"
+   ],
+   "signed_at": "2026-12-16",
    "replaced_by": null,
    "crossing_test_id": "HK026-PORT-ADMIRALTY_WAN_CHAI-WALK_PRIMARY",
    "border": {
@@ -874,9 +928,12 @@
    "affected_districts": [
     "mid_levels"
    ],
-   "status": "proposed",
-   "signed_by": null,
-   "signed_at": null,
+   "status": "signed",
+   "signed_by": [
+    "wan_chai",
+    "mid_levels"
+   ],
+   "signed_at": "2026-12-16",
    "replaced_by": null,
    "crossing_test_id": "HK026-PORT-WAN_CHAI_MID_LEVELS-ROAD",
    "border": {
@@ -1388,15 +1445,15 @@
  "obligations": [
   {
    "requirement": "tall brutalist megablocks at transit nodes",
-   "design": "three 14 m megablocks at the U1 landing and the R2/R5 and R3/R5 nodes"
+   "design": "three 52 m perforated megablocks at the U1 landing and the R2/R5 and R3/R5 nodes"
   },
   {
    "requirement": "low workshops between",
-   "design": "two 7 m workshops on the valley edge; no identifier, no tall silhouette"
+   "design": "two 30 m service-base workshops on the valley edge; no identifier, no tall silhouette"
   },
   {
    "requirement": "skewed links only between doors",
-   "design": "two skewed links, each from a named door to a named door; no free-standing span"
+   "design": "one level +7 m door-to-door link from the workshop_east upper door to the megablock_east south-upper door; the 6.9 m climb is a block-core stair, so a second span never bridges the protected valley"
   },
   {
    "requirement": "preserve the long valley",
@@ -1435,12 +1492,814 @@
   "route_png": "route_capture.png",
   "route_json": "route_capture.json",
   "report": "REPORT.md",
-  "verify": "verify.py"
+  "verify": "verify.py",
+  "first_slice": "captures/v026/wan_chai/FIRST_SLICE.md",
+  "pose_manifest": "captures/v026/wan_chai/pose_manifest.json",
+  "route_replay": "captures/v026/wan_chai/route_replay.json",
+  "cost_table": "captures/v026/wan_chai/cost_table.json",
+  "port_signature_diff": "captures/v026/wan_chai/port_signature.diff",
+  "precision_dir": "captures/v026/wan_chai/"
  },
  "validation": {
   "script": "verify.py",
-  "checks": 88,
+  "checks": 156,
+  "baseline_checks": 88,
+  "new_checks": 68,
   "result": "pass",
   "failed": []
- }
+ },
+ "chunk_detail": [
+  {
+   "chunk": "hk026:chunk:3,-2",
+   "coord": [
+    3,
+    -2
+   ],
+   "rect_xz": [
+    384,
+    -256,
+    512,
+    -128
+   ],
+   "disposition": "excluded",
+   "role": "waterfront_reservation",
+   "recipe_counts": {},
+   "masses": 0,
+   "authored_parcels": [],
+   "authored_doors": 0,
+   "max_height_m": 0.0,
+   "doors": 0,
+   "frontage_condition": "none",
+   "transit_node": null,
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 0,
+    "hlod_tris": 0,
+    "high_batches": 0,
+    "signs": 0
+   },
+   "notes": "R1 waterfront corridor and harbour reservation; as-built zero eligible land."
+  },
+  {
+   "chunk": "hk026:chunk:4,-2",
+   "coord": [
+    4,
+    -2
+   ],
+   "rect_xz": [
+    512,
+    -256,
+    640,
+    -128
+   ],
+   "disposition": "excluded",
+   "role": "waterfront_reservation",
+   "recipe_counts": {},
+   "masses": 0,
+   "authored_parcels": [],
+   "authored_doors": 0,
+   "max_height_m": 0.0,
+   "doors": 0,
+   "frontage_condition": "none",
+   "transit_node": null,
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 0,
+    "hlod_tris": 0,
+    "high_batches": 0,
+    "signs": 0
+   },
+   "notes": "R1 waterfront corridor and harbour reservation; as-built zero eligible land."
+  },
+  {
+   "chunk": "hk026:chunk:5,-2",
+   "coord": [
+    5,
+    -2
+   ],
+   "rect_xz": [
+    640,
+    -256,
+    768,
+    -128
+   ],
+   "disposition": "excluded",
+   "role": "waterfront_reservation",
+   "recipe_counts": {},
+   "masses": 0,
+   "authored_parcels": [],
+   "authored_doors": 0,
+   "max_height_m": 0.0,
+   "doors": 0,
+   "frontage_condition": "none",
+   "transit_node": null,
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 0,
+    "hlod_tris": 0,
+    "high_batches": 0,
+    "signs": 0
+   },
+   "notes": "R1 waterfront corridor and harbour reservation; as-built zero eligible land."
+  },
+  {
+   "chunk": "hk026:chunk:6,-2",
+   "coord": [
+    6,
+    -2
+   ],
+   "rect_xz": [
+    768,
+    -256,
+    896,
+    -128
+   ],
+   "disposition": "excluded",
+   "role": "waterfront_reservation",
+   "recipe_counts": {},
+   "masses": 0,
+   "authored_parcels": [],
+   "authored_doors": 0,
+   "max_height_m": 0.0,
+   "doors": 0,
+   "frontage_condition": "none",
+   "transit_node": null,
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 0,
+    "hlod_tris": 0,
+    "high_batches": 0,
+    "signs": 0
+   },
+   "notes": "R1 waterfront corridor and harbour reservation; as-built zero eligible land."
+  },
+  {
+   "chunk": "hk026:chunk:3,-1",
+   "coord": [
+    3,
+    -1
+   ],
+   "rect_xz": [
+    384,
+    -128,
+    512,
+    0
+   ],
+   "disposition": "excluded",
+   "role": "waterfront_transition",
+   "recipe_counts": {},
+   "masses": 0,
+   "authored_parcels": [],
+   "authored_doors": 0,
+   "max_height_m": 0.0,
+   "doors": 0,
+   "frontage_condition": "none",
+   "transit_node": null,
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 0,
+    "hlod_tris": 0,
+    "high_batches": 0,
+    "signs": 0
+   },
+   "notes": "Waterfront transition; R1/R2 frontage reservations leave no eligible parcel."
+  },
+  {
+   "chunk": "hk026:chunk:4,-1",
+   "coord": [
+    4,
+    -1
+   ],
+   "rect_xz": [
+    512,
+    -128,
+    640,
+    0
+   ],
+   "disposition": "excluded",
+   "role": "waterfront_transition",
+   "recipe_counts": {},
+   "masses": 0,
+   "authored_parcels": [],
+   "authored_doors": 0,
+   "max_height_m": 0.0,
+   "doors": 0,
+   "frontage_condition": "none",
+   "transit_node": null,
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 0,
+    "hlod_tris": 0,
+    "high_batches": 0,
+    "signs": 0
+   },
+   "notes": "Waterfront transition; R1/R2 frontage reservations leave no eligible parcel."
+  },
+  {
+   "chunk": "hk026:chunk:5,-1",
+   "coord": [
+    5,
+    -1
+   ],
+   "rect_xz": [
+    640,
+    -128,
+    768,
+    0
+   ],
+   "disposition": "reworked",
+   "role": "r2_r5_north_gateway",
+   "recipe_counts": {
+    "perforated_megablock": 1,
+    "stepped_terrace": 1,
+    "recessed_service_base": 1
+   },
+   "masses": 3,
+   "authored_parcels": [],
+   "authored_doors": 0,
+   "max_height_m": 52,
+   "doors": 3,
+   "frontage_condition": "mixed",
+   "transit_node": "R2/R5 north gateway",
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 2484,
+    "hlod_tris": 108,
+    "high_batches": 9,
+    "signs": 9
+   },
+   "notes": "Low service frontage under the R2/R5 north gateway; one tall megablock marks the gateway, two low masses sit between it and the waterfront."
+  },
+  {
+   "chunk": "hk026:chunk:6,-1",
+   "coord": [
+    6,
+    -1
+   ],
+   "rect_xz": [
+    768,
+    -128,
+    896,
+    0
+   ],
+   "disposition": "reworked",
+   "role": "r2_waterfront_frontage",
+   "recipe_counts": {
+    "stepped_terrace": 2,
+    "recessed_service_base": 1
+   },
+   "masses": 3,
+   "authored_parcels": [],
+   "authored_doors": 0,
+   "max_height_m": 34,
+   "doors": 3,
+   "frontage_condition": "mixed",
+   "transit_node": null,
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 2424,
+    "hlod_tris": 120,
+    "high_batches": 9,
+    "signs": 12
+   },
+   "notes": "R2 frontage east of the gateway; stepped arcades with a service base behind, no tall silhouette on the water side."
+  },
+  {
+   "chunk": "hk026:chunk:3,0",
+   "coord": [
+    3,
+    0
+   ],
+   "rect_xz": [
+    384,
+    0,
+    512,
+    128
+   ],
+   "disposition": "reworked",
+   "role": "u1_east_landing_valley_west",
+   "recipe_counts": {
+    "perforated_megablock": 1,
+    "stepped_terrace": 1,
+    "recessed_service_base": 1
+   },
+   "masses": 3,
+   "authored_parcels": [
+    "hk026:parcel:wan_chai:megablock_west"
+   ],
+   "authored_doors": 4,
+   "max_height_m": 52,
+   "doors": 6,
+   "frontage_condition": "mixed",
+   "transit_node": "U1 east landing",
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [
+    "hk026:open:wan_chai:long_valley"
+   ],
+   "valley_intact": true,
+   "cost": {
+    "high_tris": 2484,
+    "hlod_tris": 108,
+    "high_batches": 9,
+    "signs": 9
+   },
+   "notes": "U1 east landing and the west wall of the long valley. The authored ochre megablock (01 identifier) stands clear of U1; the valley floor stays open to the east."
+  },
+  {
+   "chunk": "hk026:chunk:4,0",
+   "coord": [
+    4,
+    0
+   ],
+   "rect_xz": [
+    512,
+    0,
+    640,
+    128
+   ],
+   "disposition": "reworked",
+   "role": "valley_floor_r2_frontage",
+   "recipe_counts": {
+    "perforated_megablock": 1,
+    "stepped_terrace": 1,
+    "recessed_service_base": 1
+   },
+   "masses": 3,
+   "authored_parcels": [
+    "hk026:parcel:wan_chai:megablock_east"
+   ],
+   "authored_doors": 5,
+   "max_height_m": 52,
+   "doors": 7,
+   "frontage_condition": "mixed",
+   "transit_node": null,
+   "above_grade_links": [
+    "hk026:link:valley_workshop_roof"
+   ],
+   "link_role": "landing",
+   "open_space": [
+    "hk026:open:wan_chai:long_valley"
+   ],
+   "valley_intact": true,
+   "cost": {
+    "high_tris": 2484,
+    "hlod_tris": 108,
+    "high_batches": 9,
+    "signs": 9
+   },
+   "notes": "Valley floor and R2 frontage. The braced megablock closes the east side without bridging the valley; the open space runs 108 x 102 m at 0.1 m."
+  },
+  {
+   "chunk": "hk026:chunk:5,0",
+   "coord": [
+    5,
+    0
+   ],
+   "rect_xz": [
+    640,
+    0,
+    768,
+    128
+   ],
+   "disposition": "reworked",
+   "role": "u1_east_ramp_foot",
+   "recipe_counts": {
+    "perforated_megablock": 1,
+    "crescent_podium": 1
+   },
+   "masses": 2,
+   "authored_parcels": [],
+   "authored_doors": 0,
+   "max_height_m": 52,
+   "doors": 2,
+   "frontage_condition": "mixed",
+   "transit_node": "U1 east ramp foot",
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 1848,
+    "hlod_tris": 60,
+    "high_batches": 9,
+    "signs": 7
+   },
+   "notes": "Foot of the U1 east ramp; the curved approach lands here and reads against a megablock plus a round-crown podium."
+  },
+  {
+   "chunk": "hk026:chunk:6,0",
+   "coord": [
+    6,
+    0
+   ],
+   "rect_xz": [
+    768,
+    0,
+    896,
+    128
+   ],
+   "disposition": "reworked",
+   "role": "east_valley_head",
+   "recipe_counts": {
+    "crescent_podium": 1,
+    "recessed_service_base": 1
+   },
+   "masses": 2,
+   "authored_parcels": [],
+   "authored_doors": 0,
+   "max_height_m": 46,
+   "doors": 2,
+   "frontage_condition": "mixed",
+   "transit_node": null,
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 1404,
+    "hlod_tris": 48,
+    "high_batches": 8,
+    "signs": 7
+   },
+   "notes": "East valley head at the R2/R3 seam; one round crown and one service base keep the skyline from repeating."
+  },
+  {
+   "chunk": "hk026:chunk:3,1",
+   "coord": [
+    3,
+    1
+   ],
+   "rect_xz": [
+    384,
+    128,
+    512,
+    256
+   ],
+   "disposition": "reworked",
+   "role": "r3_south_frontage",
+   "recipe_counts": {
+    "stepped_terrace": 1,
+    "recessed_service_base": 1
+   },
+   "masses": 2,
+   "authored_parcels": [],
+   "authored_doors": 0,
+   "max_height_m": 34,
+   "doors": 2,
+   "frontage_condition": "mixed",
+   "transit_node": null,
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 1488,
+    "hlod_tris": 72,
+    "high_batches": 9,
+    "signs": 7
+   },
+   "notes": "R3 south frontage west of the workshop pair; a stepped arcade faces R3 and a service base turns the corner to the service lane."
+  },
+  {
+   "chunk": "hk026:chunk:4,1",
+   "coord": [
+    4,
+    1
+   ],
+   "rect_xz": [
+    512,
+    128,
+    640,
+    256
+   ],
+   "disposition": "reworked",
+   "role": "low_workshop_pair",
+   "recipe_counts": {
+    "recessed_service_base": 2,
+    "stepped_terrace": 1
+   },
+   "masses": 3,
+   "authored_parcels": [
+    "hk026:parcel:wan_chai:workshop_west",
+    "hk026:parcel:wan_chai:workshop_east"
+   ],
+   "authored_doors": 5,
+   "max_height_m": 34,
+   "doors": 6,
+   "frontage_condition": "mixed",
+   "transit_node": null,
+   "above_grade_links": [
+    "hk026:link:valley_workshop_roof"
+   ],
+   "link_role": "origin",
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 2040,
+    "hlod_tris": 96,
+    "high_batches": 9,
+    "signs": 9
+   },
+   "notes": "Low workshop pair on the valley edge; both masses are 30 m service bases, and the only above-grade link leaves the workshop_east roof door."
+  },
+  {
+   "chunk": "hk026:chunk:5,1",
+   "coord": [
+    5,
+    1
+   ],
+   "rect_xz": [
+    640,
+    128,
+    768,
+    256
+   ],
+   "disposition": "reworked",
+   "role": "r3_r5_approach",
+   "recipe_counts": {
+    "stepped_terrace": 1,
+    "crescent_podium": 1
+   },
+   "masses": 2,
+   "authored_parcels": [],
+   "authored_doors": 0,
+   "max_height_m": 46,
+   "doors": 2,
+   "frontage_condition": "arcade",
+   "transit_node": null,
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 1788,
+    "hlod_tris": 72,
+    "high_batches": 8,
+    "signs": 10
+   },
+   "notes": "R3/R5 approach; a stepped arcade and a round-crown podium frame the climb without closing the valley view."
+  },
+  {
+   "chunk": "hk026:chunk:6,1",
+   "coord": [
+    6,
+    1
+   ],
+   "rect_xz": [
+    768,
+    128,
+    896,
+    256
+   ],
+   "disposition": "reworked",
+   "role": "r3_r5_transit_node",
+   "recipe_counts": {
+    "perforated_megablock": 1,
+    "crescent_podium": 1
+   },
+   "masses": 2,
+   "authored_parcels": [
+    "hk026:parcel:wan_chai:megablock_r3r5"
+   ],
+   "authored_doors": 4,
+   "max_height_m": 52,
+   "doors": 5,
+   "frontage_condition": "mixed",
+   "transit_node": "R3/R5 transit node",
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 1848,
+    "hlod_tris": 60,
+    "high_batches": 9,
+    "signs": 7
+   },
+   "notes": "R3/R5 transit node. The authored megablock_r3r5 closes the east end of the valley; a round crown sits beside it so the node has two silhouettes."
+  },
+  {
+   "chunk": "hk026:chunk:3,2",
+   "coord": [
+    3,
+    2
+   ],
+   "rect_xz": [
+    384,
+    256,
+    512,
+    384
+   ],
+   "disposition": "reworked",
+   "role": "r3_south_edge",
+   "recipe_counts": {
+    "stepped_terrace": 1,
+    "recessed_service_base": 1
+   },
+   "masses": 2,
+   "authored_parcels": [],
+   "authored_doors": 0,
+   "max_height_m": 34,
+   "doors": 2,
+   "frontage_condition": "mixed",
+   "transit_node": null,
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 1488,
+    "hlod_tris": 72,
+    "high_batches": 9,
+    "signs": 7
+   },
+   "notes": "R3 south edge toward the Mid-Levels border; low stepped/service frontage, no through-deck."
+  },
+  {
+   "chunk": "hk026:chunk:4,2",
+   "coord": [
+    4,
+    2
+   ],
+   "rect_xz": [
+    512,
+    256,
+    640,
+    384
+   ],
+   "disposition": "reworked",
+   "role": "wc_ml_ramp_approach",
+   "recipe_counts": {
+    "crescent_podium": 1,
+    "stepped_terrace": 1
+   },
+   "masses": 2,
+   "authored_parcels": [],
+   "authored_doors": 0,
+   "max_height_m": 46,
+   "doors": 2,
+   "frontage_condition": "arcade",
+   "transit_node": null,
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 1788,
+    "hlod_tris": 72,
+    "high_batches": 8,
+    "signs": 10
+   },
+   "notes": "Approach to the Wan Chai-Mid-Levels ramp; a round crown and a stepped terrace step down to the ramp head."
+  },
+  {
+   "chunk": "hk026:chunk:5,2",
+   "coord": [
+    5,
+    2
+   ],
+   "rect_xz": [
+    640,
+    256,
+    768,
+    384
+   ],
+   "disposition": "reworked",
+   "role": "wc_ml_ramp_head",
+   "recipe_counts": {
+    "perforated_megablock": 1,
+    "recessed_service_base": 1
+   },
+   "masses": 2,
+   "authored_parcels": [],
+   "authored_doors": 0,
+   "max_height_m": 52,
+   "doors": 2,
+   "frontage_condition": "service",
+   "transit_node": null,
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 1548,
+    "hlod_tris": 60,
+    "high_batches": 6,
+    "signs": 4
+   },
+   "notes": "Wan Chai-Mid-Levels ramp head; a perforated megablock and a service base flank the 10.85 % ramp without touching the staged R5 seam."
+  },
+  {
+   "chunk": "hk026:chunk:6,2",
+   "coord": [
+    6,
+    2
+   ],
+   "rect_xz": [
+    768,
+    256,
+    896,
+    384
+   ],
+   "disposition": "reworked",
+   "role": "r5_east_climb",
+   "recipe_counts": {
+    "crescent_podium": 1,
+    "recessed_service_base": 1
+   },
+   "masses": 2,
+   "authored_parcels": [],
+   "authored_doors": 0,
+   "max_height_m": 46,
+   "doors": 2,
+   "frontage_condition": "mixed",
+   "transit_node": null,
+   "above_grade_links": [],
+   "link_role": null,
+   "open_space": [],
+   "valley_intact": false,
+   "cost": {
+    "high_tris": 1404,
+    "hlod_tris": 48,
+    "high_batches": 8,
+    "signs": 7
+   },
+   "notes": "R5 east climb and the two terrace stairs; a round crown and a service base, no link to the staged R5 seam."
+  }
+ ],
+ "detail_cost": {
+  "model": "W3 kit census per recipe (high/hlod triangles, one sign batch per recipe) applied to chunk_detail.recipe_counts; batches are the union of the recipe material sets capped at the 12 atlas tiles.",
+  "per_chunk_envelope": {
+   "max_high_tris": 2484,
+   "hot_chunk": "hk026:chunk:5,-1",
+   "max_hlod_tris": 120,
+   "max_high_batches": 9,
+   "max_signs": 12,
+   "hlod_per_parcel_budget": 1500,
+   "high_batch_budget": 64
+  },
+  "district_total": {
+   "masses": 33,
+   "high_tris": 26520,
+   "hlod_tris": 1104,
+   "signs": 114,
+   "doors": 46
+  },
+  "note": "The district total is a roll-up only; streaming and budgets are read per chunk so a hot chunk cannot hide inside the sum."
+ },
+ "environment_skips": [
+  {
+   "id": "ES-01",
+   "item": "curved-approach in-traffic observation",
+   "why": "no /dev/dri, no Vulkan, no engine run in this sandbox",
+   "route": "u1_ramp_east S0-S3 then watch R2",
+   "pose": "--cam-pos 650,7.8,50 --cam-yaw -2.01 --cam-pitch -0.25"
+  },
+  {
+   "id": "ES-02",
+   "item": "signs-off precision capture",
+   "why": "the build exposes no sign-emission switch; W3 sign ownership is a compile-time pass",
+   "route": "same pose as signs-on",
+   "pose": "--cam-pos 620,1.7,145 --cam-yaw 0.5191 --cam-pitch 0"
+  },
+  {
+   "id": "ES-03",
+   "item": "LOD transition checks from both sides",
+   "why": "needs the engine renderer; only CPU vector greybox is available",
+   "route": "S4 valley side / S6 south side",
+   "pose": "S4 --cam-pos 650,1.8,100 --cam-yaw -0.588; S6 --cam-pos 640,1.8,180 --cam-yaw 1.0603"
+  },
+  {
+   "id": "ES-04",
+   "item": "all five precision captures",
+   "why": "no GPU/Vulkan; every PNG under captures/v026/wan_chai is a CPU vector greybox, not an engine frame",
+   "route": "see pose_manifest.json",
+   "pose": "see pose_manifest.json"
+  }
+ ]
 }

@@ -1,0 +1,392 @@
+{
+ "doc": "d4_cost_table",
+ "model": "W3 kit census per recipe (high/hlod triangles, one sign batch per recipe) applied to chunk_detail.recipe_counts; batches are the union of the recipe material sets capped at the 12 atlas tiles.",
+ "per_chunk": [
+  {
+   "chunk": "hk026:chunk:3,-2",
+   "coord": [
+    3,
+    -2
+   ],
+   "disposition": "excluded",
+   "masses": 0,
+   "recipe_counts": {},
+   "doors": 0,
+   "max_height_m": 0.0,
+   "high_tris": 0,
+   "hlod_tris": 0,
+   "high_batches": 0,
+   "signs": 0
+  },
+  {
+   "chunk": "hk026:chunk:4,-2",
+   "coord": [
+    4,
+    -2
+   ],
+   "disposition": "excluded",
+   "masses": 0,
+   "recipe_counts": {},
+   "doors": 0,
+   "max_height_m": 0.0,
+   "high_tris": 0,
+   "hlod_tris": 0,
+   "high_batches": 0,
+   "signs": 0
+  },
+  {
+   "chunk": "hk026:chunk:5,-2",
+   "coord": [
+    5,
+    -2
+   ],
+   "disposition": "excluded",
+   "masses": 0,
+   "recipe_counts": {},
+   "doors": 0,
+   "max_height_m": 0.0,
+   "high_tris": 0,
+   "hlod_tris": 0,
+   "high_batches": 0,
+   "signs": 0
+  },
+  {
+   "chunk": "hk026:chunk:6,-2",
+   "coord": [
+    6,
+    -2
+   ],
+   "disposition": "excluded",
+   "masses": 0,
+   "recipe_counts": {},
+   "doors": 0,
+   "max_height_m": 0.0,
+   "high_tris": 0,
+   "hlod_tris": 0,
+   "high_batches": 0,
+   "signs": 0
+  },
+  {
+   "chunk": "hk026:chunk:3,-1",
+   "coord": [
+    3,
+    -1
+   ],
+   "disposition": "excluded",
+   "masses": 0,
+   "recipe_counts": {},
+   "doors": 0,
+   "max_height_m": 0.0,
+   "high_tris": 0,
+   "hlod_tris": 0,
+   "high_batches": 0,
+   "signs": 0
+  },
+  {
+   "chunk": "hk026:chunk:4,-1",
+   "coord": [
+    4,
+    -1
+   ],
+   "disposition": "excluded",
+   "masses": 0,
+   "recipe_counts": {},
+   "doors": 0,
+   "max_height_m": 0.0,
+   "high_tris": 0,
+   "hlod_tris": 0,
+   "high_batches": 0,
+   "signs": 0
+  },
+  {
+   "chunk": "hk026:chunk:5,-1",
+   "coord": [
+    5,
+    -1
+   ],
+   "disposition": "reworked",
+   "masses": 3,
+   "recipe_counts": {
+    "perforated_megablock": 1,
+    "stepped_terrace": 1,
+    "recessed_service_base": 1
+   },
+   "doors": 3,
+   "max_height_m": 52,
+   "high_tris": 2484,
+   "hlod_tris": 108,
+   "high_batches": 9,
+   "signs": 9
+  },
+  {
+   "chunk": "hk026:chunk:6,-1",
+   "coord": [
+    6,
+    -1
+   ],
+   "disposition": "reworked",
+   "masses": 3,
+   "recipe_counts": {
+    "stepped_terrace": 2,
+    "recessed_service_base": 1
+   },
+   "doors": 3,
+   "max_height_m": 34,
+   "high_tris": 2424,
+   "hlod_tris": 120,
+   "high_batches": 9,
+   "signs": 12
+  },
+  {
+   "chunk": "hk026:chunk:3,0",
+   "coord": [
+    3,
+    0
+   ],
+   "disposition": "reworked",
+   "masses": 3,
+   "recipe_counts": {
+    "perforated_megablock": 1,
+    "stepped_terrace": 1,
+    "recessed_service_base": 1
+   },
+   "doors": 6,
+   "max_height_m": 52,
+   "high_tris": 2484,
+   "hlod_tris": 108,
+   "high_batches": 9,
+   "signs": 9
+  },
+  {
+   "chunk": "hk026:chunk:4,0",
+   "coord": [
+    4,
+    0
+   ],
+   "disposition": "reworked",
+   "masses": 3,
+   "recipe_counts": {
+    "perforated_megablock": 1,
+    "stepped_terrace": 1,
+    "recessed_service_base": 1
+   },
+   "doors": 7,
+   "max_height_m": 52,
+   "high_tris": 2484,
+   "hlod_tris": 108,
+   "high_batches": 9,
+   "signs": 9
+  },
+  {
+   "chunk": "hk026:chunk:5,0",
+   "coord": [
+    5,
+    0
+   ],
+   "disposition": "reworked",
+   "masses": 2,
+   "recipe_counts": {
+    "perforated_megablock": 1,
+    "crescent_podium": 1
+   },
+   "doors": 2,
+   "max_height_m": 52,
+   "high_tris": 1848,
+   "hlod_tris": 60,
+   "high_batches": 9,
+   "signs": 7
+  },
+  {
+   "chunk": "hk026:chunk:6,0",
+   "coord": [
+    6,
+    0
+   ],
+   "disposition": "reworked",
+   "masses": 2,
+   "recipe_counts": {
+    "crescent_podium": 1,
+    "recessed_service_base": 1
+   },
+   "doors": 2,
+   "max_height_m": 46,
+   "high_tris": 1404,
+   "hlod_tris": 48,
+   "high_batches": 8,
+   "signs": 7
+  },
+  {
+   "chunk": "hk026:chunk:3,1",
+   "coord": [
+    3,
+    1
+   ],
+   "disposition": "reworked",
+   "masses": 2,
+   "recipe_counts": {
+    "stepped_terrace": 1,
+    "recessed_service_base": 1
+   },
+   "doors": 2,
+   "max_height_m": 34,
+   "high_tris": 1488,
+   "hlod_tris": 72,
+   "high_batches": 9,
+   "signs": 7
+  },
+  {
+   "chunk": "hk026:chunk:4,1",
+   "coord": [
+    4,
+    1
+   ],
+   "disposition": "reworked",
+   "masses": 3,
+   "recipe_counts": {
+    "recessed_service_base": 2,
+    "stepped_terrace": 1
+   },
+   "doors": 6,
+   "max_height_m": 34,
+   "high_tris": 2040,
+   "hlod_tris": 96,
+   "high_batches": 9,
+   "signs": 9
+  },
+  {
+   "chunk": "hk026:chunk:5,1",
+   "coord": [
+    5,
+    1
+   ],
+   "disposition": "reworked",
+   "masses": 2,
+   "recipe_counts": {
+    "stepped_terrace": 1,
+    "crescent_podium": 1
+   },
+   "doors": 2,
+   "max_height_m": 46,
+   "high_tris": 1788,
+   "hlod_tris": 72,
+   "high_batches": 8,
+   "signs": 10
+  },
+  {
+   "chunk": "hk026:chunk:6,1",
+   "coord": [
+    6,
+    1
+   ],
+   "disposition": "reworked",
+   "masses": 2,
+   "recipe_counts": {
+    "perforated_megablock": 1,
+    "crescent_podium": 1
+   },
+   "doors": 5,
+   "max_height_m": 52,
+   "high_tris": 1848,
+   "hlod_tris": 60,
+   "high_batches": 9,
+   "signs": 7
+  },
+  {
+   "chunk": "hk026:chunk:3,2",
+   "coord": [
+    3,
+    2
+   ],
+   "disposition": "reworked",
+   "masses": 2,
+   "recipe_counts": {
+    "stepped_terrace": 1,
+    "recessed_service_base": 1
+   },
+   "doors": 2,
+   "max_height_m": 34,
+   "high_tris": 1488,
+   "hlod_tris": 72,
+   "high_batches": 9,
+   "signs": 7
+  },
+  {
+   "chunk": "hk026:chunk:4,2",
+   "coord": [
+    4,
+    2
+   ],
+   "disposition": "reworked",
+   "masses": 2,
+   "recipe_counts": {
+    "crescent_podium": 1,
+    "stepped_terrace": 1
+   },
+   "doors": 2,
+   "max_height_m": 46,
+   "high_tris": 1788,
+   "hlod_tris": 72,
+   "high_batches": 8,
+   "signs": 10
+  },
+  {
+   "chunk": "hk026:chunk:5,2",
+   "coord": [
+    5,
+    2
+   ],
+   "disposition": "reworked",
+   "masses": 2,
+   "recipe_counts": {
+    "perforated_megablock": 1,
+    "recessed_service_base": 1
+   },
+   "doors": 2,
+   "max_height_m": 52,
+   "high_tris": 1548,
+   "hlod_tris": 60,
+   "high_batches": 6,
+   "signs": 4
+  },
+  {
+   "chunk": "hk026:chunk:6,2",
+   "coord": [
+    6,
+    2
+   ],
+   "disposition": "reworked",
+   "masses": 2,
+   "recipe_counts": {
+    "crescent_podium": 1,
+    "recessed_service_base": 1
+   },
+   "doors": 2,
+   "max_height_m": 46,
+   "high_tris": 1404,
+   "hlod_tris": 48,
+   "high_batches": 8,
+   "signs": 7
+  }
+ ],
+ "per_chunk_envelope": {
+  "max_high_tris": 2484,
+  "hot_chunk": "hk026:chunk:5,-1",
+  "max_hlod_tris": 120,
+  "max_high_batches": 9,
+  "max_signs": 12,
+  "hlod_per_parcel_budget": 1500,
+  "high_batch_budget": 64
+ },
+ "district_total": {
+  "masses": 33,
+  "high_tris": 26520,
+  "hlod_tris": 1104,
+  "signs": 114,
+  "doors": 46
+ },
+ "budgets": {
+  "hlod_per_parcel": 1500,
+  "high_batches_city": 64,
+  "note": "per-chunk envelope is the reviewed number; the district total is a roll-up"
+ }
+}

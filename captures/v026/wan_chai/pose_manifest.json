@@ -1,0 +1,202 @@
+{
+ "doc": "d4_pose_manifest",
+ "district": "wan_chai",
+ "branch": "v026/w3-d4-wan-chai",
+ "environment": "no /dev/dri, no Vulkan, no engine run; P1/P2/P3/P4/P7/P8 are CPU vector greyboxes, P0/P5/P6/P9/P10 are environment-skipped",
+ "poses": [
+  {
+   "id": "P0_kickoff_reference",
+   "kind": "reference_protocol",
+   "pos": [
+    430.0,
+    1.7,
+    150.0
+   ],
+   "yaw_rad": 2.43,
+   "pitch_rad": 0.18,
+   "fov_deg": 70.0,
+   "level_m": 0.1,
+   "surface_id": "hk026:surface:R2",
+   "status": "environment_skipped",
+   "cli": "--cam-pos 430,1.7,150 --cam-yaw 2.43 --cam-pitch 0.18 --screenshot captures/v026/wan_chai/P0_kickoff_reference.png",
+   "reference": {
+    "filename": "target_look/targetlook3.tiff",
+    "sha256": "9c51ae4e3a9c566bd6c034cdd2cef79548e70c9505cf1bddf4fd8c7e22e9a198"
+   },
+   "expected_visible": "ochre perforated megablock with white 01, teal bracing tower, sweeping guideway over the darker road, long valley gap"
+  },
+  {
+   "id": "P1_oblique_guideway",
+   "kind": "precision",
+   "pos": [
+    430.0,
+    1.7,
+    150.0
+   ],
+   "yaw_rad": 2.43,
+   "pitch_rad": 0.18,
+   "fov_deg": 70.0,
+   "level_m": 0.1,
+   "surface_id": "hk026:surface:R2",
+   "status": "cpu_vector_greybox",
+   "cli": "--cam-pos 430,1.7,150 --cam-yaw 2.43 --cam-pitch 0.18 --screenshot captures/v026/wan_chai/P1_oblique_guideway.png",
+   "expected_visible": "U1 east approach sweeping above the R2 asphalt; one 01 identifier on the west megablock; valley open between the towers"
+  },
+  {
+   "id": "P2_reverse_service",
+   "kind": "precision",
+   "pos": [
+    610.0,
+    1.7,
+    300.0
+   ],
+   "yaw_rad": 0.6,
+   "pitch_rad": 0.05,
+   "fov_deg": 70.0,
+   "level_m": 0.1,
+   "surface_id": "hk026:surface:R3",
+   "status": "cpu_vector_greybox",
+   "cli": "--cam-pos 610,1.7,300 --cam-yaw 0.6 --cam-pitch 0.05 --screenshot captures/v026/wan_chai/P2_reverse_service.png",
+   "expected_visible": "unflattering reverse view from the R3/service side; blank service bases, vents and the backs of the megablocks, no staged seam"
+  },
+  {
+   "id": "P3_camera_height_walkthrough",
+   "kind": "precision",
+   "pos": [
+    650.0,
+    1.7,
+    100.0
+   ],
+   "yaw_rad": -0.588,
+   "pitch_rad": 0.0,
+   "fov_deg": 70.0,
+   "level_m": 0.1,
+   "surface_id": "hk026:surface:valley_floor",
+   "status": "cpu_vector_greybox",
+   "cli": "--cam-pos 650,1.7,100 --cam-yaw -0.588 --cam-pitch 0 --screenshot captures/v026/wan_chai/P3_camera_height_walkthrough.png",
+   "expected_visible": "pedestrian-height valley floor toward the +7 m door-to-door link and the underside crossing"
+  },
+  {
+   "id": "P4_signs_on",
+   "kind": "precision",
+   "pos": [
+    620.0,
+    1.7,
+    145.0
+   ],
+   "yaw_rad": 0.5191,
+   "pitch_rad": 0.0,
+   "fov_deg": 70.0,
+   "level_m": 0.1,
+   "surface_id": "hk026:surface:valley_floor",
+   "status": "cpu_vector_greybox",
+   "cli": "--cam-pos 620,1.7,145 --cam-yaw 0.5191 --cam-pitch 0 --screenshot captures/v026/wan_chai/P4_signs_on.png",
+   "signs": "on",
+   "expected_visible": "owned sign symbols on the active frontages, 7.0 m repeat beat, none on the blank service wall"
+  },
+  {
+   "id": "P5_signs_off",
+   "kind": "precision",
+   "pos": [
+    620.0,
+    1.7,
+    145.0
+   ],
+   "yaw_rad": 0.5191,
+   "pitch_rad": 0.0,
+   "fov_deg": 70.0,
+   "level_m": 0.1,
+   "surface_id": "hk026:surface:valley_floor",
+   "status": "environment_skipped",
+   "cli": "--cam-pos 620,1.7,145 --cam-yaw 0.5191 --cam-pitch 0 --screenshot captures/v026/wan_chai/P5_signs_off.png",
+   "signs": "off",
+   "expected_visible": "same pose with sign emission off; needs the W3 sign-emission pass, not exposed in this build"
+  },
+  {
+   "id": "P6_in_traffic_observe",
+   "kind": "playable_proof",
+   "pos": [
+    650.0,
+    7.8,
+    50.0
+   ],
+   "yaw_rad": -2.01,
+   "pitch_rad": -0.25,
+   "fov_deg": 70.0,
+   "level_m": 6.1,
+   "surface_id": "hk026:surface:u1_ramp_east",
+   "status": "environment_skipped",
+   "cli": "--cam-pos 650,7.8,50 --cam-yaw -2.01 --cam-pitch -0.25 --screenshot captures/v026/wan_chai/P6_in_traffic_observe.png",
+   "route": "u1_ramp_east S2; watch R2 below",
+   "expected_visible": "another car stays on the R2 asphalt while the camera stands on the curved approach"
+  },
+  {
+   "id": "P7_above_grade_link",
+   "kind": "playable_proof",
+   "pos": [
+    620.0,
+    8.7,
+    145.0
+   ],
+   "yaw_rad": 0.5191,
+   "pitch_rad": 0.0,
+   "fov_deg": 70.0,
+   "level_m": 7.0,
+   "surface_id": "hk026:link:valley_workshop_roof",
+   "status": "cpu_vector_greybox",
+   "cli": "--cam-pos 620,8.7,145 --cam-yaw 0.5191 --cam-pitch 0 --screenshot captures/v026/wan_chai/P7_above_grade_link.png",
+   "expected_visible": "walk between two blocks above grade on the +7 m door-to-door link"
+  },
+  {
+   "id": "P8_cross_underneath",
+   "kind": "playable_proof",
+   "pos": [
+    640.0,
+    1.8,
+    180.0
+   ],
+   "yaw_rad": 1.0603,
+   "pitch_rad": 0.0,
+   "fov_deg": 70.0,
+   "level_m": 0.1,
+   "surface_id": "hk026:surface:valley_floor",
+   "status": "cpu_vector_greybox",
+   "cli": "--cam-pos 640,1.8,180 --cam-yaw 1.0603 --cam-pitch 0 --screenshot captures/v026/wan_chai/P8_cross_underneath.png",
+   "expected_visible": "cross underneath the +7 m link at grade; no wrong-level turn, 6.0 m clear lane below"
+  },
+  {
+   "id": "P9_valley_side_lod",
+   "kind": "precision",
+   "pos": [
+    650.0,
+    1.8,
+    100.0
+   ],
+   "yaw_rad": -0.588,
+   "pitch_rad": 0.0,
+   "fov_deg": 70.0,
+   "level_m": 0.1,
+   "surface_id": "hk026:surface:valley_floor",
+   "status": "environment_skipped",
+   "cli": "--cam-pos 650,1.8,100 --cam-yaw -0.588 --screenshot captures/v026/wan_chai/P9_valley_side_lod.png",
+   "expected_visible": "signs and LODs read from the valley side"
+  },
+  {
+   "id": "P10_south_side_lod",
+   "kind": "precision",
+   "pos": [
+    640.0,
+    1.8,
+    180.0
+   ],
+   "yaw_rad": 1.0603,
+   "pitch_rad": 0.0,
+   "fov_deg": 70.0,
+   "level_m": 0.1,
+   "surface_id": "hk026:surface:valley_floor",
+   "status": "environment_skipped",
+   "cli": "--cam-pos 640,1.8,180 --cam-yaw 1.0603 --screenshot captures/v026/wan_chai/P10_south_side_lod.png",
+   "expected_visible": "the same frontages and LODs read from the south side, signs on"
+  }
+ ]
+}
