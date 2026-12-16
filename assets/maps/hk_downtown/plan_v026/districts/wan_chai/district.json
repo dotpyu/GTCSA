@@ -588,7 +588,7 @@
    "mode": "stair",
    "level": "terrace",
    "proposed": true,
-   "from_door": "wc:door:workshop_east:roof",
+   "from_door": "wc:door:workshop_east:upper",
    "to_door": "wc:door:megablock_east:south-upper",
    "from_pos": [
     620.0,
@@ -698,7 +698,7 @@
     "from_y_m": 0.1,
     "to_level": "terrace",
     "to_y_m": 7.0,
-    "via": "skewed door-to-door stair over the valley service lane, 42 m run",
+    "via": "block-core stair from the workshop ground door to the +7 m terrace, then the level door-to-door link, 42 m core run",
     "mode": "stair",
     "edge_ids": [],
     "proposed": true,
@@ -709,10 +709,11 @@
     "location_xz": [
      620,
      145
-    ]
+    ],
+    "link_id": "hk026:link:valley_workshop_roof"
    }
   ],
-  "notes": "U1 east approach descends on a curve to the 0.1 m datum at max 8.89 % (ramp limit 15 %). The skewed link over the valley service lane is a stair: 6.9 m rise over a 42 m run, 16.4 %, inside the 60 % stair limit, and it clears the 6.0 m lane below."
+  "notes": "U1 east approach descends on a curve to the 0.1 m datum at max 8.89 % (ramp limit 15 %). The block-core stair climbs 6.9 m over a 42 m run (16.4 %, inside the 60 % stair limit); the separate +7.0 m door-to-door link is level over the service lane and clears 6.0 m below, so the valley stays unbridged."
  },
  "ports": [
   {
@@ -1444,15 +1445,15 @@
  "obligations": [
   {
    "requirement": "tall brutalist megablocks at transit nodes",
-   "design": "three 14 m megablocks at the U1 landing and the R2/R5 and R3/R5 nodes"
+   "design": "three 52 m perforated megablocks at the U1 landing and the R2/R5 and R3/R5 nodes"
   },
   {
    "requirement": "low workshops between",
-   "design": "two 7 m workshops on the valley edge; no identifier, no tall silhouette"
+   "design": "two 30 m service-base workshops on the valley edge; no identifier, no tall silhouette"
   },
   {
    "requirement": "skewed links only between doors",
-   "design": "two skewed links, each from a named door to a named door; no free-standing span"
+   "design": "one level +7 m door-to-door link from the workshop_east upper door to the megablock_east south-upper door; the 6.9 m climb is a block-core stair, so a second span never bridges the protected valley"
   },
   {
    "requirement": "preserve the long valley",

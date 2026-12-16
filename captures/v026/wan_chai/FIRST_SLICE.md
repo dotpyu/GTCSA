@@ -19,8 +19,9 @@ valley; the remaining 16 chunks are detailed afterwards in
 | `hk026:chunk:6,1` | `[768,128,896,256]` | R3/R5 transit node | `perforated_megablock` 1 (megablock_r3r5), `crescent_podium` 1 | 5 |
 
 The 108 × 102 m `long_valley` open space (`[496,40]..[600,142]`, 10,608 m²) is unchanged and
-unbridged; the only above-grade link is the 28.3 m door-to-door stair from the
-`workshop_east` roof door to the `megablock_east` south door at +7 m.
+unbridged; the only above-grade link is the level 28.3 m door-to-door deck from the
+`workshop_east` upper door to the `megablock_east` south-upper door at +7 m. The 6.9 m climb
+from the street is a block-core stair (42 m, 16.4 %), not a second span.
 
 ## Playable proof for this slice
 

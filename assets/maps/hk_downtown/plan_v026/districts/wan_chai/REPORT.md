@@ -93,9 +93,11 @@ unchanged.
 **Valley correction.** The contract version claimed two skewed links. A second link could only
 cross the protected valley, so this submission keeps **one** door-to-door link and states it:
 
-- `hk026:link:valley_workshop_roof`, stair, +7.0 m, from `wc:door:workshop_east:roof`
+- `hk026:link:valley_workshop_roof`, stair, level +7.0 m, from `wc:door:workshop_east:upper`
   `(620,7.0,164)` to `wc:door:megablock_east:south-upper` `(648,7.0,160)`, run 28.28 m,
   0.0 % grade, 2.4 m clear width, 6.0 m clear below, `crosses_valley=false`.
+- The 6.9 m climb from the 0.1 m street to the +7.0 m terrace is a block-core stair (42 m run,
+  16.4 %, inside the 60 % stair limit), not a second span; that is why the valley stays open.
 - The `long_valley` open space stays `[[496,40],[600,40],[600,142],[496,142]]`, 10,608 m² at
   0.1 m, 108 × 102 m, unbridged. No parcel overlaps it and the link stops at its edge.
 
@@ -107,10 +109,11 @@ names both doors so the link cannot become a free-standing span.
 | from | y m | to | y m | via | mode | run m | avg grade % | max grade % | limit % | width m | source |
 |---|---|---|---:|---|---|---:|---:|---:|---:|---:|---|
 | upper | 14.1 | ground | 0.1 | `u1_ramp_east`, 157.5 m at max 8.89 % | `ramp` | 157.52 | 8.89 | 8.89 | 15 | 7.00 | graph |
-| ground | 0.1 | terrace | 7.0 | one skewed door-to-door stair over the valley service lane, 28.28 m run | `stair` | 28.28 | 0.00 | 0.00 | 60 | 2.40 | proposed |
+| ground | 0.1 | terrace | 7.0 | block-core stair to the +7 m terrace, then the level door-to-door link, 42 m core run | `stair` | 42.00 | 16.40 | 16.40 | 60 | 2.40 | proposed |
 
-The stair is level because both named doors sit on the +7.0 m workshop/megablock terrace; the
-6.9 m rise is taken by the block cores, not by the link. It clears the 6.0 m lane below.
+The 42 m core stair climbs 6.9 m at 16.4 %. The separate +7.0 m link is level because both
+named doors sit on the terrace; it clears the 6.0 m service lane below and does not bridge
+the valley.
 
 ## 6. Neighbour ports and F2 countersignature
 
