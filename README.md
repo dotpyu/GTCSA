@@ -235,16 +235,22 @@ Run tests across the workspace:
 
 ```bash
 cargo test --workspace        # full release gate
-tools/gate_full.sh            # identical wrapper, prints the elapsed time
-tools/gate_quick.sh           # risk-ranked iteration gate (~29 % of the suite)
+tools/gate_full.sh            # section 7 + double regeneration + packaged run
+tools/gate_quick.sh           # plan gates + risk-ranked iteration selection
 tools/gate_quick.sh --list    # print the quick-gate selection, no build
 ```
 
-`tools/gate_quick.sh` is the day-to-day loop only: it runs the selection in
-`tools/gate_quick_tests.txt` (165 tests on this tree), fails when a filter drifts,
-and never removes a test from `cargo test --workspace`
-([selection record](docs/gate-test-selection.md)). CI always runs the full gate in
-the `verify` job before the four-platform packaging.
+`tools/gate_full.sh` is the v0.2.6 single release command: the plan's section 7
+commands, two offline map-document rebuilds compared by digest and SVG bytes, and
+a packaged plus fresh-checkout run
+([gate list](roadmaps/v0.2.6-implementation-plan.md)). `tools/gate_quick.sh` is
+the day-to-day loop: it runs the cheap section 7 checks (both `--check`s, the W0
+validator and exporter, `cargo fmt`) plus the selection in
+`tools/gate_quick_tests.txt` (304 tests on this tree), fails when a filter or an
+ignored count drifts, and never removes a test from `cargo test --workspace`
+([selection record](docs/gate-test-selection.md)). CI runs the same gates in the
+`v0.2.6 plan gates` workflow and in the `verify` job before the four-platform
+packaging.
 
 The v0.2.4 asset tree is ~455 MB after the cleanup: the Cenote reference export
 and five unused Poly Haven prop packs that no loader, manifest or map referenced

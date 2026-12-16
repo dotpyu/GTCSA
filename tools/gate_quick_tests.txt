@@ -7,15 +7,29 @@
 #   <target>   lib, bin:<name> or test:<name>
 #   <filter>   libtest substring match against the full test path
 #              (empty = every test in that target)
-#   <expected> number of tests the filter matched when the row was added.
-#              Fewer matches than expected fails the gate (a rename or removal
-#              silently dropped coverage); more is reported as newly absorbed
-#              tests, not a failure.
+#   <expected> `N` = number of tests the filter must pass, or `N+I` = N passing
+#              plus I `#[ignore]`d tests. Fewer matches than expected fails the
+#              gate (a rename or removal silently dropped coverage); more is
+#              reported as newly absorbed tests, not a failure. The `+I` form
+#              pins ignored tests too, so a new `#[ignore]` fails the gate
+#              instead of shrinking the selection quietly.
 #
 # Nothing here deletes, renames or ignores a test. `cargo test --workspace`
-# (526 tests) stays the release gate; this file only picks a ~30% subset for
-# the iteration loop. Rationale and the deferred list live in
+# stays the release gate; this file only picks a subset for the iteration loop.
+# Live suite on the v0.2.6 Wave 1 base (a900c85): 696 tests discovered,
+# 689 passing, 7 ignored (6 intentionally red W2 specs from 0135b40 plus the V
+# repro harness). tools/gate_full.sh asserts those totals, so this header cannot
+# drift away from the suite again. Rationale and the deferred list live in
 # docs/gate-test-selection.md.
+#
+# Rows for `city_chunks::`, `metamap::` and `lane_graph::` are the plan's
+# section 7 bin filters (roadmaps/v0.2.6-implementation-plan.md):
+#   cargo test -p GTCSA --bin GTCSA city_chunks::
+#   cargo test -p GTCSA --bin GTCSA metamap::
+#   cargo test -p GTCSA --bin GTCSA lane_graph::
+# The broader `city_chunks::` row subsumes the former
+# `city_chunks::district_plan::tests::` row (16 tests at v0.2.4); no test left
+# the selection when it was widened to the plan's filter.
 
 # --- 1. Asset path resolution and the fallback character -------------------
 # The shipped-layout resolver is the first thing a packaged build gets wrong,
@@ -42,8 +56,8 @@ GTCSA | bin:GTCSA | authored_glb_heights_and_17_bone_contract_are_unchanged | 1 
 # Vehicles are the most physics-coupled gameplay feature; the registry and the
 # per-corner suspension numbers are what break when the hull or wheel mounts
 # move.
-GTCSA | bin:GTCSA | vehicles::registry::tests:: | 7 | every kind drivable, parked/police anchors enterable, GLBs load, slot budget, despawn/return
-GTCSA | bin:GTCSA | vehicles::tests:: | 15 | suspension clamp/travel, static contact, drive prompt, GLB contact patch, driving, carjack heat, scrape/explosion damage, render pose
+GTCSA | bin:GTCSA | vehicles::registry::tests:: | 13+2 | every kind drivable, parked/police anchors enterable, GLBs load, slot budget, despawn/return; 1 intentionally red W2 spec and the V repro harness stay ignored
+GTCSA | bin:GTCSA | vehicles::tests:: | 16 | suspension clamp/travel, static contact, drive prompt, GLB contact patch, driving, carjack heat, scrape/explosion damage, render pose
 
 # --- 4. GTA vitals: 420 HP / 420 armor and respawn -------------------------
 # The 420/420 contract is a gameplay rule that has already regressed once, and
@@ -59,7 +73,11 @@ GTCSA | bin:GTCSA | test_health_override_scales_body_and_survives_respawn | 1 | 
 # --- 5. Map seams, colliders and anchors, deterministic regeneration ------
 # Seams, collider tops and anchor lookups are the map failures that block
 # traversal; the determinism rows prove two compiles are byte-identical.
-GTCSA | bin:GTCSA | city_chunks::district_plan::tests:: | 16 | seam reconfiguration, collider tops vs ground query, two-layer bridges, routes, stops, parking, legacy ids, byte-identical compiles, fixture match
+# The three broad filters below are the plan's section 7 gate commands for the
+# v0.2.6 city compiler, so the new district/plan modules cannot land untested.
+GTCSA | bin:GTCSA | city_chunks:: | 105 | section 7 filter: chunk grid, seams, collider tops, two-layer bridges, routes, stops, parking, legacy ids, byte-identical compiles, fixture match
+GTCSA | bin:GTCSA | metamap:: | 39+4 | section 7 filter: spatial index, traffic AI, schema; 4 intentionally red W2 specs stay ignored, never passed
+GTCSA | bin:GTCSA | lane_graph:: | 10+1 | section 7 filter: lane graph and deck-aware routing; 1 intentionally red W2 spec stays ignored, never passed
 GTCSA | bin:GTCSA | city_document_is_a_contiguous_ten_by_six_chunk_grid | 1 | 10x6 chunk grid with no gaps
 GTCSA | bin:GTCSA | hero_block_rows_are_byte_identical_to_the_shipped_fixture | 1 | hero rows byte-identical to the committed fixture
 GTCSA | bin:GTCSA | v022_gta_anchors_resolve_inside_the_city | 1 | every GTA anchor resolves inside the city

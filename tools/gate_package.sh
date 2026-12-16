@@ -11,7 +11,9 @@
 # with GTCSA_ASSET_ROOT cleared. The only resolver rule that can win is
 # `<exe_dir>/assets`, so a build that still leans on the checkout (or on the
 # development fallback) fails here instead of on a player machine. The
-# reference-only target_look/ tree is refused, never staged.
+# reference-only target_look/ tree is never staged: --fresh-checkout strips it
+# from the export before the build and re-runs the W0 plan validator inside that
+# stripped tree.
 #
 # Evidence captured from the run log:
 #   * [assets] root=<bundle> source=exe/assets (never dev-fallback)
@@ -31,6 +33,15 @@
 #   tools/gate_package.sh --binary target/release/GTCSA
 #   tools/gate_package.sh --keep                # keep the staged bundle + log
 #   tools/gate_package.sh --require-gpu         # a missing adapter fails
+#   tools/gate_package.sh --fresh-checkout      # export `git archive HEAD` to a
+#                                               # pristine tree, build there and
+#                                               # stage from that tree only
+#
+# --fresh-checkout is the plan's "fresh packaged run": nothing untracked can
+# reach the build (no local target/, no editor scratch files, no target_look/
+# reference art, no .cargo mirror config), so a map input that only exists on
+# the developer's disk fails here. It refuses a working tree with uncommitted
+# tracked changes, so the run always corresponds to a commit.
 #
 # Exit status: 0 resolved, 1 broken packaged layout or run, 2 unusable tool,
 # 3 skipped because no Vulkan adapter is installed.
@@ -39,9 +50,11 @@ set -uo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 CARGO="${CARGO:-cargo}"
+PYTHON="${PYTHON:-python3}"
 BINARY=""
 KEEP=0
 REQUIRE_GPU=0
+FRESH_CHECKOUT=0
 TIMEOUT_S="${GTCSA_GATE_TIMEOUT:-300}"
 
 while [[ $# -gt 0 ]]; do
@@ -53,8 +66,9 @@ while [[ $# -gt 0 ]]; do
             ;;
         --keep) KEEP=1; shift ;;
         --require-gpu) REQUIRE_GPU=1; shift ;;
+        --fresh-checkout) FRESH_CHECKOUT=1; shift ;;
         -h|--help)
-            sed -n '2,40p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+            sed -n '2,45p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         *)
@@ -68,40 +82,24 @@ if ! command -v "$CARGO" >/dev/null 2>&1; then
     echo "gate_package: '$CARGO' not found on PATH (set CARGO=/path/to/cargo)" >&2
     exit 2
 fi
+if [[ $FRESH_CHECKOUT -eq 1 ]] && ! command -v "$PYTHON" >/dev/null 2>&1; then
+    echo "gate_package: --fresh-checkout needs '$PYTHON' (set PYTHON=/path/to/python3)" >&2
+    exit 2
+fi
 
 cd "$ROOT_DIR" || exit 2
 
-if [[ -z "$BINARY" ]]; then
-    BINARY="target/release/GTCSA"
-fi
-if [[ ! -x "$BINARY" ]]; then
-    echo "gate_package: $BINARY is missing; building it with --locked"
-    if ! "$CARGO" build --locked --release -p GTCSA --bin GTCSA; then
-        echo "gate_package: FAIL - the release binary did not build" >&2
-        exit 1
-    fi
-fi
-BINARY_ABS="$(cd "$(dirname "$BINARY")" && pwd -P)/$(basename "$BINARY")"
-
-for required in \
-    assets/maps/hk_downtown/metamap.json \
-    assets/maps/hk_downtown/building_lots.json \
-    assets/maps/hk_downtown/v024_world_fixture.json \
-    assets/characters; do
-    if [[ ! -e "$required" ]]; then
-        echo "gate_package: FAIL - packaged input missing from the checkout: $required" >&2
-        exit 1
-    fi
-done
-
 # A missing window server is not a missing GPU: re-enter under xvfb-run when it
-# is installed, then keep the same bundle here.
+# is installed, then keep the same checkout and options here. This happens
+# before the export/build so a headless host without xvfb skips in seconds.
 if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" && -z "${GTCSA_GATE_XVFB:-}" ]]; then
     if command -v xvfb-run >/dev/null 2>&1; then
         echo "gate_package: no display; re-running under xvfb-run"
-        reexec=(--binary "$BINARY_ABS")
+        reexec=()
+        [[ -n "$BINARY" ]] && reexec+=(--binary "$BINARY")
         [[ $KEEP -eq 1 ]] && reexec+=(--keep)
         [[ $REQUIRE_GPU -eq 1 ]] && reexec+=(--require-gpu)
+        [[ $FRESH_CHECKOUT -eq 1 ]] && reexec+=(--fresh-checkout)
         exec env GTCSA_GATE_XVFB=1 xvfb-run -a --server-args="-screen 0 1280x720x24" \
             "$0" "${reexec[@]}"
     fi
@@ -134,6 +132,92 @@ if [[ -z "$ICD" ]]; then
     ICD="${any_icd[0]}"
 fi
 
+# Fresh-checkout mode: build and stage from a pristine `git archive HEAD`
+# export, so nothing untracked (a local target/ tree, editor scratch files,
+# target_look/ reference art, a local cargo mirror config) can reach the build.
+STAGE_ROOT="$ROOT_DIR"
+FRESH_DIR=""
+if [[ $FRESH_CHECKOUT -eq 1 ]]; then
+    if ! command -v git >/dev/null 2>&1; then
+        echo "gate_package: --fresh-checkout needs git on PATH" >&2
+        exit 2
+    fi
+    if [[ -n "$(git -C "$ROOT_DIR" status --porcelain --untracked-files=no)" ]]; then
+        echo "gate_package: FAIL - --fresh-checkout requires a clean tracked working tree" >&2
+        echo "gate_package: commit or stash first; the run must correspond to a commit" >&2
+        git -C "$ROOT_DIR" status --short --untracked-files=no | sed 's/^/         /' >&2
+        exit 1
+    fi
+    FRESH_DIR="$(mktemp -d "${TMPDIR:-/tmp}/gtcsa-fresh.XXXXXX")" || {
+        echo "gate_package: cannot create the fresh export directory" >&2
+        exit 2
+    }
+    echo "gate_package: exporting git archive HEAD to $FRESH_DIR"
+    if ! git -C "$ROOT_DIR" archive --format=tar HEAD | tar -x -C "$FRESH_DIR"; then
+        echo "gate_package: FAIL - git archive HEAD failed" >&2
+        exit 1
+    fi
+    for absent in .git .cargo/config.toml .cargo/config; do
+        if [[ -e "$FRESH_DIR/$absent" ]]; then
+            echo "gate_package: FAIL - the fresh export contains '$absent'" >&2
+            case "$absent" in
+                .cargo/*) echo "gate_package: local cargo mirror configuration must never be committed" >&2 ;;
+            esac
+            exit 1
+        fi
+    done
+    # The W0 validator is the authority on "the map documents need no private
+    # reference art": it checks the reference protocol (each file present with
+    # its recorded digest), rejects embedded binaries and third-party authority
+    # claims. Run it in the pristine export first, then strip target_look/ and
+    # build: if anything in the build or the packaged run needed those images,
+    # the run below fails.
+    plan_report="$(mktemp)"
+    if ! "$PYTHON" "$FRESH_DIR/tools/validate_plan_v026.py" >"$plan_report" 2>&1; then
+        echo "gate_package: FAIL - the W0 plan validator rejects the fresh export" >&2
+        tail -n 20 "$plan_report" | sed 's/^/         /' >&2
+        rm -f "$plan_report"
+        exit 1
+    fi
+    rm -f "$plan_report"
+    echo "gate_package: W0 plan validator passes on the pristine export"
+    if [[ -d "$FRESH_DIR/target_look" ]]; then
+        echo "gate_package: stripping target_look/ before the build (review-only reference art)"
+        rm -rf "$FRESH_DIR/target_look"
+    fi
+    echo "gate_package: building the release binary from the fresh export"
+    if ! ( cd "$FRESH_DIR" && CARGO_TARGET_DIR="$ROOT_DIR/target" \
+        "$CARGO" build --locked --release -p GTCSA --bin GTCSA ); then
+        echo "gate_package: FAIL - the fresh export did not build with --locked" >&2
+        exit 1
+    fi
+    STAGE_ROOT="$FRESH_DIR"
+    BINARY="$ROOT_DIR/target/release/GTCSA"
+fi
+
+if [[ -z "$BINARY" ]]; then
+    BINARY="target/release/GTCSA"
+fi
+if [[ ! -x "$BINARY" ]]; then
+    echo "gate_package: $BINARY is missing; building it with --locked"
+    if ! "$CARGO" build --locked --release -p GTCSA --bin GTCSA; then
+        echo "gate_package: FAIL - the release binary did not build" >&2
+        exit 1
+    fi
+fi
+BINARY_ABS="$(cd "$(dirname "$BINARY")" && pwd -P)/$(basename "$BINARY")"
+
+for required in \
+    assets/maps/hk_downtown/metamap.json \
+    assets/maps/hk_downtown/building_lots.json \
+    assets/maps/hk_downtown/v024_world_fixture.json \
+    assets/characters; do
+    if [[ ! -e "$STAGE_ROOT/$required" ]]; then
+        echo "gate_package: FAIL - packaged input missing from ${STAGE_ROOT#"$ROOT_DIR"/}: $required" >&2
+        exit 1
+    fi
+done
+
 mkdir -p "$ROOT_DIR/target"
 WORK="$(mktemp -d "$ROOT_DIR/target/gate-package.XXXXXX")" || {
     echo "gate_package: cannot create a staging directory under target/" >&2
@@ -142,8 +226,10 @@ WORK="$(mktemp -d "$ROOT_DIR/target/gate-package.XXXXXX")" || {
 cleanup() {
     if [[ $KEEP -eq 1 ]]; then
         echo "gate_package: kept bundle under $WORK"
+        [[ -n "$FRESH_DIR" ]] && echo "gate_package: kept fresh export under $FRESH_DIR"
     else
         rm -rf "$WORK"
+        [[ -n "$FRESH_DIR" ]] && rm -rf "$FRESH_DIR"
     fi
 }
 trap cleanup EXIT
@@ -153,9 +239,12 @@ mkdir -p "$BUNDLE" "$WORK/run" || exit 2
 cp "$BINARY_ABS" "$BUNDLE/GTCSA" || exit 2
 chmod +x "$BUNDLE/GTCSA"
 # Hard links keep the 455 MB asset tree cheap; fall back to a copy when the
-# temporary directory is on another filesystem.
-if ! cp -al "$ROOT_DIR/assets" "$BUNDLE/assets" 2>/dev/null; then
-    cp -a "$ROOT_DIR/assets" "$BUNDLE/assets" || exit 2
+# staging directory is on another filesystem (the fresh export lives in /tmp).
+# The partial destination has to go before the copy, otherwise `cp -a src dst`
+# with an existing dst nests the tree as dst/src.
+if ! cp -al "$STAGE_ROOT/assets" "$BUNDLE/assets" 2>/dev/null; then
+    rm -rf "$BUNDLE/assets"
+    cp -a "$STAGE_ROOT/assets" "$BUNDLE/assets" || exit 2
 fi
 
 CANONICAL_BUNDLE="$(cd "$BUNDLE" && pwd -P)"
@@ -228,6 +317,34 @@ if [[ -s "$SCREENSHOT" ]]; then
     check 1 "captured a non-empty frame" "$(wc -c <"$SCREENSHOT") bytes"
 else
     check 0 "captured a non-empty frame" "missing $SCREENSHOT"
+fi
+
+# Source-tree independence: the run must not name the checkout, the fresh
+# export or the private reference tree anywhere in its log. The bundle and the
+# screenshot path we pass on the command line live under the checkout's target/,
+# so those two are filtered out first; anything else under the checkout is a
+# real source-tree dependency.
+if [[ -n "$FRESH_DIR" ]]; then
+    if grep -qF "$FRESH_DIR" "$LOG"; then
+        check 0 "no path to the fresh export in the run log" "$(grep -m1F "$FRESH_DIR" "$LOG")"
+    else
+        check 1 "no path to the fresh export in the run log"
+    fi
+fi
+source_paths="$(grep -vF "$CANONICAL_BUNDLE" "$LOG" \
+    | grep -vF "$SCREENSHOT" \
+    | grep -vF "$WORK" \
+    | grep -F "$ROOT_DIR/" || true)"
+if [[ -n "$source_paths" ]]; then
+    check 0 "no path to the source checkout in the run log" \
+        "$(printf '%s\n' "$source_paths" | head -n 1)"
+else
+    check 1 "no path to the source checkout in the run log"
+fi
+if grep -qi 'target_look' "$LOG"; then
+    check 0 "no private reference art referenced" "$(grep -m1i 'target_look' "$LOG")"
+else
+    check 1 "no private reference art referenced"
 fi
 
 echo
