@@ -2710,6 +2710,25 @@ impl GameApp {
             self.appearance_cache.capacity()
         );
         self.apply_player_appearance(renderer);
+
+        // W4/W1 hook: the ledger's city ids must still resolve in the imported
+        // chain before any district geometry is replaced. The check reports
+        // instead of guessing: an unresolved id is printed, never patched over.
+        let hook = w4_ledger::compiled_hook();
+        println!(
+            "[w4] compiled ids stages_ok={} patrol={}/{} mission={} editor={} catalogue_only={} layout={} unresolved={}",
+            hook.stages_ok,
+            hook.patrol_resolved,
+            w4_ledger::PATROL_WAYPOINTS.len(),
+            hook.mission_resolved,
+            hook.editor_resolved,
+            hook.catalogue_only,
+            hook.layout_revision,
+            hook.unresolved.len()
+        );
+        if !hook.ok() {
+            println!("[w4] compiled-id hook FAILED: {:?}", hook.unresolved);
+        }
     }
 
     /// Spawns the parked civilian fleet through the one vehicle registry.
@@ -2750,6 +2769,9 @@ impl GameApp {
             crate::vehicles::PARKED_ACTIVE_BUDGET,
             &grounds,
         );
+        // V: remember the support each slot booted with, so a later streaming
+        // pass needs no re-raycast.
+        self.vehicle_registry.set_grounds(&grounds);
         println!(
             "[vehicle] parked registered={registered} active={spawned} budget={} blocked_anchors={blocked} blocked_slots={blocked_slots:?}",
             crate::vehicles::PARKED_ACTIVE_BUDGET
@@ -2926,14 +2948,25 @@ impl GameApp {
             }
             return false;
         }
+        // V: a visible car that had not streamed in yet must exist before the
+        // key is resolved, otherwise the ambient fallback wins the interaction
+        // for a car the player is looking at. `stream_nearby` is idempotent and
+        // bounded, so calling it on the keypress as well as per frame is cheap.
+        self.vehicle_registry.stream_nearby(
+            &mut self.physics,
+            &mut self.vehicles,
+            self.player.controller.pos,
+            crate::vehicles::PARKED_ACTIVE_BUDGET,
+        );
         let mut entered = self
             .vehicles
             .enter_nearest(&self.physics, self.player.controller.pos);
         if entered.is_none() {
-            // W2 carjack: with no physical hull in reach, promote the ambient car
-            // the player is standing next to and enter that instead. The pool
-            // drops its kinematic actor in the same call, so no tick simulates
-            // both bodies.
+            // V carjack: with no physical hull in reach, promote the ambient car
+            // whose door socket the player is standing at (same deck, reachable
+            // socket) and enter that instead. The reachability rules live in
+            // `vehicles::VehicleManager::ambient_drive_candidate`, so the
+            // fallback can never reach a car through a wall or from a deck above.
             if self.adopt_ambient_for_carjack().is_some() {
                 entered = self
                     .vehicles
@@ -2955,21 +2988,17 @@ impl GameApp {
         false
     }
 
-    /// W2: adopts the nearest ambient traffic car as a physical hull so the
-    /// player can carjack it. Returns the new vehicle id.
+    /// W2/V: adopts the ambient traffic car whose door socket the player is
+    /// standing at as a physical hull, so the player can carjack it. Returns the
+    /// new vehicle id.
     fn adopt_ambient_for_carjack(&mut self) -> Option<u32> {
         let pos = self.player.controller.pos;
         let ambient_id = {
             let net = self.lane_network.as_ref()?;
             let pool = self.ambient_traffic.as_ref()?;
-            pool.vehicles()
-                .iter()
-                .filter_map(|car| pool.vehicle_position(net, car).map(|p| (car.id, p)))
-                .filter(|(_, p)| (pos.y - p.y).abs() <= 1.6)
-                .map(|(id, p)| (id, p.distance(pos)))
-                .filter(|(_, distance)| *distance <= crate::vehicles::DRIVE_DOOR_RANGE)
-                .min_by(|a, b| a.1.total_cmp(&b.1))
-                .map(|(id, _)| id)?
+            self.vehicles
+                .ambient_drive_candidate(&self.physics, net, pool, pos)?
+                .ambient_id
         };
         let archetype = self
             .ambient_traffic
@@ -3111,6 +3140,16 @@ impl GameApp {
             return;
         }
         let player = self.player.controller.pos;
+        // V: the parked budget follows the player. Activation happens on
+        // approach, before the interaction key is pressed, so `enter_nearest`
+        // can never lose to the ambient fallback for a car that exists but had
+        // not streamed in yet.
+        self.vehicle_registry.stream_nearby(
+            &mut self.physics,
+            &mut self.vehicles,
+            player,
+            crate::vehicles::PARKED_ACTIVE_BUDGET,
+        );
         let forward = self.player.forward();
         let now = self.timestep.total_sim_time;
         let obstacles = self.lane_obstacles();
@@ -3137,6 +3176,12 @@ impl GameApp {
             // W2: bounded low-speed separation for hulls that could not yield.
             self.vehicles
                 .resolve_traffic_contacts(&mut self.physics, pool);
+            // V: an ambient car is drawn from its lane sample and never
+            // simulated. Give every car the player can reach one fixed box so
+            // the capsule cannot walk through a taxi it can see; the box is
+            // handed to the physical hull on carjack and released on stream-out.
+            self.vehicles
+                .sync_ambient_proxies(&mut self.physics, net, pool, player);
         }
     }
 
@@ -5894,6 +5939,10 @@ impl GameApp {
                 && self.input.is_key_down(KeyCode::ShiftLeft)
                 && !aiming_now,
         };
+        // V: the capsule ignores exactly one car — the one the player is
+        // sitting in. `CsPlayerController::occupied_vehicle` is the only
+        // exception in the move_shape filter and the hull pass.
+        self.player.controller.occupied_vehicle = self.vehicles.driven;
         let stepped = self.player.controller.step(&self.physics, move_in, sim_dt);
         if self.player.controller.pos.y < -15.0 {
             self.player.controller.pos = map.spawn_ct;
@@ -6899,6 +6948,29 @@ impl GameApp {
         // plus the light bar / head lamp local lights.
         let mut police_lights: Vec<LocalLightGpu> = Vec::new();
         for actor in &self.police_vehicles {
+            // V: while the dispatch owns a physical hull the registry actor
+            // draws the only mesh. Drawing the rules pose as well puts two cars
+            // in one place (one id, one mesh, one hull); keep only its lights.
+            if actor
+                .vehicle_id
+                .is_some_and(|id| self.vehicles.actor(id).is_some())
+            {
+                if let Some(set) =
+                    self.police_vehicle_assets[police_kind_index(actor.rules.kind)].as_ref()
+                {
+                    let base = Mat4::from_translation(Vec3::from(actor.rules.pos))
+                        * Mat4::from_rotation_y(actor.rules.yaw);
+                    let pose = crate::vehicle_glb::VehiclePose {
+                        steer: actor.rules.steer,
+                        spin: actor.rules.wheel_spin,
+                        lod: 1,
+                        beacon: actor.rules.beacon(),
+                        lamps: if actor.rules.headlights { 1.0 } else { 0.0 },
+                    };
+                    set.append_lights(base, &pose, &mut police_lights);
+                }
+                continue;
+            }
             let slot = police_kind_index(actor.rules.kind);
             let Some(set) = self.police_vehicle_assets[slot].as_ref() else {
                 continue;
@@ -11237,6 +11309,148 @@ mod w4_ledger {
     }
 
     // -----------------------------------------------------------------
+    // W1 compiled-ID hook
+    // -----------------------------------------------------------------
+
+    /// The result of binding ledger v2 to the W1 compatibility importer.
+    #[derive(Clone, Debug)]
+    pub struct CompiledHook {
+        /// Every imported stage reproduced the shipped output.
+        pub stages_ok: bool,
+        /// Ledger waypoints resolved through the imported patrol graph.
+        pub patrol_resolved: usize,
+        /// Ledger mission anchors resolved through the imported mission table.
+        pub mission_resolved: usize,
+        /// Saved editor ops resolved through the imported override pass.
+        pub editor_resolved: usize,
+        /// Ledger anchors that are catalogue-only (not city-chain ids).
+        pub catalogue_only: usize,
+        pub layout_revision: &'static str,
+        pub unresolved: Vec<Unresolved>,
+    }
+
+    impl CompiledHook {
+        pub fn ok(&self) -> bool {
+            self.stages_ok && self.unresolved.is_empty()
+        }
+    }
+
+    /// Binds the ledger to the imported chain instead of to copied digests.
+    ///
+    /// The importer resolves the IDs the shipped documents publish; the ledger
+    /// must not quietly disagree with it. Patrol waypoints resolve through the
+    /// imported patrol graph, `mission_*` anchors through the imported mission
+    /// table and the saved editor op through the imported override pass. The
+    /// `cash_route_*`, `fixer_*` and `event_*` anchors are v0.2.2 catalogue rows
+    /// that the city chain never published, so they are counted as
+    /// catalogue-only rather than being invented as compiled IDs.
+    pub fn compiled_hook() -> CompiledHook {
+        use crate::metamap::w1_import::{self, ParityKind};
+
+        let chain = w1_import::import();
+        let mut unresolved = Vec::new();
+
+        let stages_ok = chain.stages.iter().all(|stage| stage.problems.is_empty());
+        for stage in &chain.stages {
+            for problem in &stage.problems {
+                note(&mut unresolved, stage.stage.id(), problem.clone());
+            }
+        }
+
+        // Patrol waypoints: every ledger id must resolve in the imported graph.
+        let patrol: Vec<&w1_import::ParityRow> = chain.parity.rows_of(ParityKind::Patrol).collect();
+        let mut patrol_resolved = 0usize;
+        for waypoint in PATROL_WAYPOINTS {
+            match patrol.iter().find(|row| row.id == waypoint.id) {
+                Some(row) if row.status.is_resolved() => patrol_resolved += 1,
+                Some(row) => note(
+                    &mut unresolved,
+                    waypoint.id,
+                    format!("patrol id resolved as {:?}", row.status),
+                ),
+                None => note(
+                    &mut unresolved,
+                    waypoint.id,
+                    String::from("patrol id missing from the imported chain"),
+                ),
+            }
+        }
+
+        // Mission anchors: only ids the city chain actually publishes.
+        let mission: Vec<&w1_import::ParityRow> =
+            chain.parity.rows_of(ParityKind::Mission).collect();
+        let mut mission_resolved = 0usize;
+        let mut catalogue_only = 0usize;
+        let mut seen = std::collections::HashSet::new();
+        for row in rows() {
+            let Some(anchor_id) = row.anchor_id else {
+                continue;
+            };
+            if !seen.insert(anchor_id) {
+                continue;
+            }
+            match mission.iter().find(|row| row.id == anchor_id) {
+                Some(row) if row.status.is_resolved() => mission_resolved += 1,
+                Some(row) => note(
+                    &mut unresolved,
+                    anchor_id,
+                    format!("mission id resolved as {:?}", row.status),
+                ),
+                None => catalogue_only += 1,
+            }
+        }
+
+        // Saved editor op: same id, same layout revision, no restamp.
+        let editor: Vec<&w1_import::ParityRow> = chain.parity.rows_of(ParityKind::Editor).collect();
+        let mut editor_resolved = 0usize;
+        for row in EDITOR_OVERRIDES {
+            match editor.iter().find(|parity| parity.id == row.id) {
+                Some(parity) if parity.status.is_resolved() => editor_resolved += 1,
+                Some(parity) => note(
+                    &mut unresolved,
+                    row.id,
+                    format!("editor op resolved as {:?}", parity.status),
+                ),
+                None => note(
+                    &mut unresolved,
+                    row.id,
+                    String::from("editor op missing from the imported chain"),
+                ),
+            }
+            if chain.layout_revision != row.layout_revision {
+                note(
+                    &mut unresolved,
+                    row.id,
+                    format!(
+                        "layout revision {} vs imported {}",
+                        row.layout_revision, chain.layout_revision
+                    ),
+                );
+            }
+        }
+        if chain.overrides.resolved_ops != chain.overrides.ops {
+            note(
+                &mut unresolved,
+                "editor_overrides",
+                format!(
+                    "{} of {} saved ops resolved",
+                    chain.overrides.resolved_ops, chain.overrides.ops
+                ),
+            );
+        }
+
+        CompiledHook {
+            stages_ok,
+            patrol_resolved,
+            mission_resolved,
+            editor_resolved,
+            catalogue_only,
+            layout_revision: w1_import::LAYOUT_REVISION,
+            unresolved,
+        }
+    }
+
+    // -----------------------------------------------------------------
     // Audit
     // -----------------------------------------------------------------
 
@@ -11657,6 +11871,42 @@ mod w4_ledger {
             }
         }
 
+        // W1: the authored interior table is the authority for the route graph,
+        // so the ledger mirrors it by id. A moved waypoint that keeps its old
+        // pose here is reported instead of silently diverging.
+        let authored: Vec<(&'static str, &'static str, Vec3)> = hk::patrol_waypoints().collect();
+        if authored.len() != PATROL_WAYPOINTS.len() {
+            note(
+                &mut unresolved,
+                "patrol_waypoints",
+                format!(
+                    "{} ledger rows vs {} authored waypoints",
+                    PATROL_WAYPOINTS.len(),
+                    authored.len()
+                ),
+            );
+        }
+        for (index, (id, room, pos)) in authored.iter().enumerate() {
+            let Some(row) = PATROL_WAYPOINTS.get(index) else {
+                note(
+                    &mut unresolved,
+                    id,
+                    String::from("authored waypoint has no row"),
+                );
+                continue;
+            };
+            if row.id != *id || row.room != *room || row.pos != *pos {
+                note(
+                    &mut unresolved,
+                    id,
+                    format!(
+                        "ledger row {} ({}, {:.2?}) drifted from the authored route",
+                        row.id, row.room, row.pos
+                    ),
+                );
+            }
+        }
+
         // Cleanup bounds must match the runtime patrol constants.
         for cleanup in CLEANUPS {
             if cleanup.activation_radius_m != super::GTA_PATROL_SPAWN_RADIUS
@@ -12066,6 +12316,52 @@ mod w4_ledger_tests {
                 "editor pos[{index}] is {stored}, ledger says {expected}"
             );
         }
+    }
+
+    #[test]
+    fn compiled_id_hook_binds_every_ledger_city_id() {
+        let hook = w4_ledger::compiled_hook();
+        println!(
+            "[w4] hook stages_ok={} patrol={}/{} mission={} editor={} catalogue_only={} layout={} unresolved={}",
+            hook.stages_ok,
+            hook.patrol_resolved,
+            w4_ledger::PATROL_WAYPOINTS.len(),
+            hook.mission_resolved,
+            hook.editor_resolved,
+            hook.catalogue_only,
+            hook.layout_revision,
+            hook.unresolved.len()
+        );
+        assert!(
+            hook.stages_ok,
+            "an imported stage failed: {:#?}",
+            hook.unresolved
+        );
+        assert!(
+            hook.unresolved.is_empty(),
+            "unresolved compiled bindings: {:#?}",
+            hook.unresolved
+        );
+        assert_eq!(
+            hook.patrol_resolved,
+            w4_ledger::PATROL_WAYPOINTS.len(),
+            "every patrol waypoint must resolve through the imported graph"
+        );
+        assert!(
+            hook.mission_resolved >= 9,
+            "only {} mission anchors resolved through the imported table",
+            hook.mission_resolved
+        );
+        assert_eq!(hook.editor_resolved, 1, "the saved editor op must resolve");
+        assert_eq!(
+            hook.layout_revision,
+            w4_ledger::EDITOR_OVERRIDES[0].layout_revision,
+            "the imported layout revision must match the ledger's override"
+        );
+        // `cash_route_*` / `fixer_*` / `event_*` are v0.2.2 catalogue anchors,
+        // not city-chain ids: counted, never invented as compiled ones.
+        assert!(hook.catalogue_only > 0);
+        assert!(hook.ok());
     }
 
     #[test]
