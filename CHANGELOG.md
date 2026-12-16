@@ -2,6 +2,90 @@
 
 All notable changes to GTCSA. Dates are the integration dates recorded in the repository.
 
+## v0.2.6 — One city plan, five playable districts (release notes, version unchanged)
+
+Notes-only release: `Cargo.toml` stays **0.2.5**, there is no tag and no GitHub Release, and
+nothing is deployed. The release candidate is the `v026/w4-integration` tree — Wave 3
+`02032ab` plus W4 final `3496c7d`, W1 pilot retirement `d228495` and the licence audit
+`b1d67be`. The gate ledger, quick-gate numbers, district verifier totals and the unresolved
+exceptions are published in
+[docs/v0.2.6-release-evidence.md](docs/v0.2.6-release-evidence.md).
+
+### City rebuild
+
+- **Contract freeze (W0).** `plan_v026/{schema,ports,spines}.json` are frozen with **20 signed
+  bound ports**, two staged seams (R5 `admiralty-wan-chai:upper`, U1
+  `wan-chai-mid-levels:road-east`), 253 stable ids, 60 chunk sockets and 30 edges/surfaces.
+  `tools/validate_plan_v026.py` enforces INV-025 (W0 write set) and INV-030/031/032 (port
+  signatures, both-side crossings, staged seams), and `tools/export_plan_v026_svg.py` is
+  byte-reproducible from the documents.
+- **Compiler (W1).** The five accepted district submissions compile into one world: 60 chunk
+  dispositions (5 retained, 44 reworked, 4 public open space, 7 excluded), a single sampled
+  station table and one fixture, with `district_plan::tests::` proving all 60 dispositions,
+  the reserved D5 leg-B wall, the signed-port station table and the v0.2.5 world budgets.
+- **Districts D1–D5.** Sheung Wan, Central, Admiralty, Wan Chai and Mid-Levels each land their
+  own `plan_v026/districts/<id>/` set (41 files) with signed neighbour ports, pose manifest,
+  cost table and local verifier: 270 / 139 / 205 / 156 / 793 checks.
+
+### Traffic and navigation (W2)
+
+- Surface-qualified lane graph and deck support: lane samples carry the deck they belong to, so
+  routing, parking and police arrival stay on the surface the player sees (57 `metamap::` tests,
+  11 `lane_graph::` tests).
+- Street vehicles are solid for pedestrians, the actual parked supercar drives out of its bay,
+  and per-corner suspension, drive prompt and carjack heat are covered by the 42 selected
+  vehicle tests.
+
+### Building kit (W3)
+
+- Archetypes, frontage kits and the W3 recipe set generate curves, megablocks, spans and
+  façades at every LOD (127 `city_chunks::` tests, including 21 frontage and 20 archetype
+  tests), with deterministic atlas/material output and the five signed captures in
+  `captures/v026/w3-kit/`.
+
+### Host integration (W4)
+
+- Downstream consumers read the compiled ids: minimap layers, editor overrides, mission/NPC/
+  cohort ledger and save migrations. Ledger v2 reports **100 rows / 12 kinds / 0 unresolved**
+  ([migration report](docs/v0.2.6-w4-migration-report.md)); retired anchors have explicit
+  dispositions and old editor ops either migrate or report an actionable conflict.
+
+### Gates
+
+- `tools/gate_full.sh` / `tools/gate_release.sh` assert the live suite exactly
+  (**766 passing + 1 ignored = 767 discovered**) and run section 7, two offline rebuilds,
+  `regen-self-test` and the packaged runs.
+- `tools/gate_quick.sh` selects 236 tests in 52 filtered runs (30.8%) and now treats a row that
+  gains tests as drift, so neither a deletion nor a silent absorption can lower coverage.
+- Roadmap section 7 commands, `tools/tests` (92 tests) and all five district verifiers are green
+  in the release ledger.
+
+### Retired development toggles
+
+- The `GTCSA_PILOT_BLOCK` pilot selector is retired: the shipped world comes from
+  `district_plan::compile()` unconditionally and the pilot block is verification scaffolding,
+  so no release geometry, fixture, anchor or district row moves
+  ([W1 decision](docs/v0.2.6-w4-pilot-release.md)).
+- `GTCSA_REGEN_WORLD_FIXTURE` / `GTCSA_REGEN_PILOT_FIXTURE` remain regeneration-only and must be
+  unset for gate runs.
+
+### Known exceptions
+
+- No GPU evidence yet: packaged-on-GPU and fresh-checkout packaged runs, per-district visual
+  parity and the plan's ten-minute matched perf runs are not produced (this host has no Vulkan
+  ICD). The two packaged gates SKIP with that reason.
+- The patrol car and Bearcat are **not cleared for a public asset release**; provenance and the
+  missing CC licence files are tracked in
+  [docs/v0.2.6-asset-licence-status.md](docs/v0.2.6-asset-licence-status.md). This blocks
+  publishing binary asset bundles, not the `main` merge.
+- Two compiler-owned ledger targets stay deferred and documented rather than patched:
+  `v024/slot/des_voeux_bay_0` (retired without an alias) and
+  `v024/stop/sheung_wan_market_junction` (absent from the ledger).
+- No runtime switch exists for sign emission, so sign glow is verified only through the baked
+  atlas mask in the W3 captures.
+- The validator keeps one advisory warning: the `central-mid-levels` walk-primary port sits on a
+  2.77% grade break that a pedestrian stair resolves at a landing.
+
 ## v0.2.5 — Low-heat police encounters, a coherent street grid and a frame profiler
 
 Six workstreams integrated as `c013bcd` (`trae/v025-integration`, built on

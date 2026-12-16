@@ -246,11 +246,22 @@ a packaged plus fresh-checkout run
 ([gate list](roadmaps/v0.2.6-implementation-plan.md)). `tools/gate_quick.sh` is
 the day-to-day loop: it runs the cheap section 7 checks (both `--check`s, the W0
 validator and exporter, `cargo fmt`) plus the selection in
-`tools/gate_quick_tests.txt` (304 tests on this tree), fails when a filter or an
+`tools/gate_quick_tests.txt` (236 tests on this tree), fails when a filter or an
 ignored count drifts, and never removes a test from `cargo test --workspace`
 ([selection record](docs/gate-test-selection.md)). CI runs the same gates in the
 `v0.2.6 plan gates` workflow and in the `verify` job before the four-platform
 packaging.
+
+**v0.2.6 release status.** The release candidate is the `v026/w4-integration` tree (Wave 3
+`02032ab` plus W4 final `3496c7d`, W1 pilot retirement `d228495` and the licence audit
+`b1d67be`). This is a notes-only release: the crate version stays 0.2.5, there is no tag and
+no GitHub Release, and nothing is deployed. The gate ledger, quick-gate numbers, district
+verifier totals and the unresolved exceptions (no GPU evidence, packaged runs skipped on a
+host without a Vulkan ICD, two deferred compiler ledger targets) are published in
+[docs/v0.2.6-release-evidence.md](docs/v0.2.6-release-evidence.md). Publishing binary asset
+bundles is still blocked by the police-fleet provenance audit in
+[docs/v0.2.6-asset-licence-status.md](docs/v0.2.6-asset-licence-status.md); that blocks the
+public asset release, not the `main` merge.
 
 The v0.2.4 asset tree is ~455 MB after the cleanup: the Cenote reference export
 and five unused Poly Haven prop packs that no loader, manifest or map referenced
