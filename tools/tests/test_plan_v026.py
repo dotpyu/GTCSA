@@ -172,7 +172,9 @@ class PlanDocumentsTests(unittest.TestCase):
         self.assertEqual(declared - implemented, set(), f"unimplemented invariants: {declared - implemented}")
 
 
-class MutatedDocumentTests(unittest.TestCase):
+class PlanMutationMixin:
+    """Copy the plan documents, mutate them in place and assert a failing rule."""
+
     def setUp(self):
         self.temp = Path(tempfile.mkdtemp(prefix="plan-v026-test-"))
         copy_plan(self.temp)
@@ -195,6 +197,8 @@ class MutatedDocumentTests(unittest.TestCase):
         self.assertFalse(payload["ok"])
         self.assertIn(invariant, {row["invariant"] for row in payload["errors"]}, payload["errors"])
 
+
+class MutatedDocumentTests(PlanMutationMixin, unittest.TestCase):
     def test_missing_chunk_disposition_fails(self):
         self.spines["chunks"].pop()
         self.assert_fails("INV-006")
@@ -236,6 +240,91 @@ class MutatedDocumentTests(unittest.TestCase):
         self.assert_fails("INV-023")
 
 
+class HardenedRuleTests(PlanMutationMixin, unittest.TestCase):
+    """The W2 hardening must reject the graph defects it claims to catch."""
+
+    def edge(self, edge_id):
+        return next(e for e in self.spines["edges"] if e["id"] == edge_id)
+
+    def port(self, port_id):
+        return next(p for p in self.ports["ports"] if p["id"] == port_id)
+
+    def test_cross_collection_duplicate_id_fails(self):
+        self.edge("hk026:edge:P2")["id"] = self.spines["nodes"][0]["id"]
+        self.assert_fails("INV-003")
+
+    def test_retired_duplicate_id_fails(self):
+        self.spines["retired"].append({"id": "hk026:edge:R1", "reason": "test retirement",
+                                       "replaced_by": "hk026:edge:R2"})
+        self.assert_fails("INV-003")
+
+    def test_zero_length_edge_fails(self):
+        edge = self.edge("hk026:edge:P2")
+        edge["length_m"] = 0.0
+        self.assert_fails("INV-030")
+
+    def test_collapsed_control_segment_fails(self):
+        edge = self.edge("hk026:edge:P2")
+        edge["controls_x_y_z_m"][2] = list(edge["controls_x_y_z_m"][1])
+        self.assert_fails("INV-030")
+
+    def test_non_positive_width_fails(self):
+        self.edge("hk026:edge:P2")["width_m"] = 0.0
+        self.assert_fails("INV-030")
+
+    def test_missing_surface_fails(self):
+        del self.edge("hk026:edge:P2")["surface"]
+        self.assert_fails("INV-031")
+
+    def test_surface_kind_contradicting_mode_fails(self):
+        self.edge("hk026:edge:P1")["surface_kind"] = "ramp"
+        self.assert_fails("INV-031")
+
+    def test_shared_surface_id_fails(self):
+        self.edge("hk026:edge:P2")["surface"] = self.edge("hk026:edge:P1")["surface"]
+        self.assert_fails("INV-031")
+
+    def test_dangling_socket_fails(self):
+        self.spines["sockets"][0]["edge_id"] = "hk026:edge:does_not_exist"
+        self.assert_fails("INV-032")
+
+    def test_socket_that_its_edge_does_not_name_fails(self):
+        sockets = {s["id"]: s for s in self.spines["sockets"]}
+        edge = self.edge("hk026:edge:P2")
+        stray = dict(sockets[edge["from_socket"]])
+        stray["id"] = "hk026:socket:p2_stray"
+        stray["edge_id"] = "hk026:edge:P2"
+        stray["node_id"] = "hk026:node:P2@start"
+        self.spines["sockets"].append(stray)
+        self.assert_fails("INV-032")
+
+    def test_socket_mode_contradicting_edge_mode_fails(self):
+        edge = self.edge("hk026:edge:P2")
+        sockets = {s["id"]: s for s in self.spines["sockets"]}
+        sockets[edge["from_socket"]]["mode"] = "road"
+        self.assert_fails("INV-033")
+
+    def test_flat_edge_claiming_a_level_change_fails(self):
+        edge = self.edge("hk026:edge:R4")
+        edge["max_abs_grade_pct"] = 0.0
+        self.assert_fails("INV-033")
+
+    def test_vehicle_port_on_a_grade_break_fails(self):
+        port = self.port("hk026:port:admiralty-mid-levels:road")
+        edge = self.edge(port["edge_id"])
+        port["station_m"] = edge["stations_m"][1]
+        port["pos"] = list(edge["controls_x_y_z_m"][1])
+        self.assert_fails("INV-034")
+
+    def test_stair_landing_break_is_an_advisory_not_an_error(self):
+        result = run("validate_plan_v026.py", "--json")
+        payload = json.loads(result.stdout)
+        self.assertEqual(result.returncode, 0, payload["errors"])
+        advisories = [w for w in payload["warnings"] if "grade break" in w]
+        self.assertEqual(len(advisories), 1, payload["warnings"])
+        self.assertIn("hk026:port:central-mid-levels:walk-primary", advisories[0])
+
+
 class ExporterTests(unittest.TestCase):
     def test_fixture_passes_with_declared_relaxations(self):
         result = run("validate_plan_v026.py", "--fixture", str(FIXTURE), "--json")
@@ -267,10 +356,15 @@ class ExporterTests(unittest.TestCase):
 
     def test_svg_layers_ids_insets_profiles_and_section(self):
         root = ET.parse(VECTORS / "city-plan.svg").getroot()
-        groups = {g.get("id") for g in root.iter() if g.tag.endswith("g")}
+        groups = {g.get("id"): g for g in root.iter() if g.tag.endswith("g")}
         for name in ("grid", "districts", "open-spaces", "exclusions", "parcels", "as-built",
                      "structures", "roads", "trams", "walks", "portals", "labels", "legend"):
             self.assertIn(name, groups)
+        for name, toggle in (("districts", "district"), ("roads", "road"), ("trams", "tram"),
+                            ("walks", "walk"), ("portals", "portal"), ("parcels", "parcel"),
+                            ("exclusions", "exclusion")):
+            self.assertEqual(groups[name].get("data-toggle"), toggle, name)
+            self.assertGreater(len(list(groups[name])), 1, f"{name} layer is empty")
         ids = {node.get("data-id") for node in root.iter() if node.get("data-id")}
         for edge in ("hk026:edge:R1", "hk026:edge:R2", "hk026:edge:U1", "hk026:edge:P1"):
             self.assertIn(edge, ids)
@@ -289,6 +383,19 @@ class ExporterTests(unittest.TestCase):
         index = load(VECTORS / "index.json")
         self.assertEqual(len(index["outputs"]), 10)
         self.assertEqual(len(index["sources"]), 4)
+        self.assertIn("city-plan.svg", index["groups"])
+
+    def test_exported_vectors_carry_no_host_state(self):
+        for path in sorted(VECTORS.rglob("*.svg")) + [VECTORS / "index.json"]:
+            text = path.read_text(encoding="utf-8")
+            self.assertNotIn(str(ROOT), text, path.name)
+            self.assertIsNone(re.search(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", text), path.name)
+
+    def test_duplicate_svg_ids_are_impossible(self):
+        for path in sorted(VECTORS.rglob("*.svg")):
+            root = ET.parse(path).getroot()
+            ids = [node.get("id") for node in root.iter() if node.get("id")]
+            self.assertEqual(len(ids), len(set(ids)), f"{path.name}: duplicate XML ids {ids}")
 
 
 class ToolingReconciliationTests(unittest.TestCase):

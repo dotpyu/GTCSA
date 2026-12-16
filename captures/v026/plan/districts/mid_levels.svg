@@ -23,273 +23,283 @@ text{font-family:Helvetica,Arial,sans-serif;fill:#20302c}
 <rect width="100%" height="100%" fill="#f7f3e7"/>
 <text x="54.00" y="30.00" class="title">Mid-Levels / d5 / 16 chunks</text>
 <text x="54.00" y="47.00" class="sub">Envelope [[[-384, 256], [384, 384]], [[-384, 384], [896, 512]]] | datum 0.1 m | IDs resolve to plan_v026</text>
-<g id="districts" data-layer="districts">
-<rect id="hk026:district:mid_levels" x="67.21" y="265.44" width="507.35" height="84.56" fill="#5f7f70" fill-opacity=".24" stroke="#5f7f70" stroke-width="1.4"/>
-<rect id="hk026:district:mid_levels" x="67.21" y="350.00" width="845.58" height="84.56" fill="#5f7f70" fill-opacity=".24" stroke="#5f7f70" stroke-width="1.4"/>
+<g id="districts" data-layer="districts" data-toggle="district" class="layer">
+<title>districts layer</title>
+<rect id="hk026:district:mid_levels:env0" data-id="hk026:district:mid_levels" x="67.21" y="265.44" width="507.35" height="84.56" fill="#5f7f70" fill-opacity=".24" stroke="#5f7f70" stroke-width="1.4"><title>Mid-Levels | envelope 1 of 2</title></rect>
+<rect id="hk026:district:mid_levels:env1" data-id="hk026:district:mid_levels" x="67.21" y="350.00" width="845.58" height="84.56" fill="#5f7f70" fill-opacity=".24" stroke="#5f7f70" stroke-width="1.4"><title>Mid-Levels | envelope 2 of 2</title></rect>
 </g>
-<g id="open-spaces" data-layer="open-spaces">
+<g id="open-spaces" data-layer="open-spaces" data-toggle="open-space" class="layer">
+<title>open-spaces layer</title>
 <rect id="hk026:chunk:-1,2" data-id="hk026:chunk:-1,2" class="chunk-area" x="236.33" y="265.44" width="84.56" height="84.56" fill="#4f9a62" fill-opacity="0.30" stroke="#4f9a62" stroke-width="1"><title>hk026:chunk:-1,2 | public_open_space | Mid-Levels terrace reserve with zero as-built lanes and 16,384 m2 eligible land; deliberately kept open, no through-street.</title></rect>
 <rect id="hk026:chunk:0,2" data-id="hk026:chunk:0,2" class="chunk-area" x="320.88" y="265.44" width="84.56" height="84.56" fill="#4f9a62" fill-opacity="0.30" stroke="#4f9a62" stroke-width="1"><title>hk026:chunk:0,2 | public_open_space | Mid-Levels terrace reserve with zero as-built lanes and 16,384 m2 eligible land; deliberately kept open, no through-street.</title></rect>
 <rect id="hk026:chunk:-1,3" data-id="hk026:chunk:-1,3" class="chunk-area" x="236.33" y="350.00" width="84.56" height="84.56" fill="#4f9a62" fill-opacity="0.30" stroke="#4f9a62" stroke-width="1"><title>hk026:chunk:-1,3 | public_open_space | Mid-Levels terrace reserve with zero as-built lanes and 16,384 m2 eligible land; deliberately kept open, no through-street.</title></rect>
 <rect id="hk026:chunk:0,3" data-id="hk026:chunk:0,3" class="chunk-area" x="320.88" y="350.00" width="84.56" height="84.56" fill="#4f9a62" fill-opacity="0.30" stroke="#4f9a62" stroke-width="1"><title>hk026:chunk:0,3 | public_open_space | Mid-Levels terrace reserve with zero as-built lanes and 16,384 m2 eligible land; deliberately kept open, no through-street.</title></rect>
 </g>
-<g id="exclusions" data-layer="exclusions">
+<g id="exclusions" data-layer="exclusions" data-toggle="exclusion" class="layer">
+<title>exclusions layer</title>
 
 </g>
-<g id="parcels" data-layer="parcels">
-<circle class="parcel" cx="78.31" cy="307.66" r="1.5"/>
-<circle class="parcel" cx="101.10" cy="318.03" r="1.5"/>
-<circle class="parcel" cx="82.34" cy="290.02" r="1.5"/>
-<circle class="parcel" cx="98.52" cy="339.03" r="1.5"/>
-<circle class="parcel" cx="87.03" cy="327.54" r="1.5"/>
-<circle class="parcel" cx="77.78" cy="278.65" r="1.5"/>
-<circle class="parcel" cx="87.03" cy="319.61" r="1.5"/>
-<circle class="parcel" cx="88.35" cy="273.37" r="1.5"/>
-<circle class="parcel" cx="77.78" cy="340.75" r="1.5"/>
-<circle class="parcel" cx="93.64" cy="305.08" r="1.5"/>
-<circle class="parcel" cx="76.46" cy="320.93" r="1.5"/>
-<circle class="parcel" cx="92.32" cy="293.19" r="1.5"/>
-<circle class="parcel" cx="211.82" cy="299.20" r="1.5"/>
-<circle class="parcel" cx="229.52" cy="277.07" r="1.5"/>
-<circle class="parcel" cx="219.94" cy="326.88" r="1.5"/>
-<circle class="parcel" cx="220.47" cy="297.15" r="1.5"/>
-<circle class="parcel" cx="170.27" cy="336.79" r="1.5"/>
-<circle class="parcel" cx="180.84" cy="291.87" r="1.5"/>
-<circle class="parcel" cx="182.16" cy="330.18" r="1.5"/>
-<circle class="parcel" cx="168.95" cy="320.93" r="1.5"/>
-<circle class="parcel" cx="176.87" cy="302.44" r="1.5"/>
-<circle class="parcel" cx="179.52" cy="318.29" r="1.5"/>
-<circle class="parcel" cx="179.52" cy="273.37" r="1.5"/>
-<circle class="parcel" cx="296.11" cy="315.38" r="1.5"/>
-<circle class="parcel" cx="257.73" cy="312.61" r="1.5"/>
-<circle class="parcel" cx="265.79" cy="331.04" r="1.5"/>
-<circle class="parcel" cx="282.57" cy="302.44" r="1.5"/>
-<circle class="parcel" cx="294.46" cy="287.90" r="1.5"/>
-<circle class="parcel" cx="253.50" cy="278.65" r="1.5"/>
-<circle class="parcel" cx="295.78" cy="331.50" r="1.5"/>
-<circle class="parcel" cx="268.04" cy="283.94" r="1.5"/>
-<circle class="parcel" cx="285.21" cy="314.33" r="1.5"/>
-<circle class="parcel" cx="273.32" cy="313.01" r="1.5"/>
-<circle class="parcel" cx="308.99" cy="279.98" r="1.5"/>
-<circle class="parcel" cx="254.82" cy="294.51" r="1.5"/>
-<circle class="parcel" cx="283.89" cy="330.18" r="1.5"/>
-<circle class="parcel" cx="307.67" cy="309.04" r="1.5"/>
-<circle class="parcel" cx="245.58" cy="309.04" r="1.5"/>
-<circle class="parcel" cx="279.93" cy="276.01" r="1.5"/>
-<circle class="parcel" cx="266.72" cy="273.37" r="1.5"/>
-<circle class="parcel" cx="360.52" cy="322.39" r="1.5"/>
-<circle class="parcel" cx="387.47" cy="299.07" r="1.5"/>
-<circle class="parcel" cx="387.01" cy="279.12" r="1.5"/>
-<circle class="parcel" cx="344.93" cy="318.16" r="1.5"/>
-<circle class="parcel" cx="363.16" cy="309.04" r="1.5"/>
-<circle class="parcel" cx="371.09" cy="283.94" r="1.5"/>
-<circle class="parcel" cx="371.09" cy="338.11" r="1.5"/>
-<circle class="parcel" cx="340.70" cy="339.43" r="1.5"/>
-<circle class="parcel" cx="347.31" cy="307.72" r="1.5"/>
-<circle class="parcel" cx="379.02" cy="318.29" r="1.5"/>
-<circle class="parcel" cx="339.38" cy="287.90" r="1.5"/>
-<circle class="parcel" cx="357.88" cy="276.01" r="1.5"/>
-<circle class="parcel" cx="357.88" cy="289.22" r="1.5"/>
-<circle class="parcel" cx="376.38" cy="295.83" r="1.5"/>
-<circle class="parcel" cx="389.59" cy="334.15" r="1.5"/>
-<circle class="parcel" cx="390.91" cy="314.33" r="1.5"/>
-<circle class="parcel" cx="413.50" cy="323.77" r="1.5"/>
-<circle class="parcel" cx="415.62" cy="335.93" r="1.5"/>
-<circle class="parcel" cx="466.55" cy="300.12" r="1.5"/>
-<circle class="parcel" cx="467.54" cy="286.58" r="1.5"/>
-<circle class="parcel" cx="466.22" cy="324.90" r="1.5"/>
-<circle class="parcel" cx="419.98" cy="310.36" r="1.5"/>
-<circle class="parcel" cx="418.65" cy="287.90" r="1.5"/>
-<circle class="parcel" cx="478.11" cy="327.54" r="1.5"/>
-<circle class="parcel" cx="453.01" cy="287.90" r="1.5"/>
-<circle class="parcel" cx="463.58" cy="340.75" r="1.5"/>
-<circle class="parcel" cx="479.43" cy="307.72" r="1.5"/>
-<circle class="parcel" cx="456.97" cy="274.69" r="1.5"/>
-<circle class="parcel" cx="451.68" cy="334.15" r="1.5"/>
-<circle class="parcel" cx="462.25" cy="313.01" r="1.5"/>
-<circle class="parcel" cx="480.75" cy="340.75" r="1.5"/>
-<circle class="parcel" cx="478.11" cy="273.37" r="1.5"/>
-<circle class="parcel" cx="559.76" cy="313.20" r="1.5"/>
-<circle class="parcel" cx="535.19" cy="331.77" r="1.5"/>
-<circle class="parcel" cx="548.99" cy="275.22" r="1.5"/>
-<circle class="parcel" cx="540.21" cy="306.40" r="1.5"/>
-<circle class="parcel" cx="503.21" cy="326.22" r="1.5"/>
-<circle class="parcel" cx="553.42" cy="295.83" r="1.5"/>
-<circle class="parcel" cx="503.21" cy="281.30" r="1.5"/>
-<circle class="parcel" cx="545.49" cy="342.07" r="1.5"/>
-<circle class="parcel" cx="499.25" cy="295.83" r="1.5"/>
-<circle class="parcel" cx="538.88" cy="318.29" r="1.5"/>
-<circle class="parcel" cx="562.67" cy="272.05" r="1.5"/>
-<circle class="parcel" cx="566.63" cy="289.22" r="1.5"/>
-<circle class="parcel" cx="497.93" cy="305.08" r="1.5"/>
-<circle class="parcel" cx="87.56" cy="383.16" r="1.5"/>
-<circle class="parcel" cx="111.60" cy="385.74" r="1.5"/>
-<circle class="parcel" cx="109.76" cy="372.46" r="1.5"/>
-<circle class="parcel" cx="79.10" cy="402.85" r="1.5"/>
-<circle class="parcel" cx="88.35" cy="422.67" r="1.5"/>
-<circle class="parcel" cx="77.78" cy="423.99" r="1.5"/>
-<circle class="parcel" cx="127.99" cy="377.75" r="1.5"/>
-<circle class="parcel" cx="89.67" cy="410.78" r="1.5"/>
-<circle class="parcel" cx="76.46" cy="383.03" r="1.5"/>
-<circle class="parcel" cx="131.95" cy="421.35" r="1.5"/>
-<circle class="parcel" cx="83.07" cy="367.18" r="1.5"/>
-<circle class="parcel" cx="135.92" cy="359.25" r="1.5"/>
-<circle class="parcel" cx="213.73" cy="389.70" r="1.5"/>
-<circle class="parcel" cx="204.22" cy="411.04" r="1.5"/>
-<circle class="parcel" cx="187.84" cy="366.38" r="1.5"/>
-<circle class="parcel" cx="188.10" cy="416.92" r="1.5"/>
-<circle class="parcel" cx="175.88" cy="394.19" r="1.5"/>
-<circle class="parcel" cx="172.91" cy="361.89" r="1.5"/>
-<circle class="parcel" cx="223.12" cy="414.74" r="1.5"/>
-<circle class="parcel" cx="176.87" cy="379.07" r="1.5"/>
-<circle class="parcel" cx="170.27" cy="421.35" r="1.5"/>
-<circle class="parcel" cx="186.12" cy="401.53" r="1.5"/>
-<circle class="parcel" cx="221.79" cy="376.42" r="1.5"/>
-<circle class="parcel" cx="224.44" cy="367.18" r="1.5"/>
-<circle class="parcel" cx="305.69" cy="416.32" r="1.5"/>
-<circle class="parcel" cx="259.65" cy="396.70" r="1.5"/>
-<circle class="parcel" cx="254.16" cy="374.71" r="1.5"/>
-<circle class="parcel" cx="285.01" cy="423.86" r="1.5"/>
-<circle class="parcel" cx="245.38" cy="358.06" r="1.5"/>
-<circle class="parcel" cx="286.14" cy="373.52" r="1.5"/>
-<circle class="parcel" cx="266.72" cy="357.93" r="1.5"/>
-<circle class="parcel" cx="278.61" cy="388.32" r="1.5"/>
-<circle class="parcel" cx="272.00" cy="368.50" r="1.5"/>
-<circle class="parcel" cx="306.35" cy="405.49" r="1.5"/>
-<circle class="parcel" cx="256.15" cy="360.57" r="1.5"/>
-<circle class="parcel" cx="308.99" cy="369.82" r="1.5"/>
-<circle class="parcel" cx="294.46" cy="359.25" r="1.5"/>
-<circle class="parcel" cx="266.72" cy="418.70" r="1.5"/>
-<circle class="parcel" cx="295.78" cy="384.35" r="1.5"/>
-<circle class="parcel" cx="270.68" cy="379.07" r="1.5"/>
-<circle class="parcel" cx="246.90" cy="414.74" r="1.5"/>
-<circle class="parcel" cx="334.96" cy="377.42" r="1.5"/>
-<circle class="parcel" cx="355.17" cy="412.43" r="1.5"/>
-<circle class="parcel" cx="332.64" cy="415.80" r="1.5"/>
-<circle class="parcel" cx="342.29" cy="362.09" r="1.5"/>
-<circle class="parcel" cx="363.49" cy="394.39" r="1.5"/>
-<circle class="parcel" cx="373.73" cy="409.45" r="1.5"/>
-<circle class="parcel" cx="363.16" cy="376.42" r="1.5"/>
-<circle class="parcel" cx="372.41" cy="363.21" r="1.5"/>
-<circle class="parcel" cx="394.87" cy="368.50" r="1.5"/>
-<circle class="parcel" cx="392.23" cy="421.35" r="1.5"/>
-<circle class="parcel" cx="384.30" cy="390.96" r="1.5"/>
-<circle class="parcel" cx="393.55" cy="400.21" r="1.5"/>
-<circle class="parcel" cx="347.31" cy="425.31" r="1.5"/>
-<circle class="parcel" cx="427.90" cy="364.73" r="1.5"/>
-<circle class="parcel" cx="451.68" cy="374.38" r="1.5"/>
-<circle class="parcel" cx="434.84" cy="389.64" r="1.5"/>
-<circle class="parcel" cx="479.43" cy="425.31" r="1.5"/>
-<circle class="parcel" cx="419.98" cy="389.64" r="1.5"/>
-<circle class="parcel" cx="460.93" cy="392.28" r="1.5"/>
-<circle class="parcel" cx="459.61" cy="421.35" r="1.5"/>
-<circle class="parcel" cx="471.50" cy="359.25" r="1.5"/>
-<circle class="parcel" cx="416.01" cy="420.02" r="1.5"/>
-<circle class="parcel" cx="419.98" cy="398.88" r="1.5"/>
-<circle class="parcel" cx="475.47" cy="405.49" r="1.5"/>
-<circle class="parcel" cx="453.01" cy="408.13" r="1.5"/>
-<circle class="parcel" cx="414.69" cy="367.18" r="1.5"/>
-<circle class="parcel" cx="463.58" cy="404.17" r="1.5"/>
-<circle class="parcel" cx="551.04" cy="385.54" r="1.5"/>
-<circle class="parcel" cx="507.31" cy="371.07" r="1.5"/>
-<circle class="parcel" cx="531.22" cy="359.98" r="1.5"/>
-<circle class="parcel" cx="505.85" cy="408.13" r="1.5"/>
-<circle class="parcel" cx="556.06" cy="373.78" r="1.5"/>
-<circle class="parcel" cx="500.57" cy="361.89" r="1.5"/>
-<circle class="parcel" cx="561.35" cy="420.02" r="1.5"/>
-<circle class="parcel" cx="544.17" cy="414.74" r="1.5"/>
-<circle class="parcel" cx="542.85" cy="371.14" r="1.5"/>
-<circle class="parcel" cx="497.93" cy="380.39" r="1.5"/>
-<circle class="parcel" cx="538.88" cy="389.64" r="1.5"/>
-<circle class="parcel" cx="585.52" cy="369.82" r="1.5"/>
-<circle class="parcel" cx="599.66" cy="373.19" r="1.5"/>
-<circle class="parcel" cx="645.97" cy="407.34" r="1.5"/>
-<circle class="parcel" cx="591.34" cy="426.43" r="1.5"/>
-<circle class="parcel" cx="635.93" cy="374.64" r="1.5"/>
-<circle class="parcel" cx="600.39" cy="395.19" r="1.5"/>
-<circle class="parcel" cx="645.90" cy="421.74" r="1.5"/>
-<circle class="parcel" cx="594.38" cy="412.10" r="1.5"/>
-<circle class="parcel" cx="583.81" cy="406.81" r="1.5"/>
-<circle class="parcel" cx="615.52" cy="373.78" r="1.5"/>
-<circle class="parcel" cx="587.77" cy="384.35" r="1.5"/>
-<circle class="parcel" cx="607.59" cy="414.74" r="1.5"/>
-<circle class="parcel" cx="709.32" cy="392.34" r="1.5"/>
-<circle class="parcel" cx="679.79" cy="362.35" r="1.5"/>
-<circle class="parcel" cx="722.67" cy="362.88" r="1.5"/>
-<circle class="parcel" cx="732.64" cy="404.63" r="1.5"/>
-<circle class="parcel" cx="701.53" cy="400.07" r="1.5"/>
-<circle class="parcel" cx="682.63" cy="382.50" r="1.5"/>
-<circle class="parcel" cx="696.90" cy="425.97" r="1.5"/>
-<circle class="parcel" cx="718.70" cy="399.02" r="1.5"/>
-<circle class="parcel" cx="667.04" cy="386.99" r="1.5"/>
-<circle class="parcel" cx="727.62" cy="420.55" r="1.5"/>
-<circle class="parcel" cx="792.82" cy="423.53" r="1.5"/>
-<circle class="parcel" cx="766.86" cy="411.96" r="1.5"/>
-<circle class="parcel" cx="754.97" cy="394.79" r="1.5"/>
-<circle class="parcel" cx="768.18" cy="370.81" r="1.5"/>
-<circle class="parcel" cx="802.27" cy="392.41" r="1.5"/>
-<circle class="parcel" cx="772.34" cy="390.89" r="1.5"/>
-<circle class="parcel" cx="815.48" cy="370.54" r="1.5"/>
-<circle class="parcel" cx="778.62" cy="424.91" r="1.5"/>
-<circle class="parcel" cx="753.32" cy="422.27" r="1.5"/>
-<circle class="parcel" cx="770.23" cy="362.88" r="1.5"/>
-<circle class="parcel" cx="894.95" cy="376.82" r="1.5"/>
-<circle class="parcel" cx="850.43" cy="422.07" r="1.5"/>
-<circle class="parcel" cx="876.98" cy="387.65" r="1.5"/>
-<circle class="parcel" cx="864.30" cy="391.42" r="1.5"/>
-<circle class="parcel" cx="851.88" cy="384.29" r="1.5"/>
-<circle class="parcel" cx="890.00" cy="363.01" r="1.5"/>
-<circle class="parcel" cx="886.36" cy="404.17" r="1.5"/>
-<circle class="parcel" cx="894.29" cy="418.70" r="1.5"/>
-<circle class="parcel" cx="869.19" cy="369.82" r="1.5"/>
-<circle class="parcel" cx="904.86" cy="416.06" r="1.5"/>
-<circle class="parcel" cx="899.58" cy="394.92" r="1.5"/>
-<circle class="parcel" cx="867.87" cy="406.81" r="1.5"/>
+<g id="parcels" data-layer="parcels" data-toggle="parcel" class="layer">
+<title>parcels layer</title>
+<circle class="parcel" data-id="as-built:parcel:-3,2:0" cx="78.31" cy="307.66" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-3,2:1" cx="101.10" cy="318.03" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-3,2:2" cx="82.34" cy="290.02" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-3,2:3" cx="98.52" cy="339.03" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-3,2:4" cx="87.03" cy="327.54" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-3,2:5" cx="77.78" cy="278.65" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-3,2:6" cx="87.03" cy="319.61" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-3,2:7" cx="88.35" cy="273.37" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-3,2:8" cx="77.78" cy="340.75" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-3,2:9" cx="93.64" cy="305.08" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-3,2:10" cx="76.46" cy="320.93" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-3,2:11" cx="92.32" cy="293.19" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-2,2:0" cx="211.82" cy="299.20" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-2,2:1" cx="229.52" cy="277.07" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-2,2:2" cx="219.94" cy="326.88" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-2,2:3" cx="220.47" cy="297.15" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-2,2:4" cx="170.27" cy="336.79" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-2,2:5" cx="180.84" cy="291.87" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-2,2:6" cx="182.16" cy="330.18" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-2,2:7" cx="168.95" cy="320.93" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-2,2:8" cx="176.87" cy="302.44" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-2,2:9" cx="179.52" cy="318.29" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-2,2:10" cx="179.52" cy="273.37" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:0" cx="296.11" cy="315.38" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:1" cx="257.73" cy="312.61" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:2" cx="265.79" cy="331.04" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:3" cx="282.57" cy="302.44" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:4" cx="294.46" cy="287.90" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:5" cx="253.50" cy="278.65" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:6" cx="295.78" cy="331.50" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:7" cx="268.04" cy="283.94" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:8" cx="285.21" cy="314.33" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:9" cx="273.32" cy="313.01" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:10" cx="308.99" cy="279.98" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:11" cx="254.82" cy="294.51" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:12" cx="283.89" cy="330.18" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:13" cx="307.67" cy="309.04" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:14" cx="245.58" cy="309.04" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:15" cx="279.93" cy="276.01" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:16" cx="266.72" cy="273.37" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:0" cx="360.52" cy="322.39" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:1" cx="387.47" cy="299.07" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:2" cx="387.01" cy="279.12" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:3" cx="344.93" cy="318.16" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:4" cx="363.16" cy="309.04" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:5" cx="371.09" cy="283.94" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:6" cx="371.09" cy="338.11" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:7" cx="340.70" cy="339.43" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:8" cx="347.31" cy="307.72" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:9" cx="379.02" cy="318.29" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:10" cx="339.38" cy="287.90" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:11" cx="357.88" cy="276.01" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:12" cx="357.88" cy="289.22" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:13" cx="376.38" cy="295.83" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:14" cx="389.59" cy="334.15" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:15" cx="390.91" cy="314.33" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:0" cx="413.50" cy="323.77" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:1" cx="415.62" cy="335.93" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:2" cx="466.55" cy="300.12" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:3" cx="467.54" cy="286.58" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:4" cx="466.22" cy="324.90" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:5" cx="419.98" cy="310.36" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:6" cx="418.65" cy="287.90" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:7" cx="478.11" cy="327.54" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:8" cx="453.01" cy="287.90" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:9" cx="463.58" cy="340.75" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:10" cx="479.43" cy="307.72" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:11" cx="456.97" cy="274.69" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:12" cx="451.68" cy="334.15" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:13" cx="462.25" cy="313.01" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:14" cx="480.75" cy="340.75" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:15" cx="478.11" cy="273.37" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:0" cx="559.76" cy="313.20" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:1" cx="535.19" cy="331.77" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:2" cx="548.99" cy="275.22" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:3" cx="540.21" cy="306.40" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:4" cx="503.21" cy="326.22" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:5" cx="553.42" cy="295.83" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:6" cx="503.21" cy="281.30" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:7" cx="545.49" cy="342.07" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:8" cx="499.25" cy="295.83" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:9" cx="538.88" cy="318.29" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:10" cx="562.67" cy="272.05" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:11" cx="566.63" cy="289.22" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:12" cx="497.93" cy="305.08" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:0" cx="87.56" cy="383.16" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:1" cx="111.60" cy="385.74" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:2" cx="109.76" cy="372.46" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:3" cx="79.10" cy="402.85" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:4" cx="88.35" cy="422.67" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:5" cx="77.78" cy="423.99" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:6" cx="127.99" cy="377.75" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:7" cx="89.67" cy="410.78" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:8" cx="76.46" cy="383.03" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:9" cx="131.95" cy="421.35" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:10" cx="83.07" cy="367.18" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:11" cx="135.92" cy="359.25" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:0" cx="213.73" cy="389.70" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:1" cx="204.22" cy="411.04" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:2" cx="187.84" cy="366.38" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:3" cx="188.10" cy="416.92" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:4" cx="175.88" cy="394.19" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:5" cx="172.91" cy="361.89" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:6" cx="223.12" cy="414.74" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:7" cx="176.87" cy="379.07" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:8" cx="170.27" cy="421.35" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:9" cx="186.12" cy="401.53" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:10" cx="221.79" cy="376.42" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:11" cx="224.44" cy="367.18" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:0" cx="305.69" cy="416.32" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:1" cx="259.65" cy="396.70" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:2" cx="254.16" cy="374.71" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:3" cx="285.01" cy="423.86" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:4" cx="245.38" cy="358.06" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:5" cx="286.14" cy="373.52" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:6" cx="266.72" cy="357.93" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:7" cx="278.61" cy="388.32" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:8" cx="272.00" cy="368.50" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:9" cx="306.35" cy="405.49" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:10" cx="256.15" cy="360.57" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:11" cx="308.99" cy="369.82" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:12" cx="294.46" cy="359.25" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:13" cx="266.72" cy="418.70" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:14" cx="295.78" cy="384.35" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:15" cx="270.68" cy="379.07" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:16" cx="246.90" cy="414.74" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:0" cx="334.96" cy="377.42" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:1" cx="355.17" cy="412.43" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:2" cx="332.64" cy="415.80" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:3" cx="342.29" cy="362.09" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:4" cx="363.49" cy="394.39" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:5" cx="373.73" cy="409.45" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:6" cx="363.16" cy="376.42" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:7" cx="372.41" cy="363.21" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:8" cx="394.87" cy="368.50" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:9" cx="392.23" cy="421.35" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:10" cx="384.30" cy="390.96" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:11" cx="393.55" cy="400.21" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:12" cx="347.31" cy="425.31" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:0" cx="427.90" cy="364.73" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:1" cx="451.68" cy="374.38" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:2" cx="434.84" cy="389.64" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:3" cx="479.43" cy="425.31" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:4" cx="419.98" cy="389.64" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:5" cx="460.93" cy="392.28" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:6" cx="459.61" cy="421.35" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:7" cx="471.50" cy="359.25" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:8" cx="416.01" cy="420.02" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:9" cx="419.98" cy="398.88" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:10" cx="475.47" cy="405.49" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:11" cx="453.01" cy="408.13" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:12" cx="414.69" cy="367.18" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:13" cx="463.58" cy="404.17" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,3:0" cx="551.04" cy="385.54" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,3:1" cx="507.31" cy="371.07" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,3:2" cx="531.22" cy="359.98" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,3:3" cx="505.85" cy="408.13" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,3:4" cx="556.06" cy="373.78" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,3:5" cx="500.57" cy="361.89" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,3:6" cx="561.35" cy="420.02" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,3:7" cx="544.17" cy="414.74" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,3:8" cx="542.85" cy="371.14" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,3:9" cx="497.93" cy="380.39" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,3:10" cx="538.88" cy="389.64" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:0" cx="585.52" cy="369.82" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:1" cx="599.66" cy="373.19" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:2" cx="645.97" cy="407.34" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:3" cx="591.34" cy="426.43" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:4" cx="635.93" cy="374.64" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:5" cx="600.39" cy="395.19" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:6" cx="645.90" cy="421.74" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:7" cx="594.38" cy="412.10" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:8" cx="583.81" cy="406.81" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:9" cx="615.52" cy="373.78" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:10" cx="587.77" cy="384.35" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:11" cx="607.59" cy="414.74" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:4,3:0" cx="709.32" cy="392.34" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:4,3:1" cx="679.79" cy="362.35" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:4,3:2" cx="722.67" cy="362.88" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:4,3:3" cx="732.64" cy="404.63" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:4,3:4" cx="701.53" cy="400.07" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:4,3:5" cx="682.63" cy="382.50" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:4,3:6" cx="696.90" cy="425.97" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:4,3:7" cx="718.70" cy="399.02" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:4,3:8" cx="667.04" cy="386.99" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:4,3:9" cx="727.62" cy="420.55" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:5,3:0" cx="792.82" cy="423.53" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:5,3:1" cx="766.86" cy="411.96" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:5,3:2" cx="754.97" cy="394.79" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:5,3:3" cx="768.18" cy="370.81" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:5,3:4" cx="802.27" cy="392.41" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:5,3:5" cx="772.34" cy="390.89" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:5,3:6" cx="815.48" cy="370.54" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:5,3:7" cx="778.62" cy="424.91" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:5,3:8" cx="753.32" cy="422.27" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:5,3:9" cx="770.23" cy="362.88" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:0" cx="894.95" cy="376.82" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:1" cx="850.43" cy="422.07" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:2" cx="876.98" cy="387.65" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:3" cx="864.30" cy="391.42" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:4" cx="851.88" cy="384.29" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:5" cx="890.00" cy="363.01" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:6" cx="886.36" cy="404.17" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:7" cx="894.29" cy="418.70" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:8" cx="869.19" cy="369.82" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:9" cx="904.86" cy="416.06" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:10" cx="899.58" cy="394.92" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:11" cx="867.87" cy="406.81" r="1.5"/>
 </g>
-<g id="structures" data-layer="structures">
-<path class="wall" d="M574.56 350.00 L912.79 350.00"/>
-<path class="wall" d="M67.21 265.44 L574.56 265.44"/>
-<rect class="clear" x="456.97" y="147.85" width="40.96" height="25.10"/>
-<rect class="clear" x="462.25" y="145.21" width="29.07" height="29.07"/>
+<g id="structures" data-layer="structures" data-toggle="structure" class="layer">
+<title>structures layer</title>
+<path class="wall" id="hk026:structure:ml_east_retaining_wall" data-id="hk026:structure:ml_east_retaining_wall" d="M574.56 350.00 L912.79 350.00"><title>hk026:structure:ml_east_retaining_wall | retaining wall</title></path>
+<path class="wall" id="hk026:structure:ml_west_retaining_wall" data-id="hk026:structure:ml_west_retaining_wall" d="M67.21 265.44 L574.56 265.44"><title>hk026:structure:ml_west_retaining_wall | retaining wall</title></path>
+<rect class="clear" id="hk026:structure:x1_vehicle_clear" data-id="hk026:structure:x1_vehicle_clear" x="456.97" y="147.85" width="40.96" height="25.10"><title>hk026:structure:x1_vehicle_clear | clear volume</title></rect>
+<rect class="clear" id="hk026:structure:x1_walk_clear" data-id="hk026:structure:x1_walk_clear" x="462.25" y="145.21" width="29.07" height="29.07"><title>hk026:structure:x1_walk_clear | clear volume</title></rect>
 </g>
-<g id="roads" data-layer="roads">
-<path id="hk026:edge:R4" data-id="hk026:edge:R4" data-mode="road" data-level="terrace" data-alignment="R4" class="edge" d="M137.24 -39.10 L165.64 -20.60 L155.73 -2.76 L116.10 26.30 L88.35 48.76 L105.53 100.29 L134.59 132.66 L115.44 158.42 L98.92 200.04 L104.87 213.92 L122.04 209.95 L154.41 212.59 L174.89 248.27 L147.15 268.75 L92.98 286.58 L110.15 307.06 L197.35 289.88 L207.92 303.76 L153.09 326.88 L147.15 349.34 L159.04 379.73 L178.19 385.67" stroke="#c7874f" stroke-width="5.00"><title>hk026:edge:R4 | road/arterial/terrace | 1181.0 m | 9.0 m clear | max grade 4.27%</title></path>
-<path id="hk026:edge:R5" data-id="hk026:edge:R5" data-mode="road" data-level="terrace" data-alignment="R5" class="edge" d="M781.99 9.13 L820.96 13.09 L823.61 30.93 L789.25 67.26 L756.22 89.06 L775.38 117.47 L775.38 167.67 L743.01 189.47 L758.87 213.25 L793.22 242.98 L833.52 267.42 L815.02 294.51 L749.62 316.31 L707.34 314.99 L718.57 332.16 L801.15 342.73 L848.71 354.62 L813.04 375.10 L736.41 395.58" stroke="#c7874f" stroke-width="5.00"><title>hk026:edge:R5 | road/arterial/terrace | 1224.2 m | 9.0 m clear | max grade 4.06%</title></path>
-<path id="hk026:edge:adm_ml_ramp" data-id="hk026:edge:adm_ml_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M519.07 241.66 L516.42 254.87 L513.78 268.08 L511.14 281.30" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:adm_ml_ramp | ramp/local/terrace | 61.2 m | 9.0 m clear | max grade 9.81%</title></path>
-<path id="hk026:edge:walk_adm_ml_east_ramp" data-id="hk026:edge:walk_adm_ml_east_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M542.85 254.87 L540.21 270.73 L537.56 287.90" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:walk_adm_ml_east_ramp | ramp/pedestrian/terrace | 50.6 m | 2.4 m clear | max grade 11.65%</title></path>
-<path id="hk026:edge:walk_adm_ml_west_ramp" data-id="hk026:edge:walk_adm_ml_west_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M490.00 253.55 L487.36 269.41 L484.72 286.58" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:walk_adm_ml_west_ramp | ramp/pedestrian/terrace | 50.6 m | 2.4 m clear | max grade 11.65%</title></path>
-<path id="hk026:edge:walk_central_ml_east_ramp" data-id="hk026:edge:walk_central_ml_east_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M373.73 252.23 L376.38 269.41 L379.02 289.22" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:walk_central_ml_east_ramp | ramp/pedestrian/terrace | 56.6 m | 2.4 m clear | max grade 10.43%</title></path>
-<path id="hk026:edge:wc_ml_ramp" data-id="hk026:edge:wc_ml_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M783.31 327.54 L785.95 339.43 L783.31 351.32 L780.67 363.21" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:wc_ml_ramp | ramp/local/terrace | 55.3 m | 9.0 m clear | max grade 10.85%</title></path>
+<g id="roads" data-layer="roads" data-toggle="road" class="layer">
+<title>roads layer</title>
+<path id="hk026:edge:R4" data-id="hk026:edge:R4" data-mode="road" data-level="terrace" data-alignment="R4" class="edge" d="M137.24 -39.10 L165.64 -20.60 L155.73 -2.76 L116.10 26.30 L88.35 48.76 L105.53 100.29 L134.59 132.66 L115.44 158.42 L98.92 200.04 L104.87 213.92 L122.04 209.95 L154.41 212.59 L174.89 248.27 L147.15 268.75 L92.98 286.58 L110.15 307.06 L197.35 289.88 L207.92 303.76 L153.09 326.88 L147.15 349.34 L159.04 379.73 L178.19 385.67" stroke="#c7874f" stroke-width="5.00"><title>hk026:edge:R4 | road/arterial/terrace | 1180.99 m | 9.00 m clear | max grade 4.27%</title></path>
+<path id="hk026:edge:R5" data-id="hk026:edge:R5" data-mode="road" data-level="terrace" data-alignment="R5" class="edge" d="M781.99 9.13 L820.96 13.09 L823.61 30.93 L789.25 67.26 L756.22 89.06 L775.38 117.47 L775.38 167.67 L743.01 189.47 L758.87 213.25 L793.22 242.98 L833.52 267.42 L815.02 294.51 L749.62 316.31 L707.34 314.99 L718.57 332.16 L801.15 342.73 L848.71 354.62 L813.04 375.10 L736.41 395.58" stroke="#c7874f" stroke-width="5.00"><title>hk026:edge:R5 | road/arterial/terrace | 1224.19 m | 9.00 m clear | max grade 4.06%</title></path>
+<path id="hk026:edge:adm_ml_ramp" data-id="hk026:edge:adm_ml_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M519.07 241.66 L516.42 254.87 L513.78 268.08 L511.14 281.30" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:adm_ml_ramp | ramp/local/terrace | 61.19 m | 9.00 m clear | max grade 9.81%</title></path>
+<path id="hk026:edge:walk_adm_ml_east_ramp" data-id="hk026:edge:walk_adm_ml_east_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M542.85 254.87 L540.21 270.73 L537.56 287.90" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:walk_adm_ml_east_ramp | ramp/pedestrian/terrace | 50.64 m | 2.40 m clear | max grade 11.65%</title></path>
+<path id="hk026:edge:walk_adm_ml_west_ramp" data-id="hk026:edge:walk_adm_ml_west_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M490.00 253.55 L487.36 269.41 L484.72 286.58" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:walk_adm_ml_west_ramp | ramp/pedestrian/terrace | 50.64 m | 2.40 m clear | max grade 11.65%</title></path>
+<path id="hk026:edge:walk_central_ml_east_ramp" data-id="hk026:edge:walk_central_ml_east_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M373.73 252.23 L376.38 269.41 L379.02 289.22" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:walk_central_ml_east_ramp | ramp/pedestrian/terrace | 56.57 m | 2.40 m clear | max grade 10.43%</title></path>
+<path id="hk026:edge:wc_ml_ramp" data-id="hk026:edge:wc_ml_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M783.31 327.54 L785.95 339.43 L783.31 351.32 L780.67 363.21" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:wc_ml_ramp | ramp/local/terrace | 55.32 m | 9.00 m clear | max grade 10.85%</title></path>
 </g>
-<g id="trams" data-layer="trams">
+<g id="trams" data-layer="trams" data-toggle="tram" class="layer">
+<title>trams layer</title>
 
 </g>
-<g id="walks" data-layer="walks">
-<path id="hk026:edge:P3" data-id="hk026:edge:P3" data-mode="stair" data-level="terrace" data-alignment="P3" class="edge" d="M342.02 244.30 L335.42 265.44 L319.56 274.03 L325.51 281.30 L306.35 290.55 L312.96 296.49 L295.12 311.68" stroke="#c7874f" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:P3 | stair/pedestrian/terrace | 156.2 m | 2.4 m clear | max grade 5.52%</title></path>
+<g id="walks" data-layer="walks" data-toggle="walk" class="layer">
+<title>walks layer</title>
+<path id="hk026:edge:P3" data-id="hk026:edge:P3" data-mode="stair" data-level="terrace" data-alignment="P3" class="edge" d="M342.02 244.30 L335.42 265.44 L319.56 274.03 L325.51 281.30 L306.35 290.55 L312.96 296.49 L295.12 311.68" stroke="#c7874f" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:P3 | stair/pedestrian/terrace | 156.16 m | 2.40 m clear | max grade 5.52%</title></path>
 <path data-for="hk026:edge:P3" class="edge" d="M342.02 244.30 L335.42 265.44 L319.56 274.03 L325.51 281.30 L306.35 290.55 L312.96 296.49 L295.12 311.68" stroke="#f7f3e7" stroke-width="1.1"/>
-<path id="hk026:edge:walk_sw_ml_gallery_stair" data-id="hk026:edge:walk_sw_ml_gallery_stair" data-mode="stair" data-level="terrace" data-alignment="" class="edge" d="M72.50 254.87 L75.14 269.41 L77.78 285.26" stroke="#c7874f" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:walk_sw_ml_gallery_stair | stair/pedestrian/terrace | 46.7 m | 2.4 m clear | max grade 12.64%</title></path>
+<path id="hk026:edge:walk_sw_ml_gallery_stair" data-id="hk026:edge:walk_sw_ml_gallery_stair" data-mode="stair" data-level="terrace" data-alignment="" class="edge" d="M72.50 254.87 L75.14 269.41 L77.78 285.26" stroke="#c7874f" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:walk_sw_ml_gallery_stair | stair/pedestrian/terrace | 46.69 m | 2.40 m clear | max grade 12.64%</title></path>
 <path data-for="hk026:edge:walk_sw_ml_gallery_stair" class="edge" d="M72.50 254.87 L75.14 269.41 L77.78 285.26" stroke="#f7f3e7" stroke-width="1.1"/>
-<path id="hk026:edge:walk_sw_ml_west_stair" data-id="hk026:edge:walk_sw_ml_west_stair" data-mode="stair" data-level="terrace" data-alignment="" class="edge" d="M90.99 252.23 L93.64 266.76 L96.28 282.62" stroke="#c7874f" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:walk_sw_ml_west_stair | stair/pedestrian/terrace | 46.7 m | 2.4 m clear | max grade 12.64%</title></path>
+<path id="hk026:edge:walk_sw_ml_west_stair" data-id="hk026:edge:walk_sw_ml_west_stair" data-mode="stair" data-level="terrace" data-alignment="" class="edge" d="M90.99 252.23 L93.64 266.76 L96.28 282.62" stroke="#c7874f" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:walk_sw_ml_west_stair | stair/pedestrian/terrace | 46.69 m | 2.40 m clear | max grade 12.64%</title></path>
 <path data-for="hk026:edge:walk_sw_ml_west_stair" class="edge" d="M90.99 252.23 L93.64 266.76 L96.28 282.62" stroke="#f7f3e7" stroke-width="1.1"/>
-<path id="hk026:edge:walk_wc_ml_east_stair" data-id="hk026:edge:walk_wc_ml_east_stair" data-mode="stair" data-level="terrace" data-alignment="" class="edge" d="M822.95 336.79 L825.59 352.64 L828.23 369.82" stroke="#c7874f" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:walk_wc_ml_east_stair | stair/pedestrian/terrace | 50.6 m | 2.4 m clear | max grade 11.65%</title></path>
+<path id="hk026:edge:walk_wc_ml_east_stair" data-id="hk026:edge:walk_wc_ml_east_stair" data-mode="stair" data-level="terrace" data-alignment="" class="edge" d="M822.95 336.79 L825.59 352.64 L828.23 369.82" stroke="#c7874f" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:walk_wc_ml_east_stair | stair/pedestrian/terrace | 50.64 m | 2.40 m clear | max grade 11.65%</title></path>
 <path data-for="hk026:edge:walk_wc_ml_east_stair" class="edge" d="M822.95 336.79 L825.59 352.64 L828.23 369.82" stroke="#f7f3e7" stroke-width="1.1"/>
-<path id="hk026:edge:walk_wc_ml_west_stair" data-id="hk026:edge:walk_wc_ml_west_stair" data-mode="stair" data-level="terrace" data-alignment="" class="edge" d="M764.81 335.47 L767.45 351.32 L770.10 368.50" stroke="#c7874f" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:walk_wc_ml_west_stair | stair/pedestrian/terrace | 50.6 m | 2.4 m clear | max grade 11.65%</title></path>
+<path id="hk026:edge:walk_wc_ml_west_stair" data-id="hk026:edge:walk_wc_ml_west_stair" data-mode="stair" data-level="terrace" data-alignment="" class="edge" d="M764.81 335.47 L767.45 351.32 L770.10 368.50" stroke="#c7874f" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:walk_wc_ml_west_stair | stair/pedestrian/terrace | 50.64 m | 2.40 m clear | max grade 11.65%</title></path>
 <path data-for="hk026:edge:walk_wc_ml_west_stair" class="edge" d="M764.81 335.47 L767.45 351.32 L770.10 368.50" stroke="#f7f3e7" stroke-width="1.1"/>
 </g>
-<g id="portals" data-layer="portals">
-<circle class="port" data-id="hk026:port:admiralty-mid-levels:road" cx="514.31" cy="265.44" r="5"><title>hk026:port:admiralty-mid-levels:road | ramp | [292.8, 3.6, 256.0]</title></circle>
-<circle class="port" data-id="hk026:port:admiralty-mid-levels:walk-alternate" cx="541.09" cy="265.44" r="5"><title>hk026:port:admiralty-mid-levels:walk-alternate | ramp | [333.3333, 1.9899, 256.0]</title></circle>
-<circle class="port" data-id="hk026:port:admiralty-mid-levels:walk-primary" cx="488.02" cy="265.44" r="5"><title>hk026:port:admiralty-mid-levels:walk-primary | ramp | [253.0, 2.2262, 256.0]</title></circle>
-<circle class="port" data-id="hk026:port:central-mid-levels:walk-alternate" cx="375.77" cy="265.44" r="5"><title>hk026:port:central-mid-levels:walk-alternate | ramp | [83.0769, 2.2104, 256.0]</title></circle>
-<circle class="port" data-id="hk026:port:central-mid-levels:walk-primary" cx="335.42" cy="265.44" r="5"><title>hk026:port:central-mid-levels:walk-primary | stair | [22.0, 1.951, 256.0]</title></circle>
-<circle class="port" data-id="hk026:port:sheung-wan-mid-levels:road" cx="151.62" cy="265.44" r="5"><title>hk026:port:sheung-wan-mid-levels:road | road | [-256.2258, 2.5673, 256.0]</title></circle>
-<circle class="port" data-id="hk026:port:sheung-wan-mid-levels:walk-alternate" cx="74.42" cy="265.44" r="5"><title>hk026:port:sheung-wan-mid-levels:walk-alternate | stair | [-373.0909, 2.1549, 256.0]</title></circle>
-<circle class="port" data-id="hk026:port:sheung-wan-mid-levels:walk-primary" cx="93.40" cy="265.44" r="5"><title>hk026:port:sheung-wan-mid-levels:walk-primary | stair | [-344.3636, 2.6686, 256.0]</title></circle>
-<circle class="port" data-id="hk026:port:wan-chai-mid-levels:road" cx="783.60" cy="350.00" r="5"><title>hk026:port:wan-chai-mid-levels:road | ramp | [700.4444, 3.7778, 384.0]</title></circle>
-<circle class="port" data-id="hk026:port:wan-chai-mid-levels:walk-alternate" cx="825.15" cy="350.00" r="5"><title>hk026:port:wan-chai-mid-levels:walk-alternate | stair | [763.3333, 2.4624, 384.0]</title></circle>
-<circle class="port" data-id="hk026:port:wan-chai-mid-levels:walk-primary" cx="767.23" cy="350.00" r="5"><title>hk026:port:wan-chai-mid-levels:walk-primary | stair | [675.6667, 2.6987, 384.0]</title></circle>
+<g id="portals" data-layer="portals" data-toggle="portal" class="layer">
+<title>portals layer</title>
+<circle class="port" id="hk026:port:admiralty-mid-levels:road" data-id="hk026:port:admiralty-mid-levels:road" cx="514.31" cy="265.44" r="5"><title>hk026:port:admiralty-mid-levels:road | ramp | (292.80, 256.00)</title></circle>
+<circle class="port" id="hk026:port:admiralty-mid-levels:walk-alternate" data-id="hk026:port:admiralty-mid-levels:walk-alternate" cx="541.09" cy="265.44" r="5"><title>hk026:port:admiralty-mid-levels:walk-alternate | ramp | (333.33, 256.00)</title></circle>
+<circle class="port" id="hk026:port:admiralty-mid-levels:walk-primary" data-id="hk026:port:admiralty-mid-levels:walk-primary" cx="488.02" cy="265.44" r="5"><title>hk026:port:admiralty-mid-levels:walk-primary | ramp | (253.00, 256.00)</title></circle>
+<circle class="port" id="hk026:port:central-mid-levels:walk-alternate" data-id="hk026:port:central-mid-levels:walk-alternate" cx="375.77" cy="265.44" r="5"><title>hk026:port:central-mid-levels:walk-alternate | ramp | (83.08, 256.00)</title></circle>
+<circle class="port" id="hk026:port:central-mid-levels:walk-primary" data-id="hk026:port:central-mid-levels:walk-primary" cx="335.42" cy="265.44" r="5"><title>hk026:port:central-mid-levels:walk-primary | stair | (22.00, 256.00)</title></circle>
+<circle class="port" id="hk026:port:sheung-wan-mid-levels:road" data-id="hk026:port:sheung-wan-mid-levels:road" cx="151.62" cy="265.44" r="5"><title>hk026:port:sheung-wan-mid-levels:road | road | (-256.23, 256.00)</title></circle>
+<circle class="port" id="hk026:port:sheung-wan-mid-levels:walk-alternate" data-id="hk026:port:sheung-wan-mid-levels:walk-alternate" cx="74.42" cy="265.44" r="5"><title>hk026:port:sheung-wan-mid-levels:walk-alternate | stair | (-373.09, 256.00)</title></circle>
+<circle class="port" id="hk026:port:sheung-wan-mid-levels:walk-primary" data-id="hk026:port:sheung-wan-mid-levels:walk-primary" cx="93.40" cy="265.44" r="5"><title>hk026:port:sheung-wan-mid-levels:walk-primary | stair | (-344.36, 256.00)</title></circle>
+<circle class="port" id="hk026:port:wan-chai-mid-levels:road" data-id="hk026:port:wan-chai-mid-levels:road" cx="783.60" cy="350.00" r="5"><title>hk026:port:wan-chai-mid-levels:road | ramp | (700.44, 384.00)</title></circle>
+<circle class="port" id="hk026:port:wan-chai-mid-levels:walk-alternate" data-id="hk026:port:wan-chai-mid-levels:walk-alternate" cx="825.15" cy="350.00" r="5"><title>hk026:port:wan-chai-mid-levels:walk-alternate | stair | (763.33, 384.00)</title></circle>
+<circle class="port" id="hk026:port:wan-chai-mid-levels:walk-primary" data-id="hk026:port:wan-chai-mid-levels:walk-primary" cx="767.23" cy="350.00" r="5"><title>hk026:port:wan-chai-mid-levels:walk-primary | stair | (675.67, 384.00)</title></circle>
 </g>
-<g id="labels" data-layer="labels">
+<g id="labels" data-layer="labels" data-toggle="label" class="layer">
+<title>labels layer</title>
 <text x="157.41" y="208.59" class="label">R4</text>
 <text x="796.22" y="238.98" class="label">R5</text>
 </g>
