@@ -1,0 +1,312 @@
+{
+  "doc": "schema",
+  "plan_schema_version": 1,
+  "contract": "GTCSA v0.2.6 W0 city graph and vector plan",
+  "audience": "W0, W1, W2, W3, W4, D1-D5 and G; every consumer reads this file instead of guessing units, IDs or fields",
+  "source_of_truth": [
+    "roadmaps/v0.2.6-implementation-plan.md sections 0, 1 and 7",
+    "roadmaps/v0.2.6-city-framework-b.svg (Option B design controls R1..R5, U1, P1..P3, X1)",
+    "roadmaps/v0.2.6-city-framework.svg (Option A comparison and the section X1 intent)",
+    "target_look/city_plan.png (authoritative city plan reference; hierarchy and negative space only, no traced geometry)"
+  ],
+  "documents": {
+    "schema": "schema.json",
+    "spines": "spines.json",
+    "ports": "ports.json",
+    "fixture": "tools/fixtures/plan_v026/sample_plan.json",
+    "derived_svg_root": "captures/v026/plan"
+  },
+  "frame": {
+    "units": "metres",
+    "up_axis": "Y",
+    "yaw_convention": "degrees clockwise from +X when viewed from +Y; yaw_deg = atan2(dz, dx) in degrees; tangent_xyz is the unit 3D derivative of the sampled polyline",
+    "station_convention": "cumulative horizontal XZ arc length from the first control point; vertical rise does not add station",
+    "grade_convention": "signed rise/run in percent: 100 * (y[b] - y[a]) / horizontal_distance(a,b)",
+    "city_bounds_m": {
+      "min": [-384.0, -8.0, -256.0],
+      "max": [896.0, 320.0, 512.0]
+    },
+    "street_datum_y_m": 0.1,
+    "chunk_size_m": 128.0,
+    "chunk_grid": {
+      "chunks_x": 10,
+      "chunks_z": 6,
+      "count": 60
+    },
+    "hero_envelope_m": {
+      "min": [-128.0, 0.0, -128.0],
+      "max": [128.0, 20.0, 128.0]
+    },
+    "signed_seam_chunk": [-2, -1],
+    "trial_chunk": [-3, -2]
+  },
+  "id": {
+    "grammar": "^hk026:[a-z_]+:[A-Za-z0-9_@.,:+-]+$",
+    "namespaces": [
+      "district",
+      "node",
+      "socket",
+      "edge",
+      "surface",
+      "structure",
+      "crossing",
+      "junction",
+      "chunk",
+      "port",
+      "pair"
+    ],
+    "stable": true,
+    "rules": [
+      "IDs are authored, never derived from iteration order or array index",
+      "An ID keeps its meaning across revisions; use retired/replaced_by instead of reusing it",
+      "One writer per shared file; district agents own only plan_v026/districts/<own-id>/"
+    ]
+  },
+  "enums": {
+    "district": ["sheung_wan", "central", "admiralty", "wan_chai", "mid_levels"],
+    "district_owner": ["d1", "d2", "d3", "d4", "d5", "w0"],
+    "mode": ["road", "walk", "tram", "stair", "ramp"],
+    "usage": ["arterial", "local", "service", "pedestrian", "tram", "emergency"],
+    "level": ["ground", "terrace", "arcade", "upper"],
+    "surface_kind": ["ribbon", "deck", "bridge_deck", "walk_deck", "stair", "ramp"],
+    "traversal": ["pedestrian", "vehicle", "tram"],
+    "sidewalk_side": ["north", "south", "east", "west", "both"],
+    "disposition": ["retained", "reworked", "public_open_space", "excluded"],
+    "node_kind": ["junction", "landing", "crossing_support", "portal", "stop", "door"],
+    "junction_kind": ["at_grade", "signalised", "priority", "pedestrian_crossing"],
+    "movement": ["left", "right", "through", "u_turn"],
+    "structure_kind": ["bridge_deck", "walk_deck", "pier", "retaining_wall", "foundation", "clear_volume"],
+    "elevation_basis": ["as_built_sample", "design_proposal", "supplied_design_control"],
+    "reference_state": ["reviewed", "unavailable_in_task_environment"],
+    "port_status": ["proposed", "signed", "retired"],
+    "record_status": ["active", "retired"]
+  },
+  "required_fields": {
+    "spines_top": [
+      "doc",
+      "schema_version",
+      "generated_by",
+      "authored_utc",
+      "frame",
+      "districts",
+      "chunks",
+      "as_built",
+      "nodes",
+      "sockets",
+      "edges",
+      "junctions",
+      "structures",
+      "crossings",
+      "alignments",
+      "reference_review",
+      "retired"
+    ],
+    "district": ["id", "label", "owner", "chunks", "envelopes", "datum_y_m", "notes"],
+    "chunk": ["id", "coord", "district", "disposition", "reason"],
+    "node": ["id", "kind", "pos", "level", "districts", "owner"],
+    "socket": ["id", "node_id", "edge_id", "pos", "yaw_deg", "mode", "level"],
+    "edge": [
+      "id",
+      "alignment",
+      "owner",
+      "districts",
+      "mode",
+      "usage",
+      "level",
+      "surface",
+      "surface_kind",
+      "controls_x_y_z_m",
+      "stations_m",
+      "grades_pct",
+      "length_m",
+      "max_abs_grade_pct",
+      "width_m",
+      "thickness_m",
+      "sidewalk_sides",
+      "traversal_mask",
+      "from_node",
+      "to_node",
+      "from_socket",
+      "to_socket",
+      "permitted_turns",
+      "elevation_basis",
+      "notes"
+    ],
+    "junction": ["id", "kind", "pos", "level", "supports", "permitted_movements", "notes"],
+    "structure": ["id", "kind", "level", "notes"],
+    "crossing": ["id", "at_xz", "supports", "level_links", "no_implicit_turn", "clearance_m", "notes"],
+    "ports_top": [
+      "doc",
+      "schema_version",
+      "generated_by",
+      "authored_utc",
+      "status",
+      "frame",
+      "pairs",
+      "ports",
+      "retired"
+    ],
+    "pair": [
+      "id",
+      "districts",
+      "border",
+      "divided_by",
+      "road_port",
+      "primary_walk_port",
+      "alternate_walk_port",
+      "notes"
+    ],
+    "port": [
+      "id",
+      "pair_id",
+      "mode",
+      "level",
+      "edge_id",
+      "station_m",
+      "pos",
+      "tangent",
+      "yaw_deg",
+      "grade_pct",
+      "clear_width_m",
+      "surface_id",
+      "status",
+      "signed_by",
+      "signed_at",
+      "replaced_by",
+      "crossing_test_id"
+    ]
+  },
+  "limits": {
+    "max_grade_pct": {
+      "road": 12.0,
+      "tram": 8.0,
+      "ramp": 15.0,
+      "walk": 8.0,
+      "stair": 60.0
+    },
+    "min_clear_width_m": {
+      "road": 4.0,
+      "tram": 2.5,
+      "ramp": 2.4,
+      "walk": 2.4,
+      "stair": 1.5
+    },
+    "min_vehicle_clearance_m": 4.6,
+    "min_pedestrian_clearance_m": 2.7,
+    "min_stacked_level_separation_m": 2.5,
+    "endpoint_position_tolerance_m": 0.05,
+    "port_position_tolerance_m": 0.25,
+    "port_border_tolerance_m": 2.0,
+    "station_tolerance_m": 0.05,
+    "grade_tolerance_pct": 0.05,
+    "digest_length": 64
+  },
+  "chunk_disposition_rules": {
+    "retained": "As-built geometry, anchors or a signed seam stay unchanged; a reason names the signed seam or authored hero.",
+    "reworked": "The district rebuild may move streets, parcels or frontage; the reason names the trunk or approach that governs the block.",
+    "public_open_space": "Deliberate negative space inside a district; no through-street is created and no parcel is required.",
+    "excluded": "Not rebuilt in v0.2.6 (waterfront/infrastructure reservation or zero eligible land); the reason cites the as-built fact.",
+    "every_chunk": true
+  },
+  "invariants": [
+    {"id": "INV-001", "title": "One document set, one schema version", "severity": "error"},
+    {"id": "INV-002", "title": "Metre frame and Y-up conventions match the engine", "severity": "error"},
+    {"id": "INV-003", "title": "IDs are unique, stable and namespaced", "severity": "error"},
+    {"id": "INV-004", "title": "Every ID reference resolves exactly once", "severity": "error"},
+    {"id": "INV-005", "title": "Five district wire IDs match metamap.json", "severity": "error"},
+    {"id": "INV-006", "title": "All 60 chunks carry one disposition and the metamap district", "severity": "error"},
+    {"id": "INV-007", "title": "Disposition vocabulary and reason are explicit", "severity": "error"},
+    {"id": "INV-008", "title": "Edges carry the full per-surface contract and valid enums", "severity": "error"},
+    {"id": "INV-009", "title": "Control polylines are finite, in-bounds and have at least two points", "severity": "error"},
+    {"id": "INV-010", "title": "Station tables are monotonic and match the controls", "severity": "error"},
+    {"id": "INV-011", "title": "Grade tables match the controls and stay within mode limits", "severity": "error"},
+    {"id": "INV-012", "title": "Endpoint nodes and sockets match the edge geometry", "severity": "error"},
+    {"id": "INV-013", "title": "Shared nodes share one level; stacked levels stay separated", "severity": "error"},
+    {"id": "INV-014", "title": "All ten supplied design controls map to graph records", "severity": "error"},
+    {"id": "INV-015", "title": "X1 keeps three distinct support IDs and no implicit level link", "severity": "error"},
+    {"id": "INV-016", "title": "Stacked crossings meet vehicle and pedestrian clearance", "severity": "error"},
+    {"id": "INV-017", "title": "Piers stay outside swept road and walk envelopes", "severity": "error"},
+    {"id": "INV-018", "title": "Turns exist only at explicit junctions", "severity": "error"},
+    {"id": "INV-019", "title": "Ports resolve to the declared border with position, tangent and elevation", "severity": "error"},
+    {"id": "INV-020", "title": "Every neighboring pair keeps primary and alternate pedestrian access", "severity": "error"},
+    {"id": "INV-021", "title": "As-built digests and counts match the shipped documents", "severity": "error"},
+    {"id": "INV-022", "title": "Reference review evidence is complete and no reference content is copied", "severity": "error"},
+    {"id": "INV-023", "title": "Retired records carry a reason and a replacement", "severity": "error"},
+    {"id": "INV-024", "title": "Committed collections are sorted and reproducible", "severity": "error"},
+    {"id": "INV-025", "title": "W0 touches only its own write set", "severity": "error"},
+    {"id": "INV-026", "title": "Fixture mode relaxes only repository-pinned completeness", "severity": "error"}
+  ],
+  "determinism": {
+    "sorted_by": "id for nodes/sockets/edges/junctions/structures/crossings/ports/pairs; (cz, cx) for chunks; (x, z) then id for imported parcels",
+    "float_rendering": "fixed two decimals in derived SVG; no timestamps or environment data",
+    "checked_by": "export_plan_v026_svg --check and tools/tests/test_plan_v026.py byte comparison",
+    "regeneration": "python3 tools/export_plan_v026_svg.py; python3 tools/validate_plan_v026.py"
+  },
+  "as_built_contract": {
+    "inputs": [
+      "assets/maps/hk_downtown/metamap.json",
+      "assets/maps/hk_downtown/building_lots.json",
+      "assets/maps/hk_downtown/editor_overrides.json",
+      "assets/maps/hk_downtown/v024_world_fixture.json"
+    ],
+    "rule": "Digests and counts are pinned in spines.json; the validator recomputes them and fails on drift. W0 imports them read-only and never rewrites a generated map document.",
+    "layers": [
+      "centerlines",
+      "exclusions",
+      "signed_hero_seam",
+      "waterfront",
+      "stops",
+      "parcels",
+      "mission_service_doors",
+      "eligible_land",
+      "editor_overrides"
+    ]
+  },
+  "reference_protocol": {
+    "required_rule": "Open target_look/city_plan.png and any assigned TIFF at kickoff, during greybox review and before handoff. Record filename, one visible fact, one inference, the resulting design/test and a matching in-engine camera pose.",
+    "assigned_to_w0": ["target_look/city_plan.png"],
+    "district_only": [
+      "target_look/targetlook1.tiff",
+      "target_look/targetlook2.tiff",
+      "target_look/targetlook3.tiff",
+      "target_look/targetlook4.tiff"
+    ],
+    "files": [
+      {"path": "target_look/city_plan.png", "bytes": 1017343, "pixels": [590, 936], "sha256": "f95c4e7e9c250d3090df66a874acf955461b0f19cf981312a4da9a34b02c9b57"},
+      {"path": "target_look/targetlook1.tiff", "bytes": 6224550, "pixels": [1920, 1080], "sha256": "dd2b765ca835bdc3f7fd75a27ac39bcbfded4d8b82c9efc2043e9b2cb6e34424"},
+      {"path": "target_look/targetlook2.tiff", "bytes": 602370, "pixels": [596, 335], "sha256": "9d1c244fe923255a06e8f9e5d5fef3e44fc5cbf0fd910876f05093a61b40b7ce"},
+      {"path": "target_look/targetlook3.tiff", "bytes": 923470, "pixels": [739, 415], "sha256": "9c51ae4e3a9c566bd6c034cdd2cef79548e70c9505cf1bddf4fd8c7e22e9a198"},
+      {"path": "target_look/targetlook4.tiff", "bytes": 694598, "pixels": [640, 360], "sha256": "08f4a5f1d62830c0bb9c6ed0d0248bb8f6d34b535f33337fbc2bd2b2f9e3c06d"}
+    ],
+    "evidence_fields": ["filename", "sha256", "visible_fact", "inference", "design_or_test", "camera_pose"],
+    "camera_pose_fields": ["pos", "yaw_rad", "pitch_rad", "fov_deg", "note"],
+    "no_copy_rule": "Reference images are read-only. No coordinates, parcel shapes, labels or image bytes may be traced, embedded or redistributed in the game or in these documents."
+  },
+  "ownership": {
+    "w0_exclusive_writes": [
+      "assets/maps/hk_downtown/plan_v026/schema.json",
+      "assets/maps/hk_downtown/plan_v026/spines.json",
+      "assets/maps/hk_downtown/plan_v026/ports.json",
+      "tools/validate_plan_v026.py",
+      "tools/export_plan_v026_svg.py",
+      "tools/fixtures/plan_v026/sample_plan.json",
+      "tools/tests/test_plan_v026.py",
+      "captures/v026/plan/"
+    ],
+    "forbidden_for_w0": [
+      "crates/GTCSA/src/main.rs",
+      "assets/maps/hk_downtown/metamap.json",
+      "assets/maps/hk_downtown/building_lots.json",
+      "assets/maps/hk_downtown/editor_overrides.json",
+      "assets/maps/hk_downtown/v024_world_fixture.json",
+      "assets/maps/hk_downtown/plan_v026/districts/"
+    ],
+    "handoff": "W0 freezes units, IDs, trunk alignments, port elevations/tangents and one sample fixture; W1 alone regenerates combined artifacts after merges."
+  },
+  "fixture_contract": {
+    "path": "tools/fixtures/plan_v026/sample_plan.json",
+    "purpose": "One small two-district/two-chunk plan exercising road, walk, stair, upper deck, a signed port pair and X1-style stacking without depending on the 60-chunk repository counts.",
+    "relaxed_invariants": ["INV-005", "INV-006", "INV-021"],
+    "still_enforced": "INV-001..004, INV-007..020, INV-022..026"
+  }
+}
