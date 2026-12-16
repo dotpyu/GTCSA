@@ -291,6 +291,13 @@ for pr in DJ['ports']:
           'pos %.4f m, along %.4f m, rise %.3f m' % (a['pos_delta'], a['along'], a['rise']))
     check('port crossing test neighbour->owner ' + pid.split(':')[-1], b['ok'],
           'pos %.4f m, along %.4f m, rise %.3f m' % (b['pos_delta'], b['along'], b['rise']))
+    # F2: the district copy must equal ports.json revision 2. Coordinates are
+    # compared too so a signature cannot be copied over a moved record.
+    for field in ('status', 'signed_by', 'signed_at', 'pos', 'tangent',
+                  'yaw_deg', 'grade_pct', 'clear_width_m'):
+        check('district copy equals ports.json %s %s' % (pid.split(':')[-1], field),
+              pr.get(field) == live.get(field),
+              '%r vs %r' % (pr.get(field), live.get(field)))
 
 rt = DJ['route']
 pts = rt['points_xz']; st = rt['stations_m']; lv = rt['levels_m']
@@ -372,6 +379,111 @@ for key, way in DIRECTION.items():
             else (mm['after_proposed'] >= mm['before_measured'])
         check('baseline metric moves the right way ' + key, good,
               '%s -> %s' % (mm['before_measured'], mm['after_proposed']))
+
+# ---------------------------------------------------------------- W3 detail layer
+REPO = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..', '..', '..'))
+CAP = os.path.join(REPO, 'captures', 'v026', 'central')
+DET = DJ.get('detail')
+check('detail layer present', isinstance(DET, dict))
+if DET:
+    rows = DET['chunks']
+    allowed = {'crescent_podium', 'stepped_terrace', 'perforated_megablock', 'recessed_service_base'}
+    chunk_ids = set(c['id'] for c in chunks)
+    check('detail covers all 8 owned chunks',
+          len(rows) == len(chunks) and set(r['chunk'] for r in rows) == chunk_ids,
+          '%d rows' % len(rows))
+    assignments = [a for r in rows for a in r['recipes']]
+    check('every recipe id is one of the four frozen W3 ids',
+          all(a['recipe_id'] in allowed for a in assignments),
+          ', '.join(sorted(set(a['recipe_id'] for a in assignments))))
+    check('every frontage condition is arcade or service',
+          all(a['frontage_condition'] in ('arcade', 'service') for a in assignments))
+    check('every reworked chunk selects at least one recipe',
+          all(r['recipes'] for r in rows if r['disposition'] == 'reworked'))
+    check('retained hero chunks are dressing-only',
+          all(r['detail_mode'] == 'retained_dressing_only' and not r['recipes']
+              for r in rows if r['disposition'] == 'retained'))
+
+    dps = {p['id']: p for p in DET['parcels']}
+    pids = set(p['id'] for p in parcels)
+    check('all six parcels have a detail row', set(dps) == pids, '%d rows' % len(dps))
+    cmap = {a['target']: a for a in assignments if a['kind'] == 'parcel'}
+    check('parcel detail recipe equals the chunk-row recipe',
+          all(p in cmap and dps[p]['recipe_id'] == cmap[p]['recipe_id'] for p in dps if p in cmap))
+    check('19 parcel entrances recorded',
+          sum(len(p['doors']) for p in dps.values()) == 19,
+          '%d doors' % sum(len(p['doors']) for p in dps.values()))
+
+    streets = {s['id']: s for s in DET['streets']}
+    cs = streets.get('hk026:proposed_surface:central_commercial_street')
+    svc = streets.get('hk026:proposed_surface:central_service_lane')
+    check('commercial street keeps 10 m clear', cs is not None and cs['width_m'] == 10.0)
+    check('service lane keeps 6 m clear', svc is not None and svc['width_m'] == 6.0)
+    check('landmark axis stays at x=-55', cs is not None and cs['axis']['x_m'] == -55.0)
+
+    wet = DET['wet_patches']
+    check('wet patches are local and bounded',
+          len(wet) == 8 and all(w['size_m'][0] * w['size_m'][1] <= 20.0 for w in wet),
+          '%d patches' % len(wet))
+    check('wet roughness stays local, not a mirror everywhere',
+          all(0.10 <= w['roughness'] <= 0.25 for w in wet))
+    check('12 restrained lamps recorded', len(DET['lights']) == 12)
+    check('6 service vents recorded', len(DET['service_elements']) == 6)
+    check('5 signs, one opposed pair on the commercial street', len(DET['signs']) == 5)
+    check('editor override reserved as a void',
+          any(v.get('kind') == 'anchor_buffer' and v.get('center_xz') == [69.8, 167.1]
+              for v in DET['reserved_voids']))
+
+    ap = DET['anchor_preservation']
+    check('anchor ledger claims 100 rows / 12 kinds',
+          ap['row_count'] == 100 and ap['kind_count'] == 12 and ap['moved'] == 0)
+    apath = os.path.join(CAP, 'anchors_preserved.json')
+    check('anchor evidence file exists', os.path.exists(apath), apath)
+    if os.path.exists(apath):
+        ad = json.load(open(apath))
+        ids = [i for v in ad['ids_by_kind'].values() for i in v]
+        check('anchor evidence holds 100 unique ids in 12 kinds',
+              ad['ledger_row_count'] == 100 and ad['kind_count'] == 12
+              and len(ids) == 100 == len(set(ids)))
+        src = open(os.path.join(REPO, 'crates/GTCSA/src/main.rs')).read()
+        check('every preserved id exists in main.rs#w4_ledger',
+              all(('"%s"' % i) in src for i in ids))
+
+    ppath = os.path.join(CAP, 'playable_proof.json')
+    check('playable proof file exists', os.path.exists(ppath), ppath)
+    if os.path.exists(ppath):
+        pp = json.load(open(ppath))
+        check('mission, arrest and vehicle entry each have CPU evidence',
+              all(r.get('cpu_evidence') and r.get('cpu_evidence') != 'PENDING'
+                  for r in pp['runs'].values()))
+        check('mission, arrest and vehicle entry each have an environment split',
+              all('in_engine' in r for r in pp['runs'].values()))
+
+    ppath = os.path.join(CAP, 'pose_manifest.json')
+    check('pose manifest exists', os.path.exists(ppath), ppath)
+    if os.path.exists(ppath):
+        pm = json.load(open(ppath))
+        check('precision set has 8 poses', len(pm['precision_set']) == 8)
+        check('every skipped pose names a command or a blocker',
+              all(p.get('command') or p.get('status') == 'blocked_no_sign_emission_flag'
+                  for p in pm['precision_set']))
+
+    c = DET['cost']
+    check('cost under 64 high-batch submissions', c['new_high_batches'] <= 64,
+          '%d' % c['new_high_batches'])
+    check('HLOD under 1,500 triangles per assignment', c['max_hlod_per_assignment'] <= 1500,
+          '%d' % c['max_hlod_per_assignment'])
+    check('cost table reports non-zero high triangles', c['total_high_tris'] > 0,
+          '%d' % c['total_high_tris'])
+
+    rpath = os.path.join(CAP, 'reference_log.md')
+    check('reference log exists', os.path.exists(rpath), rpath)
+    if os.path.exists(rpath):
+        rl = open(rpath).read()
+        check('reference log records both required images and digests',
+              'target.tiff' in rl and '6b4477a214466d3e264fa982464fd6be0f2bd2a856dacfb535701a69ab1a3bd6' in rl
+              and 'city_plan.png' in rl
+              and 'f95c4e7e9c250d3090df66a874acf955461b0f19cf981312a4da9a34b02c9b57' in rl)
 
 print('')
 print('%s: %d checks, %d failed' % (DISTRICT, COUNT[0], len(FAILS)))

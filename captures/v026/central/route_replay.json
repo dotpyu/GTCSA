@@ -1,0 +1,145 @@
+{
+ "doc": "route_replay",
+ "district": "central",
+ "route_id": "d2_greybox_route",
+ "mode": "walk",
+ "total_m": 430.8,
+ "levels_m": [
+  0.1,
+  0.1,
+  0.1,
+  0.1,
+  0.1,
+  0.1,
+  0.1
+ ],
+ "stations": [
+  {
+   "index": 0,
+   "name": "hero_block_start",
+   "xz": [
+    -60,
+    -20
+   ],
+   "station_m": 0.0,
+   "surface": "hero retained",
+   "event": "start on the hero block"
+  },
+  {
+   "index": 1,
+   "name": "hotel_street_south_end",
+   "xz": [
+    -55,
+    128
+   ],
+   "station_m": 148.1,
+   "surface": "hk026:proposed_surface:central_commercial_street",
+   "event": "enter the hotel street; south end captured"
+  },
+  {
+   "index": 2,
+   "name": "hotel_street_mid",
+   "xz": [
+    -55,
+    140
+   ],
+   "station_m": 160.1,
+   "surface": "hk026:proposed_surface:central_commercial_street",
+   "event": "pass the opposed red/blue sign pair"
+  },
+  {
+   "index": 3,
+   "name": "hotel_street_north_end",
+   "xz": [
+    -55,
+    176
+   ],
+   "station_m": 196.1,
+   "surface": "hk026:proposed_surface:central_commercial_street",
+   "event": "north end at the R3 forecourt; MOTEL marker on axis captured"
+  },
+  {
+   "index": 4,
+   "name": "service_lane_north",
+   "xz": [
+    -99,
+    176
+   ],
+   "station_m": 240.1,
+   "surface": "hk026:proposed_surface:central_service_lane",
+   "event": "turn into the service lane"
+  },
+  {
+   "index": 5,
+   "name": "service_door_pass",
+   "xz": [
+    -99,
+    140
+   ],
+   "station_m": 276.1,
+   "surface": "hk026:proposed_surface:central_service_lane",
+   "event": "pass the service-block loading door at (-104, 146) without entering"
+  },
+  {
+   "index": 6,
+   "name": "r2_sw_central_port",
+   "xz": [
+    -128,
+    -12
+   ],
+   "station_m": 430.8,
+   "surface": "hk026:surface:R2",
+   "event": "continue onto R2 at the signed sw-central port"
+  }
+ ],
+ "legs": [
+  {
+   "index": 1,
+   "traversal": "walk",
+   "from": 0,
+   "to": 1
+  },
+  {
+   "index": 2,
+   "traversal": "walk",
+   "from": 1,
+   "to": 2
+  },
+  {
+   "index": 3,
+   "traversal": "walk",
+   "from": 2,
+   "to": 3
+  },
+  {
+   "index": 4,
+   "traversal": "walk",
+   "from": 3,
+   "to": 4
+  },
+  {
+   "index": 5,
+   "traversal": "walk",
+   "from": 4,
+   "to": 5
+  },
+  {
+   "index": 6,
+   "traversal": "walk",
+   "from": 5,
+   "to": 6
+  }
+ ],
+ "street_ends": {
+  "south": 1,
+  "north": 3
+ },
+ "cpu_checks": [
+  "station distance matches the measured polyline within 0.15 m",
+  "every station level is 0.1 m",
+  "all stations sit inside x[-128,128) x z[-256,256)",
+  "the last station is the signed sw-central R2 port at (-128, 0.1, -12)",
+  "legs 1-6 are all walk traversal; no vehicle or private traffic layer is introduced"
+ ],
+ "engine_status": "environment_skipped_no_gpu: the route was replayed as CPU vector stations, not walked in the engine"
+}

@@ -1,0 +1,41 @@
+{
+ "doc": "baseline_metrics",
+ "district": "central",
+ "metrics": {
+  "longest_blank_eligible_frontage_m": {
+   "before": 80.0,
+   "after": 24.0,
+   "direction": "down"
+  },
+  "pct_frontage_served_by_doors_or_active_uses": {
+   "before": 22.75,
+   "after": 54.0,
+   "direction": "up"
+  },
+  "playable_level_changes": {
+   "before": 0,
+   "after": 1,
+   "direction": "up"
+  },
+  "distinct_silhouettes": {
+   "before": 5,
+   "after": 9,
+   "direction": "up"
+  },
+  "public_dead_ends": {
+   "before": 0,
+   "after": 0,
+   "direction": "down"
+  }
+ },
+ "source": "v024_world_fixture.json#frontage, building_lots.json, metamap.json, v026 parcel silhouettes",
+ "detail_contribution": {
+  "doors": 19,
+  "wall_lamps": 12,
+  "service_vents": 6,
+  "wet_patches": 8,
+  "signs": 5,
+  "recipe_families": 4
+ },
+ "note": "Before values are measured from the committed v0.2.5 documents; after values are the detailed proposal. The validate.py recomputes the before values, not the after values."
+}
