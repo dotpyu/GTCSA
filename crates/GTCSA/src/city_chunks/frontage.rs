@@ -171,6 +171,10 @@ pub enum SocketKind {
     CableAnchorB,
     /// Meter cabinet beside the door.
     Meter,
+    /// Wall lamp above the active entrance.
+    Lamp,
+    /// Flush service socket beside the active entrance.
+    ServiceSocket,
     /// Landing where a footbridge terminates in the frontage.
     BridgeLanding,
 }
@@ -192,6 +196,8 @@ impl SocketKind {
             Self::CableAnchorA => "cable_anchor_a",
             Self::CableAnchorB => "cable_anchor_b",
             Self::Meter => "meter",
+            Self::Lamp => "lamp",
+            Self::ServiceSocket => "service_socket",
             Self::BridgeLanding => "bridge_landing",
         }
     }
@@ -1788,6 +1794,229 @@ pub fn plan_face(seed: u64, face: &FaceSignRequest, owner: SignOwner) -> SignPla
         })
 }
 
+// ---------------------------------------------------------------------------
+// W3 sign ownership: corniche/blank-wall collapse and measured repetition
+// ---------------------------------------------------------------------------
+
+/// One symbol per active frontage on this measured beat.
+///
+/// The interval is deliberately a little wider than a tenancy bay: it makes the
+/// surviving boards read as a street rhythm instead of a wall of signs, and it
+/// leaves the blank service stretches genuinely blank.
+pub const SIGN_REPEAT_INTERVAL_M: f32 = 7.0;
+/// Boards closer together than this are one corniche stack, not two symbols.
+pub const SIGN_CORNICHE_STACK_M: f32 = 0.75;
+
+/// Along-frontage ranges a W3 face hands to the sign owner.
+///
+/// A *blank* range is a service wall with no active use: no tenant board may be
+/// left there.  A *corniche* range is a shared horizontal band (a parapet or
+/// fascia line) where two boards at the same station read as one symbol and the
+/// lower-priority copy is collapsed.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FaceSignCondition {
+    pub frontage_id: String,
+    /// Full face length, so the beat is independent of which boards survive.
+    pub length_m: f32,
+    pub blank_ranges_m: Vec<(f32, f32)>,
+    pub corniche_ranges_m: Vec<(f32, f32)>,
+}
+
+impl FaceSignCondition {
+    pub fn new(frontage_id: impl Into<String>, length_m: f32) -> Self {
+        Self {
+            frontage_id: frontage_id.into(),
+            length_m,
+            blank_ranges_m: Vec::new(),
+            corniche_ranges_m: Vec::new(),
+        }
+    }
+
+    fn is_blank(&self, along_m: f32) -> bool {
+        in_ranges(along_m, &self.blank_ranges_m)
+    }
+}
+
+/// What the W3 ownership pass changed, measured rather than asserted.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SignOwnershipReport {
+    /// Assignments handed to the pass.
+    pub before: usize,
+    /// Assignments that survive.
+    pub after: usize,
+    /// Duplicate symbols collapsed at a corniche stack.
+    pub collapsed_corniche: usize,
+    /// Boards removed from blank service wall.
+    pub dropped_blank_wall: usize,
+    /// Boards removed by the measured-interval beat.
+    pub dropped_density: usize,
+    /// Beat the survivors were snapped to.
+    pub repeat_interval_m: f32,
+    /// Smallest survivor gap on one face (`None` below two boards).
+    pub min_gap_m: Option<f32>,
+    /// Median survivor gap on one face (`None` below two boards).
+    pub median_gap_m: Option<f32>,
+}
+
+fn in_ranges(value: f32, ranges: &[(f32, f32)]) -> bool {
+    ranges
+        .iter()
+        .any(|(start, end)| value >= *start && value <= *end)
+}
+
+fn role_priority(role: SignRole) -> u8 {
+    match role {
+        SignRole::RequiredLabel => 2,
+        SignRole::TenantPrimary => 1,
+        SignRole::TenantSecondary => 0,
+    }
+}
+
+/// Applies the W3 sign-ownership path to a set of resolved faces.
+///
+/// The order is deliberate:
+/// 1. remove every tenant board that landed on a blank service wall;
+/// 2. collapse the same-station corniche stack to its highest-priority symbol;
+/// 3. snap the survivors onto [`SIGN_REPEAT_INTERVAL_M`], so the remaining signs
+///    repeat on a measured beat instead of clustering where bays happen to fall.
+///
+/// Required venue labels are never dropped by steps 1 or 2; they are findable
+/// signs, not tenancy decoration.
+pub fn refine_sign_ownership(
+    plans: Vec<SignPlan>,
+    conditions: &[FaceSignCondition],
+) -> (Vec<SignPlan>, SignOwnershipReport) {
+    let mut report = SignOwnershipReport {
+        before: plans.iter().map(|plan| plan.assignments.len()).sum(),
+        repeat_interval_m: SIGN_REPEAT_INTERVAL_M,
+        ..SignOwnershipReport::default()
+    };
+    let mut out = Vec::with_capacity(plans.len());
+
+    for mut plan in plans {
+        let condition = conditions
+            .iter()
+            .find(|condition| condition.frontage_id == plan.frontage_id);
+        let len_m = condition.map(|condition| condition.length_m).unwrap_or(1.0);
+        let mut kept: Vec<SignAssignment> = Vec::with_capacity(plan.assignments.len());
+        for assignment in plan.assignments.drain(..) {
+            let blank = condition.is_some_and(|condition| condition.is_blank(assignment.along_m));
+            if blank && assignment.role != SignRole::RequiredLabel {
+                report.dropped_blank_wall += 1;
+                continue;
+            }
+            kept.push(assignment);
+        }
+
+        // Corniche stack: one symbol at one station.  Sort by station then
+        // priority, so the label outranks a tenant and a fascia outranks an
+        // upper board on the same bay.
+        kept.sort_by(|a, b| {
+            a.along_m
+                .total_cmp(&b.along_m)
+                .then(role_priority(b.role).cmp(&role_priority(a.role)))
+                .then(a.socket.level.cmp(&b.socket.level))
+        });
+        let mut stacked: Vec<SignAssignment> = Vec::with_capacity(kept.len());
+        for assignment in kept {
+            let duplicate = stacked.last().is_some_and(|last| {
+                (assignment.along_m - last.along_m).abs() <= SIGN_CORNICHE_STACK_M
+                    && assignment.role != SignRole::RequiredLabel
+            });
+            if duplicate {
+                report.collapsed_corniche += 1;
+                continue;
+            }
+            stacked.push(assignment);
+        }
+
+        // Measured beat.  One board is chosen per interval window; candidates
+        // are snapped to the window centre, which is what makes the visible
+        // spacing measurable from a capture.
+        let mut selected: Vec<SignAssignment> = Vec::new();
+        let mut labels: Vec<SignAssignment> = Vec::new();
+        let mut tenants: Vec<SignAssignment> = Vec::new();
+        for assignment in stacked {
+            if assignment.role == SignRole::RequiredLabel {
+                labels.push(assignment);
+            } else {
+                tenants.push(assignment);
+            }
+        }
+        if len_m > 0.0 {
+            let mut target = SIGN_REPEAT_INTERVAL_M * 0.5;
+            while target < len_m - 0.2 {
+                // Never snap a surviving board into a blank service wall.
+                if condition.is_some_and(|condition| condition.is_blank(target)) {
+                    target += SIGN_REPEAT_INTERVAL_M;
+                    continue;
+                }
+                let mut best: Option<usize> = None;
+                for (index, assignment) in tenants.iter().enumerate() {
+                    if assignment.along_m < 0.4 || assignment.along_m > len_m - 0.4 {
+                        continue;
+                    }
+                    let distance = (assignment.along_m - target).abs();
+                    if distance > SIGN_REPEAT_INTERVAL_M * 0.45 {
+                        continue;
+                    }
+                    let better = match best {
+                        None => true,
+                        Some(current) => {
+                            let current_distance = (tenants[current].along_m - target).abs();
+                            distance < current_distance
+                                || (distance == current_distance
+                                    && role_priority(assignment.role)
+                                        > role_priority(tenants[current].role))
+                        }
+                    };
+                    if better {
+                        best = Some(index);
+                    }
+                }
+                if let Some(index) = best {
+                    let mut assignment = tenants.remove(index);
+                    assignment.along_m = target;
+                    selected.push(assignment);
+                }
+                target += SIGN_REPEAT_INTERVAL_M;
+            }
+        }
+        report.dropped_density += tenants.len();
+        selected.extend(labels);
+        selected.sort_by(|a, b| a.along_m.total_cmp(&b.along_m));
+
+        let gaps: Vec<f32> = selected
+            .windows(2)
+            .map(|pair| pair[1].along_m - pair[0].along_m)
+            .collect();
+        if let Some(min) = gaps.iter().copied().reduce(f32::min) {
+            report.min_gap_m = Some(match report.min_gap_m {
+                None => min,
+                Some(current) => current.min(min),
+            });
+        }
+        // Only a face that actually repeats contributes to the measured beat.
+        // A service wall deliberately keeps two accent boards around a blank
+        // stretch, and its one wide gap is not a repetition interval.
+        if selected.len() >= 3 && !gaps.is_empty() {
+            let mut sorted = gaps.clone();
+            sorted.sort_by(f32::total_cmp);
+            let median = sorted[sorted.len() / 2];
+            report.median_gap_m = Some(match report.median_gap_m {
+                None => median,
+                Some(current) => (current + median) * 0.5,
+            });
+        }
+
+        plan.assignments = selected;
+        out.push(plan);
+    }
+
+    report.after = out.iter().map(|plan| plan.assignments.len()).sum();
+    (out, report)
+}
+
 fn assign_face(
     seed: u64,
     request: &FaceSignRequest,
@@ -2594,5 +2823,73 @@ mod tests {
         let unique: BTreeSet<&String> = ids.iter().collect();
         assert_eq!(unique.len(), ids.len(), "a corner socket was claimed twice");
         assert_no_coincident_boards(&boards);
+    }
+
+    #[test]
+    fn w3_ownership_collapses_corniche_and_blank_wall_symbols_then_beats() {
+        let id = "w3:face:test";
+        let assignment =
+            |bay: usize, level: SignLevel, role: SignRole, along: f32| SignAssignment {
+                socket: SignSocket {
+                    frontage_id: id.to_string(),
+                    bay,
+                    level,
+                    slot: 0,
+                },
+                role,
+                tenant_id: bay as u32,
+                material: SignMount::Fascia.art_variants()[bay % 3],
+                along_m: along,
+                height_m: SignMount::Fascia.height_m(level),
+                out_m: 0.12,
+                half: Vec3::new(0.5, 0.35, 0.10),
+            };
+        let plans = vec![SignPlan {
+            frontage_id: id.to_string(),
+            owner: SignOwner::FrontageKit,
+            assignments: vec![
+                // A fascia and an upper board at one station are one corniche
+                // symbol; the primary keeps it.
+                assignment(0, SignLevel::ShopFascia, SignRole::TenantPrimary, 1.0),
+                assignment(0, SignLevel::UpperStorey, SignRole::TenantSecondary, 1.0),
+                // A board on a blank service wall is removed.
+                assignment(1, SignLevel::ShopFascia, SignRole::TenantPrimary, 6.0),
+                // Survivors on the measured beat.
+                assignment(2, SignLevel::ShopFascia, SignRole::TenantPrimary, 10.2),
+                assignment(3, SignLevel::ShopFascia, SignRole::TenantPrimary, 17.4),
+                assignment(4, SignLevel::ShopFascia, SignRole::TenantPrimary, 24.4),
+                // A second board crowding the same beat is dropped, not re-rolled.
+                assignment(5, SignLevel::ShopFascia, SignRole::TenantPrimary, 11.0),
+            ],
+        }];
+        let mut condition = FaceSignCondition::new(id, 30.0);
+        condition.blank_ranges_m = vec![(4.0, 8.0)];
+        condition.corniche_ranges_m = vec![(0.0, 2.0), (28.0, 30.0)];
+        let (plans, report) = refine_sign_ownership(plans, &[condition]);
+        let signs = &plans[0];
+        assert_eq!(report.dropped_blank_wall, 1);
+        assert_eq!(report.collapsed_corniche, 1);
+        assert!(report.dropped_density >= 1);
+        assert_eq!(report.repeat_interval_m, SIGN_REPEAT_INTERVAL_M);
+        assert!(
+            !signs
+                .assignments
+                .iter()
+                .any(|assignment| { assignment.along_m >= 4.0 && assignment.along_m <= 8.0 })
+        );
+        let gaps: Vec<f32> = signs
+            .assignments
+            .windows(2)
+            .map(|pair| pair[1].along_m - pair[0].along_m)
+            .collect();
+        assert!(!gaps.is_empty());
+        for gap in gaps {
+            assert!(
+                (gap - SIGN_REPEAT_INTERVAL_M).abs() < 1e-3,
+                "gap {gap} is not the measured beat"
+            );
+        }
+        let owners: BTreeSet<String> = signs.owner_ids().into_iter().collect();
+        assert_eq!(owners.len(), signs.assignments.len());
     }
 }
