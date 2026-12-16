@@ -130,6 +130,14 @@ while IFS= read -r line; do
     [[ $line =~ \"target\":\{[^}]*\"name\":\"([^\"]*)\" ]] && name="${BASH_REMATCH[1]}"
     [[ $line =~ \"executable\":\"([^\"]*)\" ]] && exe="${BASH_REMATCH[1]}"
     [[ -z "$pkg" || -z "$exe" ]] && continue
+    # `cargo test` also emits the plain app binary (built for `CARGO_BIN_EXE_*`
+    # in integration tests). It sits directly at target/<profile>/<name> and
+    # boots the game instead of running a libtest harness, and cargo's artifact
+    # order is not stable, so never let it overwrite the harness entry.
+    exe_rel="${exe#"$ROOT_DIR"/target/}"
+    if [[ "$exe_rel" != */*/* && "$(basename "$exe")" == "$name" ]]; then
+        continue
+    fi
     EXE["$pkg|$kind|$name"]="$exe"
     [[ "$kind" == "lib" ]] && LIB_NAME["$pkg"]="$name"
 done < "$build_json"

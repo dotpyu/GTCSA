@@ -1327,7 +1327,9 @@ mod tests {
         }
     }
 
-    fn asphalt_grid(mesh: &engine_render::mesh::CpuMesh) -> std::collections::HashMap<(i32, i32), Vec<usize>> {
+    fn asphalt_grid(
+        mesh: &engine_render::mesh::CpuMesh,
+    ) -> std::collections::HashMap<(i32, i32), Vec<usize>> {
         let mut grid: std::collections::HashMap<(i32, i32), Vec<usize>> =
             std::collections::HashMap::new();
         for (index, tri) in mesh.indices.chunks(3).enumerate() {
@@ -1352,9 +1354,7 @@ mod tests {
     }
 
     fn point_on_triangle(a: Vec3, b: Vec3, c: Vec3, x: f32, z: f32) -> bool {
-        let sign = |p: Vec3, q: Vec3, s: f32, t: f32| {
-            (p.x - s) * (q.z - t) - (q.x - s) * (p.z - t)
-        };
+        let sign = |p: Vec3, q: Vec3, s: f32, t: f32| (p.x - s) * (q.z - t) - (q.x - s) * (p.z - t);
         let d1 = sign(a, b, x, z);
         let d2 = sign(b, c, x, z);
         let d3 = sign(c, a, x, z);
@@ -1390,7 +1390,8 @@ mod tests {
                 })
             })
         };
-        let mut chunk_hits: std::collections::HashSet<(i16, i16)> = std::collections::HashSet::new();
+        let mut chunk_hits: std::collections::HashSet<(i16, i16)> =
+            std::collections::HashSet::new();
         let mut unmeshed = Vec::new();
         for lane in &world.road_lanes {
             for pair in lane.points.windows(2) {
@@ -1443,7 +1444,10 @@ mod tests {
         use crate::city_chunks::district_plan;
         use crate::city_chunks::street_net::StreetLayer;
         let world = district_plan::compile();
-        assert!(!world.flyover_decks.is_empty(), "the Rumsey flyover is elevated");
+        assert!(
+            !world.flyover_decks.is_empty(),
+            "the Rumsey flyover is elevated"
+        );
         let deck = world
             .flyover_decks
             .iter()
@@ -1456,9 +1460,7 @@ mod tests {
         );
         for deck in &world.flyover_decks {
             assert!(
-                (deck.top_m() - deck.underside_m()
-                    - district_plan::FLYOVER_DECK_THICKNESS_M)
-                    .abs()
+                (deck.top_m() - deck.underside_m() - district_plan::FLYOVER_DECK_THICKNESS_M).abs()
                     < 1e-4,
                 "deck/underside separation drifted"
             );
@@ -1477,13 +1479,14 @@ mod tests {
             street.abs() < 0.05,
             "walking under the flyover is still street level, got {street}"
         );
-        assert!(super::ground_height_on_layer(x, z, StreetLayer::Street).is_none_or(|h| h.abs() < 0.05));
+        assert!(
+            super::ground_height_on_layer(x, z, StreetLayer::Street).is_none_or(|h| h.abs() < 0.05)
+        );
         assert!(world.colliders.iter().any(|collider| {
             collider.kind == "bridge_deck"
                 && collider.layer == "bridge"
                 && (collider.center.y + collider.half.y - deck.top_m()).abs() < 1e-3
-                && (collider.center.y - collider.half.y - deck.collider_underside_m()).abs()
-                    < 1e-3
+                && (collider.center.y - collider.half.y - deck.collider_underside_m()).abs() < 1e-3
         }));
         assert!(super::generated_road_meshes().bridge.indices.len() > 0);
     }

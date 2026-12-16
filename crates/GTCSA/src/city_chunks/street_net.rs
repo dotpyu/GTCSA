@@ -920,7 +920,12 @@ pub fn build_lane_meshes(lanes: &[LanePath<'_>]) -> StreetMeshes {
     let mut curb = MeshAcc::default();
     let mut bridge = MeshAcc::default();
     let mut occupancy: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
-    let cell = |point: Vec3| ((point.x / 2.0).floor() as i32, (point.z / 2.0).floor() as i32);
+    let cell = |point: Vec3| {
+        (
+            (point.x / 2.0).floor() as i32,
+            (point.z / 2.0).floor() as i32,
+        )
+    };
     for (index, lane) in lanes.iter().enumerate() {
         for pair in lane.points.windows(2) {
             let steps = (pair[0].distance(pair[1]) / 2.0).ceil().max(1.0) as usize;
@@ -1055,11 +1060,7 @@ pub fn build_lane_meshes(lanes: &[LanePath<'_>]) -> StreetMeshes {
                         ],
                         normal * side,
                     );
-                    let walk_mid = at(
-                        (a + b) * 0.5,
-                        side * (curb_x + WALK_WIDTH_M * 0.5),
-                        0.0,
-                    );
+                    let walk_mid = at((a + b) * 0.5, side * (curb_x + WALK_WIDTH_M * 0.5), 0.0);
                     if blocked_by_other(walk_mid, index) {
                         continue;
                     }

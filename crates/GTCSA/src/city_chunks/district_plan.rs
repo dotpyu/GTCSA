@@ -2011,13 +2011,7 @@ fn build_world() -> CompiledWorld {
     let buildable_mask = road_mask();
     let massing_lanes = city_lane_segments();
     let (massing, landmarks, massing_notes) = massing_lots(&buildable_mask, &massing_lanes);
-    let density = build_density(
-        &resolution,
-        &fill,
-        &massing,
-        &buildable_mask,
-        &street,
-    );
+    let density = build_density(&resolution, &fill, &massing, &buildable_mask, &street);
     let lot_map = build_lot_map(&resolution, &fill, &massing, &content);
     let frontage: Vec<FrontageAudit> = crate::city_chunks::building_lots()
         .generated_chunks()
@@ -2035,10 +2029,16 @@ fn build_world() -> CompiledWorld {
             } else {
                 base_lots_of(coord)
             };
-            let buildings: Vec<PlanLot> =
-                lots.iter().filter(|lot| lot.is_building()).cloned().collect();
-            let base_buildings: Vec<PlanLot> =
-                base_lots.iter().filter(|lot| lot.is_building()).cloned().collect();
+            let buildings: Vec<PlanLot> = lots
+                .iter()
+                .filter(|lot| lot.is_building())
+                .cloned()
+                .collect();
+            let base_buildings: Vec<PlanLot> = base_lots
+                .iter()
+                .filter(|lot| lot.is_building())
+                .cloned()
+                .collect();
             audit_frontage(
                 coord,
                 &chunk.district,
@@ -2364,12 +2364,7 @@ fn build_density(
             base_lots_of(coord)
         };
         let base_count = lots.len();
-        lots.extend(
-            massing
-                .iter()
-                .filter(|lot| lot.chunk == coord)
-                .cloned(),
-        );
+        lots.extend(massing.iter().filter(|lot| lot.chunk == coord).cloned());
         let massing_lots = lots.len() - base_count;
         let waterfront = chunk.building_lots == 0;
         let required = if waterfront {
@@ -3073,12 +3068,8 @@ fn rect_polygon(center: Vec2, size: Vec2, yaw: f32) -> [Vec2; 4] {
     let (sin, cos) = yaw.sin_cos();
     let hx = size.x * 0.5;
     let hz = size.y * 0.5;
-    [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]].map(|[x, z]| {
-        Vec2::new(
-            center.x + x * cos - z * sin,
-            center.y + x * sin + z * cos,
-        )
-    })
+    [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]]
+        .map(|[x, z]| Vec2::new(center.x + x * cos - z * sin, center.y + x * sin + z * cos))
 }
 
 fn project_polygon(polygon: &[Vec2; 4], axis: Vec2) -> (f32, f32) {
@@ -3372,9 +3363,7 @@ fn massing_lots(
                 .archetypes
                 .iter()
                 .copied()
-                .filter(|archetype| {
-                    chunk_materials.contains(archetype.primary_material().id())
-                })
+                .filter(|archetype| chunk_materials.contains(archetype.primary_material().id()))
                 .collect();
             if preferred.is_empty() {
                 vec![rule.archetypes[0]]
@@ -3447,11 +3436,11 @@ fn massing_lots(
                         else {
                             continue;
                         };
-                        let center = lane.a
-                            + dir * station
-                            + normal * side * (offset + depth * 0.5);
+                        let center =
+                            lane.a + dir * station + normal * side * (offset + depth * 0.5);
                         let poly = rect_polygon(center, Vec2::new(bay, depth), yaw);
-                        let aligned = run_offset.is_none_or(|previous| (offset - previous).abs() <= 1.01);
+                        let aligned =
+                            run_offset.is_none_or(|previous| (offset - previous).abs() <= 1.01);
                         if !aligned
                             || !rect_inside_chunk(&poly, chunk, W3_CHUNK_MARGIN_M)
                             || !rect_cells_free(mask, &poly)
@@ -3520,8 +3509,7 @@ fn massing_lots(
             }
             for other in 0..chunk_lots.len() {
                 if other != index
-                    && polygon_distance(&poly, &chunk_lots[other].corners())
-                        <= W3_CONTIGUITY_M
+                    && polygon_distance(&poly, &chunk_lots[other].corners()) <= W3_CONTIGUITY_M
                 {
                     keep[index] = true;
                     break;
@@ -3588,7 +3576,10 @@ fn coverage_cells(lots: &[PlanLot], tolerance: f32) -> BTreeSet<(i32, i32)> {
 }
 
 fn covered_by(cells: &BTreeSet<(i32, i32)>, point: Vec2) -> bool {
-    cells.contains(&((point.x / 2.0).floor() as i32, (point.y / 2.0).floor() as i32))
+    cells.contains(&(
+        (point.x / 2.0).floor() as i32,
+        (point.y / 2.0).floor() as i32,
+    ))
 }
 
 /// Measures buildable frontage once and reports the pre-W3 and post-W3 state.
@@ -3786,10 +3777,26 @@ fn boundary_links(
         chunk.1 as f32 * CITY_CHUNK_SIZE_M,
     );
     let neighbors = [
-        ((chunk.0 - 1, chunk.1), Vec2::new(-1.0, 0.0), Vec2::new(0.0, 1.0)),
-        ((chunk.0 + 1, chunk.1), Vec2::new(1.0, 0.0), Vec2::new(0.0, 1.0)),
-        ((chunk.0, chunk.1 - 1), Vec2::new(0.0, -1.0), Vec2::new(1.0, 0.0)),
-        ((chunk.0, chunk.1 + 1), Vec2::new(0.0, 1.0), Vec2::new(1.0, 0.0)),
+        (
+            (chunk.0 - 1, chunk.1),
+            Vec2::new(-1.0, 0.0),
+            Vec2::new(0.0, 1.0),
+        ),
+        (
+            (chunk.0 + 1, chunk.1),
+            Vec2::new(1.0, 0.0),
+            Vec2::new(0.0, 1.0),
+        ),
+        (
+            (chunk.0, chunk.1 - 1),
+            Vec2::new(0.0, -1.0),
+            Vec2::new(1.0, 0.0),
+        ),
+        (
+            (chunk.0, chunk.1 + 1),
+            Vec2::new(0.0, 1.0),
+            Vec2::new(1.0, 0.0),
+        ),
     ];
     let mut links = 0usize;
     for (neighbor, outward, along) in neighbors {
@@ -3808,7 +3815,8 @@ fn boundary_links(
             let base = edge_origin + along * station;
             let inside = base - outward * 1.2;
             let outside = base + outward * 1.2;
-            let clear = !point_inside_lots(inside, lots) && !point_inside_lots(outside, neighbor_lots);
+            let clear =
+                !point_inside_lots(inside, lots) && !point_inside_lots(outside, neighbor_lots);
             if clear {
                 run += 1.0;
             } else {
@@ -3902,7 +3910,8 @@ fn audit_frontage(
         ));
         if chunk == SEAM_CHUNK {
             excluded_reasons.push(
-                "the reworked Des Voeux corridor keep-out is subtracted from this chunk".to_string(),
+                "the reworked Des Voeux corridor keep-out is subtracted from this chunk"
+                    .to_string(),
             );
         }
         let facilities: Vec<&PlanLot> = lots.iter().filter(|lot| !lot.is_building()).collect();
@@ -5510,7 +5519,11 @@ mod tests {
             .find(|row| row.chunk == TRIAL_CHUNK)
             .expect("trial frontage row");
         for row in [seam, trial] {
-            assert!(row.eligible_m2 > 0.0, "{:?} has no buildable land", row.chunk);
+            assert!(
+                row.eligible_m2 > 0.0,
+                "{:?} has no buildable land",
+                row.chunk
+            );
             assert!(row.excluded_m2 > 0.0);
             assert!(!row.excluded_reasons.is_empty());
             assert!(
@@ -5559,7 +5572,10 @@ mod tests {
             .iter()
             .map(|row| row.buildable_frontage_m)
             .sum();
-        assert!(now > base * 1.5, "frontage coverage {base:.0} -> {now:.0} m");
+        assert!(
+            now > base * 1.5,
+            "frontage coverage {base:.0} -> {now:.0} m"
+        );
         assert!(
             now / total >= 0.15,
             "citywide covered frontage is only {:.1}%",
@@ -5612,11 +5628,9 @@ mod tests {
             {
                 for u in [0.1_f32, 0.5, 0.9] {
                     for v in [0.1_f32, 0.5, 0.9] {
-                        let point =
-                            poly[0] + (poly[1] - poly[0]) * u + (poly[3] - poly[0]) * v;
+                        let point = poly[0] + (poly[1] - poly[0]) * u + (poly[3] - poly[0]) * v;
                         assert!(
-                            distance_to_segment(point, lane.a, lane.b)
-                                >= lane.half_width_m + 5.5,
+                            distance_to_segment(point, lane.a, lane.b) >= lane.half_width_m + 5.5,
                             "{} enters lane {}",
                             lot.stable_id,
                             lane.id
@@ -5644,11 +5658,7 @@ mod tests {
                     other.stable_id != lot.stable_id
                         && polygon_distance(&poly, &other.corners()) <= W3_CONTIGUITY_M + 0.01
                 });
-                assert!(
-                    touching,
-                    "{} is an isolated filler box",
-                    lot.stable_id
-                );
+                assert!(touching, "{} is an isolated filler box", lot.stable_id);
             }
         }
     }
@@ -5657,8 +5667,11 @@ mod tests {
     fn w3_landmarks_anchor_five_district_skylines() {
         let world = compile();
         assert_eq!(world.landmarks.len(), 5);
-        let districts: std::collections::BTreeSet<&str> =
-            world.landmarks.iter().map(|landmark| landmark.district).collect();
+        let districts: std::collections::BTreeSet<&str> = world
+            .landmarks
+            .iter()
+            .map(|landmark| landmark.district)
+            .collect();
         assert_eq!(districts.len(), 5);
         for landmark in &world.landmarks {
             assert!(

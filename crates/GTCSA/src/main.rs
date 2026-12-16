@@ -18,6 +18,11 @@ mod metamap;
 mod minimap_data;
 mod modes;
 mod net_client;
+/// W0 profiler. The full API (rings, percentiles, hitch inspect, enable/disable)
+/// is exercised by its own unit tests and by offline tooling; the host loop only
+/// calls the recording subset, so unused surface is expected in a release build.
+#[allow(dead_code)]
+mod perf_diagnostics;
 mod player;
 mod police_response;
 mod remote_players;
@@ -73,6 +78,7 @@ use crate::modes::{
     escape_zone_at, gang_cohort_specs,
 };
 use crate::net_client::{CharacterChoice, DEFAULT_SFU_URL, NetClient, NetInbound, PlayerNetState};
+use crate::perf_diagnostics::{Counter, Gauge, PerfDiagnostics, Stage};
 use crate::player::{CameraMode, LocalPlayer};
 use crate::remote_players::{
     CharacterTemplate, CharacterTemplates, GtaCharacterTemplates, GtaCharacterVariant,
@@ -256,6 +262,14 @@ struct GameApp {
     fps_cap: Option<f32>,
     no_postfx: bool,
     print_stats: bool,
+    /// `--perf` (or `--stats`) enables the bounded W0 frame profiler.
+    diagnostics_enabled: bool,
+    /// W0 bounded profiler: fixed-capacity rings, no per-frame allocation.
+    perf: PerfDiagnostics,
+    /// `TextureResidency::uploads_total` at the end of the previous frame.
+    last_residency_uploads: usize,
+    /// `TextureResidency::evictions_total` at the end of the previous frame.
+    last_residency_evictions: usize,
     tod_override: Option<f32>,
     weather_override: Option<WeatherMode>,
     /// `--exposure-lock <EV>` pins eye exposure for capture pairs.
@@ -357,6 +371,11 @@ struct GameApp {
     police_vehicles: Vec<PoliceVehicleActor>,
     /// Monotonic response unit id handed to the vehicle registry.
     police_unit_seq: u32,
+    /// W1 low-heat encounter: one lead officer, host-local and not replicated.
+    police_encounter: Option<crate::police_response::PoliceEncounter>,
+    /// W1: the player discharged a weapon this fixed step. Combined with the
+    /// aim cone it becomes `PoliceContactInput::fired_at_officer`.
+    police_contact_shot: bool,
     /// `police` / `police_tactical` rig templates for the dismounting crew.
     police_officer_templates: [Option<RiggedCharacter>; 3],
     /// `--lobby` opens the multiplayer lobby on boot (screenshot runs).
@@ -468,6 +487,7 @@ impl GameApp {
         let mut fps_cap = None;
         let mut no_postfx = false;
         let mut print_stats = false;
+        let mut diagnostics_enabled = false;
         let mut tod_override = None;
         let mut weather_override = None;
         let mut exposure_lock_debug: Option<f32> = None;
@@ -779,6 +799,13 @@ impl GameApp {
                     print_stats = true;
                     ai += 1;
                 }
+                // `--perf` turns on the W0 profiler without the legacy interval
+                // line; the summary is printed on the same 120-frame cadence.
+                "--perf" => {
+                    diagnostics_enabled = true;
+                    print_stats = true;
+                    ai += 1;
+                }
                 "--quality" if ai + 1 < args.len() => {
                     match QualityPreset::from_id(&args[ai + 1]) {
                         Some(q) => quality_preset = q,
@@ -1073,6 +1100,10 @@ impl GameApp {
             fps_cap,
             no_postfx,
             print_stats,
+            diagnostics_enabled: diagnostics_enabled || print_stats,
+            perf: PerfDiagnostics::new(diagnostics_enabled || print_stats),
+            last_residency_uploads: 0,
+            last_residency_evictions: 0,
             tod_override,
             weather_override,
             exposure_lock_debug,
@@ -1136,6 +1167,8 @@ impl GameApp {
             police_vehicle_assets: [None, None, None],
             police_vehicles: Vec::new(),
             police_unit_seq: 0,
+            police_encounter: None,
+            police_contact_shot: false,
             police_officer_templates: [None, None, None],
             pending_gta_events: Vec::new(),
             lobby_debug_open,
@@ -1408,6 +1441,13 @@ impl GameApp {
         // keep the four base slots, drop the extra cohort slots.
         self.bots.truncate(4);
         self.gta_response.clear();
+        // W5 mode-exit hard reset: a fresh sandbox retires every dispatch and
+        // hands its hull back to the registry, so abandoned police cars from a
+        // previous run cannot survive into the new session.
+        for index in (0..self.police_vehicles.len()).rev() {
+            self.withdraw_police_vehicle(index, "mode restart");
+        }
+        self.police_encounter = None;
         self.gta_journal_open = self.gta_journal_debug;
         self.gta_journal_index = 0;
         self.gta_prompt = None;
@@ -2853,11 +2893,21 @@ impl GameApp {
             }
             return false;
         }
-        if self
+        let mut entered = self
             .vehicles
-            .enter_nearest(&self.physics, self.player.controller.pos)
-            .is_some()
-        {
+            .enter_nearest(&self.physics, self.player.controller.pos);
+        if entered.is_none() {
+            // W2 carjack: with no physical hull in reach, promote the ambient car
+            // the player is standing next to and enter that instead. The pool
+            // drops its kinematic actor in the same call, so no tick simulates
+            // both bodies.
+            if self.adopt_ambient_for_carjack().is_some() {
+                entered = self
+                    .vehicles
+                    .enter_nearest(&self.physics, self.player.controller.pos);
+            }
+        }
+        if entered.is_some() {
             self.vehicle_input = VehicleInput::NEUTRAL;
             if let Some(id) = self.vehicles.driven {
                 if let Some(net) = &self.net
@@ -2870,6 +2920,40 @@ impl GameApp {
             return true;
         }
         false
+    }
+
+    /// W2: adopts the nearest ambient traffic car as a physical hull so the
+    /// player can carjack it. Returns the new vehicle id.
+    fn adopt_ambient_for_carjack(&mut self) -> Option<u32> {
+        let pos = self.player.controller.pos;
+        let ambient_id = {
+            let net = self.lane_network.as_ref()?;
+            let pool = self.ambient_traffic.as_ref()?;
+            pool.vehicles()
+                .iter()
+                .filter_map(|car| pool.vehicle_position(net, car).map(|p| (car.id, p)))
+                .filter(|(_, p)| (pos.y - p.y).abs() <= 1.6)
+                .map(|(id, p)| (id, p.distance(pos)))
+                .filter(|(_, distance)| *distance <= crate::vehicles::DRIVE_DOOR_RANGE)
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .map(|(id, _)| id)?
+        };
+        let archetype = self
+            .ambient_traffic
+            .as_ref()?
+            .ambient_archetype(ambient_id)?;
+        let kind = VehicleKind::from_asset(archetype.asset())?;
+        let rig = crate::vehicles::load_vehicle_rig(kind)?;
+        let net = self.lane_network.as_ref()?;
+        let pool = self.ambient_traffic.as_mut()?;
+        let id = self
+            .vehicles
+            .adopt_ambient(&mut self.physics, net, pool, ambient_id, rig)?;
+        println!(
+            "[traffic] carjack adopted ambient {} -> vehicle {id}",
+            kind.label()
+        );
+        Some(id)
     }
 
     /// Drains the drivable-fleet event queue into audio, camera shake, damage
@@ -2911,6 +2995,7 @@ impl GameApp {
                     self.audio.play_3d(SoundId::Explosion, position, 2.0);
                     self.ballistics
                         .spawn_sparks(position, Vec3::new(1.6, 0.8, 0.2), 26);
+                    self.perf.add(Counter::ParticlesCreated, 26);
                     if let Some(cam) = self.chase_camera.as_mut() {
                         cam.add_shake(0.85);
                     }
@@ -2941,12 +3026,14 @@ impl GameApp {
                 VehicleEvent::EngineFire { position, .. } => {
                     self.ballistics
                         .spawn_sparks(position, Vec3::new(1.4, 0.45, 0.12), 10);
+                    self.perf.add(Counter::ParticlesCreated, 10);
                 }
                 VehicleEvent::Dent {
                     position, severity, ..
                 } => {
                     self.ballistics
                         .spawn_sparks(position, Vec3::new(0.9, 0.8, 0.5), 6);
+                    self.perf.add(Counter::ParticlesCreated, 6);
                     if let Some(cam) = self.chase_camera.as_mut() {
                         cam.add_shake(severity * 0.35);
                     }
@@ -2959,11 +3046,11 @@ impl GameApp {
                     };
                     self.ballistics
                         .spawn_sparks(smash.position, color, smash.shards as usize * 2);
-                    let sound = match smash.sound {
-                        crate::vehicles::PropImpactSound::GlassShatter => SoundId::GlassBreak,
-                        crate::vehicles::PropImpactSound::WoodCrack => SoundId::WoodBreak,
-                        crate::vehicles::PropImpactSound::MetalCrunch => SoundId::CasingBounce,
-                    };
+                    self.perf
+                        .add(Counter::ParticlesCreated, smash.shards as u64 * 2);
+                    // W4: the impact kind owns its cue; a metal crunch is a dry
+                    // surface transient, never the ringing casing ping.
+                    let sound = smash.sound.sound_id();
                     self.audio.play_3d(sound, smash.position, -2.0);
                 }
                 VehicleEvent::CivilianEjected { .. } => {
@@ -3002,7 +3089,21 @@ impl GameApp {
         };
         if let (Some(net), Some(pool)) = (self.lane_network.as_ref(), self.ambient_traffic.as_mut())
         {
-            pool.update(net, AmbientContext::new(player, forward, now, dt), &blocked);
+            self.perf.stage_begin(Stage::Traffic);
+            // W2: every live physical hull reserves its lane slot before the
+            // ambient pool proposes movement, so no car shares a stopped body.
+            self.vehicles.publish_traffic(&self.physics, net, pool);
+            let update = pool.update(net, AmbientContext::new(player, forward, now, dt), &blocked);
+            self.perf
+                .add(Counter::TrafficSpawned, update.spawned.len() as u64);
+            self.perf
+                .add(Counter::TrafficRecycled, update.removed.len() as u64);
+            self.perf
+                .set_gauge(Gauge::TrafficVehicles, pool.vehicles().len() as u32);
+            self.perf.stage_end();
+            // W2: bounded low-speed separation for hulls that could not yield.
+            self.vehicles
+                .resolve_traffic_contacts(&mut self.physics, pool);
         }
     }
 
@@ -3027,6 +3128,12 @@ impl GameApp {
                 fallback
             }
         });
+        // W5: a tier change ends the *dispatch*, not the hull. `end_dispatch`
+        // leaves the body where it parked and makes it enterable, so a car the
+        // player has not entered never disappears in front of them. Collection
+        // is the separate, distance-based policy in `collect_police_hulls`.
+        let stars = self.mode_state.gta().map_or(0, |gta| gta.wanted.stars());
+        let reason = format!("wanted {stars} stars");
         let stale: Vec<usize> = self
             .police_vehicles
             .iter()
@@ -3035,12 +3142,12 @@ impl GameApp {
                 // Never despawn a hull the player is driving.
                 let driving =
                     actor.vehicle_id.is_some() && self.vehicles.driven == actor.vehicle_id;
-                !driving && (!actor.rules.is_live() || Some(actor.rules.kind) != target)
+                !driving && actor.rules.is_live() && Some(actor.rules.kind) != target
             })
             .map(|(index, _)| index)
             .collect();
         for index in stale.into_iter().rev() {
-            self.withdraw_police_vehicle(index, "wanted level changed");
+            self.end_police_dispatch(index, &reason);
         }
         let Some(kind) = target else {
             return;
@@ -3095,6 +3202,8 @@ impl GameApp {
                 "[gta] WARN police {} has no registry budget for a hull",
                 kind.label()
             );
+        } else {
+            self.perf.add(Counter::VehicleActivations, 1);
         }
         self.police_vehicles.push(PoliceVehicleActor {
             rules,
@@ -3104,7 +3213,274 @@ impl GameApp {
         });
     }
 
+    /// Ends one dispatch without touching its hull (W5).
+    ///
+    /// The crew stands down, the route planner retires and the registry leaves
+    /// the parked body enterable. The actor stays in the list so its abandoned
+    /// hull can be reclaimed later by [`Self::collect_police_hulls`].
+    fn end_police_dispatch(&mut self, index: usize, reason: &str) {
+        let Some(actor) = self.police_vehicles.get(index) else {
+            return;
+        };
+        let unit_id = actor.unit_id;
+        let kind = actor.rules.kind;
+        let vehicle = actor.vehicle_id;
+        let officers = actor.officers.clone();
+        self.vehicle_registry
+            .end_dispatch(&mut self.vehicles, unit_id);
+        if let Some(actor) = self.police_vehicles.get_mut(index) {
+            actor.rules.retire();
+            actor.officers.clear();
+        }
+        for bot_index in officers {
+            if let Some(bot) = self.bots.get_mut(bot_index) {
+                bot.alive = false;
+                bot.sync_colliders(&mut self.physics);
+            }
+        }
+        println!(
+            "[gta] police {} dispatch ended ({reason}) unit={unit_id} hull={:?} stays enterable",
+            kind.label(),
+            vehicle
+        );
+    }
+
+    /// Reclaims abandoned police hulls one at a time (W5).
+    ///
+    /// The registry owns the whole policy (`!occupied`, not player-driven, no
+    /// pending interaction, outside the retire radius, past the grace period),
+    /// so this loop only asks and removes the actor when the hull is really
+    /// gone. The visual/body is never removed while `collect_police` is false.
+    fn collect_police_hulls(&mut self, dt: f32) {
+        let player_pos = self.player.controller.pos;
+        let pending = self.vehicles.drive_prompt(&self.physics, player_pos);
+        let abandoned: Vec<(usize, u32, Option<u32>)> = self
+            .police_vehicles
+            .iter()
+            .enumerate()
+            .filter(|(_, actor)| !actor.rules.is_live())
+            .map(|(index, actor)| (index, actor.unit_id, actor.vehicle_id))
+            .collect();
+        let mut collected = Vec::new();
+        for (index, unit_id, vehicle) in abandoned {
+            let driven = vehicle.is_some() && self.vehicles.driven == vehicle;
+            let interacting =
+                vehicle.is_some_and(|id| pending.as_ref().is_some_and(|p| p.vehicle_id == id));
+            let ctx = crate::vehicles::registry::PoliceCollectContext::new(player_pos, dt)
+                .with_driver(driven)
+                .with_interaction(interacting);
+            if self.vehicle_registry.collect_police(
+                &mut self.physics,
+                &mut self.vehicles,
+                unit_id,
+                ctx,
+            ) {
+                collected.push((index, vehicle));
+            }
+        }
+        for (index, vehicle) in collected.into_iter().rev() {
+            // W2: the body is gone, so hand its lane slot back to the pool.
+            if let (Some(id), Some(pool)) = (vehicle, self.ambient_traffic.as_mut()) {
+                self.vehicles.release_traffic(pool, id);
+            }
+            let actor = self.police_vehicles.remove(index);
+            println!(
+                "[gta] police {} hull collected unit={} (out of range and unoccupied)",
+                actor.rules.kind.label(),
+                actor.unit_id
+            );
+        }
+    }
+
+    /// W1: lead officer of the first deployed patrol crew.
+    fn police_lead_candidate(&self) -> Option<(u32, usize)> {
+        use crate::police_response::PolicePhase;
+        self.police_vehicles
+            .iter()
+            .filter(|actor| actor.rules.is_live() && actor.rules.phase == PolicePhase::Dismounted)
+            .find_map(|actor| {
+                actor
+                    .officers
+                    .iter()
+                    .copied()
+                    .find(|slot| self.bots.get(*slot).is_some_and(|bot| bot.alive))
+                    .map(|slot| (actor.unit_id, slot))
+            })
+    }
+
+    /// Sets every officer of one unit to `HoldFire` or `Lethal` (W1).
+    fn set_officer_engagement(&mut self, unit_id: u32, lethal: bool) {
+        use crate::bots::RulesOfEngagement;
+        let mode = if lethal {
+            RulesOfEngagement::Lethal
+        } else {
+            RulesOfEngagement::HoldFire
+        };
+        for actor in &self.police_vehicles {
+            if actor.unit_id != unit_id {
+                continue;
+            }
+            for slot in &actor.officers {
+                if let Some(bot) = self.bots.get_mut(*slot)
+                    && bot.engagement != mode
+                {
+                    bot.set_engagement(mode);
+                }
+            }
+        }
+    }
+
+    /// True when the player's view direction points at `target` inside `range`.
+    fn aim_within(&self, target: Vec3, range: f32, cos_half_angle: f32) -> bool {
+        let to = target + Vec3::Y * 1.2 - self.player.controller.eye_pos();
+        if to.length() > range || to.length_squared() < 0.01 {
+            return false;
+        }
+        let forward = self.player.forward();
+        forward.normalize_or_zero().dot(to.normalize_or_zero()) >= cos_half_angle
+    }
+
+    /// The existing GTA safe respawn, reused by the W1 arrest outcome.
+    fn gta_safe_respawn(&mut self) {
+        let spawn = self
+            .map
+            .as_ref()
+            .map(|map| self.gta_spawn_point(&map.spawn_ct))
+            .unwrap_or(Vec3::new(-0.8, 0.25, -42.0));
+        crate::modes::respawn_gta(&mut self.player, spawn);
+    }
+
+    /// W1: one fixed step of the low-heat police encounter.
+    ///
+    /// The host gathers what the rules cannot see (lead officer, line of sight,
+    /// aim/fire, arrival) and applies the single event they return. The state is
+    /// host-local: no wire field in `GtaNetState` changes.
+    fn step_police_encounter(&mut self, dt: f32) {
+        use crate::police_response::{
+            PoliceContactEvent, PoliceContactInput, PoliceContactPhase, PoliceEncounter,
+        };
+        let Some((tier, stars)) = self
+            .mode_state
+            .gta()
+            .map(|gta| (gta.wanted.tier(), gta.wanted.stars()))
+        else {
+            self.police_encounter = None;
+            return;
+        };
+        // Keep one encounter per dispatch: re-target only when the unit ends.
+        // A new encounter only starts on the low-heat investigate tier while the
+        // meter is actually wanted; anything hotter goes straight to the
+        // existing hostile response.
+        if self.police_encounter.is_none()
+            && (stars == 0 || tier != crate::modes::HeatTier::PatrolInvestigate)
+        {
+            return;
+        }
+        let lead = match self.police_encounter.as_ref() {
+            Some(encounter) => Some((encounter.unit_id, encounter.officer)),
+            None => self.police_lead_candidate(),
+        };
+        let Some((unit_id, officer)) = lead else {
+            if let Some(old) = self.police_encounter.take() {
+                self.set_officer_engagement(old.unit_id, true);
+            }
+            return;
+        };
+        if self
+            .police_encounter
+            .as_ref()
+            .is_none_or(|encounter| encounter.unit_id != unit_id)
+        {
+            if let Some(old) = self.police_encounter.take() {
+                self.set_officer_engagement(old.unit_id, true);
+            }
+            self.police_encounter = Some(PoliceEncounter::new(unit_id, officer));
+            println!("[gta] POLICE encounter opened unit={unit_id} officer={officer}");
+        }
+        let player_pos = self.player.controller.pos;
+        let Some(officer_pos) = self.bots.get(officer).map(|bot| bot.pos) else {
+            self.police_encounter = None;
+            return;
+        };
+        let eye = officer_pos + Vec3::Y * 1.5;
+        let chest = player_pos + Vec3::Y * 1.2;
+        let to_player = chest - eye;
+        let line_of_sight = engine_physics::cast_ray_world(
+            &self.physics,
+            eye,
+            to_player,
+            to_player.length().max(0.05),
+        )
+        .is_none();
+        let input = PoliceContactInput {
+            dt,
+            player_pos: player_pos.to_array(),
+            officer_pos: officer_pos.to_array(),
+            line_of_sight,
+            aiming_at_officer: self.player.aiming && self.aim_within(officer_pos, 25.0, 0.5),
+            fired_at_officer: self.police_contact_shot && self.aim_within(officer_pos, 40.0, 0.75),
+            tier,
+            stars,
+            // Only a deployed crew reaches this loop, so the unit has arrived.
+            arrived: true,
+        };
+        let step = match self.police_encounter.as_mut() {
+            Some(encounter) => encounter.step(&input),
+            None => return,
+        };
+        // Approach, challenge and pursuit stay non-lethal; only the hostile
+        // hand-over restores the officers' standing rules of engagement.
+        self.set_officer_engagement(unit_id, step.phase == PoliceContactPhase::Hostile);
+        if let Some(text) = step.challenge {
+            self.match_state.killfeed.push((text.to_string(), 5.0));
+            self.match_state.status_banner = text.to_string();
+            self.audio.play_2d(SoundId::HitmarkerBody, -8.0);
+            println!(
+                "[gta] POLICE challenge unit={unit_id} window={:.1}s",
+                step.window_left
+            );
+        }
+        match step.event {
+            Some(PoliceContactEvent::Arrested { unit_id: arrested }) => {
+                // Rules clear the heat, the existing HeatCleared handler
+                // withdraws the response, and the safe respawn runs exactly once
+                // because the encounter is cleared right here.
+                let events = self
+                    .mode_state
+                    .gta_mut()
+                    .map(|gta| gta.on_arrest())
+                    .unwrap_or_default();
+                self.apply_gta_events(events);
+                self.match_state
+                    .killfeed
+                    .push((String::from("ARRESTED"), 6.0));
+                self.match_state.status_banner = String::from("ARRESTED - WANTED HEAT CLEARED");
+                self.gta_safe_respawn();
+                self.police_encounter = None;
+                println!("[gta] ARRESTED unit={arrested} heat cleared - one safe respawn");
+            }
+            Some(PoliceContactEvent::Cancelled(reason)) => {
+                self.match_state
+                    .killfeed
+                    .push((format!("POLICE {}", reason.label()), 3.5));
+                println!(
+                    "[gta] POLICE encounter cancelled ({}) unit={unit_id}",
+                    reason.label()
+                );
+            }
+            Some(PoliceContactEvent::StoodDown) => {
+                self.set_officer_engagement(unit_id, true);
+                self.police_encounter = None;
+                println!("[gta] POLICE stood down (heat cleared) unit={unit_id}");
+            }
+            Some(PoliceContactEvent::Challenged) | None => {}
+        }
+    }
+
     /// Despawns one unit: hands its hull back to the registry and drops the crew.
+    ///
+    /// W5 keeps this only for the mode-exit hard reset; a wanted **tier change**
+    /// goes through [`Self::end_police_dispatch`] so the car stays parked.
     fn withdraw_police_vehicle(&mut self, index: usize, reason: &str) {
         if index >= self.police_vehicles.len() {
             return;
@@ -3137,6 +3513,10 @@ impl GameApp {
         let player = self.player.controller.pos.to_array();
         let mut dismounts: Vec<(usize, Vec<Vec3>)> = Vec::new();
         for (index, actor) in self.police_vehicles.iter_mut().enumerate() {
+            // W5: an ended dispatch keeps its hull parked; nothing drives it.
+            if !actor.rules.is_live() {
+                continue;
+            }
             // A player who entered the hull owns its pose now.
             if actor.vehicle_id.is_some() && self.vehicles.driven == actor.vehicle_id {
                 continue;
@@ -3156,6 +3536,9 @@ impl GameApp {
         }
         for index in 0..self.police_vehicles.len() {
             let actor = &self.police_vehicles[index];
+            if !actor.rules.is_live() {
+                continue;
+            }
             if actor.vehicle_id.is_some() && self.vehicles.driven == actor.vehicle_id {
                 continue;
             }
@@ -3181,6 +3564,8 @@ impl GameApp {
             ));
             self.alert_gta_guards(self.player.controller.pos, 24.0);
         }
+        // W5: reclaim abandoned hulls that are far, unoccupied and unseen.
+        self.collect_police_hulls(dt);
     }
 
     /// Hands the parked hull from the route planner to the player: the body
@@ -3642,7 +4027,9 @@ impl GameApp {
                     self.match_state
                         .killfeed
                         .push((format!("WANTED {} STARS - {}", stars, tier.label()), 5.0));
-                    self.audio.play_2d(SoundId::Tinnitus, -10.0);
+                    // W4: a star change is a notification, not tinnitus. Use a
+                    // dry hitmarker sting so nothing rings like a struck wall.
+                    self.audio.play_2d(SoundId::HitmarkerBody, -10.0);
                 }
                 GtaEvent::HeatCleared => {
                     self.match_state
@@ -3796,13 +4183,28 @@ impl GameApp {
         // Phase 5: drive the responding police unit, park it, deploy the crew and
         // leave the hull as cover.
         self.tick_gta_police(dt);
+        // W1: low-heat approach -> challenge -> arrest, stepped on the crew the
+        // vehicle phase just deployed.
+        self.step_police_encounter(dt);
         // Phase 4a: spawn bodied bots for cohorts the rules just registered and
         // drop bodies whose cohort was wiped or whose event expired.
+        self.perf.stage_begin(Stage::Bots);
+        let bots_before = self.bots.iter().filter(|bot| bot.alive).count();
         self.sync_gta_gang_spawns();
         self.despawn_expired_gta_gangs();
         // Heat decay despawns bodies without an explicit event, so reconcile
         // every step; `sync` is a no-op while the tier is unchanged.
         self.sync_gta_response();
+        let bots_after = self.bots.iter().filter(|bot| bot.alive).count();
+        self.perf.stage_end();
+        if bots_after >= bots_before {
+            self.perf
+                .add(Counter::BotsSpawned, (bots_after - bots_before) as u64);
+        } else {
+            self.perf
+                .add(Counter::BotsRemoved, (bots_before - bots_after) as u64);
+        }
+        self.perf.set_gauge(Gauge::BotsAlive, bots_after as u32);
         self.update_gta_prompt();
         self.step_gta_prop_hold(dt);
         if self.player.hp <= 0.0 {
@@ -4224,6 +4626,7 @@ impl GameApp {
 
     /// Flushes wallet, reputation and stash through the GTA store.
     fn flush_gta_profile(&mut self) {
+        let started = Instant::now();
         let Some(gta) = self.mode_state.gta() else {
             return;
         };
@@ -4234,6 +4637,8 @@ impl GameApp {
         if let Err(err) = self.gta_stash.save_profile(&profile) {
             eprintln!("[gta] profile save failed: {err}");
         }
+        // W0: the synchronous JSON write is attributed to this event-driven path.
+        self.perf.record_stage(Stage::Persist, started.elapsed());
     }
 
     /// Single-player HUNT entry: one life, three sequential high-value targets,
@@ -5435,6 +5840,7 @@ impl GameApp {
             self.player.controller.vel = Vec3::ZERO;
         }
         let indoor = map.is_indoor(self.player.controller.eye_pos());
+        self.perf.stage_begin(Stage::Audio);
         self.audio.update_listener(
             self.player.controller.eye_pos(),
             self.player.right(),
@@ -5443,6 +5849,8 @@ impl GameApp {
         self.audio
             .set_acoustic_zone(acoustics::classify(self.player.controller.pos, indoor));
         self.audio.update(sim_dt);
+        self.perf.stage_end();
+        self.police_contact_shot = false;
         self.player.tick_medical(sim_dt);
         self.player
             .controller
@@ -5587,6 +5995,9 @@ impl GameApp {
         }
 
         if let Some(kind) = fired_kind {
+            // W1: a discharge this step is what the encounter sees; the aim cone
+            // decides whether it counts as firing *at* the officer.
+            self.police_contact_shot = true;
             self.player.combat_timer = 1.6;
             self.player.aim_blend = self.player.aim_blend.max(0.85);
             let s = kind.spec();
@@ -5769,7 +6180,8 @@ impl GameApp {
                             self.match_state
                                 .killfeed
                                 .push((format!("WANTED {} STARS - {}", stars, tier.label()), 5.0));
-                            self.audio.play_2d(SoundId::Tinnitus, -10.0);
+                            // W4: same dry sting as the queued path, never tinnitus.
+                            self.audio.play_2d(SoundId::HitmarkerBody, -10.0);
                         }
                     }
                 }
@@ -5939,12 +6351,14 @@ impl GameApp {
         // breakable street furniture. Ambient traffic runs on the lane network
         // with the parked / wrecked fleet feeding the lane blockages.
         self.vehicle_input = vehicle_input_from_input(&self.input, self.vehicles.driven.is_some());
+        self.perf.stage_begin(Stage::Vehicles);
         self.vehicles
             .step(&mut self.physics, sim_dt, self.vehicle_input);
         if self.vehicles.driven.is_some() {
             self.vehicles
                 .sweep_street_props(&mut self.physics, &mut self.street_props);
         }
+        self.perf.stage_end();
 
         // Physics, Destruction, Ballistics, Explosives (scaled by 10x bullet-time slowdown)
         self.physics.step();
@@ -6319,6 +6733,7 @@ impl GameApp {
         }
 
         let mut world_draws = Vec::with_capacity(512);
+        self.perf.stage_begin(Stage::CityChunks);
         map.append_world_draws(&self.destruction, &self.physics, &mut world_draws);
         let hero_draws = world_draws.len();
         // v0.2.3 C2 expansion city: 56 generated chunks (LOD0/LOD1 inside
@@ -6327,6 +6742,13 @@ impl GameApp {
         if let Some(city) = &self.city_map {
             city.append_world_draws(&mut world_draws);
         }
+        self.perf.stage_end();
+        self.perf.set_gauge(
+            Gauge::ChunksResident,
+            self.city_map
+                .as_ref()
+                .map_or(0, |city| city.chunks.len() as u32),
+        );
         let city_draws = world_draws.len() - hero_draws;
         // v0.2.3 drivable fleet + ambient traffic, culled to 180 m so the
         // expanded map keeps `visible_draws <= 650` from street level.
@@ -7231,8 +7653,31 @@ impl GameApp {
                 return true;
             }
         }
+        self.perf.stage_begin(Stage::RenderSubmit);
         renderer.render_frame(&cam, &frame, &occluders, &lights, &world_draws, &vm_draws);
+        self.perf.stage_end();
         self.last_draw_counts = (renderer.stats.world_draws, renderer.stats.visible_draws);
+        self.perf
+            .set_gauge(Gauge::WorldDraws, renderer.stats.world_draws as u32);
+        self.perf
+            .set_gauge(Gauge::VisibleDraws, renderer.stats.visible_draws as u32);
+        self.perf.set_gauge(
+            Gauge::ParticlesAlive,
+            renderer.weather.active_particles() as u32,
+        );
+        // Streaming/upload work is the difference since the previous frame.
+        let uploads = renderer.residency.uploads_total;
+        let evictions = renderer.residency.evictions_total;
+        self.perf.add(
+            Counter::ResidencyUploads,
+            uploads.saturating_sub(self.last_residency_uploads) as u64,
+        );
+        self.perf.add(
+            Counter::ResidencyEvictions,
+            evictions.saturating_sub(self.last_residency_evictions) as u64,
+        );
+        self.last_residency_uploads = uploads;
+        self.last_residency_evictions = evictions;
         false
     }
 
@@ -8041,6 +8486,8 @@ impl ApplicationHandler for GameApp {
                     .duration_since(self.last_frame_start)
                     .as_secs_f32();
                 self.last_frame_start = frame_start;
+                // W0: frame boundary. Counters restart, gauges persist.
+                self.perf.begin_frame(frame_dt * 1000.0);
                 if self.print_stats && self.screenshot_path.is_none() {
                     self.stats_time += frame_dt;
                     self.stats_frames += 1;
@@ -8054,6 +8501,11 @@ impl ApplicationHandler for GameApp {
                             self.last_draw_counts.1,
                             self.settings.quality.label(),
                         );
+                        if self.diagnostics_enabled {
+                            let mut report = String::with_capacity(768);
+                            let _ = self.perf.write_report(&mut report);
+                            print!("{report}");
+                        }
                         self.stats_time = 0.0;
                         self.stats_frames = 0;
                     }
@@ -8067,15 +8519,21 @@ impl ApplicationHandler for GameApp {
                 let (steps, _) = self.timestep.begin_frame();
                 let dt = self.timestep.fixed_dt;
                 if !editor_active {
+                    self.perf.set_sim_steps(steps as u16);
+                    let sim_clock = Instant::now();
                     for _ in 0..steps {
                         self.step_simulation(dt);
                     }
+                    self.perf
+                        .record_stage(Stage::FixedSimulation, sim_clock.elapsed());
                 }
                 self.input.end_frame();
                 if self.draw_frame(frame_dt) {
+                    self.perf.end_frame();
                     event_loop.exit();
                     return;
                 }
+                self.perf.end_frame();
                 if let Some(win) = &self.window {
                     win.request_redraw();
                 }
