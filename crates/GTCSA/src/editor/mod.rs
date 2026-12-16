@@ -308,6 +308,142 @@ impl EditOp {
     }
 }
 
+/// What the save path does with one retired or re-spelled id.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SaveRule {
+    /// Same entity, compiled spelling: the op stays valid as written and the
+    /// report records the compiled id it resolves to.
+    Respell,
+    /// The entity moved or was replaced: rewrite `id` and shift `pos` by the
+    /// displacement the published ledger row carries.
+    RebindWithDisplacement,
+    /// No replacement exists; the op is dropped and reported, never guessed.
+    Reject,
+}
+
+impl SaveRule {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Respell => "respell",
+            Self::RebindWithDisplacement => "rebind_with_displacement",
+            Self::Reject => "reject",
+        }
+    }
+}
+
+/// One row of the W4 saved-id migration table.
+///
+/// Every retired, aliased or moved id W1's compiled ledger publishes has an
+/// explicit disposition here, plus the rule the editor applies on the next
+/// save. The table is data only; the displacement itself is read from the
+/// compiled fixture, never typed twice.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SavedIdMigration {
+    /// Id a v0.2.4/v0.2.5 patch may still carry.
+    pub legacy_id: &'static str,
+    /// `moved` / `retired` / `alias` as the compiled ledger spells it.
+    pub disposition: &'static str,
+    /// Compiled id the op is rebound to.
+    pub replacement: &'static str,
+    /// What the save path does with the op.
+    pub save_rule: SaveRule,
+    /// Why the ledger retired or moved it.
+    pub reason: &'static str,
+}
+
+/// Four ids: two moved lots, one retired parking bay, one aliased tram stop.
+pub const SAVED_ID_MIGRATIONS: [SavedIdMigration; 4] = [
+    SavedIdMigration {
+        legacy_id: "lot:-2:-1:0",
+        disposition: "moved",
+        replacement: "v023/lot/-2,-1/0",
+        save_rule: SaveRule::Respell,
+        reason: "frontage edge re-cut against the revised Des Voeux centreline",
+    },
+    SavedIdMigration {
+        legacy_id: "lot:-2:-1:1",
+        disposition: "moved",
+        replacement: "v023/lot/-2,-1/1",
+        save_rule: SaveRule::Respell,
+        reason: "frontage edge re-cut against the revised Des Voeux centreline",
+    },
+    SavedIdMigration {
+        legacy_id: "car:slot_0028",
+        disposition: "retired",
+        replacement: "v024/slot/des_voeux_bay_0",
+        save_rule: SaveRule::Reject,
+        reason: "kerb realigned for the revised Des Voeux corridor; the bay is replaced by a published lay-by the editor does not regenerate",
+    },
+    SavedIdMigration {
+        legacy_id: "city_sheung_wan_market",
+        disposition: "alias",
+        replacement: "v024/stop/sheung_wan_market_junction",
+        save_rule: SaveRule::Respell,
+        reason: "the stop moves onto the published junction lane so traffic and police route by the compiled graph",
+    },
+];
+
+/// The migration row for a saved id, if the ledger retired or moved it.
+pub fn saved_id_migration(id: &str) -> Option<&'static SavedIdMigration> {
+    SAVED_ID_MIGRATIONS.iter().find(|row| row.legacy_id == id)
+}
+
+/// Compiles the v0.2.4 editor spelling into the W1 ledger spelling.
+///
+/// `lot:<cx>:<cz>:<n>` becomes `v023/lot/<cx>,<cz>/<n>` and `car:slot_NNNN`
+/// becomes `v023/parked/NNN`. Ids that are already compiled (`v023/…`,
+/// `v024/…`, `v026/…`) and placed ids keep their spelling. Returns `None` for
+/// a legacy id that cannot be parsed; the caller reports it instead of guessing.
+pub fn compiled_saved_id(id: &str) -> Option<String> {
+    if let Some(rest) = id.strip_prefix("lot:") {
+        let mut parts = rest.split(':');
+        let cx = parts.next()?.parse::<i16>().ok()?;
+        let cz = parts.next()?.parse::<i16>().ok()?;
+        let index = parts.next()?.parse::<u32>().ok()?;
+        if parts.next().is_some() {
+            return None;
+        }
+        return Some(format!("v023/lot/{cx},{cz}/{index}"));
+    }
+    if let Some(slot) = id.strip_prefix("car:slot_") {
+        let index = slot.parse::<u32>().ok()?;
+        return Some(format!("v023/parked/{index:03}"));
+    }
+    Some(id.to_string())
+}
+
+/// One rewritten op, kept for the HUD and the save-migration evidence.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MigratedOp {
+    pub from: String,
+    pub to: String,
+    pub rule: SaveRule,
+    pub disposition: &'static str,
+}
+
+/// Outcome of applying [`SAVED_ID_MIGRATIONS`] to a loaded patch.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SaveMigrationReport {
+    pub migrated: Vec<MigratedOp>,
+    /// Ops whose id resolves to nothing; the whole patch is refused.
+    pub rejected: Vec<String>,
+}
+
+impl SaveMigrationReport {
+    pub fn is_clean(&self) -> bool {
+        self.rejected.is_empty()
+    }
+
+    /// One-line HUD summary.
+    pub fn summary(&self) -> String {
+        format!(
+            "id migration: {} rewritten, {} rejected",
+            self.migrated.len(),
+            self.rejected.len()
+        )
+    }
+}
+
 /// The IDs a patch may target, plus the revision it was authored against.
 #[derive(Clone, Debug, Default)]
 pub struct LayoutTargets {

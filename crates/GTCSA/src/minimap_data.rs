@@ -6,7 +6,10 @@
 //! lot AABBs become building footprints, chunks become district shading and
 //! extraction / mission / fixer anchors become static markers.
 
-use crate::metamap::schema::{CityMetaMap, DistrictId, LaneKindTag, RoadClass};
+use crate::city_chunks::district_plan as plan;
+use crate::metamap::schema::{
+    CityMetaMap, DistrictId, LaneKindTag, RoadClass, sampled_station_table,
+};
 use engine_core::Aabb;
 use engine_render::{
     MinimapBounds, MinimapBuilding, MinimapData, MinimapDistrict, MinimapMarker, MinimapMarkerKind,
@@ -74,6 +77,10 @@ pub fn aabb_footprint(bounds: Aabb) -> Vec<Vec2> {
 
 /// Chunk rectangles grouped by district, so the full map shows the five C1
 /// districts without a hand-authored polygon file.
+/// Compatibility adapter: the CPU tests still exercise the centimetre-exact
+/// AABB/rectangle path; the shipped minimap now builds through
+/// [`build_compiled_minimap`].
+#[allow(dead_code)]
 pub fn city_district_polygons(map: &CityMetaMap) -> Vec<DistrictPolygon> {
     let size = map.chunk_size_m.max(1.0);
     map.chunks
@@ -101,6 +108,8 @@ pub fn city_district_polygons(map: &CityMetaMap) -> Vec<DistrictPolygon> {
 /// Junction connector lanes are dropped: they are 2–4 m stubs that would only
 /// thicken the crossroads, and keeping the 421 carriageway lanes under the
 /// renderer's `4096` vertex budget keeps the follow view crisp.
+/// Compatibility adapter used by the CPU minimap tests.
+#[allow(dead_code)]
 pub fn build_minimap_data(
     map: &CityMetaMap,
     building_aabbs: &[Aabb],
@@ -236,6 +245,294 @@ pub fn city_bounds() -> MinimapBounds {
 /// Full-map projection for a HUD panel, honouring the panel aspect ratio.
 pub fn fixed_projection(panel: engine_render::UiRect) -> MinimapProjection {
     MinimapProjection::fit(panel, city_bounds())
+}
+
+/// One compiled route polyline (`v025/route/<name>`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct CompiledRoute {
+    pub id: String,
+    pub kind: String,
+    pub points: Vec<Vec2>,
+}
+
+/// The compiled gameplay routes the minimap draws.
+///
+/// W1 publishes them in the compiled fixture; the adapter reads that document
+/// instead of re-deriving a route from two lane endpoints, so a bend survives.
+pub fn compiled_routes() -> Vec<CompiledRoute> {
+    let fixture = plan::compile().fixture_json();
+    let Ok(document) = serde_json::from_str::<serde_json::Value>(fixture) else {
+        return Vec::new();
+    };
+    let Some(rows) = document.get("routes").and_then(serde_json::Value::as_array) else {
+        return Vec::new();
+    };
+    rows.iter()
+        .filter_map(|row| {
+            let id = row.get("id")?.as_str()?.to_string();
+            let kind = row
+                .get("kind")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("walk")
+                .to_string();
+            let points: Vec<Vec2> = row
+                .get("points")?
+                .as_array()?
+                .iter()
+                .filter_map(|point| {
+                    let values = point.as_array()?;
+                    Some(Vec2::new(
+                        values.first()?.as_f64()? as f32,
+                        values.get(1)?.as_f64()? as f32,
+                    ))
+                })
+                .collect();
+            (points.len() >= 2).then_some(CompiledRoute { id, kind, points })
+        })
+        .collect()
+}
+
+/// Compiled id of one 128 m city chunk (`hk026:chunk:<cx>,<cz>`).
+pub fn compiled_chunk_id(coord: (i16, i16)) -> String {
+    format!("hk026:chunk:{},{}", coord.0, coord.1)
+}
+
+/// Compiled surface under `pos`, sampled from W1's shared station table.
+///
+/// This is the only place the minimap names a surface: it samples the published
+/// 4 m station grid, never an inline coordinate or a hand-typed surface table.
+pub fn compiled_surface_at(pos: Vec2, tolerance_m: f32) -> Option<&'static str> {
+    let tolerance_sq = tolerance_m.max(0.0) * tolerance_m.max(0.0);
+    sampled_station_table()
+        .rows
+        .iter()
+        .filter_map(|row| {
+            let (x, z) = (row.pos[0], row.pos[2]);
+            let distance_sq = (x - pos.x) * (x - pos.x) + (z - pos.y) * (z - pos.y);
+            (distance_sq <= tolerance_sq).then_some((distance_sq, row.surface_id.as_str()))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, surface)| surface)
+}
+
+/// Static markers resolved strictly through W1's compiled ledger ids.
+///
+/// The ids are the catalogue's semantic ids; the positions come from the
+/// compiled ledger row, so a moved district rebinds one row instead of the host
+/// reading a raw coordinate array. A missing id is an error, never a fallback.
+pub const COMPILED_MARKER_IDS: [(&str, bool); 14] = [
+    ("exfil_midlevels_helipad", true),
+    ("exfil_star_ferry_tunnel", true),
+    ("exfil_mtr_emergency_exit", true),
+    ("fixer_auntie_mei", false),
+    ("fixer_kieran_vance", false),
+    ("fixer_zero_nine", false),
+    ("fixer_big_fai", false),
+    // The ten high-value loot anchors ride the ledger for the same reason.
+    ("loot_colonial_bank_vault", false),
+    ("loot_tram_depot_cashbox", false),
+    ("loot_wet_market_reserve", false),
+    ("loot_midlevels_mezzanine", false),
+    ("loot_midlevels_skybridge", false),
+    ("loot_lkf_bar_backroom", false),
+    ("loot_helipad_supply_crate", false),
+];
+
+/// Markers resolved through the compiled ledger, filtered by the owner selector.
+pub fn compiled_markers(
+    selector: &crate::w4_manifest::DistrictSelector,
+) -> Result<Vec<MapMarker>, String> {
+    let compiled = plan::compile();
+    let mut markers = Vec::with_capacity(COMPILED_MARKER_IDS.len());
+    for (id, extraction) in COMPILED_MARKER_IDS {
+        let row = compiled
+            .ledger_row(id)
+            .ok_or_else(|| format!("{id}: compiled ledger row missing"))?;
+        let pos = row
+            .pos
+            .ok_or_else(|| format!("{id}: compiled ledger row has no position"))?;
+        if let Some(district) = compiled_district_at(pos.x, pos.z) {
+            if !selector.permits(district) {
+                continue;
+            }
+        }
+        markers.push(MapMarker {
+            pos,
+            kind: if extraction {
+                MinimapMarkerKind::Extraction
+            } else {
+                MinimapMarkerKind::Poi
+            },
+        });
+    }
+    Ok(markers)
+}
+
+/// District owner of the compiled chunk containing `(x, z)`, by containment.
+pub fn compiled_district_at(x: f32, z: f32) -> Option<&'static str> {
+    plan::compile().districts.chunks.iter().find_map(|row| {
+        let [min_x, min_z, max_x, max_z] = row.rect_xz.unwrap_or_else(|| {
+            let (cx, cz) = row.coord;
+            let origin_x = f32::from(cx) * 128.0;
+            let origin_z = f32::from(cz) * 128.0;
+            [origin_x, origin_z, origin_x + 128.0, origin_z + 128.0]
+        });
+        (x >= min_x && x < max_x && z >= min_z && z < max_z).then_some(row.district.as_str())
+    })
+}
+
+/// The compiled ids one minimap document was built from.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CompiledMinimapIndex {
+    /// 60 chunk ids (`hk026:chunk:<cx>,<cz>`) unless a district was rejected.
+    pub chunk_ids: Vec<String>,
+    /// Compiled metamap lane ids (`road:<id>`) that survived the selector.
+    pub lane_ids: Vec<String>,
+    /// Compiled route ids (`v025/route/<name>`) that survived the selector.
+    pub route_ids: Vec<String>,
+    /// Marker ids resolved through the ledger.
+    pub marker_ids: Vec<String>,
+    /// Districts the owner selector switched off.
+    pub rejected_districts: Vec<String>,
+}
+
+/// Builds the minimap document from W1's compiled district rows.
+///
+/// District shading comes from `districts.chunks` (ids and `rect_xz`), roads
+/// from the compiled metamap lanes attributed to their owner district, and
+/// markers from [`compiled_markers`]. No consumer recomputes a district polygon
+/// from a coordinate constant.
+pub fn build_compiled_minimap(
+    selector: &crate::w4_manifest::DistrictSelector,
+    map: &CityMetaMap,
+    building_aabbs: &[Aabb],
+) -> Result<(MinimapData, CompiledMinimapIndex), String> {
+    let compiled = plan::compile();
+    let mut index = CompiledMinimapIndex {
+        rejected_districts: selector.rejected().map(str::to_string).collect(),
+        ..CompiledMinimapIndex::default()
+    };
+    let mut districts = Vec::new();
+    for row in &compiled.districts.chunks {
+        if !selector.permits(&row.district) {
+            continue;
+        }
+        let [min_x, min_z, max_x, max_z] = row.rect_xz.unwrap_or_else(|| {
+            let (cx, cz) = row.coord;
+            let origin_x = f32::from(cx) * 128.0;
+            let origin_z = f32::from(cz) * 128.0;
+            [origin_x, origin_z, origin_x + 128.0, origin_z + 128.0]
+        });
+        index.chunk_ids.push(compiled_chunk_id(row.coord));
+        districts.push(DistrictPolygon {
+            name: DistrictId::from_wire(&row.district)
+                .map(district_label)
+                .unwrap_or("CITY")
+                .to_string(),
+            tint: DistrictId::from_wire(&row.district)
+                .map(district_tint)
+                .unwrap_or([0.12, 0.12, 0.12, 0.55]),
+            polygon: vec![
+                Vec2::new(min_x, min_z),
+                Vec2::new(max_x, min_z),
+                Vec2::new(max_x, max_z),
+                Vec2::new(min_x, max_z),
+            ],
+        });
+    }
+    let mut roads = Vec::with_capacity(map.lanes.len());
+    for lane in &map.lanes {
+        if lane.lane_kind == LaneKindTag::Junction {
+            continue;
+        }
+        if !selector.permits(lane.district.wire_id()) {
+            continue;
+        }
+        let mut points = lane
+            .control_points
+            .iter()
+            .map(|p| Vec2::new(p[0], p[2]))
+            .collect::<Vec<_>>();
+        if points.len() < 2
+            && let Some((start, end)) = map.lane_ends(lane.id)
+        {
+            points = vec![Vec2::new(start.x, start.z), Vec2::new(end.x, end.z)];
+        }
+        points.retain(|p| p.is_finite());
+        if points.len() < 2 {
+            continue;
+        }
+        index.lane_ids.push(format!("road:{}", lane.id));
+        roads.push(MinimapRoad {
+            points,
+            class: road_class(lane.class),
+            width_m: (lane.width_m * 2.0).max(road_class(lane.class).default_width_m() * 0.4),
+        });
+    }
+    // Compiled through-routes: their multi-point polylines keep the bend the
+    // two-endpoint lane document cannot express.
+    for route in compiled_routes() {
+        let crosses_rejected = route.points.iter().any(|point| {
+            compiled_district_at(point.x, point.y)
+                .is_some_and(|district| !selector.permits(district))
+        });
+        if crosses_rejected {
+            continue;
+        }
+        index.route_ids.push(route.id);
+        roads.push(MinimapRoad {
+            points: route.points,
+            class: if route.kind == "taxi" {
+                MinimapRoadClass::Arterial
+            } else {
+                MinimapRoadClass::UrbanMain
+            },
+            width_m: if route.kind == "taxi" { 9.0 } else { 4.0 },
+        });
+    }
+    let buildings = building_aabbs
+        .iter()
+        .filter(|bounds| {
+            compiled_district_at(
+                (bounds.min.x + bounds.max.x) * 0.5,
+                (bounds.min.z + bounds.max.z) * 0.5,
+            )
+            .is_none_or(|district| selector.permits(district))
+        })
+        .map(|bounds| MinimapBuilding {
+            footprint: aabb_footprint(*bounds),
+            height_m: (bounds.max.y - bounds.min.y).max(0.0),
+        })
+        .collect();
+    let markers = compiled_markers(selector)?;
+    index.marker_ids = COMPILED_MARKER_IDS
+        .iter()
+        .filter(|(id, _)| compiled.ledger_row(id).is_some())
+        .map(|(id, _)| (*id).to_string())
+        .collect();
+    let data = MinimapData {
+        revision: 2,
+        roads,
+        lanes: Vec::new(),
+        buildings,
+        districts: districts
+            .iter()
+            .map(|district| MinimapDistrict {
+                name: district.name.clone(),
+                polygon: district.polygon.clone(),
+                tint: district.tint,
+            })
+            .collect(),
+        markers: markers
+            .iter()
+            .filter(|marker| marker.pos.is_finite())
+            .map(|marker| MinimapMarker {
+                pos: Vec2::new(marker.pos.x, marker.pos.z),
+                kind: marker.kind,
+            })
+            .collect(),
+    };
+    Ok((data, index))
 }
 
 #[cfg(test)]
@@ -406,5 +703,141 @@ mod tests {
         let city = city_bounds();
         assert!(bounds.contains(city.min));
         assert!(bounds.contains(city.max));
+    }
+
+    #[test]
+    fn compiled_ids_drive_the_minimap_and_one_switch_keeps_the_other_four() {
+        use crate::w4_manifest::DistrictSelector;
+
+        let map = city_metamap();
+        let (all_data, all_index) =
+            build_compiled_minimap(&DistrictSelector::all_enabled(), map, &[]).expect("compiled");
+        assert_eq!(all_index.chunk_ids.len(), 60, "60 compiled chunk ids");
+        assert_eq!(all_index.chunk_ids[0], compiled_chunk_id((-3, -2)));
+        assert!(all_index.lane_ids.len() > 300, "metamap lane ids survive");
+        assert_eq!(
+            all_index.marker_ids.len(),
+            14,
+            "every marker resolves by id"
+        );
+        assert_eq!(all_data.markers.len(), 14);
+        assert_eq!(
+            all_data.districts.len(),
+            60,
+            "one polygon per compiled chunk"
+        );
+        assert_eq!(
+            build_minimap_overview(&all_data).districts.len(),
+            5,
+            "the overview merges the five compiled owners"
+        );
+
+        let rejected = DistrictSelector::reject("sheung_wan").expect("rehearsal reject");
+        assert_eq!(rejected.rejected().collect::<Vec<_>>(), vec!["sheung_wan"]);
+        let (_, rejected_index) = build_compiled_minimap(&rejected, map, &[]).expect("rejected");
+        assert_eq!(
+            rejected_index.chunk_ids.len(),
+            52,
+            "D1's eight chunks are off"
+        );
+        assert_eq!(rejected_index.rejected_districts, vec!["sheung_wan"]);
+        for district in ["central", "admiralty", "wan_chai", "mid_levels"] {
+            assert!(rejected.permits(district), "{district} keeps loading");
+        }
+        assert!(!rejected.permits("sheung_wan"));
+        // The compiled world is untouched: one switch hides a district, it does
+        // not roll the other four (or the integration) back.
+        assert_eq!(plan::compile().districts.accepted.len(), 5);
+        assert_eq!(plan::compile().districts.chunks.len(), 60);
+    }
+
+    #[test]
+    fn minimap_projection_follows_the_compiled_bend_and_names_the_surface() {
+        let routes = compiled_routes();
+        let route = routes
+            .iter()
+            .find(|route| route.id == "v025/route/des_voeux_taxi")
+            .expect("compiled taxi route");
+        let first = *route.points.first().unwrap();
+        let last = *route.points.last().unwrap();
+        let chord = last - first;
+        let chord_len = chord.length();
+        let sagitta = route
+            .points
+            .iter()
+            .map(|point| {
+                let offset = *point - first;
+                let t = (offset.dot(chord) / (chord_len * chord_len)).clamp(0.0, 1.0);
+                (offset - chord * t).length()
+            })
+            .fold(0.0f32, f32::max);
+        assert!(
+            sagitta > 20.0,
+            "the compiled route actually bends: {sagitta}"
+        );
+
+        let panel = engine_render::UiRect {
+            x: 0.0,
+            y: 0.0,
+            w: 256.0,
+            h: 256.0,
+        };
+        let projection = fixed_projection(panel);
+        let projected: Vec<Vec2> = route
+            .points
+            .iter()
+            .map(|p| projection.project(*p))
+            .collect();
+        assert!(
+            projected
+                .iter()
+                .all(|p| p.x >= panel.x - 1.0 && p.x <= panel.right() + 1.0),
+            "projected bend stays inside the panel"
+        );
+        assert!(
+            projected
+                .iter()
+                .all(|p| p.y >= panel.y - 1.0 && p.y <= panel.bottom() + 1.0)
+        );
+        let screen_first = projected[0];
+        let screen_last = *projected.last().unwrap();
+        let screen_chord = screen_last - screen_first;
+        let screen_sagitta = projected
+            .iter()
+            .map(|point| {
+                let offset = *point - screen_first;
+                let len_sq = screen_chord.length_squared().max(1e-6);
+                let t = (offset.dot(screen_chord) / len_sq).clamp(0.0, 1.0);
+                (offset - screen_chord * t).length()
+            })
+            .fold(0.0f32, f32::max);
+        assert!(
+            screen_sagitta > 2.0,
+            "the projection keeps the bend instead of a chord: {screen_sagitta}"
+        );
+
+        let bend = route
+            .points
+            .iter()
+            .max_by(|a, b| {
+                let offset_a = **a - first;
+                let offset_b = **b - first;
+                let t_a = (offset_a.dot(chord) / (chord_len * chord_len)).clamp(0.0, 1.0);
+                let t_b = (offset_b.dot(chord) / (chord_len * chord_len)).clamp(0.0, 1.0);
+                (offset_a - chord * t_a)
+                    .length()
+                    .total_cmp(&(offset_b - chord * t_b).length())
+            })
+            .unwrap();
+        let surface = compiled_surface_at(*bend, 12.0).expect("station table names the bend");
+        assert!(
+            surface.starts_with("hk026:surface:"),
+            "surface is a compiled id: {surface}"
+        );
+        assert_eq!(
+            compiled_surface_at(*bend, 12.0),
+            Some(surface),
+            "surface naming is deterministic"
+        );
     }
 }

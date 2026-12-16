@@ -69,7 +69,6 @@ use crate::metamap::spatial_index::{LaneObstacle, LaneSpatialIndex};
 use crate::metamap::traffic_ai::{
     AmbientArchetype, AmbientContext, AmbientTrafficPool, LaneNetwork, TrafficQuality,
 };
-use crate::minimap_data::{DistrictPolygon, MapMarker, build_minimap_data};
 use crate::modes::{
     AlarmKind, ArmoredTransport, CohortSpec, GangFaction, GtaEvent, GtaResponse, GtaStashStore,
     GtaState, HUNT_STAGE_BREAK_SECS, HUNT_STARTING_BOUNTY, HoldTimer, HuntEvent, HuntPhase,
@@ -431,6 +430,8 @@ struct GameApp {
     editor_output: Option<std::path::PathBuf>,
     /// `--editor-focus <id>` frames and selects an entity on boot (captures).
     editor_focus: Option<String>,
+    /// One switch per accepted district for the W4 manifest owner selector.
+    district_selector: crate::w4_manifest::DistrictSelector,
     /// Unit-box proxy mesh uploaded for the flat editor path.
     editor_mesh: usize,
     /// Flat material bound by every editor proxy draw.
@@ -562,6 +563,8 @@ impl GameApp {
         let mut editor_requested = false;
         let mut editor_output: Option<std::path::PathBuf> = None;
         let mut editor_focus: Option<String> = None;
+        // W3 W4: repeated `--district-off <id>` rejects one district per flag.
+        let mut district_rejections: Vec<String> = Vec::new();
         let mut ai = 1;
         while ai < args.len() {
             match args[ai].as_str() {
@@ -1009,9 +1012,32 @@ impl GameApp {
                     view_mode = ViewMode::Thermal;
                     ai += 1;
                 }
+                "--district-off" if ai + 1 < args.len() => {
+                    district_rejections.push(args[ai + 1].clone());
+                    ai += 2;
+                }
+                "--district-off" => {
+                    eprintln!("[w4] --district-off needs a district id");
+                    ai += 1;
+                }
                 _ => ai += 1,
             }
         }
+        // W3 W4: the host-only environment selector plus the CLI rejections.
+        let mut district_selector = crate::w4_manifest::DistrictSelector::from_env()
+            .unwrap_or_else(|err| {
+                eprintln!("[w4] {err}; every district stays enabled");
+                crate::w4_manifest::DistrictSelector::all_enabled()
+            });
+        for district in &district_rejections {
+            district_selector = district_selector
+                .set(district, false)
+                .unwrap_or_else(|err| {
+                    eprintln!("[w4] --district-off: {err}");
+                    crate::w4_manifest::DistrictSelector::all_enabled()
+                });
+        }
+        println!("[w4] {}", district_selector.summary());
         if test_hp {
             player.set_max_hp(10_000.0);
             println!("[test] player HP set to 10000");
@@ -1230,6 +1256,7 @@ impl GameApp {
             editor_focus,
             editor_mesh: usize::MAX,
             editor_material: 0,
+            district_selector,
         };
         // The stored outfit seeds the local player; profiles written before
         // v0.2.3 fall back to the default cap + courier backpack look.
@@ -2652,28 +2679,52 @@ impl GameApp {
             quality.label()
         );
 
-        // Minimap document: metamap lanes + C2 lots + anchor markers, baked once.
-        let mut markers: Vec<MapMarker> = crate::map_hk_cyberpunk::extraction_anchors()
-            .iter()
-            .map(|anchor| MapMarker {
-                pos: anchor.pos,
-                kind: engine_render::MinimapMarkerKind::Extraction,
-            })
-            .collect();
-        for fixer in crate::map_hk_cyberpunk::v022_gta_anchors::fixers() {
-            markers.push(MapMarker {
-                pos: fixer.anchor.pos,
-                kind: engine_render::MinimapMarkerKind::Poi,
-            });
+        // Minimap document: W1's compiled district rows and ledger ids, filtered
+        // by the manifest owner selector. No marker position is read from a raw
+        // anchor array, and no district polygon is recomputed from a constant.
+        match crate::w4_manifest::preflight_map_inputs() {
+            Ok(inputs) => println!(
+                "[w4] packaged inputs fixture={} digest={} chunks={} parcels={} entrances={} matches={}/{}/{}",
+                inputs.fixture.display(),
+                inputs.digest,
+                inputs.chunks,
+                inputs.parcels,
+                inputs.entrances,
+                inputs.chunks_match,
+                inputs.parcels_match,
+                inputs.entrances_match
+            ),
+            Err(err) => {
+                println!("[w4] FATAL packaged map inputs: {err}");
+                std::process::exit(1);
+            }
         }
-        let districts: Vec<DistrictPolygon> = crate::minimap_data::city_district_polygons(meta);
-        let lots = crate::city_chunks::building_lot_aabbs();
-        self.minimap_data = build_minimap_data(meta, &lots, &districts, &markers);
+        let (minimap_data, minimap_index) = crate::minimap_data::build_compiled_minimap(
+            &self.district_selector,
+            meta,
+            &crate::city_chunks::building_lot_aabbs(),
+        )
+        .unwrap_or_else(|err| {
+            println!("[w4] FATAL compiled minimap ids: {err}");
+            std::process::exit(1);
+        });
+        self.minimap_data = minimap_data;
         // The `Fixed` full map draws a coarse document so the 136 px panel stays
         // inside the renderer's vertex budget instead of clipping.
         self.minimap_overview = crate::minimap_data::build_minimap_overview(&self.minimap_data);
         self.minimap_renderer =
             engine_render::MinimapRenderer::new(engine_render::MinimapStyle::default());
+        println!(
+            "[w4] compiled ids minimap chunks={} lanes={} markers={} districts={} off={:?}",
+            minimap_index.chunk_ids.len(),
+            minimap_index.lane_ids.len(),
+            minimap_index.marker_ids.len(),
+            crate::w4_manifest::DISTRICTS
+                .iter()
+                .filter(|district| self.district_selector.permits(district))
+                .count(),
+            minimap_index.rejected_districts
+        );
         println!(
             "[minimap] roads={} buildings={} districts={} markers={} overview_roads={}",
             self.minimap_data.roads.len(),
@@ -7835,7 +7886,11 @@ impl GameApp {
         };
         let paths = crate::editor::runtime::EditorPaths::resolve(self.editor_output.clone());
         let cohorts = crate::editor::runtime::cohort_sources();
-        let mut editor = crate::editor::runtime::EditorRuntime::load(paths, &cohorts)?;
+        let mut editor = crate::editor::runtime::EditorRuntime::load_with_selector(
+            paths,
+            &cohorts,
+            Some(&self.district_selector),
+        )?;
 
         // The flat path has its own material list; one neutral material plus a
         // per-draw tint covers every proxy colour without touching the game's
@@ -9470,6 +9525,389 @@ fn gta_objective_anchor_id(mission: MissionId, stage: u32) -> Option<&'static st
 fn gta_objective_anchor(mission: MissionId, stage: u32) -> Option<Vec3> {
     let id = gta_objective_anchor_id(mission, stage)?;
     crate::map_hk_cyberpunk::v022_gta_anchors::anchor_by_id(id).map(|anchor| anchor.pos)
+}
+
+/// v0.2.6 W3 W4: manifest owner selector and packaged map-input preflight.
+///
+/// One switch per accepted district lets QA reject a district without rolling
+/// back the other four: `permits(district)` gates the minimap document, the
+/// editor world and the packaged preflight, while the compiled world keeps all
+/// five (the data is never destroyed by the switch).
+mod w4_manifest {
+    use std::path::PathBuf;
+
+    /// The five accepted districts, in D1-D5 order.
+    pub const DISTRICTS: [&'static str; 5] = [
+        "sheung_wan",
+        "central",
+        "admiralty",
+        "wan_chai",
+        "mid_levels",
+    ];
+
+    /// `GTCSA_DISTRICT_OWNER_SELECTOR="sheung_wan=off,central=on"` (host only).
+    pub const SELECTOR_ENV: &str = "GTCSA_DISTRICT_OWNER_SELECTOR";
+
+    /// One switch per district; the default permits all five.
+    #[derive(Clone, Debug, Default, PartialEq, Eq)]
+    pub struct DistrictSelector {
+        rejected: Vec<&'static str>,
+    }
+
+    impl DistrictSelector {
+        /// All five districts enabled.
+        pub fn all_enabled() -> Self {
+            Self::default()
+        }
+
+        /// Parses the host-only environment selector. Unknown names are errors,
+        /// and rejecting all five is refused: a build with no district is not a
+        /// useful rehearsal.
+        pub fn from_env() -> Result<Self, String> {
+            let Ok(value) = std::env::var(SELECTOR_ENV) else {
+                return Ok(Self::all_enabled());
+            };
+            let mut selector = Self::all_enabled();
+            for part in value.split(',') {
+                let part = part.trim();
+                if part.is_empty() {
+                    continue;
+                }
+                let (name, enabled) = match part.split_once('=') {
+                    Some((name, flag)) => (name.trim(), flag.trim() != "off"),
+                    None => (part, false),
+                };
+                if !DISTRICTS.contains(&name) {
+                    return Err(format!(
+                        "{SELECTOR_ENV}: '{name}' is not one of {}",
+                        DISTRICTS.join(", ")
+                    ));
+                }
+                selector = selector.set(name, enabled)?;
+            }
+            Ok(selector)
+        }
+
+        /// Rejects exactly one district (the rehearsal switch).
+        #[allow(dead_code)]
+        pub fn reject(district: &str) -> Result<Self, String> {
+            Self::all_enabled().set(district, false)
+        }
+
+        /// Sets one district on or off, refusing to disable every district.
+        pub fn set(mut self, district: &str, enabled: bool) -> Result<Self, String> {
+            let Some(canonical) = DISTRICTS.iter().copied().find(|id| *id == district) else {
+                return Err(format!(
+                    "'{district}' is not one of {}",
+                    DISTRICTS.join(", ")
+                ));
+            };
+            self.rejected.retain(|id| *id != canonical);
+            if !enabled {
+                self.rejected.push(canonical);
+            }
+            if self.rejected.len() == DISTRICTS.len() {
+                return Err("the owner selector cannot reject all five districts".into());
+            }
+            Ok(self)
+        }
+
+        /// True when the district's detail and routes may be consumed.
+        pub fn permits(&self, district: &str) -> bool {
+            !self.rejected.iter().any(|id| *id == district)
+        }
+
+        /// Rejected districts, D1-D5 order.
+        pub fn rejected(&self) -> impl Iterator<Item = &'static str> + '_ {
+            DISTRICTS
+                .iter()
+                .copied()
+                .filter(|district| !self.permits(district))
+        }
+
+        /// One-line startup/HUD summary.
+        pub fn summary(&self) -> String {
+            format!(
+                "owner selector: {}/{} districts on (off: {})",
+                DISTRICTS.len() - self.rejected.len(),
+                DISTRICTS.len(),
+                {
+                    let off: Vec<&str> = self.rejected().collect();
+                    if off.is_empty() {
+                        "none".to_string()
+                    } else {
+                        off.join(", ")
+                    }
+                }
+            )
+        }
+    }
+
+    /// Headless rehearsal: rejects one district and reports that the minimap,
+    /// the editor and the packaged inputs all keep the other four.
+    ///
+    /// This runs before any GPU/event-loop work, so a machine with no Vulkan ICD
+    /// can still record the owner-selector evidence.
+    pub fn district_rehearsal(reject: &str) -> Result<String, String> {
+        let selector = DistrictSelector::reject(reject)?;
+        let (_, index) = crate::minimap_data::build_compiled_minimap(
+            &selector,
+            crate::city_chunks::geography::city_metamap(),
+            &crate::city_chunks::building_lot_aabbs(),
+        )?;
+        let metamap = crate::runtime_paths::asset_path("assets/maps/hk_downtown/metamap.json");
+        let lots = crate::runtime_paths::asset_path("assets/maps/hk_downtown/building_lots.json");
+        let mut world = crate::editor::world::EditorWorld::load_from_paths(&metamap, &lots, &[])?;
+        let hidden = world.apply_district_selector(|district| selector.permits(district));
+        let inputs = preflight_map_inputs()?;
+        let visible_districts = world
+            .entities()
+            .filter_map(|entity| world.district_of(entity))
+            .collect::<std::collections::BTreeSet<_>>();
+        if visible_districts.contains(reject) {
+            return Err(format!("{reject} still has visible detail"));
+        }
+        for district in DISTRICTS.iter().filter(|district| **district != reject) {
+            if !visible_districts.contains(district) {
+                return Err(format!(
+                    "{district} lost all detail after rejecting {reject}"
+                ));
+            }
+        }
+        Ok(format!(
+            "rehearsal reject={reject} -> {} | minimap chunks={} lanes={} routes={} markers={} | editor entities={} hidden={} districts={:?} | packaged chunks={} parcels={} entrances={} match={}/{}/{}",
+            selector.summary(),
+            index.chunk_ids.len(),
+            index.lane_ids.len(),
+            index.route_ids.len(),
+            index.marker_ids.len(),
+            world.entities().count(),
+            hidden,
+            visible_districts,
+            inputs.chunks,
+            inputs.parcels,
+            inputs.entrances,
+            inputs.chunks_match,
+            inputs.parcels_match,
+            inputs.entrances_match
+        ))
+    }
+
+    /// Map documents the packaged executable resolved through `assets/`.
+    #[derive(Clone, Debug)]
+    pub struct PackagedMapInputs {
+        pub metamap: PathBuf,
+        pub lots: PathBuf,
+        pub fixture: PathBuf,
+        pub digest: String,
+        pub chunks: usize,
+        pub parcels: usize,
+        pub entrances: usize,
+        pub chunks_match: bool,
+        pub parcels_match: bool,
+        pub entrances_match: bool,
+    }
+
+    /// Resolves the three map inputs next to the packaged executable and proves
+    /// the shipped fixture is the compiled one.
+    ///
+    /// Every path goes through [`crate::runtime_paths`]; no source-tree path and
+    /// no private reference art is read. A missing input or a digest mismatch is
+    /// an error, never a silent fallback.
+    pub fn preflight_map_inputs() -> Result<PackagedMapInputs, String> {
+        preflight_map_inputs_at(crate::runtime_paths::RuntimePaths::global())
+    }
+
+    /// Preflight against an explicit resolver (the packaged-run test builds a
+    /// throwaway `dist/` and drives this without touching the dev tree).
+    pub fn preflight_map_inputs_at(
+        paths: &crate::runtime_paths::RuntimePaths,
+    ) -> Result<PackagedMapInputs, String> {
+        use crate::city_chunks::district_plan;
+
+        let mut missing = Vec::new();
+        let mut resolve = |relative: &str| {
+            paths.resolve(relative).unwrap_or_else(|| {
+                missing.push(relative.to_string());
+                paths.root().join(relative)
+            })
+        };
+        let metamap = resolve("assets/maps/hk_downtown/metamap.json");
+        let lots = resolve("assets/maps/hk_downtown/building_lots.json");
+        let fixture = resolve("assets/maps/hk_downtown/v024_world_fixture.json");
+        if !missing.is_empty() {
+            return Err(format!(
+                "packaged map inputs missing under {}: {}",
+                paths.root().display(),
+                missing.join(", ")
+            ));
+        }
+
+        let text = std::fs::read_to_string(&fixture)
+            .map_err(|err| format!("{}: {err}", fixture.display()))?;
+        let document: serde_json::Value = serde_json::from_str(&text)
+            .map_err(|err| format!("{}: not JSON: {err}", fixture.display()))?;
+        let digest = document
+            .get("digest")
+            .and_then(serde_json::Value::as_str)
+            .ok_or_else(|| format!("{}: no compiled digest", fixture.display()))?
+            .to_string();
+        let compiled = district_plan::compile();
+        if digest != compiled.digest() {
+            return Err(format!(
+                "{}: digest {digest} is not the compiled {}",
+                fixture.display(),
+                compiled.digest()
+            ));
+        }
+        let districts = document
+            .get("districts")
+            .ok_or_else(|| format!("{}: no districts block", fixture.display()))?;
+        let count = |key: &str| {
+            districts
+                .get(key)
+                .and_then(serde_json::Value::as_array)
+                .map_or(0, Vec::len)
+        };
+        let chunks = count("chunks");
+        let parcels = count("parcels");
+        let entrances = count("entrances");
+        Ok(PackagedMapInputs {
+            metamap,
+            lots,
+            fixture,
+            digest,
+            chunks,
+            parcels,
+            entrances,
+            chunks_match: chunks == compiled.districts.chunks.len(),
+            parcels_match: parcels == compiled.districts.parcels.len(),
+            entrances_match: entrances == compiled.districts.entrances.len(),
+        })
+    }
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn one_switch_per_district_keeps_the_other_four_on() {
+            let rejected = DistrictSelector::reject("sheung_wan").expect("rehearsal");
+            assert_eq!(rejected.rejected().collect::<Vec<_>>(), vec!["sheung_wan"]);
+            for district in ["central", "admiralty", "wan_chai", "mid_levels"] {
+                assert!(rejected.permits(district), "{district} stays on");
+            }
+            assert!(!rejected.permits("sheung_wan"));
+            assert!(rejected.summary().contains("4/5"));
+
+            assert!(DistrictSelector::all_enabled().set("d1", false).is_err());
+            let mut all_off = DistrictSelector::all_enabled();
+            for district in DISTRICTS {
+                match all_off.set(district, false) {
+                    Ok(next) => all_off = next,
+                    Err(err) => {
+                        assert!(err.contains("all five"), "{err}");
+                        return;
+                    }
+                }
+            }
+            panic!("rejecting every district must be refused");
+        }
+
+        #[test]
+        fn host_consumers_share_one_compiled_id_set() {
+            use crate::city_chunks::district_plan;
+            use crate::editor::compiled_saved_id;
+
+            let compiled = district_plan::compile();
+            let selector = DistrictSelector::all_enabled();
+            let (_, index) = crate::minimap_data::build_compiled_minimap(
+                &selector,
+                crate::city_chunks::geography::city_metamap(),
+                &[],
+            )
+            .expect("compiled minimap");
+            assert_eq!(index.chunk_ids.len(), compiled.districts.chunks.len());
+
+            let metamap = crate::runtime_paths::asset_path("assets/maps/hk_downtown/metamap.json");
+            let lots =
+                crate::runtime_paths::asset_path("assets/maps/hk_downtown/building_lots.json");
+            let world = crate::editor::world::EditorWorld::load_from_paths(&metamap, &lots, &[])
+                .expect("editor world");
+            assert_eq!(world.districts, compiled.districts.accepted);
+            let resolved = world
+                .all_entities()
+                .filter(|entity| entity.kind == crate::editor::EntityKind::Building)
+                .filter(|entity| {
+                    compiled_saved_id(&entity.id)
+                        .and_then(|id| compiled.ledger_row(&id).map(|_| ()))
+                        .is_some()
+                })
+                .count();
+            assert!(
+                resolved >= 200,
+                "editor lot ids resolve through the compiled ledger: {resolved}"
+            );
+            assert!(
+                world.retired_slots >= 1,
+                "the retired bay is skipped, not moved"
+            );
+
+            let inputs = preflight_map_inputs().expect("packaged preflight");
+            assert_eq!(inputs.chunks, compiled.districts.chunks.len());
+            assert_eq!(inputs.parcels, compiled.districts.parcels.len());
+            assert_eq!(inputs.entrances, compiled.districts.entrances.len());
+            assert_eq!(
+                crate::minimap_data::COMPILED_MARKER_IDS.len(),
+                index.marker_ids.len(),
+                "the minimap resolves every ledger marker id"
+            );
+        }
+
+        #[test]
+        fn packaged_dist_resolves_the_compiled_fixture_without_the_dev_tree() {
+            let dist = std::env::temp_dir().join(format!(
+                "gtcsa_w4_manifest_{}_{}",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_nanos())
+                    .unwrap_or(0)
+            ));
+            let maps = dist.join("assets/maps/hk_downtown");
+            std::fs::create_dir_all(&maps).expect("dist map dir");
+            std::fs::write(dist.join("GTCSA"), b"placeholder").expect("dist exe");
+            let source = crate::runtime_paths::dev_root().join("assets/maps/hk_downtown");
+            for name in [
+                "metamap.json",
+                "building_lots.json",
+                "v024_world_fixture.json",
+            ] {
+                std::fs::copy(source.join(name), maps.join(name)).expect("copy map input");
+            }
+            let paths = crate::runtime_paths::RuntimePaths::discover(Some(dist.clone()), None);
+            let inputs = preflight_map_inputs_at(&paths).expect("packaged preflight");
+            let canonical = std::fs::canonicalize(&dist).expect("canonical dist");
+            assert!(inputs.fixture.starts_with(&canonical));
+            assert!(inputs.metamap.starts_with(&canonical));
+            assert!(inputs.lots.starts_with(&canonical));
+            assert_eq!(
+                inputs.digest,
+                crate::city_chunks::district_plan::compile().digest()
+            );
+            assert!(inputs.chunks_match && inputs.parcels_match && inputs.entrances_match);
+            assert_eq!(
+                (inputs.chunks, inputs.parcels, inputs.entrances),
+                (60, 39, 62)
+            );
+
+            // A packaged tree without the fixture fails; nothing falls back to
+            // the source tree.
+            std::fs::remove_file(maps.join("v024_world_fixture.json")).expect("remove fixture");
+            let err = preflight_map_inputs_at(&paths).expect_err("missing fixture is fatal");
+            assert!(err.contains("v024_world_fixture.json"), "{err}");
+            let _ = std::fs::remove_dir_all(&dist);
+        }
+    }
 }
 
 /// W4 anchor ledger v2 — the checked binding table for the v0.2.6 district rebuild.
@@ -12798,6 +13236,48 @@ mod police_contact_host_tests {
 }
 
 fn main() {
+    // W4 packaged check: resolve the map inputs and prove the shipped fixture is
+    // the compiled one before any GPU/event-loop work, so a headless environment
+    // can still record the packaged result.
+    if std::env::args().any(|arg| arg == "--map-preflight") {
+        match w4_manifest::preflight_map_inputs() {
+            Ok(inputs) => {
+                println!(
+                    "[w4] map preflight OK metamap={} lots={} fixture={} digest={} chunks={} parcels={} entrances={}",
+                    inputs.metamap.display(),
+                    inputs.lots.display(),
+                    inputs.fixture.display(),
+                    inputs.digest,
+                    inputs.chunks,
+                    inputs.parcels,
+                    inputs.entrances
+                );
+                std::process::exit(0);
+            }
+            Err(err) => {
+                eprintln!("[w4] map preflight FAILED: {err}");
+                std::process::exit(2);
+            }
+        }
+    }
+    // W4 owner-selector rehearsal: reject one district on the CPU path and
+    // report that the other four and the integration still pass.
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(index) = args.iter().position(|arg| arg == "--district-rehearsal") {
+        let reject = args
+            .get(index + 1)
+            .filter(|value| !value.starts_with("--"))
+            .cloned()
+            .unwrap_or_else(|| "sheung_wan".to_string());
+        match w4_manifest::district_rehearsal(&reject) {
+            Ok(report) => println!("[w4] {report}"),
+            Err(err) => {
+                eprintln!("[w4] district rehearsal FAILED: {err}");
+                std::process::exit(2);
+            }
+        }
+        std::process::exit(0);
+    }
     let event_loop = EventLoop::new().expect("create event loop");
     event_loop.set_control_flow(ControlFlow::Poll);
     let mut app = GameApp::new();
