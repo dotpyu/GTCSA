@@ -1,0 +1,177 @@
+{
+  "generated_from": {
+    "fixture": "assets/maps/hk_downtown/v024_world_fixture.json",
+    "metamap": "assets/maps/hk_downtown/metamap.json",
+    "lots": "assets/maps/hk_downtown/building_lots.json",
+    "ledger_code": "crates/GTCSA/src/main.rs",
+    "editor_migration_table": "crates/GTCSA/src/editor/mod.rs"
+  },
+  "fixture": {
+    "digest": "d7bfce570a788960",
+    "rows": 404,
+    "unique_ids": 403,
+    "duplicate_ids": [
+      "exfil_mtr_emergency_exit"
+    ],
+    "dangling_targets": [
+      {
+        "id": "v023/parked/028",
+        "target": "v024/slot/des_voeux_bay_0"
+      },
+      {
+        "id": "city_sheung_wan_market",
+        "target": "v024/stop/sheung_wan_market_junction"
+      }
+    ],
+    "classes": {
+      "anchor": 68,
+      "lot": 241,
+      "parking": 87,
+      "stop": 8
+    },
+    "status": {
+      "alias": 1,
+      "direct": 400,
+      "moved": 2,
+      "retired": 1
+    }
+  },
+  "dispositions": [
+    {
+      "old_id": "lot:-2:-1:0",
+      "ledger_id": "v023/lot/-2,-1/0",
+      "class": "lot",
+      "disposition": "moved",
+      "compiled_id": "v023/lot/-2,-1/0",
+      "save_rule": "Respell",
+      "reason": "frontage edge re-cut against the revised Des Voeux centreline",
+      "pos": [
+        -195.6668,
+        0.0,
+        -8.1223
+      ]
+    },
+    {
+      "old_id": "lot:-2:-1:1",
+      "ledger_id": "v023/lot/-2,-1/1",
+      "class": "lot",
+      "disposition": "moved",
+      "compiled_id": "v023/lot/-2,-1/1",
+      "save_rule": "Respell",
+      "reason": "frontage edge re-cut against the revised Des Voeux centreline",
+      "pos": [
+        -238.7497,
+        0.0,
+        -33.8546
+      ]
+    },
+    {
+      "old_id": "car:slot_0028",
+      "ledger_id": "v023/parked/028",
+      "class": "parking",
+      "disposition": "retired",
+      "compiled_id": "v024/slot/des_voeux_bay_0",
+      "save_rule": "Reject",
+      "reason": "kerb realigned for the revised Des Voeux corridor; bay replaced by a published lay-by",
+      "pos": [
+        -178.4,
+        0.2,
+        -21.0
+      ]
+    },
+    {
+      "old_id": "city_sheung_wan_market",
+      "ledger_id": "city_sheung_wan_market",
+      "class": "stop",
+      "disposition": "alias",
+      "compiled_id": "v024/stop/sheung_wan_market_junction",
+      "save_rule": "Respell",
+      "reason": "the stop moves onto the published junction lane so traffic and police route by the compiled graph",
+      "pos": [
+        -256.0,
+        0.1,
+        -14.95
+      ]
+    }
+  ],
+  "w4_ledger": {
+    "rows": 100,
+    "kinds": {
+      "mission_start": 4,
+      "mission_stage": 12,
+      "mission_finish": 4,
+      "marker": 14,
+      "interaction_volume": 3,
+      "npc_spawn": 4,
+      "cohort_origin": 6,
+      "patrol_waypoint": 41,
+      "cleanup_bound": 6,
+      "active_mission": 4,
+      "save_id": 1,
+      "editor_override": 1
+    },
+    "unresolved": 0,
+    "deferred": [
+      {
+        "target": "v024/slot/des_voeux_bay_0",
+        "defect": "target retired without an alias (parked slot v023/parked/028)"
+      },
+      {
+        "target": "v024/stop/sheung_wan_market_junction",
+        "defect": "target absent from the ledger (city_sheung_wan_market alias)"
+      }
+    ]
+  },
+  "consumers": {
+    "minimap": {
+      "chunks": 60,
+      "lanes": 421,
+      "routes": 2,
+      "markers": 14,
+      "district_polygons": 60
+    },
+    "editor": {
+      "entities": 960,
+      "buildings": 453,
+      "roads": 421,
+      "parked_cars": 86,
+      "retired_slots": 1
+    },
+    "packaged": {
+      "chunks": 60,
+      "parcels": 39,
+      "entrances": 62,
+      "digest": "d7bfce570a788960"
+    }
+  },
+  "landings": {
+    "total": 62,
+    "disconnected": [
+      {
+        "id": "adm:door:p1:east-landing",
+        "clear_width_m": 0.0
+      }
+    ]
+  },
+  "tests": {
+    "editor_ops": [
+      "editor::runtime::tests::in_progress_save_survives_a_chunk_unload_and_reload",
+      "editor::runtime::tests::two_features_at_the_same_xz_round_trip_and_select_by_level",
+      "editor::runtime::tests::disconnected_landings_are_displayed",
+      "editor::runtime::tests::retired_ids_have_a_disposition_and_a_save_rule",
+      "editor::world::tests::trust_mode_skips_only_satisfied_baked_ops",
+      "editor::world::tests::committed_patch_is_canonical_and_already_baked"
+    ],
+    "ledger": [
+      "w4_ledger::tests::ledger_v2_counts_every_kind_and_leaves_no_active_id_unresolved",
+      "w4_ledger::tests::deferred_world_ledger_targets_stay_documented_and_unused"
+    ],
+    "consumers": [
+      "w4_manifest::tests::host_consumers_share_one_compiled_id_set",
+      "w4_manifest::tests::packaged_dist_resolves_the_compiled_fixture_without_the_dev_tree",
+      "w4_manifest::tests::one_switch_per_district_keeps_the_other_four_on",
+      "minimap_data::tests::compiled_ids_drive_the_minimap_and_one_switch_keeps_the_other_four",
+      "editor::runtime::tests::disconnected_landings_are_displayed"
+    ]
+  }
+}

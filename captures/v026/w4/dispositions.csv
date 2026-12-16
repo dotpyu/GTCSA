@@ -1,0 +1,5 @@
+old_id,ledger_id,class,disposition,compiled_id,save_rule,reason
+lot:-2:-1:0,"v023/lot/-2,-1/0",lot,moved,"v023/lot/-2,-1/0",Respell,frontage edge re-cut against the revised Des Voeux centreline
+lot:-2:-1:1,"v023/lot/-2,-1/1",lot,moved,"v023/lot/-2,-1/1",Respell,frontage edge re-cut against the revised Des Voeux centreline
+car:slot_0028,v023/parked/028,parking,retired,v024/slot/des_voeux_bay_0,Reject,kerb realigned for the revised Des Voeux corridor; bay replaced by a published lay-by
+city_sheung_wan_market,city_sheung_wan_market,stop,alias,v024/stop/sheung_wan_market_junction,Respell,the stop moves onto the published junction lane so traffic and police route by the compiled graph
