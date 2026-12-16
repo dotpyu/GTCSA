@@ -9,6 +9,12 @@ signature for every PNG.  The pilot kit is development-only: `GTCSA_PILOT_BLOCK=
 uploads it and suppresses the generated lots inside the pilot envelope.  With the
 selector off the release world is unchanged.
 
+> **Wave 4 update (2026-12-17):** `GTCSA_PILOT_BLOCK` has been retired.  The
+> pilot block and the W3 kit are now compiled only by the crate's unit-test build,
+> so a release binary cannot turn them on.  The commands below are historical
+> capture inputs, not a release switch; see
+> [`docs/v0.2.6-w4-pilot-release.md`](../../../docs/v0.2.6-w4-pilot-release.md).
+
 ## Capture environment
 
 | Field | Value |
@@ -22,7 +28,7 @@ selector off the release world is unchanged.
 | Vertical FOV | 76° (engine default) |
 | Binary | `target/debug/GTCSA` after `cargo build -p GTCSA --bin GTCSA` |
 | Common flags | `--screenshot-size 1280x720 --quality performance --no-hud` |
-| Pilot selector | `GTCSA_PILOT_BLOCK=1` |
+| Pilot selector | `GTCSA_PILOT_BLOCK=1` (retired in Wave 4; test build only now) |
 
 ## Fixed poses
 
