@@ -1,0 +1,16 @@
+# D4 port signature diff (F2)
+
+# status / signed_by / signed_at only; geometry fields unchanged
+
+-  hk026:port:admiralty-wan-chai:walk-primary status = "proposed"
++  hk026:port:admiralty-wan-chai:walk-primary status = "signed"
+-  hk026:port:admiralty-wan-chai:walk-primary signed_by = null
++  hk026:port:admiralty-wan-chai:walk-primary signed_by = ["admiralty", "wan_chai"]
+-  hk026:port:admiralty-wan-chai:walk-primary signed_at = null
++  hk026:port:admiralty-wan-chai:walk-primary signed_at = "2026-12-16"
+-  hk026:port:wan-chai-mid-levels:road status = "proposed"
++  hk026:port:wan-chai-mid-levels:road status = "signed"
+-  hk026:port:wan-chai-mid-levels:road signed_by = null
++  hk026:port:wan-chai-mid-levels:road signed_by = ["wan_chai", "mid_levels"]
+-  hk026:port:wan-chai-mid-levels:road signed_at = null
++  hk026:port:wan-chai-mid-levels:road signed_at = "2026-12-16"
