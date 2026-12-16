@@ -21,7 +21,7 @@
 //! the same traffic.
 
 use std::cmp::Reverse;
-use std::collections::{BTreeSet, BinaryHeap};
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 
 use glam::Vec3;
 
@@ -49,6 +49,56 @@ pub const AMBIENT_FRUSTUM_HALF_ANGLE_DEG: f32 = 38.0;
 pub const AMBIENT_MIN_SPACING_M: f32 = 14.0;
 /// Lead-gap scan distance used by the IDM.
 pub const IDM_LOOKAHEAD_M: f32 = 18.0;
+/// Hard ambient speed clamp, m/s.
+pub const MAX_AMBIENT_SPEED_MPS: f32 = 30.0;
+/// Largest distance from a lane centre at which a physical hull is projected
+/// onto that lane for slot ownership.
+pub const TRAFFIC_LANE_PROBE_M: f32 = 3.2;
+
+// --- Occupancy model tuning (W2) -------------------------------------------
+
+/// Air gap kept between two granted swept envelopes, in metres.
+pub const OCCUPANCY_MARGIN_M: f32 = 0.40;
+/// Lateral tolerance for treating a body in another lane as a merging leader.
+pub const MERGE_LATERAL_M: f32 = 0.70;
+/// Bucket length of one lane slot, in metres. Two authorities must never
+/// simulate separate bodies inside the same bucket.
+pub const LANE_SLOT_M: f32 = 7.0;
+/// Largest single low-speed recovery step, in metres per tick.
+pub const RECOVERY_STEP_M: f32 = 0.06;
+/// Contact speed below which a bounded recovery step may move a hull.
+pub const RECOVERY_MAX_SPEED_MPS: f32 = 2.0;
+/// Recovery ticks before a hull is left at rest for the host collision solver.
+/// At [`RECOVERY_STEP_M`] this covers the widest residual overlap (a tram hull)
+/// without ever teleporting a body.
+pub const MAX_RECOVERY_TICKS: u32 = 160;
+/// Seconds a blocked car may wait before it recycles out of view.
+pub const BLOCKED_RECYCLE_SECS: f32 = 30.0;
+/// Forward probe used to reject spawns that would be trapped behind a hull.
+pub const ESCAPE_LOOKAHEAD_M: f32 = 90.0;
+/// Lane transitions inspected by the escape probe.
+pub const ESCAPE_LANE_HOPS: usize = 3;
+/// Truncation search iterations per conflicted proposal.
+pub const TRUNCATION_STEPS: u32 = 6;
+/// Fastest a car may be travelling when it accepts a lane-change reroute.
+pub const REROUTE_MAX_SPEED_MPS: f32 = 2.5;
+
+/// X/Z of the authored parked tram on the Des Voeux westbound track.
+///
+/// Provenance: `map_hk_v021::double_decker_tram` places
+/// `double_decker_tram(ctx, Vec3::new(-74.0, TRAM_PARKED_Y, -9.2), 0.0)` and its
+/// solid body masses are `6.4 x 1.25 x 1.2 m` half extents. `lane_graph.rs`
+/// validates the same `(-80.4 ..= -67.6, -10.4 ..= -8.0)` footprint. It is a
+/// static hull, so it occupies that area for the full test horizon instead of
+/// running a timetable.
+pub const PARKED_TRAM_XZ: [f32; 2] = [-74.0, -9.2];
+pub const PARKED_TRAM_HALF_LENGTH_M: f32 = 6.4;
+pub const PARKED_TRAM_HALF_WIDTH_M: f32 = 1.2;
+/// Lower / upper solid body mass of the tram above the rail head, in metres.
+pub const PARKED_TRAM_BOTTOM_Y: f32 = 0.30;
+pub const PARKED_TRAM_TOP_Y: f32 = 4.74;
+/// The authored footprint is only seeded when a tram track passes this close.
+pub const AUTHORED_FOOTPRINT_MATCH_M: f32 = 2.5;
 
 // ---------------------------------------------------------------------------
 // Lane network
@@ -339,6 +389,36 @@ impl LaneNetwork {
             }
         }
         best
+    }
+
+    /// Lane, distance along it and lateral offset for a world position. Used to
+    /// project a physical registry hull onto the lane it occupies.
+    pub fn project(&self, pos: Vec3, max_radius: f32) -> Option<(u32, f32, f32)> {
+        let mut best: Option<(u32, f32, f32)> = None;
+        for lane in &self.lanes {
+            let (along, _, lateral) = closest_on_segment(pos, lane.start, lane.end);
+            if lateral > max_radius {
+                continue;
+            }
+            if best.is_none_or(|(id, _, current)| {
+                lateral < current - 1e-4 || ((lateral - current).abs() <= 1e-4 && lane.id < id)
+            }) {
+                best = Some((lane.id, along, lateral));
+            }
+        }
+        best
+    }
+
+    /// Onward lanes from a lane's end node, straightest first. Read-only view of
+    /// the routing successor list used by ambient reroutes.
+    pub fn onward_lanes(&self, lane: u32) -> Vec<u32> {
+        let Some(lane) = self.lane(lane) else {
+            return Vec::new();
+        };
+        self.onward(&lane, &BTreeSet::new())
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect()
     }
 
     /// Outgoing lanes from a lane's end node, straightest first.
@@ -731,6 +811,580 @@ pub fn idm_steady_gap_with(params: &IdmParams, v: f32, v_lead: f32) -> f32 {
 }
 
 // ---------------------------------------------------------------------------
+// Occupancy: swept envelopes, lane slots and promotion
+// ---------------------------------------------------------------------------
+
+/// Who owns the space an envelope occupies. Declaration order *is* the grant
+/// order: the parked tram keeps right of way over physical registry hulls, and
+/// physical hulls keep it over kinematic ambient cars.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum TrafficActorKind {
+    /// Authored static hull (the parked tram). Never yields.
+    Tram,
+    /// Physical registry hull simulated by the physics world.
+    Physical,
+    /// Kinematic ambient car simulated by [`AmbientTrafficPool`].
+    Ambient,
+}
+
+/// Stable identity of one occupancy actor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct TrafficActor {
+    pub kind: TrafficActorKind,
+    pub id: u64,
+}
+
+impl TrafficActor {
+    pub const fn tram(id: u64) -> Self {
+        Self {
+            kind: TrafficActorKind::Tram,
+            id,
+        }
+    }
+
+    pub const fn physical(id: u32) -> Self {
+        Self {
+            kind: TrafficActorKind::Physical,
+            id: id as u64,
+        }
+    }
+
+    pub const fn ambient(id: u64) -> Self {
+        Self {
+            kind: TrafficActorKind::Ambient,
+            id,
+        }
+    }
+}
+
+/// Axis-aligned swept envelope: an X/Z rectangle, a world height interval and
+/// the tick window during which the actor holds that space.
+///
+/// A parked hull occupies its rectangle for the full test horizon
+/// (`leave_tick == u64::MAX`). Height intervals are compared in world space, so
+/// a taxi on a flyover never blocks the tram on the deck below.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SweptEnvelope {
+    pub actor: TrafficActor,
+    pub min_x: f32,
+    pub max_x: f32,
+    pub min_z: f32,
+    pub max_z: f32,
+    pub bottom_y: f32,
+    pub top_y: f32,
+    pub enter_tick: u64,
+    pub leave_tick: u64,
+}
+
+impl SweptEnvelope {
+    /// One hull at rest, `bottom_y = center.y` and `top_y = center.y + height`.
+    pub fn hull(
+        actor: TrafficActor,
+        center: Vec3,
+        half_length_m: f32,
+        half_width_m: f32,
+        yaw: f32,
+        height_m: f32,
+        enter_tick: u64,
+        leave_tick: u64,
+    ) -> Self {
+        let (min_x, max_x, min_z, max_z) = hull_bounds(center, half_length_m, half_width_m, yaw);
+        Self {
+            actor,
+            min_x,
+            max_x,
+            min_z,
+            max_z,
+            bottom_y: center.y,
+            top_y: center.y + height_m.max(0.2),
+            enter_tick,
+            leave_tick,
+        }
+    }
+
+    /// Union of the hulls at `from` and `to`, i.e. the space the actor sweeps
+    /// during one tick.
+    #[allow(clippy::too_many_arguments)]
+    pub fn swept(
+        actor: TrafficActor,
+        from: (Vec3, f32),
+        to: (Vec3, f32),
+        half_length_m: f32,
+        half_width_m: f32,
+        height_m: f32,
+        enter_tick: u64,
+        leave_tick: u64,
+    ) -> Self {
+        let a = hull_bounds(from.0, half_length_m, half_width_m, from.1);
+        let b = hull_bounds(to.0, half_length_m, half_width_m, to.1);
+        Self {
+            actor,
+            min_x: a.0.min(b.0),
+            max_x: a.1.max(b.1),
+            min_z: a.2.min(b.2),
+            max_z: a.3.max(b.3),
+            bottom_y: from.0.y.min(to.0.y),
+            top_y: from.0.y.max(to.0.y) + height_m.max(0.2),
+            enter_tick,
+            leave_tick,
+        }
+    }
+
+    pub fn center(&self) -> Vec3 {
+        Vec3::new(
+            0.5 * (self.min_x + self.max_x),
+            0.5 * (self.bottom_y + self.top_y),
+            0.5 * (self.min_z + self.max_z),
+        )
+    }
+
+    /// X/Z rectangles overlap on both axes.
+    pub fn xz_overlaps(&self, other: &Self) -> bool {
+        self.min_x < other.max_x
+            && other.min_x < self.max_x
+            && self.min_z < other.max_z
+            && other.min_z < self.max_z
+    }
+
+    /// World height intervals overlap, so two decks never conflict.
+    pub fn y_overlaps(&self, other: &Self) -> bool {
+        self.bottom_y < other.top_y && other.bottom_y < self.top_y
+    }
+
+    pub fn time_overlaps(&self, other: &Self) -> bool {
+        self.enter_tick < other.leave_tick && other.enter_tick < self.leave_tick
+    }
+
+    /// The candidate-conflict test from the plan: X/Z sweep, height interval and
+    /// tick window must all overlap.
+    pub fn conflicts(&self, other: &Self) -> bool {
+        self.xz_overlaps(other) && self.y_overlaps(other) && self.time_overlaps(other)
+    }
+
+    /// Envelope grown by `margin` on every X/Z side. Candidates are tested
+    /// padded, which keeps an air gap and makes the committed result overlap
+    /// free rather than merely "close".
+    pub fn padded(&self, margin: f32) -> Self {
+        let margin = margin.max(0.0);
+        Self {
+            min_x: self.min_x - margin,
+            max_x: self.max_x + margin,
+            min_z: self.min_z - margin,
+            max_z: self.max_z + margin,
+            ..*self
+        }
+    }
+
+    pub fn contains_xz(&self, point: Vec3) -> bool {
+        point.x >= self.min_x
+            && point.x <= self.max_x
+            && point.z >= self.min_z
+            && point.z <= self.max_z
+    }
+
+    /// Separating-axis depth of a conflicting pair, `0` when they are clear.
+    pub fn penetration(&self, other: &Self) -> f32 {
+        if !self.y_overlaps(other) {
+            return 0.0;
+        }
+        let x = (self.max_x.min(other.max_x) - self.min_x.max(other.min_x)).max(0.0);
+        let z = (self.max_z.min(other.max_z) - self.min_z.max(other.min_z)).max(0.0);
+        if x <= 0.0 || z <= 0.0 {
+            return 0.0;
+        }
+        x.min(z)
+    }
+}
+
+/// Axis-aligned bound of one oriented hull.
+fn hull_bounds(
+    center: Vec3,
+    half_length_m: f32,
+    half_width_m: f32,
+    yaw: f32,
+) -> (f32, f32, f32, f32) {
+    let (sin, cos) = yaw.sin_cos();
+    // Forward is `+Z` rotated by `yaw`, matching [`NetLane::yaw`].
+    let forward = (sin, cos);
+    let right = (cos, -sin);
+    let extent_x = forward.0.abs() * half_length_m + right.0.abs() * half_width_m;
+    let extent_z = forward.1.abs() * half_length_m + right.1.abs() * half_width_m;
+    (
+        center.x - extent_x,
+        center.x + extent_x,
+        center.z - extent_z,
+        center.z + extent_z,
+    )
+}
+
+/// The authored parked tram as a persistent occupied footprint.
+///
+/// The tram body's long axis runs along X on the westbound track, which is
+/// `yaw = π/2` in the lane convention used by [`NetLane::yaw`] (forward `+Z`).
+pub fn authored_parked_tram_envelope() -> SweptEnvelope {
+    SweptEnvelope::hull(
+        TrafficActor::tram(1),
+        Vec3::new(PARKED_TRAM_XZ[0], PARKED_TRAM_BOTTOM_Y, PARKED_TRAM_XZ[1]),
+        PARKED_TRAM_HALF_LENGTH_M,
+        PARKED_TRAM_HALF_WIDTH_M,
+        std::f32::consts::FRAC_PI_2,
+        PARKED_TRAM_TOP_Y - PARKED_TRAM_BOTTOM_Y,
+        0,
+        u64::MAX,
+    )
+}
+
+/// Occupancy of one fixed tick, ordered by grant priority and then actor id so
+/// every scan is independent of the order actors were inserted.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct OccupancySnapshot {
+    envelopes: Vec<SweptEnvelope>,
+}
+
+impl OccupancySnapshot {
+    pub fn from_envelopes(mut envelopes: Vec<SweptEnvelope>) -> Self {
+        envelopes.sort_by_key(|envelope| (envelope.actor.kind, envelope.actor.id));
+        envelopes.dedup_by_key(|envelope| envelope.actor);
+        Self { envelopes }
+    }
+
+    pub fn envelopes(&self) -> &[SweptEnvelope] {
+        &self.envelopes
+    }
+
+    pub fn len(&self) -> usize {
+        self.envelopes.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.envelopes.is_empty()
+    }
+
+    /// First (highest priority) envelope the candidate conflicts with.
+    pub fn first_conflict(&self, candidate: &SweptEnvelope) -> Option<SweptEnvelope> {
+        self.envelopes
+            .iter()
+            .find(|envelope| envelope.actor != candidate.actor && envelope.conflicts(candidate))
+            .copied()
+    }
+
+    pub fn conflict_count(&self, candidate: &SweptEnvelope) -> usize {
+        self.envelopes
+            .iter()
+            .filter(|envelope| envelope.actor != candidate.actor && envelope.conflicts(candidate))
+            .count()
+    }
+
+    /// Deepest overlap between any two envelopes in the snapshot. Soak tests
+    /// assert this stays at zero beyond the documented tolerance.
+    pub fn worst_penetration(&self) -> f32 {
+        let mut worst = 0.0f32;
+        for (index, envelope) in self.envelopes.iter().enumerate() {
+            for other in &self.envelopes[index + 1..] {
+                worst = worst.max(envelope.penetration(other));
+            }
+        }
+        worst
+    }
+
+    /// Inserts one granted envelope, keeping the priority order.
+    pub fn push(&mut self, envelope: SweptEnvelope) {
+        match self
+            .envelopes
+            .binary_search_by_key(&(envelope.actor.kind, envelope.actor.id), |candidate| {
+                (candidate.actor.kind, candidate.actor.id)
+            }) {
+            Ok(slot) => self.envelopes[slot] = envelope,
+            Err(slot) => self.envelopes.insert(slot, envelope),
+        }
+    }
+}
+
+/// Tick-stamped reservations. A grant holds its swept space until
+/// `leave_tick`; the entry is released once the rear of that hull has cleared.
+#[derive(Clone, Debug, Default)]
+pub struct TrafficReservations {
+    entries: BTreeMap<TrafficActor, SweptEnvelope>,
+    released_total: u64,
+}
+
+impl TrafficReservations {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn insert(&mut self, envelope: SweptEnvelope) -> Option<SweptEnvelope> {
+        self.entries.insert(envelope.actor, envelope)
+    }
+
+    pub fn release(&mut self, actor: TrafficActor) -> bool {
+        self.entries.remove(&actor).is_some()
+    }
+
+    /// Drops reservations whose rear has cleared; returns how many were freed.
+    pub fn release_expired(&mut self, tick: u64) -> usize {
+        let before = self.entries.len();
+        self.entries
+            .retain(|_, envelope| envelope.leave_tick > tick);
+        let released = before - self.entries.len();
+        self.released_total += released as u64;
+        released
+    }
+
+    pub fn envelope(&self, actor: TrafficActor) -> Option<SweptEnvelope> {
+        self.entries.get(&actor).copied()
+    }
+
+    pub fn envelopes(&self) -> impl Iterator<Item = &SweptEnvelope> {
+        self.entries.values()
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    pub fn released_total(&self) -> u64 {
+        self.released_total
+    }
+}
+
+/// One `LANE_SLOT_M` bucket of a lane. A physical hull and an ambient car must
+/// never be simulated as separate bodies inside the same slot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct LaneSlot {
+    pub lane: u32,
+    pub bucket: i32,
+}
+
+impl LaneSlot {
+    pub fn containing(lane: u32, distance_along_m: f32) -> Self {
+        Self {
+            lane,
+            bucket: (distance_along_m.max(0.0) / LANE_SLOT_M).floor() as i32,
+        }
+    }
+
+    /// First and last bucket a hull of `half_length_m` covers.
+    pub fn span(lane: u32, distance_along_m: f32, half_length_m: f32) -> (Self, Self) {
+        let reach = half_length_m.max(0.0) + 1.0;
+        (
+            Self::containing(lane, (distance_along_m - reach).max(0.0)),
+            Self::containing(lane, distance_along_m + reach),
+        )
+    }
+}
+
+/// Lane-slot ownership held by physical registry hulls. Ambient cars may not
+/// spawn or move into a slot that a physical body already simulates.
+#[derive(Clone, Debug, Default)]
+pub struct LaneSlotTable {
+    owners: BTreeMap<LaneSlot, u32>,
+}
+
+impl LaneSlotTable {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn owner(&self, slot: LaneSlot) -> Option<u32> {
+        self.owners.get(&slot).copied()
+    }
+
+    pub fn is_free(&self, slot: LaneSlot) -> bool {
+        !self.owners.contains_key(&slot)
+    }
+
+    /// Claims one slot for `vehicle_id`; fails when another hull already owns it.
+    pub fn claim(&mut self, slot: LaneSlot, vehicle_id: u32) -> bool {
+        match self.owners.get(&slot) {
+            Some(existing) if *existing == vehicle_id => true,
+            Some(_) => false,
+            None => {
+                self.owners.insert(slot, vehicle_id);
+                true
+            }
+        }
+    }
+
+    pub fn release_vehicle(&mut self, vehicle_id: u32) -> usize {
+        let before = self.owners.len();
+        self.owners.retain(|_, owner| *owner != vehicle_id);
+        before - self.owners.len()
+    }
+
+    pub fn clear(&mut self) {
+        self.owners.clear();
+    }
+
+    pub fn len(&self) -> usize {
+        self.owners.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.owners.is_empty()
+    }
+}
+
+/// One physical registry hull reported to the traffic authority each tick.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PhysicalTrafficBody {
+    pub vehicle_id: u32,
+    /// Tyre-contact ground point (the GLB origin, not the collider centre).
+    pub center: Vec3,
+    pub yaw: f32,
+    pub half_length_m: f32,
+    pub half_width_m: f32,
+    pub height_m: f32,
+    pub speed_mps: f32,
+    /// Lane and distance along it, when the registry projected the hull.
+    pub lane: Option<(u32, f32)>,
+}
+
+impl PhysicalTrafficBody {
+    pub fn envelope(&self, tick: u64, dt: f32) -> SweptEnvelope {
+        let forward = Vec3::new(self.yaw.sin(), 0.0, self.yaw.cos());
+        let next = self.center + forward * (self.speed_mps * dt.max(0.0));
+        SweptEnvelope::swept(
+            TrafficActor::physical(self.vehicle_id),
+            (self.center, self.yaw),
+            (next, self.yaw),
+            self.half_length_m,
+            self.half_width_m,
+            self.height_m,
+            tick,
+            tick.saturating_add(1),
+        )
+    }
+}
+
+/// Hand-off record returned when an ambient car becomes a physical body.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PromotionTicket {
+    pub ambient_id: u64,
+    pub vehicle_id: u32,
+    pub archetype: AmbientArchetype,
+    pub lane: u32,
+    pub distance_along_m: f32,
+    pub slot: LaneSlot,
+    /// Ground (tyre-contact) spawn point and heading for the new body.
+    pub position: Vec3,
+    pub yaw: f32,
+    pub speed_mps: f32,
+}
+
+/// Per-tick occupancy counters (W0 `--stats` hook).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct TrafficTickStats {
+    pub tick: u64,
+    /// Live ambient actors after the tick.
+    pub actors: usize,
+    /// Envelopes in the tick snapshot.
+    pub occupancy: usize,
+    pub proposals: usize,
+    pub granted: usize,
+    /// Proposals committed with a shortened travel.
+    pub truncated: usize,
+    /// Proposals that took a legal lane alternative.
+    pub rerouted: usize,
+    /// Proposals stopped before a blocked zone.
+    pub held: usize,
+    /// Bounded recovery steps applied to a residual overlap.
+    pub recovered: usize,
+    /// Actors recycled because a blocked queue could not clear.
+    pub recycled_stuck: usize,
+    pub released_reservations: usize,
+    /// Candidate envelope tests performed this tick.
+    pub conflict_checks: usize,
+    pub longest_wait_secs: f32,
+    pub worst_penetration_m: f32,
+}
+
+/// Longitudinal leader chosen for one ambient car.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TrafficLeader {
+    pub actor: TrafficActor,
+    /// Bumper-to-bumper gap along the car's heading, in metres.
+    pub gap_m: f32,
+    pub speed_mps: f32,
+    /// The leader is on another lane that merges into, or crosses, ours.
+    pub crossing: bool,
+}
+
+/// Highest speed from which a car can still stop inside `gap_m`.
+pub fn braking_speed_limit(gap_m: f32, b_comf: f32) -> f32 {
+    (2.0 * b_comf.max(0.1) * gap_m.max(0.0)).sqrt()
+}
+
+/// Keeps the closest leader, breaking ties on actor priority so the result is
+/// independent of scan order.
+fn pick_leader(
+    best: &mut Option<TrafficLeader>,
+    actor: TrafficActor,
+    gap_m: f32,
+    speed_mps: f32,
+    crossing: bool,
+) {
+    if !gap_m.is_finite() || gap_m > IDM_LOOKAHEAD_M + 24.0 {
+        return;
+    }
+    let candidate = TrafficLeader {
+        actor,
+        gap_m,
+        speed_mps,
+        crossing,
+    };
+    let better = match best {
+        None => true,
+        Some(current) => {
+            gap_m < current.gap_m - 1e-3
+                || ((gap_m - current.gap_m).abs() <= 1e-3
+                    && (actor.kind, actor.id) < (current.actor.kind, current.actor.id))
+        }
+    };
+    if better {
+        *best = Some(candidate);
+    }
+}
+
+/// Advances `travel` metres along the lane chain, returning the new lane, the
+/// distance along it and whether the chain dead-ended.
+fn advance(
+    net: &LaneNetwork,
+    lane: u32,
+    distance_along_m: f32,
+    travel: f32,
+    blocked: &BTreeSet<u32>,
+) -> (u32, f32, bool) {
+    let mut lane = lane;
+    let mut distance = distance_along_m;
+    let mut travel = travel.max(0.0);
+    let mut guard = 0;
+    while travel > 0.0 && guard < 8 {
+        guard += 1;
+        let Some(segment) = net.lane(lane) else {
+            return (lane, distance, true);
+        };
+        let remaining = segment.length_m - distance;
+        if travel < remaining {
+            return (lane, distance + travel, false);
+        }
+        travel -= remaining.max(0.0);
+        match net.next_lane(lane, blocked) {
+            Some(next) => {
+                lane = next;
+                distance = 0.0;
+            }
+            None => return (lane, segment.length_m, true),
+        }
+    }
+    (lane, distance, false)
+}
+
+// ---------------------------------------------------------------------------
 // Ambient traffic pool
 // ---------------------------------------------------------------------------
 
@@ -797,6 +1451,26 @@ impl AmbientArchetype {
         }
     }
 
+    /// Hull half width, used by the occupancy envelopes.
+    pub const fn half_width_m(self) -> f32 {
+        match self {
+            Self::Taxi => 0.90,
+            Self::MinibusRed => 1.10,
+            Self::CyberCoupe => 0.92,
+            Self::DeliveryVan => 1.02,
+        }
+    }
+
+    /// Hull height above the lane sample (contact patch), in metres.
+    pub const fn height_m(self) -> f32 {
+        match self {
+            Self::Taxi => 1.55,
+            Self::MinibusRed => 2.95,
+            Self::CyberCoupe => 1.30,
+            Self::DeliveryVan => 2.45,
+        }
+    }
+
     /// Free-flow cruise speed in m/s.
     pub const fn cruise_mps(self) -> f32 {
         match self {
@@ -818,6 +1492,12 @@ pub struct AmbientVehicle {
     pub speed_mps: f32,
     pub archetype: AmbientArchetype,
     pub spawned_at_secs: f32,
+    /// Sim seconds spent held behind an occupied zone; cleared on movement.
+    pub waited_secs: f32,
+    /// Consecutive fixed ticks held at zero speed by the occupancy resolver.
+    pub blocked_ticks: u32,
+    /// Consecutive bounded recovery steps applied to this hull.
+    pub recovery_ticks: u32,
 }
 
 /// Per-frame input for the pool.
@@ -912,6 +1592,20 @@ pub struct AmbientTrafficPool {
     frustum_cos: f32,
     spawned_total: u64,
     recycled_total: u64,
+    /// Fixed-tick clock used by every reservation window.
+    tick: u64,
+    /// Persistent static hulls (the authored parked tram) held for the horizon.
+    static_footprints: Vec<SweptEnvelope>,
+    /// Seeded once, the first time the pool sees a lane network.
+    footprints_seeded: bool,
+    /// Physical registry hulls republished every tick by the host.
+    physical: Vec<PhysicalTrafficBody>,
+    /// Ambient grants with their clearing window.
+    reservations: TrafficReservations,
+    /// Lane slots owned by physical hulls.
+    slots: LaneSlotTable,
+    stats: TrafficTickStats,
+    promoted_total: u64,
 }
 
 impl AmbientTrafficPool {
@@ -929,6 +1623,14 @@ impl AmbientTrafficPool {
             frustum_cos: AMBIENT_FRUSTUM_HALF_ANGLE_DEG.to_radians().cos(),
             spawned_total: 0,
             recycled_total: 0,
+            tick: 0,
+            static_footprints: Vec::new(),
+            footprints_seeded: false,
+            physical: Vec::new(),
+            reservations: TrafficReservations::new(),
+            slots: LaneSlotTable::new(),
+            stats: TrafficTickStats::default(),
+            promoted_total: 0,
         }
     }
 
@@ -969,8 +1671,222 @@ impl AmbientTrafficPool {
         delta.dot(forward) / distance < self.frustum_cos
     }
 
-    /// Advances the pool one frame: drive, recycle out-of-range vehicles, then
-    /// refill from lanes inside the annulus and outside the camera cone.
+    /// Fixed-tick clock of the pool.
+    pub fn tick(&self) -> u64 {
+        self.tick
+    }
+
+    /// Counters for the previous fixed tick (W0 `--stats` hook).
+    pub fn stats(&self) -> TrafficTickStats {
+        self.stats
+    }
+
+    /// Static hulls held for the whole run (the authored parked tram).
+    pub fn static_footprints(&self) -> &[SweptEnvelope] {
+        &self.static_footprints
+    }
+
+    /// Replaces the persistent static hulls. Tests use this to prove that a
+    /// cleared footprint lets a blocked queue move again.
+    pub fn set_static_footprints(&mut self, footprints: Vec<SweptEnvelope>) {
+        self.footprints_seeded = true;
+        self.static_footprints = footprints;
+    }
+
+    /// Physical registry hulls, republished every fixed tick.
+    pub fn physical(&self) -> &[PhysicalTrafficBody] {
+        &self.physical
+    }
+
+    /// Lane-slot owner when a physical hull holds the slot.
+    pub fn lane_slot_owner(&self, slot: LaneSlot) -> Option<u32> {
+        self.slots.owner(slot)
+    }
+
+    pub fn slot_claims(&self) -> usize {
+        self.slots.len()
+    }
+
+    /// Promotions this pool has handed to the physical registry.
+    pub fn promoted_total(&self) -> u64 {
+        self.promoted_total
+    }
+
+    /// Current occupancy snapshot (static hulls, physical hulls, live grants).
+    pub fn occupancy(&self) -> OccupancySnapshot {
+        self.snapshot(self.tick, 0.0)
+    }
+
+    pub fn ambient_archetype(&self, id: u64) -> Option<AmbientArchetype> {
+        self.vehicles
+            .iter()
+            .find(|vehicle| vehicle.id == id)
+            .map(|vehicle| vehicle.archetype)
+    }
+
+    /// Publishes the physical registry hulls. Ownership of every reported lane
+    /// slot moves to the physical body, so an ambient car can never simulate a
+    /// slot that already has a physics body in it.
+    pub fn publish_physical(&mut self, bodies: Vec<PhysicalTrafficBody>) -> usize {
+        let mut bodies = bodies;
+        bodies.sort_by_key(|body| body.vehicle_id);
+        bodies.dedup_by_key(|body| body.vehicle_id);
+        self.physical = bodies;
+        self.slots.clear();
+        let mut claimed = 0;
+        for body in &self.physical {
+            let Some((lane, distance)) = body.lane else {
+                continue;
+            };
+            let (first, last) = LaneSlot::span(lane, distance, body.half_length_m);
+            for bucket in first.bucket..=last.bucket {
+                if self.slots.claim(LaneSlot { lane, bucket }, body.vehicle_id) {
+                    claimed += 1;
+                }
+            }
+        }
+        claimed
+    }
+
+    /// Releases one physical hull's slots and occupancy.
+    pub fn release_physical(&mut self, vehicle_id: u32) -> bool {
+        let before = self.physical.len();
+        self.physical.retain(|body| body.vehicle_id != vehicle_id);
+        self.slots.release_vehicle(vehicle_id);
+        self.reservations
+            .release(TrafficActor::physical(vehicle_id));
+        self.physical.len() != before
+    }
+
+    /// Atomic ambient → physical promotion.
+    ///
+    /// The kinematic actor leaves the pool in the same call that claims the lane
+    /// slot for `vehicle_id`, so no tick can ever simulate both bodies in that
+    /// slot. The host spawns the physics body from the returned ticket.
+    pub fn promote_to_physical(
+        &mut self,
+        net: &LaneNetwork,
+        ambient_id: u64,
+        vehicle_id: u32,
+    ) -> Option<PromotionTicket> {
+        let index = self
+            .vehicles
+            .iter()
+            .position(|vehicle| vehicle.id == ambient_id)?;
+        let slot = LaneSlot::containing(
+            self.vehicles[index].lane,
+            self.vehicles[index].distance_along_m,
+        );
+        if let Some(owner) = self.slots.owner(slot)
+            && owner != vehicle_id
+        {
+            return None;
+        }
+        let vehicle = self.vehicles.remove(index);
+        self.slots.claim(slot, vehicle_id);
+        self.reservations.release(TrafficActor::ambient(ambient_id));
+        let position = net
+            .point_at(vehicle.lane, vehicle.distance_along_m)
+            .unwrap_or(Vec3::ZERO);
+        let yaw = net.lane(vehicle.lane).map(|lane| lane.yaw()).unwrap_or(0.0);
+        let ticket = PromotionTicket {
+            ambient_id,
+            vehicle_id,
+            archetype: vehicle.archetype,
+            lane: vehicle.lane,
+            distance_along_m: vehicle.distance_along_m,
+            slot,
+            position,
+            yaw,
+            speed_mps: vehicle.speed_mps,
+        };
+        // The physical hull owns its space immediately, before the host
+        // republishes its body list on the next tick.
+        self.physical.push(PhysicalTrafficBody {
+            vehicle_id,
+            center: position,
+            yaw,
+            half_length_m: vehicle.archetype.length_m() * 0.5,
+            half_width_m: vehicle.archetype.half_width_m(),
+            height_m: vehicle.archetype.height_m(),
+            speed_mps: 0.0,
+            lane: Some((vehicle.lane, vehicle.distance_along_m)),
+        });
+        self.promoted_total += 1;
+        Some(ticket)
+    }
+
+    /// Test seam: inserts one ambient actor without going through the annulus.
+    #[cfg(test)]
+    pub(crate) fn insert_ambient(
+        &mut self,
+        lane: u32,
+        distance_along_m: f32,
+        archetype: AmbientArchetype,
+    ) -> u64 {
+        let id = self.next_id;
+        self.next_id += 1;
+        self.vehicles.push(AmbientVehicle {
+            id,
+            lane,
+            distance_along_m,
+            speed_mps: archetype.cruise_mps(),
+            archetype,
+            spawned_at_secs: 0.0,
+            waited_secs: 0.0,
+            blocked_ticks: 0,
+            recovery_ticks: 0,
+        });
+        id
+    }
+
+    /// Test seam: reverses the actor vector so a fixture can prove the result
+    /// does not depend on iteration / insertion order.
+    #[cfg(test)]
+    pub(crate) fn reverse_actors(&mut self) {
+        self.vehicles.reverse();
+    }
+
+    /// Snapshot of every actor's swept envelope for one fixed tick.
+    fn snapshot(&self, tick: u64, dt: f32) -> OccupancySnapshot {
+        let mut envelopes: Vec<SweptEnvelope> = Vec::with_capacity(
+            self.static_footprints.len() + self.physical.len() + self.reservations.len(),
+        );
+        envelopes.extend(self.static_footprints.iter().copied());
+        envelopes.extend(
+            self.physical
+                .iter()
+                .map(|body| body.envelope(tick, dt.max(0.0))),
+        );
+        envelopes.extend(self.reservations.envelopes().copied());
+        OccupancySnapshot::from_envelopes(envelopes)
+    }
+
+    /// Seeds the authored parked tram the first time a network is seen. The
+    /// footprint is only added when a tram track actually passes under it, so a
+    /// different city document never inherits an invisible hull.
+    fn ensure_authored_footprints(&mut self, net: &LaneNetwork) {
+        if self.footprints_seeded {
+            return;
+        }
+        self.footprints_seeded = true;
+        let center = Vec3::new(PARKED_TRAM_XZ[0], 0.0, PARKED_TRAM_XZ[1]);
+        let present = net.lanes().iter().any(|lane| {
+            lane.is_tram_track
+                && closest_on_segment(center, lane.start, lane.end).2 <= AUTHORED_FOOTPRINT_MATCH_M
+        });
+        if present {
+            self.static_footprints.push(authored_parked_tram_envelope());
+        }
+    }
+
+    /// Advances the pool one fixed tick.
+    ///
+    /// Occupancy is snapshotted once, movements are proposed from that
+    /// snapshot, overlapping swept envelopes are resolved in a stable order
+    /// (tram, physical hulls, then ambient actors by id) and only then are the
+    /// positions committed. The result therefore never depends on the order
+    /// actors were inserted into the vector.
     pub fn update(
         &mut self,
         net: &LaneNetwork,
@@ -979,8 +1895,20 @@ impl AmbientTrafficPool {
     ) -> AmbientUpdate {
         let blocked: BTreeSet<u32> = blocked.iter().copied().collect();
         let mut update = AmbientUpdate::default();
-        let mut kept: Vec<AmbientVehicle> = Vec::with_capacity(self.vehicles.len());
-        for mut vehicle in std::mem::take(&mut self.vehicles) {
+        self.ensure_authored_footprints(net);
+        self.tick = self.tick.saturating_add(1);
+        let tick = self.tick;
+        let dt = ctx.dt;
+        let released_reservations = self.reservations.release_expired(tick);
+        self.stats = TrafficTickStats {
+            tick,
+            released_reservations,
+            ..TrafficTickStats::default()
+        };
+
+        // 1. Recycle dead-lane and out-of-range actors (unchanged contract).
+        let mut alive: Vec<AmbientVehicle> = Vec::with_capacity(self.vehicles.len());
+        for vehicle in std::mem::take(&mut self.vehicles) {
             let Some(position) = self.vehicle_position(net, &vehicle) else {
                 update.removed.push(vehicle.id);
                 continue;
@@ -989,39 +1917,84 @@ impl AmbientTrafficPool {
                 update.removed.push(vehicle.id);
                 continue;
             }
-            let desired = self.desired_speed(net, &vehicle, ctx.now_secs);
-            let (gap, lead_speed) = self.lead_gap(&kept, &vehicle);
-            let accel = idm_accel(vehicle.speed_mps, desired, gap, lead_speed);
-            vehicle.speed_mps = (vehicle.speed_mps + accel * ctx.dt).clamp(0.0, 30.0);
-            let mut travel = vehicle.speed_mps * ctx.dt;
-            let mut guard = 0;
-            while travel > 0.0 && guard < 8 {
-                guard += 1;
-                let Some(lane) = net.lane(vehicle.lane) else {
-                    break;
-                };
-                let remaining = lane.length_m - vehicle.distance_along_m;
-                if travel < remaining {
-                    vehicle.distance_along_m += travel;
-                    break;
-                }
-                travel -= remaining.max(0.0);
-                match net.next_lane(vehicle.lane, &blocked) {
-                    Some(next) => {
-                        vehicle.lane = next;
-                        vehicle.distance_along_m = 0.0;
-                    }
-                    None => {
-                        vehicle.distance_along_m = lane.length_m;
-                        break;
-                    }
-                }
-            }
-            kept.push(vehicle);
+            alive.push(vehicle);
         }
-        self.vehicles = kept;
+        // 2. Stable actor order, independent of vector insertion order.
+        alive.sort_by_key(|vehicle| vehicle.id);
+
+        // 3. Snapshot occupancy exactly once for this fixed tick. Every live
+        //    actor holds its current hull, so a later proposal can never move
+        //    into a space an earlier actor still occupies.
+        let mut occupancy = self.snapshot(tick, dt);
+        for vehicle in &alive {
+            occupancy.push(self.swept_move(
+                net,
+                vehicle,
+                vehicle.lane,
+                vehicle.distance_along_m,
+                tick,
+            ));
+        }
+        self.stats.occupancy = occupancy.len();
+
+        // 4. Propose from the snapshot, then grant in priority order and commit.
+        let proposals: Vec<Proposal> = alive
+            .iter()
+            .map(|vehicle| self.propose(net, vehicle, &alive, &ctx, &blocked, &occupancy))
+            .collect();
+        self.stats.proposals = proposals.len();
+
+        let mut committed: Vec<AmbientVehicle> = Vec::with_capacity(alive.len());
+        for proposal in &proposals {
+            let grant = self.grant(net, dt, tick, &blocked, &mut occupancy, proposal);
+            let mut vehicle = grant.vehicle;
+            vehicle.lane = grant.lane;
+            vehicle.distance_along_m = grant.distance_along_m;
+            vehicle.speed_mps = grant.speed_mps.clamp(0.0, MAX_AMBIENT_SPEED_MPS);
+            // Held, or creeping at a fraction of a metre per second behind a
+            // blocked zone, both count as waiting for the queue metrics.
+            let waiting = grant.held || vehicle.speed_mps < 0.5;
+            if waiting {
+                vehicle.waited_secs += dt.max(0.0);
+                vehicle.blocked_ticks = vehicle.blocked_ticks.saturating_add(1);
+            } else {
+                vehicle.waited_secs = 0.0;
+                vehicle.blocked_ticks = 0;
+            }
+            vehicle.recovery_ticks = if grant.recovered {
+                vehicle.recovery_ticks.saturating_add(1)
+            } else {
+                0
+            };
+            self.stats.granted += usize::from(!grant.held);
+            self.stats.truncated += usize::from(grant.truncated);
+            self.stats.rerouted += usize::from(grant.rerouted);
+            self.stats.held += usize::from(grant.held);
+            self.stats.recovered += usize::from(grant.recovered);
+            self.stats.conflict_checks += grant.checks;
+            self.stats.longest_wait_secs = self.stats.longest_wait_secs.max(vehicle.waited_secs);
+            occupancy.push(grant.envelope);
+            self.reservations.insert(grant.envelope);
+
+            // A queue that cannot clear is recycled only out of view, so the
+            // pool never pops a taxi out in front of the player.
+            let out_of_view = self.vehicle_position(net, &vehicle).is_none_or(|position| {
+                self.spawn_point_is_culled(position, ctx.player, ctx.forward)
+            });
+            let stuck_secs = vehicle.blocked_ticks as f32 * dt.max(0.0);
+            if waiting && stuck_secs > BLOCKED_RECYCLE_SECS && out_of_view {
+                update.removed.push(vehicle.id);
+                self.reservations.release(TrafficActor::ambient(vehicle.id));
+                self.stats.recycled_stuck += 1;
+                continue;
+            }
+            committed.push(vehicle);
+        }
+        self.stats.worst_penetration_m = occupancy.worst_penetration();
+        self.vehicles = committed;
         self.recycled_total += update.removed.len() as u64;
 
+        // 5. Refill the pool from free annulus lanes.
         let mut attempts = 0;
         while self.vehicles.len() < self.capacity && attempts < self.capacity * 16 {
             attempts += 1;
@@ -1031,6 +2004,7 @@ impl AmbientTrafficPool {
             update.spawned.push(vehicle.id);
             self.vehicles.push(vehicle);
         }
+        self.stats.actors = self.vehicles.len();
         update
     }
 
@@ -1053,25 +2027,455 @@ impl AmbientTrafficPool {
         desired.max(0.0)
     }
 
-    fn lead_gap(&self, kept: &[AmbientVehicle], vehicle: &AmbientVehicle) -> (f32, f32) {
-        let mut best: Option<(f32, f32)> = None;
-        for other in kept {
-            if other.lane != vehicle.lane || other.id == vehicle.id {
+    /// One movement proposal, computed from the tick snapshot only.
+    fn propose(
+        &self,
+        net: &LaneNetwork,
+        vehicle: &AmbientVehicle,
+        alive: &[AmbientVehicle],
+        ctx: &AmbientContext,
+        blocked: &BTreeSet<u32>,
+        occupancy: &OccupancySnapshot,
+    ) -> Proposal {
+        let params = IdmParams::default();
+        let position = self.vehicle_position(net, vehicle).unwrap_or(Vec3::ZERO);
+        let leader = self.scan_leaders(net, vehicle, position, alive, occupancy);
+        let mut desired = self.desired_speed(net, vehicle, ctx.now_secs);
+        let mut gap = f32::INFINITY;
+        let mut lead_speed = 0.0;
+        if let Some(leader) = &leader {
+            gap = leader.gap_m;
+            lead_speed = leader.speed_mps;
+            // Braking-distance-aware ceiling: never keep more speed than can be
+            // stopped inside the remaining gap.
+            let ceiling = braking_speed_limit(gap - params.s0, params.b_comf);
+            desired = desired.min(ceiling);
+        }
+        let accel = idm_accel_with(&params, vehicle.speed_mps, desired, gap, lead_speed);
+        let speed = (vehicle.speed_mps + accel * ctx.dt.max(0.0)).clamp(0.0, MAX_AMBIENT_SPEED_MPS);
+        let (lane, distance, dead_end) = advance(
+            net,
+            vehicle.lane,
+            vehicle.distance_along_m,
+            speed * ctx.dt.max(0.0),
+            blocked,
+        );
+        Proposal {
+            vehicle: *vehicle,
+            lane,
+            distance_along_m: distance,
+            speed_mps: if dead_end { 0.0 } else { speed },
+        }
+    }
+
+    /// Leader selection: same-lane gap, adjacent/merging lane conflict and
+    /// crossing hulls. Ties break on actor priority, never on insertion order.
+    fn scan_leaders(
+        &self,
+        net: &LaneNetwork,
+        vehicle: &AmbientVehicle,
+        position: Vec3,
+        alive: &[AmbientVehicle],
+        occupancy: &OccupancySnapshot,
+    ) -> Option<TrafficLeader> {
+        let segment = net.lane(vehicle.lane)?;
+        let direction = segment.direction();
+        if direction.length_squared() < 0.25 {
+            return None;
+        }
+        let right = Vec3::new(direction.z, 0.0, -direction.x);
+        let my_half_length = vehicle.archetype.length_m() * 0.5;
+        let my_half_width = vehicle.archetype.half_width_m();
+        let own_hull = SweptEnvelope::hull(
+            TrafficActor::ambient(vehicle.id),
+            position,
+            my_half_length,
+            my_half_width,
+            segment.yaw(),
+            vehicle.archetype.height_m(),
+            0,
+            1,
+        );
+        let mut best: Option<TrafficLeader> = None;
+
+        for other in alive {
+            if other.id == vehicle.id {
                 continue;
             }
-            let ahead = other.distance_along_m - vehicle.distance_along_m;
-            if !(0.0..=IDM_LOOKAHEAD_M).contains(&ahead) {
+            let Some(other_position) = net.point_at(other.lane, other.distance_along_m) else {
+                continue;
+            };
+            let delta = other_position - position;
+            let along = delta.dot(direction);
+            if along <= 0.0 || along > IDM_LOOKAHEAD_M + other.archetype.length_m() {
                 continue;
             }
-            let gap = ahead - other.archetype.length_m() * 0.5 - vehicle.archetype.length_m() * 0.5;
-            let gap = gap.max(0.25);
-            if best.is_none_or(|(current, _)| gap < current) {
-                best = Some((gap, other.speed_mps));
+            let lateral = delta.dot(right).abs();
+            let same_lane = other.lane == vehicle.lane;
+            let lateral_limit = my_half_width
+                + other.archetype.half_width_m()
+                + if same_lane { 0.0 } else { MERGE_LATERAL_M };
+            if lateral > lateral_limit {
+                continue;
+            }
+            // Another deck is not a merge.
+            if !same_lane && delta.y.abs() > 1.5 {
+                continue;
+            }
+            let gap = along - my_half_length - other.archetype.length_m() * 0.5;
+            pick_leader(
+                &mut best,
+                TrafficActor::ambient(other.id),
+                gap.max(0.0),
+                other.speed_mps,
+                !same_lane,
+            );
+        }
+
+        for envelope in occupancy.envelopes() {
+            if envelope.actor.kind == TrafficActorKind::Ambient {
+                // Ambient cars are handled from their exact lane distance above.
+                continue;
+            }
+            if !own_hull.y_overlaps(envelope) {
+                // A flyover car never brakes for the tram on the deck below.
+                continue;
+            }
+            let delta = envelope.center() - position;
+            let along = delta.dot(direction);
+            if along <= 0.0 || along > IDM_LOOKAHEAD_M + 24.0 {
+                continue;
+            }
+            let extent_x = 0.5 * (envelope.max_x - envelope.min_x);
+            let extent_z = 0.5 * (envelope.max_z - envelope.min_z);
+            let extent_along = extent_x * direction.x.abs() + extent_z * direction.z.abs();
+            let extent_lateral = extent_x * right.x.abs() + extent_z * right.z.abs();
+            if delta.dot(right).abs() > my_half_width + extent_lateral + MERGE_LATERAL_M {
+                continue;
+            }
+            let gap = along - my_half_length - extent_along;
+            let speed = self.physical_speed(envelope.actor);
+            pick_leader(&mut best, envelope.actor, gap.max(0.0), speed, true);
+        }
+        best
+    }
+
+    fn physical_speed(&self, actor: TrafficActor) -> f32 {
+        if actor.kind != TrafficActorKind::Physical {
+            return 0.0;
+        }
+        self.physical
+            .iter()
+            .find(|body| body.vehicle_id as u64 == actor.id)
+            .map_or(0.0, |body| body.speed_mps)
+    }
+
+    /// Swept envelope of one ambient car moving to `lane`/`distance_along_m`.
+    fn swept_move(
+        &self,
+        net: &LaneNetwork,
+        vehicle: &AmbientVehicle,
+        lane: u32,
+        distance_along_m: f32,
+        tick: u64,
+    ) -> SweptEnvelope {
+        let from = self.vehicle_position(net, vehicle).unwrap_or(Vec3::ZERO);
+        let from_yaw = net
+            .lane(vehicle.lane)
+            .map(|segment| segment.yaw())
+            .unwrap_or(0.0);
+        let to = net.point_at(lane, distance_along_m).unwrap_or(from);
+        let to_yaw = net
+            .lane(lane)
+            .map(|segment| segment.yaw())
+            .unwrap_or(from_yaw);
+        SweptEnvelope::swept(
+            TrafficActor::ambient(vehicle.id),
+            (from, from_yaw),
+            (to, to_yaw),
+            vehicle.archetype.length_m() * 0.5,
+            vehicle.archetype.half_width_m(),
+            vehicle.archetype.height_m(),
+            tick,
+            tick.saturating_add(1),
+        )
+    }
+
+    /// Physical slot owner blocking `lane`/`distance`, if any.
+    fn slot_conflict(
+        &self,
+        lane: u32,
+        distance_along_m: f32,
+        half_length_m: f32,
+        ignore: Option<u32>,
+    ) -> Option<u32> {
+        let (first, last) = LaneSlot::span(lane, distance_along_m, half_length_m);
+        for bucket in first.bucket..=last.bucket {
+            if let Some(owner) = self.slots.owner(LaneSlot { lane, bucket })
+                && Some(owner) != ignore
+            {
+                return Some(owner);
             }
         }
-        // A red light acts as a stationary leader at the lane end; the desired
-        // speed already drops to zero there, so no virtual gap is needed.
-        best.unwrap_or((f32::INFINITY, 0.0))
+        None
+    }
+
+    /// How long a grant holds its space: one tick, unless the hull is still
+    /// clearing a static footprint, in which case the reservation lasts until
+    /// its rear has passed.
+    fn reservation_window(
+        &self,
+        envelope: &SweptEnvelope,
+        vehicle: &AmbientVehicle,
+        dt: f32,
+        tick: u64,
+    ) -> u64 {
+        let mut ticks = 1u64;
+        if dt > 0.0
+            && self
+                .static_footprints
+                .iter()
+                .any(|footprint| footprint.xz_overlaps(envelope))
+        {
+            let clearance = vehicle.archetype.length_m()
+                + 2.0 * OCCUPANCY_MARGIN_M
+                + (envelope.max_x - envelope.min_x);
+            let needed = (clearance / vehicle.speed_mps.max(1.0) / dt).ceil() as u64;
+            ticks = ticks.max(needed);
+        }
+        tick.saturating_add(ticks)
+    }
+
+    /// Resolves one proposal against the snapshot and the grants already made
+    /// this tick. Returns the committed move plus the counters it produced.
+    fn grant(
+        &self,
+        net: &LaneNetwork,
+        dt: f32,
+        tick: u64,
+        blocked: &BTreeSet<u32>,
+        occupancy: &mut OccupancySnapshot,
+        proposal: &Proposal,
+    ) -> GrantedMove {
+        let vehicle = proposal.vehicle;
+        let half_length = vehicle.archetype.length_m() * 0.5;
+        let mut checks = 0usize;
+        let mut chosen: Option<(u32, f32, f32)> = None;
+        let mut truncated = false;
+        let mut rerouted = false;
+
+        let full = self.swept_move(
+            net,
+            &vehicle,
+            proposal.lane,
+            proposal.distance_along_m,
+            tick,
+        );
+        checks += 1;
+        let full_free = occupancy
+            .first_conflict(&full.padded(OCCUPANCY_MARGIN_M))
+            .is_none()
+            && self
+                .slot_conflict(proposal.lane, proposal.distance_along_m, half_length, None)
+                .is_none();
+        if full_free {
+            chosen = Some((proposal.lane, proposal.distance_along_m, proposal.speed_mps));
+        } else if proposal.lane == vehicle.lane {
+            // Truncate the travel to the last conflict-free fraction so the car
+            // stops before the blocked zone instead of entering it.
+            let mut low = 0.0f32;
+            let mut high = 1.0f32;
+            let mut best: Option<f32> = None;
+            for _ in 0..TRUNCATION_STEPS {
+                let mid = 0.5 * (low + high);
+                let distance = vehicle.distance_along_m
+                    + (proposal.distance_along_m - vehicle.distance_along_m) * mid;
+                let envelope = self.swept_move(net, &vehicle, proposal.lane, distance, tick);
+                checks += 1;
+                let free = occupancy
+                    .first_conflict(&envelope.padded(OCCUPANCY_MARGIN_M))
+                    .is_none()
+                    && self
+                        .slot_conflict(proposal.lane, distance, half_length, None)
+                        .is_none();
+                if free {
+                    low = mid;
+                    best = Some(mid);
+                } else {
+                    high = mid;
+                }
+            }
+            if let Some(fraction) = best
+                && fraction > 0.02
+            {
+                let distance = vehicle.distance_along_m
+                    + (proposal.distance_along_m - vehicle.distance_along_m) * fraction;
+                chosen = Some((proposal.lane, distance, proposal.speed_mps * fraction));
+                truncated = true;
+            }
+        }
+
+        if chosen.is_none()
+            && vehicle.speed_mps <= REROUTE_MAX_SPEED_MPS
+            && let Some((lane, distance)) =
+                self.legal_alternative(net, &vehicle, occupancy, tick, blocked, &mut checks)
+        {
+            chosen = Some((lane, distance, 0.0));
+            rerouted = true;
+        }
+
+        let held = chosen.is_none();
+        let (lane, mut distance, mut speed) =
+            chosen.unwrap_or((vehicle.lane, vehicle.distance_along_m, 0.0));
+        let mut envelope = self.swept_move(net, &vehicle, lane, distance, tick);
+        let mut recovered = false;
+        if held
+            && vehicle.speed_mps <= RECOVERY_MAX_SPEED_MPS
+            && vehicle.recovery_ticks < MAX_RECOVERY_TICKS
+            && let Some(conflict) = occupancy.first_conflict(&envelope.padded(OCCUPANCY_MARGIN_M))
+        {
+            // Bounded low-speed recovery: step the hull out of a residual
+            // overlap instead of leaving two bodies interpenetrating.
+            let segment = net.lane(lane);
+            let direction = segment
+                .map(|segment| segment.direction())
+                .unwrap_or(Vec3::X);
+            let limit = segment.map_or(distance, |segment| segment.length_m);
+            let ahead = (conflict.center() - envelope.center()).dot(direction) >= 0.0;
+            let step = if ahead {
+                -RECOVERY_STEP_M
+            } else {
+                RECOVERY_STEP_M
+            };
+            let candidate = (distance + step).clamp(0.0, limit);
+            let candidate_envelope = self.swept_move(net, &vehicle, lane, candidate, tick);
+            checks += 1;
+            // Accept the step when it moves the hull away from the blocking body
+            // and does not open a new contact: a deep overlap needs many bounded
+            // steps, so the test has to be directional, not just "clear or not".
+            let before = (envelope.center() - conflict.center()).length_squared();
+            let after = (candidate_envelope.center() - conflict.center()).length_squared();
+            let contacts = occupancy.conflict_count(&candidate_envelope.padded(OCCUPANCY_MARGIN_M));
+            if after > before + 1e-6 && contacts <= 1 {
+                distance = candidate;
+                envelope = candidate_envelope;
+                recovered = true;
+                speed = 0.0;
+            }
+        }
+        let leave_tick = self.reservation_window(&envelope, &vehicle, dt, tick);
+        GrantedMove {
+            vehicle,
+            lane,
+            distance_along_m: distance,
+            speed_mps: speed,
+            envelope: SweptEnvelope {
+                leave_tick,
+                ..envelope
+            },
+            truncated,
+            rerouted,
+            held,
+            recovered,
+            checks,
+        }
+    }
+
+    /// A legal alternative when the proposal is blocked: an adjacent lane, or a
+    /// free successor at the lane end. `None` means the car must stop.
+    fn legal_alternative(
+        &self,
+        net: &LaneNetwork,
+        vehicle: &AmbientVehicle,
+        occupancy: &OccupancySnapshot,
+        tick: u64,
+        blocked: &BTreeSet<u32>,
+        checks: &mut usize,
+    ) -> Option<(u32, f32)> {
+        let segment = net.lane(vehicle.lane)?;
+        let half_length = vehicle.archetype.length_m() * 0.5;
+        let mut candidates: Vec<(u32, f32)> = Vec::new();
+        for adjacent in [segment.left, segment.right].into_iter().flatten() {
+            let Some(next) = net.lane(adjacent) else {
+                continue;
+            };
+            if next.is_tram_track || blocked.contains(&next.id) {
+                continue;
+            }
+            if next.direction().dot(segment.direction()) < 0.7 {
+                continue;
+            }
+            candidates.push((next.id, vehicle.distance_along_m.min(next.length_m)));
+        }
+        if segment.length_m - vehicle.distance_along_m < 2.0 {
+            for next in net.onward_lanes(segment.id) {
+                let Some(next_lane) = net.lane(next) else {
+                    continue;
+                };
+                if next_lane.is_tram_track || blocked.contains(&next) {
+                    continue;
+                }
+                candidates.push((next, 0.0));
+            }
+        }
+        for (lane, distance) in candidates {
+            if self
+                .slot_conflict(lane, distance, half_length, None)
+                .is_some()
+            {
+                continue;
+            }
+            let envelope = self.swept_move(net, vehicle, lane, distance, tick);
+            *checks += 1;
+            if occupancy
+                .first_conflict(&envelope.padded(OCCUPANCY_MARGIN_M))
+                .is_none()
+            {
+                return Some((lane, distance));
+            }
+        }
+        None
+    }
+
+    /// True when the lane path ahead stays clear of every static hull, so a car
+    /// spawned here is not trapped behind a parked tram with no way out.
+    fn escape_clear(&self, net: &LaneNetwork, lane: u32, distance_along_m: f32) -> bool {
+        if self.static_footprints.is_empty() {
+            return true;
+        }
+        let empty = BTreeSet::new();
+        let mut lane = lane;
+        let mut distance = distance_along_m;
+        let mut travelled = 0.0f32;
+        for _ in 0..ESCAPE_LANE_HOPS {
+            let Some(segment) = net.lane(lane) else {
+                return true;
+            };
+            let mut probe = distance;
+            while probe <= segment.length_m {
+                let point = segment.point_at(probe);
+                if self.static_footprints.iter().any(|footprint| {
+                    footprint.contains_xz(point)
+                        && point.y >= footprint.bottom_y
+                        && point.y <= footprint.top_y
+                }) {
+                    return false;
+                }
+                probe += 4.0;
+            }
+            travelled += (segment.length_m - distance).max(0.0);
+            if travelled > ESCAPE_LOOKAHEAD_M {
+                return true;
+            }
+            match net.next_lane(lane, &empty) {
+                Some(next) => {
+                    lane = next;
+                    distance = 0.0;
+                }
+                None => return true,
+            }
+        }
+        true
     }
 
     fn try_spawn(
@@ -1098,8 +2502,11 @@ impl AmbientTrafficPool {
         }
         for _ in 0..6 {
             let lane_id = candidates[self.rng.index(candidates.len())];
-            let lane = net.lane(lane_id)?;
+            let Some(lane) = net.lane(lane_id) else {
+                continue;
+            };
             let distance = self.rng.range(0.15, 0.85) * lane.length_m;
+            let archetype = AmbientArchetype::ALL[self.rng.index(AmbientArchetype::ALL.len())];
             let position = lane.point_at(distance);
             let to_player = position.distance(ctx.player);
             if !(self.spawn_min_m..=self.spawn_max_m).contains(&to_player) {
@@ -1114,7 +2521,42 @@ impl AmbientTrafficPool {
             }) {
                 continue;
             }
-            let archetype = AmbientArchetype::ALL[self.rng.index(AmbientArchetype::ALL.len())];
+            // Never spawn into a slot a physical registry hull already simulates.
+            let half_length = archetype.length_m() * 0.5;
+            if self
+                .slot_conflict(lane_id, distance, half_length, None)
+                .is_some()
+            {
+                continue;
+            }
+            let envelope = SweptEnvelope::hull(
+                TrafficActor::ambient(self.next_id),
+                position,
+                half_length,
+                archetype.half_width_m(),
+                lane.yaw(),
+                archetype.height_m(),
+                self.tick,
+                self.tick.saturating_add(1),
+            );
+            if self
+                .static_footprints
+                .iter()
+                .any(|footprint| footprint.conflicts(&envelope.padded(OCCUPANCY_MARGIN_M)))
+            {
+                continue;
+            }
+            if self.physical.iter().any(|body| {
+                body.envelope(self.tick, 0.0)
+                    .conflicts(&envelope.padded(OCCUPANCY_MARGIN_M))
+            }) {
+                continue;
+            }
+            // A car that would be trapped behind a static hull is not a valid
+            // spawn: it would queue forever in view.
+            if !self.escape_clear(net, lane_id, distance) {
+                continue;
+            }
             let id = self.next_id;
             self.next_id += 1;
             self.spawned_total += 1;
@@ -1125,10 +2567,37 @@ impl AmbientTrafficPool {
                 speed_mps: archetype.cruise_mps().min(lane.speed_limit_mps),
                 archetype,
                 spawned_at_secs: ctx.now_secs,
+                waited_secs: 0.0,
+                blocked_ticks: 0,
+                recovery_ticks: 0,
             });
         }
         None
     }
+}
+
+/// One car's proposed movement for the tick, derived from the snapshot.
+#[derive(Clone, Copy, Debug)]
+struct Proposal {
+    vehicle: AmbientVehicle,
+    lane: u32,
+    distance_along_m: f32,
+    speed_mps: f32,
+}
+
+/// The movement actually granted to one car this tick.
+#[derive(Clone, Copy, Debug)]
+struct GrantedMove {
+    vehicle: AmbientVehicle,
+    lane: u32,
+    distance_along_m: f32,
+    speed_mps: f32,
+    envelope: SweptEnvelope,
+    truncated: bool,
+    rerouted: bool,
+    held: bool,
+    recovered: bool,
+    checks: usize,
 }
 
 #[cfg(test)]
@@ -1517,6 +2986,700 @@ mod tests {
             }
         }
         assert!(shared_lanes > 0, "no lane carried two vehicles");
+    }
+
+    // -- W2 occupancy fixtures ---------------------------------------------
+
+    const DT: f32 = 1.0 / 64.0;
+
+    fn tram_lane(id: u32, from: u32, to: u32) -> MetaLaneSegment {
+        let mut segment = lane(id, from, to, RoadClass::UrbanMain, None, None);
+        segment.is_tram_track = true;
+        segment.lane_kind = LaneKindTag::Tram;
+        segment
+    }
+
+    /// Des Voeux hero corridor: a westbound road lane that runs through the
+    /// authored parked tram, the tram track the hull sits on, and a northbound
+    /// side street whose successor lane merges into the occupied corridor.
+    fn des_voeux_net(flyover: bool) -> LaneNetwork {
+        let mut nodes = vec![
+            node(0, "dv_w_switch", [-42.0, 0.1, -9.05]),
+            node(1, "dv_w_market", [-50.0, 0.1, -9.05]),
+            node(2, "dv_w_platform", [-62.0, 0.1, -9.05]),
+            node(3, "dv_w_west", [-87.0, 0.1, -9.05]),
+            node(4, "dv_tram_w_stop", [-62.0, 0.1, -9.2]),
+            node(5, "dv_tram_w_a", [-86.0, 0.1, -9.2]),
+            node(6, "dv_w_side", [-62.0, 0.1, -25.0]),
+        ];
+        let mut lanes = vec![
+            lane(0, 0, 1, RoadClass::TramArterial, None, None),
+            lane(1, 1, 2, RoadClass::TramArterial, None, None),
+            // The authored westbound lane runs straight through the tram hull.
+            lane(2, 2, 3, RoadClass::TramArterial, None, None),
+            tram_lane(3, 4, 5),
+            // Side street whose successor (lane 2) is the occupied corridor.
+            lane(4, 6, 2, RoadClass::UrbanMain, None, None),
+        ];
+        if flyover {
+            // Elevated deck 7 m above the tram: same X/Z, different height.
+            nodes.push(node(7, "dv_flyover_a", [-90.0, 7.0, -9.2]));
+            nodes.push(node(8, "dv_flyover_b", [-60.0, 7.0, -9.2]));
+            lanes.push(lane(5, 7, 8, RoadClass::ElevatedFlyover, None, None));
+        }
+        let map = map(nodes, lanes);
+        map.validate().expect("Des Voeux corridor is valid");
+        LaneNetwork::from_metamap(&map)
+    }
+
+    /// One 120 m lane so the IDM has room to settle.
+    fn straight_net() -> LaneNetwork {
+        let nodes = vec![
+            node(0, "straight_a", [0.0, 0.1, 0.0]),
+            node(1, "straight_b", [120.0, 0.1, 0.0]),
+        ];
+        let lanes = vec![lane(0, 0, 1, RoadClass::UrbanMain, None, None)];
+        let map = map(nodes, lanes);
+        map.validate().expect("straight lane is valid");
+        LaneNetwork::from_metamap(&map)
+    }
+
+    /// Side road that ends at a T junction and can only continue into the main
+    /// lane, so the two trajectories genuinely converge.
+    fn merge_net() -> LaneNetwork {
+        let nodes = vec![
+            node(0, "tee_center", [0.0, 0.1, 0.0]),
+            node(1, "tee_east", [60.0, 0.1, 0.0]),
+            node(2, "tee_south", [0.0, 0.1, -40.0]),
+        ];
+        let lanes = vec![
+            lane(0, 0, 1, RoadClass::UrbanMain, None, None),
+            lane(1, 2, 0, RoadClass::UrbanMain, None, None),
+        ];
+        let map = map(nodes, lanes);
+        map.validate().expect("T junction is valid");
+        LaneNetwork::from_metamap(&map)
+    }
+
+    /// Two lanes that cross at the origin without sharing a node.
+    fn crossing_net() -> LaneNetwork {
+        let nodes = vec![
+            node(0, "cross_w", [-40.0, 0.1, 0.0]),
+            node(1, "cross_e", [40.0, 0.1, 0.0]),
+            node(2, "cross_s", [0.0, 0.1, -40.0]),
+            node(3, "cross_n", [0.0, 0.1, 40.0]),
+        ];
+        let lanes = vec![
+            lane(0, 0, 1, RoadClass::UrbanMain, None, None),
+            lane(1, 2, 3, RoadClass::UrbanMain, None, None),
+        ];
+        let map = map(nodes, lanes);
+        map.validate().expect("crossing is valid");
+        LaneNetwork::from_metamap(&map)
+    }
+
+    /// One-way east-west and south-north arms through a signalised box.
+    fn four_way_net() -> LaneNetwork {
+        let nodes = vec![
+            node(0, "box_center", [0.0, 0.1, 0.0]),
+            node(1, "box_east", [40.0, 0.1, 0.0]),
+            node(2, "box_east_far", [80.0, 0.1, 0.0]),
+            node(3, "box_west", [-40.0, 0.1, 0.0]),
+            node(4, "box_west_far", [-80.0, 0.1, 0.0]),
+            node(5, "box_north", [0.0, 0.1, 40.0]),
+            node(6, "box_north_far", [0.0, 0.1, 80.0]),
+            node(7, "box_south", [0.0, 0.1, -40.0]),
+            node(8, "box_south_far", [0.0, 0.1, -80.0]),
+        ];
+        let lanes = vec![
+            lane(0, 4, 3, RoadClass::UrbanMain, None, None),
+            lane(1, 3, 0, RoadClass::UrbanMain, None, None),
+            lane(2, 0, 1, RoadClass::UrbanMain, None, None),
+            lane(3, 1, 2, RoadClass::UrbanMain, None, None),
+            lane(4, 8, 7, RoadClass::UrbanMain, None, None),
+            lane(5, 7, 0, RoadClass::UrbanMain, None, None),
+            lane(6, 0, 5, RoadClass::UrbanMain, None, None),
+            lane(7, 5, 6, RoadClass::UrbanMain, None, None),
+        ];
+        let mut map = map(nodes, lanes);
+        map.intersections.push(MetaIntersection {
+            id: 0,
+            name: String::from("Des Voeux box"),
+            center: [0.0, 0.1, 0.0],
+            radius_m: 8.0,
+            incoming_lanes: vec![1, 5],
+            outgoing_lanes: vec![2, 6],
+            has_traffic_light: true,
+            cycle_secs: 24.0,
+            signal_offset_secs: 0.0,
+        });
+        map.validate().expect("four-way box is valid");
+        LaneNetwork::from_metamap(&map)
+    }
+
+    fn run_ticks(
+        pool: &mut AmbientTrafficPool,
+        net: &LaneNetwork,
+        player: Vec3,
+        ticks: u32,
+        mut each: impl FnMut(u32, &AmbientTrafficPool),
+    ) {
+        let forward = Vec3::X;
+        for step in 0..ticks {
+            let ctx = AmbientContext::new(player, forward, step as f32 * DT, DT);
+            pool.update(net, ctx, &[]);
+            assert!(
+                pool.stats().worst_penetration_m <= 0.05,
+                "tick {step}: swept envelopes overlap by {:.3} m",
+                pool.stats().worst_penetration_m
+            );
+            each(step, pool);
+        }
+    }
+
+    fn car_position(net: &LaneNetwork, pool: &AmbientTrafficPool, id: u64) -> Option<Vec3> {
+        let car = pool.vehicles().iter().find(|car| car.id == id)?;
+        net.point_at(car.lane, car.distance_along_m)
+    }
+
+    fn car_speed(pool: &AmbientTrafficPool, id: u64) -> Option<f32> {
+        pool.vehicles()
+            .iter()
+            .find(|car| car.id == id)
+            .map(|car| car.speed_mps)
+    }
+
+    #[test]
+    fn same_lane_following_keeps_a_braking_gap() {
+        let net = straight_net();
+        let mut pool = AmbientTrafficPool::new(TrafficQuality::Performance, 11);
+        let leader = pool.insert_ambient(0, 40.0, AmbientArchetype::DeliveryVan);
+        let follower = pool.insert_ambient(0, 10.0, AmbientArchetype::CyberCoupe);
+        let mut closest = f32::INFINITY;
+        let mut slowed = false;
+        run_ticks(&mut pool, &net, Vec3::new(0.0, 0.1, 0.0), 900, |_, pool| {
+            let lead = pool
+                .vehicles()
+                .iter()
+                .find(|car| car.id == leader)
+                .expect("leader lives");
+            let follow = pool
+                .vehicles()
+                .iter()
+                .find(|car| car.id == follower)
+                .expect("follower lives");
+            assert!(
+                lead.distance_along_m > follow.distance_along_m,
+                "the leader must stay ahead"
+            );
+            let gap = lead.distance_along_m - follow.distance_along_m - 4.6;
+            closest = closest.min(gap);
+            if follow.speed_mps < follow.archetype.cruise_mps() - 0.5 {
+                slowed = true;
+            }
+            assert!(gap > 0.0, "bumper gap {gap:.2} m");
+        });
+        assert!(slowed, "the follower never gave up speed for its leader");
+        assert!(closest > 1.5, "closest bumper gap was {closest:.2} m");
+        assert!(
+            pool.vehicles().len() == 2,
+            "no pool churn on a straight lane"
+        );
+    }
+
+    #[test]
+    fn merging_car_yields_to_the_lane_it_joins() {
+        let net = merge_net();
+        let mut pool = AmbientTrafficPool::new(TrafficQuality::Performance, 3);
+        let main = pool.insert_ambient(0, 0.0, AmbientArchetype::DeliveryVan);
+        let merger = pool.insert_ambient(1, 33.0, AmbientArchetype::CyberCoupe);
+        let mut merger_held = 0u32;
+        run_ticks(
+            &mut pool,
+            &net,
+            Vec3::new(30.0, 0.1, 0.0),
+            640,
+            |_, pool| {
+                let speed = car_speed(pool, merger).unwrap_or(0.0);
+                let main_x = car_position(&net, pool, main).map_or(f32::MAX, |position| position.x);
+                if speed <= 0.5 && (0.0..=12.0).contains(&main_x) {
+                    merger_held += 1;
+                }
+            },
+        );
+        assert!(
+            merger_held > 0,
+            "the merging car never yielded at the junction"
+        );
+        for id in [main, merger] {
+            let x = car_position(&net, &pool, id).expect("car lives").x;
+            assert!(x > 50.0, "car {id} did not clear the merge (x {x:.1})");
+        }
+    }
+
+    #[test]
+    fn perpendicular_crossing_resolves_in_a_stable_order() {
+        let net = crossing_net();
+        let mut pool = AmbientTrafficPool::new(TrafficQuality::Performance, 5);
+        let east = pool.insert_ambient(0, 34.0, AmbientArchetype::CyberCoupe);
+        let north = pool.insert_ambient(1, 34.0, AmbientArchetype::CyberCoupe);
+        let mut north_held = 0u32;
+        run_ticks(&mut pool, &net, Vec3::ZERO, 700, |_, pool| {
+            if car_speed(pool, north).unwrap_or(1.0) <= 0.01 {
+                north_held += 1;
+            }
+        });
+        assert!(
+            north_held > 0,
+            "the second car never yielded inside the crossing"
+        );
+        let east_x = car_position(&net, &pool, east).expect("east car").x;
+        let north_z = car_position(&net, &pool, north).expect("north car").z;
+        assert!(east_x > 5.0, "the granted car must pass: x {east_x:.1}");
+        assert!(north_z > 5.0, "the yielding car must pass once clear");
+    }
+
+    #[test]
+    fn taxi_stops_before_the_parked_tram() {
+        let net = des_voeux_net(false);
+        let mut pool = AmbientTrafficPool::new(TrafficQuality::Performance, 7);
+        let taxi = pool.insert_ambient(1, 6.0, AmbientArchetype::Taxi);
+        let tram = authored_parked_tram_envelope();
+        let mut bumper_min = f32::INFINITY;
+        let mut held = 0u32;
+        run_ticks(
+            &mut pool,
+            &net,
+            Vec3::new(-62.0, 0.1, -9.05),
+            640,
+            |_, pool| {
+                let car = pool
+                    .vehicles()
+                    .iter()
+                    .find(|car| car.id == taxi)
+                    .expect("taxi lives");
+                let position = net
+                    .point_at(car.lane, car.distance_along_m)
+                    .expect("position");
+                // Heading west: the bumper leads the centre by half the hull.
+                bumper_min = bumper_min.min(position.x - car.archetype.length_m() * 0.5);
+                if car.speed_mps <= 0.01 {
+                    held += 1;
+                }
+            },
+        );
+        assert_eq!(pool.static_footprints().len(), 1, "tram footprint seeded");
+        assert!(held > 100, "the taxi never stopped (held {held} ticks)");
+        assert!(
+            bumper_min > tram.max_x,
+            "taxi bumper reached {bumper_min:.2} m, tram rear is {:.2}",
+            tram.max_x
+        );
+    }
+
+    #[test]
+    fn successor_lane_entry_also_yields_to_the_tram() {
+        let net = des_voeux_net(false);
+        let mut pool = AmbientTrafficPool::new(TrafficQuality::Performance, 13);
+        let corridor = pool.insert_ambient(2, 2.0, AmbientArchetype::Taxi);
+        let side = pool.insert_ambient(4, 8.0, AmbientArchetype::Taxi);
+        let tram = authored_parked_tram_envelope();
+        run_ticks(
+            &mut pool,
+            &net,
+            Vec3::new(-62.0, 0.1, -9.05),
+            900,
+            |_, pool| {
+                for id in [corridor, side] {
+                    let car = pool
+                        .vehicles()
+                        .iter()
+                        .find(|car| car.id == id)
+                        .expect("car lives");
+                    let position = net
+                        .point_at(car.lane, car.distance_along_m)
+                        .expect("position");
+                    let bumper = position.x - car.archetype.length_m() * 0.5;
+                    assert!(
+                        bumper > tram.max_x,
+                        "car {id} entered the tram footprint ({bumper:.2})"
+                    );
+                }
+            },
+        );
+        let side_car = pool
+            .vehicles()
+            .iter()
+            .find(|car| car.id == side)
+            .expect("side car lives");
+        assert!(
+            side_car.lane == 4 || side_car.lane == 2,
+            "successor car stayed on a corridor lane: {}",
+            side_car.lane
+        );
+    }
+
+    #[test]
+    fn overpass_taxi_does_not_yield_to_the_tram_below() {
+        let net = des_voeux_net(true);
+        let mut pool = AmbientTrafficPool::new(TrafficQuality::Performance, 17);
+        let flyover = pool.insert_ambient(5, 4.0, AmbientArchetype::Taxi);
+        let mut slowest = f32::INFINITY;
+        run_ticks(
+            &mut pool,
+            &net,
+            Vec3::new(-75.0, 7.1, -9.2),
+            115,
+            |_, pool| {
+                slowest = slowest.min(car_speed(pool, flyover).unwrap_or(0.0));
+            },
+        );
+        let x = car_position(&net, &pool, flyover).expect("flyover taxi").x;
+        assert!(
+            slowest > 9.0,
+            "the flyover taxi slowed to {slowest:.1} m/s for the tram below"
+        );
+        assert!(
+            x > -68.0,
+            "the flyover taxi did not cross the tram (x {x:.1})"
+        );
+    }
+
+    #[test]
+    fn reversed_actor_iteration_produces_the_same_result() {
+        let run = |reversed: bool| {
+            let net = des_voeux_net(false);
+            let mut pool = AmbientTrafficPool::new(TrafficQuality::Performance, 2023);
+            pool.insert_ambient(2, 3.0, AmbientArchetype::Taxi);
+            pool.insert_ambient(4, 4.0, AmbientArchetype::Taxi);
+            if reversed {
+                pool.reverse_actors();
+            }
+            let mut log = Vec::new();
+            for step in 0..400 {
+                let ctx = AmbientContext::new(
+                    Vec3::new(-62.0, 0.1, -9.05),
+                    Vec3::X,
+                    step as f32 * DT,
+                    DT,
+                );
+                pool.update(&net, ctx, &[]);
+                for car in pool.vehicles() {
+                    log.push((
+                        car.id,
+                        car.lane,
+                        car.distance_along_m.to_bits(),
+                        car.speed_mps.to_bits(),
+                    ));
+                }
+            }
+            log
+        };
+        assert_eq!(
+            run(false),
+            run(true),
+            "actor iteration order must not change the result"
+        );
+    }
+
+    #[test]
+    fn cleared_tram_footprint_lets_the_queue_move_again() {
+        let net = des_voeux_net(false);
+        let mut pool = AmbientTrafficPool::new(TrafficQuality::Performance, 21);
+        let taxi = pool.insert_ambient(1, 6.0, AmbientArchetype::Taxi);
+        let player = Vec3::new(-62.0, 0.1, -9.05);
+        run_ticks(&mut pool, &net, player, 600, |_, _| {});
+        let parked = car_position(&net, &pool, taxi).expect("taxi lives").x;
+        assert!(
+            parked - 2.3 > -67.6,
+            "taxi bumper queued past the tram rear at {parked:.2}"
+        );
+
+        pool.set_static_footprints(Vec::new());
+        run_ticks(&mut pool, &net, player, 600, |_, _| {});
+        let moved = car_position(&net, &pool, taxi)
+            .expect("taxi still in the pool")
+            .x;
+        assert!(
+            moved < -80.0,
+            "queue must move once the footprint clears (x {moved:.2})"
+        );
+        assert_eq!(pool.vehicles().len(), 1, "the pool keeps the car");
+    }
+
+    #[test]
+    fn busy_intersection_soak_never_overlaps() {
+        let net = four_way_net();
+        let mut pool = AmbientTrafficPool::new(TrafficQuality::Performance, 99);
+        let mut ids = Vec::new();
+        for lane in [1u32, 5] {
+            for distance in [4.0f32, 12.0, 22.0, 32.0] {
+                ids.push(pool.insert_ambient(lane, distance, AmbientArchetype::Taxi));
+            }
+        }
+        let mut start = std::collections::BTreeMap::new();
+        for id in &ids {
+            start.insert(*id, car_position(&net, &pool, *id).expect("start position"));
+        }
+        let mut longest_wait = 0.0f32;
+        run_ticks(&mut pool, &net, Vec3::ZERO, 2_560, |_, pool| {
+            assert_eq!(pool.vehicles().len(), 8, "pool size must hold");
+            for car in pool.vehicles() {
+                longest_wait = longest_wait.max(car.waited_secs);
+            }
+        });
+        assert_eq!(pool.vehicles().len(), 8, "pool size after the soak");
+        assert!(
+            longest_wait < 39.0,
+            "a car waited {longest_wait:.1} s at the box (the run is 40 s)"
+        );
+        let mut crossed = 0;
+        for id in &ids {
+            let now = car_position(&net, &pool, *id).expect("car lives");
+            let started = start.get(id).copied().unwrap_or(Vec3::ZERO);
+            if (now.x - started.x).abs().max((now.z - started.z).abs()) > 20.0 {
+                crossed += 1;
+            }
+        }
+        assert!(crossed >= 6, "only {crossed} of 8 cars cleared the box");
+        assert!(pool.stats().worst_penetration_m <= 0.05);
+    }
+
+    #[test]
+    fn busy_intersection_soak_is_reproducible() {
+        let run = || {
+            let net = four_way_net();
+            let mut pool = AmbientTrafficPool::new(TrafficQuality::Performance, 99);
+            for lane in [1u32, 5] {
+                for distance in [4.0f32, 12.0, 22.0, 32.0] {
+                    pool.insert_ambient(lane, distance, AmbientArchetype::Taxi);
+                }
+            }
+            let mut log = Vec::new();
+            for step in 0..600 {
+                let ctx = AmbientContext::new(Vec3::ZERO, Vec3::X, step as f32 * DT, DT);
+                pool.update(&net, ctx, &[]);
+                for car in pool.vehicles() {
+                    log.push((
+                        car.id,
+                        car.lane,
+                        car.distance_along_m.to_bits(),
+                        car.speed_mps.to_bits(),
+                    ));
+                }
+            }
+            log
+        };
+        assert_eq!(run(), run(), "the same seed must replay identically");
+    }
+
+    #[test]
+    fn promotion_moves_slot_ownership_atomically() {
+        let net = des_voeux_net(false);
+        let mut pool = AmbientTrafficPool::new(TrafficQuality::Performance, 1);
+        let player = Vec3::new(-62.0, 0.1, -9.05);
+        run_ticks(&mut pool, &net, player, 1, |_, _| {});
+        let ambient = pool.insert_ambient(2, 10.0, AmbientArchetype::Taxi);
+        let slot = LaneSlot::containing(2, 10.0);
+        let ticket = pool
+            .promote_to_physical(&net, ambient, 42)
+            .expect("promotion ticket");
+        assert_eq!(ticket.vehicle_id, 42);
+        assert_eq!(ticket.archetype, AmbientArchetype::Taxi);
+        assert!(
+            pool.vehicles().iter().all(|car| car.id != ambient),
+            "the kinematic actor must leave the pool"
+        );
+        assert_eq!(pool.lane_slot_owner(slot), Some(42));
+        assert!(pool.physical().iter().any(|body| body.vehicle_id == 42));
+        assert!(
+            pool.occupancy()
+                .envelopes()
+                .iter()
+                .any(|envelope| envelope.actor.kind == TrafficActorKind::Physical),
+            "the physical hull takes the space immediately"
+        );
+        assert!(
+            pool.promote_to_physical(&net, ambient, 43).is_none(),
+            "one promotion per ambient actor"
+        );
+        // A second ambient car cannot be promoted into the same lane slot.
+        let other = pool.insert_ambient(2, 11.0, AmbientArchetype::Taxi);
+        assert!(
+            pool.promote_to_physical(&net, other, 43).is_none(),
+            "the slot already has a physical owner"
+        );
+        assert_eq!(pool.promoted_total(), 1);
+    }
+
+    #[test]
+    fn physical_hull_blocks_the_ambient_slot_it_owns() {
+        let net = long_avenue();
+        let mut pool = AmbientTrafficPool::new(TrafficQuality::Performance, 5);
+        let player = Vec3::new(300.0, 0.0, 3.5);
+        // Lane 20 is the 20 m segment from x=400 to x=420 on the first chain.
+        let physical = PhysicalTrafficBody {
+            vehicle_id: 3,
+            center: Vec3::new(410.0, 0.1, 0.0),
+            yaw: std::f32::consts::FRAC_PI_2,
+            half_length_m: 2.3,
+            half_width_m: 0.9,
+            height_m: 1.5,
+            speed_mps: 0.0,
+            lane: Some((20, 10.0)),
+        };
+        let claimed = pool.publish_physical(vec![physical]);
+        assert!(claimed > 0, "the physical body must own its slots");
+        let blocking = LaneSlot::containing(20, 10.0);
+        let follower = pool.insert_ambient(19, 18.0, AmbientArchetype::Taxi);
+        let mut min_x = f32::INFINITY;
+        run_ticks(&mut pool, &net, player, 640, |_, pool| {
+            for car in pool.vehicles() {
+                let (first, last) = LaneSlot::span(
+                    car.lane,
+                    car.distance_along_m,
+                    car.archetype.length_m() * 0.5,
+                );
+                for bucket in first.bucket..=last.bucket {
+                    assert_ne!(
+                        pool.lane_slot_owner(LaneSlot {
+                            lane: car.lane,
+                            bucket
+                        }),
+                        Some(3),
+                        "ambient car {} simulates a physical slot",
+                        car.id
+                    );
+                }
+            }
+            if let Some(position) = car_position(&net, pool, follower) {
+                min_x = min_x.min(position.x);
+            }
+        });
+        assert_eq!(pool.lane_slot_owner(blocking), Some(3));
+        assert!(
+            min_x > 396.0,
+            "the follower drove into the physical hull (x {min_x:.2})"
+        );
+    }
+
+    #[test]
+    fn pool_capacity_and_recycling_survive_the_occupancy_pipeline() {
+        let net = long_avenue();
+        let mut pool = AmbientTrafficPool::new(TrafficQuality::Standard, 42);
+        let mut player = Vec3::new(200.0, 0.0, 3.5);
+        for step in 0..240 {
+            if step == 80 {
+                player = Vec3::new(500.0, 0.0, 3.5);
+            }
+            if step == 160 {
+                player = Vec3::new(800.0, 0.0, 3.5);
+            }
+            let ctx = AmbientContext::new(player, Vec3::X, step as f32 * 0.05, 0.05);
+            pool.update(&net, ctx, &[]);
+            assert!(pool.vehicles().len() <= pool.capacity());
+            assert!(pool.stats().worst_penetration_m <= 0.05);
+        }
+        assert!(pool.spawned_total() > 0);
+        assert!(pool.recycled_total() > 0);
+        assert!(pool.vehicles().len() >= pool.capacity() / 2);
+    }
+
+    #[test]
+    fn residual_overlap_recovers_without_interpenetrating() {
+        let net = des_voeux_net(false);
+        let mut pool = AmbientTrafficPool::new(TrafficQuality::Performance, 31);
+        // Spawned on top of the parked tram: the worst residual overlap.
+        let trapped = pool.insert_ambient(2, 12.0, AmbientArchetype::Taxi);
+        let tram = authored_parked_tram_envelope();
+        let player = Vec3::new(-62.0, 0.1, -9.05);
+        let mut start_penetration = 0.0f32;
+        let mut recovered = 0u32;
+        for step in 0..900 {
+            let ctx = AmbientContext::new(player, Vec3::X, step as f32 * DT, DT);
+            pool.update(&net, ctx, &[]);
+            if step == 0 {
+                start_penetration = pool.stats().worst_penetration_m;
+            }
+            recovered += pool.stats().recovered as u32;
+        }
+        assert!(
+            start_penetration > 1.0,
+            "the fixture must start overlapping, got {start_penetration:.2}"
+        );
+        assert!(recovered > 0, "no bounded recovery step was applied");
+        assert_eq!(pool.stats().worst_penetration_m, 0.0);
+        let position = car_position(&net, &pool, trapped).expect("taxi lives");
+        assert!(
+            position.x > tram.max_x || position.x < tram.min_x,
+            "the hull recovered out of the tram (x {:.2})",
+            position.x
+        );
+    }
+
+    #[test]
+    fn hero_corridor_five_minute_pass_at_two_qualities() {
+        let net = des_voeux_net(true);
+        let player = Vec3::new(-50.0, 0.1, -9.05);
+        let forward = Vec3::new(-1.0, 0.0, 0.0);
+        let tram = authored_parked_tram_envelope();
+        let ticks = (300.0 / DT) as u32;
+        for quality in [TrafficQuality::Performance, TrafficQuality::Standard] {
+            let mut pool = AmbientTrafficPool::new(quality, 20_250);
+            let corridor = pool.insert_ambient(1, 6.0, AmbientArchetype::Taxi);
+            let successor = pool.insert_ambient(4, 8.0, AmbientArchetype::Taxi);
+            let flyover = pool.insert_ambient(5, 4.0, AmbientArchetype::Taxi);
+            let mut held = 0u64;
+            let mut truncated = 0u64;
+            let mut checks = 0u64;
+            let mut longest_wait = 0.0f32;
+            let mut flyover_slowest = f32::INFINITY;
+            for step in 0..ticks {
+                let ctx = AmbientContext::new(player, forward, step as f32 * DT, DT);
+                pool.update(&net, ctx, &[]);
+                let stats = pool.stats();
+                assert!(
+                    stats.worst_penetration_m <= 0.05,
+                    "{quality:?} tick {step}: overlap {:.3} m",
+                    stats.worst_penetration_m
+                );
+                held += stats.held as u64;
+                truncated += stats.truncated as u64;
+                checks += stats.conflict_checks as u64;
+                for car in pool.vehicles() {
+                    longest_wait = longest_wait.max(car.waited_secs);
+                    if car.id == flyover && step < 115 {
+                        flyover_slowest = flyover_slowest.min(car.speed_mps);
+                    }
+                }
+                for id in [corridor, successor] {
+                    let car = pool
+                        .vehicles()
+                        .iter()
+                        .find(|car| car.id == id)
+                        .expect("ground taxi lives");
+                    let position = net
+                        .point_at(car.lane, car.distance_along_m)
+                        .expect("position");
+                    let bumper = position.x - car.archetype.length_m() * 0.5;
+                    assert!(
+                        bumper > tram.max_x,
+                        "{quality:?} tick {step}: car {id} bumper reached {bumper:.2}"
+                    );
+                }
+            }
+            assert_eq!(pool.vehicles().len(), 3, "{quality:?}: pool keeps its cars");
+            assert!(truncated > 0, "{quality:?}: no proposal was truncated");
+            assert!(longest_wait > 60.0, "{quality:?}: no queue formed");
+            assert!(
+                flyover_slowest > 9.0,
+                "{quality:?}: the flyover taxi slowed to {flyover_slowest:.1} m/s"
+            );
+            println!(
+                "{quality:?}: 5 min hero corridor -> ticks {ticks}, held {held}, truncated {truncated}, conflict checks {checks}, longest wait {longest_wait:.1} s, pool {}",
+                pool.vehicles().len()
+            );
+        }
     }
 
     impl NetLane {
