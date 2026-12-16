@@ -1,22 +1,39 @@
 #!/usr/bin/env bash
-# GTCSA quick incremental QA gate.
+# GTCSA quick incremental QA gate: the plan's section 7 fast commands plus the
+# risk-ranked test selection from tools/gate_quick_tests.txt.
 #
-# Runs the risk-ranked subset of the workspace tests listed in
-# tools/gate_quick_tests.txt (~26% of the 696-test full suite) and fails on the
-# first semantic problem it finds: a failing test, a filter that matches fewer
-# tests than it was selected for, or a filter that matches nothing at all.
+# Section 7 of roadmaps/v0.2.6-implementation-plan.md is one gate list. This
+# script owns the part of it that is cheap enough for the iteration loop, so a
+# single `tools/gate_quick.sh` answers "did I break a plan gate?" before a
+# commit:
 #
-# This is the iteration gate only. The release gate is tools/gate_full.sh
-# (`cargo test --workspace`); the full suite is never reduced by this script.
+#   * python3 tools/build_hk_metamap.py --check
+#   * python3 tools/build_hk_chunks.py --check
+#   * python3 tools/validate_plan_v026.py            (W0 plan validator)
+#   * python3 tools/export_plan_v026_svg.py --check  (W0 graph-to-SVG exporter)
+#   * cargo fmt --all -- --check
+#   * the three plan bin filters -- city_chunks::, metamap:: and lane_graph:: --
+#     run below as manifest rows, which is the same test binary and filter the
+#     plan's `cargo test -p GTCSA --bin GTCSA <filter>` invocation selects
+#   * the risk-ranked selection from tools/gate_quick_tests.txt
+#
+# The expensive section 7 commands (`python3 -m unittest discover -s tools/tests`,
+# the full workspace suite, `--all-targets`, the locked release build), the double
+# offline regeneration and the packaged/fresh-checkout run belong to
+# tools/gate_full.sh. This script prints that split at the end so a green quick
+# gate is never mistaken for the release result.
 #
 # The workspace is built once with `cargo test --no-run`, then each manifest row
 # runs the matching test binary directly. That keeps the fixed cost of the gate
 # at one build instead of one `cargo` process per filter.
 #
+# Ignored tests are counted, never folded into "passed": a manifest row may pin
+# `<passed>+<ignored>` and the row fails when either number drifts.
+#
 # Usage:
 #   tools/gate_quick.sh              # build, run the selection, print the count
 #   tools/gate_quick.sh --list       # print the selection without building
-#   CARGO=/path/to/cargo tools/gate_quick.sh
+#   CARGO=/path/to/cargo PYTHON=/path/to/python3 tools/gate_quick.sh
 #
 # Exit status: 0 all selected tests passed, 1 a test or selection check failed,
 # 2 the manifest, the toolchain or the target layout is unusable.
@@ -26,9 +43,14 @@ set -uo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 MANIFEST="$ROOT_DIR/tools/gate_quick_tests.txt"
 CARGO="${CARGO:-cargo}"
-# Denominator for the coverage line. Keep it in step with `cargo test
-# --workspace`: the quick gate reports what share of the real suite it ran.
-FULL_SUITE=696
+PYTHON="${PYTHON:-python3}"
+# Denominators for the coverage line, measured on this tree with
+# `cargo test --workspace` (v0.2.6 Wave 1, a900c85): 689 tests pass and 7 are
+# `#[ignore]`d, so 696 are discovered. tools/gate_full.sh asserts both numbers,
+# so a stale baseline fails the release gate instead of skewing the percentage.
+FULL_SUITE_DISCOVERED=696
+FULL_SUITE_PASSING=689
+FULL_SUITE_IGNORED=7
 
 LIST_ONLY=0
 if [[ "${1:-}" == "--list" ]]; then
@@ -46,6 +68,10 @@ if ! command -v "$CARGO" >/dev/null 2>&1; then
     echo "gate_quick: '$CARGO' not found on PATH (set CARGO=/path/to/cargo)" >&2
     exit 2
 fi
+if ! command -v "$PYTHON" >/dev/null 2>&1; then
+    echo "gate_quick: '$PYTHON' not found on PATH (set PYTHON=/path/to/python3)" >&2
+    exit 2
+fi
 
 cd "$ROOT_DIR" || exit 2
 
@@ -56,7 +82,7 @@ trim() {
     printf '%s' "$value"
 }
 
-declare -a P_PKG=() P_TARGET=() P_FILTER=() P_EXPECTED=() P_NOTE=()
+declare -a P_PKG=() P_TARGET=() P_FILTER=() P_EXPECTED=() P_IGNORED=() P_NOTE=()
 while IFS='|' read -r raw_pkg raw_target raw_filter raw_expected raw_note; do
     case "$(trim "$raw_pkg")" in
         '' | '#'*) continue ;;
@@ -64,10 +90,14 @@ while IFS='|' read -r raw_pkg raw_target raw_filter raw_expected raw_note; do
     pkg="$(trim "$raw_pkg")"
     target="$(trim "$raw_target")"
     expected="$(trim "$raw_expected")"
-    if ! [[ "$expected" =~ ^[0-9]+$ ]]; then
+    # `<passed>` or `<passed>+<ignored>`. The second form pins the ignored tests
+    # too, so adding `#[ignore]` to a selected test cannot look like a pass.
+    if [[ ! "$expected" =~ ^([0-9]+)(\+([0-9]+))?$ ]]; then
         echo "gate_quick: bad expected count '$expected' in: $raw_pkg|$raw_target|$raw_filter" >&2
         exit 2
     fi
+    passed_expected="${BASH_REMATCH[1]}"
+    ignored_expected="${BASH_REMATCH[3]:-0}"
     case "$target" in
         lib | bin:* | test:*) ;;
         *)
@@ -78,7 +108,8 @@ while IFS='|' read -r raw_pkg raw_target raw_filter raw_expected raw_note; do
     P_PKG+=("$pkg")
     P_TARGET+=("$target")
     P_FILTER+=("$(trim "$raw_filter")")
-    P_EXPECTED+=("$expected")
+    P_EXPECTED+=("$passed_expected")
+    P_IGNORED+=("$ignored_expected")
     P_NOTE+=("$(trim "$raw_note")")
 done < "$MANIFEST"
 
@@ -88,21 +119,73 @@ if [[ ${#P_PKG[@]} -eq 0 ]]; then
 fi
 
 expected_total=0
-for count in "${P_EXPECTED[@]}"; do
-    expected_total=$((expected_total + count))
+ignored_total=0
+for i in "${!P_EXPECTED[@]}"; do
+    expected_total=$((expected_total + P_EXPECTED[i]))
+    ignored_total=$((ignored_total + P_IGNORED[i]))
 done
 
 if [[ $LIST_ONLY -eq 1 ]]; then
     echo "gate_quick: selection from tools/gate_quick_tests.txt"
     echo
     for i in "${!P_PKG[@]}"; do
-        printf '  %-22s %-14s %-72s %3s  %s\n' \
+        printf '  %-22s %-14s %-72s %3s%s  %s\n' \
             "${P_PKG[$i]}" "${P_TARGET[$i]}" "${P_FILTER[$i]:-(all)}" \
-            "${P_EXPECTED[$i]}" "${P_NOTE[$i]}"
+            "${P_EXPECTED[$i]}" \
+            "$( ((P_IGNORED[i])) && printf '+%s' "${P_IGNORED[$i]}")" \
+            "${P_NOTE[$i]}"
     done
     echo
-    echo "gate_quick: ${expected_total} tests selected in ${#P_PKG[@]} filtered runs (full suite: $FULL_SUITE)"
+    echo "gate_quick: ${expected_total} tests selected in ${#P_PKG[@]} filtered runs" \
+        "(${ignored_total} pinned ignored; full suite: $FULL_SUITE_PASSING passing of" \
+        "$FULL_SUITE_DISCOVERED discovered, $FULL_SUITE_IGNORED ignored)"
+    echo "gate_quick: section 7 static checks run before the selection:" \
+        "metamap --check, chunks --check, validate_plan_v026.py," \
+        "export_plan_v026_svg.py --check, cargo fmt --all -- --check"
     exit 0
+fi
+
+# Section 7 static commands that are cheap enough for the iteration loop. They
+# run before the workspace build so a broken plan document or unformatted source
+# fails in seconds instead of after a compile.
+echo "gate_quick: section 7 static checks (plan documents, vectors, formatting)"
+static_failures=0
+run_static() {
+    local label=$1
+    shift
+    local started status elapsed
+    started=$(date +%s%3N)
+    local output
+    output=$("$@" 2>&1)
+    status=$?
+    elapsed=$(( $(date +%s%3N) - started ))
+    if [[ $status -eq 0 ]]; then
+        printf '   PASS  %6d ms  %s\n' "$elapsed" "$label"
+    else
+        static_failures=$((static_failures + 1))
+        printf '   FAIL  %6d ms  %s\n' "$elapsed" "$label"
+        printf '%s\n' "$output" | tail -n 20 | sed 's/^/         /'
+    fi
+}
+
+run_static "python3 tools/build_hk_metamap.py --check" "$PYTHON" tools/build_hk_metamap.py --check
+run_static "python3 tools/build_hk_chunks.py --check" "$PYTHON" tools/build_hk_chunks.py --check
+run_static "python3 tools/validate_plan_v026.py" "$PYTHON" tools/validate_plan_v026.py
+run_static "python3 tools/export_plan_v026_svg.py --check" "$PYTHON" tools/export_plan_v026_svg.py --check
+run_static "cargo fmt --all -- --check" "$CARGO" fmt --all -- --check
+
+if [[ $static_failures -gt 0 ]]; then
+    echo "gate_quick: FAIL - $static_failures section 7 static check(s) failed" >&2
+    exit 1
+fi
+echo
+
+# The plan runs every gate with fixture regeneration off: with the switch set,
+# `committed_fixture_matches_the_compiler_output` rewrites the fixture instead of
+# asserting it. Clear it so a developer shell cannot weaken the selection below.
+if [[ -n "${GTCSA_REGEN_WORLD_FIXTURE:-}" ]]; then
+    echo "gate_quick: clearing GTCSA_REGEN_WORLD_FIXTURE=${GTCSA_REGEN_WORLD_FIXTURE} (gates never regenerate the fixture)"
+    unset GTCSA_REGEN_WORLD_FIXTURE
 fi
 
 echo "gate_quick: GTCSA incremental gate (manifest: tools/gate_quick_tests.txt)"
@@ -148,15 +231,19 @@ done < "$build_json"
 echo
 
 selected=0
+selected_ignored=0
+selected_skipped=0
 failed_rows=0
 drift_rows=0
 declare -a failure_log=()
+declare -a env_skip_log=()
 
 for i in "${!P_PKG[@]}"; do
     pkg="${P_PKG[$i]}"
     target="${P_TARGET[$i]}"
     filter="${P_FILTER[$i]}"
     expected="${P_EXPECTED[$i]}"
+    expected_ignored="${P_IGNORED[$i]}"
 
     case "$target" in
         lib) key="$pkg|lib|${LIB_NAME[$pkg]:-}" ;;
@@ -171,10 +258,13 @@ for i in "${!P_PKG[@]}"; do
     fi
 
     start_ms=$(date +%s%3N)
+    # --nocapture keeps the self-skip lines ("skip <test>: no software adapter")
+    # visible: libtest counts a self-skipped test as passed, and an environment
+    # skip must never be reported as evidence.
     if [[ -n "$filter" ]]; then
-        output="$("$exe" "$filter" 2>&1)"
+        output="$("$exe" "$filter" --nocapture 2>&1)"
     else
-        output="$("$exe" 2>&1)"
+        output="$("$exe" --nocapture 2>&1)"
     fi
     status=$?
     elapsed_ms=$(( $(date +%s%3N) - start_ms ))
@@ -182,10 +272,26 @@ for i in "${!P_PKG[@]}"; do
     summary="$(printf '%s\n' "$output" | grep -E '^test result:' | tail -n 1)"
     passed="$(printf '%s\n' "$summary" | sed -nE 's/^test result: [A-Za-z]+\. ([0-9]+) passed;.*/\1/p')"
     failed="$(printf '%s\n' "$summary" | sed -nE 's/^test result: [A-Za-z]+\. [0-9]+ passed; ([0-9]+) failed;.*/\1/p')"
+    ignored="$(printf '%s\n' "$summary" | sed -nE 's/^test result: [A-Za-z]+\. [0-9]+ passed; [0-9]+ failed; ([0-9]+) ignored;.*/\1/p')"
     passed="${passed:-0}"
     failed="${failed:-0}"
+    ignored="${ignored:-0}"
+    env_skip_lines="$(printf '%s\n' "$output" | grep -E '^skip [A-Za-z0-9_:]+: ' || true)"
+    env_skips=0
+    if [[ -n "$env_skip_lines" ]]; then
+        env_skips="$(printf '%s\n' "$env_skip_lines" | grep -c .)"
+    fi
 
-    selected=$((selected + passed))
+    # A self-skipped test is never coverage: subtract it from the selection and
+    # report it in the environment-skip ledger instead.
+    selected=$((selected + passed - env_skips))
+    selected_ignored=$((selected_ignored + ignored))
+    selected_skipped=$((selected_skipped + env_skips))
+    if [[ -n "$env_skip_lines" ]]; then
+        while IFS= read -r skip_line; do
+            env_skip_log+=("$pkg|$skip_line")
+        done <<< "$env_skip_lines"
+    fi
 
     verdict="ok"
     if [[ $status -ne 0 || $failed -ne 0 ]]; then
@@ -200,12 +306,20 @@ for i in "${!P_PKG[@]}"; do
     elif [[ $passed -lt $expected ]]; then
         verdict="DRIFT (expected $expected)"
         drift_rows=$((drift_rows + 1))
+    elif [[ $ignored -ne $expected_ignored ]]; then
+        # An ignored test is not a pass. Pinning the count catches a new
+        # `#[ignore]` that silently removes coverage, and a restored test.
+        verdict="IGNORED DRIFT (expected $expected_ignored, got $ignored)"
+        drift_rows=$((drift_rows + 1))
     elif [[ $passed -gt $expected ]]; then
         verdict="+$((passed - expected)) newly selected"
     fi
 
-    printf '  %-22s %-14s %-72s %3d/%3d %6d ms  %s\n' \
-        "$pkg" "$target" "${filter:-(all)}" "$passed" "$expected" "$elapsed_ms" "$verdict"
+    printf '  %-22s %-14s %-72s %3d/%3d%s %6d ms  %s%s\n' \
+        "$pkg" "$target" "${filter:-(all)}" "$passed" "$expected" \
+        "$( ((expected_ignored)) && printf '+%s' "$expected_ignored")" \
+        "$elapsed_ms" "$verdict" \
+        "$( ((env_skips)) && printf '  [%d env-skipped]' "$env_skips")"
 
     if [[ "$verdict" == "FAIL" ]]; then
         printf '%s\n' "$output" | grep -E '^(test .* FAILED|test result:)' | sed 's/^/      /'
@@ -221,8 +335,18 @@ if [[ $failed_rows -gt 0 ]]; then
     echo
 fi
 
-pct="$(awk -v a="$selected" -v b="$FULL_SUITE" 'BEGIN { printf "%.1f", (a / b) * 100 }')"
-echo "gate_quick: selected $selected tests (manifest expects at least $expected_total) = ${pct}% of the ${FULL_SUITE}-test full suite"
+pct="$(awk -v a="$selected" -v b="$FULL_SUITE_PASSING" 'BEGIN { printf "%.1f", (a / b) * 100 }')"
+echo "gate_quick: selected $selected executed tests (manifest expects at least $expected_total)" \
+    "= ${pct}% of the ${FULL_SUITE_PASSING}-test runnable full suite"
+echo "gate_quick: $selected_ignored selected test(s) reported as ignored (never counted as passed);" \
+    "full suite discovers ${FULL_SUITE_DISCOVERED} tests, $FULL_SUITE_IGNORED of them ignored"
+
+if [[ $selected_skipped -gt 0 ]]; then
+    echo "gate_quick: $selected_skipped selected test(s) environment-skipped, never counted as passed:"
+    for entry in "${env_skip_log[@]}"; do
+        printf '            %-22s %s\n' "${entry%%|*}" "${entry#*|}"
+    done
+fi
 
 if [[ $failed_rows -gt 0 || $drift_rows -gt 0 ]]; then
     echo "gate_quick: FAIL - $failed_rows failing group(s), $drift_rows selection drift(s)"
@@ -231,5 +355,7 @@ if [[ $failed_rows -gt 0 || $drift_rows -gt 0 ]]; then
 fi
 
 echo "gate_quick: PASS"
-echo "gate_quick: the release gate is still tools/gate_full.sh (cargo test --workspace)"
+echo "gate_quick: deferred to tools/gate_full.sh: python3 -m unittest discover -s tools/tests,"
+echo "            cargo test --workspace, cargo check --workspace --all-targets,"
+echo "            cargo build --locked --release, the double regeneration and the packaged run"
 exit 0
