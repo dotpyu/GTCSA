@@ -1,0 +1,661 @@
+{
+  "schema_version": 1,
+  "document": "v0.2.6 W0 candidate city graph",
+  "generated_by": "v0.2.6 W0 plan lead: authored from roadmaps/v0.2.6-city-framework-b.svg",
+  "units": "metres; x east, z south, y up; SVG controls are already world X/Z (128 m scale bar)",
+  "design_source": {
+    "svg": "roadmaps/v0.2.6-city-framework-b.svg",
+    "option": "B / Contour city",
+    "note": "design studies, not a survey: the drawing fixes horizontal alignment, the caption fixes only X1's +7 m arcade and +14 m upper roadway",
+    "controls": ["R1", "R2", "R3", "R4", "R5", "U1", "P1", "P2", "P3", "freight-X1", "ridge-collector"]
+  },
+  "sample_step_m": 5.0,
+  "hero_seam": {
+    "chunk": [-2, -1],
+    "status": "signed",
+    "note": "v0.2.5 signed Sheung Wan market seam; W0 imports it and never renames the chunk"
+  },
+  "trial_chunk": {"chunk": [-3, -2]},
+  "edges": [
+    {
+      "id": "w0:spine:r1",
+      "design_control": "R1",
+      "path_sha256": "efc29d746374127e",
+      "path_d": "M-366 -186C-275 -222 -221 -145 -141 -154S-66 -191 -14 -176S83 -110 146 -126S231 -213 322 -191S427 -106 496 -137S606 -194 698 -132S810 -115 869 -169",
+      "provenance": "svg_design_control",
+      "owner": "w0_plan_lead",
+      "districts": ["sheung_wan", "central", "admiralty", "wan_chai"],
+      "mode": "road",
+      "usage": "through_traffic",
+      "surface": "ground",
+      "layer": "street",
+      "traversal": ["driving", "walking"],
+      "width_m": 22.0,
+      "clear_width_m": 15.0,
+      "thickness_m": 0.0,
+      "clear_height_m": 0.0,
+      "sidewalks": {"left": true, "right": true, "width_m": 3.0, "kerb_m": 0.12},
+      "elevation": {"basis": "as_built_lane", "anchors": []},
+      "socket_from": {"id": "w0:port:gw_r1_w", "kind": "gateway", "edge": "w0:spine:r1"},
+      "socket_to": {"id": "w0:port:gw_r1_e", "kind": "gateway", "edge": "w0:spine:r1"},
+      "status": "proposed",
+      "notes": "northern waterfront arterial; keeps the Des Voeux / Connaught corridor keep-out on its south side"
+    },
+    {
+      "id": "w0:spine:r2",
+      "design_control": "R2",
+      "path_sha256": "53ece8527a1a9568",
+      "path_d": "M-366 36Q-348 19 -326 6C-268 -57 -232 -54 -191 -38S-152 -9 -128 -12C-47 -24 -12 55 66 30S130 -5 168 48C203 90 238 17 300 -4S383 -2 436 -29S532 24 610 -34S754 -43 833 21L865 32",
+      "provenance": "svg_design_control",
+      "owner": "w0_plan_lead",
+      "districts": ["sheung_wan", "central", "admiralty", "wan_chai"],
+      "mode": "road",
+      "usage": "through_traffic",
+      "surface": "ground",
+      "layer": "street",
+      "traversal": ["driving", "walking"],
+      "width_m": 22.0,
+      "clear_width_m": 14.0,
+      "thickness_m": 0.0,
+      "clear_height_m": 0.0,
+      "sidewalks": {"left": true, "right": true, "width_m": 3.0, "kerb_m": 0.12},
+      "elevation": {"basis": "as_built_lane", "anchors": []},
+      "socket_from": {"id": "w0:port:gw_r2_w", "kind": "gateway", "edge": "w0:spine:r2"},
+      "socket_to": {"id": "w0:port:gw_r2_e", "kind": "gateway", "edge": "w0:spine:r2"},
+      "status": "proposed",
+      "notes": "the link between all four lowland districts: market loop west, hotel bend central, Hotel/X1 Admiralty, guideway east"
+    },
+    {
+      "id": "w0:spine:r3",
+      "design_control": "R3",
+      "path_sha256": "c6dbc8e32a6cfad6",
+      "path_d": "M-365 185Q-302 148 -251 185T-175 205Q-94 172 -45 200T32 224Q111 239 148 151C178 127 201 171 244 194S352 236 401 209S485 174 527 211S567 259 593 251Q654 203 715 222T819 189L863 159",
+      "provenance": "svg_design_control",
+      "owner": "w0_plan_lead",
+      "districts": ["sheung_wan", "central", "admiralty", "wan_chai"],
+      "mode": "road",
+      "usage": "through_traffic",
+      "surface": "ground",
+      "layer": "street",
+      "traversal": ["driving", "walking"],
+      "width_m": 20.0,
+      "clear_width_m": 13.0,
+      "thickness_m": 0.0,
+      "clear_height_m": 0.0,
+      "sidewalks": {"left": true, "right": true, "width_m": 2.6, "kerb_m": 0.12},
+      "elevation": {"basis": "as_built_lane", "anchors": []},
+      "socket_from": {"id": "w0:port:gw_r3_w", "kind": "gateway", "edge": "w0:spine:r3"},
+      "socket_to": {"id": "w0:port:gw_r3_e", "kind": "gateway", "edge": "w0:spine:r3"},
+      "status": "proposed",
+      "notes": "southern lowland arterial; its X1 bend is where the freight street passes below"
+    },
+    {
+      "id": "w0:spine:r4",
+      "design_control": "R4",
+      "path_d": "M-281.61 -190.87Q-235 -177 -250 -150T-310 -106Q-352 -72 -326 6Q-282 55 -311 94T-336 157Q-327 178 -301 172C-252 176 -221 230 -263 261S-345 288 -319 319S-187 293 -171 314S-254 349 -263 383S-245 429 -216 438",
+      "adjustments": [
+        {
+          "from": [-278.0, -205.0],
+          "to": [-281.61, -190.87],
+          "reason": "west ascent starts 14.6 m short of R1; the first moveto is tied into the new R1 junction instead of leaving a dead end"
+        }
+      ],
+      "provenance": "svg_design_control",
+      "owner": "w0_plan_lead",
+      "districts": ["sheung_wan", "mid_levels"],
+      "mode": "road",
+      "usage": "through_traffic",
+      "surface": "ground",
+      "layer": "street",
+      "traversal": ["driving", "walking"],
+      "width_m": 14.0,
+      "clear_width_m": 9.0,
+      "thickness_m": 0.0,
+      "clear_height_m": 0.0,
+      "sidewalks": {"left": true, "right": true, "width_m": 2.0, "kerb_m": 0.12},
+      "elevation": {"basis": "as_built_lane", "anchors": []},
+      "socket_from": {"id": "w0:junction:r1_r4", "kind": "junction"},
+      "socket_to": {"id": "w0:junction:r4_ridge", "kind": "junction"},
+      "status": "proposed",
+      "notes": "west ascent; the as-built city has no relief, so this profile is flat until D5/W1 author the slope"
+    },
+    {
+      "id": "w0:spine:r5",
+      "design_control": "R5",
+      "path_sha256": "c7cda91be52f23e8",
+      "path_d": "M698 -132Q757 -126 761 -99T709 -44Q659 -11 688 32T688 108Q639 141 663 177T715 222Q776 259 748 300T649 333Q585 331 602 357T727 373Q799 391 745 422T629 453",
+      "provenance": "svg_design_control",
+      "owner": "w0_plan_lead",
+      "districts": ["wan_chai", "mid_levels"],
+      "mode": "road",
+      "usage": "through_traffic",
+      "surface": "ground",
+      "layer": "street",
+      "traversal": ["driving", "walking"],
+      "width_m": 14.0,
+      "clear_width_m": 9.0,
+      "thickness_m": 0.0,
+      "clear_height_m": 0.0,
+      "sidewalks": {"left": true, "right": true, "width_m": 2.0, "kerb_m": 0.12},
+      "elevation": {"basis": "as_built_lane", "anchors": []},
+      "socket_from": {"id": "w0:junction:r1_r5", "kind": "junction"},
+      "socket_to": {"id": "w0:junction:r5_ridge", "kind": "junction"},
+      "status": "proposed",
+      "notes": "east ascent; leaves R1 in Wan Chai and switchbacks north, flat until the ridge terrain is authored"
+    },
+    {
+      "id": "w0:spine:ridge_collector",
+      "design_control": "ridge-collector",
+      "path_sha256": "f9b28e45383d1fd7",
+      "path_d": "M-216 438Q-300 411 -218 377T-39 326Q42 260 119 301T213 342Q273 365 328 331T427 309Q492 310 536 365T626 405Q654 425 629 453",
+      "provenance": "svg_design_control",
+      "owner": "w0_plan_lead",
+      "districts": ["mid_levels", "wan_chai"],
+      "mode": "road",
+      "usage": "local_access",
+      "surface": "ground",
+      "layer": "street",
+      "traversal": ["driving", "walking"],
+      "width_m": 12.0,
+      "clear_width_m": 7.5,
+      "thickness_m": 0.0,
+      "clear_height_m": 0.0,
+      "sidewalks": {"left": true, "right": true, "width_m": 1.8, "kerb_m": 0.12},
+      "elevation": {"basis": "as_built_lane", "anchors": []},
+      "socket_from": {"id": "w0:junction:r4_ridge", "kind": "junction"},
+      "socket_to": {"id": "w0:junction:r5_ridge", "kind": "junction"},
+      "status": "proposed",
+      "notes": "terrace walk and ridge collector; crosses the L-shaped Mid-Levels border twice"
+    },
+    {
+      "id": "w0:spine:u1",
+      "design_control": "U1",
+      "path_sha256": "928a32dcdcb75c84",
+      "path_d": "M148 151C171 164 182 121 208 108Q223 100 236 96C285 80 304 40 345 48S387 114 438 111S524 60 562 69",
+      "provenance": "svg_design_control",
+      "owner": "w0_plan_lead",
+      "districts": ["admiralty", "wan_chai"],
+      "mode": "road",
+      "usage": "through_traffic",
+      "surface": "deck",
+      "layer": "bridge",
+      "traversal": ["driving", "walking"],
+      "width_m": 10.0,
+      "clear_width_m": 8.0,
+      "thickness_m": 1.0,
+      "clear_height_m": 5.5,
+      "sidewalks": {"left": true, "right": true, "width_m": 1.2, "kerb_m": 0.1},
+      "elevation": {
+        "basis": "design_caption_anchor",
+        "anchors": [
+          {
+            "station_m": 110.0,
+            "offset_m": 14.0,
+            "source": "roadmaps/v0.2.6-city-framework-b.svg caption: X1 arcade at +7 m / curved roadway at +14 m"
+          }
+        ]
+      },
+      "socket_from": {"id": "w0:junction:r3_x1_west", "kind": "junction"},
+      "socket_to": {"id": "w0:junction:u1_east_landing", "kind": "junction"},
+      "status": "proposed",
+      "notes": "U1 through-deck owned by W0; only the caption's +14 m at X1 is authored, both ends ramp to the sampled plate"
+    },
+    {
+      "id": "w0:spine:freight_x1",
+      "design_control": "freight-X1",
+      "path_sha256": "fd1de0b32c8d166b",
+      "path_d": "M148 151Q159 111 188 101T236 96Q263 109 281 136T335 168Q378 168 405 131",
+      "provenance": "svg_design_control",
+      "owner": "w0_plan_lead",
+      "districts": ["admiralty", "wan_chai"],
+      "mode": "road",
+      "usage": "freight",
+      "surface": "ground",
+      "layer": "street",
+      "traversal": ["driving", "walking"],
+      "width_m": 12.0,
+      "clear_width_m": 8.0,
+      "thickness_m": 0.0,
+      "clear_height_m": 0.0,
+      "sidewalks": {"left": true, "right": true, "width_m": 1.8, "kerb_m": 0.12},
+      "elevation": {"basis": "as_built_lane", "anchors": []},
+      "socket_from": {"id": "w0:junction:r3_x1_west", "kind": "junction"},
+      "socket_to": {"id": "w0:junction:x1_east", "kind": "junction"},
+      "status": "proposed",
+      "notes": "X1 lower support at grade: passes below the arcade and the upper roadway without a turn"
+    },
+    {
+      "id": "w0:spine:freight_east_link",
+      "design_control": null,
+      "path_d": "M405 131Q429 98 474 99T562 69",
+      "provenance": "w0_supplemental",
+      "owner": "w0_plan_lead",
+      "districts": ["wan_chai"],
+      "mode": "road",
+      "usage": "local_access",
+      "surface": "ground",
+      "layer": "street",
+      "traversal": ["driving", "walking"],
+      "width_m": 10.0,
+      "clear_width_m": 7.0,
+      "thickness_m": 0.0,
+      "clear_height_m": 0.0,
+      "sidewalks": {"left": true, "right": true, "width_m": 1.6, "kerb_m": 0.12},
+      "elevation": {"basis": "as_built_lane", "anchors": []},
+      "socket_from": {"id": "w0:junction:x1_east", "kind": "junction"},
+      "socket_to": {"id": "w0:junction:u1_east_landing", "kind": "junction"},
+      "status": "proposed",
+      "reason": "the drawing's freight street ends at (405,131) on an unnamed local; this link continues it to U1's east landing so the through-street is routable",
+      "approval_required": ["wan_chai"],
+      "notes": "supplemental W0 alignment, not an SVG design control"
+    },
+    {
+      "id": "w0:walk:p1_x1_stairs",
+      "design_control": "P1",
+      "path_sha256": "c64ae153d737596b",
+      "path_d": "M168 48L193 35L226 63L236 96L259 119L281 136",
+      "provenance": "svg_design_control",
+      "owner": "w0_plan_lead",
+      "districts": ["admiralty"],
+      "mode": "walk",
+      "usage": "pedestrian_route",
+      "surface": "stairs",
+      "layer": "bridge",
+      "traversal": ["walking", "stairs"],
+      "width_m": 3.6,
+      "clear_width_m": 3.6,
+      "thickness_m": 0.65,
+      "clear_height_m": 2.4,
+      "sidewalks": {"left": false, "right": false, "width_m": 0.0, "kerb_m": 0.0},
+      "elevation": {
+        "basis": "design_caption_anchor",
+        "anchors": [
+          {
+            "station_m": 105.0,
+            "offset_m": 7.0,
+            "source": "roadmaps/v0.2.6-city-framework-b.svg caption: X1 arcade at +7 m"
+          }
+        ]
+      },
+      "socket_from": {"id": "w0:junction:r2_p1", "kind": "junction"},
+      "socket_to": {"id": "w0:junction:x1_south_landing", "kind": "junction"},
+      "status": "proposed",
+      "notes": "X1 arcade walk: stairs up from R2, deck across the freight street, stairs down to its south frontage"
+    },
+    {
+      "id": "w0:walk:p2_market_stairs",
+      "design_control": "P2",
+      "path_d": "M-283.47 -118.37L-270 -81L-238 -66L-218 -43L-191 -38",
+      "adjustments": [
+        {
+          "from": [-278.0, -109.0],
+          "to": [-283.47, -118.37],
+          "reason": "south end is tied to R4 (10.9 m gap) so the market stair is a connected route rather than a floating link"
+        }
+      ],
+      "provenance": "svg_design_control",
+      "owner": "w0_plan_lead",
+      "districts": ["sheung_wan"],
+      "mode": "walk",
+      "usage": "market_access",
+      "surface": "stairs",
+      "layer": "street",
+      "traversal": ["walking", "stairs"],
+      "width_m": 3.0,
+      "clear_width_m": 3.0,
+      "thickness_m": 0.0,
+      "clear_height_m": 0.0,
+      "sidewalks": {"left": false, "right": false, "width_m": 0.0, "kerb_m": 0.0},
+      "elevation": {"basis": "as_built_lane", "anchors": []},
+      "socket_from": {"id": "w0:junction:r4_p2", "kind": "junction"},
+      "socket_to": {"id": "w0:junction:r2_p2", "kind": "junction"},
+      "status": "proposed",
+      "notes": "market stair from the west ascent down to R2; part of the D1 pedestrian circuit"
+    },
+    {
+      "id": "w0:walk:p3_terrace_stairs",
+      "design_control": "P3",
+      "path_sha256": "c51a2e1da051d4a9",
+      "path_d": "M32 224L22 256L-2 269L7 280L-22 294L-12 303L-39 326",
+      "provenance": "svg_design_control",
+      "owner": "w0_plan_lead",
+      "districts": ["central", "mid_levels"],
+      "mode": "walk",
+      "usage": "pedestrian_route",
+      "surface": "stairs",
+      "layer": "street",
+      "traversal": ["walking", "stairs"],
+      "width_m": 3.0,
+      "clear_width_m": 3.0,
+      "thickness_m": 0.0,
+      "clear_height_m": 0.0,
+      "sidewalks": {"left": false, "right": false, "width_m": 0.0, "kerb_m": 0.0},
+      "elevation": {"basis": "as_built_lane", "anchors": []},
+      "socket_from": {"id": "w0:junction:r3_p3", "kind": "junction"},
+      "socket_to": {"id": "w0:junction:ridge_p3", "kind": "junction"},
+      "status": "proposed",
+      "notes": "terrace stair shortcut from R3 to the ridge collector; the only Central–Mid-Levels pedestrian port"
+    },
+    {
+      "id": "w0:walk:d3_d5_stairs",
+      "design_control": null,
+      "path_d": "M299.25 215.87C306 245 318 288 328 331",
+      "provenance": "w0_supplemental",
+      "owner": "w0_plan_lead",
+      "districts": ["admiralty", "mid_levels"],
+      "mode": "walk",
+      "usage": "pedestrian_route",
+      "surface": "stairs",
+      "layer": "street",
+      "traversal": ["walking", "stairs"],
+      "width_m": 3.0,
+      "clear_width_m": 3.0,
+      "thickness_m": 0.0,
+      "clear_height_m": 0.0,
+      "sidewalks": {"left": false, "right": false, "width_m": 0.0, "kerb_m": 0.0},
+      "elevation": {"basis": "pending_survey", "anchors": []},
+      "socket_from": {"id": "w0:junction:r3_d3d5", "kind": "junction"},
+      "socket_to": {"id": "w0:junction:ridge_d3d5", "kind": "junction"},
+      "status": "proposed",
+      "reason": "no SVG control crosses the Admiralty / Mid-Levels border; without it five districts lose the required public pedestrian pair",
+      "approval_required": ["admiralty", "mid_levels"],
+      "notes": "supplemental stair; grade is flat until the hillside relief exists"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "w0:junction:r1_r4",
+      "kind": "junction",
+      "pos": [-281.61, 0.1, -190.87],
+      "label": "R1 / west ascent",
+      "edges": ["w0:spine:r1", "w0:spine:r4"],
+      "permitted_turns": [
+        {"from": "w0:spine:r1", "to": "w0:spine:r4", "movement": "intersection"},
+        {"from": "w0:spine:r4", "to": "w0:spine:r1", "movement": "intersection"}
+      ],
+      "no_turn": []
+    },
+    {
+      "id": "w0:junction:r1_r5",
+      "kind": "junction",
+      "pos": [698.0, 0.1, -132.0],
+      "label": "R1 / east ascent",
+      "edges": ["w0:spine:r1", "w0:spine:r5"],
+      "permitted_turns": [
+        {"from": "w0:spine:r1", "to": "w0:spine:r5", "movement": "intersection"},
+        {"from": "w0:spine:r5", "to": "w0:spine:r1", "movement": "intersection"}
+      ],
+      "no_turn": []
+    },
+    {
+      "id": "w0:junction:r3_x1_west",
+      "kind": "junction",
+      "pos": [148.0, 0.1, 151.0],
+      "label": "X1 west: R3 / freight / U1 ramp",
+      "edges": ["w0:spine:r3", "w0:spine:freight_x1", "w0:spine:u1"],
+      "permitted_turns": [
+        {"from": "w0:spine:r3", "to": "w0:spine:freight_x1", "movement": "intersection"},
+        {"from": "w0:spine:freight_x1", "to": "w0:spine:r3", "movement": "intersection"},
+        {"from": "w0:spine:r3", "to": "w0:spine:u1", "movement": "ramp"},
+        {"from": "w0:spine:u1", "to": "w0:spine:r3", "movement": "ramp"}
+      ],
+      "no_turn": [
+        {"from": "w0:spine:freight_x1", "to": "w0:spine:u1", "reason": "freight-to-deck merge needs a swept profile and a signal phase; not granted at plan level"},
+        {"from": "w0:spine:u1", "to": "w0:spine:freight_x1", "reason": "same merge, refused in both directions"}
+      ]
+    },
+    {
+      "id": "w0:junction:x1_east",
+      "kind": "junction",
+      "pos": [405.0, 0.1, 131.0],
+      "label": "X1 east: freight / local link",
+      "edges": ["w0:spine:freight_x1", "w0:spine:freight_east_link"],
+      "permitted_turns": [
+        {"from": "w0:spine:freight_x1", "to": "w0:spine:freight_east_link", "movement": "through"},
+        {"from": "w0:spine:freight_east_link", "to": "w0:spine:freight_x1", "movement": "through"}
+      ],
+      "no_turn": []
+    },
+    {
+      "id": "w0:junction:u1_east_landing",
+      "kind": "junction",
+      "pos": [562.0, 0.1, 69.0],
+      "label": "U1 east landing",
+      "edges": ["w0:spine:u1", "w0:spine:freight_east_link"],
+      "permitted_turns": [
+        {"from": "w0:spine:u1", "to": "w0:spine:freight_east_link", "movement": "intersection"},
+        {"from": "w0:spine:freight_east_link", "to": "w0:spine:u1", "movement": "intersection"}
+      ],
+      "no_turn": []
+    },
+    {
+      "id": "w0:junction:r2_p1",
+      "kind": "junction",
+      "pos": [168.0, 0.1, 48.0],
+      "label": "R2 / X1 arcade stairs",
+      "edges": ["w0:spine:r2", "w0:walk:p1_x1_stairs"],
+      "permitted_turns": [
+        {"from": "w0:spine:r2", "to": "w0:walk:p1_x1_stairs", "movement": "intersection"},
+        {"from": "w0:walk:p1_x1_stairs", "to": "w0:spine:r2", "movement": "intersection"}
+      ],
+      "no_turn": []
+    },
+    {
+      "id": "w0:junction:x1_south_landing",
+      "kind": "junction",
+      "pos": [281.0, 0.1, 136.0],
+      "label": "X1 south landing",
+      "edges": ["w0:walk:p1_x1_stairs", "w0:spine:freight_x1"],
+      "permitted_turns": [
+        {"from": "w0:walk:p1_x1_stairs", "to": "w0:spine:freight_x1", "movement": "intersection"},
+        {"from": "w0:spine:freight_x1", "to": "w0:walk:p1_x1_stairs", "movement": "intersection"}
+      ],
+      "no_turn": []
+    },
+    {
+      "id": "w0:junction:r2_p2",
+      "kind": "junction",
+      "pos": [-191.0, 0.1, -38.0],
+      "label": "R2 / market stair",
+      "edges": ["w0:spine:r2", "w0:walk:p2_market_stairs"],
+      "permitted_turns": [
+        {"from": "w0:spine:r2", "to": "w0:walk:p2_market_stairs", "movement": "intersection"},
+        {"from": "w0:walk:p2_market_stairs", "to": "w0:spine:r2", "movement": "intersection"}
+      ],
+      "no_turn": []
+    },
+    {
+      "id": "w0:junction:r4_p2",
+      "kind": "junction",
+      "pos": [-283.47, 0.1, -118.37],
+      "label": "west ascent / market stair",
+      "edges": ["w0:spine:r4", "w0:walk:p2_market_stairs"],
+      "permitted_turns": [
+        {"from": "w0:spine:r4", "to": "w0:walk:p2_market_stairs", "movement": "intersection"},
+        {"from": "w0:walk:p2_market_stairs", "to": "w0:spine:r4", "movement": "intersection"}
+      ],
+      "no_turn": []
+    },
+    {
+      "id": "w0:junction:r3_p3",
+      "kind": "junction",
+      "pos": [32.0, 0.1, 224.0],
+      "label": "R3 / terrace stair",
+      "edges": ["w0:spine:r3", "w0:walk:p3_terrace_stairs"],
+      "permitted_turns": [
+        {"from": "w0:spine:r3", "to": "w0:walk:p3_terrace_stairs", "movement": "intersection"},
+        {"from": "w0:walk:p3_terrace_stairs", "to": "w0:spine:r3", "movement": "intersection"}
+      ],
+      "no_turn": []
+    },
+    {
+      "id": "w0:junction:ridge_p3",
+      "kind": "junction",
+      "pos": [-39.0, 0.1, 326.0],
+      "label": "ridge collector / terrace stair",
+      "edges": ["w0:spine:ridge_collector", "w0:walk:p3_terrace_stairs"],
+      "permitted_turns": [
+        {"from": "w0:spine:ridge_collector", "to": "w0:walk:p3_terrace_stairs", "movement": "intersection"},
+        {"from": "w0:walk:p3_terrace_stairs", "to": "w0:spine:ridge_collector", "movement": "intersection"}
+      ],
+      "no_turn": []
+    },
+    {
+      "id": "w0:junction:r4_ridge",
+      "kind": "junction",
+      "pos": [-216.0, 0.1, 438.0],
+      "label": "west ascent / ridge collector",
+      "edges": ["w0:spine:r4", "w0:spine:ridge_collector"],
+      "permitted_turns": [
+        {"from": "w0:spine:r4", "to": "w0:spine:ridge_collector", "movement": "intersection"},
+        {"from": "w0:spine:ridge_collector", "to": "w0:spine:r4", "movement": "intersection"}
+      ],
+      "no_turn": []
+    },
+    {
+      "id": "w0:junction:r5_ridge",
+      "kind": "junction",
+      "pos": [629.0, 0.1, 453.0],
+      "label": "east ascent / ridge collector",
+      "edges": ["w0:spine:r5", "w0:spine:ridge_collector"],
+      "permitted_turns": [
+        {"from": "w0:spine:r5", "to": "w0:spine:ridge_collector", "movement": "intersection"},
+        {"from": "w0:spine:ridge_collector", "to": "w0:spine:r5", "movement": "intersection"}
+      ],
+      "no_turn": []
+    },
+    {
+      "id": "w0:junction:r3_d3d5",
+      "kind": "junction",
+      "pos": [299.25, 0.1, 215.87],
+      "label": "R3 / Admiralty–Mid-Levels stair",
+      "edges": ["w0:spine:r3", "w0:walk:d3_d5_stairs"],
+      "permitted_turns": [
+        {"from": "w0:spine:r3", "to": "w0:walk:d3_d5_stairs", "movement": "intersection"},
+        {"from": "w0:walk:d3_d5_stairs", "to": "w0:spine:r3", "movement": "intersection"}
+      ],
+      "no_turn": []
+    },
+    {
+      "id": "w0:junction:ridge_d3d5",
+      "kind": "junction",
+      "pos": [328.0, 0.1, 331.0],
+      "label": "ridge collector / Admiralty–Mid-Levels stair",
+      "edges": ["w0:spine:ridge_collector", "w0:walk:d3_d5_stairs"],
+      "permitted_turns": [
+        {"from": "w0:spine:ridge_collector", "to": "w0:walk:d3_d5_stairs", "movement": "intersection"},
+        {"from": "w0:walk:d3_d5_stairs", "to": "w0:spine:ridge_collector", "movement": "intersection"}
+      ],
+      "no_turn": []
+    }
+  ],
+  "crossings": [
+    {
+      "id": "w0:crossing:x1",
+      "label": "X1 stacked crossing",
+      "pos_xz_m": [236.0, 96.0],
+      "supports": [
+        {"edge": "w0:spine:freight_x1", "role": "lower", "surface_id": "adm:freight_x1"},
+        {"edge": "w0:walk:p1_x1_stairs", "role": "middle", "surface_id": "adm:arcade:x1"},
+        {"edge": "w0:spine:u1", "role": "upper", "surface_id": "adm:u1"}
+      ],
+      "connections": [],
+      "note": "three supports, three ids: local freight at grade, arcade at +7 m, curved roadway at +14 m; no turn between levels"
+    }
+  ],
+  "structures": [
+    {
+      "id": "w0:structure:x1_pier_west",
+      "kind": "pier",
+      "pos": [208.88, 0.0, 107.54],
+      "size": [2.0, 10.1, 2.0],
+      "supports": "w0:spine:u1",
+      "status": "proposed"
+    },
+    {
+      "id": "w0:structure:x1_pier_east",
+      "kind": "pier",
+      "pos": [263.63, 0.0, 83.26],
+      "size": [2.0, 12.8, 2.0],
+      "supports": "w0:spine:u1",
+      "status": "proposed"
+    }
+  ],
+  "clear_volumes": [
+    {
+      "id": "w0:volume:x1_freight_clear",
+      "edge": "w0:spine:freight_x1",
+      "from_station_m": 93.7,
+      "to_station_m": 137.7,
+      "width_m": 12.0,
+      "height_m": 5.0,
+      "note": "swept envelope over the freight carriageway; piers must stay outside it"
+    }
+  ],
+  "grade_exceptions": [
+    {
+      "edge": "w0:spine:u1",
+      "measured_pct": 12.74,
+      "limit_pct": 12.0,
+      "disposition": "open: the caption fixes +14 m at X1 only 110 m from the west tie; extend the west approach or lower X1 before the port freeze"
+    }
+  ],
+  "radius_exceptions": [
+    {
+      "edge": "w0:spine:r4",
+      "measured_m": 8.32,
+      "disposition": "open: hillside hairpin; W2 must sweep a taxi at 8.3 m or the kerb moves out to 12 m"
+    },
+    {
+      "edge": "w0:spine:r5",
+      "measured_m": 10.7,
+      "disposition": "open: switchback radius; swept taxi test pending"
+    },
+    {
+      "edge": "w0:spine:ridge_collector",
+      "measured_m": 10.9,
+      "disposition": "open: ridge collector bend; swept taxi test pending"
+    }
+  ],
+  "port_signoffs": {},
+  "port_requests": [],
+  "open_items": [
+    {
+      "id": "w0:open:hillside_relief",
+      "owner": "w1_world_compiler",
+      "detail": "the as-built city is a flat y=0 plate; R4/R5 ascents, D5's two street levels and the retaining walls cannot be graded until terrain relief is authored. Profiles currently read flat and ports carry as-built elevations only."
+    },
+    {
+      "id": "w0:open:u1_west_ramp",
+      "owner": "w1_world_compiler",
+      "detail": "U1's west ramp measures 12.7% against the 12% limit; X1's +14 m caption anchor sits 110 m from the R3 tie. Extend the approach or lower the crossing."
+    },
+    {
+      "id": "w0:open:d3_d5_link",
+      "owner": "d3_d5_district_agents",
+      "detail": "no SVG control crosses Admiralty / Mid-Levels; the supplemental stair (w0:walk:d3_d5_stairs) needs both districts to sign and a surveyed grade."
+    },
+    {
+      "id": "w0:open:x1_anchors",
+      "owner": "w0_plan_lead",
+      "detail": "the +7 m arcade and +14 m roadway come from the framework caption, not a survey; verify against authored terrain and the swept taxi/Freight envelope before the contract gate."
+    },
+    {
+      "id": "w0:open:reference_blocked",
+      "owner": "coordinator",
+      "detail": "target_look/city_plan.png and target_look/target*.tiff are absent from this checkout, so no visual comparison is claimed; the required list is in schema.reference_protocol."
+    },
+    {
+      "id": "w0:open:swept_turns",
+      "owner": "w2_traffic",
+      "detail": "R4 (8.3 m), R5 (10.7 m) and the ridge collector (10.9 m) fall below the 12 m road radius target and need a swept taxi test or a kerb revision."
+    }
+  ],
+  "reference_protocol": {
+    "status": "blocked_missing_local_reference",
+    "checked_at": "main 1537d392179b601c00099263b76be1a3ba664903",
+    "present": [],
+    "recorded": [],
+    "note": "target_look/ is not in the repository or the remote. No image was opened, no visual fact was inferred and no comparison is claimed. See schema.reference_protocol.required for the exact expected paths."
+  }
+}

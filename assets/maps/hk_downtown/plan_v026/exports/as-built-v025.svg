@@ -1,0 +1,1151 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1150" viewBox="0 0 1400 1150">
+<title>GTCSA v0.2.5 as-built layer</title>
+<desc>v0.2.5 as-built layer (before). as-built digest 5df4ca8519239375</desc>
+<defs><style>
+ text{font-family:Helvetica,Arial,sans-serif;fill:#26352f}
+ .title{font-size:32px;font-weight:bold}.micro{font-size:13px;letter-spacing:1.1px}
+ .district{font-size:15px;font-weight:bold;letter-spacing:2px;paint-order:stroke;stroke:#f6f1e1;stroke-width:4px}
+ .label{font-size:11px;font-weight:bold;paint-order:stroke;stroke:#f6f1e1;stroke-width:3px}
+ .id{font-size:9px;paint-order:stroke;stroke:#f6f1e1;stroke-width:3px;fill:#40544c}
+ .caption{font-size:13px}.small{font-size:11px}
+ .line{fill:none;stroke-linecap:round;stroke-linejoin:round}
+ .road{stroke:#a95331;stroke-width:6}.local{stroke:#757c68;stroke-width:4.5}
+ .deck{stroke:#386587;stroke-width:6;stroke-dasharray:18 6}
+ .walk{stroke:#137b72;stroke-width:3.6;stroke-dasharray:1.5 5}
+ .asbuilt{stroke:#b9b5a8;stroke-width:1.3}
+ .tramline{stroke:#c98b2e;stroke-width:2.2;stroke-dasharray:6 3}
+ .chunk{fill:none;stroke:#a7a99c;stroke-width:1;stroke-dasharray:4 6}
+ .zone{fill:none;stroke:#8e9582;stroke-width:1.6}
+ .axis{stroke:#6f7a70;stroke-width:1}
+</style></defs>
+<rect width="100%" height="100%" fill="#f6f2e6"/>
+<text x="60" y="42" class="micro">GTCSA  /  v0.2.6 W0  /  AS-BUILT IMPORT  /  v0.2.5</text>
+<text x="60" y="86" class="title">Before: the shipped city</text>
+<text x="60" y="116" class="caption">783 lanes / 41406 m · 28 tram lanes · 219 parcels · [{'id': 'v024/socket/bridge_stair_east', 'class': 'stair_base', 'pos': [-225.18, 0.12, -8.8], 'target_id': 'v024_bridge_market_link'}, {'id': 'v024/socket/bridge_stair_west', 'class': 'stair_base', 'pos': [-227.08, 0.12, -26.7], 'target_id': 'v024_bridge_market_link'}, {'id': 'v024/socket/clinic_entry', 'class': 'civic_entrance', 'pos': [-228.99, 0.12, -6.79], 'target_id': 'v024/facility/clinic_market_lane'}, {'id': 'v024/socket/fire_bay', 'class': 'vehicle_bay', 'pos': [-143.84, 0.12, -3.69], 'target_id': 'v024/facility/fire_station_des_voeux'}, {'id': 'v024/socket/hero_transfer_link', 'class': 'route_transfer', 'pos': [-137.13, 0.0, -13.52], 'target_id': 'cash_route_tram_stop_transfer'}, {'id': 'v024/socket/market_plaza_gate', 'class': 'venue_entrance', 'pos': [-202.24, 0.35, -31.8], 'target_id': 'v024/facility/market_plaza'}, {'id': 'v024/socket/park_gate', 'class': 'park_gate', 'pos': [-162.63, 0.12, -7.37], 'target_id': 'v024/facility/pocket_park_seam'}, {'id': 'v024/socket/police_entry', 'class': 'civic_entrance', 'pos': [-147.18, 0.12, -25.76], 'target_id': 'v024/facility/police_station_des_voeux'}, {'id': 'v024/socket/toilet_entry', 'class': 'civic_entrance', 'pos': [-209.75, 0.12, -9.5], 'target_id': 'v024/facility/public_toilet_market'}, {'id': 'v024/socket/tram_stop_boarding', 'class': 'tram_boarding', 'pos': [-194.66, 0.45, -25.44], 'target_id': 'v024/facility/tram_stop_market_west'}] compiled sockets</text>
+<text x="60" y="138" class="small">Same frame as city-plan.svg: x -384..896, z -256..512, 128 m chunks; signed hero seam [-2, -1]</text>
+<rect x="60" y="170" width="1280.0" height="768.0" fill="#eae7d8"/>
+<rect x="60.0" y="170.0" width="1280.0" height="96" fill="#cfe0e6" opacity="0.55"/>
+<g id="layer-districts" class="layer" data-toggle="districts">
+<polygon points="60.0,170.0 316.0,170.0 316.0,682.0 60.0,682.0" class="zone"/>
+<polygon points="316.0,170.0 572.0,170.0 572.0,682.0 316.0,682.0" class="zone"/>
+<polygon points="572.0,170.0 828.0,170.0 828.0,682.0 572.0,682.0" class="zone"/>
+<polygon points="828.0,170.0 1340.0,170.0 1340.0,810.0 828.0,810.0" class="zone"/>
+<polygon points="60.0,682.0 828.0,682.0 828.0,810.0 60.0,810.0" class="zone"/>
+<polygon points="60.0,810.0 1340.0,810.0 1340.0,938.0 60.0,938.0" class="zone"/>
+</g>
+<g id="layer-chunks" class="layer" data-toggle="chunks">
+<polygon points="60.0,170.0 188.0,170.0 188.0,298.0 60.0,298.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 115 m of trunk departs the as-built centreline by 4–12 m: existing kerbs are re-cut</title></polygon>
+<polygon points="60.0,170.0 188.0,170.0 188.0,298.0 60.0,298.0" class="chunk"><title>chunk [-3, -2] reworked</title></polygon>
+<polygon points="188.0,170.0 316.0,170.0 316.0,298.0 188.0,298.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 90 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="188.0,170.0 316.0,170.0 316.0,298.0 188.0,298.0" class="chunk"><title>chunk [-2, -2] reworked</title></polygon>
+<polygon points="316.0,170.0 444.0,170.0 444.0,298.0 316.0,298.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 130 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="316.0,170.0 444.0,170.0 444.0,298.0 316.0,298.0" class="chunk"><title>chunk [-1, -2] reworked</title></polygon>
+<polygon points="444.0,170.0 572.0,170.0 572.0,298.0 444.0,298.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 100 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="444.0,170.0 572.0,170.0 572.0,298.0 444.0,298.0" class="chunk"><title>chunk [0, -2] reworked</title></polygon>
+<polygon points="572.0,170.0 700.0,170.0 700.0,298.0 572.0,298.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 80 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="572.0,170.0 700.0,170.0 700.0,298.0 572.0,298.0" class="chunk"><title>chunk [1, -2] reworked</title></polygon>
+<polygon points="700.0,170.0 828.0,170.0 828.0,298.0 700.0,298.0" fill="#dbe7d6" stroke="none" opacity="0.55"><title>public_open_space: v0.2.5 waterfront/park reservation: chunk has 0 building lots and keeps its quay, pier or plaza instead of massing</title></polygon>
+<polygon points="700.0,170.0 828.0,170.0 828.0,298.0 700.0,298.0" class="chunk"><title>chunk [2, -2] public_open_space</title></polygon>
+<polygon points="828.0,170.0 956.0,170.0 956.0,298.0 828.0,298.0" fill="#dbe7d6" stroke="none" opacity="0.55"><title>public_open_space: v0.2.5 waterfront/park reservation: chunk has 0 building lots and keeps its quay, pier or plaza instead of massing</title></polygon>
+<polygon points="828.0,170.0 956.0,170.0 956.0,298.0 828.0,298.0" class="chunk"><title>chunk [3, -2] public_open_space</title></polygon>
+<polygon points="956.0,170.0 1084.0,170.0 1084.0,298.0 956.0,298.0" fill="#dbe7d6" stroke="none" opacity="0.55"><title>public_open_space: v0.2.5 waterfront/park reservation: chunk has 0 building lots and keeps its quay, pier or plaza instead of massing</title></polygon>
+<polygon points="956.0,170.0 1084.0,170.0 1084.0,298.0 956.0,298.0" class="chunk"><title>chunk [4, -2] public_open_space</title></polygon>
+<polygon points="1084.0,170.0 1212.0,170.0 1212.0,298.0 1084.0,298.0" fill="#dbe7d6" stroke="none" opacity="0.55"><title>public_open_space: v0.2.5 waterfront/park reservation: chunk has 0 building lots and keeps its quay, pier or plaza instead of massing</title></polygon>
+<polygon points="1084.0,170.0 1212.0,170.0 1212.0,298.0 1084.0,298.0" class="chunk"><title>chunk [5, -2] public_open_space</title></polygon>
+<polygon points="1212.0,170.0 1340.0,170.0 1340.0,298.0 1212.0,298.0" fill="#dbe7d6" stroke="none" opacity="0.55"><title>public_open_space: v0.2.5 waterfront/park reservation: chunk has 0 building lots and keeps its quay, pier or plaza instead of massing</title></polygon>
+<polygon points="1212.0,170.0 1340.0,170.0 1340.0,298.0 1212.0,298.0" class="chunk"><title>chunk [6, -2] public_open_space</title></polygon>
+<polygon points="60.0,298.0 188.0,298.0 188.0,426.0 60.0,426.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 130 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="60.0,298.0 188.0,298.0 188.0,426.0 60.0,426.0" class="chunk"><title>chunk [-3, -1] reworked</title></polygon>
+<polygon points="188.0,298.0 316.0,298.0 316.0,426.0 188.0,426.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 108 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="188.0,298.0 316.0,298.0 316.0,426.0 188.0,426.0" class="chunk"><title>chunk [-2, -1] reworked</title></polygon>
+<polygon points="316.0,298.0 444.0,298.0 444.0,426.0 316.0,426.0" class="chunk"><title>chunk [-1, -1] retained</title></polygon>
+<polygon points="444.0,298.0 572.0,298.0 572.0,426.0 444.0,426.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 40 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="444.0,298.0 572.0,298.0 572.0,426.0 444.0,426.0" class="chunk"><title>chunk [0, -1] reworked</title></polygon>
+<polygon points="572.0,298.0 700.0,298.0 700.0,426.0 572.0,426.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 25 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="572.0,298.0 700.0,298.0 700.0,426.0 572.0,426.0" class="chunk"><title>chunk [1, -1] reworked</title></polygon>
+<polygon points="700.0,298.0 828.0,298.0 828.0,426.0 700.0,426.0" class="chunk"><title>chunk [2, -1] retained</title></polygon>
+<polygon points="828.0,298.0 956.0,298.0 956.0,426.0 828.0,426.0" fill="#dbe7d6" stroke="none" opacity="0.55"><title>public_open_space: v0.2.5 waterfront/park reservation: chunk has 0 building lots and keeps its quay, pier or plaza instead of massing</title></polygon>
+<polygon points="828.0,298.0 956.0,298.0 956.0,426.0 828.0,426.0" class="chunk"><title>chunk [3, -1] public_open_space</title></polygon>
+<polygon points="956.0,298.0 1084.0,298.0 1084.0,426.0 956.0,426.0" fill="#dbe7d6" stroke="none" opacity="0.55"><title>public_open_space: v0.2.5 waterfront/park reservation: chunk has 0 building lots and keeps its quay, pier or plaza instead of massing</title></polygon>
+<polygon points="956.0,298.0 1084.0,298.0 1084.0,426.0 956.0,426.0" class="chunk"><title>chunk [4, -1] public_open_space</title></polygon>
+<polygon points="1084.0,298.0 1212.0,298.0 1212.0,426.0 1084.0,426.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 230 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="1084.0,298.0 1212.0,298.0 1212.0,426.0 1084.0,426.0" class="chunk"><title>chunk [5, -1] reworked</title></polygon>
+<polygon points="1212.0,298.0 1340.0,298.0 1340.0,426.0 1212.0,426.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 40 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="1212.0,298.0 1340.0,298.0 1340.0,426.0 1212.0,426.0" class="chunk"><title>chunk [6, -1] reworked</title></polygon>
+<polygon points="60.0,426.0 188.0,426.0 188.0,554.0 60.0,554.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 90 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="60.0,426.0 188.0,426.0 188.0,554.0 60.0,554.0" class="chunk"><title>chunk [-3, 0] reworked</title></polygon>
+<polygon points="188.0,426.0 316.0,426.0 316.0,554.0 188.0,554.0" class="chunk"><title>chunk [-2, 0] retained</title></polygon>
+<polygon points="316.0,426.0 444.0,426.0 444.0,554.0 316.0,554.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 40 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="316.0,426.0 444.0,426.0 444.0,554.0 316.0,554.0" class="chunk"><title>chunk [-1, 0] reworked</title></polygon>
+<polygon points="444.0,426.0 572.0,426.0 572.0,554.0 444.0,554.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 90 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="444.0,426.0 572.0,426.0 572.0,554.0 444.0,554.0" class="chunk"><title>chunk [0, 0] reworked</title></polygon>
+<polygon points="572.0,426.0 700.0,426.0 700.0,554.0 572.0,554.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 354 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="572.0,426.0 700.0,426.0 700.0,554.0 572.0,554.0" class="chunk"><title>chunk [1, 0] reworked</title></polygon>
+<polygon points="700.0,426.0 828.0,426.0 828.0,554.0 700.0,554.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 215 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="700.0,426.0 828.0,426.0 828.0,554.0 700.0,554.0" class="chunk"><title>chunk [2, 0] reworked</title></polygon>
+<polygon points="828.0,426.0 956.0,426.0 956.0,554.0 828.0,554.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 165 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="828.0,426.0 956.0,426.0 956.0,554.0 828.0,554.0" class="chunk"><title>chunk [3, 0] reworked</title></polygon>
+<polygon points="956.0,426.0 1084.0,426.0 1084.0,554.0 956.0,554.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 66 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="956.0,426.0 1084.0,426.0 1084.0,554.0 956.0,554.0" class="chunk"><title>chunk [4, 0] reworked</title></polygon>
+<polygon points="1084.0,426.0 1212.0,426.0 1212.0,554.0 1084.0,554.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 105 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="1084.0,426.0 1212.0,426.0 1212.0,554.0 1084.0,554.0" class="chunk"><title>chunk [5, 0] reworked</title></polygon>
+<polygon points="1212.0,426.0 1340.0,426.0 1340.0,554.0 1212.0,554.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 55 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="1212.0,426.0 1340.0,426.0 1340.0,554.0 1212.0,554.0" class="chunk"><title>chunk [6, 0] reworked</title></polygon>
+<polygon points="60.0,554.0 188.0,554.0 188.0,682.0 60.0,682.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 130 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="60.0,554.0 188.0,554.0 188.0,682.0 60.0,682.0" class="chunk"><title>chunk [-3, 1] reworked</title></polygon>
+<polygon points="188.0,554.0 316.0,554.0 316.0,682.0 188.0,682.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 85 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="188.0,554.0 316.0,554.0 316.0,682.0 188.0,682.0" class="chunk"><title>chunk [-2, 1] reworked</title></polygon>
+<polygon points="316.0,554.0 444.0,554.0 444.0,682.0 316.0,682.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 110 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="316.0,554.0 444.0,554.0 444.0,682.0 316.0,682.0" class="chunk"><title>chunk [-1, 1] reworked</title></polygon>
+<polygon points="444.0,554.0 572.0,554.0 572.0,682.0 444.0,682.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 55 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="444.0,554.0 572.0,554.0 572.0,682.0 444.0,682.0" class="chunk"><title>chunk [0, 1] reworked</title></polygon>
+<polygon points="572.0,554.0 700.0,554.0 700.0,682.0 572.0,682.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 210 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="572.0,554.0 700.0,554.0 700.0,682.0 572.0,682.0" class="chunk"><title>chunk [1, 1] reworked</title></polygon>
+<polygon points="700.0,554.0 828.0,554.0 828.0,682.0 700.0,682.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 136 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="700.0,554.0 828.0,554.0 828.0,682.0 700.0,682.0" class="chunk"><title>chunk [2, 1] reworked</title></polygon>
+<polygon points="828.0,554.0 956.0,554.0 956.0,682.0 828.0,682.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 124 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="828.0,554.0 956.0,554.0 956.0,682.0 828.0,682.0" class="chunk"><title>chunk [3, 1] reworked</title></polygon>
+<polygon points="956.0,554.0 1084.0,554.0 1084.0,682.0 956.0,682.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 50 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="956.0,554.0 1084.0,554.0 1084.0,682.0 956.0,682.0" class="chunk"><title>chunk [4, 1] reworked</title></polygon>
+<polygon points="1084.0,554.0 1212.0,554.0 1212.0,682.0 1084.0,682.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 115 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="1084.0,554.0 1212.0,554.0 1212.0,682.0 1084.0,682.0" class="chunk"><title>chunk [5, 1] reworked</title></polygon>
+<polygon points="1212.0,554.0 1340.0,554.0 1340.0,682.0 1212.0,682.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 80 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="1212.0,554.0 1340.0,554.0 1340.0,682.0 1212.0,682.0" class="chunk"><title>chunk [6, 1] reworked</title></polygon>
+<polygon points="60.0,682.0 188.0,682.0 188.0,810.0 60.0,810.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 75 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="60.0,682.0 188.0,682.0 188.0,810.0 60.0,810.0" class="chunk"><title>chunk [-3, 2] reworked</title></polygon>
+<polygon points="188.0,682.0 316.0,682.0 316.0,810.0 188.0,810.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 190 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="188.0,682.0 316.0,682.0 316.0,810.0 188.0,810.0" class="chunk"><title>chunk [-2, 2] reworked</title></polygon>
+<polygon points="316.0,682.0 444.0,682.0 444.0,810.0 316.0,810.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 212 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="316.0,682.0 444.0,682.0 444.0,810.0 316.0,810.0" class="chunk"><title>chunk [-1, 2] reworked</title></polygon>
+<polygon points="444.0,682.0 572.0,682.0 572.0,810.0 444.0,810.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 180 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="444.0,682.0 572.0,682.0 572.0,810.0 444.0,810.0" class="chunk"><title>chunk [0, 2] reworked</title></polygon>
+<polygon points="572.0,682.0 700.0,682.0 700.0,810.0 572.0,810.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 105 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="572.0,682.0 700.0,682.0 700.0,810.0 572.0,810.0" class="chunk"><title>chunk [1, 2] reworked</title></polygon>
+<polygon points="700.0,682.0 828.0,682.0 828.0,810.0 700.0,810.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 144 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="700.0,682.0 828.0,682.0 828.0,810.0 700.0,810.0" class="chunk"><title>chunk [2, 2] reworked</title></polygon>
+<polygon points="828.0,682.0 956.0,682.0 956.0,810.0 828.0,810.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 110 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="828.0,682.0 956.0,682.0 956.0,810.0 828.0,810.0" class="chunk"><title>chunk [3, 2] reworked</title></polygon>
+<polygon points="956.0,682.0 1084.0,682.0 1084.0,810.0 956.0,810.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 135 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="956.0,682.0 1084.0,682.0 1084.0,810.0 956.0,810.0" class="chunk"><title>chunk [4, 2] reworked</title></polygon>
+<polygon points="1084.0,682.0 1212.0,682.0 1212.0,810.0 1084.0,810.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 200 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="1084.0,682.0 1212.0,682.0 1212.0,810.0 1084.0,810.0" class="chunk"><title>chunk [5, 2] reworked</title></polygon>
+<polygon points="1212.0,682.0 1340.0,682.0 1340.0,810.0 1212.0,810.0" class="chunk"><title>chunk [6, 2] retained</title></polygon>
+<polygon points="60.0,810.0 188.0,810.0 188.0,938.0 60.0,938.0" class="chunk"><title>chunk [-3, 3] retained</title></polygon>
+<polygon points="188.0,810.0 316.0,810.0 316.0,938.0 188.0,938.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 66 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="188.0,810.0 316.0,810.0 316.0,938.0 188.0,938.0" class="chunk"><title>chunk [-2, 3] reworked</title></polygon>
+<polygon points="316.0,810.0 444.0,810.0 444.0,938.0 316.0,938.0" class="chunk"><title>chunk [-1, 3] retained</title></polygon>
+<polygon points="444.0,810.0 572.0,810.0 572.0,938.0 444.0,938.0" class="chunk"><title>chunk [0, 3] retained</title></polygon>
+<polygon points="572.0,810.0 700.0,810.0 700.0,938.0 572.0,938.0" class="chunk"><title>chunk [1, 3] retained</title></polygon>
+<polygon points="700.0,810.0 828.0,810.0 828.0,938.0 700.0,938.0" class="chunk"><title>chunk [2, 3] retained</title></polygon>
+<polygon points="828.0,810.0 956.0,810.0 956.0,938.0 828.0,938.0" class="chunk"><title>chunk [3, 3] retained</title></polygon>
+<polygon points="956.0,810.0 1084.0,810.0 1084.0,938.0 956.0,938.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 45 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="956.0,810.0 1084.0,810.0 1084.0,938.0 956.0,938.0" class="chunk"><title>chunk [4, 3] reworked</title></polygon>
+<polygon points="1084.0,810.0 1212.0,810.0 1212.0,938.0 1084.0,938.0" fill="#f1d9cc" stroke="none" opacity="0.55"><title>reworked: 110 m of the v0.2.6 trunk has no as-built lane within 12 m: a new corridor is cut here</title></polygon>
+<polygon points="1084.0,810.0 1212.0,810.0 1212.0,938.0 1084.0,938.0" class="chunk"><title>chunk [5, 3] reworked</title></polygon>
+<polygon points="1212.0,810.0 1340.0,810.0 1340.0,938.0 1212.0,938.0" class="chunk"><title>chunk [6, 3] retained</title></polygon>
+</g>
+<g id="layer-asbuilt" class="layer" data-toggle="as-built">
+<polyline points="357.0,411.1 358.0,411.1" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="358.0,411.1 370.0,411.1" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="370.0,411.1 382.0,411.1" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="382.0,411.1 394.0,411.1" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="394.0,411.1 405.0,411.1" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="405.0,416.9 402.0,416.9" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="402.0,416.9 394.0,416.9" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="394.0,416.9 382.0,416.9" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="382.0,416.9 357.0,416.9" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="358.0,411.2 382.0,411.2" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="382.0,411.2 394.0,411.2" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="394.0,416.8 382.0,416.8" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="382.0,416.8 358.0,416.8" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="405.0,411.1 410.0,411.1" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="410.0,416.9 405.0,416.9" class="line asbuilt"><title>South Cross Avenue (as-built)</title></polyline>
+<polyline points="410.0,411.1 444.0,411.1" class="line asbuilt"><title>South Cross Avenue (as-built)</title></polyline>
+<polyline points="444.0,411.1 472.0,411.1" class="line asbuilt"><title>South Cross Avenue (as-built)</title></polyline>
+<polyline points="472.0,411.1 481.0,411.1" class="line asbuilt"><title>South Cross Avenue (as-built)</title></polyline>
+<polyline points="481.0,416.9 472.0,416.9" class="line asbuilt"><title>South Cross Avenue (as-built)</title></polyline>
+<polyline points="472.0,416.9 444.0,416.9" class="line asbuilt"><title>South Cross Avenue (as-built)</title></polyline>
+<polyline points="444.0,416.9 410.0,416.9" class="line asbuilt"><title>South Cross Avenue (as-built)</title></polyline>
+<polyline points="447.4,452.0 447.4,426.0" class="line asbuilt"><title>Central Boulevard (as-built)</title></polyline>
+<polyline points="447.4,426.0 447.4,414.0" class="line asbuilt"><title>Central Boulevard (as-built)</title></polyline>
+<polyline points="447.4,414.0 447.4,386.0" class="line asbuilt"><title>Central Boulevard (as-built)</title></polyline>
+<polyline points="440.6,386.0 440.6,414.0" class="line asbuilt"><title>Central Boulevard (as-built)</title></polyline>
+<polyline points="440.6,414.0 440.6,426.0" class="line asbuilt"><title>Central Boulevard (as-built)</title></polyline>
+<polyline points="440.6,426.0 440.6,452.0" class="line asbuilt"><title>Central Boulevard (as-built)</title></polyline>
+<polyline points="410.0,351.5 444.0,351.5" class="line asbuilt"><title>Queen's Road (as-built)</title></polyline>
+<polyline points="444.0,351.5 474.0,351.5" class="line asbuilt"><title>Queen's Road (as-built)</title></polyline>
+<polyline points="474.0,356.5 444.0,356.5" class="line asbuilt"><title>Queen's Road (as-built)</title></polyline>
+<polyline points="444.0,356.5 410.0,356.5" class="line asbuilt"><title>Queen's Road (as-built)</title></polyline>
+<polyline points="447.4,380.0 447.4,354.0" class="line asbuilt"><title>Queen's Road Extension (as-built)</title></polyline>
+<polyline points="447.4,354.0 447.4,342.0" class="line asbuilt"><title>Queen's Road Extension (as-built)</title></polyline>
+<polyline points="440.6,342.0 440.6,354.0" class="line asbuilt"><title>Queen's Road Extension (as-built)</title></polyline>
+<polyline points="440.6,354.0 440.6,380.0" class="line asbuilt"><title>Queen's Road Extension (as-built)</title></polyline>
+<polyline points="444.0,411.1 447.4,414.0" class="line asbuilt"><title>South Cross Avenue (as-built)</title></polyline>
+<polyline points="444.0,416.9 440.6,414.0" class="line asbuilt"><title>South Cross Avenue (as-built)</title></polyline>
+<polyline points="444.0,411.1 440.6,414.0" class="line asbuilt"><title>South Cross Avenue (as-built)</title></polyline>
+<polyline points="444.0,416.9 447.4,414.0" class="line asbuilt"><title>South Cross Avenue (as-built)</title></polyline>
+<polyline points="447.4,386.0 447.4,380.0" class="line asbuilt"><title>Central Boulevard (as-built)</title></polyline>
+<polyline points="440.6,380.0 440.6,386.0" class="line asbuilt"><title>Queen's Road Extension (as-built)</title></polyline>
+<polyline points="447.4,386.0 440.6,380.0" class="line asbuilt"><title>Central Boulevard (as-built)</title></polyline>
+<polyline points="447.4,354.0 444.0,351.5" class="line asbuilt"><title>Queen's Road Extension (as-built)</title></polyline>
+<polyline points="440.6,354.0 444.0,356.5" class="line asbuilt"><title>Queen's Road Extension (as-built)</title></polyline>
+<polyline points="447.4,354.0 444.0,356.5" class="line asbuilt"><title>Queen's Road Extension (as-built)</title></polyline>
+<polyline points="440.6,354.0 444.0,351.5" class="line asbuilt"><title>Queen's Road Extension (as-built)</title></polyline>
+<polyline points="447.4,342.0 452.9,343.4" class="line asbuilt"><title>Queen's Road Extension (as-built)</title></polyline>
+<polyline points="452.9,343.4 455.6,341.6" class="line asbuilt"><title>Lan Kwai Fong Lane (as-built)</title></polyline>
+<polyline points="455.6,341.6 460.0,341.6" class="line asbuilt"><title>Lan Kwai Fong Lane (as-built)</title></polyline>
+<polyline points="460.0,341.6 455.6,341.6" class="line asbuilt"><title>Lan Kwai Fong Lane (as-built)</title></polyline>
+<polyline points="455.6,341.6 452.9,343.4" class="line asbuilt"><title>Lan Kwai Fong Lane (as-built)</title></polyline>
+<polyline points="472.0,411.1 470.6,414.0" class="line asbuilt"><title>South Cross Avenue (as-built)</title></polyline>
+<polyline points="472.0,416.9 473.4,414.0" class="line asbuilt"><title>South Cross Avenue (as-built)</title></polyline>
+<polyline points="472.0,411.1 473.4,414.0" class="line asbuilt"><title>South Cross Avenue (as-built)</title></polyline>
+<polyline points="472.0,416.9 470.6,414.0" class="line asbuilt"><title>South Cross Avenue (as-built)</title></polyline>
+<polyline points="470.6,454.0 470.6,414.0" class="line asbuilt"><title>East Market Avenue (as-built)</title></polyline>
+<polyline points="470.6,414.0 470.6,389.0" class="line asbuilt"><title>East Market Avenue (as-built)</title></polyline>
+<polyline points="473.4,389.0 473.4,414.0" class="line asbuilt"><title>East Market Avenue (as-built)</title></polyline>
+<polyline points="473.4,414.0 473.4,454.0" class="line asbuilt"><title>East Market Avenue (as-built)</title></polyline>
+<polyline points="470.6,389.0 477.0,388.0" class="line asbuilt"><title>East Market Avenue (as-built)</title></polyline>
+<polyline points="473.4,389.0 477.0,384.0" class="line asbuilt"><title>East Market Avenue (as-built)</title></polyline>
+<polyline points="470.6,389.0 477.0,384.0" class="line asbuilt"><title>East Market Avenue (as-built)</title></polyline>
+<polyline points="473.4,389.0 477.0,388.0" class="line asbuilt"><title>East Market Avenue (as-built)</title></polyline>
+<polyline points="477.0,388.0 485.0,388.0" class="line asbuilt"><title>Mid-Levels Service Ramp (as-built)</title></polyline>
+<polyline points="485.0,388.0 495.0,388.0" class="line asbuilt"><title>Mid-Levels Service Ramp (as-built)</title></polyline>
+<polyline points="495.0,384.0 485.0,384.0" class="line asbuilt"><title>Mid-Levels Service Ramp (as-built)</title></polyline>
+<polyline points="485.0,384.0 477.0,384.0" class="line asbuilt"><title>Mid-Levels Service Ramp (as-built)</title></polyline>
+<polyline points="495.0,388.0 495.0,384.0" class="line asbuilt"><title>Mid-Levels Service Ramp (as-built)</title></polyline>
+<polyline points="477.0,384.0 477.0,388.0" class="line asbuilt"><title>Mid-Levels Service Ramp (as-built)</title></polyline>
+<polyline points="357.0,411.1 357.0,416.9" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="357.0,411.1 358.0,411.2" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="394.0,411.1 394.0,411.2" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="357.0,416.9 358.0,416.8" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="394.0,416.9 394.0,416.8" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="481.0,411.1 481.0,416.9" class="line asbuilt"><title>South Cross Avenue (as-built)</title></polyline>
+<polyline points="405.0,411.1 405.0,416.9" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="402.0,416.9 405.0,416.9" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="447.4,452.0 440.6,452.0" class="line asbuilt"><title>Central Boulevard (as-built)</title></polyline>
+<polyline points="410.0,351.5 410.0,356.5" class="line asbuilt"><title>Queen's Road (as-built)</title></polyline>
+<polyline points="474.0,351.5 474.0,356.5" class="line asbuilt"><title>Queen's Road (as-built)</title></polyline>
+<polyline points="470.6,454.0 473.4,454.0" class="line asbuilt"><title>East Market Avenue (as-built)</title></polyline>
+<polyline points="447.4,342.0 440.6,342.0" class="line asbuilt"><title>Queen's Road Extension (as-built)</title></polyline>
+<polyline points="60.0,216.2 124.0,216.2" class="line asbuilt"><title>Connaught Road West (as-built)</title></polyline>
+<polyline points="124.0,216.2 188.0,216.2" class="line asbuilt"><title>Connaught Road West (as-built)</title></polyline>
+<polyline points="188.0,216.2 268.0,216.2" class="line asbuilt"><title>Connaught Road West (as-built)</title></polyline>
+<polyline points="268.0,216.2 444.0,216.2" class="line asbuilt"><title>Connaught Road Central (as-built)</title></polyline>
+<polyline points="444.0,216.2 620.0,216.2" class="line asbuilt"><title>Connaught Road Central (as-built)</title></polyline>
+<polyline points="620.0,216.2 748.0,216.2" class="line asbuilt"><title>Harcourt Road (as-built)</title></polyline>
+<polyline points="748.0,216.2 924.0,216.2" class="line asbuilt"><title>Harcourt Road (as-built)</title></polyline>
+<polyline points="924.0,216.2 1020.0,216.2" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1020.0,216.2 1084.0,216.2" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1084.0,216.2 1164.0,216.2" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1164.0,216.2 1228.0,216.2" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1228.0,216.2 1340.0,216.2" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="60.0,212.6 124.0,212.6" class="line asbuilt"><title>Connaught Road West (as-built)</title></polyline>
+<polyline points="124.0,212.6 188.0,212.6" class="line asbuilt"><title>Connaught Road West (as-built)</title></polyline>
+<polyline points="188.0,212.6 268.0,212.6" class="line asbuilt"><title>Connaught Road West (as-built)</title></polyline>
+<polyline points="268.0,212.6 444.0,212.6" class="line asbuilt"><title>Connaught Road Central (as-built)</title></polyline>
+<polyline points="444.0,212.6 620.0,212.6" class="line asbuilt"><title>Connaught Road Central (as-built)</title></polyline>
+<polyline points="620.0,212.6 748.0,212.6" class="line asbuilt"><title>Harcourt Road (as-built)</title></polyline>
+<polyline points="748.0,212.6 924.0,212.6" class="line asbuilt"><title>Harcourt Road (as-built)</title></polyline>
+<polyline points="924.0,212.6 1020.0,212.6" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1020.0,212.6 1084.0,212.6" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1084.0,212.6 1164.0,212.6" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1164.0,212.6 1228.0,212.6" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1228.0,212.6 1340.0,212.6" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="60.0,209.0 124.0,209.0" class="line asbuilt"><title>Connaught Road West (as-built)</title></polyline>
+<polyline points="124.0,209.0 188.0,209.0" class="line asbuilt"><title>Connaught Road West (as-built)</title></polyline>
+<polyline points="188.0,209.0 268.0,209.0" class="line asbuilt"><title>Connaught Road West (as-built)</title></polyline>
+<polyline points="268.0,209.0 444.0,209.0" class="line asbuilt"><title>Connaught Road Central (as-built)</title></polyline>
+<polyline points="444.0,209.0 620.0,209.0" class="line asbuilt"><title>Connaught Road Central (as-built)</title></polyline>
+<polyline points="620.0,209.0 748.0,209.0" class="line asbuilt"><title>Harcourt Road (as-built)</title></polyline>
+<polyline points="748.0,209.0 924.0,209.0" class="line asbuilt"><title>Harcourt Road (as-built)</title></polyline>
+<polyline points="924.0,209.0 1020.0,209.0" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1020.0,209.0 1084.0,209.0" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1084.0,209.0 1164.0,209.0" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1164.0,209.0 1228.0,209.0" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1228.0,209.0 1340.0,209.0" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1340.0,219.8 1228.0,219.8" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1228.0,219.8 1164.0,219.8" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1164.0,219.8 1084.0,219.8" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1084.0,219.8 1020.0,219.8" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1020.0,219.8 924.0,219.8" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="924.0,219.8 748.0,219.8" class="line asbuilt"><title>Harcourt Road (as-built)</title></polyline>
+<polyline points="748.0,219.8 620.0,219.8" class="line asbuilt"><title>Harcourt Road (as-built)</title></polyline>
+<polyline points="620.0,219.8 444.0,219.8" class="line asbuilt"><title>Connaught Road Central (as-built)</title></polyline>
+<polyline points="444.0,219.8 268.0,219.8" class="line asbuilt"><title>Connaught Road Central (as-built)</title></polyline>
+<polyline points="268.0,219.8 188.0,219.8" class="line asbuilt"><title>Connaught Road West (as-built)</title></polyline>
+<polyline points="188.0,219.8 124.0,219.8" class="line asbuilt"><title>Connaught Road West (as-built)</title></polyline>
+<polyline points="124.0,219.8 60.0,219.8" class="line asbuilt"><title>Connaught Road West (as-built)</title></polyline>
+<polyline points="1340.0,223.4 1228.0,223.4" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1228.0,223.4 1164.0,223.4" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1164.0,223.4 1084.0,223.4" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1084.0,223.4 1020.0,223.4" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1020.0,223.4 924.0,223.4" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="924.0,223.4 748.0,223.4" class="line asbuilt"><title>Harcourt Road (as-built)</title></polyline>
+<polyline points="748.0,223.4 620.0,223.4" class="line asbuilt"><title>Harcourt Road (as-built)</title></polyline>
+<polyline points="620.0,223.4 444.0,223.4" class="line asbuilt"><title>Connaught Road Central (as-built)</title></polyline>
+<polyline points="444.0,223.4 268.0,223.4" class="line asbuilt"><title>Connaught Road Central (as-built)</title></polyline>
+<polyline points="268.0,223.4 188.0,223.4" class="line asbuilt"><title>Connaught Road West (as-built)</title></polyline>
+<polyline points="188.0,223.4 124.0,223.4" class="line asbuilt"><title>Connaught Road West (as-built)</title></polyline>
+<polyline points="124.0,223.4 60.0,223.4" class="line asbuilt"><title>Connaught Road West (as-built)</title></polyline>
+<polyline points="1340.0,227.0 1228.0,227.0" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1228.0,227.0 1164.0,227.0" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1164.0,227.0 1084.0,227.0" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1084.0,227.0 1020.0,227.0" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="1020.0,227.0 924.0,227.0" class="line asbuilt"><title>Gloucester Road (as-built)</title></polyline>
+<polyline points="924.0,227.0 748.0,227.0" class="line asbuilt"><title>Harcourt Road (as-built)</title></polyline>
+<polyline points="748.0,227.0 620.0,227.0" class="line asbuilt"><title>Harcourt Road (as-built)</title></polyline>
+<polyline points="620.0,227.0 444.0,227.0" class="line asbuilt"><title>Connaught Road Central (as-built)</title></polyline>
+<polyline points="444.0,227.0 268.0,227.0" class="line asbuilt"><title>Connaught Road Central (as-built)</title></polyline>
+<polyline points="268.0,227.0 188.0,227.0" class="line asbuilt"><title>Connaught Road West (as-built)</title></polyline>
+<polyline points="188.0,227.0 124.0,227.0" class="line asbuilt"><title>Connaught Road West (as-built)</title></polyline>
+<polyline points="124.0,227.0 60.0,227.0" class="line asbuilt"><title>Connaught Road West (as-built)</title></polyline>
+<polyline points="60.0,411.1 124.0,411.1" class="line asbuilt"><title>Des Voeux Road West (as-built)</title></polyline>
+<polyline points="124.0,411.1 188.0,411.1" class="line asbuilt"><title>Des Voeux Road West (as-built)</title></polyline>
+<polyline points="188.0,411.1 268.0,411.1" class="line asbuilt"><title>Des Voeux Road West (as-built)</title></polyline>
+<polyline points="268.0,411.1 357.0,411.1" class="line asbuilt"><title>Des Voeux Road West (as-built)</title></polyline>
+<polyline points="60.0,407.4 124.0,407.4" class="line asbuilt"><title>Des Voeux Road West (as-built)</title></polyline>
+<polyline points="124.0,407.4 188.0,407.4" class="line asbuilt"><title>Des Voeux Road West (as-built)</title></polyline>
+<polyline points="188.0,407.4 268.0,407.4" class="line asbuilt"><title>Des Voeux Road West (as-built)</title></polyline>
+<polyline points="268.0,407.4 316.0,407.4" class="line asbuilt"><title>Des Voeux Road West (as-built)</title></polyline>
+<polyline points="336.0,409.2 357.0,411.1" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="357.0,416.9 268.0,416.9" class="line asbuilt"><title>Des Voeux Road West (as-built)</title></polyline>
+<polyline points="268.0,416.9 188.0,416.9" class="line asbuilt"><title>Des Voeux Road West (as-built)</title></polyline>
+<polyline points="188.0,416.9 124.0,416.9" class="line asbuilt"><title>Des Voeux Road West (as-built)</title></polyline>
+<polyline points="124.0,416.9 60.0,416.9" class="line asbuilt"><title>Des Voeux Road West (as-built)</title></polyline>
+<polyline points="336.0,418.8 316.0,420.6" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="268.0,420.6 188.0,420.6" class="line asbuilt"><title>Des Voeux Road West (as-built)</title></polyline>
+<polyline points="188.0,420.6 124.0,420.6" class="line asbuilt"><title>Des Voeux Road West (as-built)</title></polyline>
+<polyline points="124.0,420.6 60.0,420.6" class="line asbuilt"><title>Des Voeux Road West (as-built)</title></polyline>
+<polyline points="60.0,420.6 316.0,420.6" class="line asbuilt"><title>Des Voeux Road West (as-built)</title></polyline>
+<polyline points="500.0,411.1 520.0,407.4" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="481.0,411.1 620.0,411.1" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="620.0,411.1 748.0,411.1" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="748.0,411.1 924.0,411.1" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="924.0,411.1 1020.0,411.1" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="1020.0,411.1 1084.0,411.1" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="1084.0,411.1 1164.0,411.1" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="1164.0,411.1 1228.0,411.1" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="1228.0,411.1 1340.0,411.1" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="520.0,407.4 620.0,407.4" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="620.0,407.4 748.0,407.4" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="748.0,407.4 924.0,407.4" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="924.0,407.4 1020.0,407.4" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="1020.0,407.4 1084.0,407.4" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="1084.0,407.4 1164.0,407.4" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="1164.0,407.4 1228.0,407.4" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="1228.0,407.4 1340.0,407.4" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="500.0,420.6 481.0,416.9" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="481.0,416.9 1340.0,416.9" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="1340.0,416.9 1228.0,416.9" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="1228.0,416.9 1164.0,416.9" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="1164.0,416.9 1084.0,416.9" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="1084.0,416.9 1020.0,416.9" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="1020.0,416.9 924.0,416.9" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="924.0,416.9 748.0,416.9" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="748.0,416.9 620.0,416.9" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="1340.0,420.6 1228.0,420.6" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="1228.0,420.6 1164.0,420.6" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="1164.0,420.6 1084.0,420.6" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="1084.0,420.6 1020.0,420.6" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="1020.0,420.6 924.0,420.6" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="924.0,420.6 748.0,420.6" class="line asbuilt"><title>Hennessy Road (as-built)</title></polyline>
+<polyline points="748.0,420.6 620.0,420.6" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="620.0,420.6 520.0,420.6" class="line asbuilt"><title>Des Voeux Road Central (as-built)</title></polyline>
+<polyline points="60.0,411.2 124.0,411.2" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="124.0,411.2 188.0,411.2" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="188.0,411.2 268.0,411.2" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="268.0,411.2 358.0,411.2" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="358.0,416.8 268.0,416.8" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="268.0,416.8 188.0,416.8" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="188.0,416.8 124.0,416.8" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="124.0,416.8 60.0,416.8" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="394.0,411.2 620.0,411.2" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="620.0,411.2 748.0,411.2" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="748.0,411.2 924.0,411.2" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="924.0,411.2 1020.0,411.2" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="1020.0,411.2 1084.0,411.2" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="1084.0,411.2 1164.0,411.2" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="1164.0,411.2 1228.0,411.2" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="1228.0,411.2 1340.0,411.2" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="1340.0,416.8 1228.0,416.8" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="1228.0,416.8 1164.0,416.8" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="1164.0,416.8 1084.0,416.8" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="1084.0,416.8 1020.0,416.8" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="1020.0,416.8 924.0,416.8" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="924.0,416.8 748.0,416.8" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="748.0,416.8 620.0,416.8" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="620.0,416.8 394.0,416.8" class="line asbuilt"><title>Des Voeux Road Central Tramway (as-built)</title></polyline>
+<polyline points="60.0,519.6 124.0,519.6" class="line asbuilt"><title>Queen's Road Central (as-built)</title></polyline>
+<polyline points="124.0,519.6 188.0,519.6" class="line asbuilt"><title>Queen's Road Central (as-built)</title></polyline>
+<polyline points="188.0,519.6 268.0,519.6" class="line asbuilt"><title>Queen's Road Central (as-built)</title></polyline>
+<polyline points="268.0,519.6 444.0,519.6" class="line asbuilt"><title>Queensway (as-built)</title></polyline>
+<polyline points="444.0,519.6 472.0,519.6" class="line asbuilt"><title>Queensway (as-built)</title></polyline>
+<polyline points="472.0,519.6 620.0,519.6" class="line asbuilt"><title>Queensway (as-built)</title></polyline>
+<polyline points="620.0,519.6 748.0,519.6" class="line asbuilt"><title>Queensway (as-built)</title></polyline>
+<polyline points="748.0,519.6 924.0,519.6" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="924.0,519.6 1020.0,519.6" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="1020.0,519.6 1084.0,519.6" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="1084.0,519.6 1164.0,519.6" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="1164.0,519.6 1228.0,519.6" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="1228.0,519.6 1340.0,519.6" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="60.0,516.0 124.0,516.0" class="line asbuilt"><title>Queen's Road Central (as-built)</title></polyline>
+<polyline points="124.0,516.0 188.0,516.0" class="line asbuilt"><title>Queen's Road Central (as-built)</title></polyline>
+<polyline points="188.0,516.0 268.0,516.0" class="line asbuilt"><title>Queen's Road Central (as-built)</title></polyline>
+<polyline points="268.0,516.0 444.0,516.0" class="line asbuilt"><title>Queensway (as-built)</title></polyline>
+<polyline points="444.0,516.0 472.0,516.0" class="line asbuilt"><title>Queensway (as-built)</title></polyline>
+<polyline points="472.0,516.0 620.0,516.0" class="line asbuilt"><title>Queensway (as-built)</title></polyline>
+<polyline points="620.0,516.0 748.0,516.0" class="line asbuilt"><title>Queensway (as-built)</title></polyline>
+<polyline points="748.0,516.0 924.0,516.0" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="924.0,516.0 1020.0,516.0" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="1020.0,516.0 1084.0,516.0" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="1084.0,516.0 1164.0,516.0" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="1164.0,516.0 1228.0,516.0" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="1228.0,516.0 1340.0,516.0" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="1340.0,524.4 1228.0,524.4" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="1228.0,524.4 1164.0,524.4" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="1164.0,524.4 1084.0,524.4" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="1084.0,524.4 1020.0,524.4" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="1020.0,524.4 924.0,524.4" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="924.0,524.4 748.0,524.4" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="748.0,524.4 620.0,524.4" class="line asbuilt"><title>Queensway (as-built)</title></polyline>
+<polyline points="620.0,524.4 472.0,524.4" class="line asbuilt"><title>Queensway (as-built)</title></polyline>
+<polyline points="472.0,524.4 444.0,524.4" class="line asbuilt"><title>Queensway (as-built)</title></polyline>
+<polyline points="444.0,524.4 268.0,524.4" class="line asbuilt"><title>Queensway (as-built)</title></polyline>
+<polyline points="268.0,524.4 188.0,524.4" class="line asbuilt"><title>Queen's Road Central (as-built)</title></polyline>
+<polyline points="188.0,524.4 124.0,524.4" class="line asbuilt"><title>Queen's Road Central (as-built)</title></polyline>
+<polyline points="124.0,524.4 60.0,524.4" class="line asbuilt"><title>Queen's Road Central (as-built)</title></polyline>
+<polyline points="1340.0,528.0 1228.0,528.0" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="1228.0,528.0 1164.0,528.0" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="1164.0,528.0 1084.0,528.0" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="1084.0,528.0 1020.0,528.0" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="1020.0,528.0 924.0,528.0" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="924.0,528.0 748.0,528.0" class="line asbuilt"><title>Johnston Road (as-built)</title></polyline>
+<polyline points="748.0,528.0 620.0,528.0" class="line asbuilt"><title>Queensway (as-built)</title></polyline>
+<polyline points="620.0,528.0 472.0,528.0" class="line asbuilt"><title>Queensway (as-built)</title></polyline>
+<polyline points="472.0,528.0 444.0,528.0" class="line asbuilt"><title>Queensway (as-built)</title></polyline>
+<polyline points="444.0,528.0 268.0,528.0" class="line asbuilt"><title>Queensway (as-built)</title></polyline>
+<polyline points="268.0,528.0 188.0,528.0" class="line asbuilt"><title>Queen's Road Central (as-built)</title></polyline>
+<polyline points="188.0,528.0 124.0,528.0" class="line asbuilt"><title>Queen's Road Central (as-built)</title></polyline>
+<polyline points="124.0,528.0 60.0,528.0" class="line asbuilt"><title>Queen's Road Central (as-built)</title></polyline>
+<polyline points="60.0,648.0 124.0,648.0" class="line asbuilt"><title>Hollywood Road (as-built)</title></polyline>
+<polyline points="124.0,648.0 164.0,648.0" class="line asbuilt"><title>Hollywood Road (as-built)</title></polyline>
+<polyline points="164.0,648.0 188.0,648.0" class="line asbuilt"><title>Hollywood Road (as-built)</title></polyline>
+<polyline points="188.0,648.0 254.0,648.0" class="line asbuilt"><title>Hollywood Road (as-built)</title></polyline>
+<polyline points="254.0,648.0 268.0,648.0" class="line asbuilt"><title>Hollywood Road (as-built)</title></polyline>
+<polyline points="268.0,648.0 444.0,648.0" class="line asbuilt"><title>Hollywood Road (as-built)</title></polyline>
+<polyline points="444.0,648.0 620.0,648.0" class="line asbuilt"><title>Caine Road (as-built)</title></polyline>
+<polyline points="620.0,648.0 748.0,648.0" class="line asbuilt"><title>Caine Road (as-built)</title></polyline>
+<polyline points="748.0,648.0 924.0,648.0" class="line asbuilt"><title>Caine Road (as-built)</title></polyline>
+<polyline points="924.0,648.0 1020.0,648.0" class="line asbuilt"><title>Caine Road (as-built)</title></polyline>
+<polyline points="1020.0,648.0 1084.0,648.0" class="line asbuilt"><title>Caine Road (as-built)</title></polyline>
+<polyline points="1084.0,648.0 1164.0,648.0" class="line asbuilt"><title>Caine Road (as-built)</title></polyline>
+<polyline points="1164.0,648.0 1228.0,648.0" class="line asbuilt"><title>Caine Road (as-built)</title></polyline>
+<polyline points="1228.0,648.0 1308.0,648.0" class="line asbuilt"><title>Caine Road (as-built)</title></polyline>
+<polyline points="1308.0,648.0 1340.0,648.0" class="line asbuilt"><title>Caine Road (as-built)</title></polyline>
+<polyline points="1340.0,652.0 1308.0,652.0" class="line asbuilt"><title>Caine Road (as-built)</title></polyline>
+<polyline points="1308.0,652.0 1228.0,652.0" class="line asbuilt"><title>Caine Road (as-built)</title></polyline>
+<polyline points="1228.0,652.0 1164.0,652.0" class="line asbuilt"><title>Caine Road (as-built)</title></polyline>
+<polyline points="1164.0,652.0 1084.0,652.0" class="line asbuilt"><title>Caine Road (as-built)</title></polyline>
+<polyline points="1084.0,652.0 1020.0,652.0" class="line asbuilt"><title>Caine Road (as-built)</title></polyline>
+<polyline points="1020.0,652.0 924.0,652.0" class="line asbuilt"><title>Caine Road (as-built)</title></polyline>
+<polyline points="924.0,652.0 748.0,652.0" class="line asbuilt"><title>Caine Road (as-built)</title></polyline>
+<polyline points="748.0,652.0 620.0,652.0" class="line asbuilt"><title>Caine Road (as-built)</title></polyline>
+<polyline points="620.0,652.0 444.0,652.0" class="line asbuilt"><title>Caine Road (as-built)</title></polyline>
+<polyline points="444.0,652.0 268.0,652.0" class="line asbuilt"><title>Hollywood Road (as-built)</title></polyline>
+<polyline points="268.0,652.0 254.0,652.0" class="line asbuilt"><title>Hollywood Road (as-built)</title></polyline>
+<polyline points="254.0,652.0 188.0,652.0" class="line asbuilt"><title>Hollywood Road (as-built)</title></polyline>
+<polyline points="188.0,652.0 164.0,652.0" class="line asbuilt"><title>Hollywood Road (as-built)</title></polyline>
+<polyline points="164.0,652.0 124.0,652.0" class="line asbuilt"><title>Hollywood Road (as-built)</title></polyline>
+<polyline points="124.0,652.0 60.0,652.0" class="line asbuilt"><title>Hollywood Road (as-built)</title></polyline>
+<polyline points="126.4,170.0 126.4,218.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="126.4,218.0 126.4,414.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="126.4,414.0 126.4,522.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="126.4,522.0 126.4,650.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="126.4,650.0 126.4,810.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="126.4,810.0 126.4,938.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="121.6,938.0 121.6,810.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="121.6,810.0 121.6,650.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="121.6,650.0 121.6,522.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="121.6,522.0 121.6,414.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="121.6,414.0 121.6,218.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="121.6,218.0 121.6,170.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="190.4,170.0 190.4,218.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="190.4,218.0 190.4,414.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="190.4,414.0 190.4,522.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="190.4,522.0 190.4,650.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="190.4,650.0 190.4,810.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="190.4,810.0 190.4,938.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="185.6,938.0 185.6,810.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="185.6,810.0 185.6,650.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="185.6,650.0 185.6,522.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="185.6,522.0 185.6,414.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="185.6,414.0 185.6,218.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="185.6,218.0 185.6,170.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="270.4,170.0 270.4,218.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="270.4,218.0 270.4,414.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="270.4,414.0 270.4,522.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="270.4,522.0 270.4,650.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="270.4,650.0 270.4,810.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="270.4,810.0 270.4,938.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="265.6,938.0 265.6,810.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="265.6,810.0 265.6,650.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="265.6,650.0 265.6,522.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="265.6,522.0 265.6,414.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="265.6,414.0 265.6,218.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="265.6,218.0 265.6,170.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="622.4,170.0 622.4,218.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="622.4,218.0 622.4,414.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="622.4,414.0 622.4,522.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="622.4,522.0 622.4,650.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="622.4,650.0 622.4,810.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="622.4,810.0 622.4,938.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="617.6,938.0 617.6,810.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="617.6,810.0 617.6,650.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="617.6,650.0 617.6,522.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="617.6,522.0 617.6,414.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="617.6,414.0 617.6,218.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="617.6,218.0 617.6,170.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="750.4,170.0 750.4,218.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="750.4,218.0 750.4,414.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="750.4,414.0 750.4,522.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="750.4,522.0 750.4,650.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="750.4,650.0 750.4,810.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="750.4,810.0 750.4,938.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="745.6,938.0 745.6,810.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="745.6,810.0 745.6,650.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="745.6,650.0 745.6,522.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="745.6,522.0 745.6,414.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="745.6,414.0 745.6,218.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="745.6,218.0 745.6,170.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="926.4,170.0 926.4,218.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="926.4,218.0 926.4,414.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="926.4,414.0 926.4,522.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="926.4,522.0 926.4,650.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="926.4,650.0 926.4,810.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="926.4,810.0 926.4,938.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="921.6,938.0 921.6,810.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="921.6,810.0 921.6,650.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="921.6,650.0 921.6,522.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="921.6,522.0 921.6,414.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="921.6,414.0 921.6,218.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="921.6,218.0 921.6,170.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="1022.4,170.0 1022.4,218.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1022.4,218.0 1022.4,414.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1022.4,414.0 1022.4,522.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1022.4,522.0 1022.4,650.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1022.4,650.0 1022.4,810.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1022.4,810.0 1022.4,938.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1017.6,938.0 1017.6,810.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1017.6,810.0 1017.6,650.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1017.6,650.0 1017.6,522.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1017.6,522.0 1017.6,414.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1017.6,414.0 1017.6,218.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1017.6,218.0 1017.6,170.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1086.4,170.0 1086.4,218.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1086.4,218.0 1086.4,414.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1086.4,414.0 1086.4,522.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1086.4,522.0 1086.4,650.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1086.4,650.0 1086.4,810.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1086.4,810.0 1086.4,938.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1081.6,938.0 1081.6,810.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1081.6,810.0 1081.6,650.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1081.6,650.0 1081.6,522.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1081.6,522.0 1081.6,414.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1081.6,414.0 1081.6,218.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1081.6,218.0 1081.6,170.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1166.4,170.0 1166.4,218.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1166.4,218.0 1166.4,414.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1166.4,414.0 1166.4,522.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1166.4,522.0 1166.4,650.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1166.4,650.0 1166.4,810.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1166.4,810.0 1166.4,938.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1161.6,938.0 1161.6,810.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1161.6,810.0 1161.6,650.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1161.6,650.0 1161.6,522.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1161.6,522.0 1161.6,414.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1161.6,414.0 1161.6,218.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1161.6,218.0 1161.6,170.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1230.4,170.0 1230.4,218.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1230.4,218.0 1230.4,414.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1230.4,414.0 1230.4,522.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1230.4,522.0 1230.4,650.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1230.4,650.0 1230.4,810.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1230.4,810.0 1230.4,938.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1225.6,938.0 1225.6,810.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1225.6,810.0 1225.6,650.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1225.6,650.0 1225.6,522.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1225.6,522.0 1225.6,414.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1225.6,414.0 1225.6,218.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1225.6,218.0 1225.6,170.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="254.0,698.0 254.0,746.0" class="line asbuilt"><title>Pottinger Street (as-built)</title></polyline>
+<polyline points="254.0,648.0 254.0,650.0" class="line asbuilt"><title>Pottinger Street (as-built)</title></polyline>
+<polyline points="254.0,652.0 254.0,650.0" class="line asbuilt"><title>Pottinger Street (as-built)</title></polyline>
+<polyline points="164.0,698.0 164.0,746.0" class="line asbuilt"><title>Shelley Street (as-built)</title></polyline>
+<polyline points="164.0,648.0 164.0,650.0" class="line asbuilt"><title>Shelley Street (as-built)</title></polyline>
+<polyline points="164.0,652.0 164.0,650.0" class="line asbuilt"><title>Shelley Street (as-built)</title></polyline>
+<polyline points="1308.0,698.0 1308.0,746.0" class="line asbuilt"><title>Tai Yuen Street (as-built)</title></polyline>
+<polyline points="1308.0,648.0 1308.0,650.0" class="line asbuilt"><title>Tai Yuen Street (as-built)</title></polyline>
+<polyline points="1308.0,652.0 1308.0,650.0" class="line asbuilt"><title>Tai Yuen Street (as-built)</title></polyline>
+<polyline points="124.0,244.2 156.0,244.2" class="line asbuilt"><title>Rumsey Street Flyover (as-built)</title></polyline>
+<polyline points="156.0,244.2 236.0,244.2" class="line asbuilt"><title>Rumsey Street Flyover (as-built)</title></polyline>
+<polyline points="236.0,244.2 268.0,244.2" class="line asbuilt"><title>Rumsey Street Flyover (as-built)</title></polyline>
+<polyline points="268.0,247.8 236.0,247.8" class="line asbuilt"><title>Rumsey Street Flyover (as-built)</title></polyline>
+<polyline points="236.0,247.8 156.0,247.8" class="line asbuilt"><title>Rumsey Street Flyover (as-built)</title></polyline>
+<polyline points="156.0,247.8 124.0,247.8" class="line asbuilt"><title>Rumsey Street Flyover (as-built)</title></polyline>
+<polyline points="124.0,230.2 124.0,244.2" class="line asbuilt"><title>Rumsey Street Flyover (as-built)</title></polyline>
+<polyline points="268.0,230.2 268.0,216.2" class="line asbuilt"><title>Rumsey Street Flyover (as-built)</title></polyline>
+<polyline points="268.0,233.8 268.0,247.8" class="line asbuilt"><title>Rumsey Street Flyover (as-built)</title></polyline>
+<polyline points="124.0,233.8 124.0,219.8" class="line asbuilt"><title>Rumsey Street Flyover (as-built)</title></polyline>
+<polyline points="440.6,486.0 440.6,522.0" class="line asbuilt"><title>Central Boulevard (as-built)</title></polyline>
+<polyline points="440.6,522.0 444.0,519.6" class="line asbuilt"><title>Central Boulevard (as-built)</title></polyline>
+<polyline points="440.6,522.0 444.0,524.4" class="line asbuilt"><title>Central Boulevard (as-built)</title></polyline>
+<polyline points="447.4,486.0 447.4,452.0" class="line asbuilt"><title>Central Boulevard (as-built)</title></polyline>
+<polyline points="444.0,519.6 447.4,522.0" class="line asbuilt"><title>Central Boulevard (as-built)</title></polyline>
+<polyline points="444.0,524.4 447.4,522.0" class="line asbuilt"><title>Central Boulevard (as-built)</title></polyline>
+<polyline points="473.4,486.0 473.4,522.0" class="line asbuilt"><title>East Market Avenue (as-built)</title></polyline>
+<polyline points="473.4,522.0 472.0,519.6" class="line asbuilt"><title>East Market Avenue (as-built)</title></polyline>
+<polyline points="473.4,522.0 472.0,524.4" class="line asbuilt"><title>East Market Avenue (as-built)</title></polyline>
+<polyline points="470.6,486.0 470.6,454.0" class="line asbuilt"><title>East Market Avenue (as-built)</title></polyline>
+<polyline points="472.0,519.6 470.6,522.0" class="line asbuilt"><title>East Market Avenue (as-built)</title></polyline>
+<polyline points="472.0,524.4 470.6,522.0" class="line asbuilt"><title>East Market Avenue (as-built)</title></polyline>
+<polyline points="124.0,216.2 126.4,218.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="124.0,216.2 121.6,218.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="124.0,219.8 126.4,218.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="124.0,219.8 121.6,218.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="126.4,218.0 124.0,216.2" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="126.4,218.0 124.0,219.8" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="121.6,218.0 124.0,216.2" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="121.6,218.0 124.0,219.8" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="124.0,411.1 126.4,414.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="124.0,411.1 121.6,414.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="124.0,416.9 126.4,414.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="124.0,416.9 121.6,414.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="126.4,414.0 124.0,411.1" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="126.4,414.0 124.0,416.9" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="121.6,414.0 124.0,411.1" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="121.6,414.0 124.0,416.9" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="124.0,519.6 126.4,522.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="124.0,519.6 121.6,522.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="124.0,524.4 126.4,522.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="124.0,524.4 121.6,522.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="126.4,522.0 124.0,519.6" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="126.4,522.0 124.0,524.4" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="121.6,522.0 124.0,519.6" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="121.6,522.0 124.0,524.4" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="124.0,648.0 126.4,650.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="124.0,648.0 121.6,650.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="124.0,652.0 126.4,650.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="124.0,652.0 121.6,650.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="126.4,650.0 124.0,648.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="126.4,650.0 124.0,652.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="121.6,650.0 124.0,648.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="121.6,650.0 124.0,652.0" class="line asbuilt"><title>Hillier Street (as-built)</title></polyline>
+<polyline points="188.0,216.2 190.4,218.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="188.0,216.2 185.6,218.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="188.0,219.8 190.4,218.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="188.0,219.8 185.6,218.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="190.4,218.0 188.0,216.2" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="190.4,218.0 188.0,219.8" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="185.6,218.0 188.0,216.2" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="185.6,218.0 188.0,219.8" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="188.0,411.1 190.4,414.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="188.0,411.1 185.6,414.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="188.0,416.9 190.4,414.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="188.0,416.9 185.6,414.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="190.4,414.0 188.0,411.1" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="190.4,414.0 188.0,416.9" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="185.6,414.0 188.0,411.1" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="185.6,414.0 188.0,416.9" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="188.0,519.6 190.4,522.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="188.0,519.6 185.6,522.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="188.0,524.4 190.4,522.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="188.0,524.4 185.6,522.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="190.4,522.0 188.0,519.6" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="190.4,522.0 188.0,524.4" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="185.6,522.0 188.0,519.6" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="185.6,522.0 188.0,524.4" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="188.0,648.0 190.4,650.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="188.0,648.0 185.6,650.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="188.0,652.0 190.4,650.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="188.0,652.0 185.6,650.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="190.4,650.0 188.0,648.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="190.4,650.0 188.0,652.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="185.6,650.0 188.0,648.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="185.6,650.0 188.0,652.0" class="line asbuilt"><title>Rumsey Street (as-built)</title></polyline>
+<polyline points="268.0,216.2 270.4,218.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="268.0,216.2 265.6,218.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="268.0,219.8 270.4,218.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="268.0,219.8 265.6,218.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="270.4,218.0 268.0,216.2" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="270.4,218.0 268.0,219.8" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="265.6,218.0 268.0,216.2" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="265.6,218.0 268.0,219.8" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="268.0,411.1 270.4,414.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="268.0,411.1 265.6,414.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="268.0,416.9 270.4,414.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="268.0,416.9 265.6,414.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="270.4,414.0 268.0,411.1" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="270.4,414.0 268.0,416.9" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="265.6,414.0 268.0,411.1" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="265.6,414.0 268.0,416.9" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="268.0,519.6 270.4,522.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="268.0,519.6 265.6,522.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="268.0,524.4 270.4,522.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="268.0,524.4 265.6,522.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="270.4,522.0 268.0,519.6" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="270.4,522.0 268.0,524.4" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="265.6,522.0 268.0,519.6" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="265.6,522.0 268.0,524.4" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="268.0,648.0 270.4,650.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="268.0,648.0 265.6,650.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="268.0,652.0 270.4,650.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="268.0,652.0 265.6,650.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="270.4,650.0 268.0,648.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="270.4,650.0 268.0,652.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="265.6,650.0 268.0,648.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="265.6,650.0 268.0,652.0" class="line asbuilt"><title>Wyndham Street (as-built)</title></polyline>
+<polyline points="620.0,216.2 622.4,218.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="620.0,216.2 617.6,218.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="620.0,219.8 622.4,218.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="620.0,219.8 617.6,218.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="622.4,218.0 620.0,216.2" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="622.4,218.0 620.0,219.8" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="617.6,218.0 620.0,216.2" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="617.6,218.0 620.0,219.8" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="620.0,411.1 622.4,414.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="620.0,411.1 617.6,414.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="620.0,416.9 622.4,414.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="620.0,416.9 617.6,414.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="622.4,414.0 620.0,411.1" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="622.4,414.0 620.0,416.9" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="617.6,414.0 620.0,411.1" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="617.6,414.0 620.0,416.9" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="620.0,519.6 622.4,522.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="620.0,519.6 617.6,522.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="620.0,524.4 622.4,522.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="620.0,524.4 617.6,522.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="622.4,522.0 620.0,519.6" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="622.4,522.0 620.0,524.4" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="617.6,522.0 620.0,519.6" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="617.6,522.0 620.0,524.4" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="620.0,648.0 622.4,650.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="620.0,648.0 617.6,650.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="620.0,652.0 622.4,650.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="620.0,652.0 617.6,650.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="622.4,650.0 620.0,648.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="622.4,650.0 620.0,652.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="617.6,650.0 620.0,648.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="617.6,650.0 620.0,652.0" class="line asbuilt"><title>Murray Road (as-built)</title></polyline>
+<polyline points="748.0,216.2 750.4,218.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="748.0,216.2 745.6,218.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="748.0,219.8 750.4,218.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="748.0,219.8 745.6,218.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="750.4,218.0 748.0,216.2" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="750.4,218.0 748.0,219.8" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="745.6,218.0 748.0,216.2" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="745.6,218.0 748.0,219.8" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="748.0,411.1 750.4,414.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="748.0,411.1 745.6,414.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="748.0,416.9 750.4,414.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="748.0,416.9 745.6,414.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="750.4,414.0 748.0,411.1" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="750.4,414.0 748.0,416.9" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="745.6,414.0 748.0,411.1" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="745.6,414.0 748.0,416.9" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="748.0,519.6 750.4,522.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="748.0,519.6 745.6,522.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="748.0,524.4 750.4,522.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="748.0,524.4 745.6,522.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="750.4,522.0 748.0,519.6" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="750.4,522.0 748.0,524.4" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="745.6,522.0 748.0,519.6" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="745.6,522.0 748.0,524.4" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="748.0,648.0 750.4,650.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="748.0,648.0 745.6,650.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="748.0,652.0 750.4,650.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="748.0,652.0 745.6,650.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="750.4,650.0 748.0,648.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="750.4,650.0 748.0,652.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="745.6,650.0 748.0,648.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="745.6,650.0 748.0,652.0" class="line asbuilt"><title>Tim Wa Avenue (as-built)</title></polyline>
+<polyline points="924.0,216.2 926.4,218.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="924.0,216.2 921.6,218.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="924.0,219.8 926.4,218.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="924.0,219.8 921.6,218.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="926.4,218.0 924.0,216.2" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="926.4,218.0 924.0,219.8" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="921.6,218.0 924.0,216.2" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="921.6,218.0 924.0,219.8" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="924.0,411.1 926.4,414.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="924.0,411.1 921.6,414.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="924.0,416.9 926.4,414.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="924.0,416.9 921.6,414.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="926.4,414.0 924.0,411.1" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="926.4,414.0 924.0,416.9" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="921.6,414.0 924.0,411.1" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="921.6,414.0 924.0,416.9" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="924.0,519.6 926.4,522.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="924.0,519.6 921.6,522.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="924.0,524.4 926.4,522.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="924.0,524.4 921.6,522.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="926.4,522.0 924.0,519.6" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="926.4,522.0 924.0,524.4" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="921.6,522.0 924.0,519.6" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="921.6,522.0 924.0,524.4" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="924.0,648.0 926.4,650.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="924.0,648.0 921.6,650.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="924.0,652.0 926.4,650.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="924.0,652.0 921.6,650.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="926.4,650.0 924.0,648.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="926.4,650.0 924.0,652.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="921.6,650.0 924.0,648.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="921.6,650.0 924.0,652.0" class="line asbuilt"><title>Lung Hop Street (as-built)</title></polyline>
+<polyline points="1020.0,216.2 1022.4,218.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1020.0,216.2 1017.6,218.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1020.0,219.8 1022.4,218.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1020.0,219.8 1017.6,218.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1022.4,218.0 1020.0,216.2" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1022.4,218.0 1020.0,219.8" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1017.6,218.0 1020.0,216.2" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1017.6,218.0 1020.0,219.8" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1020.0,411.1 1022.4,414.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1020.0,411.1 1017.6,414.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1020.0,416.9 1022.4,414.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1020.0,416.9 1017.6,414.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1022.4,414.0 1020.0,411.1" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1022.4,414.0 1020.0,416.9" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1017.6,414.0 1020.0,411.1" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1017.6,414.0 1020.0,416.9" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1020.0,519.6 1022.4,522.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1020.0,519.6 1017.6,522.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1020.0,524.4 1022.4,522.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1020.0,524.4 1017.6,522.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1022.4,522.0 1020.0,519.6" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1022.4,522.0 1020.0,524.4" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1017.6,522.0 1020.0,519.6" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1017.6,522.0 1020.0,524.4" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1020.0,648.0 1022.4,650.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1020.0,648.0 1017.6,650.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1020.0,652.0 1022.4,650.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1020.0,652.0 1017.6,650.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1022.4,650.0 1020.0,648.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1022.4,650.0 1020.0,652.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1017.6,650.0 1020.0,648.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1017.6,650.0 1020.0,652.0" class="line asbuilt"><title>Fenwick Street (as-built)</title></polyline>
+<polyline points="1084.0,216.2 1086.4,218.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1084.0,216.2 1081.6,218.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1084.0,219.8 1086.4,218.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1084.0,219.8 1081.6,218.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1086.4,218.0 1084.0,216.2" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1086.4,218.0 1084.0,219.8" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1081.6,218.0 1084.0,216.2" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1081.6,218.0 1084.0,219.8" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1084.0,411.1 1086.4,414.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1084.0,411.1 1081.6,414.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1084.0,416.9 1086.4,414.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1084.0,416.9 1081.6,414.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1086.4,414.0 1084.0,411.1" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1086.4,414.0 1084.0,416.9" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1081.6,414.0 1084.0,411.1" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1081.6,414.0 1084.0,416.9" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1084.0,519.6 1086.4,522.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1084.0,519.6 1081.6,522.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1084.0,524.4 1086.4,522.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1084.0,524.4 1081.6,522.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1086.4,522.0 1084.0,519.6" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1086.4,522.0 1084.0,524.4" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1081.6,522.0 1084.0,519.6" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1081.6,522.0 1084.0,524.4" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1084.0,648.0 1086.4,650.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1084.0,648.0 1081.6,650.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1084.0,652.0 1086.4,650.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1084.0,652.0 1081.6,650.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1086.4,650.0 1084.0,648.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1086.4,650.0 1084.0,652.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1081.6,650.0 1084.0,648.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1081.6,650.0 1084.0,652.0" class="line asbuilt"><title>Luard Road (as-built)</title></polyline>
+<polyline points="1164.0,216.2 1166.4,218.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1164.0,216.2 1161.6,218.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1164.0,219.8 1166.4,218.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1164.0,219.8 1161.6,218.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1166.4,218.0 1164.0,216.2" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1166.4,218.0 1164.0,219.8" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1161.6,218.0 1164.0,216.2" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1161.6,218.0 1164.0,219.8" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1164.0,411.1 1166.4,414.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1164.0,411.1 1161.6,414.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1164.0,416.9 1166.4,414.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1164.0,416.9 1161.6,414.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1166.4,414.0 1164.0,411.1" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1166.4,414.0 1164.0,416.9" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1161.6,414.0 1164.0,411.1" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1161.6,414.0 1164.0,416.9" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1164.0,519.6 1166.4,522.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1164.0,519.6 1161.6,522.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1164.0,524.4 1166.4,522.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1164.0,524.4 1161.6,522.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1166.4,522.0 1164.0,519.6" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1166.4,522.0 1164.0,524.4" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1161.6,522.0 1164.0,519.6" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1161.6,522.0 1164.0,524.4" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1164.0,648.0 1166.4,650.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1164.0,648.0 1161.6,650.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1164.0,652.0 1166.4,650.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1164.0,652.0 1161.6,650.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1166.4,650.0 1164.0,648.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1166.4,650.0 1164.0,652.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1161.6,650.0 1164.0,648.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1161.6,650.0 1164.0,652.0" class="line asbuilt"><title>O'Brien Road (as-built)</title></polyline>
+<polyline points="1228.0,216.2 1230.4,218.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1228.0,216.2 1225.6,218.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1228.0,219.8 1230.4,218.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1228.0,219.8 1225.6,218.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1230.4,218.0 1228.0,216.2" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1230.4,218.0 1228.0,219.8" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1225.6,218.0 1228.0,216.2" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1225.6,218.0 1228.0,219.8" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1228.0,411.1 1230.4,414.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1228.0,411.1 1225.6,414.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1228.0,416.9 1230.4,414.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1228.0,416.9 1225.6,414.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1230.4,414.0 1228.0,411.1" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1230.4,414.0 1228.0,416.9" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1225.6,414.0 1228.0,411.1" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1225.6,414.0 1228.0,416.9" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1228.0,519.6 1230.4,522.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1228.0,519.6 1225.6,522.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1228.0,524.4 1230.4,522.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1228.0,524.4 1225.6,522.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1230.4,522.0 1228.0,519.6" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1230.4,522.0 1228.0,524.4" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1225.6,522.0 1228.0,519.6" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1225.6,522.0 1228.0,524.4" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1228.0,648.0 1230.4,650.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1228.0,648.0 1225.6,650.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1228.0,652.0 1230.4,650.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1228.0,652.0 1225.6,650.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1230.4,650.0 1228.0,648.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1230.4,650.0 1228.0,652.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1225.6,650.0 1228.0,648.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+<polyline points="1225.6,650.0 1228.0,652.0" class="line asbuilt"><title>Fleming Road (as-built)</title></polyline>
+</g>
+<g id="layer-parcels" class="layer" data-toggle="parcels">
+<polygon points="245.9,414.6 251.2,415.0 250.8,421.1 245.5,420.7" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v023/lot/-2,-1/0</title></polygon>
+<polygon points="202.8,385.2 208.9,385.7 207.7,399.1 201.6,398.5" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v023/lot/-2,-1/1</title></polygon>
+<polygon points="278.3,367.8 259.6,367.8 259.7,351.4 278.4,351.4" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v023/lot/-2,-1/2</title></polygon>
+<polygon points="259.2,389.8 259.3,374.9 272.0,375.0 271.9,389.9" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v023/lot/-2,-1/3</title></polygon>
+<polygon points="205.1,304.4 223.8,304.4 223.8,323.6 205.1,323.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v023/lot/-2,-1/4</title></polygon>
+<polygon points="251.9,321.9 274.8,321.9 274.8,341.9 251.9,341.9" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v023/lot/-2,-1/5</title></polygon>
+<polygon points="231.8,318.1 246.2,318.1 246.2,332.7 231.8,332.7" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v023/lot/-2,-1/6</title></polygon>
+<polygon points="227.2,341.1 244.6,341.1 244.6,358.8 227.2,358.8" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v023/lot/-2,-1/7</title></polygon>
+<polygon points="222.3,357.9 222.3,376.4 196.7,376.3 196.7,357.8" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v023/lot/-2,-1/8</title></polygon>
+<polygon points="194.0,325.0 212.0,325.0 212.0,339.0 194.0,339.0" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v024/lot/fill/-2_-1_0</title></polygon>
+<polygon points="224.0,360.0 242.0,360.0 242.0,374.0 224.0,374.0" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v024/lot/fill/-2_-1_1</title></polygon>
+<polygon points="250.8,414.3 256.1,414.2 256.3,420.8 251.0,420.9" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v024/lot/recut/-2/-1/0_1</title></polygon>
+<polygon points="255.8,415.4 261.1,414.8 261.8,420.9 256.5,421.5" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v024/lot/recut/-2/-1/0_2</title></polygon>
+<polygon points="260.8,416.8 266.0,415.8 267.0,421.1 261.8,422.2" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v024/lot/recut/-2/-1/0_3</title></polygon>
+<polygon points="209.0,384.6 215.1,385.2 213.7,398.5 207.6,397.9" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v024/lot/recut/-2/-1/1_1</title></polygon>
+<polygon points="651.0,435.0 677.0,435.0 677.0,457.0 651.0,457.0" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/landmark/admiralty_harbour_glass</title></polygon>
+<polygon points="456.0,242.0 472.0,242.0 472.0,258.0 456.0,258.0" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/landmark/central_financial_spire</title></polygon>
+<polygon points="203.0,889.0 221.0,889.0 221.0,907.0 203.0,907.0" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/landmark/mid_levels_ridge_tower</title></polygon>
+<polygon points="85.0,308.0 107.0,308.0 107.0,328.0 85.0,328.0" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/landmark/sheung_wan_market_crown</title></polygon>
+<polygon points="1311.0,480.0 1329.0,480.0 1329.0,500.0 1311.0,500.0" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/landmark/wan_chai_neon_crown</title></polygon>
+<polygon points="332.6,242.7 338.6,242.7 338.6,248.7 332.6,248.7" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/-1_-2_01</title></polygon>
+<polygon points="340.0,242.7 348.2,242.7 348.2,248.7 340.0,248.7" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/-1_-2_02</title></polygon>
+<polygon points="348.6,242.7 356.9,242.7 356.9,248.7 348.6,248.7" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/-1_-2_03</title></polygon>
+<polygon points="211.8,182.7 219.1,182.7 219.1,193.7 211.8,193.7" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/-2_-2_01</title></polygon>
+<polygon points="219.6,182.7 227.0,182.7 227.0,193.7 219.6,193.7" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/-2_-2_02</title></polygon>
+<polygon points="210.9,815.4 210.9,824.6 204.9,824.6 204.9,815.4" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/-2_3_00</title></polygon>
+<polygon points="210.9,826.7 210.9,832.7 204.9,832.6 204.9,826.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/-2_3_01</title></polygon>
+<polygon points="210.9,834.0 210.9,842.2 204.9,842.2 204.9,834.0" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/-2_3_02</title></polygon>
+<polygon points="65.1,382.6 70.9,382.6 70.9,393.6 65.1,393.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/-3_-1_00</title></polygon>
+<polygon points="71.7,382.6 76.7,382.6 76.7,393.6 71.7,393.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/-3_-1_01</title></polygon>
+<polygon points="95.5,242.7 100.5,242.7 100.5,253.7 95.5,253.7" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/-3_-2_00</title></polygon>
+<polygon points="93.3,182.7 99.1,182.7 99.1,193.7 93.3,193.7" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/-3_-2_02</title></polygon>
+<polygon points="99.9,182.7 104.9,182.7 104.9,193.7 99.9,193.7" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/-3_-2_03</title></polygon>
+<polygon points="101.1,242.1 106.9,242.1 106.9,248.1 101.1,248.1" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/-3_-2_04</title></polygon>
+<polygon points="65.1,666.5 70.9,666.5 70.9,675.3 65.1,675.3" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/-3_1_00</title></polygon>
+<polygon points="71.7,666.5 76.7,666.5 76.7,675.3 71.7,675.3" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/-3_1_01</title></polygon>
+<polygon points="107.9,844.2 107.9,853.4 97.9,853.3 97.9,844.1" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/-3_3_03</title></polygon>
+<polygon points="107.9,854.3 107.9,862.5 97.9,862.5 97.9,854.3" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/-3_3_04</title></polygon>
+<polygon points="107.9,863.6 107.9,870.6 97.9,870.5 97.9,863.5" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/-3_3_05</title></polygon>
+<polygon points="457.4,666.5 463.4,666.5 463.4,676.9 457.4,676.9" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/0_1_01</title></polygon>
+<polygon points="529.0,666.5 537.2,666.5 537.2,676.9 529.0,676.9" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/0_1_06</title></polygon>
+<polygon points="537.6,666.5 545.9,666.5 545.9,676.9 537.6,676.9" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/0_1_07</title></polygon>
+<polygon points="635.9,380.6 644.1,380.6 644.1,393.6 635.9,393.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/1_-1_00</title></polygon>
+<polygon points="644.6,380.6 652.8,380.6 652.8,393.6 644.6,393.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/1_-1_01</title></polygon>
+<polygon points="661.5,180.7 671.3,180.7 671.3,193.7 661.5,193.7" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/1_-2_08</title></polygon>
+<polygon points="577.9,666.5 586.1,666.5 586.1,676.9 577.9,676.9" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/1_1_00</title></polygon>
+<polygon points="586.6,666.5 594.8,666.5 594.8,676.9 586.6,676.9" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/1_1_01</title></polygon>
+<polygon points="577.9,627.5 586.1,627.5 586.1,633.5 577.9,633.5" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/1_1_02</title></polygon>
+<polygon points="586.6,627.5 594.8,627.5 594.8,633.5 586.6,633.5" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/1_1_03</title></polygon>
+<polygon points="603.9,725.4 603.9,732.4 593.9,732.4 593.9,725.4" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/1_2_02</title></polygon>
+<polygon points="603.9,732.9 603.9,739.9 593.9,739.8 593.9,732.8" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/1_2_03</title></polygon>
+<polygon points="603.9,757.2 603.9,766.4 593.9,766.4 593.9,757.2" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/1_2_04</title></polygon>
+<polygon points="642.9,687.0 642.9,693.0 636.9,693.0 636.9,687.0" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/1_2_09</title></polygon>
+<polygon points="603.9,891.7 603.9,900.9 593.9,900.9 593.9,891.7" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/1_3_02</title></polygon>
+<polygon points="603.9,903.0 603.9,909.0 593.9,908.9 593.9,902.9" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/1_3_03</title></polygon>
+<polygon points="805.1,380.6 814.9,380.6 814.9,393.6 805.1,393.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/2_-1_02</title></polygon>
+<polygon points="815.5,380.4 822.5,380.4 822.5,393.4 815.5,393.4" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/2_-1_03</title></polygon>
+<polygon points="705.9,542.1 714.1,542.1 714.1,548.1 705.9,548.1" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/2_0_04</title></polygon>
+<polygon points="714.6,542.1 722.8,542.1 722.8,548.1 714.6,548.1" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/2_0_05</title></polygon>
+<polygon points="763.9,666.5 772.1,666.5 772.1,676.9 763.9,676.9" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/2_1_03</title></polygon>
+<polygon points="772.6,666.5 780.8,666.5 780.8,676.9 772.6,676.9" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/2_1_04</title></polygon>
+<polygon points="763.9,620.5 772.1,620.5 772.1,633.5 763.9,633.5" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/2_1_08</title></polygon>
+<polygon points="772.6,620.5 780.8,620.5 780.8,633.5 772.6,633.5" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/2_1_09</title></polygon>
+<polygon points="731.9,695.5 731.9,701.5 725.9,701.4 725.9,695.4" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/2_2_01</title></polygon>
+<polygon points="731.9,703.9 731.9,709.9 725.9,709.9 725.9,703.9" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/2_2_02</title></polygon>
+<polygon points="731.9,711.3 731.9,719.5 725.9,719.4 725.9,711.2" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/2_2_03</title></polygon>
+<polygon points="731.9,815.4 731.9,824.6 723.9,824.6 723.9,815.4" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/2_3_00</title></polygon>
+<polygon points="731.9,826.7 731.9,832.7 723.9,832.6 723.9,826.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/2_3_01</title></polygon>
+<polygon points="774.9,851.4 774.9,860.6 764.9,860.6 764.9,851.4" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/2_3_08</title></polygon>
+<polygon points="850.6,434.6 855.6,434.6 855.6,440.6 850.6,440.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/3_0_02</title></polygon>
+<polygon points="856.5,434.4 861.5,434.4 861.5,440.4 856.5,440.4" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/3_0_05</title></polygon>
+<polygon points="840.0,666.5 845.0,666.5 845.0,675.3 840.0,675.3" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/3_1_01</title></polygon>
+<polygon points="845.8,666.5 854.0,666.5 854.0,675.3 845.8,675.3" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/3_1_02</title></polygon>
+<polygon points="880.0,666.5 885.0,666.5 885.0,675.3 880.0,675.3" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/3_1_03</title></polygon>
+<polygon points="885.9,666.5 894.1,666.5 894.1,675.3 885.9,675.3" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/3_1_04</title></polygon>
+<polygon points="840.0,622.5 845.0,622.5 845.0,633.5 840.0,633.5" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/3_1_07</title></polygon>
+<polygon points="907.9,712.0 907.9,717.0 896.9,716.9 896.9,711.9" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/3_2_01</title></polygon>
+<polygon points="907.9,717.8 907.9,726.0 896.9,726.0 896.9,717.8" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/3_2_02</title></polygon>
+<polygon points="907.9,744.1 907.9,749.1 896.9,749.0 896.9,744.0" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/3_2_03</title></polygon>
+<polygon points="907.9,749.9 907.9,758.1 896.9,758.1 896.9,749.9" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/3_2_04</title></polygon>
+<polygon points="907.9,787.6 907.9,792.6 896.9,792.6 896.9,787.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/3_2_06</title></polygon>
+<polygon points="907.9,793.5 907.9,801.7 896.9,801.6 896.9,793.4" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/3_2_07</title></polygon>
+<polygon points="949.7,687.5 949.7,692.5 940.9,692.5 940.9,687.5" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/3_2_08</title></polygon>
+<polygon points="949.7,693.4 949.7,701.6 940.9,701.5 940.9,693.3" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/3_2_09</title></polygon>
+<polygon points="961.5,434.6 966.5,434.6 966.5,445.6 961.5,445.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/4_0_00</title></polygon>
+<polygon points="967.4,434.6 975.6,434.6 975.6,445.6 967.4,445.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/4_0_01</title></polygon>
+<polygon points="977.6,434.6 982.6,434.6 982.6,445.6 977.6,445.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/4_0_02</title></polygon>
+<polygon points="983.4,434.6 991.6,434.6 991.6,445.6 983.4,445.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/4_0_03</title></polygon>
+<polygon points="1052.6,434.6 1057.6,434.6 1057.6,445.6 1052.6,445.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/4_0_07</title></polygon>
+<polygon points="1058.4,434.6 1066.7,434.6 1066.7,445.6 1058.4,445.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/4_0_08</title></polygon>
+<polygon points="978.6,666.5 983.6,666.5 983.6,675.3 978.6,675.3" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/4_1_02</title></polygon>
+<polygon points="984.4,666.5 992.6,666.5 992.6,675.3 984.4,675.3" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/4_1_03</title></polygon>
+<polygon points="978.6,622.5 983.6,622.5 983.6,633.5 978.6,633.5" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/4_1_07</title></polygon>
+<polygon points="984.4,622.5 992.6,622.5 992.6,633.5 984.4,633.5" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/4_1_08</title></polygon>
+<polygon points="994.7,622.5 999.7,622.5 999.7,633.5 994.7,633.5" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/4_1_09</title></polygon>
+<polygon points="1003.9,723.6 1003.9,728.6 992.9,728.6 992.9,723.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/4_2_02</title></polygon>
+<polygon points="1003.9,729.5 1003.9,737.7 992.9,737.6 992.9,729.4" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/4_2_03</title></polygon>
+<polygon points="1003.9,769.6 1003.9,777.8 992.9,777.7 992.9,769.5" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/4_2_05</title></polygon>
+<polygon points="1003.9,779.8 1003.9,784.8 992.9,784.8 992.9,779.8" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/4_2_06</title></polygon>
+<polygon points="1003.9,785.7 1003.9,793.9 992.9,793.8 992.9,785.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/4_2_07</title></polygon>
+<polygon points="1046.9,835.4 1046.9,844.6 1036.9,844.6 1036.9,835.4" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/4_3_09</title></polygon>
+<polygon points="1099.5,382.6 1104.5,382.6 1104.5,393.6 1099.5,393.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_-1_00</title></polygon>
+<polygon points="1105.3,382.6 1113.6,382.6 1113.6,393.6 1105.3,393.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_-1_01</title></polygon>
+<polygon points="1115.6,382.6 1120.6,382.6 1120.6,393.6 1115.6,393.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_-1_02</title></polygon>
+<polygon points="1121.4,382.6 1129.7,382.6 1129.7,393.6 1121.4,393.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_-1_03</title></polygon>
+<polygon points="1186.4,382.6 1193.6,382.6 1193.6,393.6 1186.4,393.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_-1_04</title></polygon>
+<polygon points="1111.9,303.9 1111.9,312.1 1100.9,312.1 1100.9,303.9" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_-1_07</title></polygon>
+<polygon points="1111.9,312.6 1111.9,320.8 1100.9,320.7 1100.9,312.5" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_-1_08</title></polygon>
+<polygon points="1099.5,434.6 1104.5,434.6 1104.5,445.6 1099.5,445.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_0_00</title></polygon>
+<polygon points="1105.3,434.6 1113.6,434.6 1113.6,445.6 1105.3,445.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_0_01</title></polygon>
+<polygon points="1115.6,434.6 1120.6,434.6 1120.6,445.6 1115.6,445.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_0_02</title></polygon>
+<polygon points="1121.4,434.6 1129.7,434.6 1129.7,445.6 1121.4,445.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_0_03</title></polygon>
+<polygon points="1179.9,434.6 1188.1,434.6 1188.1,445.6 1179.9,445.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_0_04</title></polygon>
+<polygon points="1188.5,434.6 1196.8,434.6 1196.8,445.6 1188.5,445.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_0_05</title></polygon>
+<polygon points="1101.5,542.1 1106.5,542.1 1106.5,548.1 1101.5,548.1" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_0_07</title></polygon>
+<polygon points="1107.3,542.1 1115.6,542.1 1115.6,548.1 1107.3,548.1" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_0_08</title></polygon>
+<polygon points="1116.6,666.5 1121.6,666.5 1121.6,675.3 1116.6,675.3" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_1_02</title></polygon>
+<polygon points="1122.4,666.5 1130.7,666.5 1130.7,675.3 1122.4,675.3" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_1_03</title></polygon>
+<polygon points="1132.7,666.5 1137.7,666.5 1137.7,675.3 1132.7,675.3" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_1_04</title></polygon>
+<polygon points="1138.5,666.5 1146.8,666.5 1146.8,675.3 1138.5,675.3" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_1_05</title></polygon>
+<polygon points="1122.7,625.5 1128.7,625.5 1128.7,633.5 1122.7,633.5" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_1_07</title></polygon>
+<polygon points="1130.0,625.5 1138.2,625.5 1138.2,633.5 1130.0,633.5" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_1_08</title></polygon>
+<polygon points="1138.7,625.5 1146.8,625.5 1146.8,633.5 1138.7,633.5" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_1_09</title></polygon>
+<polygon points="1111.9,687.5 1111.9,692.5 1100.9,692.5 1100.9,687.5" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_2_00</title></polygon>
+<polygon points="1106.9,693.4 1106.9,701.6 1100.9,701.5 1100.9,693.3" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_2_01</title></polygon>
+<polygon points="1106.9,703.6 1106.9,708.6 1100.9,708.6 1100.9,703.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_2_02</title></polygon>
+<polygon points="1106.9,709.5 1106.9,717.7 1100.9,717.6 1100.9,709.4" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_2_03</title></polygon>
+<polygon points="1111.9,719.7 1111.9,724.7 1100.9,724.7 1100.9,719.7" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_2_04</title></polygon>
+<polygon points="1111.9,725.6 1111.9,733.8 1100.9,733.7 1100.9,725.5" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_2_05</title></polygon>
+<polygon points="1110.9,883.5 1110.9,892.7 1100.9,892.7 1100.9,883.5" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/5_3_02</title></polygon>
+<polygon points="1245.5,382.6 1250.5,382.6 1250.5,393.6 1245.5,393.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_-1_00</title></polygon>
+<polygon points="1251.3,382.6 1259.6,382.6 1259.6,393.6 1251.3,393.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_-1_01</title></polygon>
+<polygon points="1261.6,382.6 1266.6,382.6 1266.6,393.6 1261.6,393.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_-1_02</title></polygon>
+<polygon points="1267.4,384.8 1275.7,384.8 1275.7,393.6 1267.4,393.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_-1_03</title></polygon>
+<polygon points="1277.7,384.8 1282.7,384.8 1282.7,393.6 1277.7,393.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_-1_04</title></polygon>
+<polygon points="1283.5,384.8 1291.8,384.8 1291.8,393.6 1283.5,393.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_-1_05</title></polygon>
+<polygon points="1293.8,384.8 1298.8,384.8 1298.8,393.6 1293.8,393.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_-1_06</title></polygon>
+<polygon points="1299.7,384.8 1307.8,384.8 1307.8,393.6 1299.7,393.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_-1_07</title></polygon>
+<polygon points="1245.5,434.6 1250.5,434.6 1250.5,445.6 1245.5,445.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_0_00</title></polygon>
+<polygon points="1251.3,434.6 1259.6,434.6 1259.6,443.4 1251.3,443.4" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_0_01</title></polygon>
+<polygon points="1261.6,434.6 1266.6,434.6 1266.6,443.4 1261.6,443.4" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_0_02</title></polygon>
+<polygon points="1267.4,434.6 1275.7,434.6 1275.7,443.4 1267.4,443.4" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_0_03</title></polygon>
+<polygon points="1277.7,434.6 1282.7,434.6 1282.7,443.4 1277.7,443.4" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_0_04</title></polygon>
+<polygon points="1283.5,434.6 1291.8,434.6 1291.8,445.6 1283.5,445.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_0_05</title></polygon>
+<polygon points="1293.8,434.6 1298.8,434.6 1298.8,445.6 1293.8,445.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_0_06</title></polygon>
+<polygon points="1299.7,434.6 1307.8,434.6 1307.8,440.6 1299.7,440.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_0_07</title></polygon>
+<polygon points="1309.9,434.6 1314.9,434.6 1314.9,440.6 1309.9,440.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_0_08</title></polygon>
+<polygon points="1315.8,434.6 1324.0,434.6 1324.0,440.6 1315.8,440.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_0_09</title></polygon>
+<polygon points="1243.9,666.5 1252.1,666.5 1252.1,675.3 1243.9,675.3" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_1_00</title></polygon>
+<polygon points="1252.5,666.5 1260.8,666.5 1260.8,675.3 1252.5,675.3" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_1_01</title></polygon>
+<polygon points="1286.9,666.5 1291.9,666.5 1291.9,675.3 1286.9,675.3" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_1_05</title></polygon>
+<polygon points="1292.8,666.5 1301.0,666.5 1301.0,675.3 1292.8,675.3" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_1_06</title></polygon>
+<polygon points="1255.9,687.5 1255.9,692.5 1244.9,692.5 1244.9,687.5" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_2_00</title></polygon>
+<polygon points="1255.9,693.4 1255.9,701.6 1244.9,701.5 1244.9,693.3" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_2_01</title></polygon>
+<polygon points="1255.9,752.0 1255.9,759.2 1244.9,759.1 1244.9,751.9" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_2_03</title></polygon>
+<polygon points="1255.9,759.6 1255.9,766.8 1244.9,766.8 1244.9,759.6" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_2_04</title></polygon>
+<polygon points="1254.9,872.2 1254.9,881.4 1244.9,881.3 1244.9,872.1" fill="#c9c8b6" stroke="#8c8d7c" stroke-width="0.5"><title>v025/massing/6_3_03</title></polygon>
+</g>
+<g id="layer-tram" class="layer" data-toggle="tram">
+<polyline points="358.0,411.2 382.0,411.2" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="382.0,411.2 394.0,411.2" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="394.0,416.8 382.0,416.8" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="382.0,416.8 358.0,416.8" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="60.0,411.2 124.0,411.2" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="124.0,411.2 188.0,411.2" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="188.0,411.2 268.0,411.2" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="268.0,411.2 358.0,411.2" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="358.0,416.8 268.0,416.8" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="268.0,416.8 188.0,416.8" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="188.0,416.8 124.0,416.8" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="124.0,416.8 60.0,416.8" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="394.0,411.2 620.0,411.2" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="620.0,411.2 748.0,411.2" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="748.0,411.2 924.0,411.2" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="924.0,411.2 1020.0,411.2" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="1020.0,411.2 1084.0,411.2" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="1084.0,411.2 1164.0,411.2" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="1164.0,411.2 1228.0,411.2" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="1228.0,411.2 1340.0,411.2" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="1340.0,416.8 1228.0,416.8" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="1228.0,416.8 1164.0,416.8" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="1164.0,416.8 1084.0,416.8" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="1084.0,416.8 1020.0,416.8" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="1020.0,416.8 924.0,416.8" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="924.0,416.8 748.0,416.8" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="748.0,416.8 620.0,416.8" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<polyline points="620.0,416.8 394.0,416.8" class="line tramline"><title>Des Voeux Road Central Tramway tram</title></polyline>
+<circle cx="249.4" cy="401.4" r="3.5" fill="#fff4d4" stroke="#c98b2e" stroke-width="2"><title>v024/stop/tram_market_west</title></circle>
+<circle cx="193.7" cy="407.6" r="3.5" fill="#fff4d4" stroke="#c98b2e" stroke-width="2"><title>v024/stop/sheung_wan_market_junction</title></circle>
+</g>
+<rect x="316.0" y="298.0" width="256" height="256" fill="none" stroke="#253e45" stroke-width="2.5" stroke-dasharray="8 4"/>
+<text x="322.0" y="316.0" class="label">HERO ENVELOPE</text>
+<rect x="188.0" y="298.0" width="128" height="128" fill="none" stroke="#a95331" stroke-width="3"/>
+<text x="194.0" y="318.0" class="label">SIGNED SEAM [-2, -1]</text>
+<g id="layer-district-labels" class="layer" data-toggle="labels">
+<text x="68.0" y="194.0" class="district">SHEUNG WAN</text>
+<text x="324.0" y="194.0" class="district">CENTRAL</text>
+<text x="580.0" y="194.0" class="district">ADMIRALTY</text>
+<text x="836.0" y="194.0" class="district">WAN CHAI</text>
+<text x="68.0" y="706.0" class="district">MID-LEVELS</text>
+</g>
+<g id="legend">
+<line x1="60" y1="1000" x2="94" y2="1000" stroke="#a95331" stroke-width="4"/>
+<text x="102" y="1004" class="small">ground trunk (R1–R5, freight, ridge)</text>
+<line x1="60" y1="1020" x2="94" y2="1020" stroke="#386587" stroke-width="4" stroke-dasharray="18 5"/>
+<text x="102" y="1024" class="small">upper deck / bridge layer</text>
+<line x1="60" y1="1040" x2="94" y2="1040" stroke="#137b72" stroke-width="4" stroke-dasharray="2 5"/>
+<text x="102" y="1044" class="small">pedestrian link or stair</text>
+<line x1="60" y1="1060" x2="94" y2="1060" stroke="#c98b2e" stroke-width="2.2" stroke-dasharray="6 3"/>
+<text x="102" y="1064" class="small">as-built tram track</text>
+<circle cx="68" cy="1080" r="4" fill="#fff4d4" stroke="#253e45" stroke-width="1.4"/><rect x="88" y="1076" width="8" height="8" fill="#fff4d4" stroke="#253e45" stroke-width="1.4" transform="rotate(45 92 1080)"/><text x="102" y="1084" class="small">border port · city gateway</text>
+<circle cx="77" cy="1100" r="7" fill="none" stroke="#253e45" stroke-width="1.6"/><text x="102" y="1104" class="small">stacked crossing (sections/)</text>
+</g>
+<g id="scale-bar" class="layer">
+<path d="M444.0 1006.0v9h128.0v-9" fill="none" stroke="#354238" stroke-width="2"/>
+<text x="448.0" y="1032.0" class="micro">128 m</text>
+<text x="540.0" y="1032.0" class="micro">| X east → | Z south ↓</text>
+</g>
+</svg>

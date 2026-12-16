@@ -1,0 +1,221 @@
+{
+  "schema_version": 1,
+  "document": "v0.2.6 W0 city graph contract",
+  "generated_by": "v0.2.6 W0 plan lead: authored contract",
+  "units": {
+    "length": "metres",
+    "angle": "degrees",
+    "x": "east",
+    "z": "south",
+    "y": "up",
+    "datum": "world metres; y=0 is the flat as-built street plate, not a surveyed level",
+    "station": "cumulative 3D arc length along an edge's sampled centreline"
+  },
+  "id_patterns": {
+    "edge": "^w0:(spine|walk|deck):[a-z0-9_]+$",
+    "junction": "^w0:junction:[a-z0-9_]+$",
+    "port": "^w0:port:[a-z0-9_]+$",
+    "crossing": "^w0:crossing:[a-z0-9_]+$",
+    "structure": "^w0:structure:[a-z0-9_]+$",
+    "volume": "^w0:volume:[a-z0-9_]+$",
+    "socket": "^(w0:junction|w0:port|w0:door|w0:landing|adm:podium|w4:landing):[a-z0-9_]+$"
+  },
+  "design_controls": [
+    "R1",
+    "R2",
+    "R3",
+    "R4",
+    "R5",
+    "U1",
+    "P1",
+    "P2",
+    "P3",
+    "freight-X1",
+    "ridge-collector"
+  ],
+  "districts": [
+    {
+      "id": "sheung_wan",
+      "label": "Sheung Wan",
+      "cells_xz_m": [[-384.0, -256.0, -128.0, 256.0]],
+      "chunks": 8,
+      "reference": "target_look/targetlook1.tiff"
+    },
+    {
+      "id": "central",
+      "label": "Central",
+      "cells_xz_m": [[-128.0, -256.0, 128.0, 256.0]],
+      "chunks": 8,
+      "reference": "target_look/target.tiff"
+    },
+    {
+      "id": "admiralty",
+      "label": "Admiralty",
+      "cells_xz_m": [[128.0, -256.0, 384.0, 256.0]],
+      "chunks": 8,
+      "reference": "target_look/targetlook2.tiff"
+    },
+    {
+      "id": "wan_chai",
+      "label": "Wan Chai",
+      "cells_xz_m": [[384.0, -256.0, 896.0, 384.0]],
+      "chunks": 20,
+      "reference": "target_look/targetlook3.tiff"
+    },
+    {
+      "id": "mid_levels",
+      "label": "Mid-Levels",
+      "cells_xz_m": [
+        [-384.0, 256.0, 384.0, 384.0],
+        [-384.0, 384.0, 896.0, 512.0]
+      ],
+      "chunks": 16,
+      "reference": "target_look/targetlook4.tiff"
+    }
+  ],
+  "adjacency": [
+    {"pair": "central+sheung_wan", "requires_pedestrian": true},
+    {"pair": "admiralty+central", "requires_pedestrian": true},
+    {"pair": "admiralty+wan_chai", "requires_pedestrian": true},
+    {"pair": "mid_levels+sheung_wan", "requires_pedestrian": true},
+    {"pair": "central+mid_levels", "requires_pedestrian": true},
+    {"pair": "admiralty+mid_levels", "requires_pedestrian": true},
+    {"pair": "mid_levels+wan_chai", "requires_pedestrian": true}
+  ],
+  "enums": {
+    "mode": ["road", "walk", "service", "tram"],
+    "usage": [
+      "through_traffic",
+      "local_access",
+      "freight",
+      "pedestrian_route",
+      "market_access",
+      "service_access",
+      "tram_route"
+    ],
+    "surface": ["ground", "sidewalk", "deck", "terrace", "stairs", "ramp"],
+    "layer": ["street", "bridge", "terrace"],
+    "traversal": ["driving", "walking", "stairs", "ramp", "service", "tram"],
+    "provenance": ["svg_design_control", "w0_supplemental"],
+    "status": ["proposed", "signed", "retired"],
+    "elevation_basis": [
+      "as_built_lane",
+      "as_built_ground_plate",
+      "design_caption_anchor",
+      "pending_survey"
+    ],
+    "node_kind": ["junction", "door", "landing"],
+    "socket_kind": ["gateway", "junction", "door", "landing"],
+    "structure_kind": ["pier", "abutment", "retaining_wall", "foundation", "portal"],
+    "disposition": ["retained", "reworked", "public_open_space", "excluded"]
+  },
+  "required": {
+    "edge": [
+      "id",
+      "design_control",
+      "provenance",
+      "owner",
+      "districts",
+      "mode",
+      "usage",
+      "surface",
+      "layer",
+      "traversal",
+      "width_m",
+      "clear_width_m",
+      "thickness_m",
+      "sidewalks",
+      "path_d",
+      "socket_from",
+      "socket_to",
+      "elevation",
+      "status"
+    ],
+    "node": ["id", "kind", "pos", "edges", "permitted_turns", "no_turn"],
+    "crossing": ["id", "pos_xz_m", "supports", "connections"],
+    "port": [
+      "id",
+      "name",
+      "kind",
+      "edge",
+      "station_m",
+      "pos",
+      "tangent_xz",
+      "yaw_deg",
+      "grade_pct",
+      "clear_width_m",
+      "modes",
+      "status"
+    ],
+    "chunk": ["chunk", "district", "disposition", "reason", "evidence"],
+    "structure": ["id", "kind", "pos", "size", "supports"],
+    "clear_volume": ["id", "edge", "from_station_m", "to_station_m", "width_m", "height_m"]
+  },
+  "tolerances": {
+    "endpoint_snap_m": 24.0,
+    "gateway_offset_m": 40.0,
+    "port_position_m": 0.15,
+    "port_tangent_deg": 4.0,
+    "port_elevation_m": 0.25,
+    "max_grade_pct": 12.0,
+    "min_radius_m": {
+      "road": 12.0,
+      "walk": 1.5,
+      "service": 8.0,
+      "tram": 25.0
+    },
+    "min_clear_width_m": {
+      "road": 6.5,
+      "walk": 1.5,
+      "service": 3.0,
+      "tram": 2.6
+    },
+    "min_clear_height_m": {
+      "road": 5.5,
+      "walk": 2.4,
+      "service": 3.0,
+      "tram": 5.5
+    },
+    "deck_min_vertical_separation_m": 3.0,
+    "chunk_cover_tolerance_m2": 1.0
+  },
+  "port_policy": {
+    "derivation": "one port per district-boundary crossing and one per trunk that leaves the 1,280 m x 768 m envelope; junction ends are socketed in spines.json, not duplicated as ports",
+    "elevation": "sampled from the as-built lane profile at the port station; the edge's elevation.basis records whether that is a lane, the flat plate or a caption anchor",
+    "tangent": "unit horizontal tangent of the sampled station table at the port, pointing into the neighbouring district",
+    "clear_width": "authored per edge in metres; roads reserve two sidewalks, walk edges carry their deck width",
+    "signoff": "both neighbouring districts sign a port by id; a change request must state old/new position, yaw, grade, clear width and the affected neighbour",
+    "alternate": "each neighbouring pair needs at least one public pedestrian port and, where a highway or hillside divides the block, a second access"
+  },
+  "chunk_disposition_rules": {
+    "order": "waterfront -> no buildable land -> new corridor -> realigned kerb -> retained",
+    "new_corridor_min_m": 24.0,
+    "realign_band_m": [4.0, 12.0],
+    "realign_min_m": 40.0,
+    "no_buildable_land_m2": 512.0,
+    "note": "labels are derived from measured as-built land and the candidate trunk offset, never hand-assigned"
+  },
+  "hero_envelope": {"min": [-128.0, -128.0], "max": [128.0, 128.0]},
+  "hero_seam": {"chunk": [-2, -1]},
+  "trial_chunk": {"chunk": [-3, -2]},
+  "reference_protocol": {
+    "required": [
+      {"path": "target_look/city_plan.png", "audience": "all agents", "purpose": "city hierarchy and gateway review"},
+      {"path": "target_look/target.tiff", "audience": "D2 central", "purpose": "hotel street, service lane and sign ownership"},
+      {"path": "target_look/targetlook1.tiff", "audience": "D1 sheung_wan", "purpose": "market bays, lantern strings and the overhead aisle"},
+      {"path": "target_look/targetlook2.tiff", "audience": "D3 admiralty / W2", "purpose": "stacked crossing clearance and traffic layering"},
+      {"path": "target_look/targetlook3.tiff", "audience": "D4 wan_chai / W1", "purpose": "megablock, guideway and long valley"},
+      {"path": "target_look/targetlook4.tiff", "audience": "D5 mid_levels", "purpose": "two street levels, retaining walls and the round crown"}
+    ],
+    "rule": "open the assigned images at kickoff, while reviewing the greybox and before handoff; record filename, one visible fact, one inference, the resulting design/test and a matching camera pose. Never substitute filenames, trace copyrighted layouts or claim a comparison that was not made."
+  },
+  "sources": {
+    "metamap": "assets/maps/hk_downtown/metamap.json",
+    "building_lots": "assets/maps/hk_downtown/building_lots.json",
+    "world_fixture": "assets/maps/hk_downtown/v024_world_fixture.json",
+    "editor_overrides": "assets/maps/hk_downtown/editor_overrides.json",
+    "design_controls": "roadmaps/v0.2.6-city-framework-b.svg",
+    "comparison": "captures/v025-w3-city/REPORT.md",
+    "art_field_guide": "roadmaps/cyber-hong-kong-art-overhaul.md"
+  }
+}

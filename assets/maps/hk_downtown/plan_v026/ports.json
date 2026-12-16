@@ -1,0 +1,904 @@
+{
+  "schema_version": 1,
+  "generated_by": "v0.2.6 W0: tools/build_plan_v026.py",
+  "graph_digest": "a035cb14885dccf4",
+  "policy": {
+    "derivation": "one port per district-boundary crossing and one per trunk that leaves the 1,280 m x 768 m envelope; junction ends are socketed in spines.json, not duplicated as ports",
+    "elevation": "sampled from the as-built lane profile at the port station; the edge's elevation.basis records whether that is a lane, the flat plate or a caption anchor",
+    "tangent": "unit horizontal tangent of the sampled station table at the port, pointing into the neighbouring district",
+    "clear_width": "authored per edge in metres; roads reserve two sidewalks, walk edges carry their deck width",
+    "signoff": "both neighbouring districts sign a port by id; a change request must state old/new position, yaw, grade, clear width and the affected neighbour",
+    "alternate": "each neighbouring pair needs at least one public pedestrian port and, where a highway or hillside divides the block, a second access"
+  },
+  "counts": {
+    "ports": 23,
+    "district_border": 17,
+    "city_gateway": 6,
+    "pairs": 7
+  },
+  "ports": [
+    {
+      "id": "w0:port:border_admiralty_central_r1_2",
+      "name": "R1 × Admiralty / Central",
+      "kind": "district_border",
+      "between": [
+        "admiralty",
+        "central"
+      ],
+      "boundary_axis": "x",
+      "boundary_m": 128.0,
+      "edge": "w0:spine:r1",
+      "station_m": 517.55,
+      "pos": [
+        128.0,
+        0.0,
+        -123.17
+      ],
+      "tangent_xz": [
+        0.998,
+        -0.065
+      ],
+      "yaw_deg": -3.71,
+      "grade_pct": 0.0,
+      "clear_width_m": 15.0,
+      "clear_height_m": 0.0,
+      "surface": "ground",
+      "layer": "street",
+      "modes": [
+        "driving",
+        "walking"
+      ],
+      "elevation_basis": "as_built_lane",
+      "status": "proposed",
+      "signoffs": {}
+    },
+    {
+      "id": "w0:port:border_admiralty_central_r2_2",
+      "name": "R2 × Admiralty / Central",
+      "kind": "district_border",
+      "between": [
+        "admiralty",
+        "central"
+      ],
+      "boundary_axis": "x",
+      "boundary_m": 128.0,
+      "edge": "w0:spine:r2",
+      "station_m": 542.95,
+      "pos": [
+        128.0,
+        0.0,
+        9.89
+      ],
+      "tangent_xz": [
+        0.998,
+        -0.063
+      ],
+      "yaw_deg": -3.6,
+      "grade_pct": 0.0,
+      "clear_width_m": 14.0,
+      "clear_height_m": 0.0,
+      "surface": "ground",
+      "layer": "street",
+      "modes": [
+        "driving",
+        "walking"
+      ],
+      "elevation_basis": "as_built_lane",
+      "status": "proposed",
+      "signoffs": {}
+    },
+    {
+      "id": "w0:port:border_admiralty_central_r3_2",
+      "name": "R3 × Admiralty / Central",
+      "kind": "district_border",
+      "between": [
+        "admiralty",
+        "central"
+      ],
+      "boundary_axis": "x",
+      "boundary_m": 128.0,
+      "edge": "w0:spine:r3",
+      "station_m": 530.85,
+      "pos": [
+        128.0,
+        0.0,
+        187.04
+      ],
+      "tangent_xz": [
+        0.595,
+        -0.803
+      ],
+      "yaw_deg": -53.46,
+      "grade_pct": 0.0,
+      "clear_width_m": 13.0,
+      "clear_height_m": 0.0,
+      "surface": "ground",
+      "layer": "street",
+      "modes": [
+        "driving",
+        "walking"
+      ],
+      "elevation_basis": "as_built_lane",
+      "status": "proposed",
+      "signoffs": {}
+    },
+    {
+      "id": "w0:port:border_admiralty_mid_levels_d3_d5_stairs_1",
+      "name": "None × Admiralty / Mid Levels",
+      "kind": "district_border",
+      "between": [
+        "admiralty",
+        "mid_levels"
+      ],
+      "boundary_axis": "z",
+      "boundary_m": 256.0,
+      "edge": "w0:walk:d3_d5_stairs",
+      "station_m": 41.36,
+      "pos": [
+        309.25,
+        0.1,
+        256.0
+      ],
+      "tangent_xz": [
+        0.249,
+        0.968
+      ],
+      "yaw_deg": 75.56,
+      "grade_pct": 0.0,
+      "clear_width_m": 3.0,
+      "clear_height_m": 0.0,
+      "surface": "stairs",
+      "layer": "street",
+      "modes": [
+        "walking"
+      ],
+      "elevation_basis": "pending_survey",
+      "status": "proposed",
+      "signoffs": {}
+    },
+    {
+      "id": "w0:port:border_admiralty_wan_chai_freight_x1_1",
+      "name": "freight-X1 × Admiralty / Wan Chai",
+      "kind": "district_border",
+      "between": [
+        "admiralty",
+        "wan_chai"
+      ],
+      "boundary_axis": "x",
+      "boundary_m": 384.0,
+      "edge": "w0:spine:freight_x1",
+      "station_m": 293.8,
+      "pos": [
+        384.0,
+        0.0,
+        152.43
+      ],
+      "tangent_xz": [
+        0.806,
+        -0.592
+      ],
+      "yaw_deg": -36.29,
+      "grade_pct": 0.0,
+      "clear_width_m": 8.0,
+      "clear_height_m": 0.0,
+      "surface": "ground",
+      "layer": "street",
+      "modes": [
+        "driving",
+        "walking"
+      ],
+      "elevation_basis": "as_built_lane",
+      "status": "proposed",
+      "signoffs": {}
+    },
+    {
+      "id": "w0:port:border_admiralty_wan_chai_r1_3",
+      "name": "R1 × Admiralty / Wan Chai",
+      "kind": "district_border",
+      "between": [
+        "admiralty",
+        "wan_chai"
+      ],
+      "boundary_axis": "x",
+      "boundary_m": 384.0,
+      "edge": "w0:spine:r1",
+      "station_m": 798.05,
+      "pos": [
+        384.0,
+        0.0,
+        -165.37
+      ],
+      "tangent_xz": [
+        0.86,
+        0.51
+      ],
+      "yaw_deg": 30.69,
+      "grade_pct": 0.0,
+      "clear_width_m": 15.0,
+      "clear_height_m": 0.0,
+      "surface": "ground",
+      "layer": "street",
+      "modes": [
+        "driving",
+        "walking"
+      ],
+      "elevation_basis": "as_built_lane",
+      "status": "proposed",
+      "signoffs": {}
+    },
+    {
+      "id": "w0:port:border_admiralty_wan_chai_r2_3",
+      "name": "R2 × Admiralty / Wan Chai",
+      "kind": "district_border",
+      "between": [
+        "admiralty",
+        "wan_chai"
+      ],
+      "boundary_axis": "x",
+      "boundary_m": 384.0,
+      "edge": "w0:spine:r2",
+      "station_m": 841.34,
+      "pos": [
+        384.0,
+        0.1,
+        -14.65
+      ],
+      "tangent_xz": [
+        0.998,
+        -0.059
+      ],
+      "yaw_deg": -3.39,
+      "grade_pct": 0.0,
+      "clear_width_m": 14.0,
+      "clear_height_m": 0.0,
+      "surface": "ground",
+      "layer": "street",
+      "modes": [
+        "driving",
+        "walking"
+      ],
+      "elevation_basis": "as_built_lane",
+      "status": "proposed",
+      "signoffs": {}
+    },
+    {
+      "id": "w0:port:border_admiralty_wan_chai_r3_3",
+      "name": "R3 × Admiralty / Wan Chai",
+      "kind": "district_border",
+      "between": [
+        "admiralty",
+        "wan_chai"
+      ],
+      "boundary_axis": "x",
+      "boundary_m": 384.0,
+      "edge": "w0:spine:r3",
+      "station_m": 831.02,
+      "pos": [
+        384.0,
+        0.1,
+        216.37
+      ],
+      "tangent_xz": [
+        0.949,
+        -0.315
+      ],
+      "yaw_deg": -18.33,
+      "grade_pct": 0.0,
+      "clear_width_m": 13.0,
+      "clear_height_m": 0.0,
+      "surface": "ground",
+      "layer": "street",
+      "modes": [
+        "driving",
+        "walking"
+      ],
+      "elevation_basis": "as_built_lane",
+      "status": "proposed",
+      "signoffs": {}
+    },
+    {
+      "id": "w0:port:border_admiralty_wan_chai_u1_1",
+      "name": "U1 × Admiralty / Wan Chai",
+      "kind": "district_border",
+      "between": [
+        "admiralty",
+        "wan_chai"
+      ],
+      "boundary_axis": "x",
+      "boundary_m": 384.0,
+      "edge": "w0:spine:u1",
+      "station_m": 282.37,
+      "pos": [
+        384.0,
+        7.51,
+        78.73
+      ],
+      "tangent_xz": [
+        0.609,
+        0.793
+      ],
+      "yaw_deg": 52.5,
+      "grade_pct": -3.76,
+      "clear_width_m": 8.0,
+      "clear_height_m": 5.5,
+      "surface": "deck",
+      "layer": "bridge",
+      "modes": [
+        "driving",
+        "walking"
+      ],
+      "elevation_basis": "design_caption_anchor",
+      "status": "proposed",
+      "signoffs": {}
+    },
+    {
+      "id": "w0:port:border_central_mid_levels_p3_terrace_stairs_1",
+      "name": "P3 × Central / Mid Levels",
+      "kind": "district_border",
+      "between": [
+        "central",
+        "mid_levels"
+      ],
+      "boundary_axis": "z",
+      "boundary_m": 256.0,
+      "edge": "w0:walk:p3_terrace_stairs",
+      "station_m": 34.14,
+      "pos": [
+        21.11,
+        0.0,
+        256.0
+      ],
+      "tangent_xz": [
+        -0.673,
+        0.74
+      ],
+      "yaw_deg": 132.3,
+      "grade_pct": 0.0,
+      "clear_width_m": 3.0,
+      "clear_height_m": 0.0,
+      "surface": "stairs",
+      "layer": "street",
+      "modes": [
+        "walking"
+      ],
+      "elevation_basis": "as_built_lane",
+      "status": "proposed",
+      "signoffs": {}
+    },
+    {
+      "id": "w0:port:border_central_sheung_wan_r1_1",
+      "name": "R1 × Central / Sheung Wan",
+      "kind": "district_border",
+      "between": [
+        "central",
+        "sheung_wan"
+      ],
+      "boundary_axis": "x",
+      "boundary_m": -128.0,
+      "edge": "w0:spine:r1",
+      "station_m": 245.96,
+      "pos": [
+        -128.0,
+        0.0,
+        -155.74
+      ],
+      "tangent_xz": [
+        0.988,
+        -0.154
+      ],
+      "yaw_deg": -8.85,
+      "grade_pct": 0.0,
+      "clear_width_m": 15.0,
+      "clear_height_m": 0.0,
+      "surface": "ground",
+      "layer": "street",
+      "modes": [
+        "driving",
+        "walking"
+      ],
+      "elevation_basis": "as_built_lane",
+      "status": "proposed",
+      "signoffs": {}
+    },
+    {
+      "id": "w0:port:border_central_sheung_wan_r2_1",
+      "name": "R2 × Central / Sheung Wan",
+      "kind": "district_border",
+      "between": [
+        "central",
+        "sheung_wan"
+      ],
+      "boundary_axis": "x",
+      "boundary_m": -128.0,
+      "edge": "w0:spine:r2",
+      "station_m": 273.65,
+      "pos": [
+        -128.0,
+        0.1,
+        -12.04
+      ],
+      "tangent_xz": [
+        0.995,
+        -0.095
+      ],
+      "yaw_deg": -5.44,
+      "grade_pct": 0.0,
+      "clear_width_m": 14.0,
+      "clear_height_m": 0.0,
+      "surface": "ground",
+      "layer": "street",
+      "modes": [
+        "driving",
+        "walking"
+      ],
+      "elevation_basis": "as_built_lane",
+      "status": "proposed",
+      "signoffs": {}
+    },
+    {
+      "id": "w0:port:border_central_sheung_wan_r3_1",
+      "name": "R3 × Central / Sheung Wan",
+      "kind": "district_border",
+      "between": [
+        "central",
+        "sheung_wan"
+      ],
+      "boundary_axis": "x",
+      "boundary_m": -128.0,
+      "edge": "w0:spine:r3",
+      "station_m": 254.2,
+      "pos": [
+        -128.0,
+        0.0,
+        190.44
+      ],
+      "tangent_xz": [
+        0.981,
+        -0.195
+      ],
+      "yaw_deg": -11.23,
+      "grade_pct": 0.0,
+      "clear_width_m": 13.0,
+      "clear_height_m": 0.0,
+      "surface": "ground",
+      "layer": "street",
+      "modes": [
+        "driving",
+        "walking"
+      ],
+      "elevation_basis": "as_built_lane",
+      "status": "proposed",
+      "signoffs": {}
+    },
+    {
+      "id": "w0:port:border_mid_levels_sheung_wan_r4_1",
+      "name": "R4 × Mid Levels / Sheung Wan",
+      "kind": "district_border",
+      "between": [
+        "mid_levels",
+        "sheung_wan"
+      ],
+      "boundary_axis": "z",
+      "boundary_m": 256.0,
+      "edge": "w0:spine:r4",
+      "station_m": 588.26,
+      "pos": [
+        -257.13,
+        0.1,
+        256.0
+      ],
+      "tangent_xz": [
+        -0.72,
+        0.694
+      ],
+      "yaw_deg": 136.09,
+      "grade_pct": 0.0,
+      "clear_width_m": 9.0,
+      "clear_height_m": 0.0,
+      "surface": "ground",
+      "layer": "street",
+      "modes": [
+        "driving",
+        "walking"
+      ],
+      "elevation_basis": "as_built_lane",
+      "status": "proposed",
+      "signoffs": {}
+    },
+    {
+      "id": "w0:port:border_mid_levels_wan_chai_r5_1",
+      "name": "R5 × Mid Levels / Wan Chai",
+      "kind": "district_border",
+      "between": [
+        "mid_levels",
+        "wan_chai"
+      ],
+      "boundary_axis": "z",
+      "boundary_m": 384.0,
+      "edge": "w0:spine:r5",
+      "station_m": 920.02,
+      "pos": [
+        757.27,
+        0.0,
+        384.0
+      ],
+      "tangent_xz": [
+        0.86,
+        0.511
+      ],
+      "yaw_deg": 30.7,
+      "grade_pct": 0.0,
+      "clear_width_m": 9.0,
+      "clear_height_m": 0.0,
+      "surface": "ground",
+      "layer": "street",
+      "modes": [
+        "driving",
+        "walking"
+      ],
+      "elevation_basis": "as_built_lane",
+      "status": "proposed",
+      "signoffs": {}
+    },
+    {
+      "id": "w0:port:border_mid_levels_wan_chai_ridge_collector_1",
+      "name": "ridge-collector × Mid Levels / Wan Chai",
+      "kind": "district_border",
+      "between": [
+        "mid_levels",
+        "wan_chai"
+      ],
+      "boundary_axis": "x",
+      "boundary_m": 384.0,
+      "edge": "w0:spine:ridge_collector",
+      "station_m": 749.29,
+      "pos": [
+        384.0,
+        0.0,
+        307.75
+      ],
+      "tangent_xz": [
+        0.983,
+        -0.185
+      ],
+      "yaw_deg": -10.64,
+      "grade_pct": 0.0,
+      "clear_width_m": 7.5,
+      "clear_height_m": 0.0,
+      "surface": "ground",
+      "layer": "street",
+      "modes": [
+        "driving",
+        "walking"
+      ],
+      "elevation_basis": "as_built_lane",
+      "status": "proposed",
+      "signoffs": {}
+    },
+    {
+      "id": "w0:port:border_mid_levels_wan_chai_ridge_collector_2",
+      "name": "ridge-collector × Mid Levels / Wan Chai",
+      "kind": "district_border",
+      "between": [
+        "mid_levels",
+        "wan_chai"
+      ],
+      "boundary_axis": "z",
+      "boundary_m": 384.0,
+      "edge": "w0:spine:ridge_collector",
+      "station_m": 945.46,
+      "pos": [
+        553.48,
+        0.002,
+        384.0
+      ],
+      "tangent_xz": [
+        0.734,
+        0.679
+      ],
+      "yaw_deg": 42.8,
+      "grade_pct": 0.4,
+      "clear_width_m": 7.5,
+      "clear_height_m": 0.0,
+      "surface": "ground",
+      "layer": "street",
+      "modes": [
+        "driving",
+        "walking"
+      ],
+      "elevation_basis": "as_built_lane",
+      "status": "proposed",
+      "signoffs": {}
+    },
+    {
+      "id": "w0:port:gw_r1_e",
+      "name": "R1 gateway (end)",
+      "kind": "city_gateway",
+      "between": [],
+      "edge": "w0:spine:r1",
+      "station_m": 1339.25,
+      "pos": [
+        869.0,
+        0.0,
+        -169.0
+      ],
+      "tangent_xz": [
+        0.734,
+        -0.679
+      ],
+      "yaw_deg": -42.8,
+      "grade_pct": 0.0,
+      "clear_width_m": 15.0,
+      "clear_height_m": 0.0,
+      "surface": "ground",
+      "layer": "street",
+      "modes": [
+        "driving",
+        "walking"
+      ],
+      "elevation_basis": "as_built_lane",
+      "envelope_offset_m": 27.0,
+      "status": "proposed",
+      "signoffs": {}
+    },
+    {
+      "id": "w0:port:gw_r1_w",
+      "name": "R1 gateway (start)",
+      "kind": "city_gateway",
+      "between": [],
+      "edge": "w0:spine:r1",
+      "station_m": 0.0,
+      "pos": [
+        -366.0,
+        0.0,
+        -186.0
+      ],
+      "tangent_xz": [
+        -0.936,
+        0.352
+      ],
+      "yaw_deg": 159.42,
+      "grade_pct": 0.0,
+      "clear_width_m": 15.0,
+      "clear_height_m": 0.0,
+      "surface": "ground",
+      "layer": "street",
+      "modes": [
+        "driving",
+        "walking"
+      ],
+      "elevation_basis": "as_built_lane",
+      "envelope_offset_m": 18.0,
+      "status": "proposed",
+      "signoffs": {}
+    },
+    {
+      "id": "w0:port:gw_r2_e",
+      "name": "R2 gateway (end)",
+      "kind": "city_gateway",
+      "between": [],
+      "edge": "w0:spine:r2",
+      "station_m": 1365.01,
+      "pos": [
+        865.0,
+        0.0,
+        32.0
+      ],
+      "tangent_xz": [
+        0.946,
+        0.325
+      ],
+      "yaw_deg": 18.97,
+      "grade_pct": 0.0,
+      "clear_width_m": 14.0,
+      "clear_height_m": 0.0,
+      "surface": "ground",
+      "layer": "street",
+      "modes": [
+        "driving",
+        "walking"
+      ],
+      "elevation_basis": "as_built_lane",
+      "envelope_offset_m": 31.0,
+      "status": "proposed",
+      "signoffs": {}
+    },
+    {
+      "id": "w0:port:gw_r2_w",
+      "name": "R2 gateway (start)",
+      "kind": "city_gateway",
+      "between": [],
+      "edge": "w0:spine:r2",
+      "station_m": 0.0,
+      "pos": [
+        -366.0,
+        0.0,
+        36.0
+      ],
+      "tangent_xz": [
+        -0.735,
+        0.678
+      ],
+      "yaw_deg": 137.32,
+      "grade_pct": 0.0,
+      "clear_width_m": 14.0,
+      "clear_height_m": 0.0,
+      "surface": "ground",
+      "layer": "street",
+      "modes": [
+        "driving",
+        "walking"
+      ],
+      "elevation_basis": "as_built_lane",
+      "envelope_offset_m": 18.0,
+      "status": "proposed",
+      "signoffs": {}
+    },
+    {
+      "id": "w0:port:gw_r3_e",
+      "name": "R3 gateway (end)",
+      "kind": "city_gateway",
+      "between": [],
+      "edge": "w0:spine:r3",
+      "station_m": 1370.1,
+      "pos": [
+        863.0,
+        0.0,
+        159.0
+      ],
+      "tangent_xz": [
+        0.826,
+        -0.563
+      ],
+      "yaw_deg": -34.29,
+      "grade_pct": 0.0,
+      "clear_width_m": 13.0,
+      "clear_height_m": 0.0,
+      "surface": "ground",
+      "layer": "street",
+      "modes": [
+        "driving",
+        "walking"
+      ],
+      "elevation_basis": "as_built_lane",
+      "envelope_offset_m": 33.0,
+      "status": "proposed",
+      "signoffs": {}
+    },
+    {
+      "id": "w0:port:gw_r3_w",
+      "name": "R3 gateway (start)",
+      "kind": "city_gateway",
+      "between": [],
+      "edge": "w0:spine:r3",
+      "station_m": 0.0,
+      "pos": [
+        -365.0,
+        0.0,
+        185.0
+      ],
+      "tangent_xz": [
+        -0.869,
+        0.494
+      ],
+      "yaw_deg": 150.4,
+      "grade_pct": 0.0,
+      "clear_width_m": 13.0,
+      "clear_height_m": 0.0,
+      "surface": "ground",
+      "layer": "street",
+      "modes": [
+        "driving",
+        "walking"
+      ],
+      "elevation_basis": "as_built_lane",
+      "envelope_offset_m": 19.0,
+      "status": "proposed",
+      "signoffs": {}
+    }
+  ],
+  "pairs": [
+    {
+      "pair": "admiralty+central",
+      "districts": [
+        "admiralty",
+        "central"
+      ],
+      "ports": [
+        "w0:port:border_admiralty_central_r1_2",
+        "w0:port:border_admiralty_central_r2_2",
+        "w0:port:border_admiralty_central_r3_2"
+      ],
+      "pedestrian": true,
+      "alternate": true,
+      "status": "proposed"
+    },
+    {
+      "pair": "admiralty+mid_levels",
+      "districts": [
+        "admiralty",
+        "mid_levels"
+      ],
+      "ports": [
+        "w0:port:border_admiralty_mid_levels_d3_d5_stairs_1"
+      ],
+      "pedestrian": true,
+      "alternate": false,
+      "status": "proposed"
+    },
+    {
+      "pair": "admiralty+wan_chai",
+      "districts": [
+        "admiralty",
+        "wan_chai"
+      ],
+      "ports": [
+        "w0:port:border_admiralty_wan_chai_freight_x1_1",
+        "w0:port:border_admiralty_wan_chai_r1_3",
+        "w0:port:border_admiralty_wan_chai_r2_3",
+        "w0:port:border_admiralty_wan_chai_r3_3",
+        "w0:port:border_admiralty_wan_chai_u1_1"
+      ],
+      "pedestrian": true,
+      "alternate": true,
+      "status": "proposed"
+    },
+    {
+      "pair": "central+mid_levels",
+      "districts": [
+        "central",
+        "mid_levels"
+      ],
+      "ports": [
+        "w0:port:border_central_mid_levels_p3_terrace_stairs_1"
+      ],
+      "pedestrian": true,
+      "alternate": false,
+      "status": "proposed"
+    },
+    {
+      "pair": "central+sheung_wan",
+      "districts": [
+        "central",
+        "sheung_wan"
+      ],
+      "ports": [
+        "w0:port:border_central_sheung_wan_r1_1",
+        "w0:port:border_central_sheung_wan_r2_1",
+        "w0:port:border_central_sheung_wan_r3_1"
+      ],
+      "pedestrian": true,
+      "alternate": true,
+      "status": "proposed"
+    },
+    {
+      "pair": "mid_levels+sheung_wan",
+      "districts": [
+        "mid_levels",
+        "sheung_wan"
+      ],
+      "ports": [
+        "w0:port:border_mid_levels_sheung_wan_r4_1"
+      ],
+      "pedestrian": true,
+      "alternate": false,
+      "status": "proposed"
+    },
+    {
+      "pair": "mid_levels+wan_chai",
+      "districts": [
+        "mid_levels",
+        "wan_chai"
+      ],
+      "ports": [
+        "w0:port:border_mid_levels_wan_chai_r5_1",
+        "w0:port:border_mid_levels_wan_chai_ridge_collector_1",
+        "w0:port:border_mid_levels_wan_chai_ridge_collector_2"
+      ],
+      "pedestrian": true,
+      "alternate": true,
+      "status": "proposed"
+    }
+  ],
+  "digest": "5d96bb3794156e5a"
+}
