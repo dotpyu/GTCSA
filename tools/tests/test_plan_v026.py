@@ -158,9 +158,12 @@ class PlanDocumentsTests(unittest.TestCase):
 
     def test_no_reference_or_binary_content_is_embedded(self):
         for path in PLAN.iterdir():
+            if path.is_dir():
+                self.assertEqual(path.name, "districts", path.name)
+                continue
             self.assertIn(path.suffix, (".json",), path.name)
             self.assertNotIn(path.suffix, (".png", ".tiff", ".jpg"))
-        for path in PLAN.glob("*.json"):
+        for path in sorted(PLAN.rglob("*.json")):
             text = path.read_text(encoding="utf-8")
             self.assertNotIn("data:image", text)
             self.assertNotIn("iVBORw0KGgo", text)
@@ -323,6 +326,51 @@ class HardenedRuleTests(PlanMutationMixin, unittest.TestCase):
         advisories = [w for w in payload["warnings"] if "grade break" in w]
         self.assertEqual(len(advisories), 1, payload["warnings"])
         self.assertIn("hk026:port:central-mid-levels:walk-primary", advisories[0])
+
+
+class WriteSetTests(PlanMutationMixin, unittest.TestCase):
+    """INV-025 must accept the district tree and still reject stray files."""
+
+    def test_unexpected_top_level_file_fails(self):
+        (self.temp / "notes.txt").write_text("draft, not part of W0\n", encoding="utf-8")
+        self.assert_fails("INV-025")
+
+    def test_district_tree_is_part_of_the_write_set(self):
+        district = self.temp / "districts" / "central"
+        district.mkdir(parents=True)
+        (district / "district.json").write_text("{}\n", encoding="utf-8")
+        (district / "REPORT.md").write_text("# central\n", encoding="utf-8")
+        self.write()
+        result = run("validate_plan_v026.py", "--plan-dir", str(self.temp), "--json")
+        payload = json.loads(result.stdout)
+        self.assertEqual(payload["errors"], [])
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(payload["stats"]["district_files"], 2)
+
+    def test_file_directly_under_the_district_root_fails(self):
+        root = self.temp / "districts"
+        root.mkdir()
+        (root / "district_index.json").write_text("{}\n", encoding="utf-8")
+        self.assert_fails("INV-025")
+
+    def test_unknown_district_directory_fails(self):
+        district = self.temp / "districts" / "kowloon"
+        district.mkdir(parents=True)
+        (district / "district.json").write_text("{}\n", encoding="utf-8")
+        self.assert_fails("INV-025")
+
+    def test_unexpected_file_type_inside_a_district_fails(self):
+        district = self.temp / "districts" / "central"
+        district.mkdir(parents=True)
+        (district / "district.json").write_text("{}\n", encoding="utf-8")
+        (district / "build.zip").write_text("archive\n", encoding="utf-8")
+        self.assert_fails("INV-025")
+
+    def test_district_directory_without_payload_fails(self):
+        district = self.temp / "districts" / "central"
+        district.mkdir(parents=True)
+        (district / "REPORT.md").write_text("# central\n", encoding="utf-8")
+        self.assert_fails("INV-025")
 
 
 class ExporterTests(unittest.TestCase):

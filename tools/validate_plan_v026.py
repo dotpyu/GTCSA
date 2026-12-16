@@ -24,6 +24,12 @@ new thresholds are validator constants and the ids are not yet in
   INV-033  socket mode / endpoint levels contradicting the edge mode and level
   INV-034  grade break under a port: a vehicle-bearing port fails, a pedestrian
            landing is reported as a warning for P1/W1 to confirm
+
+INV-025 write set: ``schema.json``, ``spines.json`` and ``ports.json`` may sit in
+``plan_v026/``; the only other legal entry is the ``districts/`` tree, one
+directory per graph district, each holding ``district.json`` plus support files
+with a ``.json``/``.md``/``.svg``/``.png``/``.py`` suffix. Anything else at either
+level is reported as an unexpected file.
 """
 
 from __future__ import annotations
@@ -57,6 +63,14 @@ SURFACE_KINDS_BY_MODE = {
 LINK_MODES = ("stair", "ramp")
 VEHICLE_MODES = ("road", "tram", "ramp")
 PORT_GRADE_BREAK_TOL_M = 0.05  # a port this close to a control vertex straddles the break
+
+# W0 write-set contract (INV-025). W0 owns the three frozen documents; every
+# district submission lands in its own directory tree below plan_v026/, so the
+# tree is legal by contract while anything else at either level is unexpected.
+W0_WRITE_SET = ("schema.json", "spines.json", "ports.json")
+W0_WRITE_TREE = "districts"
+DISTRICT_REQUIRED_FILE = "district.json"
+DISTRICT_FILE_SUFFIXES = (".json", ".md", ".svg", ".png", ".py")
 
 
 def load(path: Path):
@@ -851,10 +865,46 @@ def main(argv=None):
         for doc_name, doc in (("spines", spines), ("ports", ports), ("schema", schema)):
             text = json.dumps(doc)
             report.require("INV-022", "data:image" not in text, f"{doc_name}: embedded image data is forbidden")
-        if not args.fixture:
-            for path in args.plan_dir.iterdir():
-                report.require("INV-025", path.name in ("schema.json", "spines.json", "ports.json"),
-                               f"unexpected file in the W0 write set: {path.name}")
+
+    # INV-025 write set: the frozen documents plus the district submission tree
+    if inv("INV-025") and not args.fixture:
+        wire_names = {d["id"].split(":")[-1] for d in districts}
+        district_files = 0
+        for path in sorted(args.plan_dir.iterdir()):
+            if path.name in W0_WRITE_SET:
+                report.require("INV-025", path.is_file(),
+                               f"W0 write set: {path.name} must be a regular file")
+                continue
+            if path.name != W0_WRITE_TREE:
+                report.error("INV-025", f"unexpected file in the W0 write set: {path.name}")
+                continue
+            if not report.require("INV-025", path.is_dir(),
+                                  f"W0 write set: {path.name} must be a directory"):
+                continue
+            for entry in sorted(path.iterdir()):
+                if not report.require("INV-025", entry.is_dir() and not entry.is_symlink(),
+                                      f"unexpected file in the W0 write set: {W0_WRITE_TREE}/{entry.name} "
+                                      f"(only per-district directories belong here)"):
+                    continue
+                if not report.require("INV-025", entry.name in wire_names,
+                                      f"unexpected district directory: {W0_WRITE_TREE}/{entry.name} "
+                                      f"(no such district in the graph, expected one of {sorted(wire_names)})"):
+                    continue
+                names = set()
+                for item in sorted(entry.iterdir()):
+                    names.add(item.name)
+                    where = f"{W0_WRITE_TREE}/{entry.name}/{item.name}"
+                    if not report.require("INV-025", item.is_file() and not item.is_symlink(),
+                                          f"unexpected entry in the W0 write set: {where} "
+                                          f"(nested directories are not allowed)"):
+                        continue
+                    report.require("INV-025", item.suffix in DISTRICT_FILE_SUFFIXES,
+                                   f"unexpected file type in the W0 write set: {where} "
+                                   f"(allowed {list(DISTRICT_FILE_SUFFIXES)})")
+                    district_files += 1
+                report.require("INV-025", DISTRICT_REQUIRED_FILE in names,
+                               f"{W0_WRITE_TREE}/{entry.name}: {DISTRICT_REQUIRED_FILE} is required")
+        report.stats["district_files"] = district_files
 
     # INV-023 retired records
     if inv("INV-023"):
@@ -881,7 +931,7 @@ def main(argv=None):
             report.require("INV-024", isinstance(doc.get("authored_utc"), str) and doc["authored_utc"],
                            f"{doc_name}: authored_utc is required for reproducibility")
 
-    # INV-025 write set (already checked with INV-022 above)
+    # INV-025 write set (checked above, after the reference protocol block)
 
     # INV-026 fixture relaxations
     if inv("INV-026"):
