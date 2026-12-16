@@ -1,234 +1,201 @@
-# Mid-Levels (D5) — v0.2.6 Wave 2 lane P9 contract-gate submission
+# Mid-Levels (D5) — v0.2.6 Wave 3 detail submission
 
-- Branch: `v026/w2-districts`, base freeze commit `5401be0db8f42f17f9483bd250e050bacfb51c34` (branch `origin/v026/w2-w0`)
+- Branch: `v026/w3-d5-mid-levels`, cut from `v026/w2-integration` = `5d4e42f47e202809594ef758c18589cfd44e5682`
+- Prerequisite: `a900c85958b2ef8c0aa9458e611906b5a135334c` (present, fetched from `origin/trae/v026-wave1`)
 - Directory: `assets/maps/hk_downtown/plan_v026/districts/mid_levels/`
-- Gate: contract only. Detailing, materials and surveyed measurements wait for the playable gate.
-- Environment: no `/dev/dri`, no `vulkaninfo`, no GPU/Vulkan in this sandbox. Every capture here is a CPU vector greybox; no frame was rendered by the engine.
+- Evidence: `captures/v026/mid_levels/`
+- Gate: playable detail. Geometry, poses and grades are design proposals; no engine frame was rendered.
+- Environment: no `/dev/dri`, no `vulkaninfo`, no GPU/Vulkan surface. Every capture or drive below is marked as an environment skip.
 
-## 1. Reference log
+## 1. Reference log (kickoff and handoff)
 
-| field | value |
-|---|---|
-| filename | `target_look/targetlook4.tiff` |
-| sha256 | `08f4a5f1d62830c0bb9c6ed0d0248bb8f6d34b535f33337fbc2bd2b2f9e3c06d` |
-| provenance | `team_supplied_district_look` |
-| authoritative plan | no |
-| visible fact | A diagonal overhead route crosses the frame from upper left; a round crown/billboard closes the right side; cables and fans hang against a low sun in a gap between towers. |
-| inference | A round silhouette terminating the diagonal is the district landmark; the two street levels must read from below as a stepped base, not as one tall wall. |
-| resulting design / test | Put the round crown at the east end of the upper terrace walk, cut a sunken 0.1 m loading lane into the 6.0 m terrace, and test an uphill entrance and a different-elevation exit plus the reverse low-angle view from the lower service lane. |
-| camera pose | pos `[32.00, 1.70, 300.00]`, yaw `-1.22` rad, pitch `0.15` rad, fov `70.0`° |
-| camera note | Proposed lower reverse view; unshot, no GPU/Vulkan. |
-| reverse pose | pos `[-39.00, 6.00, 330.00]`, yaw `1.13` rad, pitch `-0.05` rad |
+Both images were opened at kickoff and re-opened at handoff. Full log with hashes and poses: [captures/v026/mid_levels/reference_log.md](../../../../../../captures/v026/mid_levels/reference_log.md).
 
-Reproduce the pose on a GPU host:
+| field | `target_look/targetlook4.tiff` | `target_look/city_plan.png` |
+|---|---|---|
+| sha256 | `08f4a5f1d62830c0bb9c6ed0d0248bb8f6d34b535f33337fbc2bd2b2f9e3c06d` | `f95c4e7e9c250d3090df66a874acf955461b0f19cf981312a4da9a34b02c9b57` |
+| visible fact | A diagonal guideway crosses from upper left; a round crown/billboard closes the right side; fans and cables hang against a low sun in the gap. | A few emphasised yellow through-routes sit over a denser pale local network, with an enclosed basin and limited crossings. |
+| inference | The crown terminating the diagonal is the landmark; the lower street reads as a service level beneath the terrace, not one tall wall. | Readability comes from a few legible routes and one landmark edge, not from drawing every street. |
+| design / test | Crescent crown at the east end of the walk; 0.1 m lane 5.9 m below the 6.0 m terrace; uphill entrance, different-elevation exit, 72 m return grade, reverse low-angle view. | No D5 coordinate, boundary, port or grade is taken from this image; the derived SVG must stay legible at thumbnail scale. |
+| matching pose | `(370.0, 1.8, 292.0)` yaw `-0.896` pitch `0.53` | `(32.0, 7.7, 340.0)` yaw `1.5708` pitch `0.0` |
 
-```
-cargo run --release -p GTCSA -- --cam-pos 32.0,1.7,300.0 --cam-yaw -1.22 --cam-pitch 0.15 --screenshot mid_levels_ref.png
-```
-
-`target_look/city_plan.png` is a third-party Night City mood reference only. It was not traced and no boundary, coordinate, port or grade here comes from it. No image bytes are copied into this submission.
+`target_look/city_plan.png` is a blocked third-party mood reference only. It was not traced, digitised, used as a base map or redistributed; no image bytes are copied into this submission. The sole layout authority is `roadmaps/v0.2.6-city-framework-b.svg` (sha256 `026bd17d6b58a739eaace9dc0135c10682c9e9f9c6117f8e9f325a8489b3e80b`), whose D5 envelope is `M-384 256H384V384H896V512H-384Z`.
 
 ## 2. Footprint overlay
 
-- Owned footprint (half-open): x[-384,384) × z[256,384) plus x[-384,896) × z[384,512)
-- Frozen chunk count: **16** — matches `spines.json` district `hk026:district:mid_levels` (16 chunks) and the committed graph.
-- **Footprint reading.** The lane brief lists the upper band as `x[384,896) × z[384,512)`; the frozen `spines.json` district declares envelopes `x[-384,384) × z[256,384)` and `x[-384,896) × z[384,512)`. This submission follows the frozen graph, because the four D5 parcels at z 400-472 / x 144-352 sit inside it and leg C (the D4 border) is `x[384,896)` under either reading. The difference is recorded here instead of being silently reconciled; W0 should settle the brief text in the next revision.
+- Owned footprint (half-open): `[-384,384) × [256,384)` (rectangle A, 6 chunks) plus `[-384,896) × [384,512)` (rectangle B, 10 chunks) = **16 chunks**.
+- Matches `spines.json` district `hk026:district:mid_levels` (16 chunks) and the frozen graph.
+- **Footprint reading.** The lane brief lists the upper band as `x[384,896) × z[384,512)`; the frozen `spines.json` district declares `x[-384,384) × z[256,384)` and `x[-384,896) × z[384,512)`. This submission follows the frozen graph because the four D5 parcels at z 400–476 / x 144–352 sit inside it and leg C (the D4 border) is `x[384,896)` under either reading. The difference is recorded here, not silently reconciled; W0 should settle the brief text in the next revision.
 
-| chunk | coord | disposition | reason |
-|---|---|---|---|
-| `hk026:chunk:-3,2` | -3,2 | `reworked` | Mid-Levels block rebuilt against the proposed terrace, R4/R5 approaches and signed border ports. |
-| `hk026:chunk:-2,2` | -2,2 | `reworked` | Mid-Levels block rebuilt against the proposed terrace, R4/R5 approaches and signed border ports. |
-| `hk026:chunk:-1,2` | -1,2 | `public_open_space` | Mid-Levels terrace reserve with zero as-built lanes and 16,384 m2 eligible land; deliberately kept open, no through-street. |
-| `hk026:chunk:0,2` | 0,2 | `public_open_space` | Mid-Levels terrace reserve with zero as-built lanes and 16,384 m2 eligible land; deliberately kept open, no through-street. |
-| `hk026:chunk:1,2` | 1,2 | `reworked` | Mid-Levels block rebuilt against the proposed terrace, R4/R5 approaches and signed border ports. |
-| `hk026:chunk:2,2` | 2,2 | `reworked` | Mid-Levels block rebuilt against the proposed terrace, R4/R5 approaches and signed border ports. |
-| `hk026:chunk:-3,3` | -3,3 | `reworked` | Mid-Levels block rebuilt against the proposed terrace, R4/R5 approaches and signed border ports. |
-| `hk026:chunk:-2,3` | -2,3 | `reworked` | Mid-Levels block rebuilt against the proposed terrace, R4/R5 approaches and signed border ports. |
-| `hk026:chunk:-1,3` | -1,3 | `public_open_space` | Mid-Levels terrace reserve with zero as-built lanes and 16,384 m2 eligible land; deliberately kept open, no through-street. |
-| `hk026:chunk:0,3` | 0,3 | `public_open_space` | Mid-Levels terrace reserve with zero as-built lanes and 16,384 m2 eligible land; deliberately kept open, no through-street. |
-| `hk026:chunk:1,3` | 1,3 | `reworked` | Mid-Levels block rebuilt against the proposed terrace, R4/R5 approaches and signed border ports. |
-| `hk026:chunk:2,3` | 2,3 | `reworked` | Mid-Levels block rebuilt against the proposed terrace, R4/R5 approaches and signed border ports. |
-| `hk026:chunk:3,3` | 3,3 | `reworked` | Mid-Levels block rebuilt against the proposed terrace, R4/R5 approaches and signed border ports. |
-| `hk026:chunk:4,3` | 4,3 | `reworked` | Mid-Levels block rebuilt against the proposed terrace, R4/R5 approaches and signed border ports. |
-| `hk026:chunk:5,3` | 5,3 | `reworked` | Mid-Levels block rebuilt against the proposed terrace, R4/R5 approaches and signed border ports. |
-| `hk026:chunk:6,3` | 6,3 | `reworked` | Mid-Levels block rebuilt against the proposed terrace, R4/R5 approaches and signed border ports. |
+The 16-row disposition table is unchanged from the contract gate: `hk026:chunk:-1,2`, `0,2`, `-1,3`, `0,3` are `public_open_space`; the other 12 are `reworked`. Overlay: [overlay.svg](overlay.svg) · [overlay.png](overlay.png) · detail sheet [overlay_detail.svg](../../../../../../captures/v026/mid_levels/overlay_detail.svg).
 
-Overlay: [overlay.svg](overlay.svg) · [overlay.png](overlay.png)
+## 3. Block plan — 12 two-level buildings + 4 open-space chunks
 
-## 3. Block plan
+Every reworked chunk now carries one two-level building. The four open-space chunks stay building-free, but keep the same stepped foundation and 6.0 m terrace park above the 0.1 m lower level. Full 16-row table: [recipe_table.md](../../../../../../captures/v026/mid_levels/recipe_table.md).
 
-4 parcels, 1 open space, 8 exclusions. Every parcel is checked against the ground corridor (carriageway half width + 3 m walk for road/tram, + 1 m for walk/stair) and against every other parcel.
-
-| parcel | use | polygon XZ | area m² | levels m | silhouette | frontage | doors |
+| chunk | parcel | recipe (W3 id) | frontage | levels m | lower door XYZ | upper door XYZ | area m² |
 |---|---|---|---|---|---|---|---|
-| `two_level_podium` | two_level_podium | [[144, 296], [224, 296], [224, 368], [144, 368]] | 5760 | [0.1, 6.0] | `stepped_two_level_podium` | `terrace_walk`, `sunken_service_lane` | 2 |
-| `terrace_block_west` | terrace_residential | [[144, 404], [232, 404], [232, 472], [144, 472]] | 5984 | [6.0] | `terraced_slab` | `terrace_walk` | 5 |
-| `terrace_block_east` | terrace_residential | [[272, 400], [352, 400], [352, 472], [272, 472]] | 5760 | [6.0] | `terraced_slab` | `terrace_walk` | 4 |
-| `terrace_block_east_arm` | terrace_residential | [[800, 420], [880, 420], [880, 492], [800, 492]] | 5760 | [6.0] | `terraced_slab` | `R5` | 4 |
+| `-3,2` | `ml_two_level_west` | `stepped_terrace` | arcade | 0.1 / 6.0 | (‑366.0, 0.1, 332.0) | (‑366.0, 6.0, 380.0) | 1728 |
+| `-2,2` | `ml_service_megablock` | `perforated_megablock` | service | 0.1 / 6.0 | (‑146.0, 0.1, 300.0) | (‑146.0, 6.0, 380.0) | 2880 |
+| `1,2` | `ml_two_level_podium` | `recessed_service_base` | service | 0.1 / 6.0 | (184.0, 0.1, 296.0) | (184.0, 6.0, 368.0) | 5760 |
+| `2,2` | `ml_crown_podium` | `crescent_podium` | arcade | 0.1 / 6.0 | (290.0, 0.1, 300.0) | (310.0, 6.0, 380.0) | 6080 |
+| `-3,3` | `ml_terrace_perforated_west` | `perforated_megablock` | arcade | 0.1 / 6.0 | (‑298.0, 0.1, 476.0) | (‑298.0, 6.0, 404.0) | 4608 |
+| `-2,3` | `ml_terrace_step_west` | `stepped_terrace` | service | 0.1 / 6.0 | (‑156.0, 0.1, 476.0) | (‑156.0, 6.0, 400.0) | 3648 |
+| `1,3` | `ml_terrace_block_west` | `stepped_terrace` | arcade | 0.1 / 6.0 | (188.0, 0.1, 472.0) | (188.0, 6.0, 404.0) | 5984 |
+| `2,3` | `ml_terrace_block_east` | `stepped_terrace` | arcade | 0.1 / 6.0 | (312.0, 0.1, 472.0) | (312.0, 6.0, 400.0) | 5760 |
+| `3,3` | `ml_crown_east` | `crescent_podium` | service | 0.1 / 6.0 | (448.0, 0.1, 476.0) | (448.0, 6.0, 400.0) | 7296 |
+| `4,3` | `ml_service_base_mid` | `recessed_service_base` | service | 0.1 / 6.0 | (560.0, 0.1, 440.0) | (560.0, 6.0, 392.0) | 3840 |
+| `5,3` | `ml_service_base_east` | `recessed_service_base` | service | 0.1 / 6.0 | (680.0, 0.1, 496.0) | (680.0, 6.0, 460.0) | 2592 |
+| `6,3` | `ml_terrace_arm` | `stepped_terrace` | arcade | 0.1 / 6.0 | (804.0, 0.1, 412.0) | (840.0, 6.0, 472.0) | 4800 |
 
-Parcel reasons:
+Open space: `terrace_park`, `[[-128, 332], [128, 332], [128, 384], [-128, 384]]`, 13,312 m² at 6.0 m, above the 0.1 m A-lane and the stepped foundation.
 
-- `two_level_podium` — One building with two street levels: lower loading door at 0.1 m on the sunken lane, uphill public entrance at 6.0 m on the terrace walk; stepped foundation between.
-- `terrace_block_west` — Terrace residential block north of the two-level podium; stepped foundation follows the 6.0 m terrace.
-- `terrace_block_east` — East terrace block; its west face frames the upper walk to the round crown.
-- `terrace_block_east_arm` — East-arm terrace block beside the R5 descent; proves the L-shaped arm is buildable without touching the R5 grade.
+Every building row carries:
 
-Open space:
+- **lower loading door** at 0.1 m on a 6.0 m service dock;
+- **uphill public entrance** at 6.0 m on the terrace walk;
+- **stepped foundation** `bottom -8.0 m / step 0.1 m / top 6.0 m`;
+- **retaining edge** `base 0.1 m / top 6.0 m / thickness 1.2 m / one dock opening`;
+- a 5.9 m vertical separation between the two doors.
 
-- `terrace_park` — [[-128, 332], [128, 332], [128, 384], [-128, 384]], 13312 m² at 6.0 m. Upper terrace park on the 6.0 m terrace east of the P3 landing; z=332 is the retaining step P3 climbs and z=384 is the upper wall line.
+Three lower service lanes at 0.1 m keep the back of house dark but navigable:
 
-Exclusions:
-
-| kind | ref | reason |
-|---|---|---|
-| `chunk` | `hk026:chunk:-1,2` | Mid-Levels terrace reserve with zero as-built lanes; deliberately kept open, no through street. |
-| `chunk` | `hk026:chunk:0,2` | Mid-Levels terrace reserve with zero as-built lanes; deliberately kept open, no through street. |
-| `chunk` | `hk026:chunk:-1,3` | Mid-Levels terrace reserve with zero as-built lanes; deliberately kept open, no through street. |
-| `chunk` | `hk026:chunk:0,3` | Mid-Levels terrace reserve with zero as-built lanes; deliberately kept open, no through street. |
-| `swept_corridor` | `hk026:edge:R4` | West ascent reservation: 9 m carriageway plus 3 m walk each side. |
-| `swept_corridor` | `hk026:edge:R5` | East ascent reservation: 9 m carriageway plus 3 m walk each side. |
-| `swept_corridor` | `hk026:edge:P3` | P3 pedestrian stair reservation: 2.4 m clear width. |
-| `structure` | `hk026:structure:ml_terrace_foundation` | Stepped foundation reserve top 6.0 m / bottom -8.0 m; W1 owns the actual terraces. |
-
-## 4. Profile
-
-- Route: `d5_two_level_grade`
-- Surfaces: `hk026:surface:P3`, `hk026:proposed_surface:terrace_walk`, `hk026:proposed_surface:sunken_service_lane`
-- R4 gives the vehicle ascent to the terrace at max 6.0 m; R5 gives the east return. P3 is the pedestrian grade proof (156.2 m at 5.52 %) and lands at (-39,326) at 6.0 m. The sunken loading lane descends 5.9 m over 72 m (8.19 %, inside the 12 % road limit).
-
-| from | y m | to | y m | via | mode | run m | avg grade % | max grade % | limit % | width m | source |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| ground | 0.1 | terrace | 6.0 | P3 stair, 156.2 m, average 3.78 % at max 5.52 % | `stair` | 156.16 | 3.78 | 5.52 | 60 | 2.40 | graph |
-| terrace | 6.0 | ground | 0.1 | sunken loading lane cut east of the two-level podium, 72 m at 8.19 % | `road` | 72.00 | 8.19 | 8.19 | 12 | 6.00 | proposed |
-
-## 5. Neighbour ports
-
-### `hk026:port:central-mid-levels:walk-alternate`
-
-| field | value |
-|---|---|
-| pair_id | `hk026:pair:central-mid-levels` |
-| edge_id | `hk026:edge:walk_central_ml_east_ramp` |
-| mode / level | `ramp` / `terrace` |
-| station_m | 20.2353 |
-| pos (XYZ) | [83.08, 2.21, 256.00] |
-| tangent | [0.151237, 0.103730, 0.983040] |
-| yaw_deg | 81.2538 |
-| grade_pct | 10.4292 (limit 15) |
-| clear_width_m | 2.4 (min 2.4) |
-| surface_id / kind | `hk026:surface:walk_central_ml_east_ramp` / `ramp` |
-| owner → affected | `central` → `mid_levels` |
-| status / signed_by | `proposed` / `null` |
-| replaced_by | `null` |
-| crossing_test_id | `HK026-PORT-CENTRAL_MID_LEVELS-WALK_ALTERNATE` |
-
-Both-side crossing test — march the frozen edge 12 m either side of the port station at 0.05 m, interpolate the border-plane crossing, compare with the signed sample, then repeat reversed:
-
-- **owner → neighbour**: from `[81.2522, 0.9589, 244.1395]` (central) at yaw 81.2538° over 24.00 m to `[84.7837, 3.4619, 267.8774]` (mid_levels). Crossing at station 0.0000 m from the signed station, position delta 0.0000 m, along-border offset 0.0000 m, surface `hk026:surface:walk_central_ml_east_ramp`, level `terrace`, grade 10.4292 %, rise 2.503 m vs 2.503 m, clear width 2.40 m → **PASS**
-- **neighbour → owner**: from `[84.7837, 3.4619, 267.8774]` (mid_levels) at yaw -98.7462° over 24.00 m to `[81.2522, 0.9589, 244.1395]` (central). Crossing at station 0.0000 m from the signed station, position delta 0.0000 m, along-border offset 0.0000 m, surface `hk026:surface:walk_central_ml_east_ramp`, level `terrace`, grade 10.4292 %, rise -2.503 m vs -2.503 m, clear width 2.40 m → **PASS**
-
-Verdict: **pass**, symmetric (yaw reversed within 1e-6°): **True**. Resample of the frozen edge reproduces the signed sample: pos Δ 0.000028 m, yaw Δ 0.000038°, grade Δ 0.000000 % — inside the 0.25 m / 0.05 m / 0.05 % tolerances.
-
-### `hk026:port:wan-chai-mid-levels:walk-primary`
-
-| field | value |
-|---|---|
-| pair_id | `hk026:pair:wan-chai-mid-levels` |
-| edge_id | `hk026:edge:walk_wc_ml_west_stair` |
-| mode / level | `stair` / `terrace` |
-| station_m | 22.3035 |
-| pos (XYZ) | [675.67, 2.70, 384.00] |
-| tangent | [0.163294, 0.115731, 0.979766] |
-| yaw_deg | 80.5377 |
-| grade_pct | 11.6513 (limit 60) |
-| clear_width_m | 2.4 (min 1.5) |
-| surface_id / kind | `hk026:surface:walk_wc_ml_west_stair` / `stair` |
-| owner → affected | `wan_chai` → `mid_levels` |
-| status / signed_by | `proposed` / `null` |
-| replaced_by | `null` |
-| crossing_test_id | `HK026-PORT-WAN_CHAI_MID_LEVELS-WALK_PRIMARY` |
-
-Both-side crossing test — march the frozen edge 12 m either side of the port station at 0.05 m, interpolate the border-plane crossing, compare with the signed sample, then repeat reversed:
-
-- **owner → neighbour**: from `[673.6939, 1.3005, 372.1633]` (wan_chai) at yaw 80.5377° over 24.00 m to `[677.5164, 4.0969, 395.8565]` (mid_levels). Crossing at station 0.0000 m from the signed station, position delta 0.0001 m, along-border offset 0.0000 m, surface `hk026:surface:walk_wc_ml_west_stair`, level `terrace`, grade 11.6513 %, rise 2.796 m vs 2.796 m, clear width 2.40 m → **PASS**
-- **neighbour → owner**: from `[677.5164, 4.0969, 395.8565]` (mid_levels) at yaw -99.4623° over 24.00 m to `[673.6939, 1.3005, 372.1633]` (wan_chai). Crossing at station 0.0000 m from the signed station, position delta 0.0001 m, along-border offset 0.0000 m, surface `hk026:surface:walk_wc_ml_west_stair`, level `terrace`, grade 11.6513 %, rise -2.796 m vs -2.796 m, clear width 2.40 m → **PASS**
-
-Verdict: **pass**, symmetric (yaw reversed within 1e-6°): **True**. Resample of the frozen edge reproduces the signed sample: pos Δ 0.000056 m, yaw Δ 0.000022°, grade Δ 0.000000 % — inside the 0.25 m / 0.05 m / 0.05 % tolerances.
-
-## 6. Greybox route capture
-
-Mode `mixed`, 9 stations, 904 m total. Captures: [route_capture.svg](route_capture.svg) · [route_capture.png](route_capture.png) · [route_capture.json](route_capture.json).
-
-| # | XZ | station m | level m | leg | camera `--cam-pos` | `--cam-yaw` |
-|---|---|---|---|---|---|---|
-| S0 | [32, 224] | 0.0 | 0.10 | `start` | `[32, 1.8, 224]` | `-0.3029` |
-| S1 | [22, 256] | 33.5 | 1.95 | `walk:R3_approach` | `[22, 3.65, 256]` | `-0.7168` |
-| S2 | [-39, 326] | 126.3 | 6.00 | `stair:P3` | `[-39, 7.7, 326]` | `1.5708` |
-| S3 | [144, 326] | 309.3 | 6.00 | `walk:terrace_walk` | `[144, 7.7, 326]` | `0.761` |
-| S4 | [184, 368] | 367.3 | 6.00 | `walk:terrace_walk` | `[184, 7.7, 368]` | `3.1416` |
-| S5 | [184, 296] | 439.3 | 0.10 | `road:sunken_loading_lane` | `[184, 1.8, 296]` | `-1.4711` |
-| S6 | [144, 300] | 479.5 | 0.10 | `walk` | `[144, 1.8, 300]` | `-1.511` |
-| S7 | [-190, 320] | 814.1 | 6.00 | `walk` | `[-190, 7.7, 320]` | `-1.5708` |
-| S8 | [-280, 320] | 904.1 | 6.00 | `walk` | `[-280, 7.7, 320]` | `-1.5708` |
-
-R3 -> P3 -> terrace walk -> two-level podium upper entrance -> lower loading lane -> reverse to the two former dead-end tops. Drive R4 and R5 separately to prove the long grades.
-
-The greybox was walked/driven as a CPU vector pass: station spacing, level per station and the traversal of every leg were checked against the frozen edges. It was not walked in the engine, because this sandbox has no GPU/Vulkan surface; every row above can be re-shot with the listed `--cam-pos` / `--cam-yaw` on a GPU host.
-
-## 7. Measured baseline
-
-| metric | before (measured) | after (proposed) | source |
+| lane | flat run XZ | ramp | serves |
 |---|---|---|---|
-| longest blank eligible frontage (m) | 128.0 | 36.0 | v024_world_fixture.json#frontage max(longest_blank_m) over the district chunks |
-| frontage served by doors or active uses (%) | 20.49 | 50.0 | v024_world_fixture.json#frontage 100*sum(covered_frontage_m)/sum(buildable_frontage_m) over the district chunks |
-| playable level changes | 1 | 2 | metamap.json nodes at y>=0.5 m excluding named flyovers |
-| distinct silhouettes | 4 | 6 | building_lots.json archetypes over the district chunks plus the parcel silhouettes that replace covered lots |
-| public dead ends | 2 | 0 | metamap.json lane nodes of degree 1 inside the district, map-edge stubs excluded |
+| `ml_service_lane_a` | `[-360,291] → [300,291]` | `[300,291] → [372,291]`, 72 m, 8.19 % | 4 buildings in rectangle A |
+| `ml_service_lane_b_west` | `[-300,503] → [-136,503]` | `[-300,503] → [-372,503]`, 72 m, 8.19 % | 2 buildings in rectangle B |
+| `ml_service_lane_b_east` | `[136,503] → [808,503]` | `[808,503] → [880,503]`, 72 m, 8.19 % | 6 buildings in rectangle B |
 
-## 8. District obligations
+## 4. Profile and elevation transitions
 
-| requirement | how this block plan meets it |
-|---|---|
-| two street levels on one building | two_level_podium with a 0.1 m loading door and a 6.0 m uphill public entrance |
-| lower loading door, uphill public entrance | lower door on the sunken lane at (184,296); upper door on the terrace walk at (184,368) |
-| stepped foundations and retaining walls | stepped foundation from -8.0 to 6.0 m; west wall at z=256 and east wall at z=384; the missing x=384 z[256,384) leg is flagged for W1 |
-| P3 links into an upper walk | P3 lands at (-39,326) at 6.0 m and the terrace walk continues east to the two-level podium |
-| prove the L-shaped border | border audit covers leg A z=256 x[-384,384), leg B x=384 z[256,384) with a 5.9 m step and no port, and leg C z=384 x[384,896) with three ports |
+| from | y m | to | y m | via | mode | run m | grade % | limit % | width m |
+|---|---|---|---|---|---|---|---|---|---|
+| ground | 0.1 | terrace | 6.0 | P3 stair, max 5.52 % | `stair` | 156.16 | 3.78 | 60 | 2.40 |
+| terrace | 6.0 | ground | 0.1 | sunken loading lane east of the podium | `road` | 72.00 | 8.19 | 12 | 6.00 |
+| terrace | 6.0 | lower lane | 0.1 | A-lane ramp | `ramp` | 72.00 | 8.19 | 15 | 6.00 |
+| lower lane | 0.1 | terrace | 6.0 | B-west / B-east ramps | `ramp` | 72.00 | 8.19 | 15 | 6.00 |
 
-## 9. Local verification
+The hero podium proof is the two doors at the same XZ face but different elevations: enter uphill at `(184, 6.0, 368)`, exit at `(184, 0.1, 296)`. P3 still lands at `(-39, 326)` at 6.0 m and the terrace walk continues east to the crown at `(310, 6, 340)`.
 
-`python3 verify.py` recomputes the footprint, chunk count, parcel areas and clearances, the profile grades, both port samples with both-side crossing tests, and the route stations from the frozen `spines.json` / `ports.json`. Last run: **105 checks, PASS**.
+## 5. Neighbour ports and countersignature (F2 fixed)
 
-## 10. Leg B closure
+`district.json#ports[]` now carries all **11** bound ports that touch D5, in `ports.json` revision-2 order, with the frozen `status=signed`, `signed_by` order and `signed_at=2026-12-16`. Geometry is copied from `ports.json`; `verify.py` asserts equality for `status`, `signed_by`, `signed_at`, `pos`, `tangent`, `yaw`, `grade` and `width`. This is a D5-submission copy fix only; no shared JSON changed.
 
-Leg B (`x=384`, `z[256,384)`) is the only L-border leg that had neither a port nor a structure in the frozen graph. This submission closes it with a proposed retaining wall and records why no port is possible. It is a closure note plus geometry proposal only: no existing parcel, port, profile or route changes.
+| # | port | pair | pos | yaw | grade % | width | signed_by |
+|---:|---|---|---|---:|---:|---:|---|
+| 0 | `admiralty-mid-levels:road` | `admiralty-mid-levels` | `[292.8, 3.6, 256.0]` | 101.31 | 9.81 | 9.0 | admiralty / mid_levels |
+| 1 | `admiralty-mid-levels:walk-alternate` | `admiralty-mid-levels` | `[333.3333, 1.9899, 256.0]` | 99.46 | 11.65 | 2.4 | admiralty / mid_levels |
+| 2 | `admiralty-mid-levels:walk-primary` | `admiralty-mid-levels` | `[253.0, 2.2262, 256.0]` | 99.46 | 11.65 | 2.4 | admiralty / mid_levels |
+| 3 | `central-mid-levels:walk-alternate` | `central-mid-levels` | `[83.0769, 2.2104, 256.0]` | 81.25 | 10.43 | 2.4 | central / mid_levels |
+| 4 | `central-mid-levels:walk-primary` | `central-mid-levels` | `[22.0, 1.951, 256.0]` | 107.35 | 5.52 | 2.4 | central / mid_levels |
+| 5 | `sheung-wan-mid-levels:road` | `sheung-wan-mid-levels` | `[-256.2258, 2.5673, 256.0]` | 143.57 | 3.19 | 9.0 | sheung_wan / mid_levels |
+| 6 | `sheung-wan-mid-levels:walk-alternate` | `sheung-wan-mid-levels` | `[-373.0909, 2.1549, 256.0]` | 79.70 | 12.64 | 2.4 | sheung_wan / mid_levels |
+| 7 | `sheung-wan-mid-levels:walk-primary` | `sheung-wan-mid-levels` | `[-344.3636, 2.6686, 256.0]` | 79.70 | 12.64 | 2.4 | sheung_wan / mid_levels |
+| 8 | `wan-chai-mid-levels:road` | `wan-chai-mid-levels` | `[700.4444, 3.7778, 384.0]` | 102.53 | 10.85 | 9.0 | wan_chai / mid_levels |
+| 9 | `wan-chai-mid-levels:walk-alternate` | `wan-chai-mid-levels` | `[763.3333, 2.4624, 384.0]` | 80.54 | 11.65 | 2.4 | wan_chai / mid_levels |
+| 10 | `wan-chai-mid-levels:walk-primary` | `wan-chai-mid-levels` | `[675.6667, 2.6987, 384.0]` | 80.54 | 11.65 | 2.4 | wan_chai / mid_levels |
+
+**Countersignature row.** D5 countersigns `ports.json` revision 2 (`frozen_at 2026-12-16`, base `a900c85`, survey `fc581c4`): 11 bound ports, all `signed`, both-side crossing tests pass in `verify.py` (owner→neighbour and neighbour→owner for each). This adds the row that was missing from the contract-gate report; it does not alter any port value.
+
+Both-side crossing tests (frozen edge marched 12 m either side at 0.05 m, interpolated at the border plane, then reversed):
+
+- `hk026:port:central-mid-levels:walk-alternate` — owner→neighbour crossing at station delta 0.0000 m, pos Δ 0.0000 m, rise 2.503 m vs 2.503 m, width 2.40 m, surface/level match → **PASS**; neighbour→owner mirrored → **PASS**.
+- `hk026:port:wan-chai-mid-levels:walk-primary` — owner→neighbour delta 0.0001 m, rise 2.796 m vs 2.796 m, width 2.40 m → **PASS**; neighbour→owner → **PASS**.
+- The other 9 ports run the same two-direction march in `verify.py`; all pass.
+
+R5 (`hk026:pending:wan-chai-mid-levels:road-east`) **stays staged and unusable**: `status=pending`, `bound=false`, not promoted, and no lane uses its seam. U1 also stays staged.
+
+## 6. Route replay and playable proof
+
+Full table: [route_replay.md](../../../../../../captures/v026/mid_levels/route_replay.md).
+
+**Walk replay** (`d5_greybox_route`, 904 m, 9 stations): R3 approach → P3 (0.1 → 6.0 m) → terrace walk → podium uphill entrance `(184, 6.0, 368)` → lower loading lane `(184, 0.1, 296)` → reverse to the two former dead-end tops. Station poses carry exact `--cam-pos/--cam-yaw` CLI strings.
+
+**Drive replay** (`d5_service_return_drive`, 1464 m, 5 stations):
+
+| # | XZ | station m | level m | leg |
+|---|---|---:|---:|---|
+| D0 | [372,291] | 0.0 | 6.0 | start on terrace |
+| D1 | [300,291] | 72.0 | 0.1 | ramp down 8.19 % |
+| D2 | [-360,291] | 732.0 | 0.1 | flat lower lane |
+| D3 | [300,291] | 1392.0 | 0.1 | flat return |
+| D4 | [372,291] | 1464.0 | 6.0 | ramp up 8.19 %; crown reappears |
+
+At D4 the crescent crown at `(310, 6, 340)` is 78 m away and 46 m tall, so the round landmark reappears above the terrace after the climb. **The drive is environment-skipped**: no engine run, so wheel contact / no grounding is declared, not measured. The L-border transition is proven by construction: leg A has 8 ports and leg C has 3; leg B has none and is closed by the wall in Section 8. The A-lane stops at x=372, 12 m short of leg B; the B-lanes sit at z=503.
+
+## 7. Five baseline metrics, split by rectangle
+
+Full table: [metrics.md](../../../../../../captures/v026/mid_levels/metrics.md).
+
+| rectangle | longest blank m | served % | level changes | silhouettes | dead ends |
+|---|---|---:|---:|---:|---:|
+| A `[-384,384)×[256,384)` | 128 → 36 | 23.75 → 50.00 | 1 → 2 | 4 → 8 | 2 → 0 |
+| B `[-384,896)×[384,512)` | 128 → 28 | 18.83 → 48.00 | 0 → 2 | 4 → 8 | 0 → 0 |
+| **total** | 128 → 36 | 20.49 → 48.68 | 1 → 2 | 4 → 8 | 2 → 0 |
+
+“Before” is measured from `v024_world_fixture.json`, `building_lots.json` and `metamap.json`; “after” is the proposal. Rectangle A dead ends before: `pottinger_street_top`, `shelley_street_top`.
+
+## 8. Cost, split by rectangle
+
+Full table: [cost_table.md](../../../../../../captures/v026/mid_levels/cost_table.md).
+
+| rectangle | buildings | high tris | HLOD tris | max parcel HLOD | batches |
+|---|---:|---:|---:|---:|---:|
+| A | 4 | 3,336 | 132 | 48 | 9 shared |
+| B | 8 | 6,696 | 300 | 48 | 9 shared |
+| **total** | 12 | 10,032 | 432 | 48 | **9** |
+
+The W3 kit merges by existing atlas tile, so the two rectangles share one 9-batch set (not 18). Budgets: 64 high-batch submissions (9 measured), 1,500 HLOD triangles per parcel (48 measured). No new material, shader or bitmap.
+
+## 9. Precision set (poses)
+
+Full manifest: [pose_manifest.md](../../../../../../captures/v026/mid_levels/pose_manifest.md). All are unshot.
+
+| id | purpose | camera | yaw | pitch |
+|---|---|---|---|---|
+| `backlit_low_angle` | D5 required backlit low-angle view | `(370.0, 1.8, 292.0)` | ‑0.896 | 0.53 |
+| `reverse_service` | unflattering reverse/service view | `(184.0, 1.8, 296.0)` | 3.1416 | 0.05 |
+| `camera_height_walkthrough` | eye height from P3 landing to the crown | `(32.0, 7.7, 340.0)` | 1.5708 | 0.0 |
+| `signs_on` | sign emission on at the backlit pose | `(370.0, 1.8, 292.0)` | ‑0.896 | 0.53 |
+| `signs_off` | same pose, sign emission off | `(370.0, 1.8, 292.0)` | ‑0.896 | 0.53 |
+
+`main.rs` has no sign-emission switch, so the sign pair is a W4/W3 request and is environment-skipped; no image pair is claimed.
+
+## 10. Leg B closure (F3 kept as a proposal, not a spine)
 
 | field | value |
 |---|---|
 | id | `hk026:proposed_structure:d5_leg_b_retaining_wall` |
 | kind / level | `retaining_wall` / `terrace` |
 | alignment | leg B, `x=384`, `z[256,384)` |
-| start XYZ | `[384.0, 6.0, 256.0]` |
-| end XYZ | `[384.0, 6.0, 384.0]` |
+| start / end XYZ | `[384.0, 6.0, 256.0]` / `[384.0, 6.0, 384.0]` |
 | length | 128.0 m |
 | base / top | 0.1 m / 6.0 m |
-| height (step) | 5.9 m — the terrace grade difference across the border |
-| thickness | 1.2 m, the same profile as `hk026:structure:ml_west_retaining_wall` |
-| retained side | mid_levels, west face, +6.0 m terrace |
-| exposed side | wan_chai, east face, 0.1 m street datum |
-| openings / ports | none / none — the wall is unbroken |
-| owner | `d5` (mid_levels) |
+| height (step) | 5.9 m |
+| thickness | 1.2 m |
+| openings / ports | 0 / 0 |
+| owner | `d5` (`mid_levels`) |
 | elevation basis / status | `design_proposal` / `proposed` |
+| port_possible | `false` |
 
-**Why no port is possible.** A port may only bind a frozen edge station that already carries a surface id and a sampled grade. No edge crosses `x=384` anywhere in `z[256,384)`: the through routes on this border cross at leg A (`R4`, `P3`, `adm_ml_ramp`, `walk_adm_ml_west_ramp`, `walk_adm_ml_east_ramp`, `walk_central_ml_east_ramp`) and at leg C (`R5`, `wc_ml_ramp`, `walk_wc_ml_west_stair`, `walk_wc_ml_east_stair`). A port here would therefore be a new W0 spine, not a district port. The 5.9 m step also excludes an at-grade road seam, and a vehicle ramp at the 15 % schema limit would need 39.3 m of run with no lane on either side to receive it. The proposal is unbroken: zero openings, zero ports, and the district verifier recomputes both counts from `spines.json` and `ports.json`.
+**Why no port is possible.** A port may only bind a frozen edge station that already carries a surface id and a sampled grade. No edge crosses `x=384` anywhere in `z[256,384)`: the through routes on this border cross at leg A (`R4`, `P3`, `adm_ml_ramp`, `walk_adm_ml_west_ramp`, `walk_adm_ml_east_ramp`, `walk_central_ml_east_ramp`) and at leg C (`R5`, `wc_ml_ramp`, `walk_wc_ml_west_stair`, `walk_wc_ml_east_stair`). A port here would be a new W0 spine, not a district port. The 5.9 m step also excludes an at-grade road seam, and a vehicle ramp at the 15 % schema limit would need 39.3 m of run with no lane on either side to receive it.
 
-**Captures.** `overlay.svg/png` and `route_capture.*` are unchanged: leg B lies on the pane seam of the D5 sheet and outside the route bounding box, so drawing it on the contract-gate captures would add no information. The wall is carried as exact geometry here and in `district.json#structures`; the captures are regenerated at the playable gate.
+The proposal stays unbroken: zero openings, zero ports. `border_audit` leg B keeps `ports: []`, `port_possible: false`, `structure_owner: d5`, `step_m: 5.9` and the no-port reason. `verify.py` recomputes the 128 m length, the 5.9 m step, the zero frozen edges crossing `x=384` in `z[256,384)`, and the zero ports on that leg. No spine, port or lane is added across leg B.
 
-**Sibling coverage.** `hk026:structure:ml_west_retaining_wall` closes leg A at the same 0.1 → 6.0 m profile with eight recorded openings (one per leg-A crossing); `hk026:structure:ml_east_retaining_wall` closes leg C. Leg B was the only leg with neither, which is what this proposal closes. The wall sits on top of the W1-owned `hk026:structure:ml_terrace_foundation` stepped foundation reserve.
+Full row and proof: [leg_b_proposal.md](../../../../../../captures/v026/mid_levels/leg_b_proposal.md). The wall is not in `spines.json#structures`; W0 may promote it in a later revision.
 
-### Open items for W0 / W1
+## 11. Environment skips
 
-- **W0:** record leg B as a closed terrace edge in the next schema revision, or promote `hk026:proposed_structure:d5_leg_b_retaining_wall` into `spines.json#structures` with a schema revision row when structures may be added. This lane does not edit shared plan files.
-- **W1:** adopt the wall geometry when the terraces are built; the 1.2 m thickness and the 0.1 → 6.0 m profile match the existing west wall so the two can be detailed as one system.
-- Leg A (`z=256`, `x[-384,384)`) carries the D1/D2/D3 approach ports; leg C (`z=384`, `x[384,896)`) carries the three wan-chai-mid-levels ports. Both are frozen W0 geometry and are not edited here.
-- The reconciliation of the eight D-survey border proposals is filed once for all five districts in [w0_port_reconciliation.json](w0_port_reconciliation.json).
+Full list: [environment_skip.md](../../../../../../captures/v026/mid_levels/environment_skip.md). Declared, not executed: podium uphill-entry/lower-exit walk; A-lane return drive wheel contact; landmark reappearance; L-border walk/drive; the three precision captures; sign-on/off; “after” metric values (proposal, not a build).
+
+## 12. Local verification
+
+`python3 verify.py` recomputes the footprint, chunk count, parcel areas and clearances, profile grades, the 11 signed port copies against `ports.json`, both-side crossing tests, the 16 chunk-detail rows, the service lanes and ramps, the drive replay, the cost split and the evidence files from the frozen `spines.json` / `ports.json`.
+
+Last run: **567 checks, PASS** (contract baseline 105 preserved, including the leg-B closure checks; W3 adds the rest). Output: [verify_output.txt](../../../../../../captures/v026/mid_levels/verify_output.txt).
+
+## 13. Open items for W0 / W1 / W4
+
+- **W0:** settle the brief/frozen-graph footprint text; record leg B as a closed terrace edge or promote `d5_leg_b_retaining_wall` in a later schema revision. This lane does not edit shared plan files.
+- **W1:** adopt the stepped foundation, the three 0.1 m service lanes and the R4-under-A-lane stacked crossing when the terraces are built.
+- **W4 / W3:** add a sign-emission toggle so the sign-on/off pair can be captured; then run the five poses and the drive replay on a GPU host.

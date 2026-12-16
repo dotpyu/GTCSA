@@ -19,6 +19,7 @@ LIM = SCHEMA['limits']
 EDGES = {e['id']: e for e in S['edges']}
 PORTS = {p['id']: p for p in P['ports']}
 PAIRS = {p['id']: p for p in P['pairs']}
+CHUNKS_BY_ID = {c['id']: c for c in S['chunks']}
 BOUNDS = {}
 for d in S['districts']:
     BOUNDS[d['id'].split(':')[-1]] = [[a[0], a[1], b[0], b[1]] for a, b in d['envelopes']]
@@ -443,6 +444,188 @@ for key, way in DIRECTION.items():
             else (mm['after_proposed'] >= mm['before_measured'])
         check('baseline metric moves the right way ' + key, good,
               '%s -> %s' % (mm['before_measured'], mm['after_proposed']))
+
+# ---------------------------------------------------------------- F2 port signature copy
+SRC_PORTS = [p for p in P['ports'] if name in (p['owner_district'], *p['affected_districts'])]
+check('district port copy keeps every bound port in ports.json revision-2 order',
+      [p['id'] for p in DJ['ports']] == [p['id'] for p in SRC_PORTS],
+      '%d vs %d' % (len(DJ['ports']), len(SRC_PORTS)))
+for sp in SRC_PORTS:
+    dp = next((p for p in DJ['ports'] if p['id'] == sp['id']), None)
+    tag = sp['id'].split(':')[-1]
+    check('port copy status/signed_by/signed_at ' + tag,
+          dp is not None and dp['status'] == sp['status'] and dp['signed_by'] == sp['signed_by']
+          and dp['signed_at'] == sp['signed_at'],
+          '' if dp is None else '%s %s %s' % (dp['status'], dp['signed_by'], dp['signed_at']))
+    same = dp is not None and all(dp[k] == sp[k] for k in ('pos', 'tangent', 'yaw_deg', 'grade_pct', 'clear_width_m'))
+    check('port copy pos/tangent/yaw/grade/width ' + tag, same,
+          '' if same else 'copy differs from ports.json')
+
+# ---------------------------------------------------------------- 16 chunk detail rows
+DET = DJ.get('chunk_detail', [])
+check('chunk detail has one row per owned chunk', len(DET) == len(chunks), '%d rows' % len(DET))
+REQ_RECIPES = {'crescent_podium', 'stepped_terrace', 'perforated_megablock', 'recessed_service_base'}
+DET_BY_CHUNK = {d['chunk']: d for d in DET}
+built = 0
+painted = 0
+for c in chunks:
+    d = DET_BY_CHUNK.get(c['id'])
+    x, z = c['coord'][0] * 128, c['coord'][1] * 128
+    check('chunk detail row exists ' + c['id'].split(':')[-1], d is not None)
+    if not d:
+        continue
+    check('chunk detail rect matches coord ' + c['id'].split(':')[-1],
+          d['rect_xz'] == [x, z, x + 128, z + 128], str(d['rect_xz']))
+    check('chunk detail rectangle label ' + c['id'].split(':')[-1],
+          d['rectangle'] == ('A' if z == 256 else 'B'), d['rectangle'])
+    if d['building']:
+        built += 1
+        par = next((p for p in DJ['parcels'] if p['id'] == d['building']), None)
+        check('chunk detail building exists ' + c['id'].split(':')[-1], par is not None, str(d['building']))
+        if par:
+            check('chunk detail building sits in its chunk ' + c['id'].split(':')[-1],
+                  all(x <= q[0] <= x + 128 and z <= q[1] <= z + 128 for q in par['polygon_xz']))
+            check('chunk detail recipe is a W3 kit id ' + c['id'].split(':')[-1], d['recipe'] in REQ_RECIPES, d['recipe'])
+            check('chunk detail lower door at 0.1 m ' + c['id'].split(':')[-1], abs(d['lower_door_xyz'][1] - 0.1) <= 1e-9)
+            check('chunk detail upper door at 6.0 m ' + c['id'].split(':')[-1], abs(d['upper_door_xyz'][1] - 6.0) <= 1e-9)
+            check('chunk detail two street levels ' + c['id'].split(':')[-1],
+                  abs((d['upper_door_xyz'][1] - d['lower_door_xyz'][1]) - 5.9) <= 1e-9)
+            check('chunk detail stepped foundation ' + c['id'].split(':')[-1],
+                  d['foundation']['bottom_y_m'] == -8.0 and d['foundation']['step_y_m'] == 0.1
+                  and d['foundation']['top_y_m'] == 6.0 and d['foundation']['stepped'] is True)
+            check('chunk detail retaining edge ' + c['id'].split(':')[-1],
+                  d['retaining_wall']['base_y_m'] == 0.1 and d['retaining_wall']['top_y_m'] == 6.0
+                  and d['retaining_wall']['thickness_m'] == 1.2 and d['retaining_wall']['openings'] == 1)
+            check('chunk detail dock is 6 m at 0.1 m ' + c['id'].split(':')[-1],
+                  d['service_dock']['width_m'] == 6.0 and d['service_dock']['level_y_m'] == 0.1)
+    else:
+        painted += 1
+        check('open-space chunk stays building-free ' + c['id'].split(':')[-1],
+              d['disposition'] == 'public_open_space' and d['recipe'] == 'terrace_park', d['recipe'])
+check('12 two-level buildings across 12 reworked chunks', built == 12 and painted == 4, '%d/%d' % (built, painted))
+check('parcel count matches the detailed buildings', len(DJ['parcels']) == built, '%d' % len(DJ['parcels']))
+
+# ---------------------------------------------------------------- service lanes and ramps
+LANES = DJ.get('service_lanes', [])
+check('three lower service lanes', len(LANES) == 3, '%d' % len(LANES))
+
+
+def seg_dist2d(p, a, b):
+    return seg_dist(p, a, b)[0]
+
+
+for ln in LANES:
+    tag = ln['id'].split(':')[-1]
+    check('service lane width is 6 m ' + tag, ln['width_m'] == 6.0)
+    check('service lane sits at 0.1 m ' + tag, ln['level_y_m'] == 0.1)
+    check('service lane stays inside the footprint ' + tag,
+          all(inside(q[0], q[1], DJ['footprint']['bounds']) for q in ln['polyline_xz']))
+    check('service lane does not cross leg B ' + tag,
+          not any(q[0] >= 384.0 and 256.0 <= q[1] < 384.0 for q in ln['polyline_xz']))
+    rp = ln['ramp']
+    run = math.hypot(rp['polyline_xz'][-1][0] - rp['polyline_xz'][0][0],
+                     rp['polyline_xz'][-1][1] - rp['polyline_xz'][0][1])
+    check('service ramp run is 72 m ' + tag, abs(run - 72.0) <= 0.05, '%.2f' % run)
+    check('service ramp grade is 8.19 % ' + tag,
+          abs(100.0 * (rp['to_y_m'] - rp['from_y_m']) / 72.0 - rp['grade_pct']) <= 0.05,
+          '%.4f' % (100.0 * (rp['to_y_m'] - rp['from_y_m']) / 72.0))
+    check('service ramp climbs 0.1 to 6.0 m ' + tag, rp['from_y_m'] == 0.1 and rp['to_y_m'] == 6.0)
+    check('service ramp stays inside the footprint ' + tag,
+          all(inside(q[0], q[1], DJ['footprint']['bounds']) for q in rp['polyline_xz']))
+    check('service lane is not on leg B ' + tag, not any(
+        a[0] == b[0] == 384.0 and 256.0 <= min(a[1], b[1]) < 384.0
+        for a, b in zip(ln['polyline_xz'], ln['polyline_xz'][1:])))
+    # every building door must meet its lane (or its own short dock) within 3 m
+    docked = []
+    for d in DET:
+        if d.get('building') and d['service_dock'] and d['service_dock']['connects_to'] == ln['id']:
+            end = d['service_dock']['polyline_xz'][-1]
+            near = min(seg_dist2d(tuple(end), tuple(a), tuple(b))
+                       for a, b in zip(ln['polyline_xz'], ln['polyline_xz'][1:]))
+            docked.append(near <= 3.0)
+            door = d['lower_door_xyz']
+            if d['service_dock']['polyline_xz']:
+                first = d['service_dock']['polyline_xz'][0]
+                docked.append(math.hypot(door[0] - first[0], door[2] - first[1]) <= 3.0)
+    check('every docked building meets its lane ' + tag, bool(docked) and all(docked), '%d joins' % len(docked))
+
+# ---------------------------------------------------------------- recipes and cost
+RECIPES = DJ.get('recipes', [])
+check('recipe table covers every building', len(RECIPES) == built, '%d rows' % len(RECIPES))
+for r in RECIPES:
+    check('recipe id is a W3 kit id ' + r['parcel'].split(':')[-1], r['recipe'] in REQ_RECIPES, r['recipe'])
+    check('recipe keeps a 0.1/6.0 m level pair ' + r['parcel'].split(':')[-1], r['levels_m'] == [0.1, 6.0])
+    check('recipe cost is positive ' + r['parcel'].split(':')[-1], r['high_tris'] > 0 and r['hlod_tris'] > 0)
+CO = DJ.get('cost', {})
+check('cost splits both footprint rectangles', set(CO.get('rectangles', {})) == {'A', 'B'})
+check('cost total buildings equals the building count', CO.get('total', {}).get('buildings') == built)
+check('cost high triangles equal the recipe sum',
+      CO.get('total', {}).get('high_tris') == sum(r['high_tris'] for r in RECIPES))
+check('cost HLOD triangles equal the recipe sum',
+      CO.get('total', {}).get('hlod_tris') == sum(r['hlod_tris'] for r in RECIPES))
+check('cost batches stay inside the 64-submission budget', CO.get('total', {}).get('batches', 999) <= 64,
+      str(CO.get('total', {}).get('batches')))
+check('every parcel HLOD stays inside 1500 triangles', CO.get('total', {}).get('max_parcel_hlod_tris', 9999) <= 1500)
+for rect in ('A', 'B'):
+    exp_b = sum(1 for r in RECIPES if CHUNKS_BY_ID[r['chunk']]['coord'][1] == (2 if rect == 'A' else 3))
+    got = CO['rectangles'][rect]
+    check('cost rectangle %s building count' % rect, got['buildings'] == exp_b, '%d vs %d' % (got['buildings'], exp_b))
+    check('cost rectangle %s triangles sum' % rect,
+          got['high_tris'] == sum(r['high_tris'] for r in RECIPES if CHUNKS_BY_ID[r['chunk']]['coord'][1] == (2 if rect == 'A' else 3)))
+
+# ---------------------------------------------------------------- drive replay and elevation transitions
+DR = DJ.get('drive_route')
+check('drive route recorded', DR is not None)
+if DR:
+    pts = DR['points_xz']; st = DR['stations_m']; lv = DR['levels_m']
+    check('drive route counts agree', len(pts) == len(st) == len(lv), '%d/%d/%d' % (len(pts), len(st), len(lv)))
+    check('drive route starts at station 0', st[0] == 0.0)
+    check('drive route stations increase', all(b > a for a, b in zip(st, st[1:])))
+    rec = [0.0]
+    for a, b in zip(pts, pts[1:]):
+        rec.append(rec[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+    check('drive route stations equal measured distances',
+          max(abs(x - y) for x, y in zip(st, rec)) <= 0.15,
+          'max delta %.3f m' % max(abs(x - y) for x, y in zip(st, rec)))
+    check('drive route stays inside the footprint', all(inside(p[0], p[1], DJ['footprint']['bounds']) for p in pts))
+    check('drive route descends and climbs 5.9 m',
+          lv[0] == 6.0 and min(lv) == 0.1 and lv[-1] == 6.0 and abs((lv[0] - lv[1]) - 5.9) <= 1e-9, str(lv))
+    check('drive route declares the engine skip', DR.get('engine_skipped') is True)
+
+# ---------------------------------------------------------------- metrics split by rectangle
+BY = DJ.get('metrics', {}).get('by_rectangle', {})
+check('metrics split both rectangles', set(BY) == {'A', 'B'})
+for rect in ('A', 'B'):
+    r = BY.get(rect, {})
+    check('metrics rectangle %s bounds' % rect, r.get('bounds') == DJ['footprint']['bounds'][0 if rect == 'A' else 1])
+    rows = [x for x in FR if x['district'] == name and (x['chunk'][1] == 2) == (rect == 'A')]
+    cov = sum(x['covered_frontage_m'] for x in rows)
+    bui = sum(x['buildable_frontage_m'] for x in rows)
+    check('rectangle %s blank baseline recomputes' % rect,
+          abs(r['longest_blank_eligible_frontage_m']['before_measured'] - max(x['longest_blank_m'] for x in rows)) <= 0.01)
+    check('rectangle %s served baseline recomputes' % rect,
+          abs(r['pct_frontage_served_by_doors_or_active_uses']['before_measured'] - 100.0 * cov / bui) <= 0.01)
+    check('rectangle %s metrics move the right way' % rect,
+          r['longest_blank_eligible_frontage_m']['after_proposed'] <= r['longest_blank_eligible_frontage_m']['before_measured']
+          and r['pct_frontage_served_by_doors_or_active_uses']['after_proposed'] >= r['pct_frontage_served_by_doors_or_active_uses']['before_measured']
+          and r['playable_level_changes']['after_proposed'] >= r['playable_level_changes']['before_measured']
+          and r['distinct_silhouettes']['after_proposed'] >= r['distinct_silhouettes']['before_measured']
+          and r['public_dead_ends']['after_proposed'] <= r['public_dead_ends']['before_measured'])
+
+# ---------------------------------------------------------------- precision poses
+POSES = DJ.get('precision_poses', [])
+ids = [p['id'] for p in POSES]
+for want in ('backlit_low_angle', 'reverse_service', 'camera_height_walkthrough', 'signs_on', 'signs_off'):
+    check('precision pose present ' + want, want in ids)
+for p in POSES:
+    check('precision pose inside the footprint ' + p['id'], inside(p['pos'][0], p['pos'][2], DJ['footprint']['bounds']),
+          str(p['pos']))
+    check('precision pose is marked engine-skipped ' + p['id'], p.get('engine_skipped') is True)
+
+# ---------------------------------------------------------------- evidence files
+REPO = os.path.abspath(os.path.join(PLAN, '..', '..', '..', '..'))
+for rel in DJ.get('captures', {}).get('wave3', []):
+    check('evidence file exists ' + os.path.basename(rel), os.path.exists(os.path.join(REPO, rel)), rel)
 
 print('')
 print('%s: %d checks, %d failed' % (DISTRICT, COUNT[0], len(FAILS)))
