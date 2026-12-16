@@ -113,6 +113,9 @@ pub enum LotSource {
     Reconfigured,
     /// New parcel created on the freed frontage.
     Created,
+    /// D6 infill parcel published by the C2/D6 lot document.  It has no v0.2.3
+    /// legacy id, so it is not a ledger migration row.
+    Filled,
     /// Non-building content parcel (D2).
     Content,
 }
@@ -123,6 +126,7 @@ impl LotSource {
             Self::Base => "base",
             Self::Reconfigured => "reconfigured",
             Self::Created => "created",
+            Self::Filled => "filled",
             Self::Content => "content",
         }
     }
@@ -574,9 +578,14 @@ pub fn base_lots_of(chunk: (i16, i16)) -> Vec<PlanLot> {
         .iter()
         .map(|lot| {
             let archetype = Archetype::parse(&lot.archetype).unwrap_or(Archetype::TongLauShophouse);
+            let filled = lot.id >= entry.fill_from;
             PlanLot {
                 id: lot.id,
-                stable_id: legacy_lot_id(chunk, lot.id),
+                stable_id: if filled {
+                    format!("v024/lot/fill/{}_{}_{}", chunk.0, chunk.1, lot.id)
+                } else {
+                    legacy_lot_id(chunk, lot.id)
+                },
                 chunk,
                 kind: PlanLotKind::Building(archetype),
                 center: Vec2::from(lot.center),
@@ -585,7 +594,11 @@ pub fn base_lots_of(chunk: (i16, i16)) -> Vec<PlanLot> {
                 floors: lot.floors,
                 height_m: lot.height_m,
                 ownership: ownership_of(chunk, Vec2::from(lot.center)),
-                source: LotSource::Base,
+                source: if filled {
+                    LotSource::Filled
+                } else {
+                    LotSource::Base
+                },
                 frontage_station_m: None,
             }
         })
@@ -911,11 +924,14 @@ pub struct ContentPlacement {
     pub id: u32,
 }
 
-/// The eight content parcels required by D2.  Seven serve the reworked seam;
-/// the pier promenade sits on the nearest waterfront chunk (Wan Chai, `(3,-1)`)
-/// because Sheung Wan has no `building_lots == 0` chunk in this slice.  No other
-/// district rule is propagated here.
-pub const CONTENT_PLACEMENTS: [ContentPlacement; 8] = [
+/// The seven content parcels of the reworked Des Voeux seam.
+///
+/// D6 moved every other generated chunk's facility into the committed lot
+/// document (`facilities` rows written by `tools/build_hk_chunks.py`), so the
+/// waterfront pier now arrives through the same path as the parks and civic
+/// facilities instead of being a one-off authored placement.  These seven stay
+/// in the street frame because the seam corridor is re-aligned by this module.
+pub const CONTENT_PLACEMENTS: [ContentPlacement; 7] = [
     ContentPlacement {
         stable_id: "v024/facility/pocket_park_seam",
         kind: ContentKind::PocketPark,
@@ -978,15 +994,6 @@ pub const CONTENT_PLACEMENTS: [ContentPlacement; 8] = [
         center: (0.0, 0.0),
         size: (6.0, 6.0),
         id: 106,
-    },
-    ContentPlacement {
-        stable_id: "v024/facility/pier_promenade_wan_chai",
-        kind: ContentKind::PierPromenade,
-        chunk: (3, -1),
-        street_frame: None,
-        center: (512.0, -60.0),
-        size: (60.0, 12.0),
-        id: 100,
     },
 ];
 
@@ -1163,7 +1170,7 @@ fn street_point(street: &Street, station: f32, lateral: f32) -> Vec3 {
 }
 
 fn content_lots(street: &Street) -> Vec<PlanLot> {
-    CONTENT_PLACEMENTS
+    let mut out: Vec<PlanLot> = CONTENT_PLACEMENTS
         .iter()
         .map(|placement| {
             let (center, yaw_rad, frontage) = match placement.street_frame {
@@ -1195,6 +1202,104 @@ fn content_lots(street: &Street) -> Vec<PlanLot> {
                 frontage_station_m: frontage,
             }
         })
+        .collect();
+    out.extend(document_facilities());
+    out
+}
+
+/// Every D6 facility published by the committed lot document.
+///
+/// The generator places one park, plaza, transport or civic parcel per generated
+/// chunk (and pier/park/plaza on the seven waterfront chunks), so the expanded
+/// city is populated by the same deterministic layout pass as its buildings.
+fn document_facilities() -> Vec<PlanLot> {
+    let mut out = Vec::new();
+    for chunk in crate::city_chunks::building_lots().generated_chunks() {
+        let coord = (chunk.cx, chunk.cz);
+        for row in &chunk.facilities {
+            let Some(kind) = row.content_kind() else {
+                continue;
+            };
+            let center = Vec2::from(row.center);
+            out.push(PlanLot {
+                id: row.id,
+                stable_id: format!(
+                    "v024/facility/{}/{}_{}_{}",
+                    kind.id(),
+                    chunk.cx,
+                    chunk.cz,
+                    row.id
+                ),
+                chunk: coord,
+                kind: PlanLotKind::Content(kind),
+                center,
+                size: Vec2::from(row.size),
+                yaw_rad: row.yaw_rad,
+                floors: 1,
+                height_m: kind.height_m(),
+                ownership: ownership_of(coord, center),
+                source: LotSource::Content,
+                frontage_station_m: None,
+            });
+        }
+    }
+    out
+}
+
+/// D6 parcels the seam chunk needs to reach the 20-45% footprint target.
+///
+/// The committed lot document deliberately leaves the signed D5 seam alone; this
+/// module owns its re-cut, so it also owns the two parcels that take the
+/// reworked block from 18.7% to ~22.4% of buildable land.  Both sit in the
+/// chunk's north-west free ground, clear of the revised corridor, the existing
+/// parcels and the seven street-frame facilities (asserted by tests).
+pub const SEAM_FILL_PARCELS: [(&str, Archetype, f32, f32, f32, f32, f32, u16, f32); 2] = [
+    (
+        "v024/lot/fill/-2_-1_0",
+        Archetype::TongLauShophouse,
+        -241.0,
+        -94.0,
+        0.0,
+        18.0,
+        14.0,
+        5,
+        17.4,
+    ),
+    (
+        "v024/lot/fill/-2_-1_1",
+        Archetype::MidRiseResidential,
+        -211.0,
+        -59.0,
+        0.0,
+        18.0,
+        14.0,
+        24,
+        74.5,
+    ),
+];
+
+fn seam_fill_lots() -> Vec<PlanLot> {
+    SEAM_FILL_PARCELS
+        .iter()
+        .map(
+            |(stable_id, archetype, x, z, yaw, width, depth, floors, height)| {
+                let center = Vec2::new(*x, *z);
+                PlanLot {
+                    id: 900,
+                    stable_id: stable_id.to_string(),
+                    chunk: SEAM_CHUNK,
+                    kind: PlanLotKind::Building(*archetype),
+                    center,
+                    size: Vec2::new(*width, *depth),
+                    yaw_rad: *yaw,
+                    floors: *floors,
+                    height_m: *height,
+                    ownership: ownership_of(SEAM_CHUNK, center),
+                    source: LotSource::Created,
+                    frontage_station_m: None,
+                }
+            },
+        )
         .collect()
 }
 
@@ -1392,6 +1497,10 @@ pub struct DensityRow {
     pub building_m2: f32,
     pub footprint_pct: f32,
     pub lots: usize,
+    /// District D6 floor for occupied building lots (0 on a waterfront chunk).
+    pub required_lots: usize,
+    /// Area taken by metamap carriageways, sidewalks and the seam keep-out.
+    pub road_m2: f32,
     pub exceptions: Vec<String>,
 }
 
@@ -1502,6 +1611,7 @@ fn resolved_stable_position(stable_id: &str) -> Option<Vec3> {
     world
         .seam_lots
         .iter()
+        .chain(world.fill.iter())
         .chain(world.content.iter())
         .find(|lot| lot.stable_id == stable_id)
         .map(|lot| Vec3::new(lot.center.x, 0.0, lot.center.y))
@@ -1546,6 +1656,8 @@ pub struct CompiledWorld {
     pub alternatives: Vec<AlignmentScore>,
     pub street: Street,
     pub seam_lots: Vec<PlanLot>,
+    /// D6 parcels added to the seam chunk to clear the density target.
+    pub fill: Vec<PlanLot>,
     pub content: Vec<PlanLot>,
     pub retired: Vec<(u32, String)>,
     pub reconfigured: Vec<u32>,
@@ -1574,10 +1686,12 @@ impl CompiledWorld {
         &self.digest
     }
 
-    /// Every resolved lot of one chunk (buildings, then content).
+    /// Every resolved lot of one chunk (buildings, D6 fill, then content).
     pub fn lots_of(&self, chunk: (i16, i16)) -> Vec<PlanLot> {
         let mut out = if chunk == SEAM_CHUNK {
-            self.seam_lots.clone()
+            let mut lots = self.seam_lots.clone();
+            lots.extend(self.fill.iter().cloned());
+            lots
         } else {
             base_lots_of(chunk)
         };
@@ -1677,6 +1791,7 @@ fn build_world() -> CompiledWorld {
     let alignment = alternatives[chosen_index].clone();
     let street = street_for(&ALTERNATIVES[chosen_index]);
     let resolution = resolve_seam_lots(&street, &base);
+    let fill = seam_fill_lots();
     let content = content_lots(&street);
     let sockets = plan_sockets(&street);
     let lanes = plan_lanes(&street);
@@ -1694,11 +1809,12 @@ fn build_world() -> CompiledWorld {
         });
     }
     building_colliders(&resolution.lots, &mut colliders);
+    building_colliders(&fill, &mut colliders);
     facility_colliders(&content, &mut colliders);
 
     let ledger = build_ledger(&resolution, &street);
     let lane_conflicts = audit_lane_conflicts();
-    let density = build_density(&resolution, &street);
+    let density = build_density(&resolution, &fill, &street);
     let block_audits = vec![
         audit_block(SEAM_CHUNK, &street, &lane_conflicts),
         audit_block(TRIAL_CHUNK, &street, &lane_conflicts),
@@ -1719,7 +1835,7 @@ fn build_world() -> CompiledWorld {
         ));
     }
     exceptions.push(format!(
-        "lane conflicts citywide: {} generated lots overlap a metamap carriageway; only the seam and trial blocks were reworked in this wave",
+        "lane conflicts citywide: {} v0.2.3 parcels overlap a metamap carriageway; every D6-added parcel was rasterised clear of the lanes",
         lane_conflicts.len()
     ));
 
@@ -1728,6 +1844,7 @@ fn build_world() -> CompiledWorld {
         alternatives,
         street,
         seam_lots: resolution.lots,
+        fill,
         content,
         retired: resolution.retired,
         reconfigured: resolution.reconfigured,
@@ -1810,6 +1927,10 @@ fn build_ledger(resolution: &SeamResolution, street: &Street) -> Vec<MigrationRo
 
     for chunk in crate::city_chunks::building_lots().generated_chunks() {
         for lot in &chunk.lots {
+            if lot.id >= chunk.fill_from {
+                // D6 infill is new content, not a migration of a v0.2.3 id.
+                continue;
+            }
             let id = legacy_lot_id((chunk.cx, chunk.cz), lot.id);
             let reconfigured = chunk.cx == SEAM_CHUNK.0
                 && chunk.cz == SEAM_CHUNK.1
@@ -1873,37 +1994,105 @@ fn build_ledger(resolution: &SeamResolution, street: &Street) -> Vec<MigrationRo
     rows
 }
 
-fn corridor_area_in_chunk(street: &Street, chunk: (i16, i16)) -> f32 {
-    let origin = Vec2::new(
-        chunk.0 as f32 * CITY_CHUNK_SIZE_M,
-        chunk.1 as f32 * CITY_CHUNK_SIZE_M,
-    );
-    let mut hits = 0usize;
-    let mut samples = 0usize;
-    let step = 2.0_f32;
-    let mut x = origin.x + step * 0.5;
-    while x < origin.x + CITY_CHUNK_SIZE_M {
-        let mut z = origin.y + step * 0.5;
-        while z < origin.y + CITY_CHUNK_SIZE_M {
-            samples += 1;
-            let (station, lateral) = street.project(Vec2::new(x, z));
-            if station >= street.start_station_m()
-                && station <= street.end_station_m()
-                && lateral.abs() <= street.outer_half_m()
-            {
-                hits += 1;
-            }
-            z += step;
-        }
-        x += step;
+/// D6 grid used to measure buildable land: 4 m cells, matching the layout
+/// generator, plus the 6 m sidewalk the road raster reserves.
+const D6_CELL_M: f64 = 4.0;
+const D6_SIDEWALK_M: f64 = 6.0;
+
+/// D6 district floor for occupied building lots on a buildable chunk.
+pub fn required_lots(district: &str) -> usize {
+    match district {
+        "central" | "sheung_wan" | "wan_chai" => 6,
+        "admiralty" | "mid_levels" => 4,
+        _ => 4,
     }
-    if samples == 0 {
-        return 0.0;
-    }
-    (hits as f32 / samples as f32) * CITY_CHUNK_SIZE_M * CITY_CHUNK_SIZE_M
 }
 
-fn build_density(resolution: &SeamResolution, street: &Street) -> Vec<DensityRow> {
+/// World-aligned raster of every metamap carriageway and its 6 m sidewalk.
+///
+/// This is the "buildable land" mask D6 measures against: a cell is unbuildable
+/// when a lane centreline passes within `lane half width + 6 m` of it, exactly
+/// like `tools/build_hk_chunks.py::rasterise_roads`.
+fn road_mask() -> BTreeSet<(i32, i32)> {
+    let map = city_metamap();
+    let mut blocked = BTreeSet::new();
+    for lane in &map.lanes {
+        let mut points: Vec<(f64, f64)> = lane
+            .control_points
+            .iter()
+            .map(|point| (point[0] as f64, point[2] as f64))
+            .collect();
+        if points.len() < 2 {
+            let Some((start, end)) = map.lane_ends(lane.id) else {
+                continue;
+            };
+            points = vec![
+                (start.x as f64, start.z as f64),
+                (end.x as f64, end.z as f64),
+            ];
+        }
+        let clearance = lane.width_m as f64 * 0.5 + D6_SIDEWALK_M;
+        let reach = (clearance / D6_CELL_M).ceil() as i32 + 1;
+        for pair in points.windows(2) {
+            let (ax, az) = pair[0];
+            let (bx, bz) = pair[1];
+            let length = ((bx - ax).powi(2) + (bz - az).powi(2)).sqrt();
+            let steps = ((length / (D6_CELL_M * 0.5)) as i32).max(1) + 1;
+            for step in 0..=steps {
+                let t = step as f64 / steps as f64;
+                let cx = ax + (bx - ax) * t;
+                let cz = az + (bz - az) * t;
+                let ix = (cx / D6_CELL_M).floor() as i32;
+                let iz = (cz / D6_CELL_M).floor() as i32;
+                for dx in -reach..=reach {
+                    for dz in -reach..=reach {
+                        blocked.insert((ix + dx, iz + dz));
+                    }
+                }
+            }
+        }
+    }
+    blocked
+}
+
+/// Buildable area of one chunk: its 4 m cells clear of every road and, for the
+/// reworked seam, of the revised corridor keep-out.
+fn buildable_area(chunk: (i16, i16), mask: &BTreeSet<(i32, i32)>, street: Option<&Street>) -> f32 {
+    let origin_x = chunk.0 as f64 * CITY_CHUNK_SIZE_M as f64;
+    let origin_z = chunk.1 as f64 * CITY_CHUNK_SIZE_M as f64;
+    let cells = (CITY_CHUNK_SIZE_M as f64 / D6_CELL_M) as i32;
+    let first_x = (origin_x / D6_CELL_M).floor() as i32;
+    let first_z = (origin_z / D6_CELL_M).floor() as i32;
+    let mut free = 0usize;
+    for ix in first_x..first_x + cells {
+        for iz in first_z..first_z + cells {
+            if mask.contains(&(ix, iz)) {
+                continue;
+            }
+            if let Some(street) = street {
+                let px = ((ix as f64 + 0.5) * D6_CELL_M) as f32;
+                let pz = ((iz as f64 + 0.5) * D6_CELL_M) as f32;
+                let (station, lateral) = street.project(Vec2::new(px, pz));
+                if station >= street.start_station_m()
+                    && station <= street.end_station_m()
+                    && lateral.abs() <= street.keep_out_half_m()
+                {
+                    continue;
+                }
+            }
+            free += 1;
+        }
+    }
+    free as f32 * (D6_CELL_M as f32) * (D6_CELL_M as f32)
+}
+
+fn build_density(
+    resolution: &SeamResolution,
+    fill: &[PlanLot],
+    street: &Street,
+) -> Vec<DensityRow> {
+    let mask = road_mask();
+    let chunk_area = CITY_CHUNK_SIZE_M * CITY_CHUNK_SIZE_M;
     let mut rows = Vec::new();
     for chunk in crate::city_chunks::building_lots().generated_chunks() {
         let coord = (chunk.cx, chunk.cz);
@@ -1913,29 +2102,31 @@ fn build_density(resolution: &SeamResolution, street: &Street) -> Vec<DensityRow
                 .iter()
                 .filter(|lot| lot.is_building())
                 .cloned()
+                .chain(fill.iter().cloned())
                 .collect()
         } else {
             base_lots_of(coord)
         };
-        let chunk_area = CITY_CHUNK_SIZE_M * CITY_CHUNK_SIZE_M;
-        let mut exceptions = Vec::new();
-        let buildable = if chunk.building_lots == 0 {
-            exceptions.push("waterfront: no buildable land".to_string());
-            0.0
+        let waterfront = chunk.building_lots == 0;
+        let required = if waterfront {
+            0
         } else {
-            let corridor = if coord == SEAM_CHUNK {
-                corridor_area_in_chunk(street, coord)
-            } else {
-                0.0
-            };
-            let buildable = (chunk_area - corridor).max(1.0);
-            if corridor > 0.0 {
+            required_lots(&chunk.district)
+        };
+        let mut exceptions = Vec::new();
+        let (buildable, road_m2) = if waterfront {
+            exceptions.push("waterfront: no buildable land".to_string());
+            (0.0, 0.0)
+        } else {
+            let buildable = buildable_area(coord, &mask, (coord == SEAM_CHUNK).then_some(street));
+            let road = (chunk_area - buildable).max(0.0);
+            if coord == SEAM_CHUNK {
                 exceptions.push(format!(
-                    "corridor keep-out consumes {:.0} m2 of the chunk",
-                    corridor
+                    "corridor keep-out and sidewalks consume {:.0} m2 of the chunk",
+                    road
                 ));
             }
-            buildable
+            (buildable, road)
         };
         let building: f32 = lots.iter().map(PlanLot::footprint_m2).sum();
         let pct = if buildable > 0.0 {
@@ -1943,11 +2134,25 @@ fn build_density(resolution: &SeamResolution, street: &Street) -> Vec<DensityRow
         } else {
             0.0
         };
-        if buildable > 0.0 && !(20.0..=45.0).contains(&pct) {
-            exceptions.push(format!(
-                "building footprint {:.1}% is outside the 20-45% target",
-                pct
-            ));
+        if !waterfront {
+            if lots.len() < required {
+                exceptions.push(format!(
+                    "{} occupied lots is below the {} D6 floor",
+                    lots.len(),
+                    required
+                ));
+            }
+            if pct < 20.0 {
+                exceptions.push(format!(
+                    "building footprint {:.1}% is below the 20% target",
+                    pct
+                ));
+            } else if pct > 45.0 {
+                exceptions.push(format!(
+                    "v0.2.3 parcels already cover {:.1}% of buildable land; D6 adds no mass",
+                    pct
+                ));
+            }
         }
         if coord == SEAM_CHUNK && !resolution.retired.is_empty() {
             exceptions.push(format!(
@@ -1962,6 +2167,8 @@ fn build_density(resolution: &SeamResolution, street: &Street) -> Vec<DensityRow
             building_m2: building,
             footprint_pct: pct,
             lots: lots.len(),
+            required_lots: required,
+            road_m2,
             exceptions,
         });
     }
@@ -2259,6 +2466,8 @@ fn build_fixture(world: &CompiledWorld) -> String {
                 "building_m2": q(row.building_m2),
                 "footprint_pct": q(row.footprint_pct),
                 "building_lots": row.lots,
+                "required_lots": row.required_lots,
+                "road_m2": q(row.road_m2),
                 "exceptions": row.exceptions,
             })
         })
@@ -2293,6 +2502,7 @@ fn build_fixture(world: &CompiledWorld) -> String {
         .collect();
 
     let mut lots: Vec<Value> = world.seam_lots.iter().map(lot_json).collect();
+    lots.extend(world.fill.iter().map(lot_json));
     lots.extend(world.content.iter().map(lot_json));
     lots.sort_by(|a, b| {
         a["id"]
@@ -2329,6 +2539,19 @@ fn build_fixture(world: &CompiledWorld) -> String {
             "alternatives": world.alternatives.iter().map(|score| score.to_json(score.id == world.alignment.id)).collect::<Vec<_>>(),
         },
         "street": street_json,
+        "density_contract": {
+            "min_occupied_lots": {
+                "central": 6,
+                "sheung_wan": 6,
+                "wan_chai": 6,
+                "admiralty": 4,
+                "mid_levels": 4,
+            },
+            "footprint_min": 0.20,
+            "footprint_max": 0.45,
+            "buildable_definition": "chunk 4 m cells clear of every metamap lane and its 6 m sidewalk, minus the revised seam keep-out",
+            "waterfront_exception": "building_lots == 0 chunks keep a quay and receive pier/park facilities instead of buildings",
+        },
         "lots": lots,
         "lanes": lanes,
         "stops": stops,
@@ -2880,10 +3103,15 @@ mod tests {
         let target = stop.target.as_deref().expect("stop alias target");
         assert!(world.stops.iter().any(|candidate| candidate.id == target));
         assert!(resolve_world_anchor(target).is_some());
-        // Every base lot id is accounted for exactly once.
+        // Every v0.2.3 base lot id is accounted for exactly once.  D6 infill
+        // lots are new content with `v024/lot/fill/...` ids, so they are not
+        // legacy migration rows.
         let mut seen = std::collections::BTreeSet::new();
         for chunk in crate::city_chunks::building_lots().generated_chunks() {
             for lot in &chunk.lots {
+                if lot.id >= chunk.fill_from {
+                    continue;
+                }
                 let id = legacy_lot_id((chunk.cx, chunk.cz), lot.id);
                 assert!(world.ledger_row(&id).is_some(), "{id} missing from ledger");
                 assert!(seen.insert(id));
@@ -3032,7 +3260,11 @@ mod tests {
     #[test]
     fn palette_exposes_the_eight_non_building_content_types() {
         let palette = content_palette();
-        assert_eq!(palette.len(), 8);
+        assert!(
+            palette.len() >= 8,
+            "D6 publishes one facility per generated chunk, got {}",
+            palette.len()
+        );
         for row in &palette {
             assert_eq!(row["kind"], "facility");
             assert!(row["content"].is_string());
@@ -3075,5 +3307,369 @@ mod tests {
                 .iter()
                 .any(|exception| exception.contains("lane conflicts citywide"))
         );
+    }
+
+    #[test]
+    fn d6_density_table_meets_the_plan_targets_or_publishes_a_reason() {
+        let world = compile();
+        assert_eq!(world.density.len(), 56);
+        let mut checked = 0usize;
+        for row in &world.density {
+            let chunk = crate::city_chunks::building_lots()
+                .chunk(row.chunk.0, row.chunk.1)
+                .expect("density row has a lot chunk");
+            if chunk.building_lots == 0 {
+                assert_eq!(row.buildable_m2, 0.0, "{:?}", row.chunk);
+                assert_eq!(row.required_lots, 0);
+                assert!(
+                    row.exceptions
+                        .iter()
+                        .any(|exception| exception.starts_with("waterfront")),
+                    "{:?} is exempt without a waterfront reason",
+                    row.chunk
+                );
+                continue;
+            }
+            checked += 1;
+            assert!(row.buildable_m2 > 0.0, "{:?}", row.chunk);
+            assert_eq!(
+                row.required_lots,
+                required_lots(&row.district),
+                "{:?} floor",
+                row.chunk
+            );
+            assert!(
+                row.lots >= row.required_lots,
+                "{:?} has {} occupied lots, below the {} floor",
+                row.chunk,
+                row.lots,
+                row.required_lots
+            );
+            let legacy_only = chunk.lots.iter().all(|lot| lot.id < chunk.fill_from);
+            if row.footprint_pct > 45.0 {
+                // The only allowed overshoot: the signed v0.2.3 parcels already
+                // cover more than the ceiling, so D6 adds no mass there.
+                assert!(
+                    legacy_only,
+                    "{:?} overshoots 45% with D6 parcels",
+                    row.chunk
+                );
+                assert!(
+                    row.exceptions
+                        .iter()
+                        .any(|exception| exception.contains("v0.2.3 parcels already cover")),
+                    "{:?} overshoots without a reason",
+                    row.chunk
+                );
+            } else {
+                assert!(
+                    (20.0..=45.0).contains(&row.footprint_pct),
+                    "{:?} footprint {:.1}% is outside 20-45%",
+                    row.chunk,
+                    row.footprint_pct
+                );
+                assert!(
+                    !row.exceptions
+                        .iter()
+                        .any(|exception| exception.contains("below the 20%")
+                            || exception.contains("v0.2.3 parcels already cover")),
+                    "{:?} still misses its target: {:?}",
+                    row.chunk,
+                    row.exceptions
+                );
+            }
+            assert!((row.road_m2 + row.buildable_m2 - 16_384.0).abs() < 0.5);
+            // The C2/D6 document and the compiler agree on buildable land,
+            // except for the seam where the compiler also subtracts the revised
+            // corridor keep-out.
+            if row.chunk != SEAM_CHUNK {
+                assert!(
+                    (row.buildable_m2 - chunk.buildable_m2).abs() <= 64.0,
+                    "{:?} buildable {} vs document {}",
+                    row.chunk,
+                    row.buildable_m2,
+                    chunk.buildable_m2
+                );
+            }
+        }
+        assert_eq!(checked, 49, "49 buildable generated chunks measured");
+    }
+
+    #[test]
+    fn d6_every_generated_chunk_is_populated_and_none_has_zero_lots() {
+        let world = compile();
+        for chunk in crate::city_chunks::building_lots().generated_chunks() {
+            let coord = (chunk.cx, chunk.cz);
+            let lots = world.lots_of(coord);
+            assert!(
+                !lots.is_empty(),
+                "generated chunk {coord:?} is still an empty block"
+            );
+            if chunk.building_lots == 0 {
+                assert!(
+                    world.buildings_of(coord).is_empty(),
+                    "waterfront chunk {coord:?} must stay building-free"
+                );
+                assert!(
+                    !world.content_of(coord).is_empty(),
+                    "waterfront chunk {coord:?} has no pier/park facility"
+                );
+            } else {
+                assert!(
+                    world.buildings_of(coord).len() >= required_lots(&chunk.district),
+                    "chunk {coord:?} is under-populated"
+                );
+            }
+            // D6 facilities are `kind = "facility"`, never counted as buildings.
+            for lot in world.content_of(coord) {
+                assert!(!lot.is_building());
+            }
+        }
+        // The four authored hero chunks own no generated content at all.
+        for chunk in crate::city_chunks::building_lots().authored_chunks() {
+            let coord = (chunk.cx, chunk.cz);
+            assert!(world.lots_of(coord).is_empty(), "hero {coord:?} has lots");
+            assert!(
+                world.content_of(coord).is_empty(),
+                "hero {coord:?} has facilities"
+            );
+        }
+    }
+
+    #[test]
+    fn d6_parks_and_civic_facilities_cover_every_district_and_the_palette() {
+        let world = compile();
+        let mut by_district: std::collections::BTreeMap<
+            String,
+            std::collections::BTreeSet<&'static str>,
+        > = std::collections::BTreeMap::new();
+        for lot in &world.content {
+            let PlanLotKind::Content(kind) = lot.kind else {
+                continue;
+            };
+            by_district
+                .entry(district_label(lot.chunk))
+                .or_default()
+                .insert(kind.id());
+        }
+        for district in [
+            "Central",
+            "Sheung Wan",
+            "Admiralty",
+            "Wan Chai",
+            "Mid-Levels",
+        ] {
+            let kinds = by_district
+                .get(district)
+                .unwrap_or_else(|| panic!("{district} has no facilities"));
+            assert!(
+                kinds
+                    .iter()
+                    .any(|kind| matches!(*kind, "pocket_park" | "plaza")),
+                "{district} has no park or plaza"
+            );
+            assert!(
+                kinds.iter().any(|kind| {
+                    matches!(
+                        *kind,
+                        "police_station" | "fire_station" | "clinic" | "public_toilet"
+                    )
+                }),
+                "{district} has no accessible civic facility"
+            );
+        }
+        assert_eq!(world.content_kinds_present().len(), 8);
+        // The editor palette carries every kind with its facility tag.
+        let palette = world.palette();
+        for kind in ContentKind::ALL {
+            let row = palette
+                .iter()
+                .find(|row| row["content"] == kind.id())
+                .unwrap_or_else(|| panic!("{} missing from the palette", kind.id()));
+            assert_eq!(row["kind"], "facility");
+            assert!(row["archetype"].is_null());
+            assert!(row["pos"].is_array());
+            // Every facility samples an existing facade-atlas tile.
+            assert!((kind.atlas_tile() as usize) < 16);
+            assert_eq!(kind.atlas_tile(), kind.primary_material().atlas_tile());
+        }
+    }
+
+    #[test]
+    fn d6_fill_lots_clear_the_corridor_parcels_and_roads() {
+        let world = compile();
+        let street = &world.street;
+        // The two compiler-owned seam fill parcels never touch the signed slice.
+        assert_eq!(world.fill.len(), SEAM_FILL_PARCELS.len());
+        for fill in &world.fill {
+            assert!(!fill.stable_id.contains(",-"), "{}", fill.stable_id);
+            assert_eq!(fill.chunk, SEAM_CHUNK);
+            assert!(fill.is_building());
+            for other in world.seam_lots.iter().chain(world.content.iter()) {
+                assert!(
+                    !polygons_overlap(&fill.corners(), &other.corners()),
+                    "{} overlaps {}",
+                    fill.stable_id,
+                    other.stable_id
+                );
+            }
+            for corner in fill.corners() {
+                let (station, lateral) = street.project(corner);
+                if station >= street.start_station_m() && station <= street.end_station_m() {
+                    assert!(
+                        lateral.abs() > street.keep_out_half_m() + 0.1,
+                        "{} intrudes into the corridor at {lateral:.2} m",
+                        fill.stable_id
+                    );
+                }
+                assert!(
+                    ground_height_at(corner.x, corner.y).is_some(),
+                    "{} stands off the ground plate",
+                    fill.stable_id
+                );
+            }
+        }
+
+        // Document-fed D6 parcels: no overlap with any parcel or facility, and
+        // no carriageway under their footprint.
+        let map = city_metamap();
+        let mut lanes: Vec<(Vec2, Vec2, f32)> = Vec::new();
+        for lane in &map.lanes {
+            let Some((a, b)) = map.lane_ends(lane.id) else {
+                continue;
+            };
+            lanes.push((Vec2::new(a.x, a.z), Vec2::new(b.x, b.z), lane.width_m * 0.5));
+        }
+        for chunk in crate::city_chunks::building_lots().generated_chunks() {
+            let coord = (chunk.cx, chunk.cz);
+            let all = world.lots_of(coord);
+            for lot in &all {
+                // D6-added fill parcels only: the D5 re-cut bays intentionally
+                // share their parent's footprint, and authored content follows
+                // the signed street frame.
+                let parsed_id = lot
+                    .stable_id
+                    .rsplit('/')
+                    .next()
+                    .and_then(|tail| tail.parse::<u32>().ok());
+                let is_fill = lot.stable_id.starts_with("v024/lot/fill/")
+                    || matches!(parsed_id, Some(id) if id >= chunk.fill_from);
+                if !is_fill {
+                    continue;
+                }
+                for other in &all {
+                    if std::ptr::eq(lot, other) || lot.stable_id == other.stable_id {
+                        continue;
+                    }
+                    assert!(
+                        !polygons_overlap(&lot.corners(), &other.corners()),
+                        "{} overlaps {}",
+                        lot.stable_id,
+                        other.stable_id
+                    );
+                }
+                if !lot.is_building() {
+                    continue;
+                }
+                let corners = lot.corners();
+                for i in 0..5 {
+                    for j in 0..5 {
+                        let point = corners[0]
+                            + (corners[1] - corners[0]) * ((i as f32 + 0.5) / 5.0)
+                            + (corners[3] - corners[0]) * ((j as f32 + 0.5) / 5.0);
+                        for (a, b, half) in &lanes {
+                            assert!(
+                                distance_to_segment(point, *a, *b) >= *half,
+                                "{} covers a carriageway",
+                                lot.stable_id
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn d6_hero_chunks_and_every_authored_anchor_are_preserved() {
+        let world = compile();
+        for hero in [(-1, -1), (0, -1), (-1, 0), (0, 0)] {
+            let chunk = crate::city_chunks::building_lots()
+                .chunk(hero.0, hero.1)
+                .expect("hero chunk document");
+            assert!(chunk.authored);
+            assert_eq!(chunk.building_lots, 0);
+            assert!(chunk.lots.is_empty());
+            assert!(chunk.facilities.is_empty());
+            assert!(crate::city_chunks::archetypes::is_hero_chunk(
+                hero.0, hero.1
+            ));
+            assert!(world.lots_of(hero).is_empty());
+            assert!(world.content_of(hero).is_empty());
+        }
+        // Every authored anchor resolves by id to the exact shipped pose.
+        for anchor in crate::map_hk_cyberpunk::EXTRACTION_ANCHORS
+            .iter()
+            .chain(crate::map_hk_cyberpunk::HIGH_VALUE_LOOT_ANCHORS.iter())
+        {
+            let resolved = resolve_world_anchor(anchor.id).expect("anchor resolves");
+            assert_eq!(resolved.pos, anchor.pos, "{} moved", anchor.id);
+            assert_eq!(
+                world.ledger_row(anchor.id).map(|row| row.status),
+                Some(MigrationStatus::Direct)
+            );
+        }
+        for anchor in crate::map_hk_cyberpunk::v022_gta_anchors::all_anchors_raw() {
+            let resolved = resolve_world_anchor(anchor.id).expect("GTA anchor resolves");
+            assert_eq!(resolved.pos, anchor.pos, "{} moved", anchor.id);
+        }
+        // The new D6 lots never alias or retire an authored anchor id.
+        for lot in &world.fill {
+            assert!(resolve_world_anchor(&lot.stable_id).is_some());
+        }
+    }
+
+    #[test]
+    fn d6_regeneration_is_deterministic_and_document_ids_are_stable() {
+        // Two independent compiles produce the same fixture and digest (the
+        // canonical regeneration contract).
+        let first = build_world();
+        let second = build_world();
+        assert_eq!(first.fixture_json(), second.fixture_json());
+        assert_eq!(first.digest(), second.digest());
+        // The committed lot document is what both compiles consumed, and every
+        // D6 lot and facility id is unique across the city.
+        let mut ids = std::collections::BTreeSet::new();
+        for chunk in crate::city_chunks::building_lots().generated_chunks() {
+            for lot in &chunk.lots {
+                assert!(ids.insert(legacy_lot_id((chunk.cx, chunk.cz), lot.id)));
+            }
+            for facility in &chunk.facilities {
+                assert!(ids.insert(format!(
+                    "v024/facility/{}/{}_{}_{}",
+                    facility.kind, chunk.cx, chunk.cz, facility.id
+                )));
+            }
+        }
+        let world = compile();
+        let mut compiled_ids = std::collections::BTreeSet::new();
+        for lot in world
+            .seam_lots
+            .iter()
+            .chain(world.fill.iter())
+            .chain(world.content.iter())
+        {
+            assert!(
+                compiled_ids.insert(lot.stable_id.clone()),
+                "duplicate compiled id {}",
+                lot.stable_id
+            );
+        }
+        let document = crate::city_chunks::building_lots();
+        let expected: usize = document
+            .generated_chunks()
+            .map(|chunk| chunk.lots.len() + chunk.facilities.len())
+            .sum();
+        assert_eq!(ids.len(), expected);
     }
 }

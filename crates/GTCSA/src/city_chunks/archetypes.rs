@@ -29,6 +29,11 @@ pub const STOREY_MODULE_M: f32 = 3.6;
 pub const HLOD_MIN_TRIS: usize = 800;
 /// Far-field triangle ceiling for one chunk HLOD.
 pub const HLOD_MAX_TRIS: usize = 1_500;
+/// Parcels per chunk whose HLOD keeps the crown, podium, sign fin and facade
+/// fins.  D6 density raises some chunks to 20+ lots; the remaining parcels fall
+/// back to the single 28-triangle prism so the far field stays one draw under
+/// [`HLOD_MAX_TRIS`].
+pub const HLOD_DETAILED_LOTS: usize = 10;
 
 // ---------------------------------------------------------------------------
 // Facade materials (the 12 CC0 ambientCG packs, atlas tile order)
@@ -266,6 +271,10 @@ pub struct ContentLotSpec {
     pub center: Vec2,
     pub size: Vec2,
     pub yaw_rad: f32,
+    /// Full street-frame dressing: the seven authored Des Voeux seam parcels.
+    /// Generated expansion facilities use a low-batch massing so one facility
+    /// per chunk does not multiply the far-field draw count.
+    pub rich: bool,
 }
 
 impl ContentLotSpec {
@@ -1605,6 +1614,51 @@ fn paint_content(lot: &ContentLotSpec, chunk_origin: Vec3, out: &mut LotMaterial
         tiled,
     );
 
+    // D6 fills every generated chunk with one facility.  Painting the full
+    // five-material dressing in all 56 chunks multiplies the 130 m facade batch
+    // count past the street budget, so generated facilities keep a readable
+    // three-material silhouette (canopies + benches, or one civic mass).  The
+    // authored seam keeps the full dressing.
+    if !lot.rich {
+        match lot.kind {
+            ContentKind::PocketPark | ContentKind::Plaza | ContentKind::PierPromenade => {
+                for slot in 0..3 {
+                    let x = (slot as f32 - 1.0) * hx * 0.55;
+                    lot_box(
+                        out,
+                        frame,
+                        FacadeMaterial::HkMosaicTileTeal,
+                        Vec3::new(x, 2.4, -hz * 0.3),
+                        Vec3::new(0.9, 0.7, 0.9),
+                        tiled,
+                    );
+                }
+                for slot in 0..2 {
+                    let x = (slot as f32 - 0.5) * hx * 0.8;
+                    lot_box(
+                        out,
+                        frame,
+                        granite,
+                        Vec3::new(x, 0.42, hz * 0.5),
+                        Vec3::new(0.95, 0.14, 0.3),
+                        tiled,
+                    );
+                }
+            }
+            _ => {
+                lot_box(
+                    out,
+                    frame,
+                    lot.kind.primary_material(),
+                    Vec3::new(0.0, h * 0.5, 0.0),
+                    Vec3::new(hx * 0.9, h * 0.5, hz * 0.9),
+                    tiled,
+                );
+            }
+        }
+        return;
+    }
+
     match lot.kind {
         ContentKind::PocketPark => {
             for slot in 0..3 {
@@ -1983,7 +2037,13 @@ fn paint_hlod_content(lot: &ContentLotSpec, chunk_origin: Vec3, out: &mut MeshBu
 // Chunk HLOD: one mesh, one atlas, 800..=1500 triangles
 // ---------------------------------------------------------------------------
 
-fn paint_hlod_lot(lot: &LotSpec, chunk_origin: Vec3, lot_count: usize, out: &mut MeshBuilder) {
+fn paint_hlod_lot(
+    lot: &LotSpec,
+    chunk_origin: Vec3,
+    lot_count: usize,
+    detail: bool,
+    out: &mut MeshBuilder,
+) {
     let frame = LotFrame::new(lot, chunk_origin);
     let tile = lot.archetype.primary_material().atlas_tile();
     let mode = UvMode::AtlasIsland(tile);
@@ -1992,14 +2052,20 @@ fn paint_hlod_lot(lot: &LotSpec, chunk_origin: Vec3, lot_count: usize, out: &mut
     let h = frame.half.y;
     let center = frame.center;
 
-    // One chamfered massing prism plus a mechanical crown keeps the HK skyline
-    // silhouette at 28 + 12 triangles per parcel.
+    // One chamfered massing prism keeps the HK skyline silhouette at 28
+    // triangles per parcel.  A D6-dense chunk only spends the extra crown,
+    // podium, sign fin and facade fins on its first
+    // [`HLOD_DETAILED_LOTS`] parcels, so the one-draw far field stays inside
+    // [`HLOD_MAX_TRIS`] no matter how many lots the density target adds.
     push_prism8(
         out,
         center + Vec3::new(0.0, h * 0.5, 0.0),
         Vec3::new(hx, h * 0.5, hz),
         mode,
     );
+    if !detail {
+        return;
+    }
     push_box(
         out,
         center + Vec3::new(0.0, h + 0.5, 0.0),
@@ -2196,8 +2262,14 @@ pub fn build_chunk_mesh_with_content(
     }
 
     let mut hlod = MeshBuilder::default();
-    for lot in lots {
-        paint_hlod_lot(lot, chunk_origin, lots.len(), &mut hlod);
+    for (index, lot) in lots.iter().enumerate() {
+        paint_hlod_lot(
+            lot,
+            chunk_origin,
+            lots.len(),
+            index < HLOD_DETAILED_LOTS,
+            &mut hlod,
+        );
     }
     for lot in content {
         paint_hlod_content(lot, chunk_origin, &mut hlod);
@@ -2587,6 +2659,7 @@ mod tests {
             center: Vec2::new(64.0, 64.0),
             size: Vec2::new(18.0, 12.0),
             yaw_rad: 0.0,
+            rich: true,
         }
     }
 
