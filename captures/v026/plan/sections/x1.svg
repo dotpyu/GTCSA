@@ -21,31 +21,30 @@ text{font-family:Helvetica,Arial,sans-serif;fill:#20302c}
 .scale{stroke:#20302c;stroke-width:2}
 </style>
 <rect width="100%" height="100%" fill="#f7f3e7"/>
-<text x="90.00" y="32.00" class="title">Section X1 / stacked crossing at (236, 96)</text>
-<text x="90.00" y="50.00" class="sub">Three different support IDs. Level changes exist only through the four declared stairs/ramps. Not to scale; heights from plan_v026.</text>
-<path class="grid" d="M90.00 410.00 L840.00 410.00"/>
-<text x="82.00" y="413.00" class="micro" text-anchor="end">0 m</text>
-<path class="grid" d="M90.00 350.00 L840.00 350.00"/>
-<text x="82.00" y="353.00" class="micro" text-anchor="end">3 m</text>
-<path class="grid" d="M90.00 290.00 L840.00 290.00"/>
-<text x="82.00" y="293.00" class="micro" text-anchor="end">6 m</text>
-<path class="grid" d="M90.00 230.00 L840.00 230.00"/>
-<text x="82.00" y="233.00" class="micro" text-anchor="end">9 m</text>
-<path class="grid" d="M90.00 170.00 L840.00 170.00"/>
-<text x="82.00" y="173.00" class="micro" text-anchor="end">12 m</text>
-<path class="grid" d="M90.00 110.00 L840.00 110.00"/>
-<text x="82.00" y="113.00" class="micro" text-anchor="end">15 m</text>
-<path d="M90.00 408.00 L840.00 408.00" stroke="#7f6c58" stroke-width="3"/>
-<text x="94.00" y="402.00" class="micro">freight street x1_freight / 0.1 m</text>
-<rect data-id="hk026:edge:P1" x="121.25" y="268.00" width="687.50" height="13.00" fill="#62c4a8" fill-opacity=".45" stroke="#62c4a8" stroke-width="2"/>
-<text x="140.00" y="278.50" class="label">P1 arcade / 7.1 m</text>
-<rect data-id="hk026:edge:U1" x="121.25" y="128.00" width="687.50" height="24.00" fill="#7aa8ff" fill-opacity=".45" stroke="#7aa8ff" stroke-width="2"/>
-<text x="140.00" y="144.00" class="label">U1 upper road / 14.1 m</text>
-<path d="M452.50 408.00 L452.50 281.00" stroke="#a83a54" stroke-width="1.4"/>
-<text x="457.50" y="346.00" class="micro">6.35 m vehicle clearance</text>
-<path d="M527.50 268.00 L527.50 152.00" stroke="#a83a54" stroke-width="1.4"/>
-<text x="552.50" y="210.00" class="micro" text-anchor="start">5.80 m pedestrian clearance</text>
-<rect class="pier" data-id="hk026:structure:x1_pier_east" x="647.50" y="152.00" width="10" height="278.00"><title>hk026:structure:x1_pier_east</title></rect>
-<rect class="pier" data-id="hk026:structure:x1_pier_west" x="-102.50" y="152.00" width="10" height="278.00"><title>hk026:structure:x1_pier_west</title></rect>
-<text x="90.00" y="502.00" class="micro">Clear volumes are checked along the whole swept envelope, not only at the crossing centre. Piers stay outside the freight and P1 envelopes.</text>
+<text x="90.00" y="32.00" class="title">Section X1 / stacked crossing at (236.00, 96.00)</text>
+<text x="90.00" y="50.00" class="sub">3 different support IDs. Level changes exist only through the 4 declared stairs/ramps. Not to scale; heights from plan_v026.</text>
+<path class="grid" d="M90.00 410.11 L840.00 410.11"/>
+<text x="82.00" y="413.11" class="micro" text-anchor="end">0 m</text>
+<path class="grid" d="M90.00 350.44 L840.00 350.44"/>
+<text x="82.00" y="353.44" class="micro" text-anchor="end">3 m</text>
+<path class="grid" d="M90.00 290.77 L840.00 290.77"/>
+<text x="82.00" y="293.77" class="micro" text-anchor="end">6 m</text>
+<path class="grid" d="M90.00 231.10 L840.00 231.10"/>
+<text x="82.00" y="234.10" class="micro" text-anchor="end">9 m</text>
+<path class="grid" d="M90.00 171.44 L840.00 171.44"/>
+<text x="82.00" y="174.44" class="micro" text-anchor="end">12 m</text>
+<path class="grid" d="M90.00 111.77 L840.00 111.77"/>
+<text x="82.00" y="114.77" class="micro" text-anchor="end">15 m</text>
+<path data-id="hk026:edge:x1_freight" d="M90.00 408.12 L840.00 408.12" stroke="#7f6c58" stroke-width="3"><title>hk026:edge:x1_freight | ground 0.10 m</title></path>
+<text x="94.00" y="402.12" class="micro">x1_freight ground / 0.10 m</text>
+<rect id="hk026:edge:P1:deck" data-id="hk026:edge:P1" x="121.25" y="268.90" width="687.50" height="12.93" fill="#62c4a8" fill-opacity=".45" stroke="#62c4a8" stroke-width="2"><title>hk026:edge:P1 | arcade 6.45..7.10 m</title></rect>
+<text x="140.00" y="279.36" class="label">P1 arcade / 7.10 m</text>
+<rect id="hk026:edge:U1:deck" data-id="hk026:edge:U1" x="121.25" y="129.67" width="687.50" height="23.87" fill="#7aa8ff" fill-opacity=".45" stroke="#7aa8ff" stroke-width="2"><title>hk026:edge:U1 | upper 12.90..14.10 m</title></rect>
+<text x="140.00" y="145.60" class="label">U1 upper / 14.10 m</text>
+<path data-clearance-under="hk026:edge:P1" data-clearance-over="hk026:edge:x1_freight" d="M371.25 408.12 L371.25 281.82" stroke="#a83a54" stroke-width="1.4"><title>6.35 m vehicle clearance</title></path>
+<text x="377.25" y="344.97" class="micro">6.35 m vehicle clearance</text>
+<path data-clearance-under="hk026:edge:U1" data-clearance-over="hk026:edge:P1" d="M446.25 268.90 L446.25 153.54" stroke="#a83a54" stroke-width="1.4"><title>5.80 m pedestrian clearance</title></path>
+<text x="452.25" y="211.22" class="micro">5.80 m pedestrian clearance</text>
+<rect class="pier" id="hk026:structure:x1_pier_east" data-id="hk026:structure:x1_pier_east" x="660.00" y="153.54" width="10" height="276.46"><title>hk026:structure:x1_pier_east</title></rect>
+<text x="90.00" y="502.00" class="micro">Clear volumes are checked along the whole swept envelope, not only at the crossing centre. Piers stay outside the freight and lowest-deck envelopes.</text>
 </svg>

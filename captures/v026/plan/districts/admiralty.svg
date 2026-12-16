@@ -23,106 +23,116 @@ text{font-family:Helvetica,Arial,sans-serif;fill:#20302c}
 <rect width="100%" height="100%" fill="#f7f3e7"/>
 <text x="54.00" y="30.00" class="title">Admiralty / d3 / 8 chunks</text>
 <text x="54.00" y="47.00" class="sub">Envelope [[[128, -256], [384, 256]]] | datum 0.1 m | IDs resolve to plan_v026</text>
-<g id="districts" data-layer="districts">
-<rect id="hk026:district:admiralty" x="349.94" y="69.88" width="280.12" height="560.23" fill="#5b7392" fill-opacity=".24" stroke="#5b7392" stroke-width="1.4"/>
+<g id="districts" data-layer="districts" data-toggle="district" class="layer">
+<title>districts layer</title>
+<rect id="hk026:district:admiralty:env0" data-id="hk026:district:admiralty" x="349.94" y="69.88" width="280.12" height="560.23" fill="#5b7392" fill-opacity=".24" stroke="#5b7392" stroke-width="1.4"><title>Admiralty | envelope 1 of 1</title></rect>
 </g>
-<g id="open-spaces" data-layer="open-spaces">
+<g id="open-spaces" data-layer="open-spaces" data-toggle="open-space" class="layer">
+<title>open-spaces layer</title>
 
 </g>
-<g id="exclusions" data-layer="exclusions">
+<g id="exclusions" data-layer="exclusions" data-toggle="exclusion" class="layer">
+<title>exclusions layer</title>
 <rect id="hk026:chunk:2,-2" data-id="hk026:chunk:2,-2" class="chunk-area" x="490.00" y="69.88" width="140.06" height="140.06" fill="#b6544c" fill-opacity="0.30" stroke="#b6544c" stroke-width="1"><title>hk026:chunk:2,-2 | excluded | As-built zero eligible land in building_lots.json (waterfront or infrastructure reservation); v0.2.6 adds no parcels here.</title></rect>
 </g>
-<g id="parcels" data-layer="parcels">
-<circle class="parcel" cx="471.73" cy="182.26" r="1.5"/>
-<circle class="parcel" cx="374.45" cy="178.54" r="1.5"/>
-<circle class="parcel" cx="363.95" cy="103.37" r="1.5"/>
-<circle class="parcel" cx="441.86" cy="161.80" r="1.5"/>
-<circle class="parcel" cx="430.91" cy="188.06" r="1.5"/>
-<circle class="parcel" cx="474.68" cy="159.61" r="1.5"/>
-<circle class="parcel" cx="378.94" cy="243.21" r="1.5"/>
-<circle class="parcel" cx="460.68" cy="324.29" r="1.5"/>
-<circle class="parcel" cx="406.95" cy="325.93" r="1.5"/>
-<circle class="parcel" cx="371.83" cy="301.86" r="1.5"/>
-<circle class="parcel" cx="448.42" cy="234.01" r="1.5"/>
-<circle class="parcel" cx="582.02" cy="318.38" r="1.5"/>
-<circle class="parcel" cx="532.24" cy="285.33" r="1.5"/>
-<circle class="parcel" cx="542.96" cy="233.69" r="1.5"/>
-<circle class="parcel" cx="588.48" cy="279.97" r="1.5"/>
-<circle class="parcel" cx="568.78" cy="242.77" r="1.5"/>
-<circle class="parcel" cx="376.31" cy="374.40" r="1.5"/>
-<circle class="parcel" cx="476.76" cy="432.83" r="1.5"/>
-<circle class="parcel" cx="381.67" cy="433.27" r="1.5"/>
-<circle class="parcel" cx="463.74" cy="409.09" r="1.5"/>
-<circle class="parcel" cx="428.72" cy="376.26" r="1.5"/>
-<circle class="parcel" cx="508.71" cy="376.59" r="1.5"/>
-<circle class="parcel" cx="565.06" cy="443.23" r="1.5"/>
-<circle class="parcel" cx="521.51" cy="436.88" r="1.5"/>
-<circle class="parcel" cx="564.41" cy="380.64" r="1.5"/>
-<circle class="parcel" cx="588.48" cy="409.09" r="1.5"/>
-<circle class="parcel" cx="595.04" cy="428.78" r="1.5"/>
-<circle class="parcel" cx="509.70" cy="409.09" r="1.5"/>
-<circle class="parcel" cx="415.59" cy="538.42" r="1.5"/>
-<circle class="parcel" cx="433.76" cy="584.82" r="1.5"/>
-<circle class="parcel" cx="388.02" cy="509.21" r="1.5"/>
-<circle class="parcel" cx="452.80" cy="509.75" r="1.5"/>
-<circle class="parcel" cx="369.64" cy="549.14" r="1.5"/>
-<circle class="parcel" cx="448.42" cy="553.52" r="1.5"/>
-<circle class="parcel" cx="593.95" cy="568.95" r="1.5"/>
-<circle class="parcel" cx="551.06" cy="597.29" r="1.5"/>
-<circle class="parcel" cx="543.29" cy="509.43" r="1.5"/>
-<circle class="parcel" cx="581.91" cy="518.51" r="1.5"/>
-<circle class="parcel" cx="507.51" cy="555.71" r="1.5"/>
-<circle class="parcel" cx="616.93" cy="560.09" r="1.5"/>
+<g id="parcels" data-layer="parcels" data-toggle="parcel" class="layer">
+<title>parcels layer</title>
+<circle class="parcel" data-id="as-built:parcel:1,-2:0" cx="471.73" cy="182.26" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,-2:1" cx="374.45" cy="178.54" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,-2:2" cx="363.95" cy="103.37" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,-2:3" cx="441.86" cy="161.80" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,-2:4" cx="430.91" cy="188.06" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,-2:5" cx="474.68" cy="159.61" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,-1:0" cx="378.94" cy="243.21" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,-1:1" cx="460.68" cy="324.29" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,-1:2" cx="406.95" cy="325.93" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,-1:3" cx="371.83" cy="301.86" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,-1:4" cx="448.42" cy="234.01" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,-1:0" cx="582.02" cy="318.38" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,-1:1" cx="532.24" cy="285.33" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,-1:2" cx="542.96" cy="233.69" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,-1:3" cx="588.48" cy="279.97" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,-1:4" cx="568.78" cy="242.77" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,0:0" cx="376.31" cy="374.40" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,0:1" cx="476.76" cy="432.83" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,0:2" cx="381.67" cy="433.27" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,0:3" cx="463.74" cy="409.09" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,0:4" cx="428.72" cy="376.26" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,0:0" cx="508.71" cy="376.59" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,0:1" cx="565.06" cy="443.23" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,0:2" cx="521.51" cy="436.88" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,0:3" cx="564.41" cy="380.64" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,0:4" cx="588.48" cy="409.09" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,0:5" cx="595.04" cy="428.78" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,0:6" cx="509.70" cy="409.09" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,1:0" cx="415.59" cy="538.42" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,1:1" cx="433.76" cy="584.82" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,1:2" cx="388.02" cy="509.21" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,1:3" cx="452.80" cy="509.75" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,1:4" cx="369.64" cy="549.14" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:1,1:5" cx="448.42" cy="553.52" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,1:0" cx="593.95" cy="568.95" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,1:1" cx="551.06" cy="597.29" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,1:2" cx="543.29" cy="509.43" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,1:3" cx="581.91" cy="518.51" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,1:4" cx="507.51" cy="555.71" r="1.5"/>
+<circle class="parcel" data-id="as-built:parcel:2,1:5" cx="616.93" cy="560.09" r="1.5"/>
 </g>
-<g id="structures" data-layer="structures">
-<path class="wall" d="M630.06 770.17 L1190.29 770.17"/>
-<path class="wall" d="M-210.29 630.12 L630.06 630.12"/>
-<circle class="pier" cx="538.14" cy="402.52" r="3"/>
-<rect class="clear" x="435.29" y="435.35" width="67.84" height="41.58"/>
-<rect class="clear" x="444.04" y="430.97" width="48.14" height="48.14"/>
+<g id="structures" data-layer="structures" data-toggle="structure" class="layer">
+<title>structures layer</title>
+<path class="wall" id="hk026:structure:ml_east_retaining_wall" data-id="hk026:structure:ml_east_retaining_wall" d="M630.06 770.17 L1190.29 770.17"><title>hk026:structure:ml_east_retaining_wall | retaining wall</title></path>
+<path class="wall" id="hk026:structure:ml_west_retaining_wall" data-id="hk026:structure:ml_west_retaining_wall" d="M-210.29 630.12 L630.06 630.12"><title>hk026:structure:ml_west_retaining_wall | retaining wall</title></path>
+<circle class="pier" id="hk026:structure:x1_pier_east" data-id="hk026:structure:x1_pier_east" cx="538.14" cy="402.52" r="3"><title>hk026:structure:x1_pier_east | pier</title></circle>
+<rect class="clear" id="hk026:structure:x1_vehicle_clear" data-id="hk026:structure:x1_vehicle_clear" x="435.29" y="435.35" width="67.84" height="41.58"><title>hk026:structure:x1_vehicle_clear | clear volume</title></rect>
+<rect class="clear" id="hk026:structure:x1_walk_clear" data-id="hk026:structure:x1_walk_clear" x="444.04" y="430.97" width="48.14" height="48.14"><title>hk026:structure:x1_walk_clear | clear volume</title></rect>
 </g>
-<g id="roads" data-layer="roads">
-<path id="hk026:edge:R1" data-id="hk026:edge:R1" data-mode="road" data-level="ground" data-alignment="R1" class="edge" d="M-190.59 146.48 L-91.02 107.09 L-31.93 191.34 L55.60 181.49 L137.67 141.01 L194.57 157.42 L300.70 229.64 L369.64 212.13 L462.64 116.93 L562.22 141.01 L677.11 234.01 L752.61 200.09 L872.97 137.72 L973.64 205.57 L1096.19 224.17 L1160.75 165.08" stroke="#e5c264" stroke-width="8.40"><title>hk026:edge:R1 | road/arterial/ground | 1446.6 m | 20.0 m clear | max grade 0.00%</title></path>
-<path id="hk026:edge:R2" data-id="hk026:edge:R2" data-mode="road" data-level="ground" data-alignment="R2" class="edge" d="M-190.59 389.39 L-146.83 356.57 L-83.36 287.63 L-43.97 290.91 L0.89 308.42 L43.57 340.15 L69.83 336.87 L158.46 323.74 L196.75 410.18 L282.10 382.83 L352.13 344.53 L393.71 402.52 L432.01 448.48 L470.30 368.60 L538.14 345.62 L628.96 347.81 L686.96 318.27 L792.00 376.26 L877.35 312.80 L1034.91 302.95 L1121.36 372.98 L1156.37 385.01" stroke="#e5c264" stroke-width="8.40"><title>hk026:edge:R2 | road/arterial/ground | 1507.2 m | 20.0 m clear | max grade 0.00%</title></path>
-<path id="hk026:edge:R3" data-id="hk026:edge:R3" data-mode="road" data-level="ground" data-alignment="R3" class="edge" d="M-189.50 552.43 L-120.57 511.94 L-64.76 552.43 L18.40 574.31 L107.03 538.20 L160.64 568.84 L244.90 595.10 L331.34 611.51 L371.83 515.22 L404.65 488.96 L429.82 537.11 L476.87 562.28 L595.04 608.23 L648.66 578.69 L740.57 540.39 L786.53 580.88 L830.30 633.40 L858.75 624.64 L925.49 572.12 L992.24 592.91 L1106.04 556.80 L1154.18 523.98" stroke="#e5c264" stroke-width="6.72"><title>hk026:edge:R3 | road/arterial/ground | 1464.3 m | 16.0 m clear | max grade 0.00%</title></path>
-<path id="hk026:edge:U1" data-id="hk026:edge:U1" data-mode="road" data-level="upper" data-alignment="U1" class="edge" d="M371.83 515.22 L396.99 529.45 L409.03 482.40 L437.48 468.17 L453.89 459.42 L468.12 455.04 L521.73 437.54 L542.52 393.77 L587.38 402.52 L633.34 474.74 L689.14 471.46 L783.25 415.65 L824.83 425.50" stroke="#7aa8ff" stroke-width="7.00"><title>hk026:edge:U1 | road/arterial/upper | 536.4 m | 12.0 m clear | max grade 0.00%</title></path>
-<path id="hk026:edge:adm_ml_ramp" data-id="hk026:edge:adm_ml_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M538.14 590.72 L533.77 612.61 L529.39 634.49 L525.01 656.38" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:adm_ml_ramp | ramp/local/terrace | 61.2 m | 9.0 m clear | max grade 9.81%</title></path>
-<path id="hk026:edge:u1_ramp_west" data-id="hk026:edge:u1_ramp_west" data-mode="ramp" data-level="upper" data-alignment="" class="edge" d="M253.65 568.84 L297.42 551.33 L332.43 536.01 L358.70 523.98 L371.83 515.22" stroke="#7aa8ff" stroke-width="4.50"><title>hk026:edge:u1_ramp_west | ramp/arterial/upper | 118.8 m | 7.0 m clear | max grade 11.78%</title></path>
-<path id="hk026:edge:walk_adm_ml_east_ramp" data-id="hk026:edge:walk_adm_ml_east_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M577.54 612.61 L573.16 638.87 L568.78 667.32" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:walk_adm_ml_east_ramp | ramp/pedestrian/terrace | 50.6 m | 2.4 m clear | max grade 11.65%</title></path>
-<path id="hk026:edge:walk_adm_ml_west_ramp" data-id="hk026:edge:walk_adm_ml_west_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M490.00 610.42 L485.62 636.68 L481.25 665.13" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:walk_adm_ml_west_ramp | ramp/pedestrian/terrace | 50.6 m | 2.4 m clear | max grade 11.65%</title></path>
-<path id="hk026:edge:x1_freight" data-id="hk026:edge:x1_freight" data-mode="road" data-level="ground" data-alignment="X1" class="edge" d="M371.83 515.22 L383.86 471.46 L415.59 460.51 L468.12 455.04 L497.66 469.27 L517.36 498.81 L576.44 533.83 L623.49 533.83 L653.04 493.34" stroke="#e5c264" stroke-width="3.36"><title>hk026:edge:x1_freight | road/service/ground | 334.4 m | 8.0 m clear | max grade 0.00%</title></path>
+<g id="roads" data-layer="roads" data-toggle="road" class="layer">
+<title>roads layer</title>
+<path id="hk026:edge:R1" data-id="hk026:edge:R1" data-mode="road" data-level="ground" data-alignment="R1" class="edge" d="M-190.59 146.48 L-91.02 107.09 L-31.93 191.34 L55.60 181.49 L137.67 141.01 L194.57 157.42 L300.70 229.64 L369.64 212.13 L462.64 116.93 L562.22 141.01 L677.11 234.01 L752.61 200.09 L872.97 137.72 L973.64 205.57 L1096.19 224.17 L1160.75 165.08" stroke="#e5c264" stroke-width="8.40"><title>hk026:edge:R1 | road/arterial/ground | 1446.57 m | 20.00 m clear | max grade 0.00%</title></path>
+<path id="hk026:edge:R2" data-id="hk026:edge:R2" data-mode="road" data-level="ground" data-alignment="R2" class="edge" d="M-190.59 389.39 L-146.83 356.57 L-83.36 287.63 L-43.97 290.91 L0.89 308.42 L43.57 340.15 L69.83 336.87 L158.46 323.74 L196.75 410.18 L282.10 382.83 L352.13 344.53 L393.71 402.52 L432.01 448.48 L470.30 368.60 L538.14 345.62 L628.96 347.81 L686.96 318.27 L792.00 376.26 L877.35 312.80 L1034.91 302.95 L1121.36 372.98 L1156.37 385.01" stroke="#e5c264" stroke-width="8.40"><title>hk026:edge:R2 | road/arterial/ground | 1507.16 m | 20.00 m clear | max grade 0.00%</title></path>
+<path id="hk026:edge:R3" data-id="hk026:edge:R3" data-mode="road" data-level="ground" data-alignment="R3" class="edge" d="M-189.50 552.43 L-120.57 511.94 L-64.76 552.43 L18.40 574.31 L107.03 538.20 L160.64 568.84 L244.90 595.10 L331.34 611.51 L371.83 515.22 L404.65 488.96 L429.82 537.11 L476.87 562.28 L595.04 608.23 L648.66 578.69 L740.57 540.39 L786.53 580.88 L830.30 633.40 L858.75 624.64 L925.49 572.12 L992.24 592.91 L1106.04 556.80 L1154.18 523.98" stroke="#e5c264" stroke-width="6.72"><title>hk026:edge:R3 | road/arterial/ground | 1464.28 m | 16.00 m clear | max grade 0.00%</title></path>
+<path id="hk026:edge:U1" data-id="hk026:edge:U1" data-mode="road" data-level="upper" data-alignment="U1" class="edge" d="M371.83 515.22 L396.99 529.45 L409.03 482.40 L437.48 468.17 L453.89 459.42 L468.12 455.04 L521.73 437.54 L542.52 393.77 L587.38 402.52 L633.34 474.74 L689.14 471.46 L783.25 415.65 L824.83 425.50" stroke="#7aa8ff" stroke-width="7.00"><title>hk026:edge:U1 | road/arterial/upper | 536.43 m | 12.00 m clear | max grade 0.00%</title></path>
+<path id="hk026:edge:adm_ml_ramp" data-id="hk026:edge:adm_ml_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M538.14 590.72 L533.77 612.61 L529.39 634.49 L525.01 656.38" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:adm_ml_ramp | ramp/local/terrace | 61.19 m | 9.00 m clear | max grade 9.81%</title></path>
+<path id="hk026:edge:u1_ramp_west" data-id="hk026:edge:u1_ramp_west" data-mode="ramp" data-level="upper" data-alignment="" class="edge" d="M253.65 568.84 L297.42 551.33 L332.43 536.01 L358.70 523.98 L371.83 515.22" stroke="#7aa8ff" stroke-width="4.50"><title>hk026:edge:u1_ramp_west | ramp/arterial/upper | 118.83 m | 7.00 m clear | max grade 11.78%</title></path>
+<path id="hk026:edge:walk_adm_ml_east_ramp" data-id="hk026:edge:walk_adm_ml_east_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M577.54 612.61 L573.16 638.87 L568.78 667.32" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:walk_adm_ml_east_ramp | ramp/pedestrian/terrace | 50.64 m | 2.40 m clear | max grade 11.65%</title></path>
+<path id="hk026:edge:walk_adm_ml_west_ramp" data-id="hk026:edge:walk_adm_ml_west_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M490.00 610.42 L485.62 636.68 L481.25 665.13" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:walk_adm_ml_west_ramp | ramp/pedestrian/terrace | 50.64 m | 2.40 m clear | max grade 11.65%</title></path>
+<path id="hk026:edge:x1_freight" data-id="hk026:edge:x1_freight" data-mode="road" data-level="ground" data-alignment="X1" class="edge" d="M371.83 515.22 L383.86 471.46 L415.59 460.51 L468.12 455.04 L497.66 469.27 L517.36 498.81 L576.44 533.83 L623.49 533.83 L653.04 493.34" stroke="#e5c264" stroke-width="3.36"><title>hk026:edge:x1_freight | road/service/ground | 334.41 m | 8.00 m clear | max grade 0.00%</title></path>
 </g>
-<g id="trams" data-layer="trams">
-<path id="hk026:edge:T1" data-id="hk026:edge:T1" data-mode="tram" data-level="ground" data-alignment="R2" class="edge" d="M-190.59 389.39 L-146.83 356.57 L-83.36 287.63 L-43.97 290.91 L0.89 308.42 L43.57 340.15 L69.83 336.87 L158.46 323.74 L196.75 410.18 L282.10 382.83 L352.13 344.53 L393.71 402.52 L432.01 448.48 L470.30 368.60 L538.14 345.62 L628.96 347.81 L686.96 318.27 L792.00 376.26 L877.35 312.80 L1034.91 302.95 L1121.36 372.98 L1156.37 385.01" stroke="#d7e3a2" stroke-width="3.00" stroke-dasharray="11 5"><title>hk026:edge:T1 | tram/tram/ground | 1507.2 m | 7.0 m clear | max grade 0.00%</title></path>
+<g id="trams" data-layer="trams" data-toggle="tram" class="layer">
+<title>trams layer</title>
+<path id="hk026:edge:T1" data-id="hk026:edge:T1" data-mode="tram" data-level="ground" data-alignment="R2" class="edge" d="M-190.59 389.39 L-146.83 356.57 L-83.36 287.63 L-43.97 290.91 L0.89 308.42 L43.57 340.15 L69.83 336.87 L158.46 323.74 L196.75 410.18 L282.10 382.83 L352.13 344.53 L393.71 402.52 L432.01 448.48 L470.30 368.60 L538.14 345.62 L628.96 347.81 L686.96 318.27 L792.00 376.26 L877.35 312.80 L1034.91 302.95 L1121.36 372.98 L1156.37 385.01" stroke="#d7e3a2" stroke-width="3.00" stroke-dasharray="11 5"><title>hk026:edge:T1 | tram/tram/ground | 1507.16 m | 7.00 m clear | max grade 0.00%</title></path>
 </g>
-<g id="walks" data-layer="walks">
-<path id="hk026:edge:P1" data-id="hk026:edge:P1" data-mode="walk" data-level="arcade" data-alignment="P1" class="edge" d="M393.71 402.52 L421.07 388.30 L457.17 418.93 L468.12 455.04 L493.28 480.21 L517.36 498.81" stroke="#62c4a8" stroke-width="2.60"><title>hk026:edge:P1 | walk/pedestrian/arcade | 166.3 m | 3.6 m clear | max grade 0.00%</title></path>
+<g id="walks" data-layer="walks" data-toggle="walk" class="layer">
+<title>walks layer</title>
+<path id="hk026:edge:P1" data-id="hk026:edge:P1" data-mode="walk" data-level="arcade" data-alignment="P1" class="edge" d="M393.71 402.52 L421.07 388.30 L457.17 418.93 L468.12 455.04 L493.28 480.21 L517.36 498.81" stroke="#62c4a8" stroke-width="2.60"><title>hk026:edge:P1 | walk/pedestrian/arcade | 166.27 m | 3.60 m clear | max grade 0.00%</title></path>
 <path data-for="hk026:edge:P1" class="edge" d="M393.71 402.52 L421.07 388.30 L457.17 418.93 L468.12 455.04 L493.28 480.21 L517.36 498.81" stroke="#f7f3e7" stroke-width="1.1"/>
-<path id="hk026:edge:p1_stair_east" data-id="hk026:edge:p1_stair_east" data-mode="stair" data-level="arcade" data-alignment="" class="edge" d="M517.36 498.81 L528.30 510.85 L538.14 522.88" stroke="#62c4a8" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:p1_stair_east | stair/pedestrian/arcade | 29.1 m | 2.4 m clear | max grade 24.07%</title></path>
+<path id="hk026:edge:p1_stair_east" data-id="hk026:edge:p1_stair_east" data-mode="stair" data-level="arcade" data-alignment="" class="edge" d="M517.36 498.81 L528.30 510.85 L538.14 522.88" stroke="#62c4a8" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:p1_stair_east | stair/pedestrian/arcade | 29.08 m | 2.40 m clear | max grade 24.07%</title></path>
 <path data-for="hk026:edge:p1_stair_east" class="edge" d="M517.36 498.81 L528.30 510.85 L538.14 522.88" stroke="#f7f3e7" stroke-width="1.1"/>
-<path id="hk026:edge:p1_stair_west" data-id="hk026:edge:p1_stair_west" data-mode="stair" data-level="arcade" data-alignment="" class="edge" d="M378.39 422.22 L386.05 411.28 L393.71 402.52" stroke="#62c4a8" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:p1_stair_west | stair/pedestrian/arcade | 22.8 m | 2.4 m clear | max grade 30.65%</title></path>
+<path id="hk026:edge:p1_stair_west" data-id="hk026:edge:p1_stair_west" data-mode="stair" data-level="arcade" data-alignment="" class="edge" d="M378.39 422.22 L386.05 411.28 L393.71 402.52" stroke="#62c4a8" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:p1_stair_west | stair/pedestrian/arcade | 22.84 m | 2.40 m clear | max grade 30.65%</title></path>
 <path data-for="hk026:edge:p1_stair_west" class="edge" d="M378.39 422.22 L386.05 411.28 L393.71 402.52" stroke="#f7f3e7" stroke-width="1.1"/>
-<path id="hk026:edge:walk_admiralty_wc_north" data-id="hk026:edge:walk_admiralty_wc_north" data-mode="walk" data-level="ground" data-alignment="" class="edge" d="M612.55 546.96 L630.06 551.33 L647.57 555.71" stroke="#e5c264" stroke-width="2.60"><title>hk026:edge:walk_admiralty_wc_north | walk/pedestrian/ground | 33.0 m | 3.0 m clear | max grade 0.00%</title></path>
+<path id="hk026:edge:walk_admiralty_wc_north" data-id="hk026:edge:walk_admiralty_wc_north" data-mode="walk" data-level="ground" data-alignment="" class="edge" d="M612.55 546.96 L630.06 551.33 L647.57 555.71" stroke="#e5c264" stroke-width="2.60"><title>hk026:edge:walk_admiralty_wc_north | walk/pedestrian/ground | 32.98 m | 3.00 m clear | max grade 0.00%</title></path>
 <path data-for="hk026:edge:walk_admiralty_wc_north" class="edge" d="M612.55 546.96 L630.06 551.33 L647.57 555.71" stroke="#f7f3e7" stroke-width="1.1"/>
-<path id="hk026:edge:walk_admiralty_wc_queensway" data-id="hk026:edge:walk_admiralty_wc_queensway" data-mode="walk" data-level="ground" data-alignment="" class="edge" d="M612.55 481.30 L630.06 485.68 L647.57 490.06" stroke="#e5c264" stroke-width="2.60"><title>hk026:edge:walk_admiralty_wc_queensway | walk/pedestrian/ground | 33.0 m | 4.0 m clear | max grade 0.00%</title></path>
+<path id="hk026:edge:walk_admiralty_wc_queensway" data-id="hk026:edge:walk_admiralty_wc_queensway" data-mode="walk" data-level="ground" data-alignment="" class="edge" d="M612.55 481.30 L630.06 485.68 L647.57 490.06" stroke="#e5c264" stroke-width="2.60"><title>hk026:edge:walk_admiralty_wc_queensway | walk/pedestrian/ground | 32.98 m | 4.00 m clear | max grade 0.00%</title></path>
 <path data-for="hk026:edge:walk_admiralty_wc_queensway" class="edge" d="M612.55 481.30 L630.06 485.68 L647.57 490.06" stroke="#f7f3e7" stroke-width="1.1"/>
-<path id="hk026:edge:walk_central_admiralty_queensway" data-id="hk026:edge:walk_central_admiralty_queensway" data-mode="walk" data-level="ground" data-alignment="" class="edge" d="M332.43 398.14 L349.94 402.52 L367.45 406.90" stroke="#e5c264" stroke-width="2.60"><title>hk026:edge:walk_central_admiralty_queensway | walk/pedestrian/ground | 33.0 m | 4.0 m clear | max grade 0.00%</title></path>
+<path id="hk026:edge:walk_central_admiralty_queensway" data-id="hk026:edge:walk_central_admiralty_queensway" data-mode="walk" data-level="ground" data-alignment="" class="edge" d="M332.43 398.14 L349.94 402.52 L367.45 406.90" stroke="#e5c264" stroke-width="2.60"><title>hk026:edge:walk_central_admiralty_queensway | walk/pedestrian/ground | 32.98 m | 4.00 m clear | max grade 0.00%</title></path>
 <path data-for="hk026:edge:walk_central_admiralty_queensway" class="edge" d="M332.43 398.14 L349.94 402.52 L367.45 406.90" stroke="#f7f3e7" stroke-width="1.1"/>
-<path id="hk026:edge:walk_central_admiralty_waterfront" data-id="hk026:edge:walk_central_admiralty_waterfront" data-mode="walk" data-level="ground" data-alignment="" class="edge" d="M332.43 566.65 L349.94 571.03 L367.45 575.41" stroke="#e5c264" stroke-width="2.60"><title>hk026:edge:walk_central_admiralty_waterfront | walk/pedestrian/ground | 33.0 m | 3.0 m clear | max grade 0.00%</title></path>
+<path id="hk026:edge:walk_central_admiralty_waterfront" data-id="hk026:edge:walk_central_admiralty_waterfront" data-mode="walk" data-level="ground" data-alignment="" class="edge" d="M332.43 566.65 L349.94 571.03 L367.45 575.41" stroke="#e5c264" stroke-width="2.60"><title>hk026:edge:walk_central_admiralty_waterfront | walk/pedestrian/ground | 32.98 m | 3.00 m clear | max grade 0.00%</title></path>
 <path data-for="hk026:edge:walk_central_admiralty_waterfront" class="edge" d="M332.43 566.65 L349.94 571.03 L367.45 575.41" stroke="#f7f3e7" stroke-width="1.1"/>
 </g>
-<g id="portals" data-layer="portals">
-<circle class="port" data-id="hk026:port:admiralty-mid-levels:road" cx="530.27" cy="630.12" r="5"><title>hk026:port:admiralty-mid-levels:road | ramp | [292.8, 3.6, 256.0]</title></circle>
-<circle class="port" data-id="hk026:port:admiralty-mid-levels:walk-alternate" cx="574.62" cy="630.12" r="5"><title>hk026:port:admiralty-mid-levels:walk-alternate | ramp | [333.3333, 1.9899, 256.0]</title></circle>
-<circle class="port" data-id="hk026:port:admiralty-mid-levels:walk-primary" cx="486.72" cy="630.12" r="5"><title>hk026:port:admiralty-mid-levels:walk-primary | ramp | [253.0, 2.2262, 256.0]</title></circle>
-<circle class="port" data-id="hk026:port:admiralty-wan-chai:road" cx="630.06" cy="347.25" r="5"><title>hk026:port:admiralty-wan-chai:road | road | [384.0, 0.1, -2.5094]</title></circle>
-<circle class="port" data-id="hk026:port:admiralty-wan-chai:walk-alternate" cx="630.06" cy="551.33" r="5"><title>hk026:port:admiralty-wan-chai:walk-alternate | walk | [384.0, 0.1, 184.0]</title></circle>
-<circle class="port" data-id="hk026:port:admiralty-wan-chai:walk-primary" cx="630.06" cy="485.68" r="5"><title>hk026:port:admiralty-wan-chai:walk-primary | walk | [384.0, 0.1, 124.0]</title></circle>
-<circle class="port" data-id="hk026:port:central-admiralty:road" cx="349.94" cy="345.73" r="5"><title>hk026:port:central-admiralty:road | road | [128.0, 0.1, -3.9062]</title></circle>
-<circle class="port" data-id="hk026:port:central-admiralty:walk-alternate" cx="349.94" cy="571.03" r="5"><title>hk026:port:central-admiralty:walk-alternate | walk | [128.0, 0.1, 202.0]</title></circle>
-<circle class="port" data-id="hk026:port:central-admiralty:walk-primary" cx="349.94" cy="402.52" r="5"><title>hk026:port:central-admiralty:walk-primary | walk | [128.0, 0.1, 48.0]</title></circle>
+<g id="portals" data-layer="portals" data-toggle="portal" class="layer">
+<title>portals layer</title>
+<circle class="port" id="hk026:port:admiralty-mid-levels:road" data-id="hk026:port:admiralty-mid-levels:road" cx="530.27" cy="630.12" r="5"><title>hk026:port:admiralty-mid-levels:road | ramp | (292.80, 256.00)</title></circle>
+<circle class="port" id="hk026:port:admiralty-mid-levels:walk-alternate" data-id="hk026:port:admiralty-mid-levels:walk-alternate" cx="574.62" cy="630.12" r="5"><title>hk026:port:admiralty-mid-levels:walk-alternate | ramp | (333.33, 256.00)</title></circle>
+<circle class="port" id="hk026:port:admiralty-mid-levels:walk-primary" data-id="hk026:port:admiralty-mid-levels:walk-primary" cx="486.72" cy="630.12" r="5"><title>hk026:port:admiralty-mid-levels:walk-primary | ramp | (253.00, 256.00)</title></circle>
+<circle class="port" id="hk026:port:admiralty-wan-chai:road" data-id="hk026:port:admiralty-wan-chai:road" cx="630.06" cy="347.25" r="5"><title>hk026:port:admiralty-wan-chai:road | road | (384.00, -2.51)</title></circle>
+<circle class="port" id="hk026:port:admiralty-wan-chai:walk-alternate" data-id="hk026:port:admiralty-wan-chai:walk-alternate" cx="630.06" cy="551.33" r="5"><title>hk026:port:admiralty-wan-chai:walk-alternate | walk | (384.00, 184.00)</title></circle>
+<circle class="port" id="hk026:port:admiralty-wan-chai:walk-primary" data-id="hk026:port:admiralty-wan-chai:walk-primary" cx="630.06" cy="485.68" r="5"><title>hk026:port:admiralty-wan-chai:walk-primary | walk | (384.00, 124.00)</title></circle>
+<circle class="port" id="hk026:port:central-admiralty:road" data-id="hk026:port:central-admiralty:road" cx="349.94" cy="345.73" r="5"><title>hk026:port:central-admiralty:road | road | (128.00, -3.91)</title></circle>
+<circle class="port" id="hk026:port:central-admiralty:walk-alternate" data-id="hk026:port:central-admiralty:walk-alternate" cx="349.94" cy="571.03" r="5"><title>hk026:port:central-admiralty:walk-alternate | walk | (128.00, 202.00)</title></circle>
+<circle class="port" id="hk026:port:central-admiralty:walk-primary" data-id="hk026:port:central-admiralty:walk-primary" cx="349.94" cy="402.52" r="5"><title>hk026:port:central-admiralty:walk-primary | walk | (128.00, 48.00)</title></circle>
 </g>
-<g id="labels" data-layer="labels">
+<g id="labels" data-layer="labels" data-toggle="label" class="layer">
+<title>labels layer</title>
 <text x="465.64" y="112.93" class="label">R1</text>
 <text x="396.71" y="398.52" class="label">R2</text>
 <text x="479.87" y="558.28" class="label">R3</text>

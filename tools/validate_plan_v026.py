@@ -14,6 +14,22 @@ Usage
 
 Exit status: 0 when every invariant passes, 1 on any error, 2 when a document
 cannot be read.
+
+W2 tooling hardening (added on ``v026/w2-w0-tools``; P1 owns schema.json, so the
+new thresholds are validator constants and the ids are not yet in
+``schema.json`` ``invariants``):
+  INV-030  edge metrics: zero-length edge, sub-minimum segment, width/thickness <= 0
+  INV-031  missing or shared surface id, surface_kind contradicting the edge mode
+  INV-032  dangling socket, socket not named by its own edge, endpoint mismatch
+  INV-033  socket mode / endpoint levels contradicting the edge mode and level
+  INV-034  grade break under a port: a vehicle-bearing port fails, a pedestrian
+           landing is reported as a warning for P1/W1 to confirm
+
+INV-025 write set: ``schema.json``, ``spines.json`` and ``ports.json`` may sit in
+``plan_v026/``; the only other legal entry is the ``districts/`` tree, one
+directory per graph district, each holding ``district.json`` plus support files
+with a ``.json``/``.md``/``.svg``/``.png``/``.py`` suffix. Anything else at either
+level is reported as an unexpected file.
 """
 
 from __future__ import annotations
@@ -22,6 +38,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -29,6 +46,31 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_PLAN = ROOT / "assets" / "maps" / "hk_downtown" / "plan_v026"
 MAP = ROOT / "assets" / "maps" / "hk_downtown"
 SCHEMA_FALLBACK = DEFAULT_PLAN / "schema.json"
+
+# W2 tooling hardening. The thresholds live here instead of
+# plan_v026/schema.json because that document is owned by W0/P1 and this branch
+# must not rewrite it. Each constant names the false negative it closes.
+MIN_EDGE_LENGTH_M = 0.5        # shorter than this is a stray point, not a surface
+MIN_SEGMENT_LENGTH_M = 0.05    # shorter station gap collapses the grade table
+SURFACE_GRAMMAR = re.compile(r"^hk026:surface:[A-Za-z0-9_@.,:+-]+$")
+SURFACE_KINDS_BY_MODE = {
+    "road": {"ribbon", "deck", "bridge_deck"},
+    "tram": {"ribbon", "deck", "bridge_deck"},
+    "walk": {"ribbon", "deck", "walk_deck", "bridge_deck"},
+    "stair": {"stair"},
+    "ramp": {"ramp"},
+}
+LINK_MODES = ("stair", "ramp")
+VEHICLE_MODES = ("road", "tram", "ramp")
+PORT_GRADE_BREAK_TOL_M = 0.05  # a port this close to a control vertex straddles the break
+
+# W0 write-set contract (INV-025). W0 owns the three frozen documents; every
+# district submission lands in its own directory tree below plan_v026/, so the
+# tree is legal by contract while anything else at either level is unexpected.
+W0_WRITE_SET = ("schema.json", "spines.json", "ports.json")
+W0_WRITE_TREE = "districts"
+DISTRICT_REQUIRED_FILE = "district.json"
+DISTRICT_FILE_SUFFIXES = (".json", ".md", ".svg", ".png", ".py")
 
 
 def load(path: Path):
@@ -253,24 +295,30 @@ def main(argv=None):
 
     # INV-003 unique namespaced IDs
     if inv("INV-003"):
-        seen = {}
-        all_rows = []
-        for group in (districts, chunks, nodes, sockets, edges, junctions, structures, crossings):
-            all_rows.extend(group)
-        all_rows.extend(ports.get("pairs", []))
-        all_rows.extend(ports.get("ports", []))
-        import re
+        seen: dict[str, str] = {}
         grammar = re.compile(schema["id"]["grammar"])
-        for row in all_rows:
-            rid = row.get("id")
-            if not isinstance(rid, str):
-                report.error("INV-003", f"record without a string id: {row!r}"[:200])
-                continue
-            if not grammar.match(rid):
-                report.error("INV-003", f"id {rid!r} does not match {schema['id']['grammar']}")
-            if rid in seen:
-                report.error("INV-003", f"duplicate id {rid!r}")
-            seen[rid] = True
+        collections = (
+            ("districts", districts), ("chunks", chunks), ("nodes", nodes), ("sockets", sockets),
+            ("edges", edges), ("junctions", junctions), ("structures", structures),
+            ("crossings", crossings), ("pairs", ports.get("pairs", [])), ("ports", ports.get("ports", [])),
+            ("spines.retired", spines.get("retired", [])), ("ports.retired", ports.get("retired", [])),
+        )
+        for collection, rows in collections:
+            local: dict[str, int] = {}
+            for row in rows:
+                rid = row.get("id") if isinstance(row, dict) else None
+                if not isinstance(rid, str):
+                    report.error("INV-003", f"{collection}: record without a string id: {row!r}"[:200])
+                    continue
+                local[rid] = local.get(rid, 0) + 1
+                if not grammar.match(rid):
+                    report.error("INV-003", f"{collection}: id {rid!r} does not match {schema['id']['grammar']}")
+                if rid in seen:
+                    report.error("INV-003", f"duplicate id {rid!r}: {collection} repeats an id already used by {seen[rid]}")
+                else:
+                    seen[rid] = collection
+            for rid, count in sorted(local.items()):
+                report.require("INV-003", count == 1, f"{collection}: id {rid!r} appears {count} times")
         report.stats["ids"] = len(seen)
 
     # INV-004 references resolve
@@ -817,10 +865,46 @@ def main(argv=None):
         for doc_name, doc in (("spines", spines), ("ports", ports), ("schema", schema)):
             text = json.dumps(doc)
             report.require("INV-022", "data:image" not in text, f"{doc_name}: embedded image data is forbidden")
-        if not args.fixture:
-            for path in args.plan_dir.iterdir():
-                report.require("INV-025", path.name in ("schema.json", "spines.json", "ports.json"),
-                               f"unexpected file in the W0 write set: {path.name}")
+
+    # INV-025 write set: the frozen documents plus the district submission tree
+    if inv("INV-025") and not args.fixture:
+        wire_names = {d["id"].split(":")[-1] for d in districts}
+        district_files = 0
+        for path in sorted(args.plan_dir.iterdir()):
+            if path.name in W0_WRITE_SET:
+                report.require("INV-025", path.is_file(),
+                               f"W0 write set: {path.name} must be a regular file")
+                continue
+            if path.name != W0_WRITE_TREE:
+                report.error("INV-025", f"unexpected file in the W0 write set: {path.name}")
+                continue
+            if not report.require("INV-025", path.is_dir(),
+                                  f"W0 write set: {path.name} must be a directory"):
+                continue
+            for entry in sorted(path.iterdir()):
+                if not report.require("INV-025", entry.is_dir() and not entry.is_symlink(),
+                                      f"unexpected file in the W0 write set: {W0_WRITE_TREE}/{entry.name} "
+                                      f"(only per-district directories belong here)"):
+                    continue
+                if not report.require("INV-025", entry.name in wire_names,
+                                      f"unexpected district directory: {W0_WRITE_TREE}/{entry.name} "
+                                      f"(no such district in the graph, expected one of {sorted(wire_names)})"):
+                    continue
+                names = set()
+                for item in sorted(entry.iterdir()):
+                    names.add(item.name)
+                    where = f"{W0_WRITE_TREE}/{entry.name}/{item.name}"
+                    if not report.require("INV-025", item.is_file() and not item.is_symlink(),
+                                          f"unexpected entry in the W0 write set: {where} "
+                                          f"(nested directories are not allowed)"):
+                        continue
+                    report.require("INV-025", item.suffix in DISTRICT_FILE_SUFFIXES,
+                                   f"unexpected file type in the W0 write set: {where} "
+                                   f"(allowed {list(DISTRICT_FILE_SUFFIXES)})")
+                    district_files += 1
+                report.require("INV-025", DISTRICT_REQUIRED_FILE in names,
+                               f"{W0_WRITE_TREE}/{entry.name}: {DISTRICT_REQUIRED_FILE} is required")
+        report.stats["district_files"] = district_files
 
     # INV-023 retired records
     if inv("INV-023"):
@@ -847,7 +931,7 @@ def main(argv=None):
             report.require("INV-024", isinstance(doc.get("authored_utc"), str) and doc["authored_utc"],
                            f"{doc_name}: authored_utc is required for reproducibility")
 
-    # INV-025 write set (already checked with INV-022 above)
+    # INV-025 write set (checked above, after the reference protocol block)
 
     # INV-026 fixture relaxations
     if inv("INV-026"):
@@ -922,6 +1006,147 @@ def main(argv=None):
                 report.require("INV-029", r[0] >= city_min[0] and r[1] >= city_min[2]
                                and r[2] <= city_max[0] and r[3] <= city_max[2],
                                f"{d['id']}: district envelope escapes the city bounds")
+
+    # INV-030 edge metrics: no zero-length surface, no non-positive width
+    if inv("INV-030"):
+        for e in edges:
+            where = f"edge {e.get('id')}"
+            length = e.get("length_m")
+            if isinstance(length, (int, float)) and math.isfinite(length):
+                report.require("INV-030", length > 0.0, f"{where}: length_m {length} is not positive (zero-length edge)")
+                report.require("INV-030", length >= MIN_EDGE_LENGTH_M,
+                               f"{where}: length_m {length:.3f} m is below the {MIN_EDGE_LENGTH_M} m minimum")
+            ctrl = e.get("controls_x_y_z_m") or []
+            if len(ctrl) >= 2:
+                segments = [xz_len(a, b) for a, b in zip(ctrl, ctrl[1:])]
+                total = sum(segments)
+                report.require("INV-030", total > 0.0, f"{where}: controls trace no horizontal length")
+                shortest = min(segments)
+                report.require("INV-030", shortest >= MIN_SEGMENT_LENGTH_M,
+                               f"{where}: shortest control segment is {shortest:.3f} m, a zero-length segment")
+            width = e.get("width_m")
+            ok = isinstance(width, (int, float)) and math.isfinite(width)
+            report.require("INV-030", ok, f"{where}: width_m {width!r} is not a finite number")
+            if ok:
+                report.require("INV-030", width > 0.0, f"{where}: width_m {width} is not positive")
+            thickness = e.get("thickness_m")
+            if isinstance(thickness, (int, float)):
+                report.require("INV-030", thickness > 0.0, f"{where}: thickness_m {thickness} is not positive")
+
+    # INV-031 one named surface per edge, compatible with the edge mode
+    if inv("INV-031"):
+        surface_owner: dict[str, list[str]] = {}
+        for e in edges:
+            where = f"edge {e.get('id')}"
+            surface = e.get("surface")
+            if not report.require("INV-031", isinstance(surface, str) and bool(surface.strip()),
+                                  f"{where}: missing surface id"):
+                continue
+            report.require("INV-031", bool(SURFACE_GRAMMAR.match(surface)),
+                           f"{where}: surface {surface!r} is not a namespaced hk026:surface id")
+            kind = e.get("surface_kind")
+            allowed = SURFACE_KINDS_BY_MODE.get(e.get("mode"))
+            report.require("INV-031", allowed is None or kind in allowed,
+                           f"{where}: surface_kind {kind!r} contradicts mode {e.get('mode')!r} "
+                           f"(allowed {sorted(allowed) if allowed else 'any'})")
+            surface_owner.setdefault(surface, []).append(str(e.get("id")))
+        for surface, owners in sorted(surface_owner.items()):
+            report.require("INV-031", len(owners) == 1,
+                           f"surface {surface} is shared by edges {sorted(owners)}")
+        report.stats["surfaces"] = len(surface_owner)
+
+    # INV-032 sockets are bound back to exactly one edge endpoint
+    if inv("INV-032"):
+        claims: dict[str, list[str]] = {}
+        for e in edges:
+            for key in ("from_socket", "to_socket"):
+                sid = e.get(key)
+                if isinstance(sid, str):
+                    claims.setdefault(sid, []).append(f"{e.get('id')}.{key}")
+        for sid, owners in sorted(claims.items()):
+            report.require("INV-032", len(owners) == 1,
+                           f"socket {sid} is claimed by {len(owners)} edge endpoints {sorted(owners)}")
+        for s in sockets:
+            where = f"socket {s.get('id')}"
+            check_enum(s.get("mode"), "mode", where, "INV-032")
+            edge = edge_by_id.get(s.get("edge_id"))
+            if not report.require("INV-032", edge is not None,
+                                  f"{where}: edge {s.get('edge_id')!r} does not resolve (dangling socket)"):
+                continue
+            keys = [k for k in ("from_socket", "to_socket") if edge.get(k) == s.get("id")]
+            if not report.require("INV-032", len(keys) == 1,
+                                  f"{where}: {edge.get('id')} does not name it as from_socket or to_socket "
+                                  f"(dangling socket)"):
+                continue
+            key = keys[0]
+            node_key, control_index = ("from_node", 0) if key == "from_socket" else ("to_node", -1)
+            report.require("INV-032", s.get("node_id") == edge.get(node_key),
+                           f"{where}: node {s.get('node_id')!r} != {edge.get('id')} {node_key} "
+                           f"{edge.get(node_key)!r}")
+            ctrl = edge.get("controls_x_y_z_m") or []
+            if ctrl:
+                gap = math.dist(s.get("pos", [0.0, 0.0, 0.0]), ctrl[control_index])
+                report.require("INV-032", gap <= limits["endpoint_position_tolerance_m"],
+                               f"{where}: is {gap:.3f} m from the {key} control point")
+
+    # INV-033 edge mode and level agree with its endpoint nodes
+    if inv("INV-033"):
+        for e in edges:
+            where = f"edge {e.get('id')}"
+            levels = []
+            for key, node_key in (("from_socket", "from_node"), ("to_socket", "to_node")):
+                sock = socket_by_id.get(e.get(key))
+                if sock is not None:
+                    report.require("INV-033", sock.get("mode") == e.get("mode"),
+                                   f"{where}: {key} mode {sock.get('mode')!r} contradicts edge mode {e.get('mode')!r}")
+                node = node_by_id.get(e.get(node_key))
+                if node is not None:
+                    levels.append(node.get("level"))
+            endpoint_levels = set(levels)
+            if e.get("mode") in LINK_MODES:
+                report.require("INV-033", len(endpoint_levels) == 2,
+                               f"{where}: a {e.get('mode')} must join two levels, found {sorted(endpoint_levels)}")
+                report.require("INV-033", e.get("level") in endpoint_levels,
+                               f"{where}: level {e.get('level')!r} is not an endpoint level {sorted(endpoint_levels)}")
+            else:
+                outside = endpoint_levels - {e.get("level"), "ground"}
+                report.require("INV-033", not outside,
+                               f"{where}: endpoint levels {sorted(outside)} are neither the edge level "
+                               f"{e.get('level')!r} nor the ground datum")
+                report.require("INV-033", len(endpoint_levels) == 1
+                               or (e.get("max_abs_grade_pct") or 0.0) > 0.0,
+                               f"{where}: endpoints sit on {sorted(endpoint_levels)} but the edge is flat, "
+                               f"so the level change is contradicted")
+
+    # INV-034 grade continuity where a port meets the edge
+    if inv("INV-034"):
+        breaks = 0
+        for p in port_rows:
+            where = f"port {p.get('id')}"
+            edge = edge_by_id.get(p.get("edge_id"))
+            if edge is None:
+                continue
+            stations = edge.get("stations_m") or []
+            grades = edge.get("grades_pct") or []
+            station = p.get("station_m")
+            if len(stations) < 3 or len(grades) != len(stations) - 1 or not isinstance(station, (int, float)):
+                continue
+            for i in range(1, len(stations) - 1):
+                if abs(station - stations[i]) > PORT_GRADE_BREAK_TOL_M:
+                    continue
+                step = abs(grades[i] - grades[i - 1])
+                if step <= limits["grade_tolerance_pct"]:
+                    continue
+                breaks += 1
+                message = (f"{where}: sits on a {step:.2f}% grade break at station {stations[i]:.2f} m "
+                           f"({grades[i - 1]:.2f}% -> {grades[i]:.2f}%)")
+                vehicle = p.get("mode") in VEHICLE_MODES or "vehicle" in (edge.get("traversal_mask") or [])
+                if vehicle:
+                    report.error("INV-034", message + "; a vehicle-bearing port needs one continuous grade")
+                else:
+                    report.warn(message + f"; pedestrian {edge.get('mode')} resolves it at a landing, "
+                                          f"P1/W1 must confirm the landing is authored")
+        report.stats["grade_breaks_at_ports"] = breaks
 
     # Summary stats
     report.stats.update({

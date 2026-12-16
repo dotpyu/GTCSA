@@ -43,3 +43,6 @@ v0.2.3-shots/
 
 # v0.2.5 W0 baseline: raw traces, stats logs and captures (local evidence only)
 v0.2.5-baseline/
+
+# v0.2.6 W0 tooling evidence: CPU renders of the derived plan vectors, never release assets
+captures/v026/w2-w0-tools/

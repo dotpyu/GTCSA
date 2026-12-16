@@ -1,46 +1,75 @@
 {
   "generated_by": "tools/export_plan_v026_svg.py",
-  "notes": "Derived vectors are committed. Rebuild with --check to prove byte equality.",
+  "groups": {
+    "city-plan.svg": [
+      "grid",
+      "districts",
+      "open-spaces",
+      "exclusions",
+      "parcels",
+      "as-built",
+      "structures",
+      "roads",
+      "trams",
+      "walks",
+      "portals",
+      "labels",
+      "legend"
+    ],
+    "districts/*.svg": [
+      "districts",
+      "open-spaces",
+      "exclusions",
+      "parcels",
+      "structures",
+      "roads",
+      "trams",
+      "walks",
+      "portals",
+      "labels"
+    ]
+  },
+  "notes": "Derived vectors are committed. Rebuild with --check to prove byte equality. Every group id is an independent toggle; no timestamps or paths are embedded.",
   "outputs": [
     {
       "path": "before-after.svg",
-      "sha256": "29b0c505b5ed592fef736143214aabd4c36c08eac3c2c09964bf70fd157f153c"
+      "sha256": "fd0757fbf429f49d7fb91c7a54066e489c1f16c3e2370ac4d3f04b03a84fc323"
     },
     {
       "path": "city-plan.svg",
-      "sha256": "d8db7871b86fcd7beffaa4d7ab28e95ad978abee34729330f6ff8fdf684fc332"
+      "sha256": "cb095c2043994f7eeae953aba0cd7a58a38ffadc2b84103bc107e198f10b815f"
     },
     {
       "path": "districts/admiralty.svg",
-      "sha256": "7c1c1d2d1f5e322b819dfa310e3b6de312c757eed9986387c9cc7bac5507cd07"
+      "sha256": "5a3562daa737fe94b784dd0bcd1fa7c20fe4fd113cd5908b9e0b0762e09f3ba0"
     },
     {
       "path": "districts/central.svg",
-      "sha256": "43e8a0675b700fddaaf9810f10b1a7a03f1a26b8ea6d21c1974a5038552ddb1f"
+      "sha256": "c629e7a3daf37834dc2f148b7cfaa55eecf592598160914fc082da4692399cd3"
     },
     {
       "path": "districts/mid_levels.svg",
-      "sha256": "ab0669593ec185a5be1358328005ca2b8572504f633415db496601e412755bd4"
+      "sha256": "b8dc47f92baac8e8529883d527495ef8efd97a35ef0fed9377d56cffded28cbc"
     },
     {
       "path": "districts/sheung_wan.svg",
-      "sha256": "486cfa7f533a3ae1f6db633b05ec7164fb57d204d0a98777ac01bd91879d5e8d"
+      "sha256": "9a92be385c54194f68d1682c3d695eeb7ec38e20e9568b69019a4b92c92eb020"
     },
     {
       "path": "districts/wan_chai.svg",
-      "sha256": "2a476ad2efe66e3adbca338107543e488503870a68df860a70cfe5d335d2cd3f"
+      "sha256": "6c241115ff91de7e5893bb5462f6f65a793e0a564ee7e3fb39552aa5543957df"
     },
     {
       "path": "profiles/r4-west-ascent.svg",
-      "sha256": "1066db05ceaa82b75547f6dc04c11f9fe6d2c92f223be3373891640801d1c5e3"
+      "sha256": "9b85f3aea0f0236a8809a7e081bab1aab60043b286edfc28deffc879a46961dc"
     },
     {
       "path": "profiles/r5-east-ascent.svg",
-      "sha256": "977d1014ce24bf7054e522b6aa1d51df0405fd57b79ad7d5d66553ed803af94c"
+      "sha256": "c2401592497dee316abfefb0fad46b29f5c6f02a7bb19158e0f0f33fb93b66ac"
     },
     {
       "path": "sections/x1.svg",
-      "sha256": "e9538f3da506468b915ee96d3d25d0ef3fb32242bdc86af890e8b777e3fca1e5"
+      "sha256": "8b530a7fb0d2bf56d0de080fe15fa3ce62ddc5c3422e771596f95652a25492da"
     }
   ],
   "schema": "assets/maps/hk_downtown/plan_v026/schema.json",

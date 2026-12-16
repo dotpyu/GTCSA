@@ -21,8 +21,8 @@ text{font-family:Helvetica,Arial,sans-serif;fill:#20302c}
 .scale{stroke:#20302c;stroke-width:2}
 </style>
 <rect width="100%" height="100%" fill="#f7f3e7"/>
-<text x="74.00" y="30.00" class="title">Mid-Levels approach R5 / station-elevation</text>
-<text x="74.00" y="48.00" class="sub">hk026:edge:R5 | 1224.2 m | max grade 4.06% | elevation basis: design_proposal (design proposal, not surveyed)</text>
+<text x="74.00" y="30.00" class="title">R5 hillside approach / station-elevation</text>
+<text x="74.00" y="48.00" class="sub">hk026:edge:R5 | 1224.19 m | max grade 4.06% | elevation basis: design_proposal (design proposal, not surveyed)</text>
 <path class="grid" d="M74.00 366.00 L74.00 54.00"/>
 <text x="74.00" y="382.00" class="micro" text-anchor="middle">0 m</text>
 <path class="grid" d="M138.21 366.00 L138.21 54.00"/>
@@ -61,42 +61,42 @@ text{font-family:Helvetica,Arial,sans-serif;fill:#20302c}
 <text x="856.00" y="329.48" class="micro" text-anchor="end">as-built datum 0.1 m</text>
 <path id="hk026:edge:R5" data-id="hk026:edge:R5" d="M74.00 334.48 L112.08 334.48 L129.60 334.48 L178.20 334.48 L216.66 334.48 L249.96 334.48 L298.76 334.48 L336.69 334.48 L364.47 334.48 L408.62 315.89 L454.43 258.56 L486.31 195.03 L553.31 148.55 L594.42 148.55 L614.37 148.55 L695.28 148.55 L742.93 148.55 L782.91 148.55 L860.00 148.55" fill="none" stroke="#b06a3c" stroke-width="4"/>
 <circle cx="74.00" cy="334.48" r="3" fill="#20302c"/>
-<text x="79.00" y="328.48" class="micro">0.1</text>
+<text x="79.00" y="328.48" class="micro">0.10</text>
 <circle cx="112.08" cy="334.48" r="3" fill="#20302c"/>
-<text x="117.08" y="328.48" class="micro">0.1</text>
+<text x="117.08" y="328.48" class="micro">0.10</text>
 <circle cx="129.60" cy="334.48" r="3" fill="#20302c"/>
-<text x="134.60" y="328.48" class="micro">0.1</text>
+<text x="134.60" y="328.48" class="micro">0.10</text>
 <circle cx="178.20" cy="334.48" r="3" fill="#20302c"/>
-<text x="183.20" y="328.48" class="micro">0.1</text>
+<text x="183.20" y="328.48" class="micro">0.10</text>
 <circle cx="216.66" cy="334.48" r="3" fill="#20302c"/>
-<text x="221.66" y="328.48" class="micro">0.1</text>
+<text x="221.66" y="328.48" class="micro">0.10</text>
 <circle cx="249.96" cy="334.48" r="3" fill="#20302c"/>
-<text x="254.96" y="328.48" class="micro">0.1</text>
+<text x="254.96" y="328.48" class="micro">0.10</text>
 <circle cx="298.76" cy="334.48" r="3" fill="#20302c"/>
-<text x="303.76" y="328.48" class="micro">0.1</text>
+<text x="303.76" y="328.48" class="micro">0.10</text>
 <circle cx="336.69" cy="334.48" r="3" fill="#20302c"/>
-<text x="341.69" y="328.48" class="micro">0.1</text>
+<text x="341.69" y="328.48" class="micro">0.10</text>
 <circle cx="364.47" cy="334.48" r="3" fill="#20302c"/>
-<text x="369.47" y="328.48" class="micro">0.1</text>
+<text x="369.47" y="328.48" class="micro">0.10</text>
 <circle cx="408.62" cy="315.89" r="3" fill="#20302c"/>
-<text x="413.62" y="309.89" class="micro">0.7</text>
+<text x="413.62" y="309.89" class="micro">0.69</text>
 <circle cx="454.43" cy="258.56" r="3" fill="#20302c"/>
-<text x="459.43" y="252.56" class="micro">2.5</text>
+<text x="459.43" y="252.56" class="micro">2.51</text>
 <circle cx="486.31" cy="195.03" r="3" fill="#20302c"/>
-<text x="491.31" y="189.03" class="micro">4.5</text>
+<text x="491.31" y="189.03" class="micro">4.53</text>
 <circle cx="553.31" cy="148.55" r="3" fill="#20302c"/>
-<text x="558.31" y="142.55" class="micro">6.0</text>
+<text x="558.31" y="142.55" class="micro">6.00</text>
 <circle cx="594.42" cy="148.55" r="3" fill="#20302c"/>
-<text x="599.42" y="142.55" class="micro">6.0</text>
+<text x="599.42" y="142.55" class="micro">6.00</text>
 <circle cx="614.37" cy="148.55" r="3" fill="#20302c"/>
-<text x="619.37" y="142.55" class="micro">6.0</text>
+<text x="619.37" y="142.55" class="micro">6.00</text>
 <circle cx="695.28" cy="148.55" r="3" fill="#20302c"/>
-<text x="700.28" y="142.55" class="micro">6.0</text>
+<text x="700.28" y="142.55" class="micro">6.00</text>
 <circle cx="742.93" cy="148.55" r="3" fill="#20302c"/>
-<text x="747.93" y="142.55" class="micro">6.0</text>
+<text x="747.93" y="142.55" class="micro">6.00</text>
 <circle cx="782.91" cy="148.55" r="3" fill="#20302c"/>
-<text x="787.91" y="142.55" class="micro">6.0</text>
+<text x="787.91" y="142.55" class="micro">6.00</text>
 <circle cx="860.00" cy="148.55" r="3" fill="#20302c"/>
-<text x="865.00" y="142.55" class="micro">6.0</text>
+<text x="865.00" y="142.55" class="micro">6.00</text>
 <text x="74.00" y="414.00" class="micro">Station is horizontal XZ arc length; vertical rise is shown separately. W1 must replace this proposal with terrain-derived grades before freezing ports.</text>
 </svg>
