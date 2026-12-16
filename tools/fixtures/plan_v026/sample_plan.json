@@ -1,0 +1,1437 @@
+{
+  "doc": "sample_plan",
+  "schema_version": 1,
+  "generated_by": "v0.2.6 W0 sample fixture (two districts, one stacked crossing)",
+  "authored_utc": "2026-12-16",
+  "spines": {
+    "doc": "spines",
+    "schema_version": 1,
+    "generated_by": "v0.2.6 W0 sample fixture (two districts, one stacked crossing)",
+    "authored_utc": "2026-12-16",
+    "frame": {
+      "units": "m",
+      "up_axis": "Y",
+      "city_bounds_m": {
+        "min": [
+          -384.0,
+          -8.0,
+          -256.0
+        ],
+        "max": [
+          896.0,
+          320.0,
+          512.0
+        ]
+      },
+      "street_datum_y_m": 0.1,
+      "chunk_size_m": 128.0
+    },
+    "districts": [
+      {
+        "id": "hk026:district:sheung_wan",
+        "label": "Sheung Wan",
+        "owner": "d1",
+        "chunks": 1,
+        "envelopes": [
+          [
+            [
+              -384.0,
+              -256.0
+            ],
+            [
+              0.0,
+              256.0
+            ]
+          ]
+        ],
+        "datum_y_m": 0.1,
+        "notes": "Fixture west district."
+      },
+      {
+        "id": "hk026:district:central",
+        "label": "Central",
+        "owner": "d2",
+        "chunks": 1,
+        "envelopes": [
+          [
+            [
+              0.0,
+              -256.0
+            ],
+            [
+              384.0,
+              256.0
+            ]
+          ]
+        ],
+        "datum_y_m": 0.1,
+        "notes": "Fixture east district."
+      }
+    ],
+    "chunks": [],
+    "as_built": {},
+    "nodes": [
+      {
+        "id": "hk026:node:F_arcade@end",
+        "kind": "landing",
+        "pos": [
+          30.0,
+          7.1,
+          0.0
+        ],
+        "level": "arcade",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "owner": "w0"
+      },
+      {
+        "id": "hk026:node:F_arcade@start",
+        "kind": "landing",
+        "pos": [
+          -30.0,
+          7.1,
+          0.0
+        ],
+        "level": "arcade",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "owner": "w0"
+      },
+      {
+        "id": "hk026:node:F_branch@end",
+        "kind": "portal",
+        "pos": [
+          0.0,
+          0.1,
+          40.0
+        ],
+        "level": "ground",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "owner": "w0"
+      },
+      {
+        "id": "hk026:node:F_branch@start",
+        "kind": "portal",
+        "pos": [
+          0.0,
+          0.1,
+          -10.0
+        ],
+        "level": "ground",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "owner": "w0"
+      },
+      {
+        "id": "hk026:node:F_lower@end",
+        "kind": "portal",
+        "pos": [
+          30.0,
+          0.1,
+          0.0
+        ],
+        "level": "ground",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "owner": "w0"
+      },
+      {
+        "id": "hk026:node:F_lower@start",
+        "kind": "portal",
+        "pos": [
+          -30.0,
+          0.1,
+          0.0
+        ],
+        "level": "ground",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "owner": "w0"
+      },
+      {
+        "id": "hk026:node:F_ramp@start",
+        "kind": "portal",
+        "pos": [
+          170.0,
+          0.1,
+          0.0
+        ],
+        "level": "ground",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "owner": "w0"
+      },
+      {
+        "id": "hk026:node:F_road@end",
+        "kind": "portal",
+        "pos": [
+          60.0,
+          0.1,
+          -10.0
+        ],
+        "level": "ground",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "owner": "w0"
+      },
+      {
+        "id": "hk026:node:F_road@start",
+        "kind": "portal",
+        "pos": [
+          -80.0,
+          0.1,
+          -10.0
+        ],
+        "level": "ground",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "owner": "w0"
+      },
+      {
+        "id": "hk026:node:F_stair_high@start",
+        "kind": "landing",
+        "pos": [
+          -46.0,
+          7.1,
+          0.0
+        ],
+        "level": "arcade",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "owner": "w0"
+      },
+      {
+        "id": "hk026:node:F_stair_low@start",
+        "kind": "landing",
+        "pos": [
+          -46.0,
+          0.1,
+          0.0
+        ],
+        "level": "ground",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "owner": "w0"
+      },
+      {
+        "id": "hk026:node:F_upper@end",
+        "kind": "portal",
+        "pos": [
+          30.0,
+          14.1,
+          0.0
+        ],
+        "level": "upper",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "owner": "w0"
+      },
+      {
+        "id": "hk026:node:F_upper@start",
+        "kind": "landing",
+        "pos": [
+          -30.0,
+          14.1,
+          0.0
+        ],
+        "level": "upper",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "owner": "w0"
+      },
+      {
+        "id": "hk026:node:F_walk_alternate@end",
+        "kind": "landing",
+        "pos": [
+          40.0,
+          0.1,
+          30.0
+        ],
+        "level": "ground",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "owner": "w0"
+      },
+      {
+        "id": "hk026:node:F_walk_alternate@start",
+        "kind": "landing",
+        "pos": [
+          -40.0,
+          0.1,
+          30.0
+        ],
+        "level": "ground",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "owner": "w0"
+      },
+      {
+        "id": "hk026:node:F_walk_primary@end",
+        "kind": "landing",
+        "pos": [
+          40.0,
+          0.1,
+          10.0
+        ],
+        "level": "ground",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "owner": "w0"
+      },
+      {
+        "id": "hk026:node:F_walk_primary@start",
+        "kind": "landing",
+        "pos": [
+          -40.0,
+          0.1,
+          10.0
+        ],
+        "level": "ground",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "owner": "w0"
+      }
+    ],
+    "sockets": [
+      {
+        "id": "hk026:socket:F_arcade@end",
+        "node_id": "hk026:node:F_arcade@end",
+        "edge_id": "hk026:edge:F_arcade",
+        "pos": [
+          30.0,
+          7.1,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "mode": "walk",
+        "level": "arcade"
+      },
+      {
+        "id": "hk026:socket:F_arcade@start",
+        "node_id": "hk026:node:F_arcade@start",
+        "edge_id": "hk026:edge:F_arcade",
+        "pos": [
+          -30.0,
+          7.1,
+          0.0
+        ],
+        "yaw_deg": 180.0,
+        "mode": "walk",
+        "level": "arcade"
+      },
+      {
+        "id": "hk026:socket:F_branch@end",
+        "node_id": "hk026:node:F_branch@end",
+        "edge_id": "hk026:edge:F_branch",
+        "pos": [
+          0.0,
+          0.1,
+          40.0
+        ],
+        "yaw_deg": 90.0,
+        "mode": "road",
+        "level": "ground"
+      },
+      {
+        "id": "hk026:socket:F_branch@start",
+        "node_id": "hk026:node:F_branch@start",
+        "edge_id": "hk026:edge:F_branch",
+        "pos": [
+          0.0,
+          0.1,
+          -10.0
+        ],
+        "yaw_deg": -90.0,
+        "mode": "road",
+        "level": "ground"
+      },
+      {
+        "id": "hk026:socket:F_lower@end",
+        "node_id": "hk026:node:F_lower@end",
+        "edge_id": "hk026:edge:F_lower",
+        "pos": [
+          30.0,
+          0.1,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "mode": "road",
+        "level": "ground"
+      },
+      {
+        "id": "hk026:socket:F_lower@start",
+        "node_id": "hk026:node:F_lower@start",
+        "edge_id": "hk026:edge:F_lower",
+        "pos": [
+          -30.0,
+          0.1,
+          0.0
+        ],
+        "yaw_deg": 180.0,
+        "mode": "road",
+        "level": "ground"
+      },
+      {
+        "id": "hk026:socket:F_ramp@end",
+        "node_id": "hk026:node:F_upper@end",
+        "edge_id": "hk026:edge:F_ramp",
+        "pos": [
+          30.0,
+          14.1,
+          0.0
+        ],
+        "yaw_deg": 180.0,
+        "mode": "ramp",
+        "level": "upper"
+      },
+      {
+        "id": "hk026:socket:F_ramp@start",
+        "node_id": "hk026:node:F_ramp@start",
+        "edge_id": "hk026:edge:F_ramp",
+        "pos": [
+          170.0,
+          0.1,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "mode": "ramp",
+        "level": "ground"
+      },
+      {
+        "id": "hk026:socket:F_road@end",
+        "node_id": "hk026:node:F_road@end",
+        "edge_id": "hk026:edge:F_road",
+        "pos": [
+          60.0,
+          0.1,
+          -10.0
+        ],
+        "yaw_deg": 0.0,
+        "mode": "road",
+        "level": "ground"
+      },
+      {
+        "id": "hk026:socket:F_road@start",
+        "node_id": "hk026:node:F_road@start",
+        "edge_id": "hk026:edge:F_road",
+        "pos": [
+          -80.0,
+          0.1,
+          -10.0
+        ],
+        "yaw_deg": 180.0,
+        "mode": "road",
+        "level": "ground"
+      },
+      {
+        "id": "hk026:socket:F_stair_high@end",
+        "node_id": "hk026:node:F_upper@start",
+        "edge_id": "hk026:edge:F_stair_high",
+        "pos": [
+          -30.0,
+          14.1,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "mode": "stair",
+        "level": "upper"
+      },
+      {
+        "id": "hk026:socket:F_stair_high@start",
+        "node_id": "hk026:node:F_stair_high@start",
+        "edge_id": "hk026:edge:F_stair_high",
+        "pos": [
+          -46.0,
+          7.1,
+          0.0
+        ],
+        "yaw_deg": 180.0,
+        "mode": "stair",
+        "level": "arcade"
+      },
+      {
+        "id": "hk026:socket:F_stair_low@end",
+        "node_id": "hk026:node:F_arcade@start",
+        "edge_id": "hk026:edge:F_stair_low",
+        "pos": [
+          -30.0,
+          7.1,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "mode": "stair",
+        "level": "arcade"
+      },
+      {
+        "id": "hk026:socket:F_stair_low@start",
+        "node_id": "hk026:node:F_stair_low@start",
+        "edge_id": "hk026:edge:F_stair_low",
+        "pos": [
+          -46.0,
+          0.1,
+          0.0
+        ],
+        "yaw_deg": 180.0,
+        "mode": "stair",
+        "level": "ground"
+      },
+      {
+        "id": "hk026:socket:F_upper@end",
+        "node_id": "hk026:node:F_upper@end",
+        "edge_id": "hk026:edge:F_upper",
+        "pos": [
+          30.0,
+          14.1,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "mode": "road",
+        "level": "upper"
+      },
+      {
+        "id": "hk026:socket:F_upper@start",
+        "node_id": "hk026:node:F_upper@start",
+        "edge_id": "hk026:edge:F_upper",
+        "pos": [
+          -30.0,
+          14.1,
+          0.0
+        ],
+        "yaw_deg": 180.0,
+        "mode": "road",
+        "level": "upper"
+      },
+      {
+        "id": "hk026:socket:F_walk_alternate@end",
+        "node_id": "hk026:node:F_walk_alternate@end",
+        "edge_id": "hk026:edge:F_walk_alternate",
+        "pos": [
+          40.0,
+          0.1,
+          30.0
+        ],
+        "yaw_deg": 0.0,
+        "mode": "walk",
+        "level": "ground"
+      },
+      {
+        "id": "hk026:socket:F_walk_alternate@start",
+        "node_id": "hk026:node:F_walk_alternate@start",
+        "edge_id": "hk026:edge:F_walk_alternate",
+        "pos": [
+          -40.0,
+          0.1,
+          30.0
+        ],
+        "yaw_deg": 180.0,
+        "mode": "walk",
+        "level": "ground"
+      },
+      {
+        "id": "hk026:socket:F_walk_primary@end",
+        "node_id": "hk026:node:F_walk_primary@end",
+        "edge_id": "hk026:edge:F_walk_primary",
+        "pos": [
+          40.0,
+          0.1,
+          10.0
+        ],
+        "yaw_deg": 0.0,
+        "mode": "walk",
+        "level": "ground"
+      },
+      {
+        "id": "hk026:socket:F_walk_primary@start",
+        "node_id": "hk026:node:F_walk_primary@start",
+        "edge_id": "hk026:edge:F_walk_primary",
+        "pos": [
+          -40.0,
+          0.1,
+          10.0
+        ],
+        "yaw_deg": 180.0,
+        "mode": "walk",
+        "level": "ground"
+      }
+    ],
+    "edges": [
+      {
+        "id": "hk026:edge:F_arcade",
+        "alignment": null,
+        "owner": "w0",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "mode": "walk",
+        "usage": "pedestrian",
+        "level": "arcade",
+        "surface": "hk026:surface:F_arcade",
+        "surface_kind": "walk_deck",
+        "controls_x_y_z_m": [
+          [
+            -30.0,
+            7.1,
+            0.0
+          ],
+          [
+            0.0,
+            7.1,
+            0.0
+          ],
+          [
+            30.0,
+            7.1,
+            0.0
+          ]
+        ],
+        "stations_m": [
+          0.0,
+          30.0,
+          60.0
+        ],
+        "grades_pct": [
+          0.0,
+          0.0
+        ],
+        "length_m": 60.0,
+        "max_abs_grade_pct": 0.0,
+        "width_m": 2.5,
+        "thickness_m": 0.65,
+        "sidewalk_sides": [],
+        "traversal_mask": [
+          "pedestrian"
+        ],
+        "from_node": "hk026:node:F_arcade@start",
+        "to_node": "hk026:node:F_arcade@end",
+        "from_socket": "hk026:socket:F_arcade@start",
+        "to_socket": "hk026:socket:F_arcade@end",
+        "permitted_turns": [],
+        "elevation_basis": "supplied_design_control",
+        "notes": "Middle support of crossing F1 at +7 m."
+      },
+      {
+        "id": "hk026:edge:F_branch",
+        "alignment": null,
+        "owner": "w0",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "mode": "road",
+        "usage": "local",
+        "level": "ground",
+        "surface": "hk026:surface:F_branch",
+        "surface_kind": "ribbon",
+        "controls_x_y_z_m": [
+          [
+            0.0,
+            0.1,
+            -10.0
+          ],
+          [
+            0.0,
+            0.1,
+            40.0
+          ]
+        ],
+        "stations_m": [
+          0.0,
+          50.0
+        ],
+        "grades_pct": [
+          0.0
+        ],
+        "length_m": 50.0,
+        "max_abs_grade_pct": 0.0,
+        "width_m": 8.0,
+        "thickness_m": 0.4,
+        "sidewalk_sides": [
+          "both"
+        ],
+        "traversal_mask": [
+          "vehicle"
+        ],
+        "from_node": "hk026:node:F_branch@start",
+        "to_node": "hk026:node:F_branch@end",
+        "from_socket": "hk026:socket:F_branch@start",
+        "to_socket": "hk026:socket:F_branch@end",
+        "permitted_turns": [
+          {
+            "junction_id": "hk026:junction:F_junction",
+            "to_edge_id": "hk026:edge:F_road",
+            "movement": "left"
+          }
+        ],
+        "elevation_basis": "as_built_sample",
+        "notes": "Fixture branch; only the junction declares a turn."
+      },
+      {
+        "id": "hk026:edge:F_lower",
+        "alignment": null,
+        "owner": "w0",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "mode": "road",
+        "usage": "service",
+        "level": "ground",
+        "surface": "hk026:surface:F_lower",
+        "surface_kind": "ribbon",
+        "controls_x_y_z_m": [
+          [
+            -30.0,
+            0.1,
+            0.0
+          ],
+          [
+            0.0,
+            0.1,
+            0.0
+          ],
+          [
+            30.0,
+            0.1,
+            0.0
+          ]
+        ],
+        "stations_m": [
+          0.0,
+          30.0,
+          60.0
+        ],
+        "grades_pct": [
+          0.0,
+          0.0
+        ],
+        "length_m": 60.0,
+        "max_abs_grade_pct": 0.0,
+        "width_m": 8.0,
+        "thickness_m": 0.4,
+        "sidewalk_sides": [
+          "both"
+        ],
+        "traversal_mask": [
+          "vehicle"
+        ],
+        "from_node": "hk026:node:F_lower@start",
+        "to_node": "hk026:node:F_lower@end",
+        "from_socket": "hk026:socket:F_lower@start",
+        "to_socket": "hk026:socket:F_lower@end",
+        "permitted_turns": [],
+        "elevation_basis": "as_built_sample",
+        "notes": "Lower support of crossing F1 at grade."
+      },
+      {
+        "id": "hk026:edge:F_ramp",
+        "alignment": null,
+        "owner": "w0",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "mode": "ramp",
+        "usage": "arterial",
+        "level": "upper",
+        "surface": "hk026:surface:F_ramp",
+        "surface_kind": "ramp",
+        "controls_x_y_z_m": [
+          [
+            170.0,
+            0.1,
+            0.0
+          ],
+          [
+            100.0,
+            7.1,
+            0.0
+          ],
+          [
+            30.0,
+            14.1,
+            0.0
+          ]
+        ],
+        "stations_m": [
+          0.0,
+          70.0,
+          140.0
+        ],
+        "grades_pct": [
+          10.0,
+          10.0
+        ],
+        "length_m": 140.0,
+        "max_abs_grade_pct": 10.0,
+        "width_m": 4.0,
+        "thickness_m": 0.5,
+        "sidewalk_sides": [],
+        "traversal_mask": [
+          "vehicle"
+        ],
+        "from_node": "hk026:node:F_ramp@start",
+        "to_node": "hk026:node:F_upper@end",
+        "from_socket": "hk026:socket:F_ramp@start",
+        "to_socket": "hk026:socket:F_ramp@end",
+        "permitted_turns": [],
+        "elevation_basis": "design_proposal",
+        "notes": "Declared level link ground -> upper at 10% nominal grade."
+      },
+      {
+        "id": "hk026:edge:F_road",
+        "alignment": null,
+        "owner": "w0",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "mode": "road",
+        "usage": "local",
+        "level": "ground",
+        "surface": "hk026:surface:F_road",
+        "surface_kind": "ribbon",
+        "controls_x_y_z_m": [
+          [
+            -80.0,
+            0.1,
+            -10.0
+          ],
+          [
+            0.0,
+            0.1,
+            -10.0
+          ],
+          [
+            60.0,
+            0.1,
+            -10.0
+          ]
+        ],
+        "stations_m": [
+          0.0,
+          80.0,
+          140.0
+        ],
+        "grades_pct": [
+          0.0,
+          0.0
+        ],
+        "length_m": 140.0,
+        "max_abs_grade_pct": 0.0,
+        "width_m": 12.0,
+        "thickness_m": 0.4,
+        "sidewalk_sides": [
+          "both"
+        ],
+        "traversal_mask": [
+          "vehicle"
+        ],
+        "from_node": "hk026:node:F_road@start",
+        "to_node": "hk026:node:F_road@end",
+        "from_socket": "hk026:socket:F_road@start",
+        "to_socket": "hk026:socket:F_road@end",
+        "permitted_turns": [
+          {
+            "junction_id": "hk026:junction:F_junction",
+            "to_edge_id": "hk026:edge:F_branch",
+            "movement": "left"
+          },
+          {
+            "junction_id": "hk026:junction:F_junction",
+            "to_edge_id": "hk026:edge:F_branch",
+            "movement": "right"
+          }
+        ],
+        "elevation_basis": "as_built_sample",
+        "notes": "Fixture arterial with an explicit mid-block junction to F_branch."
+      },
+      {
+        "id": "hk026:edge:F_stair_high",
+        "alignment": null,
+        "owner": "w0",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "mode": "stair",
+        "usage": "pedestrian",
+        "level": "upper",
+        "surface": "hk026:surface:F_stair_high",
+        "surface_kind": "stair",
+        "controls_x_y_z_m": [
+          [
+            -46.0,
+            7.1,
+            0.0
+          ],
+          [
+            -38.0,
+            10.6,
+            0.0
+          ],
+          [
+            -30.0,
+            14.1,
+            0.0
+          ]
+        ],
+        "stations_m": [
+          0.0,
+          8.0,
+          16.0
+        ],
+        "grades_pct": [
+          43.75,
+          43.75
+        ],
+        "length_m": 16.0,
+        "max_abs_grade_pct": 43.75,
+        "width_m": 2.4,
+        "thickness_m": 0.2,
+        "sidewalk_sides": [],
+        "traversal_mask": [
+          "pedestrian"
+        ],
+        "from_node": "hk026:node:F_stair_high@start",
+        "to_node": "hk026:node:F_upper@start",
+        "from_socket": "hk026:socket:F_stair_high@start",
+        "to_socket": "hk026:socket:F_stair_high@end",
+        "permitted_turns": [],
+        "elevation_basis": "design_proposal",
+        "notes": "Declared level link arcade -> upper."
+      },
+      {
+        "id": "hk026:edge:F_stair_low",
+        "alignment": null,
+        "owner": "w0",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "mode": "stair",
+        "usage": "pedestrian",
+        "level": "arcade",
+        "surface": "hk026:surface:F_stair_low",
+        "surface_kind": "stair",
+        "controls_x_y_z_m": [
+          [
+            -46.0,
+            0.1,
+            0.0
+          ],
+          [
+            -38.0,
+            3.6,
+            0.0
+          ],
+          [
+            -30.0,
+            7.1,
+            0.0
+          ]
+        ],
+        "stations_m": [
+          0.0,
+          8.0,
+          16.0
+        ],
+        "grades_pct": [
+          43.75,
+          43.75
+        ],
+        "length_m": 16.0,
+        "max_abs_grade_pct": 43.75,
+        "width_m": 2.4,
+        "thickness_m": 0.2,
+        "sidewalk_sides": [],
+        "traversal_mask": [
+          "pedestrian"
+        ],
+        "from_node": "hk026:node:F_stair_low@start",
+        "to_node": "hk026:node:F_arcade@start",
+        "from_socket": "hk026:socket:F_stair_low@start",
+        "to_socket": "hk026:socket:F_stair_low@end",
+        "permitted_turns": [],
+        "elevation_basis": "design_proposal",
+        "notes": "Declared level link ground -> arcade."
+      },
+      {
+        "id": "hk026:edge:F_upper",
+        "alignment": null,
+        "owner": "w0",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "mode": "road",
+        "usage": "arterial",
+        "level": "upper",
+        "surface": "hk026:surface:F_upper",
+        "surface_kind": "bridge_deck",
+        "controls_x_y_z_m": [
+          [
+            -30.0,
+            14.1,
+            0.0
+          ],
+          [
+            0.0,
+            14.1,
+            0.0
+          ],
+          [
+            30.0,
+            14.1,
+            0.0
+          ]
+        ],
+        "stations_m": [
+          0.0,
+          30.0,
+          60.0
+        ],
+        "grades_pct": [
+          0.0,
+          0.0
+        ],
+        "length_m": 60.0,
+        "max_abs_grade_pct": 0.0,
+        "width_m": 6.0,
+        "thickness_m": 1.2,
+        "sidewalk_sides": [
+          "both"
+        ],
+        "traversal_mask": [
+          "vehicle"
+        ],
+        "from_node": "hk026:node:F_upper@start",
+        "to_node": "hk026:node:F_upper@end",
+        "from_socket": "hk026:socket:F_upper@start",
+        "to_socket": "hk026:socket:F_upper@end",
+        "permitted_turns": [],
+        "elevation_basis": "supplied_design_control",
+        "notes": "Upper support of crossing F1 at +14 m."
+      },
+      {
+        "id": "hk026:edge:F_walk_alternate",
+        "alignment": null,
+        "owner": "w0",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "mode": "walk",
+        "usage": "pedestrian",
+        "level": "ground",
+        "surface": "hk026:surface:F_walk_alternate",
+        "surface_kind": "ribbon",
+        "controls_x_y_z_m": [
+          [
+            -40.0,
+            0.1,
+            30.0
+          ],
+          [
+            0.0,
+            0.1,
+            30.0
+          ],
+          [
+            40.0,
+            0.1,
+            30.0
+          ]
+        ],
+        "stations_m": [
+          0.0,
+          40.0,
+          80.0
+        ],
+        "grades_pct": [
+          0.0,
+          0.0
+        ],
+        "length_m": 80.0,
+        "max_abs_grade_pct": 0.0,
+        "width_m": 3.0,
+        "thickness_m": 0.2,
+        "sidewalk_sides": [],
+        "traversal_mask": [
+          "pedestrian"
+        ],
+        "from_node": "hk026:node:F_walk_alternate@start",
+        "to_node": "hk026:node:F_walk_alternate@end",
+        "from_socket": "hk026:socket:F_walk_alternate@start",
+        "to_socket": "hk026:socket:F_walk_alternate@end",
+        "permitted_turns": [],
+        "elevation_basis": "as_built_sample",
+        "notes": "Alternate pedestrian port."
+      },
+      {
+        "id": "hk026:edge:F_walk_primary",
+        "alignment": null,
+        "owner": "w0",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "mode": "walk",
+        "usage": "pedestrian",
+        "level": "ground",
+        "surface": "hk026:surface:F_walk_primary",
+        "surface_kind": "ribbon",
+        "controls_x_y_z_m": [
+          [
+            -40.0,
+            0.1,
+            10.0
+          ],
+          [
+            0.0,
+            0.1,
+            10.0
+          ],
+          [
+            40.0,
+            0.1,
+            10.0
+          ]
+        ],
+        "stations_m": [
+          0.0,
+          40.0,
+          80.0
+        ],
+        "grades_pct": [
+          0.0,
+          0.0
+        ],
+        "length_m": 80.0,
+        "max_abs_grade_pct": 0.0,
+        "width_m": 3.0,
+        "thickness_m": 0.2,
+        "sidewalk_sides": [],
+        "traversal_mask": [
+          "pedestrian"
+        ],
+        "from_node": "hk026:node:F_walk_primary@start",
+        "to_node": "hk026:node:F_walk_primary@end",
+        "from_socket": "hk026:socket:F_walk_primary@start",
+        "to_socket": "hk026:socket:F_walk_primary@end",
+        "permitted_turns": [],
+        "elevation_basis": "as_built_sample",
+        "notes": "Primary pedestrian port across the fixture border."
+      }
+    ],
+    "junctions": [
+      {
+        "id": "hk026:junction:F_junction",
+        "kind": "at_grade",
+        "pos": [
+          0.0,
+          0.1,
+          -10.0
+        ],
+        "level": "ground",
+        "supports": [
+          {
+            "edge_id": "hk026:edge:F_road",
+            "station_m": 80.0
+          },
+          {
+            "edge_id": "hk026:edge:F_branch",
+            "station_m": 0.0
+          }
+        ],
+        "permitted_movements": [
+          {
+            "from_edge_id": "hk026:edge:F_road",
+            "to_edge_id": "hk026:edge:F_branch",
+            "movement": "left"
+          },
+          {
+            "from_edge_id": "hk026:edge:F_road",
+            "to_edge_id": "hk026:edge:F_branch",
+            "movement": "right"
+          },
+          {
+            "from_edge_id": "hk026:edge:F_branch",
+            "to_edge_id": "hk026:edge:F_road",
+            "movement": "left"
+          }
+        ],
+        "notes": "Explicit fixture junction; no turn is inferred from touching geometry."
+      }
+    ],
+    "structures": [
+      {
+        "id": "hk026:structure:F_arcade_deck",
+        "kind": "walk_deck",
+        "level": "arcade",
+        "edge_id": "hk026:edge:F_arcade",
+        "top_y_m": 7.1,
+        "underside_y_m": 6.45,
+        "thickness_m": 0.65,
+        "notes": "Fixture arcade deck."
+      },
+      {
+        "id": "hk026:structure:F_pier",
+        "kind": "pier",
+        "level": "ground",
+        "pos": [
+          0.0,
+          0.0,
+          -30.0
+        ],
+        "radius_m": 0.8,
+        "base_y_m": -1.0,
+        "top_y_m": 12.9,
+        "supported_edge_id": "hk026:edge:F_upper",
+        "notes": "Fixture pier outside the lower envelopes."
+      },
+      {
+        "id": "hk026:structure:F_upper_deck",
+        "kind": "bridge_deck",
+        "level": "upper",
+        "edge_id": "hk026:edge:F_upper",
+        "top_y_m": 14.1,
+        "underside_y_m": 12.9,
+        "thickness_m": 1.2,
+        "notes": "Fixture upper deck."
+      },
+      {
+        "id": "hk026:structure:F_vehicle_clear",
+        "kind": "clear_volume",
+        "level": "ground",
+        "box_m": {
+          "min": [
+            -10.0,
+            0.2,
+            -4.0
+          ],
+          "max": [
+            10.0,
+            6.3,
+            4.0
+          ]
+        },
+        "for": "vehicle",
+        "notes": "Fixture vehicle envelope under the arcade."
+      }
+    ],
+    "crossings": [
+      {
+        "id": "hk026:crossing:F1",
+        "at_xz": [
+          0.0,
+          0.0
+        ],
+        "supports": [
+          {
+            "support_id": "hk026:edge:F_lower",
+            "level": "ground",
+            "top_y_m": 0.1,
+            "underside_y_m": 0.0
+          },
+          {
+            "support_id": "hk026:edge:F_arcade",
+            "level": "arcade",
+            "top_y_m": 7.1,
+            "underside_y_m": 6.45
+          },
+          {
+            "support_id": "hk026:edge:F_upper",
+            "level": "upper",
+            "top_y_m": 14.1,
+            "underside_y_m": 12.9
+          }
+        ],
+        "level_links": [
+          "hk026:edge:F_stair_low",
+          "hk026:edge:F_stair_high",
+          "hk026:edge:F_ramp"
+        ],
+        "no_implicit_turn": true,
+        "clearance_m": [
+          {
+            "under": "hk026:edge:F_arcade",
+            "over": "hk026:edge:F_lower",
+            "clear_m": 6.35,
+            "requirement": "vehicle"
+          },
+          {
+            "under": "hk026:edge:F_upper",
+            "over": "hk026:edge:F_arcade",
+            "clear_m": 5.8,
+            "requirement": "pedestrian"
+          }
+        ],
+        "notes": "Fixture stacked crossing with three distinct support IDs."
+      }
+    ],
+    "alignments": {},
+    "reference_review": {
+      "state": "reviewed",
+      "assigned_images": [],
+      "evidence": [],
+      "gaps": [
+        "synthetic fixture"
+      ]
+    },
+    "retired": []
+  },
+  "ports": {
+    "doc": "ports",
+    "schema_version": 1,
+    "generated_by": "v0.2.6 W0 sample fixture (two districts, one stacked crossing)",
+    "authored_utc": "2026-12-16",
+    "status": "proposed",
+    "frame": {
+      "units": "m",
+      "up_axis": "Y",
+      "yaw_semantics": "degrees clockwise from +X viewed from +Y"
+    },
+    "pairs": [
+      {
+        "id": "hk026:pair:F-border",
+        "districts": [
+          "sheung_wan",
+          "central"
+        ],
+        "border": {
+          "axis": "x",
+          "value": 0.0,
+          "z_range": [
+            -256.0,
+            256.0
+          ]
+        },
+        "divided_by": null,
+        "road_port": "hk026:port:F:road",
+        "primary_walk_port": "hk026:port:F:walk-primary",
+        "alternate_walk_port": "hk026:port:F:walk-alternate",
+        "notes": "Fixture neighbor pair with road and two pedestrian ports."
+      }
+    ],
+    "ports": [
+      {
+        "id": "hk026:port:F:road",
+        "pair_id": "hk026:pair:F-border",
+        "mode": "road",
+        "level": "ground",
+        "edge_id": "hk026:edge:F_lower",
+        "station_m": 30.0,
+        "pos": [
+          0.0,
+          0.1,
+          0.0
+        ],
+        "tangent": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "grade_pct": 0.0,
+        "clear_width_m": 8.0,
+        "surface_id": "hk026:surface:F_lower",
+        "status": "proposed",
+        "signed_by": null,
+        "signed_at": null,
+        "replaced_by": null,
+        "crossing_test_id": "HK026-FIXTURE-ROAD"
+      },
+      {
+        "id": "hk026:port:F:walk-alternate",
+        "pair_id": "hk026:pair:F-border",
+        "mode": "walk",
+        "level": "ground",
+        "edge_id": "hk026:edge:F_walk_alternate",
+        "station_m": 40.0,
+        "pos": [
+          0.0,
+          0.1,
+          30.0
+        ],
+        "tangent": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "grade_pct": 0.0,
+        "clear_width_m": 3.0,
+        "surface_id": "hk026:surface:F_walk_alternate",
+        "status": "proposed",
+        "signed_by": null,
+        "signed_at": null,
+        "replaced_by": null,
+        "crossing_test_id": "HK026-FIXTURE-WALK-ALTERNATE"
+      },
+      {
+        "id": "hk026:port:F:walk-primary",
+        "pair_id": "hk026:pair:F-border",
+        "mode": "walk",
+        "level": "ground",
+        "edge_id": "hk026:edge:F_walk_primary",
+        "station_m": 40.0,
+        "pos": [
+          0.0,
+          0.1,
+          10.0
+        ],
+        "tangent": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "grade_pct": 0.0,
+        "clear_width_m": 3.0,
+        "surface_id": "hk026:surface:F_walk_primary",
+        "status": "proposed",
+        "signed_by": null,
+        "signed_at": null,
+        "replaced_by": null,
+        "crossing_test_id": "HK026-FIXTURE-WALK-PRIMARY"
+      }
+    ],
+    "retired": []
+  }
+}
