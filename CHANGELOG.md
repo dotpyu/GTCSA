@@ -73,7 +73,11 @@ exceptions are published in
 
 - No GPU evidence yet: packaged-on-GPU and fresh-checkout packaged runs, per-district visual
   parity and the plan's ten-minute matched perf runs are not produced (this host has no Vulkan
-  ICD). The two packaged gates SKIP with that reason.
+  ICD). The two packaged gates SKIP with that reason, and the nine test-level environment skips
+  are all render-path tests (no software adapter) — none of them is an audio test.
+- **Audio playback is untested**: the gate host has no `/dev/snd`, so the release gate reports
+  audio playback as not run. There is no playback or listening assertion, and this is an
+  exception rather than a passing gate.
 - The patrol car and Bearcat are **not cleared for a public asset release**; provenance and the
   missing CC licence files are tracked in
   [docs/v0.2.6-asset-licence-status.md](docs/v0.2.6-asset-licence-status.md). This blocks
