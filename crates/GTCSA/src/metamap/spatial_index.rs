@@ -420,7 +420,10 @@ impl LaneSpatialIndex {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::metamap::schema::{CityMetaMap, central_v022_fixture};
+    use crate::metamap::schema::{
+        ChunkCoord, CityMetaMap, DistrictId, LaneKindTag, MetaChunk, MetaLaneSegment, MetaRoadNode,
+        RoadClass, central_v022_fixture,
+    };
 
     fn index() -> LaneSpatialIndex {
         LaneSpatialIndex::build(central_v022_fixture())
@@ -567,5 +570,106 @@ mod tests {
                 hit.lane
             );
         }
+    }
+
+    /// W2 fixture: one 40 m carriageway that bends 16 m sideways.
+    ///
+    /// `control_points` is the authored centreline the street meshes, lane
+    /// graph and traffic all have to share. The two node positions alone only
+    /// describe the straight endpoint chord, so anything that samples
+    /// `nodes[from]..nodes[to]` drives through the buildings on the inside of
+    /// the bend.
+    fn curved_lane_fixture() -> CityMetaMap {
+        let nodes = vec![
+            MetaRoadNode {
+                id: 0,
+                name: String::from("bend_in"),
+                pos: [0.0, 0.0, 0.0],
+                junction_id: None,
+                width_m: 4.0,
+                lane_kind: LaneKindTag::Road,
+                stop: None,
+            },
+            MetaRoadNode {
+                id: 1,
+                name: String::from("bend_out"),
+                pos: [40.0, 0.0, 0.0],
+                junction_id: None,
+                width_m: 4.0,
+                lane_kind: LaneKindTag::Road,
+                stop: None,
+            },
+        ];
+        let lanes = vec![MetaLaneSegment {
+            id: 0,
+            street_name: String::from("Bend Road"),
+            district: DistrictId::Central,
+            class: RoadClass::UrbanMain,
+            from_node: 0,
+            to_node: 1,
+            left_adjacent_lane: None,
+            right_adjacent_lane: None,
+            width_m: 4.0,
+            speed_limit_mps: 13.9,
+            is_tram_track: false,
+            control_points: vec![
+                [0.0, 0.0, 0.0],
+                [10.0, 0.0, 16.0],
+                [20.0, 0.0, 16.0],
+                [30.0, 0.0, 16.0],
+                [40.0, 0.0, 0.0],
+            ],
+            lane_kind: LaneKindTag::Road,
+            two_way: false,
+            stop_label: None,
+        }];
+        let map = CityMetaMap {
+            schema_version: crate::metamap::schema::CITY_SCHEMA_VERSION,
+            chunk_size_m: crate::metamap::schema::CHUNK_SIZE_M,
+            chunks: vec![MetaChunk {
+                coord: ChunkCoord::new(0, 0),
+                district: DistrictId::Central,
+                lane_count: 1,
+                building_lots: 0,
+            }],
+            nodes,
+            lanes,
+            intersections: Vec::new(),
+            parked_vehicles: Vec::new(),
+        };
+        map.validate().expect("curved fixture is a valid metamap");
+        map
+    }
+
+    /// W2 failing test: the spatial index must project onto the sampled
+    /// centreline, not the endpoint chord.
+    ///
+    /// Fails today because `LaneGeometry` stores only `start`/`end` from
+    /// [`CityMetaMap::lane_ends`], so the bend apex sits 16 m away from every
+    /// lane the index knows about: the authored arc is 57.7 m long and the
+    /// midpoint pose is 18.2 m off.
+    #[test]
+    fn w2_curved_lane_uses_the_sampled_centreline() {
+        let index = LaneSpatialIndex::build(&curved_lane_fixture());
+        let lane = index.lane(0).expect("curve lane");
+        assert!(
+            (lane.length() - 57.736).abs() < 0.2,
+            "lane length {:.3} m is the 40 m endpoint chord, not the authored arc",
+            lane.length()
+        );
+        let mid = lane.point_at(lane.length() * 0.5);
+        assert!(
+            mid.distance(Vec3::new(20.0, 0.0, 16.0)) < 0.6,
+            "mid-run pose {mid:?} is not on the authored bend"
+        );
+        let hit = index
+            .nearest_lane(Vec3::new(20.0, 0.4, 16.0), 2.5)
+            .expect("the bend is 0 m from its own centreline");
+        assert_eq!(hit.lane, 0);
+        assert!(
+            hit.distance < 0.5,
+            "snap is {:.2} m from the sampled run",
+            hit.distance
+        );
     }
 }
