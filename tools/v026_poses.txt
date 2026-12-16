@@ -1,0 +1,11 @@
+# v0.2.6 G baseline fixed poses (name|cam-pos|cam-yaw|cam-pitch|extra args)
+# Eye height is metres; the first three come from captures/v025-w3-city/REPORT.md
+# section 8, the rest from tools/w0_baseline_run.sh. Keep one pose per line and
+# reuse the same table for before/after district reviews in captures/v026/.
+hero_edge|-120,1.9,-12|-1.5708||
+near_generated_block|-258,1.9,-120|3.1416||
+non_adjacent_wan_chai|786,1.9,-37.9|1.571||
+tram_wide|-40,5,-9.2|1.5708|-0.12|
+storefront_bays|-57,2.3,-11|1.35|-0.03|
+city_seam|-140,3,-20|1.5708|-0.04|
+city_trial|-270,3,-130|2.0|-0.04|
