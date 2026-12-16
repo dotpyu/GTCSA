@@ -166,6 +166,8 @@ Both routes are published in the fixture (`routes`) and checked by
 The walk route starts inside the hero envelope (`x ≥ -128`), crosses the seam and ends in the
 non-adjacent trial chunk; every 2 m sample is outside every building collider. The taxi route stays
 within 4 m of a published lane centreline for its full length and is clear of every parcel.
+[plan_view.svg](plan_view.svg) is the same evidence as a top-down generated plan: base/D6 parcels,
+W3 parcels, open facilities, both routes and the landmark markers over the canonical lane network.
 
 ## 6. Preservation and determinism evidence
 
