@@ -45,18 +45,19 @@ MANIFEST="$ROOT_DIR/tools/gate_quick_tests.txt"
 CARGO="${CARGO:-cargo}"
 PYTHON="${PYTHON:-python3}"
 # Denominators for the coverage line, measured on this tree with
-# `cargo test --workspace` (v0.2.6 Wave 3 W1 regen, 983861e): 756 tests pass and
-# 1 is `#[ignore]`d, so 757 are discovered. tools/gate_full.sh asserts all three
-# exactly, so a stale baseline fails the release gate instead of skewing the
-# percentage.
-FULL_SUITE_DISCOVERED=757
-FULL_SUITE_PASSING=756
+# `cargo test --workspace` (v0.2.6 Wave 3 W1 c300e30 + W4 0602f74 + the Wave 2
+# baseline commits): 766 tests pass and 1 is `#[ignore]`d, so 767 are
+# discovered. tools/gate_full.sh asserts all three exactly, so a stale baseline
+# fails the release gate instead of skewing the percentage.
+FULL_SUITE_DISCOVERED=767
+FULL_SUITE_PASSING=766
 FULL_SUITE_IGNORED=1
-# Curated selection size (31.1% of the 756-test suite). tools/gate_quick_tests.txt
+# Curated selection size (30.8% of the 766-test suite). tools/gate_quick_tests.txt
 # must add up to exactly this, so removing a row fails the gate instead of
-# silently shrinking the selection. Lifted 231 -> 235 when the four W1
-# district-compilation tests joined the city_chunks::district_plan::tests:: row.
-SELECTION_TOTAL=235
+# silently shrinking the selection. 231 -> 235 when the four W1
+# district-compilation tests joined the city_chunks::district_plan::tests:: row,
+# then 235 -> 236 when W4's gta_persist migration test joined that row.
+SELECTION_TOTAL=236
 
 LIST_ONLY=0
 if [[ "${1:-}" == "--list" ]]; then
@@ -329,7 +330,12 @@ for i in "${!P_PKG[@]}"; do
         verdict="IGNORED DRIFT (expected $expected_ignored, got $ignored)"
         drift_rows=$((drift_rows + 1))
     elif [[ $passed -gt $expected ]]; then
-        verdict="+$((passed - expected)) newly selected"
+        # No upward tolerance: a filter that gained tests is coverage the owner
+        # has to rank deliberately. Leaving it as a "+N newly selected" note let
+        # the Wave 4 tests hide behind a stale expected count, so both directions
+        # are drift now and the row has to be re-pinned on purpose.
+        verdict="DRIFT (expected $expected, got $passed)"
+        drift_rows=$((drift_rows + 1))
     fi
 
     printf '  %-22s %-14s %-72s %3d/%3d%s %6d ms  %s%s\n' \
