@@ -106,12 +106,12 @@ echo "gate_quick: GTCSA incremental gate (manifest: tools/gate_quick_tests.txt)"
 echo "gate_quick: building the workspace test binaries once"
 
 build_json="$(mktemp)"
-build_err="$(mktemp)"
-trap 'rm -f "$build_json" "$build_err"' EXIT
+trap 'rm -f "$build_json"' EXIT
 
-if ! "$CARGO" test --workspace --no-run --message-format=json >"$build_json" 2>"$build_err"; then
+# Cargo's progress goes to stderr; leave it attached so a cold build is not
+# silent. Only the JSON artifact stream is captured.
+if ! "$CARGO" test --workspace --no-run --message-format=json >"$build_json"; then
     echo "gate_quick: FAIL - the workspace test binaries did not build" >&2
-    cat "$build_err" >&2
     exit 1
 fi
 
