@@ -72,6 +72,40 @@ impl StreetLayer {
     }
 }
 
+/// Which footway sides a section carries.
+///
+/// `Left` is the `+normal` side of the authored direction, `Right` the
+/// `-normal` side.  The legacy v0.2.4 corridor keeps `Both`, so adding the
+/// selector never changes a shipped ribbon.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WalkSides {
+    Both,
+    Left,
+    Right,
+    None,
+}
+
+impl WalkSides {
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Both => "both",
+            Self::Left => "left",
+            Self::Right => "right",
+            Self::None => "none",
+        }
+    }
+
+    /// True when a side sign (`+1` left, `-1` right) carries a footway.
+    pub const fn has(self, side: f32) -> bool {
+        match self {
+            Self::Both => true,
+            Self::Left => side > 0.0,
+            Self::Right => side < 0.0,
+            Self::None => false,
+        }
+    }
+}
+
 /// One grade key: the road height at a station.
 #[derive(Clone, Copy, Debug)]
 pub struct GradeKey {
@@ -109,6 +143,11 @@ pub struct StreetSpec {
     pub half_carriageway_m: f32,
     pub walk_m: f32,
     pub bay_m: f32,
+    /// Which sides carry the footpath and frontage bay.
+    pub walk_sides: WalkSides,
+    /// Carriageway crossfall as a percentage drop from the crown to the kerb.
+    /// `0.0` keeps a flat section, which is what the shipped corridor uses.
+    pub crossfall_pct: f32,
     /// Metres handed to the west junction owner and left out of this ribbon.
     pub trim_start_m: f32,
     /// Metres handed to the east junction owner and left out of this ribbon.
@@ -420,6 +459,52 @@ impl Street {
         (b - a).abs() / (2.0 * delta)
     }
 
+    /// Crossfall drop from the crown to a lateral offset, in metres.
+    ///
+    /// The section is crowned on the centreline, so the drop grows with
+    /// `|lateral|` and is capped at the carriageway edge.  With
+    /// [`StreetSpec::crossfall_pct`] at `0.0` this is exactly zero and the
+    /// shipped geometry is unchanged.
+    pub fn crossfall_drop_m(&self, lateral_m: f32) -> f32 {
+        let half = self.spec.half_carriageway_m.max(0.0);
+        let capped = lateral_m.abs().min(half);
+        (self.spec.crossfall_pct.max(0.0) / 100.0) * capped
+    }
+
+    /// Carriageway height at a station and lateral offset.
+    pub fn road_height_at_station(&self, station_m: f32, lateral_m: f32) -> f32 {
+        self.height_at_station(station_m) - self.crossfall_drop_m(lateral_m)
+    }
+
+    /// Curvature radius of the centreline at a station, in metres.
+    ///
+    /// Samples `±`[`RIBBON_STEP_M`] around the station and fits the circle
+    /// through the three points.  A straight run reports
+    /// [`f32::INFINITY`]; a degenerate reversal reports `0.0`.
+    pub fn curvature_radius_m(&self, station_m: f32) -> f32 {
+        let a = self.sample((station_m - RIBBON_STEP_M).max(0.0)).pos;
+        let b = self.sample(station_m.clamp(0.0, self.length_m)).pos;
+        let c = self
+            .sample((station_m + RIBBON_STEP_M).min(self.length_m))
+            .pos;
+        let ab = (b - a).length();
+        let bc = (c - b).length();
+        let ca = (c - a).length();
+        if ab < 1e-4 || bc < 1e-4 || ca < 1e-4 {
+            return f32::INFINITY;
+        }
+        let cross = (b - a).perp_dot(c - a).abs();
+        if cross <= 1e-6 {
+            return f32::INFINITY;
+        }
+        let radius = (ab * bc * ca) / (2.0 * cross);
+        if radius > 1.0e5 {
+            f32::INFINITY
+        } else {
+            radius
+        }
+    }
+
     /// True when the station sits inside a dropped-crossing range.
     pub fn is_dropped_crossing(&self, station_m: f32) -> bool {
         self.spec
@@ -450,7 +535,7 @@ impl Street {
         }
         let lateral = lateral.abs();
         if lateral <= self.spec.half_carriageway_m {
-            Some(self.height_at_station(station))
+            Some(self.road_height_at_station(station, lateral))
         } else if lateral <= self.outer_half_m() {
             Some(self.walk_height_at_station(station))
         } else {
@@ -570,6 +655,9 @@ impl Street {
 
             let edge = half_carriage + CURB_WIDTH_M + walk * 0.5;
             for side in [1.0_f32, -1.0] {
+                if !self.spec.walk_sides.has(side) {
+                    continue;
+                }
                 let center = frame.pos + frame.normal * (side * edge);
                 let half_x = (along * cos.abs() + (walk * 0.5) * sin.abs()).max(0.2);
                 let half_z = (along * sin.abs() + (walk * 0.5) * cos.abs()).max(0.2);
@@ -629,20 +717,22 @@ impl Street {
             let (s0, s1) = (pair[0], pair[1]);
             let f0 = self.sample(s0);
             let f1 = self.sample(s1);
-            let y0 = self.height_at_station(s0);
-            let y1 = self.height_at_station(s1);
+            let crown_n0 = self.road_height_at_station(s0, -half_carriage);
+            let crown_n1 = self.road_height_at_station(s1, -half_carriage);
+            let crown_p0 = self.road_height_at_station(s0, half_carriage);
+            let crown_p1 = self.road_height_at_station(s1, half_carriage);
             let w0 = self.walk_height_at_station(s0);
             let w1 = self.walk_height_at_station(s1);
             let u0 = s0 / 4.0;
             let u1 = s1 / 4.0;
 
-            // Carriageway.
+            // Carriageway, crowned when the section carries a crossfall.
             asphalt.quad(
                 [
-                    world(f0, -half_carriage, y0),
-                    world(f1, -half_carriage, y1),
-                    world(f1, half_carriage, y1),
-                    world(f0, half_carriage, y0),
+                    world(f0, -half_carriage, crown_n0),
+                    world(f1, -half_carriage, crown_n1),
+                    world(f1, half_carriage, crown_p1),
+                    world(f0, half_carriage, crown_p0),
                 ],
                 [
                     Vec2::new(u0, 0.0),
@@ -654,11 +744,17 @@ impl Street {
             );
 
             for side in [1.0_f32, -1.0] {
+                if !self.spec.walk_sides.has(side) {
+                    continue;
+                }
                 let inner = side * walk_inner;
                 let outer = side * walk_outer;
                 let bay = side * bay_outer;
                 let v0 = 0.0;
                 let v1 = self.spec.walk_m / 2.0;
+                // Road edge under this kerb, crossfall included.
+                let e0 = self.road_height_at_station(s0, inner);
+                let e1 = self.road_height_at_station(s1, inner);
                 // Footpath at curb height (or dropped at a crossing).
                 paving.quad(
                     [
@@ -696,8 +792,8 @@ impl Street {
                 let face = if dropped { 0.0 } else { CURB_HEIGHT_M };
                 curb.quad(
                     [
-                        world(f0, inner, y0),
-                        world(f1, inner, y1),
+                        world(f0, inner, e0),
+                        world(f1, inner, e1),
                         world(f1, inner, w1),
                         world(f0, inner, w0),
                     ],
@@ -1179,6 +1275,8 @@ mod tests {
             half_carriageway_m: 6.55,
             walk_m: WALK_WIDTH_M,
             bay_m: FRONTAGE_BAY_M,
+            walk_sides: WalkSides::Both,
+            crossfall_pct: 0.0,
             trim_start_m: 6.0,
             trim_end_m: 8.0,
             grade: &GRADE,
@@ -1364,6 +1462,8 @@ mod tests {
             half_carriageway_m: 6.55,
             walk_m: WALK_WIDTH_M,
             bay_m: FRONTAGE_BAY_M,
+            walk_sides: WalkSides::Both,
+            crossfall_pct: 0.0,
             trim_start_m: 6.0,
             trim_end_m: 8.0,
             grade: &[],
@@ -1390,6 +1490,8 @@ mod tests {
             half_carriageway_m: 4.0,
             walk_m: MIN_WALK_WIDTH_M,
             bay_m: 0.0,
+            walk_sides: WalkSides::Both,
+            crossfall_pct: 0.0,
             trim_start_m: 0.0,
             trim_end_m: 0.0,
             grade: &[],
@@ -1405,5 +1507,108 @@ mod tests {
             street.street_surface(Vec3::new(-128.0, 0.0, -12.0)),
             Some(0.0)
         );
+    }
+
+    #[test]
+    fn crossfall_crowns_the_carriageway_and_zero_keeps_the_flat_section() {
+        let flat = straight();
+        assert_eq!(flat.crossfall_drop_m(4.0), 0.0);
+        let road = flat.street_surface(Vec3::new(-216.0, 0.0, -12.0)).unwrap();
+        assert!((road - flat.height_at_station(40.0)).abs() < 1e-4);
+
+        let crowned = Street::new(StreetSpec {
+            id: "crowned",
+            label: "Crowned",
+            points: &STRAIGHT,
+            half_carriageway_m: 5.0,
+            walk_m: WALK_WIDTH_M,
+            bay_m: FRONTAGE_BAY_M,
+            walk_sides: WalkSides::Both,
+            crossfall_pct: 2.0,
+            trim_start_m: 0.0,
+            trim_end_m: 0.0,
+            grade: &[],
+            dropped_crossings: &[],
+            bridges: &[],
+        });
+        let crown = crowned.sample(40.0).pos;
+        let centre = crowned
+            .street_surface(Vec3::new(crown.x, 0.0, crown.y))
+            .unwrap();
+        let (station, _) = crowned.project(Vec2::new(crown.x, crown.y));
+        let edge = crowned.road_height_at_station(station, 5.0);
+        assert!((centre - edge - 0.10).abs() < 1e-4);
+        // The collider top is read back from the same query at the box centre.
+        for collider in crowned.colliders() {
+            if collider.kind != StreetColliderKind::Carriageway {
+                continue;
+            }
+            let top = collider.center.y + collider.half.y;
+            let query = crowned.street_surface(collider.center).unwrap();
+            assert!((top - query).abs() <= COLLIDER_HEIGHT_EPS_M);
+        }
+    }
+
+    #[test]
+    fn curvature_reports_straight_as_infinite_and_a_bend_as_finite() {
+        let flat = straight();
+        assert!(flat.curvature_radius_m(60.0).is_infinite());
+        let curved = Street::new(StreetSpec {
+            id: "curved_measure",
+            label: "Curved measure",
+            points: &[
+                (-256.0, -12.0),
+                (-216.0, -13.5),
+                (-190.0, -17.0),
+                (-160.0, -14.5),
+                (-128.0, -12.0),
+            ],
+            half_carriageway_m: 6.55,
+            walk_m: WALK_WIDTH_M,
+            bay_m: FRONTAGE_BAY_M,
+            walk_sides: WalkSides::Both,
+            crossfall_pct: 0.0,
+            trim_start_m: 6.0,
+            trim_end_m: 8.0,
+            grade: &[],
+            dropped_crossings: &[],
+            bridges: &[],
+        });
+        assert!(
+            curved
+                .curvature_radius_m(curved.length_m() * 0.5)
+                .is_finite()
+        );
+    }
+
+    #[test]
+    fn walk_sides_controls_footpath_colliders_and_mesh_sides() {
+        let one_sided = Street::new(StreetSpec {
+            id: "one_sided",
+            label: "One sided",
+            points: &STRAIGHT,
+            half_carriageway_m: 5.0,
+            walk_m: WALK_WIDTH_M,
+            bay_m: FRONTAGE_BAY_M,
+            walk_sides: WalkSides::Left,
+            crossfall_pct: 0.0,
+            trim_start_m: 0.0,
+            trim_end_m: 0.0,
+            grade: &[],
+            dropped_crossings: &[],
+            bridges: &[],
+        });
+        let colliders = one_sided.colliders();
+        let walk_colliders = colliders
+            .iter()
+            .filter(|collider| collider.kind == StreetColliderKind::Walk)
+            .count();
+        let carriage_colliders = colliders
+            .iter()
+            .filter(|collider| collider.kind == StreetColliderKind::Carriageway)
+            .count();
+        assert!(carriage_colliders > 0);
+        assert_eq!(walk_colliders, carriage_colliders);
+        assert!(!one_sided.spec.walk_sides.has(-1.0));
     }
 }

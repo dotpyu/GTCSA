@@ -101,6 +101,34 @@ pub fn city_chunk_at(pos: Vec3) -> Option<&'static MetaChunk> {
     city_metamap().chunk_of(pos)
 }
 
+/// World-space `(min, max)` envelope of one streaming chunk.
+pub fn city_chunk_envelope(cx: i16, cz: i16) -> (Vec3, Vec3) {
+    let min = Vec3::new(
+        cx as f32 * CITY_CHUNK_SIZE_M,
+        CITY_BOUNDS_MIN.y,
+        cz as f32 * CITY_CHUNK_SIZE_M,
+    );
+    let max = min + Vec3::new(CITY_CHUNK_SIZE_M, 0.0, CITY_CHUNK_SIZE_M);
+    (min, max)
+}
+
+/// Authored lane count of one chunk, or `None` when the coordinate is outside
+/// the ten-by-six grid.  The pilot block uses this to prove that every chunk it
+/// leaves street-free is genuinely lane-free in the shipped document.
+pub fn city_chunk_lane_count(cx: i16, cz: i16) -> Option<u32> {
+    city_metamap()
+        .chunk(crate::metamap::schema::ChunkCoord::new(cx, cz))
+        .map(|chunk| chunk.lane_count)
+}
+
+/// True when `(x, z)` lies inside the playable city plan envelope.
+pub fn city_xz_contains(x: f32, z: f32) -> bool {
+    x >= CITY_BOUNDS_MIN.x
+        && x <= CITY_BOUNDS_MAX.x
+        && z >= CITY_BOUNDS_MIN.z
+        && z <= CITY_BOUNDS_MAX.z
+}
+
 /// District the chunk at `pos` belongs to.
 pub fn city_district_at(pos: Vec3) -> Option<DistrictId> {
     city_chunk_at(pos).map(|chunk| chunk.district)

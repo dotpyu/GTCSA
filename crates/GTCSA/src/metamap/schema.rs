@@ -151,6 +151,18 @@ impl DistrictId {
             _ => None,
         }
     }
+
+    /// Snake_case wire id (`sheung_wan`, `central`, …), the form the plan
+    /// documents and fixtures publish.
+    pub const fn wire_id(self) -> &'static str {
+        match self {
+            Self::SheungWan => "sheung_wan",
+            Self::Central => "central",
+            Self::Admiralty => "admiralty",
+            Self::WanChai => "wan_chai",
+            Self::MidLevels => "mid_levels",
+        }
+    }
 }
 
 /// Road taxonomy; drives speed, lane counts and the traffic mix.
@@ -476,6 +488,17 @@ pub struct MetaChunk {
     /// Building parcels C1 bakes into this chunk.
     #[serde(default)]
     pub building_lots: u32,
+}
+
+impl MetaChunk {
+    /// True when the shipped document authors no lane inside this chunk.
+    ///
+    /// The four lane-free Mid-Levels terrace chunks are the only ones allowed
+    /// to answer `true`; the pilot block has to give each one a street or a
+    /// documented open-space reason before it can claim coverage.
+    pub const fn is_lane_free(&self) -> bool {
+        self.lane_count == 0
+    }
 }
 
 /// The whole document.
@@ -825,6 +848,155 @@ impl CityMetaMap {
             stats.parked_vehicles
         )
     }
+}
+
+// ---------------------------------------------------------------------------
+// v0.2.6 W0 frozen city graph (`plan_v026/spines.json`)
+// ---------------------------------------------------------------------------
+
+/// Committed W0 spine document the pilot block reads (never writes).
+pub const PLAN_SPINES_PATH: &str = "assets/maps/hk_downtown/plan_v026/spines.json";
+
+const PLAN_SPINES_TEXT: &str =
+    include_str!("../../../../assets/maps/hk_downtown/plan_v026/spines.json");
+
+/// One authored edge of the frozen W0 graph, in world metres.
+#[derive(Clone, Debug, Deserialize)]
+pub struct PlanSpineEdge {
+    pub id: String,
+    #[serde(default)]
+    pub alignment: Option<String>,
+    #[serde(default)]
+    pub owner: String,
+    #[serde(default)]
+    pub mode: String,
+    #[serde(default)]
+    pub usage: String,
+    #[serde(default)]
+    pub level: String,
+    #[serde(default)]
+    pub surface: String,
+    #[serde(default)]
+    pub surface_kind: String,
+    #[serde(default)]
+    pub controls_x_y_z_m: Vec<[f32; 3]>,
+    #[serde(default)]
+    pub stations_m: Vec<f32>,
+    #[serde(default)]
+    pub grades_pct: Vec<f32>,
+    #[serde(default)]
+    pub length_m: f32,
+    #[serde(default)]
+    pub max_abs_grade_pct: f32,
+    #[serde(default)]
+    pub width_m: f32,
+    #[serde(default)]
+    pub thickness_m: f32,
+    #[serde(default)]
+    pub sidewalk_sides: Vec<String>,
+    #[serde(default)]
+    pub traversal_mask: Vec<String>,
+    #[serde(default)]
+    pub notes: String,
+}
+
+impl PlanSpineEdge {
+    /// Centreline points projected to world XZ.
+    pub fn xz_controls(&self) -> Vec<(f32, f32)> {
+        self.controls_x_y_z_m
+            .iter()
+            .map(|point| (point[0], point[2]))
+            .collect()
+    }
+
+    /// Vertical control points `(station_m, y_m)`.
+    pub fn grade_keys(&self) -> Vec<(f32, f32)> {
+        self.controls_x_y_z_m
+            .iter()
+            .enumerate()
+            .map(|(index, point)| {
+                let station = self.stations_m.get(index).copied().unwrap_or(0.0);
+                (station, point[1])
+            })
+            .collect()
+    }
+
+    /// True when the section is published with a footway on both sides.
+    pub fn footway_both(&self) -> bool {
+        self.sidewalk_sides.iter().any(|side| side == "both")
+    }
+}
+
+/// One level of a stacked crossing.
+#[derive(Clone, Debug, Deserialize)]
+pub struct PlanCrossingSupport {
+    pub support_id: String,
+    pub level: String,
+    pub top_y_m: f32,
+    pub underside_y_m: f32,
+}
+
+/// One declared clearance inside a stacked crossing.
+#[derive(Clone, Debug, Deserialize)]
+pub struct PlanCrossingClearance {
+    pub under: String,
+    pub over: String,
+    pub clear_m: f32,
+    pub requirement: String,
+}
+
+/// A stacked crossing such as X1.
+#[derive(Clone, Debug, Deserialize)]
+pub struct PlanSpineCrossing {
+    pub id: String,
+    pub at_xz: [f32; 2],
+    #[serde(default)]
+    pub supports: Vec<PlanCrossingSupport>,
+    #[serde(default)]
+    pub level_links: Vec<String>,
+    #[serde(default)]
+    pub clearance_m: Vec<PlanCrossingClearance>,
+    #[serde(default)]
+    pub no_implicit_turn: bool,
+    #[serde(default)]
+    pub notes: String,
+}
+
+impl PlanSpineCrossing {
+    pub fn support(&self, support_id: &str) -> Option<&PlanCrossingSupport> {
+        self.supports
+            .iter()
+            .find(|support| support.support_id == support_id)
+    }
+}
+
+/// The frozen W0 spine document.
+#[derive(Clone, Debug, Deserialize)]
+pub struct PlanSpineDocument {
+    pub schema_version: u32,
+    #[serde(default)]
+    pub edges: Vec<PlanSpineEdge>,
+    #[serde(default)]
+    pub crossings: Vec<PlanSpineCrossing>,
+}
+
+impl PlanSpineDocument {
+    pub fn edge(&self, id: &str) -> Option<&PlanSpineEdge> {
+        self.edges.iter().find(|edge| edge.id == id)
+    }
+
+    pub fn crossing(&self, id: &str) -> Option<&PlanSpineCrossing> {
+        self.crossings.iter().find(|crossing| crossing.id == id)
+    }
+}
+
+/// Parsed W0 spine document, embedded at compile time.
+pub fn plan_spines() -> &'static PlanSpineDocument {
+    static SPINES: OnceLock<PlanSpineDocument> = OnceLock::new();
+    SPINES.get_or_init(|| {
+        serde_json::from_str(PLAN_SPINES_TEXT)
+            .expect("assets/maps/hk_downtown/plan_v026/spines.json must stay schema-valid")
+    })
 }
 
 /// The Central hero-block fixture the v0.2.2 `NODE_SPECS` / `EDGE_SPECS` tables

@@ -37,6 +37,16 @@ pub(crate) mod v022_roads;
 #[allow(unused_imports)]
 pub(crate) use v022_interiors::on_reachable_deck as gta_deck_is_reachable;
 
+/// The v0.2.2 interior / route patrol points as `(id, room, position)`.
+///
+/// The bot patrol graph is built from positions only, so the W1 compatibility
+/// importer reads the IDs through this accessor instead of duplicating the table.
+pub(crate) fn patrol_waypoints() -> impl Iterator<Item = (&'static str, &'static str, Vec3)> {
+    v022_interiors::WAYPOINTS
+        .iter()
+        .map(|point| (point.id, point.room, point.pos))
+}
+
 /// Named extraction anchors (Mid-Levels Helipad / Star Ferry Pier Tunnel / MTR Emergency Exit).
 #[allow(unused_imports)]
 pub use v021_anchors::{
