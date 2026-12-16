@@ -1,6 +1,6 @@
 # Asset Licenses & Attribution Ledger
 
-All external assets downloaded for **CS3** are licensed under Creative Commons Zero (**CC0 1.0 Universal**), except the Caiman MRAP vehicle noted below, which is used under the **CGTrader Royalty Free License (no AI)**, and the **v0.2.3 `hk_downtown` city geography**, which is derived from OpenStreetMap and is **ODbL 1.0** (not CC0) — see [`maps/hk_downtown/ATTRIBUTION.md`](maps/hk_downtown/ATTRIBUTION.md).
+All external assets downloaded for **CS3** are licensed under Creative Commons Zero (**CC0 1.0 Universal**), except the Caiman MRAP vehicle noted below, which is used under the **CGTrader Royalty Free License (no AI)**, the two police-fleet models (`police_car`, `bearcat`) whose provenance is **not established**, and the **v0.2.3 `hk_downtown` city geography**, which is derived from OpenStreetMap and is **ODbL 1.0** (not CC0) — see [`maps/hk_downtown/ATTRIBUTION.md`](maps/hk_downtown/ATTRIBUTION.md). The police-fleet gap is audited in [`../docs/v0.2.6-asset-licence-status.md`](../docs/v0.2.6-asset-licence-status.md).
 
 ## City Geography — OpenStreetMap (ODbL 1.0, NOT CC0)
 - `assets/maps/hk_downtown/metamap.json` — derived from OpenStreetMap (© OpenStreetMap contributors, **ODbL 1.0**). Street names/longitudes, tram alignment and per-chunk building density are OSM-derived; the v0.2.2 Central hero block inside it is GTCSA's own authored data.
@@ -169,23 +169,32 @@ them exactly like the weapon folders.
   - Integrated game asset only; not redistributed as a standalone 3D model. Conversion:
     `tools/convert_caiman.py` (mirrored left-half body, six rebuilt 6x6 wheels, LOD1 and a
     12-triangle collision proxy); statistics in `assets/vehicles/vehicles_manifest.json`.
-- `assets/vehicles/police_car/` — team-supplied free model, CC license; exact
-  license/attribution file pending. From `Police Car 8.obj` (3ds Max / guruware OBJ export,
-  dated 2021-08-04, no `.mtl` shipped): 4-door patrol sedan with a roof light bar and a push
-  bar, rescaled to metres, re-oriented to the engine's -Z forward, winding repaired, normals
-  generated, palette materials and light-bar/headlight/taillight emissive slots authored.
+- `assets/vehicles/police_car/` — uploaded by the team; **provenance not established**.
+  The repository records no source URL, author, licence variant/version or licence text, so
+  the earlier "CC license" description is unverified and must not be relied on. From
+  `Police Car 8.obj` (3ds Max / guruware OBJ export, dated 2021-08-04, no `.mtl` shipped):
+  4-door patrol sedan with a roof light bar and a push bar, rescaled to metres, re-oriented
+  to the engine's -Z forward, winding repaired, normals generated, palette materials and
+  light-bar/headlight/taillight emissive slots authored. See
+  [`../docs/v0.2.6-asset-licence-status.md`](../docs/v0.2.6-asset-licence-status.md).
 - `assets/vehicles/bearcat/` — **retired to fallback** (not the active 3-star vehicle).
-  Team-supplied free model, CC license; exact license/attribution file pending. From
-  `swat.obj`, converted from the uploaded `swat.fbx` (binary FBX 7400, 108 models); the FBX
-  references external texture paths with no embedded media, so only the geometry was reused
-  and the surfaces are the authored palette atlases. Kept so the 3-star response still has a
-  vehicle when the Caiman GLB cannot load.
+  Uploaded by the team; **provenance not established** — no source URL, author, licence
+  variant/version or licence text is recorded, so the earlier "CC license" description is
+  unverified. From `swat.obj`, converted from the uploaded `swat.fbx` (binary FBX 7400,
+  108 models); the FBX references external texture paths with no embedded media, so only the
+  geometry was reused and the surfaces are the authored palette atlases. Kept so the 3-star
+  response still has a vehicle when the Caiman GLB cannot load. See
+  [`../docs/v0.2.6-asset-licence-status.md`](../docs/v0.2.6-asset-licence-status.md).
 
-- **Public-release gate (checklist only, does not block local work):** the Caiman already
-  carries `LICENSE.md` + attribution. Before a public build or GitHub release asset ships,
-  add `assets/vehicles/<vehicle>/LICENSE.md` and the attribution line for `police_car` and
-  `bearcat` too, and reference them here and in `assets/vehicles/vehicles_manifest.json`.
-  Local builds, `cargo test` and the v0.2.2 integration are unaffected.
+- **Public-asset-release gate (BLOCKED for `police_car` and `bearcat`):** the Caiman already
+  carries `LICENSE.md` + attribution. Before a public build or GitHub release asset set
+  ships, `assets/vehicles/<vehicle>/LICENSE.md` and the attribution line must be supplied for
+  `police_car` and `bearcat` too, and referenced here and in
+  `assets/vehicles/vehicles_manifest.json`. Provenance for those two cannot be established
+  from the repository today, so this is a public-asset-release blocker, not a `main` code
+  blocker: local builds, `cargo test` and the v0.2.2 integration are unaffected. The audit,
+  missing evidence, release checklist and safe alternatives are in
+  [`../docs/v0.2.6-asset-licence-status.md`](../docs/v0.2.6-asset-licence-status.md).
 
 The palette atlases (`albedo.png`, `rough.png`) are authored in-repo by
 `tools/build_vehicles.py` and `tools/convert_caiman.py` and contain no third-party art.
@@ -316,8 +325,10 @@ Regenerate with `python3 tools/gen_character_attachments.py`.
 - `assets/vehicles/hk_taxi/`, `minibus_red/`, `cyber_coupe/`, `delivery_van/`
   — procedural low-poly geometry + 256×256 palette atlas authored in-repo by
   `tools/build_civilian_vehicles.py`, released CC0 1.0 (no third-party art).
-- `assets/vehicles/police_car/`, `bearcat/` — team-supplied free models (see
-  `assets/vehicles/vehicles_manifest.json` provenance; license text pending).
+- `assets/vehicles/police_car/`, `bearcat/` — uploaded by the team; provenance is **not
+  established** (no source URL, author, licence variant/version or licence text). See
+  `assets/vehicles/vehicles_manifest.json` and
+  [`../docs/v0.2.6-asset-licence-status.md`](../docs/v0.2.6-asset-licence-status.md).
 - `assets/vehicles/caiman/` — CGTrader Royalty Free License (no AI), attribution
   in `assets/vehicles/caiman/LICENSE.md`.
 
