@@ -32,6 +32,14 @@ pub const PARKED_ACTIVE_RADIUS_M: f32 = 400.0;
 pub const PARKED_ACTIVE_BUDGET: usize = 24;
 /// Simultaneous responding police hulls.
 pub const POLICE_ACTIVE_BUDGET: usize = 4;
+/// A retired police hull inside this radius of the player is never collected:
+/// it is the car the player just walked up to (or is about to enter). It is
+/// deliberately larger than [`crate::police_response::GTA_POLICE_LOD_DISTANCE`]
+/// so a visual LOD switch is never mistaken for a lifecycle event.
+pub const POLICE_HULL_RETIRE_RADIUS_M: f32 = 45.0;
+/// And a retired hull must have stayed outside that radius, unoccupied and not
+/// interaction-pending for this long before it is collected.
+pub const POLICE_HULL_GRACE_SECS: f32 = 8.0;
 /// Stopped traffic-pool cars that may be handed to the player.
 pub const TRAFFIC_ACTIVE_BUDGET: usize = 6;
 
@@ -169,12 +177,65 @@ pub struct ParkedSlot {
     pub state: SlotState,
 }
 
+/// Physics/hull lifecycle of one dispatched police unit (W5).
+///
+/// Ending a dispatch is **not** collecting its hull: a retired car stays parked
+/// and enterable near the player, and only an abandoned hull far away for
+/// [`POLICE_HULL_GRACE_SECS`] is reclaimed. `Collected` never comes back.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PoliceSlotState {
+    /// Dispatch live: the route planner owns the pose, crew aboard.
+    #[default]
+    Responding,
+    /// Dispatch over (heat cleared / tier changed). Hull parked, enterable.
+    Abandoned,
+    /// Hull reclaimed and removed; the slot is gone.
+    Collected,
+}
+
 /// One dispatched police hull owned by the registry.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PoliceSlot {
     pub unit_id: u32,
     pub vehicle: u32,
     pub kind: VehicleKind,
+    pub state: PoliceSlotState,
+    /// Seconds this hull has spent abandoned, unoccupied and out of the player's
+    /// retirement radius. Reset whenever it is protected again.
+    abandoned_secs: f32,
+}
+
+/// Per-step host view used by [`VehicleRegistry::collect_police`]. The caller
+/// owns the player input state; the registry owns the body.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PoliceCollectContext {
+    pub player_pos: Vec3,
+    pub dt: f32,
+    /// The player is driving this hull (`VehicleManager::driven`).
+    pub player_driven: bool,
+    /// An enter/interaction prompt for this hull is pending.
+    pub interaction_pending: bool,
+}
+
+impl PoliceCollectContext {
+    pub fn new(player_pos: Vec3, dt: f32) -> Self {
+        Self {
+            player_pos,
+            dt,
+            player_driven: false,
+            interaction_pending: false,
+        }
+    }
+
+    pub fn with_driver(mut self, player_driven: bool) -> Self {
+        self.player_driven = player_driven;
+        self
+    }
+
+    pub fn with_interaction(mut self, interaction_pending: bool) -> Self {
+        self.interaction_pending = interaction_pending;
+        self
+    }
 }
 
 /// Every drivable vehicle's origin, with parked slots carried by stable id.
@@ -403,6 +464,11 @@ impl VehicleRegistry {
     /// Ensures one responding unit owns exactly one manager body. The rules
     /// layer ([`crate::police_response::PoliceVehicle`]) keeps planning the
     /// route and parks the hull through [`VehicleRegistry::sync_police_pose`].
+    ///
+    /// Idempotent by `unit_id`: repeating the call returns the existing body and
+    /// never spawns a second hull. The budget counts *every* police hull that
+    /// still exists (responding or abandoned), so when it is full a new dispatch
+    /// is deferred (`None`) instead of evicting a car the player can see.
     pub fn ensure_police(
         &mut self,
         world: &mut HybridPhysicsWorld,
@@ -425,6 +491,8 @@ impl VehicleRegistry {
             unit_id,
             vehicle: id,
             kind,
+            state: PoliceSlotState::Responding,
+            abandoned_secs: 0.0,
         });
         Some(id)
     }
@@ -434,6 +502,47 @@ impl VehicleRegistry {
             .iter()
             .find(|slot| slot.unit_id == unit_id)
             .map(|slot| slot.vehicle)
+    }
+
+    /// The registered police slot for a dispatch id (stable identity).
+    pub fn police_slot(&self, unit_id: u32) -> Option<&PoliceSlot> {
+        self.police.iter().find(|slot| slot.unit_id == unit_id)
+    }
+
+    /// Live police hulls (responding + abandoned, collected ones are gone).
+    pub fn police_hull_count(&self) -> usize {
+        self.police.len()
+    }
+
+    pub fn police_responding_count(&self) -> usize {
+        self.police
+            .iter()
+            .filter(|slot| slot.state == PoliceSlotState::Responding)
+            .count()
+    }
+
+    /// Ends a dispatch **without** touching the hull (W5).
+    ///
+    /// The body stays where it parked, becomes enterable (`Empty`) and may serve
+    /// as cover; collection is a separate, distance-based decision made by
+    /// [`Self::collect_police`]. Idempotent: only the first call reports `true`.
+    pub fn end_dispatch(&mut self, manager: &mut VehicleManager, unit_id: u32) -> bool {
+        let Some(slot) = self.police.iter_mut().find(|slot| slot.unit_id == unit_id) else {
+            return false;
+        };
+        if slot.state != PoliceSlotState::Responding {
+            return false;
+        }
+        slot.state = PoliceSlotState::Abandoned;
+        slot.abandoned_secs = 0.0;
+        let vehicle = slot.vehicle;
+        // A parked, retired hull is enterable through the normal drive prompt.
+        if let Some(actor) = manager.actor_mut(vehicle) {
+            if matches!(actor.occupant, Occupant::Ai(_)) {
+                actor.occupant = Occupant::Empty;
+            }
+        }
+        true
     }
 
     /// Hands the hull's pose to its manager-owned rapier body.
@@ -471,19 +580,63 @@ impl VehicleRegistry {
         true
     }
 
-    /// Drops one unit's hull and slot (heat cleared / unit retired).
-    pub fn release_police(
+    /// Reclaims one *abandoned* police hull, at most once.
+    ///
+    /// Collection policy (all of it lives here, not in the host):
+    /// `dispatch_finished && !occupied && !interaction_pending &&
+    /// distance_m > retire_radius_m && unseen_secs >= grace_secs`, and never for
+    /// a player-driven hull. A live dispatch is never collectible, and a nearby
+    /// retired car stays parked and enterable.
+    pub fn collect_police(
         &mut self,
         world: &mut HybridPhysicsWorld,
         manager: &mut VehicleManager,
         unit_id: u32,
+        ctx: PoliceCollectContext,
     ) -> bool {
         let Some(index) = self.police.iter().position(|slot| slot.unit_id == unit_id) else {
             return false;
         };
+        if self.police[index].state != PoliceSlotState::Abandoned {
+            return false;
+        }
+        let vehicle = self.police[index].vehicle;
+        let driven = ctx.player_driven || manager.driven == Some(vehicle);
+        let occupied = manager
+            .actor(vehicle)
+            .is_some_and(|actor| actor.occupant == Occupant::Player);
+        let distance = manager
+            .actor(vehicle)
+            .and_then(|actor| actor.body_kinematics(world))
+            .map(|kin| kin.pos.distance(ctx.player_pos))
+            .unwrap_or(f32::MAX);
+        let protected = driven
+            || occupied
+            || ctx.interaction_pending
+            || distance <= POLICE_HULL_RETIRE_RADIUS_M;
+        let slot = &mut self.police[index];
+        if protected {
+            slot.abandoned_secs = 0.0;
+            return false;
+        }
+        slot.abandoned_secs += ctx.dt.max(0.0);
+        if slot.abandoned_secs < POLICE_HULL_GRACE_SECS {
+            return false;
+        }
         let slot = self.police.remove(index);
         manager.despawn(world, slot.vehicle);
         true
+    }
+
+    /// Ends one dispatch and leaves the hull parked (legacy name used by the
+    /// host's withdraw path). Collection happens through [`Self::collect_police`].
+    pub fn release_police(
+        &mut self,
+        _world: &mut HybridPhysicsWorld,
+        manager: &mut VehicleManager,
+        unit_id: u32,
+    ) -> bool {
+        self.end_dispatch(manager, unit_id)
     }
 
     pub fn police_count(&self) -> usize {
@@ -689,6 +842,365 @@ mod tests {
                 .unwrap()
                 .state,
             SlotState::Taken
+        );
+    }
+
+    #[test]
+    fn police_dispatch_identity_is_stable_from_spawn_to_interaction_range() {
+        // W5: walk the player in from outside the retirement radius to the
+        // driver's door while the host re-runs activation and collection every
+        // step. The unit keeps one body and one stable id the whole way.
+        let mut world = flat_world();
+        let mut manager = VehicleManager::new();
+        let mut registry = VehicleRegistry::new();
+        let spot = Vec3::new(0.0, 0.0, 0.0);
+        let id = registry
+            .ensure_police(
+                &mut world,
+                &mut manager,
+                1,
+                VehicleKind::PatrolCar,
+                spot,
+                0.0,
+                0.0,
+            )
+            .expect("dispatch hull");
+        let mut player = Vec3::new(0.0, 0.0, -120.0);
+        assert!(player.distance(spot) > POLICE_HULL_RETIRE_RADIUS_M);
+        for _ in 0..600 {
+            player.z = (player.z + 0.2).min(-2.0);
+            registry.sync_police_pose(&mut world, &manager, 1, spot, 0.0);
+            manager.step(&mut world, DT, VehicleInput::NEUTRAL);
+            world.step();
+            assert_eq!(
+                registry.ensure_police(
+                    &mut world,
+                    &mut manager,
+                    1,
+                    VehicleKind::PatrolCar,
+                    spot,
+                    0.0,
+                    0.0,
+                ),
+                Some(id),
+                "re-activation must return the same body"
+            );
+            assert!(
+                !registry.collect_police(
+                    &mut world,
+                    &mut manager,
+                    1,
+                    PoliceCollectContext::new(player, DT),
+                ),
+                "a live dispatch is never collected"
+            );
+            assert_eq!(manager.actors.len(), 1, "no duplicate hull");
+        }
+        assert!(
+            player.distance(spot) <= DRIVE_DOOR_RANGE,
+            "the player reached the driver's door: {} m",
+            player.distance(spot)
+        );
+        // The dispatch ends at interaction distance: the car stays parked and
+        // enterable instead of vanishing next to the player.
+        assert!(registry.end_dispatch(&mut manager, 1));
+        assert_eq!(
+            registry.police_slot(1).unwrap().state,
+            PoliceSlotState::Abandoned
+        );
+        assert_eq!(manager.actors.len(), 1, "ending a dispatch keeps the hull");
+        assert_eq!(manager.actor(id).unwrap().occupant, Occupant::Empty);
+        let door = {
+            let actor = manager.actor(id).unwrap();
+            let kin = world.body_kinematics(actor.body).expect("kinematics");
+            actor.driver_door(&kin)
+        };
+        let door = Vec3::new(door.x, 0.0, door.z);
+        assert!(
+            manager.drive_prompt(&world, door).is_some(),
+            "a retired nearby hull stays enterable"
+        );
+        // Sitting next to it for 30 s must not collect it either.
+        for _ in 0..(30.0 / DT) as usize {
+            assert!(!registry.collect_police(
+                &mut world,
+                &mut manager,
+                1,
+                PoliceCollectContext::new(player, DT),
+            ));
+        }
+        assert_eq!(manager.actors.len(), 1);
+        assert_eq!(registry.police_hull_count(), 1);
+    }
+
+    #[test]
+    fn repeated_police_activation_does_not_duplicate_or_retire() {
+        let mut world = flat_world();
+        let mut manager = VehicleManager::new();
+        let mut registry = VehicleRegistry::new();
+        let spot = Vec3::new(4.0, 0.0, 4.0);
+        let id = registry
+            .ensure_police(
+                &mut world,
+                &mut manager,
+                8,
+                VehicleKind::PatrolCar,
+                spot,
+                0.5,
+                0.0,
+            )
+            .expect("dispatch hull");
+        for _ in 0..16 {
+            assert_eq!(
+                registry.ensure_police(
+                    &mut world,
+                    &mut manager,
+                    8,
+                    VehicleKind::PatrolCar,
+                    spot,
+                    0.5,
+                    0.0,
+                ),
+                Some(id)
+            );
+            assert_eq!(registry.police_responding_count(), 1);
+            assert_eq!(manager.actors.len(), 1);
+        }
+        // Ending the dispatch is idempotent and does not touch the body.
+        assert!(registry.end_dispatch(&mut manager, 8));
+        assert!(!registry.end_dispatch(&mut manager, 8));
+        assert!(!registry.release_police(&mut world, &mut manager, 8));
+        assert_eq!(manager.actors.len(), 1);
+        // Re-requesting the same unit after it retired must not respawn it.
+        assert_eq!(
+            registry.ensure_police(
+                &mut world,
+                &mut manager,
+                8,
+                VehicleKind::PatrolCar,
+                spot,
+                0.5,
+                0.0,
+            ),
+            Some(id)
+        );
+        assert_eq!(manager.actors.len(), 1);
+    }
+
+    #[test]
+    fn retired_police_hull_is_cleaned_up_exactly_once() {
+        let mut world = flat_world();
+        let mut manager = VehicleManager::new();
+        let mut registry = VehicleRegistry::new();
+        let spot = Vec3::new(0.0, 0.0, 0.0);
+        let id = registry
+            .ensure_police(
+                &mut world,
+                &mut manager,
+                21,
+                VehicleKind::PatrolCar,
+                spot,
+                0.0,
+                0.0,
+            )
+            .expect("dispatch hull");
+        assert!(registry.end_dispatch(&mut manager, 21));
+        // Nearby: protected for as long as the player stays.
+        let near = Vec3::new(0.0, 0.0, -6.0);
+        for _ in 0..(60.0 / DT) as usize {
+            assert!(!registry.collect_police(
+                &mut world,
+                &mut manager,
+                21,
+                PoliceCollectContext::new(near, DT),
+            ));
+        }
+        assert_eq!(manager.actors.len(), 1);
+        // Far away: the grace window runs, then exactly one cleanup.
+        let far = Vec3::new(0.0, 0.0, -200.0);
+        let mut collected = 0;
+        for _ in 0..((POLICE_HULL_GRACE_SECS + 1.0) / DT) as usize {
+            if registry.collect_police(
+                &mut world,
+                &mut manager,
+                21,
+                PoliceCollectContext::new(far, DT),
+            ) {
+                collected += 1;
+            }
+        }
+        assert_eq!(collected, 1, "the hull is reclaimed exactly once");
+        assert!(manager.actor(id).is_none());
+        assert_eq!(manager.actors.len(), 0);
+        assert_eq!(registry.police_hull_count(), 0);
+        assert!(
+            !registry.collect_police(
+                &mut world,
+                &mut manager,
+                21,
+                PoliceCollectContext::new(far, DT),
+            ),
+            "a collected unit cannot be collected twice"
+        );
+    }
+
+    #[test]
+    fn player_driven_or_interaction_pending_police_hulls_are_never_collected() {
+        let mut world = flat_world();
+        let mut manager = VehicleManager::new();
+        let mut registry = VehicleRegistry::new();
+        let spot = Vec3::new(0.0, 0.0, 0.0);
+        let id = registry
+            .ensure_police(
+                &mut world,
+                &mut manager,
+                31,
+                VehicleKind::PatrolCar,
+                spot,
+                0.0,
+                0.0,
+            )
+            .expect("dispatch hull");
+        registry.end_dispatch(&mut manager, 31);
+        let far = Vec3::new(0.0, 0.0, -300.0);
+        // An interaction prompt is pending: leave the hull alone.
+        for _ in 0..((POLICE_HULL_GRACE_SECS + 4.0) / DT) as usize {
+            assert!(!registry.collect_police(
+                &mut world,
+                &mut manager,
+                31,
+                PoliceCollectContext::new(far, DT).with_interaction(true),
+            ));
+        }
+        assert_eq!(manager.actors.len(), 1);
+        // The player gets in and drives away: still never collected.
+        let door = {
+            let actor = manager.actor(id).unwrap();
+            let kin = world.body_kinematics(actor.body).expect("kinematics");
+            actor.driver_door(&kin)
+        };
+        let door = Vec3::new(door.x, 0.0, door.z);
+        assert_eq!(manager.enter_nearest(&world, door), Some(id));
+        assert_eq!(manager.driven, Some(id));
+        for _ in 0..((POLICE_HULL_GRACE_SECS + 4.0) / DT) as usize {
+            assert!(!registry.collect_police(
+                &mut world,
+                &mut manager,
+                31,
+                PoliceCollectContext::new(far, DT).with_driver(true),
+            ));
+        }
+        assert_eq!(manager.actors.len(), 1, "a driven police hull survives");
+        // Abandoned far away by an on-foot player: collected after the grace.
+        manager.driven = None;
+        if let Some(actor) = manager.actor_mut(id) {
+            actor.occupant = Occupant::Empty;
+        }
+        let mut collected = false;
+        for _ in 0..((POLICE_HULL_GRACE_SECS + 1.0) / DT) as usize {
+            collected |= registry.collect_police(
+                &mut world,
+                &mut manager,
+                31,
+                PoliceCollectContext::new(far, DT),
+            );
+        }
+        assert!(collected);
+        assert!(manager.actor(id).is_none());
+    }
+
+    #[test]
+    fn police_tier_change_while_approaching_keeps_the_old_hull_enterable() {
+        // W5: a tier change ends the *dispatch*, not the car. The patrol car the
+        // player is walking towards stays parked and enterable, the new unit
+        // gets its own hull, and a full budget defers the dispatch instead of
+        // evicting a protected vehicle.
+        let mut world = flat_world();
+        let mut manager = VehicleManager::new();
+        let mut registry = VehicleRegistry::new();
+        let player = Vec3::new(0.0, 0.0, -5.0);
+        let patrol = registry
+            .ensure_police(
+                &mut world,
+                &mut manager,
+                41,
+                VehicleKind::PatrolCar,
+                Vec3::new(0.0, 0.0, 0.0),
+                0.0,
+                0.0,
+            )
+            .expect("patrol hull");
+        // The tier rises to 3 stars while the player is still approaching.
+        assert!(registry.end_dispatch(&mut manager, 41));
+        let caiman = registry
+            .ensure_police(
+                &mut world,
+                &mut manager,
+                42,
+                VehicleKind::Caiman,
+                Vec3::new(0.0, 0.0, -60.0),
+                0.0,
+                0.0,
+            )
+            .expect("caiman hull");
+        assert_ne!(patrol, caiman);
+        assert_eq!(manager.actors.len(), 2);
+        // The old hull is not collected just because the player is near it.
+        for _ in 0..(20.0 / DT) as usize {
+            assert!(!registry.collect_police(
+                &mut world,
+                &mut manager,
+                41,
+                PoliceCollectContext::new(player, DT),
+            ));
+        }
+        assert!(manager.actor(patrol).is_some());
+        let door = {
+            let actor = manager.actor(patrol).unwrap();
+            let kin = world.body_kinematics(actor.body).expect("kinematics");
+            actor.driver_door(&kin)
+        };
+        let door = Vec3::new(door.x, 0.0, door.z);
+        assert!(manager.drive_prompt(&world, door).is_some());
+        // Fill the budget, then ask for a fifth unit: deferred, and the hull the
+        // player is next to survives.
+        for unit in 43..POLICE_ACTIVE_BUDGET as u32 + 42 {
+            if registry.police_hull_count() >= POLICE_ACTIVE_BUDGET {
+                break;
+            }
+            assert!(
+                registry
+                    .ensure_police(
+                        &mut world,
+                        &mut manager,
+                        unit,
+                        VehicleKind::PatrolCar,
+                        Vec3::new(unit as f32 * 10.0, 0.0, 40.0),
+                        0.0,
+                        0.0,
+                    )
+                    .is_some()
+            );
+        }
+        assert_eq!(registry.police_hull_count(), POLICE_ACTIVE_BUDGET);
+        assert!(
+            registry
+                .ensure_police(
+                    &mut world,
+                    &mut manager,
+                    99,
+                    VehicleKind::PatrolCar,
+                    Vec3::new(0.0, 0.0, 90.0),
+                    0.0,
+                    0.0,
+                )
+                .is_none(),
+            "a full budget defers a new dispatch"
+        );
+        assert_eq!(
+            registry.police_slot(41).map(|slot| slot.state),
+            Some(PoliceSlotState::Abandoned),
+            "the deferred dispatch did not evict the protected hull"
         );
     }
 
