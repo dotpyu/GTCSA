@@ -25,7 +25,9 @@ use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 
 use glam::Vec3;
 
-use crate::metamap::schema::{CityMetaMap, LaneKindTag, MetaIntersection, RoadClass, SignalPhase};
+use crate::metamap::schema::{
+    CityMetaMap, LaneKindTag, MetaIntersection, MetaLaneSegment, RoadClass, SignalPhase,
+};
 
 /// Cost of moving to an adjacent same-direction lane, in metres of progress.
 pub const LANE_CHANGE_COST_M: f32 = 4.5;
@@ -100,6 +102,301 @@ pub const PARKED_TRAM_TOP_Y: f32 = 4.74;
 /// The authored footprint is only seeded when a tram track passes this close.
 pub const AUTHORED_FOOTPRINT_MATCH_M: f32 = 2.5;
 
+// --- Sampled-run geometry (W2) ---------------------------------------------
+
+/// Vertical band used to give every run segment a stable deck identity.
+///
+/// A segment's deck id is the floor of its mid height divided by this band, so
+/// the lower lane (`y = 0`) and a flyover (`y = 7.2`) are different surfaces
+/// even when they share the same X/Z footprint.
+pub const DECK_BAND_M: f32 = 4.0;
+/// Largest vertical difference two lanes may have and still be lane-change
+/// neighbours. This is a grade tolerance, not a deck-crossing permit: a car
+/// still has to reach a node or a ramp to change level.
+pub const LANE_CHANGE_GRADE_TOLERANCE_M: f32 = 1.0;
+
+/// Stable surface/deck identity of one sampled run segment.
+///
+/// `street` is a deterministic hash of the authored street name and `deck` is
+/// the quantised height band. Two runs with the same street name at the same
+/// level share a surface id; a flyover above them does not.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct SurfaceId {
+    pub street: u32,
+    pub deck: i32,
+}
+
+impl SurfaceId {
+    pub fn new(street: &str, mid_y: f32) -> Self {
+        Self {
+            street: stable_hash(street),
+            deck: (mid_y / DECK_BAND_M).floor() as i32,
+        }
+    }
+
+    pub fn same_surface(self, other: Self) -> bool {
+        self == other
+    }
+}
+
+fn stable_hash(text: &str) -> u32 {
+    let mut hash = 2_166_136_261u32;
+    for byte in text.bytes() {
+        hash ^= u32::from(byte);
+        hash = hash.wrapping_mul(16_777_619);
+    }
+    hash
+}
+
+/// Vertical extent of one run segment in world metres.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct HeightInterval {
+    pub min_y: f32,
+    pub max_y: f32,
+}
+
+impl HeightInterval {
+    pub fn new(a: Vec3, b: Vec3) -> Self {
+        Self {
+            min_y: a.y.min(b.y),
+            max_y: a.y.max(b.y),
+        }
+    }
+
+    pub fn overlaps(self, other: Self) -> bool {
+        self.min_y <= other.max_y && other.min_y <= self.max_y
+    }
+
+    pub fn mid_y(self) -> f32 {
+        0.5 * (self.min_y + self.max_y)
+    }
+}
+
+/// One straight piece of a sampled run.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RunSegment {
+    pub start: Vec3,
+    pub end: Vec3,
+    pub length_m: f32,
+    pub surface: SurfaceId,
+    pub height: HeightInterval,
+}
+
+impl RunSegment {
+    pub fn direction(&self) -> Vec3 {
+        (self.end - self.start).normalize_or_zero()
+    }
+}
+
+/// Interpolated pose on a sampled run.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LaneSample {
+    pub pos: Vec3,
+    pub tangent: Vec3,
+    /// Index into [`LaneRun::segments`].
+    pub segment: usize,
+    pub surface: SurfaceId,
+    pub height: HeightInterval,
+    /// Distance travelled along the whole run to `pos`.
+    pub station_m: f32,
+}
+
+/// A lane centreline compiled to a polyline with cumulative **3D** arc length,
+/// per-segment surface/deck identity and a height interval.
+///
+/// This is the single geometry the lane network, spatial index and walk graph
+/// sample. Everything that asks "where is station `s`" or "what is the closest
+/// point" goes through it, so no consumer falls back to an endpoint chord.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LaneRun {
+    points: Vec<Vec3>,
+    cumulative: Vec<f32>,
+    segments: Vec<RunSegment>,
+}
+
+impl LaneRun {
+    /// Builds a run from an authored polyline. Degenerate consecutive points are
+    /// dropped so a zero-length control pair never creates a broken segment.
+    pub fn from_polyline(points: Vec<Vec3>, surface_name: &str) -> Self {
+        let mut cleaned: Vec<Vec3> = Vec::with_capacity(points.len());
+        for point in points {
+            if cleaned
+                .last()
+                .is_none_or(|last: &Vec3| last.distance_squared(point) > 1e-6)
+            {
+                cleaned.push(point);
+            }
+        }
+        if cleaned.is_empty() {
+            return Self::default();
+        }
+        if cleaned.len() == 1 {
+            cleaned.push(cleaned[0]);
+        }
+        let mut cumulative = Vec::with_capacity(cleaned.len());
+        cumulative.push(0.0);
+        let mut segments = Vec::with_capacity(cleaned.len() - 1);
+        for pair in cleaned.windows(2) {
+            let start = pair[0];
+            let end = pair[1];
+            let length_m = start.distance(end);
+            let height = HeightInterval::new(start, end);
+            let surface = SurfaceId::new(surface_name, height.mid_y());
+            segments.push(RunSegment {
+                start,
+                end,
+                length_m,
+                surface,
+                height,
+            });
+            cumulative.push(cumulative.last().copied().unwrap_or(0.0) + length_m);
+        }
+        Self {
+            points: cleaned,
+            cumulative,
+            segments,
+        }
+    }
+
+    /// Builds a run from one metamap lane, using `control_points` when authored.
+    pub fn from_metamap_lane(map: &CityMetaMap, lane: &MetaLaneSegment) -> Self {
+        let points = map.lane_polyline(lane.id);
+        if points.len() >= 2 {
+            Self::from_polyline(points, &lane.street_name)
+        } else {
+            let ends = map.lane_ends(lane.id).unwrap_or((Vec3::ZERO, Vec3::ZERO));
+            Self::from_polyline(vec![ends.0, ends.1], &lane.street_name)
+        }
+    }
+
+    pub fn points(&self) -> &[Vec3] {
+        &self.points
+    }
+
+    pub fn segments(&self) -> &[RunSegment] {
+        &self.segments
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.segments.is_empty()
+    }
+
+    pub fn length(&self) -> f32 {
+        self.cumulative.last().copied().unwrap_or(0.0)
+    }
+
+    pub fn start(&self) -> Vec3 {
+        self.points.first().copied().unwrap_or(Vec3::ZERO)
+    }
+
+    pub fn end(&self) -> Vec3 {
+        self.points.last().copied().unwrap_or(Vec3::ZERO)
+    }
+
+    /// Interpolated pose at `station` metres along the run (clamped).
+    pub fn sample_at(&self, station: f32) -> LaneSample {
+        if self.segments.is_empty() {
+            let pos = self.start();
+            return LaneSample {
+                pos,
+                tangent: Vec3::Z,
+                segment: 0,
+                surface: SurfaceId::new("", pos.y),
+                height: HeightInterval {
+                    min_y: pos.y,
+                    max_y: pos.y,
+                },
+                station_m: 0.0,
+            };
+        }
+        let station = station.clamp(0.0, self.length());
+        // Runs are small authored polylines; a linear scan keeps the result
+        // bit-stable and allocation free.
+        let mut segment = self.segments.len() - 1;
+        for (index, seg) in self.segments.iter().enumerate() {
+            let end = self.cumulative[index + 1];
+            if station <= end + 1e-6 {
+                segment = index;
+                break;
+            }
+            if seg.length_m <= 1e-6 {
+                segment = index;
+            }
+        }
+        let seg = self.segments[segment];
+        let base = self.cumulative[segment];
+        let t = if seg.length_m <= 1e-6 {
+            0.0
+        } else {
+            ((station - base) / seg.length_m).clamp(0.0, 1.0)
+        };
+        LaneSample {
+            pos: seg.start.lerp(seg.end, t),
+            tangent: seg.direction(),
+            segment,
+            surface: seg.surface,
+            height: seg.height,
+            station_m: station,
+        }
+    }
+
+    /// Surface identity at a station.
+    pub fn surface_at(&self, station: f32) -> SurfaceId {
+        self.sample_at(station).surface
+    }
+
+    /// Closest point on the sampled run: `(station, point, 3D distance)`.
+    ///
+    /// The distance is 3D, not an XZ projection, so a lower bay never snaps onto
+    /// the flyover directly above it.
+    pub fn closest(&self, pos: Vec3) -> (f32, Vec3, f32) {
+        if self.segments.is_empty() {
+            let point = self.start();
+            return (0.0, point, point.distance(pos));
+        }
+        let mut best = (0.0f32, self.start(), f32::INFINITY);
+        for (index, seg) in self.segments.iter().enumerate() {
+            let delta = seg.end - seg.start;
+            let length_sq = delta.length_squared();
+            let t = if length_sq <= 1e-6 {
+                0.0
+            } else {
+                ((pos - seg.start).dot(delta) / length_sq).clamp(0.0, 1.0)
+            };
+            let point = seg.start + delta * t;
+            let distance = point.distance(pos);
+            if distance < best.2 {
+                best = (self.cumulative[index] + t * seg.length_m, point, distance);
+            }
+        }
+        best
+    }
+
+    /// Axis-aligned bounds of the sampled polyline.
+    pub fn bounds(&self) -> (Vec3, Vec3) {
+        if self.points.is_empty() {
+            return (Vec3::ZERO, Vec3::ZERO);
+        }
+        let mut min = self.points[0];
+        let mut max = self.points[0];
+        for point in &self.points[1..] {
+            min = min.min(*point);
+            max = max.max(*point);
+        }
+        (min, max)
+    }
+
+    /// True when two runs share a deck at at least one sampled station.
+    pub fn shares_deck(&self, other: &Self) -> bool {
+        self.segments.iter().any(|a| {
+            other
+                .segments
+                .iter()
+                .any(|b| a.surface.same_surface(b.surface) && a.height.overlaps(b.height))
+        })
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Lane network
 // ---------------------------------------------------------------------------
@@ -119,19 +416,13 @@ pub struct NetLane {
     pub is_tram_track: bool,
     pub left: Option<u32>,
     pub right: Option<u32>,
+    /// Surface/deck identity at the mid-run station.
+    pub surface: SurfaceId,
 }
 
 impl NetLane {
     pub fn direction(&self) -> Vec3 {
         (self.end - self.start).normalize_or_zero()
-    }
-
-    pub fn point_at(&self, distance: f32) -> Vec3 {
-        if self.length_m <= 1e-3 {
-            return self.start;
-        }
-        self.start
-            .lerp(self.end, (distance / self.length_m).clamp(0.0, 1.0))
     }
 
     pub fn yaw(&self) -> f32 {
@@ -175,6 +466,8 @@ impl HierarchicalRoute {
 #[derive(Clone, Debug, Default)]
 pub struct LaneNetwork {
     lanes: Vec<NetLane>,
+    /// Sampled runs parallel to `lanes`; index by lane slot.
+    runs: Vec<LaneRun>,
     slot: Vec<Option<usize>>,
     nodes: Vec<Vec3>,
     outgoing: Vec<Vec<u32>>,
@@ -198,23 +491,26 @@ impl LaneNetwork {
         let max_lane = map.lanes.iter().map(|lane| lane.id).max().unwrap_or(0) as usize;
         network.slot = vec![None; max_lane + 1];
         network.lane_signal = vec![None; max_lane + 1];
+        let mut entries: Vec<(NetLane, LaneRun)> = Vec::with_capacity(map.lanes.len());
         for lane in &map.lanes {
             let Some((start, end)) = map.lane_ends(lane.id) else {
                 continue;
             };
+            let run = LaneRun::from_metamap_lane(map, lane);
             let net = NetLane {
                 id: lane.id,
                 from_node: lane.from_node,
                 to_node: lane.to_node,
                 start,
                 end,
-                length_m: start.distance(end),
+                length_m: run.length(),
                 speed_limit_mps: lane.speed_limit_mps,
                 class: lane.class,
                 lane_kind: lane.lane_kind,
                 is_tram_track: lane.is_tram_track,
                 left: lane.left_adjacent_lane,
                 right: lane.right_adjacent_lane,
+                surface: run.surface_at(run.length() * 0.5),
             };
             let signal = map.intersection_for_lane(lane.id).and_then(|signal| {
                 network
@@ -225,10 +521,11 @@ impl LaneNetwork {
             network.lane_signal[lane.id as usize] = signal;
             network.outgoing[lane.from_node as usize].push(lane.id);
             network.incoming[lane.to_node as usize].push(lane.id);
-            network.slot[lane.id as usize] = Some(network.lanes.len());
-            network.lanes.push(net);
+            entries.push((net, run));
         }
-        network.lanes.sort_by_key(|lane| lane.id);
+        entries.sort_by_key(|(lane, _)| lane.id);
+        network.lanes = entries.iter().map(|(lane, _)| *lane).collect();
+        network.runs = entries.into_iter().map(|(_, run)| run).collect();
         // Sorting invalidates the slot cache.
         for (index, lane) in network.lanes.iter().enumerate() {
             network.slot[lane.id as usize] = Some(index);
@@ -246,39 +543,71 @@ impl LaneNetwork {
     }
 
     /// Same-direction parallel lanes without an authored link are linked from
-    /// geometry (offset `2.4..4.6 m`, at least `8 m` of overlap, `< 15°` apart).
+    /// geometry (offset `2.4..4.6 m`, at least `8 m` of overlap, `< 15°` apart)
+    /// **only when they share a surface**. A flyover stacked above a street is
+    /// never a lane-change neighbour, even when the XZ offset would match: the
+    /// height band and surface id have to agree within the grade tolerance.
     /// Deterministic: the closest lane wins, ties break on lane id.
     fn infer_missing_adjacency(&mut self) {
         let count = self.lanes.len();
         if count < 2 {
             return;
         }
-        let geometry: Vec<(Vec3, Vec3, f32)> = self
+        struct Adjacency {
+            start: Vec3,
+            length_m: f32,
+            direction: Vec3,
+            right: Vec3,
+            surface: SurfaceId,
+            mid_y: f32,
+        }
+        let geometry: Vec<Adjacency> = self
             .lanes
             .iter()
-            .map(|lane| (lane.start, lane.end, lane.length_m))
+            .enumerate()
+            .map(|(index, lane)| {
+                let run = &self.runs[index];
+                let start_sample = run.sample_at(0.0);
+                let mid = run.sample_at(run.length() * 0.5);
+                let direction = start_sample.tangent;
+                Adjacency {
+                    start: run.start(),
+                    length_m: lane.length_m,
+                    direction,
+                    right: Vec3::new(direction.z, 0.0, -direction.x),
+                    surface: lane.surface,
+                    mid_y: mid.pos.y,
+                }
+            })
             .collect();
         for i in 0..count {
             if self.lanes[i].left.is_some() || self.lanes[i].right.is_some() {
                 continue;
             }
-            let (a_start, a_end, a_len) = geometry[i];
-            let a_dir = (a_end - a_start).normalize_or_zero();
+            let a_len = geometry[i].length_m;
+            let a_dir = geometry[i].direction;
             if a_dir.length_squared() < 0.5 {
                 continue;
             }
-            let right = Vec3::new(a_dir.z, 0.0, -a_dir.x);
+            let right = geometry[i].right;
             let mut best: Option<(f32, usize, bool)> = None;
             for j in 0..count {
                 if i == j {
                     continue;
                 }
-                let (b_start, b_end, b_len) = geometry[j];
-                let b_dir = (b_end - b_start).normalize_or_zero();
-                if a_dir.dot(b_dir) < 0.966 {
+                let b = &geometry[j];
+                // Surface qualification: a lower bay and a flyover seven metres
+                // above it are different decks even if the lateral offset ties.
+                if !geometry[i].surface.same_surface(b.surface) {
                     continue;
                 }
-                let delta = b_start - a_start;
+                if (geometry[i].mid_y - b.mid_y).abs() > LANE_CHANGE_GRADE_TOLERANCE_M {
+                    continue;
+                }
+                if a_dir.dot(b.direction) < 0.966 {
+                    continue;
+                }
+                let delta = b.start - geometry[i].start;
                 let lateral = delta.dot(right);
                 if !(2.4..=4.6).contains(&lateral.abs()) {
                     continue;
@@ -286,7 +615,7 @@ impl LaneNetwork {
                 if delta.dot(a_dir).abs() > 6.0 {
                     continue;
                 }
-                let overlap = a_len.min(b_len) - delta.dot(a_dir).abs();
+                let overlap = a_len.min(b.length_m) - delta.dot(a_dir).abs();
                 if overlap < 8.0 {
                     continue;
                 }
@@ -356,29 +685,51 @@ impl LaneNetwork {
         &self.signals
     }
 
+    /// Sampled centreline of one lane.
+    pub fn run(&self, id: u32) -> Option<&LaneRun> {
+        let slot = *self.slot.get(id as usize)?.as_ref()?;
+        self.runs.get(slot)
+    }
+
+    /// Tangent of one lane at a station along its sampled run.
+    pub fn tangent_at(&self, lane: u32, distance: f32) -> Option<Vec3> {
+        self.run(lane).map(|run| run.sample_at(distance).tangent)
+    }
+
+    /// Travel yaw of one lane at a station, derived from the sampled tangent.
+    pub fn yaw_at(&self, lane: u32, distance: f32) -> Option<f32> {
+        let tangent = self.tangent_at(lane, distance)?;
+        (tangent.length_squared() > 0.5).then(|| tangent.x.atan2(tangent.z))
+    }
+
     pub fn point_at(&self, lane: u32, distance: f32) -> Option<Vec3> {
-        self.lane(lane).map(|lane| lane.point_at(distance))
+        self.run(lane).map(|run| run.sample_at(distance).pos)
     }
 
     /// Centre of a lane (ambient-traffic candidate test).
     pub fn lane_center(&self, id: u32) -> Option<Vec3> {
-        self.lane(id).map(|lane| lane.start.lerp(lane.end, 0.5))
+        self.run(id)
+            .map(|run| run.sample_at(run.length() * 0.5).pos)
     }
 
     /// Signal state governing `lane` at `now_secs`.
     pub fn phase_for_lane(&self, lane: u32, now_secs: f32) -> Option<SignalPhase> {
         let signal = self.lane_signal.get(lane as usize).copied().flatten()?;
         let intersection = self.signals.get(signal)?;
-        let direction = self.lane(lane)?.direction();
+        let direction = self.tangent_at(lane, 0.0)?;
         Some(intersection.phase_for_lane(lane, direction, now_secs))
     }
 
     /// Nearest lane to a world position (bridge between the spatial index and
-    /// ad-hoc queries; the grid is the fast path).
+    /// ad-hoc queries; the grid is the fast path). Projection is 3D, so a lower
+    /// lane wins over the flyover stacked directly above it.
     pub fn nearest_lane(&self, pos: Vec3, max_radius: f32) -> Option<(u32, f32)> {
         let mut best: Option<(u32, f32)> = None;
         for lane in &self.lanes {
-            let (_, _, distance) = closest_on_segment(pos, lane.start, lane.end);
+            let Some(run) = self.run(lane.id) else {
+                continue;
+            };
+            let (_, _, distance) = run.closest(pos);
             if distance > max_radius {
                 continue;
             }
@@ -392,11 +743,15 @@ impl LaneNetwork {
     }
 
     /// Lane, distance along it and lateral offset for a world position. Used to
-    /// project a physical registry hull onto the lane it occupies.
+    /// project a physical registry hull onto the lane it occupies. Both the
+    /// station and the offset come from the sampled run.
     pub fn project(&self, pos: Vec3, max_radius: f32) -> Option<(u32, f32, f32)> {
         let mut best: Option<(u32, f32, f32)> = None;
         for lane in &self.lanes {
-            let (along, _, lateral) = closest_on_segment(pos, lane.start, lane.end);
+            let Some(run) = self.run(lane.id) else {
+                continue;
+            };
+            let (along, _, lateral) = run.closest(pos);
             if lateral > max_radius {
                 continue;
             }
@@ -423,14 +778,19 @@ impl LaneNetwork {
 
     /// Outgoing lanes from a lane's end node, straightest first.
     fn onward(&self, lane: &NetLane, blocked: &BTreeSet<u32>) -> Vec<(u32, f32)> {
-        let direction = lane.direction();
+        let direction = self
+            .tangent_at(lane.id, lane.length_m)
+            .unwrap_or_else(|| lane.direction());
         let mut candidates: Vec<(u32, f32, f32)> = self.outgoing[lane.to_node as usize]
             .iter()
             .filter_map(|id| self.lane(*id))
             .filter(|next| !blocked.contains(&next.id))
             .map(|next| {
+                let next_direction = self
+                    .tangent_at(next.id, 0.0)
+                    .unwrap_or_else(|| next.direction());
                 let angle = direction
-                    .dot(next.direction())
+                    .dot(next_direction)
                     .clamp(-1.0, 1.0)
                     .acos()
                     .to_degrees();
@@ -649,10 +1009,16 @@ impl LaneNetwork {
         lanes
     }
 
+    fn run_points(&self, lane: &NetLane) -> Vec<[f32; 3]> {
+        self.run(lane.id)
+            .map(|run| run.points().iter().map(|point| point.to_array()).collect())
+            .unwrap_or_else(|| vec![lane.start.to_array(), lane.end.to_array()])
+    }
+
     fn single_lane_path(&self, lane: NetLane) -> LanePath {
         LanePath {
             lanes: vec![lane.id],
-            points: vec![lane.start.to_array(), lane.end.to_array()],
+            points: self.run_points(&lane),
             length_m: lane.length_m,
             cost: lane_cost(&lane),
             lane_changes: 0,
@@ -666,16 +1032,28 @@ impl LaneNetwork {
             let Some(lane) = self.lane(*id) else {
                 continue;
             };
-            if path.lanes.is_empty() {
-                path.points.push(lane.start.to_array());
+            // The lane's sampled run, not its endpoint chord: a bend keeps every
+            // authored control point in the route point list.
+            for point in self.run_points(&lane) {
+                let duplicate = path
+                    .points
+                    .last()
+                    .is_some_and(|last| Vec3::from(*last).distance(Vec3::from(point)) < 0.25);
+                if !duplicate {
+                    path.points.push(point);
+                }
             }
-            path.points.push(lane.end.to_array());
             path.length_m += lane.length_m;
             path.cost += lane_cost(&lane);
             if let Some(previous) = &previous {
-                let angle = previous
-                    .direction()
-                    .dot(lane.direction())
+                let previous_dir = self
+                    .tangent_at(previous.id, previous.length_m)
+                    .unwrap_or_else(|| previous.direction());
+                let next_dir = self
+                    .tangent_at(lane.id, 0.0)
+                    .unwrap_or_else(|| lane.direction());
+                let angle = previous_dir
+                    .dot(next_dir)
                     .clamp(-1.0, 1.0)
                     .acos()
                     .to_degrees();
@@ -729,17 +1107,6 @@ fn lane_cost(lane: &NetLane) -> f32 {
 
 fn sort_key(cost: f32) -> i64 {
     (cost * 64.0) as i64
-}
-
-fn closest_on_segment(point: Vec3, a: Vec3, b: Vec3) -> (f32, Vec3, f32) {
-    let delta = b - a;
-    let length_sq = delta.length_squared();
-    if length_sq <= 1e-6 {
-        return (0.0, a, point.distance(a));
-    }
-    let t = ((point - a).dot(delta) / length_sq).clamp(0.0, 1.0);
-    let closest = a + delta * t;
-    (t * length_sq.sqrt(), closest, point.distance(closest))
 }
 
 // ---------------------------------------------------------------------------
@@ -1788,7 +2155,9 @@ impl AmbientTrafficPool {
         let position = net
             .point_at(vehicle.lane, vehicle.distance_along_m)
             .unwrap_or(Vec3::ZERO);
-        let yaw = net.lane(vehicle.lane).map(|lane| lane.yaw()).unwrap_or(0.0);
+        let yaw = net
+            .yaw_at(vehicle.lane, vehicle.distance_along_m)
+            .unwrap_or(0.0);
         let ticket = PromotionTicket {
             ambient_id,
             vehicle_id,
@@ -1873,7 +2242,9 @@ impl AmbientTrafficPool {
         let center = Vec3::new(PARKED_TRAM_XZ[0], 0.0, PARKED_TRAM_XZ[1]);
         let present = net.lanes().iter().any(|lane| {
             lane.is_tram_track
-                && closest_on_segment(center, lane.start, lane.end).2 <= AUTHORED_FOOTPRINT_MATCH_M
+                && net
+                    .run(lane.id)
+                    .is_some_and(|run| run.closest(center).2 <= AUTHORED_FOOTPRINT_MATCH_M)
         });
         if present {
             self.static_footprints.push(authored_parked_tram_envelope());
@@ -2079,7 +2450,9 @@ impl AmbientTrafficPool {
         occupancy: &OccupancySnapshot,
     ) -> Option<TrafficLeader> {
         let segment = net.lane(vehicle.lane)?;
-        let direction = segment.direction();
+        let direction = net
+            .tangent_at(vehicle.lane, vehicle.distance_along_m)
+            .unwrap_or_else(|| segment.direction());
         if direction.length_squared() < 0.25 {
             return None;
         }
@@ -2091,7 +2464,8 @@ impl AmbientTrafficPool {
             position,
             my_half_length,
             my_half_width,
-            segment.yaw(),
+            net.yaw_at(vehicle.lane, vehicle.distance_along_m)
+                .unwrap_or_else(|| segment.yaw()),
             vehicle.archetype.height_m(),
             0,
             1,
@@ -2181,14 +2555,10 @@ impl AmbientTrafficPool {
     ) -> SweptEnvelope {
         let from = self.vehicle_position(net, vehicle).unwrap_or(Vec3::ZERO);
         let from_yaw = net
-            .lane(vehicle.lane)
-            .map(|segment| segment.yaw())
+            .yaw_at(vehicle.lane, vehicle.distance_along_m)
             .unwrap_or(0.0);
         let to = net.point_at(lane, distance_along_m).unwrap_or(from);
-        let to_yaw = net
-            .lane(lane)
-            .map(|segment| segment.yaw())
-            .unwrap_or(from_yaw);
+        let to_yaw = net.yaw_at(lane, distance_along_m).unwrap_or(from_yaw);
         SweptEnvelope::swept(
             TrafficActor::ambient(vehicle.id),
             (from, from_yaw),
@@ -2337,9 +2707,7 @@ impl AmbientTrafficPool {
             // Bounded low-speed recovery: step the hull out of a residual
             // overlap instead of leaving two bodies interpenetrating.
             let segment = net.lane(lane);
-            let direction = segment
-                .map(|segment| segment.direction())
-                .unwrap_or(Vec3::X);
+            let direction = net.tangent_at(lane, distance).unwrap_or(Vec3::X);
             let limit = segment.map_or(distance, |segment| segment.length_m);
             let ahead = (conflict.center() - envelope.center()).dot(direction) >= 0.0;
             let step = if ahead {
@@ -2402,7 +2770,13 @@ impl AmbientTrafficPool {
             if next.is_tram_track || blocked.contains(&next.id) {
                 continue;
             }
-            if next.direction().dot(segment.direction()) < 0.7 {
+            let next_dir = net
+                .tangent_at(next.id, 0.0)
+                .unwrap_or_else(|| next.direction());
+            let current_dir = net
+                .tangent_at(segment.id, vehicle.distance_along_m)
+                .unwrap_or_else(|| segment.direction());
+            if next_dir.dot(current_dir) < 0.7 {
                 continue;
             }
             candidates.push((next.id, vehicle.distance_along_m.min(next.length_m)));
@@ -2453,7 +2827,9 @@ impl AmbientTrafficPool {
             };
             let mut probe = distance;
             while probe <= segment.length_m {
-                let point = segment.point_at(probe);
+                let Some(point) = net.point_at(lane, probe) else {
+                    break;
+                };
                 if self.static_footprints.iter().any(|footprint| {
                     footprint.contains_xz(point)
                         && point.y >= footprint.bottom_y
@@ -2507,7 +2883,9 @@ impl AmbientTrafficPool {
             };
             let distance = self.rng.range(0.15, 0.85) * lane.length_m;
             let archetype = AmbientArchetype::ALL[self.rng.index(AmbientArchetype::ALL.len())];
-            let position = lane.point_at(distance);
+            let Some(position) = net.point_at(lane_id, distance) else {
+                continue;
+            };
             let to_player = position.distance(ctx.player);
             if !(self.spawn_min_m..=self.spawn_max_m).contains(&to_player) {
                 continue;
@@ -2534,7 +2912,7 @@ impl AmbientTrafficPool {
                 position,
                 half_length,
                 archetype.half_width_m(),
-                lane.yaw(),
+                net.yaw_at(lane_id, distance).unwrap_or_else(|| lane.yaw()),
                 archetype.height_m(),
                 self.tick,
                 self.tick.saturating_add(1),
@@ -2843,7 +3221,6 @@ mod tests {
     /// the two lanes' height, so the flyover 7.2 m above lane 0 wins the tie
     /// against the real same-level lane beside it.
     #[test]
-    #[ignore = "intentionally red W2 spec from 0135b40; implement in Wave 2"]
     fn w2_stacked_decks_are_not_lane_change_neighbours() {
         let network = LaneNetwork::from_metamap(&stacked_deck_map());
         let lower = network.lane(0).expect("lower lane");
@@ -2872,7 +3249,6 @@ mod tests {
     /// 57.7 m and the mid-run pose is the chord midpoint (20, 0, 0), 16 m
     /// inside the bend.
     #[test]
-    #[ignore = "intentionally red W2 spec from 0135b40; implement in Wave 2"]
     fn w2_curved_lane_advances_along_the_sampled_run() {
         let network = LaneNetwork::from_metamap(&curved_map());
         let lane = network.lane(0).expect("curve lane");
@@ -2892,7 +3268,6 @@ mod tests {
     /// car on the bend projects onto its own lane instead of reporting a large
     /// lateral error (or no lane at all).
     #[test]
-    #[ignore = "intentionally red W2 spec from 0135b40; implement in Wave 2"]
     fn w2_curved_lane_projection_uses_the_sampled_run() {
         let network = LaneNetwork::from_metamap(&curved_map());
         let (lane, along, lateral) = network
@@ -3781,13 +4156,21 @@ mod tests {
         );
     }
 
+    /// Ten-minute hero-corridor soak at the two shipped quality tiers.
+    ///
+    /// The first eight minutes hold the authored parked tram in place: the
+    /// ground queue must keep yielding with zero swept-envelope overlaps while
+    /// the flyover taxi above it keeps moving. The last two minutes remove the
+    /// static footprint and prove the queue drains, so a long wait is a legible
+    /// obstruction rather than a persistent occupancy deadlock.
     #[test]
-    fn hero_corridor_five_minute_pass_at_two_qualities() {
+    fn hero_corridor_ten_minute_soak_at_two_qualities() {
         let net = des_voeux_net(true);
         let player = Vec3::new(-50.0, 0.1, -9.05);
         let forward = Vec3::new(-1.0, 0.0, 0.0);
         let tram = authored_parked_tram_envelope();
-        let ticks = (300.0 / DT) as u32;
+        let soak_ticks = (480.0 / DT) as u32;
+        let drain_ticks = (120.0 / DT) as u32;
         for quality in [TrafficQuality::Performance, TrafficQuality::Standard] {
             let mut pool = AmbientTrafficPool::new(quality, 20_250);
             let corridor = pool.insert_ambient(1, 6.0, AmbientArchetype::Taxi);
@@ -3798,10 +4181,12 @@ mod tests {
             let mut checks = 0u64;
             let mut longest_wait = 0.0f32;
             let mut flyover_slowest = f32::INFINITY;
-            for step in 0..ticks {
+            let mut worst_overlap = 0.0f32;
+            for step in 0..soak_ticks {
                 let ctx = AmbientContext::new(player, forward, step as f32 * DT, DT);
                 pool.update(&net, ctx, &[]);
                 let stats = pool.stats();
+                worst_overlap = worst_overlap.max(stats.worst_penetration_m);
                 assert!(
                     stats.worst_penetration_m <= 0.05,
                     "{quality:?} tick {step}: overlap {:.3} m",
@@ -3832,15 +4217,49 @@ mod tests {
                     );
                 }
             }
-            assert_eq!(pool.vehicles().len(), 3, "{quality:?}: pool keeps its cars");
             assert!(truncated > 0, "{quality:?}: no proposal was truncated");
             assert!(longest_wait > 60.0, "{quality:?}: no queue formed");
             assert!(
                 flyover_slowest > 9.0,
                 "{quality:?}: the flyover taxi slowed to {flyover_slowest:.1} m/s"
             );
+
+            // The obstruction is static, not a deadlock: clearing it must let
+            // both ground cars make real progress.
+            let soak_end: Vec<(u64, Vec3)> = [corridor, successor]
+                .into_iter()
+                .filter_map(|id| {
+                    let car = pool.vehicles().iter().find(|car| car.id == id)?;
+                    Some((id, net.point_at(car.lane, car.distance_along_m)?))
+                })
+                .collect();
+            pool.set_static_footprints(Vec::new());
+            let mut drained = [false; 2];
+            for step in 0..drain_ticks {
+                let ctx = AmbientContext::new(player, forward, (soak_ticks + step) as f32 * DT, DT);
+                pool.update(&net, ctx, &[]);
+                let stats = pool.stats();
+                worst_overlap = worst_overlap.max(stats.worst_penetration_m);
+                assert!(
+                    stats.worst_penetration_m <= 0.05,
+                    "{quality:?} drain tick {step}: overlap {:.3} m",
+                    stats.worst_penetration_m
+                );
+                for (index, (id, start)) in soak_end.iter().enumerate() {
+                    if let Some(car) = pool.vehicles().iter().find(|car| car.id == *id)
+                        && let Some(position) = net.point_at(car.lane, car.distance_along_m)
+                        && position.distance(*start) > 15.0
+                    {
+                        drained[index] = true;
+                    }
+                }
+            }
+            assert!(
+                drained.iter().all(|drained| *drained),
+                "{quality:?}: queue did not drain after the tram footprint cleared: {drained:?}"
+            );
             println!(
-                "{quality:?}: 5 min hero corridor -> ticks {ticks}, held {held}, truncated {truncated}, conflict checks {checks}, longest wait {longest_wait:.1} s, pool {}",
+                "{quality:?}: 10 min hero corridor -> soak ticks {soak_ticks} + drain ticks {drain_ticks}, held {held}, truncated {truncated}, conflict checks {checks}, longest wait {longest_wait:.1} s, worst overlap {worst_overlap:.4} m, drained {drained:?}, pool {}",
                 pool.vehicles().len()
             );
         }

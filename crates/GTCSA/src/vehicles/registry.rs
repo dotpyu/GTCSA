@@ -42,6 +42,69 @@ pub const POLICE_HULL_RETIRE_RADIUS_M: f32 = 45.0;
 pub const POLICE_HULL_GRACE_SECS: f32 = 8.0;
 /// Stopped traffic-pool cars that may be handed to the player.
 pub const TRAFFIC_ACTIVE_BUDGET: usize = 6;
+/// Largest height difference between a parking bay's declared deck and the
+/// support the world resolves for it, in metres.
+pub const SUPPORT_DECK_TOLERANCE_M: f32 = 0.75;
+/// How far above the declared deck a support probe starts. This must stay below
+/// the next real deck: a bay under a 7.2 m flyover is queried from its own deck,
+/// not from a fixed 12 m height that would hit the flyover first.
+pub const SUPPORT_PROBE_ABOVE_M: f32 = 4.0;
+/// Maximum number of stacked surfaces a single support probe may step through.
+const SUPPORT_PROBE_LAYERS: usize = 6;
+
+/// Surface/layer-qualified support query for one parking bay.
+///
+/// The deck height is the bay's own authored level. A downward ray starts just
+/// above that deck band, so a flyover above it is never the answer; if another
+/// slab inside the band is hit first the probe steps below it and keeps looking
+/// for the bay's real top surface.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DeckSupport {
+    pub deck_y: f32,
+    pub tolerance_m: f32,
+}
+
+impl DeckSupport {
+    pub fn around(deck_y: f32) -> Self {
+        Self {
+            deck_y,
+            tolerance_m: SUPPORT_DECK_TOLERANCE_M,
+        }
+    }
+}
+
+/// Highest collider top inside `support`'s declared deck band.
+pub fn support_top_on_deck(
+    world: &HybridPhysicsWorld,
+    x: f32,
+    z: f32,
+    support: DeckSupport,
+) -> Option<f32> {
+    let floor = support.deck_y - support.tolerance_m;
+    let mut origin_y = support.deck_y + SUPPORT_PROBE_ABOVE_M;
+    for _ in 0..SUPPORT_PROBE_LAYERS {
+        if origin_y <= floor {
+            return None;
+        }
+        let max_distance = origin_y - floor + 0.05;
+        let hit = engine_physics::cast_ray_world(
+            world,
+            Vec3::new(x, origin_y, z),
+            Vec3::NEG_Y,
+            max_distance,
+        )?;
+        if hit.pos.y < floor {
+            return None;
+        }
+        if (hit.pos.y - support.deck_y).abs() <= support.tolerance_m {
+            return Some(hit.pos.y);
+        }
+        // A higher surface inside the probe column: step below it and keep
+        // looking for the declared deck.
+        origin_y = hit.pos.y - 0.05;
+    }
+    None
+}
 
 /// Which subsystem asked for a vehicle.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -374,10 +437,22 @@ impl VehicleRegistry {
                 break;
             }
             let slot = self.parked[index];
-            let ground = ground_y
-                .get(slot.anchor)
-                .copied()
-                .unwrap_or(slot.spec.pos.y);
+            let declared = slot.spec.pos.y;
+            let supplied = ground_y.get(slot.anchor).copied().unwrap_or(declared);
+            // Surface-qualified support: a host ray that resolved a flyover over
+            // this bay must not lift the car onto the wrong deck. Fall back to a
+            // probe that starts above the bay's own declared surface.
+            let ground = if (supplied - declared).abs() <= SUPPORT_DECK_TOLERANCE_M {
+                supplied
+            } else {
+                support_top_on_deck(
+                    world,
+                    slot.spec.pos.x,
+                    slot.spec.pos.z,
+                    DeckSupport::around(declared),
+                )
+                .unwrap_or(declared)
+            };
             if let Some(id) = self.spawn_at_ground(world, manager, slot.spec, ground) {
                 let slot = &mut self.parked[index];
                 slot.vehicle = Some(id);
@@ -1423,14 +1498,12 @@ mod tests {
     // V: v0.2.5 baseline reproduction (Wave 1) and W2 support fixture
     // -----------------------------------------------------------------------
 
-    /// Mirror of `main.rs::fleet_ground_y_in`, which is W4-owned. The fixed
-    /// 12 m placement ray is reproduced verbatim so a test can pin the shipped
-    /// rule without editing `main.rs`.
+    /// W2 support adapter mirror of the host's fleet placement, now
+    /// surface-qualified: the probe starts above the slot's own declared deck
+    /// instead of at a fixed 12 m, so a flyover cannot capture a lower bay.
     fn fleet_ground_y(world: &HybridPhysicsWorld, x: f32, z: f32) -> f32 {
-        if let Some(hit) =
-            engine_physics::cast_ray_world(world, Vec3::new(x, 12.0, z), Vec3::NEG_Y, 24.0)
-        {
-            return hit.pos.y;
+        if let Some(support) = support_top_on_deck(world, x, z, DeckSupport::around(0.0)) {
+            return support;
         }
         let lo = crate::map_hk_cyberpunk::PLAYABLE_BOUNDS_MIN;
         let hi = crate::map_hk_cyberpunk::PLAYABLE_BOUNDS_MAX;
@@ -1448,7 +1521,6 @@ mod tests {
     /// height (`main.rs::fleet_ground_y_in`): the flyover deck is hit first, so
     /// the lower slot's car is placed 7.2 m up on the wrong surface.
     #[test]
-    #[ignore = "intentionally red W2 spec from 0135b40; implement in Wave 2"]
     fn w2_lower_parking_slot_keeps_its_own_deck_support() {
         let mut world = flat_world();
         world.add_static_box(
@@ -1467,6 +1539,14 @@ mod tests {
         assert!(
             support.abs() < 0.1,
             "the lower bay resolved {support:.2} m up onto the flyover deck"
+        );
+        // The same query on the upper deck still finds its own surface, so the
+        // fix is a qualified query, not a blanket downward bias.
+        let upper = support_top_on_deck(&world, 0.0, 0.0, DeckSupport::around(7.2))
+            .expect("the flyover's own deck");
+        assert!(
+            (upper - 7.2).abs() < 0.1,
+            "the upper deck resolved {upper:.2} m"
         );
     }
 

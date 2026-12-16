@@ -26,3 +26,4 @@ pub mod schema;
 pub mod spatial_index;
 pub mod traffic_ai;
 pub mod w1_import;
+pub mod walk_graph;

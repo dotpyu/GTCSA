@@ -17,57 +17,60 @@ use std::collections::{BTreeSet, HashMap};
 use glam::Vec3;
 
 use crate::metamap::schema::{CityMetaMap, SPATIAL_CELL_SIZE_M};
+use crate::metamap::traffic_ai::LaneRun;
 
 /// Uniform grid cell edge in metres (workstream B invariant).
 pub const GRID_CELL_M: f32 = SPATIAL_CELL_SIZE_M;
 
-/// Straight-line geometry of one drivable lane.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// Sampled geometry of one drivable lane.
+///
+/// `start`/`end` stay as the lane endpoints for diagnostics, but every length,
+/// pose and projection query goes through [`LaneGeometry::run`], so a curved
+/// lane follows its authored `control_points` instead of the endpoint chord.
+#[derive(Clone, Debug, PartialEq)]
 pub struct LaneGeometry {
     pub id: u32,
     pub start: Vec3,
     pub end: Vec3,
     pub width_m: f32,
     pub speed_limit_mps: f32,
+    run: LaneRun,
 }
 
 impl LaneGeometry {
     pub fn length(&self) -> f32 {
-        self.start.distance(self.end)
+        self.run.length()
     }
 
     pub fn direction(&self) -> Vec3 {
-        (self.end - self.start).normalize_or_zero()
+        self.run.sample_at(0.0).tangent
     }
 
     /// Point `t` metres along the lane (clamped to the lane).
     pub fn point_at(&self, t: f32) -> Vec3 {
-        let length = self.length();
-        if length <= 1e-3 {
-            return self.start;
-        }
-        self.start.lerp(self.end, (t / length).clamp(0.0, 1.0))
+        self.run.sample_at(t).pos
+    }
+
+    pub fn tangent_at(&self, t: f32) -> Vec3 {
+        self.run.sample_at(t).tangent
+    }
+
+    /// Sampled centreline (polyline and cumulative station table).
+    pub fn run(&self) -> &LaneRun {
+        &self.run
     }
 
     pub fn aabb(&self) -> (Vec3, Vec3) {
+        let (min, max) = self.run.bounds();
         let half = self.width_m * 0.5;
         let pad = Vec3::new(half, 0.0, half);
-        (
-            self.start.min(self.end) - pad,
-            self.start.max(self.end) + pad,
-        )
+        (min - pad, max + pad)
     }
 
     /// Closest point on the centreline: `(t along the lane, point, distance)`.
+    /// The distance is 3D, so a lower lane is not shadowed by a deck above it.
     pub fn closest(&self, pos: Vec3) -> (f32, Vec3, f32) {
-        let delta = self.end - self.start;
-        let length_sq = delta.length_squared();
-        if length_sq <= 1e-6 {
-            return (0.0, self.start, self.start.distance(pos));
-        }
-        let t = ((pos - self.start).dot(delta) / length_sq).clamp(0.0, 1.0);
-        let point = self.start + delta * t;
-        (t * length_sq.sqrt(), point, point.distance(pos))
+        self.run.closest(pos)
     }
 }
 
@@ -172,22 +175,36 @@ impl LaneSpatialIndex {
             let Some((start, end)) = map.lane_ends(lane.id) else {
                 continue;
             };
+            let run = LaneRun::from_metamap_lane(map, lane);
             let geometry = LaneGeometry {
                 id: lane.id,
                 start,
                 end,
                 width_m: lane.width_m,
                 speed_limit_mps: lane.speed_limit_mps,
+                run,
             };
-            index.lanes.push(geometry);
-            let (min, max) = geometry.aabb();
-            let (cx0, cz0) = Self::cell_of(min);
-            let (cx1, cz1) = Self::cell_of(max);
-            for cx in cx0..=cx1 {
-                for cz in cz0..=cz1 {
-                    index.cells.entry((cx, cz)).or_default().push(lane.id);
+            // Rasterise every sampled piece, not just the endpoint AABB, so the
+            // bend's outer cells are indexed too.
+            for segment in geometry.run.segments() {
+                let half = lane.width_m * 0.5;
+                let pad = Vec3::new(half, 0.0, half);
+                let (min, max) = (
+                    segment.start.min(segment.end) - pad,
+                    segment.start.max(segment.end) + pad,
+                );
+                let (cx0, cz0) = Self::cell_of(min);
+                let (cx1, cz1) = Self::cell_of(max);
+                for cx in cx0..=cx1 {
+                    for cz in cz0..=cz1 {
+                        let cell = index.cells.entry((cx, cz)).or_default();
+                        if cell.last() != Some(&lane.id) {
+                            cell.push(lane.id);
+                        }
+                    }
                 }
             }
+            index.lanes.push(geometry);
         }
         index.lanes.sort_by_key(|lane| lane.id);
         index
@@ -300,7 +317,7 @@ impl LaneSpatialIndex {
                     lane: id,
                     t,
                     point,
-                    tangent: geometry.direction(),
+                    tangent: geometry.tangent_at(t),
                     distance,
                 });
             }
@@ -649,7 +666,6 @@ mod tests {
     /// lane the index knows about: the authored arc is 57.7 m long and the
     /// midpoint pose is 18.2 m off.
     #[test]
-    #[ignore = "intentionally red W2 spec from 0135b40; implement in Wave 2"]
     fn w2_curved_lane_uses_the_sampled_centreline() {
         let index = LaneSpatialIndex::build(&curved_lane_fixture());
         let lane = index.lane(0).expect("curve lane");
