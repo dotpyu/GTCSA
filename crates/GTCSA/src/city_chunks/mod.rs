@@ -20,6 +20,7 @@ pub mod archetypes;
 pub mod district_plan;
 pub mod frontage;
 pub mod geography;
+pub mod massing_proto;
 pub mod street_net;
 
 use std::sync::OnceLock;
