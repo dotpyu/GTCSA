@@ -437,6 +437,39 @@ struct GameApp {
     editor_material: usize,
 }
 
+/// Heat floor the host pins while a low-heat encounter legitimately holds a
+/// compliant player, or `None` to let the meter decay normally.
+///
+/// W1's rules stand down as soon as the stars clear, which is right for a
+/// distant patrol or a fleeing suspect but wrong mid-challenge: the tier that
+/// opens a contact is exactly one star threshold (10 points) and decays at
+/// 2/s, so the 6 s grace plus the 4 s window clears the meter before the arrest
+/// can land. The host therefore pins the opening tier while every condition of
+/// a compliant challenge holds — same deck, in range, eyes on, no aim, no fire —
+/// and drops the pin the moment any of them fails, so aiming, firing, fleeing
+/// and the hostile hand-over all release it.
+fn police_heat_floor(
+    phase: crate::police_response::PoliceContactPhase,
+    compliant: bool,
+    in_range: bool,
+    same_deck: bool,
+    in_sight: bool,
+    stars: u8,
+) -> Option<f32> {
+    use crate::modes::{GTA_HEAT_STAR_THRESHOLDS, GTA_MAX_HEAT_STARS};
+    if !matches!(phase, crate::police_response::PoliceContactPhase::Challenge)
+        || !compliant
+        || !in_range
+        || !same_deck
+        || !in_sight
+        || stars == 0
+    {
+        return None;
+    }
+    let tier = stars.clamp(1, GTA_MAX_HEAT_STARS);
+    Some(GTA_HEAT_STAR_THRESHOLDS[(tier - 1) as usize])
+}
+
 impl GameApp {
     fn new() -> Self {
         // W0-1: resolve the asset bundle once and log the canonical root before
@@ -3357,8 +3390,14 @@ impl GameApp {
     /// host-local: no wire field in `GtaNetState` changes.
     fn step_police_encounter(&mut self, dt: f32) {
         use crate::police_response::{
-            PoliceContactEvent, PoliceContactInput, PoliceContactPhase, PoliceEncounter,
+            GTA_POLICE_CHALLENGE_RANGE_M, GTA_POLICE_SAME_LEVEL_M, PoliceContactEvent,
+            PoliceContactInput, PoliceContactPhase, PoliceEncounter,
         };
+        // The pinned heat floor only lives while a challenge is being enforced,
+        // so every early return below drops it before it can outlive contact.
+        if let Some(gta) = self.mode_state.gta_mut() {
+            gta.wanted.held_floor = None;
+        }
         let Some((tier, stars)) = self
             .mode_state
             .gta()
@@ -3412,13 +3451,15 @@ impl GameApp {
             to_player.length().max(0.05),
         )
         .is_none();
+        let aiming_at_officer = self.player.aiming && self.aim_within(officer_pos, 25.0, 0.5);
+        let fired_at_officer = self.police_contact_shot && self.aim_within(officer_pos, 40.0, 0.75);
         let input = PoliceContactInput {
             dt,
             player_pos: player_pos.to_array(),
             officer_pos: officer_pos.to_array(),
             line_of_sight,
-            aiming_at_officer: self.player.aiming && self.aim_within(officer_pos, 25.0, 0.5),
-            fired_at_officer: self.police_contact_shot && self.aim_within(officer_pos, 40.0, 0.75),
+            aiming_at_officer,
+            fired_at_officer,
             tier,
             stars,
             // Only a deployed crew reaches this loop, so the unit has arrived.
@@ -3457,7 +3498,7 @@ impl GameApp {
                 self.match_state.status_banner = String::from("ARRESTED - WANTED HEAT CLEARED");
                 self.gta_safe_respawn();
                 self.police_encounter = None;
-                println!("[gta] ARRESTED unit={arrested} heat cleared - one safe respawn");
+                println!("[gta] POLICE arrested unit={arrested} heat cleared - one safe respawn");
             }
             Some(PoliceContactEvent::Cancelled(reason)) => {
                 self.match_state
@@ -3474,6 +3515,27 @@ impl GameApp {
                 println!("[gta] POLICE stood down (heat cleared) unit={unit_id}");
             }
             Some(PoliceContactEvent::Challenged) | None => {}
+        }
+        // Pin the tier that opened the contact while the player is still
+        // compliant, in range, on the same deck and in sight: otherwise decay
+        // clears the star inside the 4 s window and the response stands down
+        // before it can arrest. Flight, aim, fire and the hostile hand-over all
+        // resolve to `None`, which hands the meter back to normal decay.
+        let stars_now = self
+            .mode_state
+            .gta()
+            .map(|gta| gta.wanted.stars())
+            .unwrap_or(0);
+        let held = police_heat_floor(
+            step.phase,
+            !aiming_at_officer && !fired_at_officer,
+            officer_pos.distance(player_pos) <= GTA_POLICE_CHALLENGE_RANGE_M,
+            (player_pos.y - officer_pos.y).abs() <= GTA_POLICE_SAME_LEVEL_M,
+            line_of_sight,
+            stars_now,
+        );
+        if let Some(gta) = self.mode_state.gta_mut() {
+            gta.wanted.held_floor = held;
         }
     }
 
@@ -9620,6 +9682,159 @@ fn wrap_editor_line(line: &str, max_chars: usize) -> Vec<String> {
         out.push(current);
     }
     out
+}
+
+/// W1 host wiring: the heat hold that makes a compliant one-star player
+/// arrestable, driven end to end without a window.
+#[cfg(test)]
+mod police_contact_host_tests {
+    use super::*;
+    use crate::modes::HeatTier;
+    use crate::modes::{EscapeZone, GtaEvent, GtaState};
+    use crate::police_response::{
+        GTA_POLICE_CHALLENGE_RANGE_M, GTA_POLICE_SAME_LEVEL_M, PoliceContactEvent,
+        PoliceContactInput, PoliceEncounter,
+    };
+
+    const DT: f32 = 1.0 / 128.0;
+
+    /// A compliant one-star contact: the officer walks in from 12 m to 3 m at
+    /// 1.5 m/s, so the challenge opens at ~3.3 s (inside the 6 s heat grace) and
+    /// the 4 s window straddles the grace expiry — the case that used to stand
+    /// down mid-challenge.
+    #[test]
+    fn compliant_one_star_player_is_arrested_once_and_respawned_once() {
+        let mut gta = GtaState::new();
+        gta.wanted.set_stars(1);
+        assert_eq!(gta.wanted.stars(), 1, "the fixture must start at 1 star");
+        assert_eq!(gta.wanted.tier(), HeatTier::PatrolInvestigate);
+        assert_eq!(gta.wanted.heat, 10.0);
+
+        let player = LocalPlayer::new(Vec3::new(0.0, 0.1, -14.0));
+        let (hp_before, armor_before) = (player.hp, player.armor);
+        let player_pos = player.controller.pos;
+
+        let mut encounter = PoliceEncounter::new(7, 3);
+        let mut challenges = 0u32;
+        let mut arrests = 0u32;
+        // The app's only `gta_safe_respawn` call site is the `Arrested` arm, so
+        // counting the events the host acts on counts the respawns.
+        let mut respawns = 0u32;
+
+        for tick in 0..(128 * 12) {
+            let t = tick as f32 * DT;
+            let officer_pos = player_pos + Vec3::Z * (12.0 - 1.5 * t).max(3.0);
+
+            // The host rules tick: `GtaState::tick` is what `step_gta_rules`
+            // calls, so this is the real decay path, floor included.
+            let events = gta.tick(DT, EscapeZone::Street);
+            assert!(
+                !events.contains(&GtaEvent::HeatCleared),
+                "heat escaped at t={t:.2}s while the challenge was live"
+            );
+
+            let input = PoliceContactInput {
+                dt: DT,
+                player_pos: player_pos.to_array(),
+                officer_pos: officer_pos.to_array(),
+                line_of_sight: true,
+                aiming_at_officer: false,
+                fired_at_officer: false,
+                tier: gta.wanted.tier(),
+                stars: gta.wanted.stars(),
+                arrived: true,
+            };
+            let step = encounter.step(&input);
+            if step.challenge.is_some() {
+                challenges += 1;
+            }
+            match step.event {
+                Some(PoliceContactEvent::Arrested { unit_id }) => {
+                    assert_eq!(unit_id, 7);
+                    arrests += 1;
+                    let cleared = gta.on_arrest();
+                    assert!(cleared.contains(&GtaEvent::HeatCleared));
+                    respawns += 1;
+                }
+                Some(PoliceContactEvent::StoodDown) => {
+                    panic!("stood down at t={t:.2}s instead of arresting a compliant player")
+                }
+                Some(PoliceContactEvent::Cancelled(reason)) => {
+                    panic!("cancelled at t={t:.2}s: {reason:?}")
+                }
+                Some(PoliceContactEvent::Challenged) | None => {}
+            }
+
+            // The host hold, using the same helper the app calls each step.
+            gta.wanted.held_floor = police_heat_floor(
+                step.phase,
+                true,
+                player_pos.distance(officer_pos) <= GTA_POLICE_CHALLENGE_RANGE_M,
+                (player_pos.y - officer_pos.y).abs() <= GTA_POLICE_SAME_LEVEL_M,
+                true,
+                gta.wanted.stars(),
+            );
+        }
+
+        assert_eq!(challenges, 1, "the challenge line plays once");
+        assert_eq!(arrests, 1, "exactly one arrest");
+        assert_eq!(encounter.arrests(), 1);
+        assert_eq!(respawns, 1, "the arrest respawns exactly once");
+        assert_eq!(gta.wanted.heat, 0.0, "the arrest clears the meter");
+        assert_eq!(gta.wanted.stars(), 0);
+        assert_eq!(
+            gta.wanted.held_floor, None,
+            "the hold dies with the contact"
+        );
+        assert_eq!(player.hp, hp_before, "a compliant player takes no damage");
+        assert_eq!(player.armor, armor_before);
+    }
+
+    /// The hold must not outlive compliance: an aim/fire break hands the meter
+    /// back to normal decay on the same step.
+    #[test]
+    fn aiming_or_firing_releases_the_heat_hold() {
+        use crate::police_response::PoliceContactPhase;
+        let in_contact = |compliant: bool| {
+            police_heat_floor(
+                PoliceContactPhase::Challenge,
+                compliant,
+                true,
+                true,
+                true,
+                1,
+            )
+        };
+        assert_eq!(in_contact(true), Some(10.0));
+        assert_eq!(in_contact(false), None);
+        // Fleeing, wrong deck and broken sight all release it too.
+        assert_eq!(
+            police_heat_floor(PoliceContactPhase::Pursuit, true, true, true, true, 1),
+            None
+        );
+        assert_eq!(
+            police_heat_floor(PoliceContactPhase::Challenge, true, false, true, true, 1),
+            None
+        );
+        assert_eq!(
+            police_heat_floor(PoliceContactPhase::Challenge, true, true, false, true, 1),
+            None
+        );
+        assert_eq!(
+            police_heat_floor(PoliceContactPhase::Challenge, true, true, true, false, 1),
+            None
+        );
+        // A cleared meter is never pinned back up.
+        assert_eq!(
+            police_heat_floor(PoliceContactPhase::Challenge, true, true, true, true, 0),
+            None
+        );
+        // Two stars is still the investigate tier; the floor follows the tier.
+        assert_eq!(
+            police_heat_floor(PoliceContactPhase::Challenge, true, true, true, true, 2),
+            Some(30.0)
+        );
+    }
 }
 
 fn main() {

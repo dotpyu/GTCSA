@@ -1013,6 +1013,15 @@ impl Bot {
         shot_out
     }
 
+    /// Highest ledge a walking bot steps up onto instead of walking into it.
+    ///
+    /// Kerbs, tram platforms and sidewalk slabs are 0.15-0.3 m; [`Self::try_step`]
+    /// already clears anything below head height, and the player controller steps
+    /// up the same ledges. Without this the ground probe rejects the ledge (it
+    /// used to only accept surfaces within 8 cm of the previous feet) and the bot
+    /// sinks straight through the world at the first kerb.
+    const STEP_UP_M: f32 = 0.35;
+
     fn apply_gravity_and_ground(&mut self, world: &mut HybridPhysicsWorld, dt: f32) {
         let previous_y = self.pos.y;
         self.vertical_velocity = (self.vertical_velocity - 18.5 * dt).max(-40.0);
@@ -1023,7 +1032,7 @@ impl Bot {
         let probe_distance = 0.65 + fall_distance;
         if self.vertical_velocity <= 0.0
             && let Some(hit) = cast_ray_world(world, probe_origin, -Vec3::Y, probe_distance)
-            && hit.pos.y <= previous_y + 0.08
+            && hit.pos.y <= previous_y + Self::STEP_UP_M
             && hit.pos.y >= self.pos.y - 0.55
         {
             self.pos.y = hit.pos.y;
@@ -1318,6 +1327,58 @@ mod tests {
         assert!(
             bot.pos.y.abs() < 0.01,
             "bot should land at floor level: {}",
+            bot.pos.y
+        );
+        assert_eq!(bot.vertical_velocity, 0.0);
+    }
+
+    #[test]
+    fn walking_bot_steps_onto_a_kerb_instead_of_sinking_through_the_street() {
+        // The Des Voeux carriageway has a 0.2 m kerb between the roadway and the
+        // sidewalk the responding crew crosses to reach the player. Before the
+        // step-up allowance the ground probe rejected that ledge and the officer
+        // sank ~23 m, which also broke the W1 police encounter at runtime.
+        let mut world = world();
+        world.add_static_box(
+            Vec3::new(0.0, -0.25, 0.0),
+            Vec3::new(20.0, 0.25, 20.0),
+            ColliderTag {
+                kind: ColliderKind::StaticWorld,
+                id: 0,
+                material: MaterialKind::Concrete,
+            },
+        );
+        world.add_static_box(
+            Vec3::new(0.0, 0.1, 5.0),
+            Vec3::new(6.0, 0.1, 2.0),
+            ColliderTag {
+                kind: ColliderKind::StaticWorld,
+                id: 1,
+                material: MaterialKind::Concrete,
+            },
+        );
+        world.step();
+        let mut bot = Bot::spawn(
+            &mut world,
+            4,
+            String::from("KERB"),
+            Team::T,
+            Vec3::new(0.0, 0.0, 0.0),
+            0,
+        );
+        let dt = 1.0 / 128.0;
+        for _ in 0..(128 * 2) {
+            bot.try_step(&mut world, Vec3::Z, 2.0 * dt);
+            bot.apply_gravity_and_ground(&mut world, dt);
+        }
+        assert!(
+            bot.pos.z > 3.0 && bot.pos.z < 7.0,
+            "the bot should be standing on the slab: z={}",
+            bot.pos.z
+        );
+        assert!(
+            (bot.pos.y - 0.2).abs() < 0.05,
+            "the bot should step onto the 0.2 m kerb, not sink through it: y={}",
             bot.pos.y
         );
         assert_eq!(bot.vertical_velocity, 0.0);

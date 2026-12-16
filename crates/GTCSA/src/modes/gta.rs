@@ -578,6 +578,13 @@ pub struct WantedHeat {
     /// Simulation clock advanced by [`Self::tick`]. Drives the gunfire gate
     /// without depending on render rate or wall time.
     pub clock_secs: f32,
+    /// Host-pinned decay floor (v0.2.5 W1 host wiring). While a low-heat
+    /// encounter is challenging a compliant player the host pins the star tier
+    /// that opened the contact, so the meter cannot decay underneath the 4 s
+    /// window and stand the response down mid-challenge. `None` keeps the
+    /// documented decay, which is what a distant patrol or a fleeing suspect
+    /// gets.
+    pub held_floor: Option<f32>,
     /// Simulation time of the last credited discharge (`None` before the first).
     last_gunfire_secs: Option<f32>,
 }
@@ -691,6 +698,12 @@ impl WantedHeat {
             if self.quiet_secs >= GTA_HEAT_GRACE_SECS && self.is_wanted() {
                 let rate = GTA_HEAT_DECAY_PER_SEC * zone.concealment();
                 self.heat = (self.heat - rate * dt).max(0.0);
+                if let Some(floor) = self.held_floor {
+                    // The host is holding an arrest window open: stall the
+                    // decay at the pinned tier instead of clearing the star and
+                    // standing the contact down underneath the challenge.
+                    self.heat = self.heat.max(floor.clamp(0.0, GTA_MAX_HEAT));
+                }
                 if self.heat <= 0.0 {
                     escaped = true;
                 }
@@ -709,6 +722,7 @@ impl WantedHeat {
         let stars_before = self.stars();
         self.heat = 0.0;
         self.quiet_secs = 0.0;
+        self.held_floor = None;
         self.last_gunfire_secs = None;
         HeatChange {
             stars_before,
@@ -722,6 +736,7 @@ impl WantedHeat {
         let stars_before = self.stars();
         self.heat = 0.0;
         self.quiet_secs = 0.0;
+        self.held_floor = None;
         self.suppressed_secs = GTA_BRIBE_SUPPRESS_SECS;
         HeatChange {
             stars_before,
@@ -3591,6 +3606,38 @@ mod tests {
         assert_eq!(mtr.stars(), 0);
         assert_eq!(mtr.heat, 0.0);
         assert_eq!(mtr.tier(), HeatTier::Clear);
+    }
+
+    #[test]
+    fn held_floor_stalls_decay_at_the_pinned_tier_until_it_is_released() {
+        // One star is exactly the first threshold, so any decay at all clears it.
+        let mut heat = WantedHeat::default();
+        heat.set_stars(1);
+        assert_eq!(heat.heat, GTA_HEAT_STAR_THRESHOLDS[0]);
+        heat.held_floor = Some(GTA_HEAT_STAR_THRESHOLDS[0]);
+        let change = heat.tick(GTA_HEAT_GRACE_SECS + 4.0, EscapeZone::Street);
+        assert!(!change.escaped, "a pinned floor must not report an escape");
+        assert_eq!(change.stars_before, 1);
+        assert_eq!(change.stars_after, 1);
+        assert_eq!(heat.heat, GTA_HEAT_STAR_THRESHOLDS[0]);
+        assert_eq!(heat.stars(), 1);
+
+        // Releasing the hold hands the meter straight back to normal decay.
+        heat.held_floor = None;
+        let change = heat.tick(6.0, EscapeZone::Street);
+        assert!(heat.heat < GTA_HEAT_STAR_THRESHOLDS[0]);
+        assert!(change.escaped);
+        assert_eq!(heat.stars(), 0);
+
+        // An arrest/bribe drops the hold so a respawn never inherits it.
+        let mut arrested = WantedHeat::default();
+        arrested.set_stars(2);
+        arrested.held_floor = Some(GTA_HEAT_STAR_THRESHOLDS[0]);
+        arrested.clear_heat();
+        assert_eq!(arrested.held_floor, None);
+        arrested.held_floor = Some(GTA_HEAT_STAR_THRESHOLDS[0]);
+        arrested.bribe();
+        assert_eq!(arrested.held_floor, None);
     }
 
     #[test]
