@@ -20,6 +20,7 @@ pub mod archetypes;
 pub mod district_plan;
 pub mod frontage;
 pub mod geography;
+pub mod kit_w3;
 pub mod massing_proto;
 pub mod pilot;
 pub mod street_net;
@@ -394,6 +395,11 @@ pub fn pilot_digest() -> &'static str {
     pilot::compile_pilot().digest()
 }
 
+/// Measured W3 pilot-kit census (parcels, budgets, signs, frontage).
+pub fn pilot_kit_stats() -> &'static kit_w3::W3KitStats {
+    &kit_w3::compile_pilot_kit().stats
+}
+
 /// Per-chunk density rows with the exceptions this slice could not close.
 pub fn world_density() -> &'static [district_plan::DensityRow] {
     &district_plan::compile().density
@@ -426,6 +432,11 @@ pub struct CityChunkPlan {
 /// falls back to the unchanged v0.2.3 base document.
 pub fn city_chunk_plans() -> Vec<CityChunkPlan> {
     let world = district_plan::compile();
+    // The W3 pilot is a development slice: when its selector is on, the four
+    // kit parcels own that ground and the generated lots underneath them are
+    // suppressed instead of growing through the new street wall.  With the
+    // selector off this filter is inert and the release world is unchanged.
+    let pilot_kit = pilot::pilot_enabled();
     building_lots()
         .generated_chunks()
         .filter_map(|chunk| {
@@ -433,6 +444,7 @@ pub fn city_chunk_plans() -> Vec<CityChunkPlan> {
             let lots: Vec<LotSpec> = world
                 .buildings_of(coord)
                 .into_iter()
+                .filter(|lot| !pilot_kit || !kit_w3::pilot_claims_point(lot.center))
                 .map(|lot| {
                     let archetype = match lot.kind {
                         district_plan::PlanLotKind::Building(archetype) => archetype,
@@ -454,6 +466,7 @@ pub fn city_chunk_plans() -> Vec<CityChunkPlan> {
             let content: Vec<ContentLotSpec> = world
                 .content_of(coord)
                 .into_iter()
+                .filter(|lot| !pilot_kit || !kit_w3::pilot_claims_point(lot.center))
                 .filter_map(|lot| match lot.kind {
                     district_plan::PlanLotKind::Content(kind) => Some(ContentLotSpec {
                         id: lot.id,
@@ -592,6 +605,10 @@ pub struct HkCityMap {
     pub ground_mesh_id: usize,
     /// Road, curb, footpath and bridge ribbon meshes (`mesh_id`, `material_id`).
     pub street_draws: Vec<(usize, usize)>,
+    /// W3 pilot kit high batches (`mesh_id`, `material_id`), development only.
+    pub kit_draws: Vec<(usize, usize)>,
+    /// One far-field pilot kit HLOD draw (`mesh_id`, atlas `material_id`).
+    pub kit_hlod: Option<(usize, usize)>,
     /// Tiling paving material the ground plate samples with continuous metre UVs.
     pub ground_material: usize,
     pub stats: HkCityStats,
@@ -619,6 +636,29 @@ impl HkCityMap {
             out.push(DrawCmd {
                 mesh_id: *mesh_id,
                 material_id: *material_id,
+                model: Mat4::IDENTITY,
+                tint: Vec3::ONE,
+                snow_weight: 0.0,
+                cast_shadow: false,
+            });
+        }
+        // W3 pilot kit batches cast shadows and cull through their own LOD
+        // ladder; the single HLOD draw takes over beyond the city high-detail
+        // radius.  Nothing here runs unless the pilot selector is on.
+        for (mesh_id, material_id) in &self.kit_draws {
+            out.push(DrawCmd {
+                mesh_id: *mesh_id,
+                material_id: *material_id,
+                model: Mat4::IDENTITY,
+                tint: Vec3::ONE,
+                snow_weight: 0.0,
+                cast_shadow: true,
+            });
+        }
+        if let Some((mesh_id, material_id)) = self.kit_hlod {
+            out.push(DrawCmd {
+                mesh_id,
+                material_id,
                 model: Mat4::IDENTITY,
                 tint: Vec3::ONE,
                 snow_weight: 0.0,
@@ -878,6 +918,65 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
         }
     }
 
+    // v0.2.6 W3 pilot building kit: four massing families and two frontage
+    // conditions on the selected parcels.  One high batch per existing atlas
+    // material, so the whole kit stays inside the 64-submission budget, and one
+    // combined HLOD beyond the city high-detail radius.
+    let mut kit_draws = Vec::new();
+    let mut kit_hlod = None;
+    if pilot::pilot_enabled() {
+        let kit = kit_w3::compile_pilot_kit();
+        for batch in &kit.batches {
+            let label = format!("hk_v026_w3_kit_{}", batch.material.id());
+            let lod1 = simplify_cpu_mesh(&batch.mesh, LOD1_DIVISIONS);
+            let lod0 = renderer.add_mesh_with_lods(
+                &label,
+                &batch.mesh,
+                [None, Some(&lod1), Some(&empty_cpu)],
+                None,
+                true,
+            );
+            let mut group = *renderer
+                .lod_group(lod0)
+                .expect("add_mesh_with_lods registers the W3 kit ladder");
+            group.lod2 = group.lod1;
+            group.lod2_is_hlod = false;
+            group.d1 = CITY_BATCH_LOD1_DIST;
+            group.d2 = CITY_HIGH_DETAIL_DIST;
+            group.max_dist = CITY_HIGH_DETAIL_DIST;
+            renderer.set_lod_group(lod0, group);
+            kit_draws.push((lod0, facade_materials[batch.material.index()]));
+        }
+        let hlod_mesh_id = renderer.add_mesh_with_lods(
+            "hk_v026_w3_kit_hlod",
+            &kit.hlod,
+            [Some(&empty_cpu); 3],
+            Some(&kit.hlod),
+            true,
+        );
+        renderer.set_lod_group(
+            hlod_mesh_id,
+            hlod_lod_group(empty_mesh, hlod_mesh_id, kit.aabb),
+        );
+        kit_hlod = Some((hlod_mesh_id, atlas_material));
+        println!(
+            "[w3-kit] families={} conditions={} high_batches={} high_tris={} hlod_tris={} doors={} lamps={} sockets={} signs {}->{} collapsed={} blank_drop={} interval={:.1}m",
+            kit.stats.families,
+            kit.stats.conditions,
+            kit.stats.high_batches,
+            kit.stats.high_tris,
+            kit.stats.hlod_tris,
+            kit.stats.doors,
+            kit.stats.lamps,
+            kit.stats.service_sockets,
+            kit.stats.signs_before,
+            kit.stats.signs_after,
+            kit.stats.collapsed_corniche,
+            kit.stats.dropped_blank_wall,
+            kit.stats.repeat_interval_m,
+        );
+    }
+
     let ground_material = facade_materials[FacadeMaterial::SidewalkPavingBlocks.index()];
     HkCityMap {
         chunks,
@@ -886,6 +985,8 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
         empty_mesh,
         ground_mesh_id,
         street_draws,
+        kit_draws,
+        kit_hlod,
         ground_material,
         stats,
     }
@@ -1217,6 +1318,8 @@ mod tests {
             empty_mesh: 4,
             ground_mesh_id: 5,
             street_draws: Vec::new(),
+            kit_draws: Vec::new(),
+            kit_hlod: None,
             ground_material: 1,
             stats: HkCityStats::default(),
         };
