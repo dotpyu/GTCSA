@@ -66,12 +66,14 @@ CARGO="${CARGO:-cargo}"
 PYTHON="${PYTHON:-python3}"
 OUT_DIR="${GTCSA_GATE_OUT:-${TMPDIR:-/tmp}/gtcsa-gate-full}"
 
-# The live suite on this tree, measured with `cargo test --workspace`
-# (v0.2.6 Wave 1, a900c85): 689 pass, 7 are `#[ignore]`d, 696 are discovered.
-# Keep these in step with tools/gate_quick_tests.txt.
-BASE_PASSING=689
-BASE_IGNORED=7
-BASE_DISCOVERED=696
+# The live suite on this tree, measured with `cargo test --workspace` on the
+# v0.2.6 Wave 2 integration (5d4e42f): 752 pass, 1 is `#[ignore]`d, 753 are
+# discovered. The assertion below is exact in both directions: a smaller suite
+# means tests were deleted, a larger one means this baseline and the denominator
+# in tools/gate_quick_tests.txt must be raised in the same commit.
+BASE_PASSING=752
+BASE_IGNORED=1
+BASE_DISCOVERED=753
 
 KEEP_GOING=0
 LIST_ONLY=0
@@ -261,18 +263,22 @@ check_workspace_baseline() {
     echo "   suite ${passed} passing + ${ignored} ignored = ${discovered} discovered" \
         "(baseline ${BASE_PASSING} + ${BASE_IGNORED} = ${BASE_DISCOVERED})"
 
-    if [[ $ignored -gt $BASE_IGNORED ]]; then
-        echo "   FAIL  $((ignored - BASE_IGNORED)) test(s) were newly ignored; a gate must never hide coverage" >&2
+    if [[ $ignored -ne $BASE_IGNORED ]]; then
+        echo "   FAIL  ignored count is ${ignored}, baseline is ${BASE_IGNORED};" \
+            "a gate must never hide coverage behind #[ignore]" >&2
         return 1
     fi
-    if [[ $passed -lt $BASE_PASSING ]]; then
-        echo "   FAIL  $((BASE_PASSING - passed)) test(s) disappeared from the suite; restore them" \
-            "and update the baseline in tools/gate_full.sh and tools/gate_quick_tests.txt" >&2
+    if [[ $passed -ne $BASE_PASSING ]]; then
+        if [[ $passed -lt $BASE_PASSING ]]; then
+            echo "   FAIL  $((BASE_PASSING - passed)) test(s) disappeared from the suite;" \
+                "restore them, or raise/lower BASE_PASSING plus BASE_DISCOVERED here and the" \
+                "denominator in tools/gate_quick_tests.txt in the same commit" >&2
+        else
+            echo "   FAIL  +$((passed - BASE_PASSING)) test(s) appeared since the baseline;" \
+                "raise BASE_PASSING/BASE_DISCOVERED here and the denominator in" \
+                "tools/gate_quick_tests.txt in the same commit" >&2
+        fi
         return 1
-    fi
-    if [[ $passed -gt $BASE_PASSING ]]; then
-        echo "   note  +$((passed - BASE_PASSING)) test(s) added since the baseline:" \
-            "raise BASE_PASSING/BASE_DISCOVERED here and the manifest denominator"
     fi
     return 0
 }
