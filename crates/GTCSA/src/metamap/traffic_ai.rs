@@ -2727,6 +2727,53 @@ mod tests {
         LaneNetwork::from_metamap(&map)
     }
 
+    /// W2 fixture: one 40 m carriageway bending 16 m sideways, authored with
+    /// `control_points` the way the W1 compiler emits a curved street.
+    fn curved_map() -> CityMetaMap {
+        let nodes = vec![
+            node(0, "bend_in", [0.0, 0.0, 0.0]),
+            node(1, "bend_out", [40.0, 0.0, 0.0]),
+        ];
+        let mut bend = lane(0, 0, 1, RoadClass::UrbanMain, None, None);
+        bend.control_points = vec![
+            [0.0, 0.0, 0.0],
+            [10.0, 0.0, 16.0],
+            [20.0, 0.0, 16.0],
+            [30.0, 0.0, 16.0],
+            [40.0, 0.0, 0.0],
+        ];
+        let map = map(nodes, vec![bend]);
+        map.validate().expect("curved fixture is valid");
+        map
+    }
+
+    /// W2 fixture: two stacked decks plus the genuine same-level neighbour
+    /// beside the lower one.
+    ///
+    /// * lane 0 — lower carriageway at `y = 0`, `z = 0`
+    /// * lane 1 — flyover at `y = 7.2`, `z = 3.2`
+    /// * lane 2 — same-level lane beside lane 0 at `y = 0`, `z = 3.2`
+    ///
+    /// Lanes 0 and 2 are the only pair that may change lanes into each other.
+    fn stacked_deck_map() -> CityMetaMap {
+        let nodes = vec![
+            node(0, "lower_in", [0.0, 0.0, 0.0]),
+            node(1, "lower_out", [40.0, 0.0, 0.0]),
+            node(2, "upper_in", [0.0, 7.2, 3.2]),
+            node(3, "upper_out", [40.0, 7.2, 3.2]),
+            node(4, "level_in", [0.0, 0.0, 3.2]),
+            node(5, "level_out", [40.0, 0.0, 3.2]),
+        ];
+        let lanes = vec![
+            lane(0, 0, 1, RoadClass::UrbanMain, None, None),
+            lane(1, 2, 3, RoadClass::UrbanMain, None, None),
+            lane(2, 4, 5, RoadClass::UrbanMain, None, None),
+        ];
+        let map = map(nodes, lanes);
+        map.validate().expect("stacked fixture is valid");
+        map
+    }
+
     #[test]
     fn coarse_tier_collapses_pass_through_nodes() {
         let network = overtaking_network();
@@ -2787,6 +2834,120 @@ mod tests {
         let first = network.lane(0).unwrap();
         assert!(first.right == Some(1) || first.left == Some(1));
         assert!(network.lane(1).unwrap().is_symmetric(first));
+    }
+
+    /// W2 failing test: a lane change has to stay on one deck.
+    ///
+    /// Fails today because [`LaneNetwork::infer_missing_adjacency`] scores the
+    /// lateral offset from `start` in the horizontal plane and never compares
+    /// the two lanes' height, so the flyover 7.2 m above lane 0 wins the tie
+    /// against the real same-level lane beside it.
+    #[test]
+    fn w2_stacked_decks_are_not_lane_change_neighbours() {
+        let network = LaneNetwork::from_metamap(&stacked_deck_map());
+        let lower = network.lane(0).expect("lower lane");
+        assert_ne!(
+            lower.right,
+            Some(1),
+            "lane 1 is 7.2 m above lane 0 and must not be a lane-change target"
+        );
+        assert_ne!(lower.left, Some(1), "lane 1 is on the upper deck");
+        assert!(
+            lower.left == Some(2) || lower.right == Some(2),
+            "the same-level neighbour is lane 2, got left={:?} right={:?}",
+            lower.left,
+            lower.right
+        );
+        let upper = network.lane(1).expect("upper lane");
+        assert_ne!(upper.left, Some(0), "the lower lane is a different deck");
+        assert_ne!(upper.right, Some(0), "the lower lane is a different deck");
+    }
+
+    /// W2 failing test: the traffic pose, not just the renderer, has to follow
+    /// the authored `control_points`.
+    ///
+    /// Fails today because [`NetLane`] is built from
+    /// [`CityMetaMap::lane_ends`] alone: the arc is reported as 40 m instead of
+    /// 57.7 m and the mid-run pose is the chord midpoint (20, 0, 0), 16 m
+    /// inside the bend.
+    #[test]
+    fn w2_curved_lane_advances_along_the_sampled_run() {
+        let network = LaneNetwork::from_metamap(&curved_map());
+        let lane = network.lane(0).expect("curve lane");
+        assert!(
+            (lane.length_m - 57.736).abs() < 0.2,
+            "lane length {:.3} m is the endpoint chord, not the sampled arc",
+            lane.length_m
+        );
+        let pose = network.point_at(0, lane.length_m * 0.5).expect("pose");
+        assert!(
+            pose.distance(Vec3::new(20.0, 0.0, 16.0)) < 0.6,
+            "mid-run pose {pose:?} is on the endpoint chord"
+        );
+    }
+
+    /// W2 failing test: nearest-lane projection must use the sampled run, so a
+    /// car on the bend projects onto its own lane instead of reporting a large
+    /// lateral error (or no lane at all).
+    #[test]
+    fn w2_curved_lane_projection_uses_the_sampled_run() {
+        let network = LaneNetwork::from_metamap(&curved_map());
+        let (lane, along, lateral) = network
+            .project(Vec3::new(20.0, 0.0, 16.0), 3.0)
+            .expect("the apex is 0 m from its own centreline");
+        assert_eq!(lane, 0);
+        assert!(
+            (20.0..38.0).contains(&along),
+            "station {along:.2} m along the run"
+        );
+        assert!(lateral < 0.5, "lateral error {lateral:.2} m");
+    }
+
+    /// W2 control: a genuine same-level merge must keep working after the
+    /// surface-qualified rewrite.
+    #[test]
+    fn w2_same_level_merge_still_works() {
+        let network = overtaking_network();
+        assert_eq!(network.lane(0).expect("lane 0").right, Some(2));
+        let route = network.plan(0, 3, &[]).expect("same-level merge route");
+        assert_eq!(route.lanes().first(), Some(&0));
+        assert_eq!(route.lanes().last(), Some(&3));
+        assert!(route.path.lane_changes >= 1);
+    }
+
+    /// W2 control: the parked tram still owns its own deck, and the deck above
+    /// it stays clear. Both stay true when occupancy becomes surface-qualified.
+    #[test]
+    fn w2_occupied_tram_envelope_keeps_the_deck_above_clear() {
+        let tram = authored_parked_tram_envelope();
+        let flyover = SweptEnvelope::hull(
+            TrafficActor::ambient(77),
+            Vec3::new(PARKED_TRAM_XZ[0], 8.0, PARKED_TRAM_XZ[1]),
+            2.3,
+            0.9,
+            0.0,
+            1.5,
+            10,
+            20,
+        );
+        assert!(
+            !flyover.conflicts(&tram),
+            "an upper-deck car must not be blocked by the tram below"
+        );
+        let same_deck = SweptEnvelope::hull(
+            TrafficActor::ambient(78),
+            Vec3::new(PARKED_TRAM_XZ[0], 0.4, PARKED_TRAM_XZ[1]),
+            2.3,
+            0.9,
+            0.0,
+            1.5,
+            10,
+            20,
+        );
+        assert!(
+            same_deck.conflicts(&tram),
+            "a car on the tram's own deck still conflicts with it"
+        );
     }
 
     #[test]

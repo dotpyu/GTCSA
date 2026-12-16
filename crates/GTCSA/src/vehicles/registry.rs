@@ -1418,4 +1418,393 @@ mod tests {
         assert_eq!(registry.slot(slot_id).unwrap().vehicle, None);
         assert_eq!(registry.parked_count(), anchors.len());
     }
+
+    // -----------------------------------------------------------------------
+    // V: v0.2.5 baseline reproduction (Wave 1) and W2 support fixture
+    // -----------------------------------------------------------------------
+
+    /// Mirror of `main.rs::fleet_ground_y_in`, which is W4-owned. The fixed
+    /// 12 m placement ray is reproduced verbatim so a test can pin the shipped
+    /// rule without editing `main.rs`.
+    fn fleet_ground_y(world: &HybridPhysicsWorld, x: f32, z: f32) -> f32 {
+        if let Some(hit) =
+            engine_physics::cast_ray_world(world, Vec3::new(x, 12.0, z), Vec3::NEG_Y, 24.0)
+        {
+            return hit.pos.y;
+        }
+        let lo = crate::map_hk_cyberpunk::PLAYABLE_BOUNDS_MIN;
+        let hi = crate::map_hk_cyberpunk::PLAYABLE_BOUNDS_MAX;
+        if x >= lo.x && x <= hi.x && z >= lo.z && z <= hi.z {
+            0.036
+        } else {
+            0.0
+        }
+    }
+
+    /// W2 failing test: a bay under a flyover must keep the support of its own
+    /// deck.
+    ///
+    /// Fails today because fleet placement casts one ray from a fixed 12 m
+    /// height (`main.rs::fleet_ground_y_in`): the flyover deck is hit first, so
+    /// the lower slot's car is placed 7.2 m up on the wrong surface.
+    #[test]
+    fn w2_lower_parking_slot_keeps_its_own_deck_support() {
+        let mut world = flat_world();
+        world.add_static_box(
+            Vec3::new(0.0, 7.0, 0.0),
+            Vec3::new(30.0, 0.2, 30.0),
+            ColliderTag {
+                kind: ColliderKind::StaticWorld,
+                id: 1,
+                material: engine_core::MaterialKind::Concrete,
+            },
+        );
+        for _ in 0..2 {
+            world.step();
+        }
+        let support = fleet_ground_y(&world, 0.0, 0.0);
+        assert!(
+            support.abs() < 0.1,
+            "the lower bay resolved {support:.2} m up onto the flyover deck"
+        );
+    }
+
+    fn collider_label(
+        world: &HybridPhysicsWorld,
+        handle: engine_physics::ColliderHandle,
+    ) -> String {
+        match world.inner.colliders.get(handle) {
+            Some(collider) => {
+                let tag = ColliderTag::unpack(collider.user_data);
+                format!("{:?}/{}", tag.kind, tag.id)
+            }
+            None => String::from("missing"),
+        }
+    }
+
+    fn surface_label(pos: Vec3) -> String {
+        use crate::city_chunks::street_net::StreetLayer;
+        let street = crate::city_chunks::ground_height_on_layer(pos.x, pos.z, StreetLayer::Street);
+        let bridge = crate::city_chunks::ground_height_on_layer(pos.x, pos.z, StreetLayer::Bridge);
+        let ground = crate::city_chunks::ground_height_at(pos.x, pos.z);
+        format!("street={street:?} bridge={bridge:?} ground={ground:?}")
+    }
+
+    fn vec_label(pos: Vec3) -> String {
+        format!("({:.2},{:.2},{:.2})", pos.x, pos.y, pos.z)
+    }
+
+    /// V.4 contact probe: walks the real kinematic controller into a hull for
+    /// 320 fixed ticks and reports whether the capsule ever entered the
+    /// footprint.
+    fn walk_contact(
+        world: &HybridPhysicsWorld,
+        ground: f32,
+        center: Vec3,
+        yaw: f32,
+        half: Vec3,
+    ) -> Vec<(String, Vec3, Vec3, bool)> {
+        let rotation = glam::Quat::from_rotation_y(yaw);
+        let mut rows = Vec::new();
+        for (name, dir) in [
+            ("+X", Vec3::X),
+            ("-X", Vec3::NEG_X),
+            ("+Z", Vec3::Z),
+            ("-Z", Vec3::NEG_Z),
+        ] {
+            let mut start =
+                Vec3::new(center.x, ground, center.z) + dir * (half.z.max(half.x) + 5.0);
+            start.y = ground;
+            if !world.is_position_clear(Vec3::new(start.x, ground + 0.9, start.z), 0.4) {
+                start += dir * 4.0;
+            }
+            let mut controller = engine_physics::CsPlayerController::new(start);
+            let mut entered = false;
+            for _ in 0..320 {
+                controller.step(
+                    world,
+                    engine_physics::CsMovementInput {
+                        wish_dir: -dir,
+                        sprint: true,
+                        ..Default::default()
+                    },
+                    1.0 / 128.0,
+                );
+                let local =
+                    rotation.inverse() * (controller.pos - Vec3::new(center.x, ground, center.z));
+                if local.x.abs() <= half.x && local.z.abs() <= half.z {
+                    entered = true;
+                }
+            }
+            rows.push((String::from(name), start, controller.pos, entered));
+        }
+        rows
+    }
+
+    fn print_contact(
+        source: &str,
+        world: &HybridPhysicsWorld,
+        ground: f32,
+        center: Vec3,
+        yaw: f32,
+        half: Vec3,
+    ) {
+        for (approach, start, end, entered) in walk_contact(world, ground, center, yaw, half) {
+            println!(
+                "[vrepro] contact source={source} approach={approach} start={} clear={} end={} entered_hull={entered}",
+                vec_label(start),
+                world.is_position_clear(Vec3::new(start.x, start.y + 0.9, start.z), 0.4),
+                vec_label(end)
+            );
+        }
+    }
+
+    /// V repro harness for the v0.2.5 release map.
+    ///
+    /// Captures the same-frame record V step 1 asks for on the real registry
+    /// path (authored anchor, streamed parked supercar, ambient taxi, responding
+    /// police hull) and then the on-foot contact matrix. Run with:
+    ///
+    /// ```sh
+    /// cargo test -p GTCSA --bin GTCSA v_repro_visible_vehicle_frame -- --ignored --nocapture
+    /// ```
+    #[test]
+    #[ignore = "V repro harness: prints the v0.2.5 baseline; run with --ignored --nocapture"]
+    fn v_repro_visible_vehicle_frame() {
+        let meta = crate::city_chunks::geography::city_metamap();
+        let anchors = meta.parked_vehicles.clone();
+        let focus = crate::map_hk_cyberpunk::gta_spawn_point().expect("GTA spawn");
+        let mut world = flat_world();
+        let mut manager = VehicleManager::new();
+        let mut registry = VehicleRegistry::new();
+        let registered = registry.register_parked(&anchors);
+        let mut grounds = vec![0.0f32; anchors.len()];
+        for (index, anchor) in anchors.iter().enumerate() {
+            grounds[index] = fleet_ground_y(&world, anchor.position().x, anchor.position().z);
+        }
+        let spawned = registry.activate_nearby(
+            &mut world,
+            &mut manager,
+            focus,
+            PARKED_ACTIVE_BUDGET,
+            &grounds,
+        );
+        for _ in 0..8 {
+            manager.step(&mut world, DT, VehicleInput::NEUTRAL);
+            world.step();
+        }
+        println!(
+            "[vrepro] fleet registered={registered} active={spawned} budget={PARKED_ACTIVE_BUDGET} focus={}",
+            vec_label(focus)
+        );
+        // V step 1: enumerate every authored coupe, not just the nearest one the
+        // registry unit test happens to use.
+        for slot in registry
+            .parked
+            .iter()
+            .filter(|slot| slot.spec.kind == VehicleKind::CyberCoupe)
+        {
+            let collider = slot
+                .vehicle
+                .map(|id| {
+                    manager
+                        .actor(id)
+                        .map(|actor| collider_label(&world, actor.collider))
+                        .unwrap_or_else(|| String::from("missing-actor"))
+                })
+                .unwrap_or_else(|| String::from("none"));
+            println!(
+                "[vrepro] coupe slot={} anchor={} distance_to_spawn={:.1} state={:?} vehicle={:?} collider={collider}",
+                slot.slot_id,
+                slot.anchor,
+                slot.spec.pos.distance(focus),
+                slot.state,
+                slot.vehicle
+            );
+        }
+
+        let coupe = registry
+            .parked
+            .iter()
+            .filter(|slot| slot.spec.kind == VehicleKind::CyberCoupe)
+            .filter_map(|slot| slot.vehicle.map(|id| (slot, id)))
+            .min_by(|(a, _), (b, _)| {
+                a.spec
+                    .pos
+                    .distance(focus)
+                    .total_cmp(&b.spec.pos.distance(focus))
+            });
+
+        if let Some((slot, id)) = coupe {
+            let actor = manager.actor(id).expect("coupe actor");
+            let kin = world.body_kinematics(actor.body).expect("kinematics");
+            let half = actor.rig.collision_half;
+            let door = actor.driver_door(&kin);
+            let passenger = kin.pos + kin.right() * (half.x + 0.40)
+                - kin.forward() * (half.z * 0.18)
+                + kin.up() * 0.55;
+            let probe = Vec3::new(door.x, kin.pos.y - half.y, door.z);
+            let gap = actor.hull_distance_xz(&kin, probe);
+            let prompt = manager
+                .drive_prompt(&world, probe)
+                .map(|prompt| format!("id={} gap={gap:.2}m", prompt.vehicle_id))
+                .unwrap_or_else(|| {
+                    format!("none gap={gap:.2}m DRIVE_DOOR_RANGE={DRIVE_DOOR_RANGE}")
+                });
+            let yaw = kin.rot.to_euler(glam::EulerRot::YXZ).0;
+            let support = grounds[slot.anchor];
+            println!(
+                "[vrepro] frame source=parked_active render_owner=VehicleManager.actor registry_id=vehicle#{} slot#{} model={} pos={} yaw={yaw:.3} collider={} surface={} support={support:.2} driver_door={} passenger_door={} interact={prompt}",
+                id,
+                slot.slot_id,
+                actor.kind.asset(),
+                vec_label(kin.pos),
+                collider_label(&world, actor.collider),
+                surface_label(kin.pos),
+                vec_label(door),
+                vec_label(passenger),
+            );
+            let mut isolated = flat_world();
+            let mut isolated_manager = VehicleManager::new();
+            let mut isolated_registry = VehicleRegistry::new();
+            let ground = fleet_ground_y(&isolated, slot.spec.pos.x, slot.spec.pos.z);
+            if let Some(copy) = isolated_registry.spawn_at_ground(
+                &mut isolated,
+                &mut isolated_manager,
+                slot.spec,
+                ground,
+            ) {
+                for _ in 0..8 {
+                    isolated_manager.step(&mut isolated, DT, VehicleInput::NEUTRAL);
+                    isolated.step();
+                }
+                if let Some(actor) = isolated_manager.actor(copy) {
+                    let kin = isolated.body_kinematics(actor.body).expect("kinematics");
+                    print_contact(
+                        "parked_active",
+                        &isolated,
+                        ground,
+                        kin.pos,
+                        kin.rot.to_euler(glam::EulerRot::YXZ).0,
+                        actor.rig.collision_half,
+                    );
+                }
+            }
+        }
+
+        if let Some(slot) = registry
+            .parked
+            .iter()
+            .find(|slot| slot.spec.kind == VehicleKind::CyberCoupe && slot.vehicle.is_none())
+        {
+            println!(
+                "[vrepro] frame source=authored_anchor render_owner=none registry_id=slot#{} model={} pos={} yaw={:.3} collider=none surface={} driver_door=none passenger_door=none interact=none",
+                slot.slot_id,
+                slot.spec.kind.asset(),
+                vec_label(slot.spec.pos),
+                slot.spec.yaw,
+                surface_label(slot.spec.pos),
+            );
+        }
+
+        let police_spot = focus + Vec3::new(8.0, 0.0, 0.0);
+        let police_ground = fleet_ground_y(&world, police_spot.x, police_spot.z);
+        if let Some(unit) = registry.ensure_police(
+            &mut world,
+            &mut manager,
+            9_001,
+            VehicleKind::PatrolCar,
+            police_spot,
+            0.0,
+            police_ground,
+        ) {
+            manager.step(&mut world, DT, VehicleInput::NEUTRAL);
+            world.step();
+            let actor = manager.actor(unit).expect("police actor");
+            let kin = world.body_kinematics(actor.body).expect("kinematics");
+            let half = actor.rig.collision_half;
+            let door = actor.driver_door(&kin);
+            let probe = Vec3::new(door.x, kin.pos.y - half.y, door.z);
+            let prompt = manager
+                .drive_prompt(&world, probe)
+                .map(|prompt| format!("id={}", prompt.vehicle_id))
+                .unwrap_or_else(|| String::from("none"));
+            println!(
+                "[vrepro] frame source=police_response render_owner=VehicleRegistry.police registry_id=unit#{unit} model={} pos={} yaw={:.3} collider={} surface={} support={police_ground:.2} driver_door={} passenger_door=none interact={prompt}",
+                actor.kind.asset(),
+                vec_label(kin.pos),
+                kin.rot.to_euler(glam::EulerRot::YXZ).0,
+                collider_label(&world, actor.collider),
+                surface_label(kin.pos),
+                vec_label(door),
+            );
+            let mut isolated = flat_world();
+            let mut isolated_manager = VehicleManager::new();
+            let mut isolated_registry = VehicleRegistry::new();
+            let isolated_ground = fleet_ground_y(&isolated, 0.0, 0.0);
+            if let Some(copy) = isolated_registry.ensure_police(
+                &mut isolated,
+                &mut isolated_manager,
+                9_002,
+                VehicleKind::PatrolCar,
+                Vec3::new(0.0, 0.0, 0.0),
+                0.0,
+                isolated_ground,
+            ) {
+                for _ in 0..8 {
+                    isolated_manager.step(&mut isolated, DT, VehicleInput::NEUTRAL);
+                    isolated.step();
+                }
+                if let Some(actor) = isolated_manager.actor(copy) {
+                    let kin = isolated.body_kinematics(actor.body).expect("kinematics");
+                    print_contact(
+                        "police_response",
+                        &isolated,
+                        isolated_ground,
+                        kin.pos,
+                        kin.rot.to_euler(glam::EulerRot::YXZ).0,
+                        actor.rig.collision_half,
+                    );
+                }
+            }
+        }
+
+        let net = crate::metamap::traffic_ai::LaneNetwork::from_metamap(meta);
+        let mut pool = crate::metamap::traffic_ai::AmbientTrafficPool::new(
+            crate::metamap::traffic_ai::TrafficQuality::Standard,
+            7,
+        );
+        let lane = net
+            .nearest_lane(focus, 120.0)
+            .map(|(id, _)| id)
+            .unwrap_or(0);
+        let ambient_id = pool.insert_ambient(
+            lane,
+            6.0,
+            crate::metamap::traffic_ai::AmbientArchetype::Taxi,
+        );
+        if let Some(vehicle) = pool
+            .vehicles()
+            .iter()
+            .find(|vehicle| vehicle.id == ambient_id)
+        {
+            if let Some(pos) = pool.vehicle_position(&net, vehicle) {
+                let yaw = net.lane(lane).map(|lane| lane.yaw()).unwrap_or(0.0);
+                println!(
+                    "[vrepro] frame source=ambient_taxi render_owner=AmbientTrafficPool registry_id=ambient#{ambient_id} model=hk_taxi pos={} yaw={yaw:.3} collider=none surface=lane_sample support={:.2} driver_door=none passenger_door=none interact=none (traffic reservation only)",
+                    vec_label(pos),
+                    pos.y,
+                );
+                let mut isolated = flat_world();
+                isolated.step();
+                isolated.step();
+                let half = Vec3::new(
+                    vehicle.archetype.half_width_m(),
+                    vehicle.archetype.height_m() * 0.5,
+                    vehicle.archetype.length_m() * 0.5,
+                );
+                print_contact("ambient_taxi", &isolated, pos.y, pos, yaw, half);
+            }
+        }
+    }
 }

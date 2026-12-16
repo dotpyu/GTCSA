@@ -1486,4 +1486,99 @@ mod tests {
             );
         }
     }
+
+    /// W2 fixture: one metamap lane whose authored `control_points` bend 16 m
+    /// sideways between two nodes 40 m apart.
+    fn curved_map() -> crate::metamap::schema::CityMetaMap {
+        use crate::metamap::schema::{
+            CHUNK_SIZE_M, CITY_SCHEMA_VERSION, ChunkCoord, CityMetaMap, DistrictId, LaneKindTag,
+            MetaChunk, MetaLaneSegment, MetaRoadNode, RoadClass,
+        };
+        let nodes = vec![
+            MetaRoadNode {
+                id: 0,
+                name: String::from("bend_in"),
+                pos: [0.0, 0.0, 0.0],
+                junction_id: None,
+                width_m: 4.0,
+                lane_kind: LaneKindTag::Road,
+                stop: None,
+            },
+            MetaRoadNode {
+                id: 1,
+                name: String::from("bend_out"),
+                pos: [40.0, 0.0, 0.0],
+                junction_id: None,
+                width_m: 4.0,
+                lane_kind: LaneKindTag::Road,
+                stop: None,
+            },
+        ];
+        let lanes = vec![MetaLaneSegment {
+            id: 0,
+            street_name: String::from("Bend Road"),
+            district: DistrictId::Central,
+            class: RoadClass::UrbanMain,
+            from_node: 0,
+            to_node: 1,
+            left_adjacent_lane: None,
+            right_adjacent_lane: None,
+            width_m: 4.0,
+            speed_limit_mps: 13.9,
+            is_tram_track: false,
+            control_points: vec![
+                [0.0, 0.0, 0.0],
+                [10.0, 0.0, 16.0],
+                [20.0, 0.0, 16.0],
+                [30.0, 0.0, 16.0],
+                [40.0, 0.0, 0.0],
+            ],
+            lane_kind: LaneKindTag::Road,
+            two_way: false,
+            stop_label: None,
+        }];
+        let map = CityMetaMap {
+            schema_version: CITY_SCHEMA_VERSION,
+            chunk_size_m: CHUNK_SIZE_M,
+            chunks: vec![MetaChunk {
+                coord: ChunkCoord::new(0, 0),
+                district: DistrictId::Central,
+                lane_count: 1,
+                building_lots: 0,
+            }],
+            nodes,
+            lanes,
+            intersections: Vec::new(),
+            parked_vehicles: Vec::new(),
+        };
+        map.validate().expect("curved fixture is valid");
+        map
+    }
+
+    /// W2 failing test: the planned route has to follow the authored bend.
+    ///
+    /// Fails today because [`plan_lane_path`] only concatenates lane **nodes**:
+    /// the 57.7 m curve becomes a 40 m straight chord through the block on the
+    /// inside of the corner.
+    #[test]
+    fn w2_planned_route_follows_the_authored_bend() {
+        let graph = LaneGraph::from_metamap(&curved_map());
+        let route = plan_lane_path(&graph, Vec3::new(0.0, 0.0, 0.0), Vec3::new(40.0, 0.0, 0.0))
+            .expect("route across the bend");
+        let apex = Vec3::new(20.0, 0.0, 16.0);
+        let closest = route
+            .points
+            .iter()
+            .map(|point| Vec3::from(*point).distance(apex))
+            .fold(f32::INFINITY, f32::min);
+        assert!(
+            closest < 2.0,
+            "route runs the endpoint chord, {closest:.2} m off the authored bend"
+        );
+        assert!(
+            route.length > 55.0,
+            "route length {:.2} m is the chord, not the 57.7 m curve",
+            route.length
+        );
+    }
 }
