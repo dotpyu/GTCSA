@@ -357,6 +357,8 @@ fn street_for(option: &AlignmentOption) -> Street {
         half_carriageway_m: CORRIDOR_HALF_CARRIAGEWAY_M,
         walk_m: WALK_WIDTH_M,
         bay_m: FRONTAGE_BAY_M,
+        walk_sides: crate::city_chunks::street_net::WalkSides::Both,
+        crossfall_pct: 0.0,
         trim_start_m: CORRIDOR_TRIM_START_M,
         trim_end_m: CORRIDOR_TRIM_END_M,
         grade: &CORRIDOR_GRADE,

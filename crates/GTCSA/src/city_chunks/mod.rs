@@ -21,6 +21,7 @@ pub mod district_plan;
 pub mod frontage;
 pub mod geography;
 pub mod massing_proto;
+pub mod pilot;
 pub mod street_net;
 
 use std::sync::OnceLock;
@@ -322,6 +323,11 @@ pub fn expansion_colliders() -> Vec<ExpansionCollider> {
 /// The compiled street surface answers first (it carries the ramp and curb), and
 /// the flat expansion plate answers everywhere else.
 pub fn ground_height_at(x: f32, z: f32) -> Option<f32> {
+    if pilot::pilot_enabled() {
+        if let Some(height) = pilot::compile_pilot().ground_height_at(x, z) {
+            return Some(height);
+        }
+    }
     let world = district_plan::compile();
     world
         .street
@@ -376,6 +382,16 @@ pub fn world_fixture_json() -> &'static str {
 /// Compile-order digest of the canonical fixture.
 pub fn world_digest() -> &'static str {
     district_plan::compile().digest()
+}
+
+/// The pilot block's own deterministic fixture (development selector only).
+pub fn pilot_fixture_json() -> &'static str {
+    pilot::compile_pilot().fixture_json()
+}
+
+/// Compile-order digest of the pilot fixture.
+pub fn pilot_digest() -> &'static str {
+    pilot::compile_pilot().digest()
 }
 
 /// Per-chunk density rows with the exceptions this slice could not close.
@@ -831,6 +847,35 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
         }
         let mesh_id = renderer.add_mesh(GpuMesh::from_cpu(&renderer.ctx.device, label, mesh));
         street_draws.push((mesh_id, facade_materials[material.index()]));
+    }
+
+    // v0.2.6 W1 pilot block: registered only through the development selector,
+    // so the release world keeps exactly the four shipped street submissions.
+    if pilot::pilot_enabled() {
+        for (level, meshes) in pilot::compile_pilot().meshes().iter().enumerate() {
+            for (suffix, mesh, material) in [
+                ("asphalt", &meshes.asphalt, FacadeMaterial::WetHkAsphalt),
+                (
+                    "paving",
+                    &meshes.paving,
+                    FacadeMaterial::SidewalkPavingBlocks,
+                ),
+                ("curb", &meshes.curb, FacadeMaterial::GraniteRetainingWall),
+                (
+                    "bridge",
+                    &meshes.bridge,
+                    FacadeMaterial::CorrugatedRollShutter,
+                ),
+            ] {
+                if mesh.indices.is_empty() {
+                    continue;
+                }
+                let label = format!("hk_v026_pilot_{level}_{suffix}");
+                let mesh_id =
+                    renderer.add_mesh(GpuMesh::from_cpu(&renderer.ctx.device, &label, mesh));
+                street_draws.push((mesh_id, facade_materials[material.index()]));
+            }
+        }
     }
 
     let ground_material = facade_materials[FacadeMaterial::SidewalkPavingBlocks.index()];
