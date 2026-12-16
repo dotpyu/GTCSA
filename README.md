@@ -6,7 +6,7 @@
 
 **GTCSA** is a third-person tactical action shooter built from scratch in **Rust** and **wgpu** on the modular **CS3** engine (`rapier3d` hybrid physics, `kira` spatial audio, procedural mesh destruction, rigged GLB characters, and Bullet Time).
 
-This document covers the **v0.2.3** release line, which builds on the v0.2.2 icon, HUD, police fleet and character roster with the 10 × 6 chunk (`1,280 m × 768 m`) downtown Hong Kong expansion, proximity mesh LOD and texture residency, the city metamap and traffic AI, drivable vehicles with raycast suspension, runtime character appearance and attachments, the minimap, radio and HUD, recalibrated ballistics and the v3 network surface documented below.
+This document covers the **v0.2.4** release line, which builds on the v0.2.3 `10 × 6` chunk (`1,280 m × 768 m`) downtown Hong Kong expansion, drivable vehicles, character appearance and the v3 network surface with the in-game Hammer-style level editor, the exposure / wet-street / sign lighting pass, the D6 district density and facilities fill, a ~100 MB unreferenced-asset cleanup, the reduced quick QA gate and the Wave 1 fixes (packaged-build character loading with a fallback mannequin, one drivable-vehicle registry including police and parked street cars, 420 HP / 420 armor GTA vitals and `E`/`F` vehicle entry).
 
 ---
 
@@ -17,6 +17,29 @@ This document covers the **v0.2.3** release line, which builds on the v0.2.2 ico
   - Single Player opens a **mode select** page (`BOMB DEFUSAL` / `HUNT`) before deploying.
   - Settings edits time of day, snowfall, FXAA and auto-daylight live through the existing `F1`/`F2`/`F3` engine knobs.
   - Automated `--screenshot` runs bypass the splash so capture tooling still produces in-game frames.
+
+- **In-game level editor (v0.2.4)**
+  - `--editor` opens a Hammer-style editor on the flat-lit `RenderPath::FlatEditor`, with free-fly and top-down cameras, picking, placement of buildings, walkways, roadways, parked cars and GTA cohort anchors, grid snap, undo/redo and nudge/rotate/scale.
+  - Saving writes the canonical v1 `editor_overrides.json` patch (tombstones for deletes, stale base revisions rejected) and regenerates `metamap.json` + `building_lots.json` through `tools/build_hk_metamap.py` / `tools/build_hk_chunks.py`. See **Level editor** under Controls for the full key map.
+
+- **Exposure, wet street and signage pass (v0.2.4)**
+  - A packed per-material surface mask (`R` basin, `G` cover, `B` sign-letter emission, `A` presence) drives wet pooling from the geometric up vector, so puddles stay in gutters, wheel bands stay dry and sheltered thresholds stay out of the rain; mask-less materials keep the legacy path through a neutral 1×1 fallback.
+  - Sign emission is limited to the lettering mask, keeping housings dark and glyphs legible through exposure and bloom, with a baked local street environment card (L0+L1 SH) standing in for the analytic sky reflection, a three-band atmospheric mist, diagnostic views (roughness, emission, cover, wet pool, geometric up/basin, street env), an exposure lock and a scene-grading toggle.
+
+- **District density and facilities (v0.2.4)**
+  - All 56 generated chunks are filled to a 20–45 % footprint band with deterministic street-oriented infill (453 lots: 241 legacy + 212 D6) while the four authored hero chunks and the D5 seam slice keep their signed layout; the seam itself goes from 18.7 % to 40.4 % footprint.
+  - Every chunk publishes a facility row from the eight `ContentKind` ids, waterfront chunks get piers, parks and plazas instead of massing, each district owns a park plus a civic facility, and `building_lots.json` schema 2 records `buildable_m2`, `target_lots`, `fill_from` and `facilities` with a density table that explains every exception.
+
+- **One drivable-vehicle registry (v0.2.4)**
+  - `vehicles/registry.rs` is the single spawn hand-off: all 87 authored parking anchors are registered, per-source budgets (24 parked bodies within 400 m, 4 police hulls, 6 traffic cars) replace the old hard 24-car cap, and taken/returned state follows the slot id.
+  - Police units hand their pose to a manager-owned rapier body, so the patrol car, Caiman and **Bearcat** are enterable once the crew dismounts, and `E` (interact) takes the wheel when a car is in reach while `F` stays an alias.
+
+- **GTA sandbox vitals (v0.2.4)**
+  - GTA mode starts and respawns at **420 HP / 420 armor** (`GTA_SANDBOX_MAX_HP` / `GTA_SANDBOX_MAX_ARMOR`, with `PlayerState::max_armor` restored on respawn); every other mode keeps its 100/100/100 baseline, and HP/armor stay run state rather than persisted profile data.
+
+- **Packaged-build character loading (v0.2.4)**
+  - Character, fixer, NPC and attachment assets resolve through `RuntimePaths` (`--asset-root`, `GTCSA_ASSET_ROOT`, `<exe>/assets`, `<exe>/../assets`, `<cwd>/assets`, dev fallback last) instead of a compile-time `CARGO_MANIFEST_DIR` join, so a `dist/` unpack works on a player machine.
+  - Startup preflights the 9 base rigs, 4 fixer and 8 attachment GLBs (`--require-assets` fails the run when the player rig is missing) and a missing rig falls back to the 1.80 m, 17-bone `fallback_player.glb` mannequin with a `[assets] FALLBACK` HUD tag — never an invisible player.
 
 - **Four game modes (`crates/GTCSA/src/modes`)**
   - **HUNT** — single-player, one-life PvE contract: three sequential high-value targets (Runner, Juggernaut, Sniper), an eight-minute clock, kill heals and a short stage break. `F5` restarts the contract.
@@ -195,8 +218,21 @@ cargo run -p GTCSA
 Run tests across the workspace:
 
 ```bash
-cargo test --workspace
+cargo test --workspace        # full release gate
+tools/gate_full.sh            # identical wrapper, prints the elapsed time
+tools/gate_quick.sh           # risk-ranked iteration gate (~29 % of the suite)
+tools/gate_quick.sh --list    # print the quick-gate selection, no build
 ```
+
+`tools/gate_quick.sh` is the day-to-day loop only: it runs the selection in
+`tools/gate_quick_tests.txt` (165 tests on this tree), fails when a filter drifts,
+and never removes a test from `cargo test --workspace`
+([selection record](docs/gate-test-selection.md)). CI always runs the full gate in
+the `verify` job before the four-platform packaging.
+
+The v0.2.4 asset tree is ~455 MB after the cleanup: the Cenote reference export
+and five unused Poly Haven prop packs that no loader, manifest or map referenced
+were removed (33 files, 105,250,991 bytes).
 
 Useful command-line flags:
 
@@ -216,6 +252,10 @@ Useful command-line flags:
 | `--screenshot-size <WxH>` / `--ui-dpi <n>` / `--menu-screen <page>` | Capture harness: physical size, simulated DPI and menu page |
 | `--no-postfx` / `--tod <hour>` / `--stats` | Post-processing, time-of-day and stats overrides |
 | `--gta-police-demo patrol\|caiman\|bearcat` | Capture harness: parks a responding police unit at the Des Voeux market beat with its crew deployed |
+| `--drive <hk_taxi\|minibus_red\|cyber_coupe\|delivery_van\|patrol_car\|caiman\|bearcat>` | Spawns and enters that car on boot (all seven kinds are drivable) |
+| `--asset-root <dir>` / `GTCSA_ASSET_ROOT` | Bundle root (the directory holding `assets/`) for packaged builds |
+| `--require-assets` | Fail startup when the player rig does not validate (CI and capture runs) |
+| `--editor` / `--editor-focus <target>` / `--editor-output <path>` | In-game level editor, optional initial selection and patch path |
 | `--test-shatter` / `--bullet-time` | Destruction and slow-motion test harnesses |
 
 ---

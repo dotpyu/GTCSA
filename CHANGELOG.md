@@ -2,6 +2,136 @@
 
 All notable changes to GTCSA. Dates are the integration dates recorded in the repository.
 
+## v0.2.4 — In-game editor, exposure pass, city density and the Wave 1 fixes
+
+Six-part delivery integrated as `25172e7` (`trae/v024-integration`, built on the
+`trae/v024-editor`, `trae/v024-quick-gate`, `trae/v024-exposure`,
+`trae/v024-asset-cleanup` and `trae/v024-density` branches) on top of the v0.2.3
+`b2d5f61` release.
+
+### Added
+
+- **In-game level editor (workstream E)** — `--editor` (and
+  `--editor-focus lot:<x>:<y>:<idx>`) launches a Hammer-style editor on the new
+  flat-lit `RenderPath::FlatEditor` (no shadows, GI, volumetrics or post). It loads
+  the committed `metamap.json` + `building_lots.json`, edits buildings, walkways,
+  roadways, parked cars and GTA cohort anchors (`editor/world.rs`,
+  `editor/runtime.rs`, `editor/regen.rs`), and supports free-fly and top-down
+  cameras, screen-centre picking, `Tab` cycling, placement and deletion, 0.5 m / 15°
+  grid snap, undo/redo and nudge/rotate/scale of the selection. Saving writes the
+  canonical v1 patch (`editor_overrides.json`, one resolved record per entity,
+  deletes as tombstones, stale base revisions rejected) and then re-runs
+  `tools/build_hk_metamap.py --overrides …` followed by
+  `tools/build_hk_chunks.py --overrides …`, re-stamping `base_layout_revision`
+  between the two compilers; the editor HUD reports the revision, the applied
+  record count or the failing validation reason.
+- **Exposure, wet street and sign pass (workstream I)** — a packed per-material
+  surface mask (`R` gutter/basin, `G` cover/shelter, `B` sign-letter emission,
+  `A` presence) with a neutral 1×1 fallback so mask-less materials keep the legacy
+  path, plus loader and streaming support that preserves the mask across promotion
+  and eviction. Wet pooling now keys off the geometric up vector plus basin/cover,
+  which keeps dry wheel bands and sheltered thresholds dry; ripple detail stays
+  inside the pool weight. Sign emission is confined to the lettering mask, so the
+  housing stays dark and the glyphs stay legible under exposure and bloom (glyph
+  contrast 3.56 masked vs 2.39 legacy, housing luma 0.26 vs 0.39). Added a baked
+  local street environment card (L0+L1 SH, three multiplies per pixel, sky fallback
+  when absent), a three-band atmospheric mist owned by `AtmosphereSettings`
+  (22 / 70 / 97 m, 0.65 max mix, matching the legacy ramp), opt-in diagnostic views
+  (roughness, emission, cover, wet pool, geometric up/basin, street env), an
+  exposure lock and scene-grading toggle on `Renderer`, night-ops optics that skip
+  grading, and a headless `RenderContext` for offscreen capture.
+- **District density and facilities (D6)** — the layout pass now fills all 56
+  generated chunks to the plan's 20–45 % footprint band and district lot floor
+  (6 in Central / Sheung Wan / Wan Chai, 4 in Admiralty / Mid-Levels) with
+  deterministic street-oriented infill, keeping the four authored hero chunks and
+  the D5 seam slice intact. `building_lots.json` moves to schema 2 and records
+  `buildable_m2`, `target_lots`, `fill_from` and `facilities`; every generated
+  chunk publishes one of the eight `ContentKind` facility rows, waterfront chunks
+  get a pier/park/plaza instead of massing, and each district owns a park plus a
+  civic facility. The seam gains two authored fill parcels (18.7 % → 40.4 %) and
+  D6 fill lots carry `v024` ids instead of impersonating legacy ledger entries.
+  HLOD keeps the ten richest parcels detailed and prisms the rest, and generated
+  facilities use a low-batch painter so the 130 m street batch budget holds at
+  63/64. The regenerated documents are `building_lots.json` (453 lots: 241 legacy
+  + 212 D6), a byte-identical `metamap.json` and `v024_world_fixture.json`
+  (digest `362f19ca03846001`).
+- **Reduced QA gate** — `tools/gate_quick.sh` runs a risk-ranked selection from
+  `tools/gate_quick_tests.txt` (165 of the 566 workspace tests on this tree, 29.2 %,
+  58 filtered runs), fails on a selection drift and prints per-row timing;
+  `tools/gate_full.sh` stays the release gate (`cargo test --workspace`, unchanged
+  and never reduced) and `docs/gate-test-selection.md` records the selection and
+  its verification at `a74ae3f` (159 of 526). No test is deleted, renamed, ignored
+  or feature-gated by the quick gate.
+
+### Fixed
+
+- **Wave 1 — the player character loads in shipped builds (workstream A)** — all
+  character, fixer, NPC and attachment paths go through
+  `runtime_paths::RuntimePaths` (`--asset-root`, `GTCSA_ASSET_ROOT`,
+  `<exe>/assets`, `<exe>/../assets`, `<cwd>/assets`, dev fallback last) instead of
+  a compile-time `CARGO_MANIFEST_DIR` join, so a packaged `GTCSA` + `assets/`
+  layout resolves. Startup preflight reports the 9 base rigs, 4 fixer GLBs and 8
+  attachment GLBs (21/21 on a shipped tree) with per-file failures, and
+  `--require-assets` exits non-zero when the player rig does not validate. A
+  missing rig now falls back to `assets/characters/fallback/fallback_player.glb`
+  (single-primitive, 1.80 m, 17-bone-compatible mannequin) with a
+  `[assets] FALLBACK` HUD tag instead of an invisible player.
+- **Wave 1 — one drivable-vehicle registry (workstream B)** — `vehicles/registry.rs`
+  owns the single `VehicleRegistry::spawn` hand-off with
+  `VehicleSpawnSpec { kind, pos, yaw, source, occupant, priority }` and the
+  `ParkedAnchor { slot_id }` / `PoliceDispatch { unit_id }` / `TrafficPool` /
+  `Debug` sources, replacing the hard `spawned >= 24` cap with per-source budgets
+  (24 parked bodies inside 400 m, 4 police hulls, 6 traffic cars). All 87 authored
+  parking anchors are registered and nearby, highest-priority slots get a physics
+  body; taken/returned state is carried by slot id. Police units now hand their
+  pose to a manager-owned rapier body, so the patrol car, Caiman and Bearcat are
+  enterable once the crew dismounts instead of being visual-only.
+  `every_vehicle_kind_is_drivable`, `parked_anchors_are_all_registered`,
+  `parked_supercar_is_enterable`, `police_unit_is_enterable_after_dismount` and
+  `bearcat_and_patrol_car_glbs_load` lock the contract down.
+- **Wave 1 — GTA sandbox vitals (workstream C)** — `GTA_SANDBOX_MAX_HP` and
+  `GTA_SANDBOX_MAX_ARMOR` are 420, applied on GTA entry and on every respawn
+  (including `--at` debug spawns); `PlayerState` gained `max_armor` and respawn
+  restores it. Other modes keep the 100/100/100 baseline, armour absorption maths
+  is unchanged, and HP/armor stay run state (never written to `gta_profile.json`).
+- **Wave 1 — vehicle entry keys** — in GTA, `E` is the interact key but a car
+  within reach wins, so the mission prompt no longer swallows the drive action;
+  `F` stays an alias (outside GTA it remains the flashlight toggle).
+
+### Removed
+
+- **~100 MB of unreferenced assets** — deleted the ported Cenote reference export
+  (`assets/maps/cenote`: VPK, entity dump, physics GLB, trigger PNGs — never
+  loaded at runtime) and five raw Poly Haven CC0 prop imports no loader, manifest
+  or map referenced (`ammo_box`, `bolt_action_rifle_7_62`, `old_military_crate`,
+  `service_pistol`, `stick_grenade`): 33 tracked files, 105,250,991 bytes. Hero-map
+  props, `hk_downtown` geography, `hk_facades` / `hk_surfaces` art kits, loot,
+  vehicles, characters, radio and icon packaging are untouched; licence lines,
+  `assets/maps/README.md` and the obsolete `cenote.glb` `.gitignore` rule were
+  updated to match.
+
+### Verified
+
+- Version bump assertions: `Cargo.toml` `[workspace.package] version`, all five
+  workspace members in `Cargo.lock`, `workers/gtcsa-sfu/package.json` and its
+  `package-lock.json` root all read `0.2.4`; the splash footer is
+  `concat!("GTCSA ", env!("CARGO_PKG_VERSION"), " - CS3")` with no hardcoded
+  version in a UI string, and the release binary embeds `GTCSA 0.2.4 - CS3`.
+- `cargo test --workspace`: **566 passed, 0 failed, 0 ignored** (12 test binaries)
+  on Debian 13 x86-64, Rust 1.96.0 stable. `tools/gate_quick.sh`: PASS, 165
+  selected tests in 58 filtered runs.
+- `cargo build --release -p GTCSA` succeeds (27.5 MB binary); `npx tsc --noEmit`
+  and `npx wrangler deploy --dry-run` pass in `workers/gtcsa-sfu`;
+  `tools/validate_glb.py` passes 9 character and 7 vehicle GLBs and
+  `tools/validate_icons.py` passes all 102 icon checks.
+- These are the v0.2.4 release gates; CI runs the full gate in the `verify` job
+  (`cargo test --workspace`, not the quick gate) before the four-platform
+  packaging triggered by the `v0.2.4` tag.
+- **Not verified here:** real-GPU frame rates, audio output, a two-client room
+  rehearsal against the deployed Worker and a Cloudflare deployment, and the
+  editor's save/regenerate path needs the Python compilers (a packaged build only
+  prints the manual command).
+
 ## v0.2.3 — City-scale expansion, streaming, drivable vehicles and net v3
 
 Ten-part roadmap delivery integrated as `bcff23a` (`v0.2.3-integration`, built on
