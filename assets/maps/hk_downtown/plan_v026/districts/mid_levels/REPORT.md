@@ -95,6 +95,8 @@ The hero podium proof is the two doors at the same XZ face but different elevati
 | 9 | `wan-chai-mid-levels:walk-alternate` | `wan-chai-mid-levels` | `[763.3333, 2.4624, 384.0]` | 80.54 | 11.65 | 2.4 | wan_chai / mid_levels |
 | 10 | `wan-chai-mid-levels:walk-primary` | `wan-chai-mid-levels` | `[675.6667, 2.6987, 384.0]` | 80.54 | 11.65 | 2.4 | wan_chai / mid_levels |
 
+**Crossing-test copies.** For the two D5-authored tests (`central-mid-levels:walk-alternate`, `wan-chai-mid-levels:walk-primary`) `district.json#ports[]` restores the W0 `crossing_test` blocks verbatim, including both directions, their `checks.pass` records, the unchanged stations/positions and the positive `run_m` (24.0). The other nine D5-touching ports keep both directions as copied from `ports.json`; `verify.py` now asserts presence, pass flags, station spans and mirror reciprocity for all eleven (805 checks).
+
 **Countersignature row.** D5 countersigns `ports.json` revision 2 (`frozen_at 2026-12-16`, base `a900c85`, survey `fc581c4`): 11 bound ports, all `signed`, both-side crossing tests pass in `verify.py` (owner→neighbour and neighbour→owner for each). This adds the row that was missing from the contract-gate report; it does not alter any port value.
 
 Both-side crossing tests (frozen edge marched 12 m either side at 0.05 m, interpolated at the border plane, then reversed):
@@ -192,7 +194,7 @@ Full list: [environment_skip.md](../../../../../../captures/v026/mid_levels/envi
 
 `python3 verify.py` recomputes the footprint, chunk count, parcel areas and clearances, profile grades, the 11 signed port copies against `ports.json`, both-side crossing tests, the 16 chunk-detail rows, the service lanes and ramps, the drive replay, the cost split and the evidence files from the frozen `spines.json` / `ports.json`.
 
-Last run: **567 checks, PASS** (contract baseline 105 preserved, including the leg-B closure checks; W3 adds the rest). Output: [verify_output.txt](../../../../../../captures/v026/mid_levels/verify_output.txt).
+Last run: **805 checks, PASS** (contract baseline 105 preserved, including the leg-B closure checks; W3 adds the signed port copies, crossing-test reciprocity, chunk detail, lanes, cost, drive and evidence checks). W0 validator: **OK** on two consecutive runs (`w0_validator_run1.txt`, `w0_validator_run2.txt`); `tools/gate_regen.sh`: **PASS** (`gate_regen_output.txt`). No INV-031 or INV-021 error remains. Output: [verify_output.txt](../../../../../../captures/v026/mid_levels/verify_output.txt).
 
 ## 13. Open items for W0 / W1 / W4
 

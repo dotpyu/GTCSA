@@ -461,6 +461,72 @@ for sp in SRC_PORTS:
     check('port copy pos/tangent/yaw/grade/width ' + tag, same,
           '' if same else 'copy differs from ports.json')
 
+# ---------------------------------------------------------------- F2.1 crossing tests, both directions
+def _dist3(a, b):
+    return math.dist(a, b) if a and b else 999.0
+
+def _passes(direction):
+    return direction.get('pass') is True or ((direction.get('checks') or {}).get('pass') is True)
+
+for sp in SRC_PORTS:
+    src_t = sp.get('crossing_test')
+    if not src_t:
+        continue
+    dp = next((p for p in DJ['ports'] if p['id'] == sp['id']), None)
+    cp = (dp or {}).get('crossing_test')
+    tag = sp['id'].split(':')[-1]
+    check('port copy carries crossing_test ' + tag, isinstance(cp, dict), 'missing')
+    if not isinstance(cp, dict):
+        continue
+    check('crossing_test id matches crossing_test_id ' + tag,
+          cp.get('id') == sp.get('crossing_test_id') == src_t.get('id'))
+    check('crossing_test verdict passes ' + tag,
+          cp.get('verdict') == 'pass' and src_t.get('verdict') == 'pass')
+    if cp.get('directions'):
+        check('crossing_test declares both directions ' + tag,
+              set(cp['directions']) == {'owner_to_neighbour', 'neighbour_to_owner'})
+    for direction_name, mirror_name in (('owner_to_neighbour', 'neighbour_to_owner'),
+                                       ('neighbour_to_owner', 'owner_to_neighbour')):
+        d = cp.get(direction_name) or {}
+        m = cp.get(mirror_name) or {}
+        sd = src_t.get(direction_name) or {}
+        check('crossing direction present ' + tag + ' ' + direction_name, bool(d))
+        if not d:
+            continue
+        check('crossing direction passes ' + tag + ' ' + direction_name, _passes(d))
+        check('crossing direction keeps the ports.json stations ' + tag + ' ' + direction_name,
+              abs(float(d.get('approach_station_m', 0)) - float(sd.get('approach_station_m', 0))) <= 1e-6
+              and abs(float(d.get('exit_station_m', 0)) - float(sd.get('exit_station_m', 0))) <= 1e-6)
+        check('crossing direction keeps the ports.json approach/exit ' + tag + ' ' + direction_name,
+              _dist3(d.get('approach_pos'), sd.get('approach_pos')) <= 1e-4
+              and _dist3(d.get('exit_pos'), sd.get('exit_pos')) <= 1e-4)
+        run = d.get('run_m')
+        span = abs(float(d.get('exit_station_m', 0)) - float(d.get('approach_station_m', 0)))
+        check('crossing run matches the station span ' + tag + ' ' + direction_name,
+              isinstance(run, (int, float)) and abs(abs(run) - span) <= 0.05,
+              'run=%r span=%.4f' % (run, span))
+        if src_t.get('source') == 'district_crossing_test':
+            check('district crossing run is positive ' + tag + ' ' + direction_name, run > 0, 'run=%r' % run)
+        check('crossing stations stay within 12 m of the port ' + tag + ' ' + direction_name,
+              abs(float(d.get('approach_station_m', 0)) - sp['station_m']) <= 12.0 + 1e-6
+              and abs(float(d.get('exit_station_m', 0)) - sp['station_m']) <= 12.0 + 1e-6)
+        if d.get('from_district') is not None:
+            start_side = sp['owner_district'] if direction_name == 'owner_to_neighbour' else (sp.get('affected_districts') or [None])[0]
+            pair = {sp.get('owner_district')} | set(sp.get('affected_districts') or [])
+            check('crossing direction starts in the right district ' + tag + ' ' + direction_name,
+                  d.get('direction') == direction_name and d.get('from_district') == start_side
+                  and {d.get('from_district'), d.get('to_district')} == pair)
+        check('crossing direction is the reciprocal of its mirror ' + tag + ' ' + direction_name,
+              _dist3(d.get('approach_pos'), m.get('exit_pos')) <= 0.05
+              and _dist3(d.get('exit_pos'), m.get('approach_pos')) <= 0.05
+              and abs(float(d.get('approach_station_m', 0)) - float(m.get('exit_station_m', 0))) <= 1e-6
+              and abs(float(d.get('exit_station_m', 0)) - float(m.get('approach_station_m', 0))) <= 1e-6)
+        if src_t.get('source') == 'district_crossing_test':
+            witnesses = {row.get('district') for row in (sd.get('evidence') or [])}
+            check('ports.json crossing evidence covers both districts ' + tag + ' ' + direction_name,
+                  ({sp.get('owner_district')} | set(sp.get('affected_districts') or [])) <= witnesses
+                  and 'crossing_test' in {row.get('kind') for row in (sd.get('evidence') or [])})
+
 # ---------------------------------------------------------------- 16 chunk detail rows
 DET = DJ.get('chunk_detail', [])
 check('chunk detail has one row per owned chunk', len(DET) == len(chunks), '%d rows' % len(DET))
