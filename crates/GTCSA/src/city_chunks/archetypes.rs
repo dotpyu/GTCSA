@@ -17,10 +17,16 @@
 
 #![allow(dead_code)] // public generator surface consumed by phase G / tooling
 
+use std::collections::HashMap;
+
 use engine_core::Aabb;
 use engine_render::mesh::{CpuMesh, Vertex, rounded_box_normal};
 use glam::{Quat, Vec2, Vec3};
 
+use crate::city_chunks::frontage::{
+    FaceSignRequest, FrontSide, FrontagePlan, SignMount, SignOwner, SignPlan, plan_street,
+    procedural_frontage,
+};
 use crate::city_chunks::geography::{CITY_CHUNK_SIZE_M, HERO_ENVELOPE_MAX, HERO_ENVELOPE_MIN};
 
 /// Storey height used to snap facade UVs (the hero block's curtain-wall module).
@@ -34,6 +40,9 @@ pub const HLOD_MAX_TRIS: usize = 1_500;
 /// back to the single 28-triangle prism so the far field stays one draw under
 /// [`HLOD_MAX_TRIS`].
 pub const HLOD_DETAILED_LOTS: usize = 10;
+/// Fixed seed for the generated city's storefront signage.  A reload of the same
+/// world reproduces every tenancy and every board artwork.
+pub const STOREFRONT_SIGN_SEED: u64 = 0x5A17_2024;
 
 // ---------------------------------------------------------------------------
 // Facade materials (the 12 CC0 ambientCG packs, atlas tile order)
@@ -374,6 +383,20 @@ impl Archetype {
             Self::ElevatedFlyoverPylon => FacadeMaterial::BrutalistBoardConcrete,
             Self::AlleyShophouse => FacadeMaterial::CorrugatedRollShutter,
             Self::WaterfrontWarehouse => FacadeMaterial::OfficeConcreteGrid,
+        }
+    }
+
+    /// How this archetype hangs its tenancy boards, or `None` when the parcel has
+    /// no shopfront at all (towers, a colonnade, a bridge stair, a pylon).
+    ///
+    /// Only the archetypes that already emitted storefront signs are tenancies:
+    /// their hand-placed boards become per-bay, per-tenant boards from the shared
+    /// ledger instead of a repeated shape pasted across the whole face.
+    pub const fn storefront_mount(self) -> Option<SignMount> {
+        match self {
+            Self::NeonCyberArcade => Some(SignMount::ProjectingBlade),
+            Self::AlleyShophouse => Some(SignMount::UpperWall),
+            _ => None,
         }
     }
 }
@@ -943,10 +966,110 @@ fn lot_rotated_box(
 }
 
 // ---------------------------------------------------------------------------
+// Tenancy signage (workstream W6)
+// ---------------------------------------------------------------------------
+
+/// Resolves the storefront signage of a chunk's tenancy lots.
+///
+/// One plan per stable lot-face id, assigned in street order so neighbouring bays
+/// never repeat the same artwork, and so a lot never draws a second copy of the
+/// face it shares with the lot next door.  The same ledger feeds LOD0, LOD1 and
+/// the HLOD fin, so no level can show a differently placed sign.
+fn chunk_storefront_signs(
+    lots: &[LotSpec],
+    owner: SignOwner,
+) -> HashMap<u32, (FrontagePlan, SignPlan)> {
+    let mut faces = Vec::with_capacity(lots.len());
+    let mut lot_faces: Vec<(u32, String)> = Vec::with_capacity(lots.len());
+    for lot in lots {
+        let Some(mount) = lot.archetype.storefront_mount() else {
+            continue;
+        };
+        // The shop face of every archetype is its local +Z elevation.
+        let Some(plan) = procedural_frontage(lot, FrontSide::PlusZ, STOREFRONT_SIGN_SEED) else {
+            continue;
+        };
+        lot_faces.push((lot.id, plan.frontage_id.clone()));
+        faces.push(FaceSignRequest {
+            plan,
+            mount,
+            required_labels: Vec::new(),
+        });
+    }
+    let street = plan_street(STOREFRONT_SIGN_SEED, &faces, owner);
+    let mut out = HashMap::with_capacity(lot_faces.len());
+    for (lot_id, frontage_id) in lot_faces {
+        let (Some(request), Some(signs)) = (
+            faces
+                .iter()
+                .find(|face| face.plan.frontage_id == frontage_id),
+            street.plan_for(&frontage_id),
+        ) else {
+            // A repeated lot-face id was collapsed: the face is planned once.
+            continue;
+        };
+        out.insert(lot_id, (request.plan.clone(), signs.clone()));
+    }
+    out
+}
+
+/// The storefront signage the generator resolves for these lots.
+///
+/// Public so QA tooling and the unit tests can read exactly the ledger the mesh
+/// is built from: one entry per tenancy lot, one assignment per sign socket.
+pub fn lot_storefront_signs(
+    lots: &[LotSpec],
+    owner: SignOwner,
+) -> Vec<(u32, FrontagePlan, SignPlan)> {
+    let mut out: Vec<(u32, FrontagePlan, SignPlan)> = chunk_storefront_signs(lots, owner)
+        .into_iter()
+        .map(|(lot_id, (frontage, signs))| (lot_id, frontage, signs))
+        .collect();
+    out.sort_by_key(|(lot_id, _, _)| *lot_id);
+    out
+}
+
+/// Emits the boards the archetype owns for one tenancy face.
+///
+/// A yaw-only lot turns the face frame into the lot frame, so a board's face
+/// coordinates map straight back onto lot-local ones (along -> local x, out ->
+/// local z in front of the wall).  When the frontage kit owns the face this
+/// emits nothing: the kit draws the same sockets, and the archetype's fins,
+/// trusses, cages and signs on other elevations stay untouched.
+fn emit_storefront_boards(
+    out: &mut LotMaterials,
+    lot: &LotSpec,
+    chunk_origin: Vec3,
+    frontage: &FrontagePlan,
+    signs: &SignPlan,
+) {
+    if signs.owner != SignOwner::Archetype {
+        return;
+    }
+    let frame = LotFrame::new(lot, chunk_origin);
+    let half_len = frontage.frame.length_m * 0.5;
+    let wall_z = lot.size.y * 0.5;
+    for assignment in &signs.assignments {
+        let board = assignment.board(&frontage.frame);
+        let local = Vec3::new(
+            assignment.along_m - half_len,
+            assignment.height_m,
+            wall_z + assignment.out_m,
+        );
+        lot_box(out, frame, board.material, local, board.half, UvMode::Tiled);
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Per-archetype street-level geometry
 // ---------------------------------------------------------------------------
 
-fn paint_high(lot: &LotSpec, chunk_origin: Vec3, out: &mut LotMaterials) {
+fn paint_high(
+    lot: &LotSpec,
+    chunk_origin: Vec3,
+    out: &mut LotMaterials,
+    storefront: Option<&(FrontagePlan, SignPlan)>,
+) {
     let frame = LotFrame::new(lot, chunk_origin);
     let hx = frame.half.x;
     let hz = frame.half.z;
@@ -1119,19 +1242,10 @@ fn paint_high(lot: &LotSpec, chunk_origin: Vec3, out: &mut LotMaterials) {
                     tiled,
                 );
             }
-            // Cantilevered projecting neon sign frames.
-            for slot in 0..5 {
-                let x = (slot as f32 - 2.0) * hx * 0.34;
-                let y = 6.0 + (slot % 3) as f32 * 2.8;
-                lot_box(
-                    out,
-                    frame,
-                    FacadeMaterial::HkMosaicTileTeal,
-                    Vec3::new(x, y, hz + 1.15),
-                    Vec3::new(0.30, 1.7, 0.16),
-                    tiled,
-                );
-            }
+            // Cantilevered projecting neon sign frames are tenancy boards: the
+            // shared ledger places one per bay with its own tenant and artwork
+            // (see `emit_storefront_boards`), so the face is not painted with the
+            // same five frames again.
             // Wet-market stalls under the arcade.
             for slot in 0..3 {
                 let x = (slot as f32 - 1.0) * hx * 0.55;
@@ -1438,17 +1552,8 @@ fn paint_high(lot: &LotSpec, chunk_origin: Vec3, out: &mut LotMaterials) {
                 Vec3::new(hx * 0.78, 0.12, 1.2),
                 tiled,
             );
-            for slot in 0..2 {
-                let y = 5.2 + slot as f32 * 2.6;
-                lot_box(
-                    out,
-                    frame,
-                    FacadeMaterial::HkMosaicTileTeal,
-                    Vec3::new(hx * 0.45, y, hz + 0.55),
-                    Vec3::new(0.55, 1.35, 0.12),
-                    tiled,
-                );
-            }
+            // The alley's two upper boards are tenancy boards: the ledger places
+            // one per bay with its own tenant and artwork.
             lot_box(
                 out,
                 frame,
@@ -1524,6 +1629,11 @@ fn paint_high(lot: &LotSpec, chunk_origin: Vec3, out: &mut LotMaterials) {
                 );
             }
         }
+    }
+
+    // Tenancy boards last: one owner per socket, from the shared ledger.
+    if let Some((frontage, signs)) = storefront {
+        emit_storefront_boards(out, lot, chunk_origin, frontage, signs);
     }
 }
 
@@ -2042,6 +2152,7 @@ fn paint_hlod_lot(
     chunk_origin: Vec3,
     lot_count: usize,
     detail: bool,
+    storefront: Option<&(FrontagePlan, SignPlan)>,
     out: &mut MeshBuilder,
 ) {
     let frame = LotFrame::new(lot, chunk_origin);
@@ -2081,13 +2192,31 @@ fn paint_hlod_lot(
         Quat::IDENTITY,
         mode,
     );
-    push_box(
-        out,
-        center + Vec3::new(0.0, 5.5, hz + 0.4),
-        Vec3::new(hx * 0.28, 1.4, 0.16),
-        Quat::IDENTITY,
-        mode,
-    );
+    // A tenancy lot keeps the board its own ledger resolved, at the exact LOD0
+    // transform, so a switch between high detail and HLOD never shows a second
+    // sign at a slightly different offset.  Parcels without a shopfront keep the
+    // silhouette fin, and a kit-owned face contributes nothing here.
+    match storefront {
+        Some((frontage, signs)) if signs.owner == SignOwner::Archetype => {
+            if let Some(board) = signs.hlod_board(&frontage.frame) {
+                push_box(
+                    out,
+                    board.center - chunk_origin,
+                    board.half,
+                    board.yaw,
+                    mode,
+                );
+            }
+        }
+        Some(_) => {}
+        None => push_box(
+            out,
+            center + Vec3::new(0.0, 5.5, hz + 0.4),
+            Vec3::new(hx * 0.28, 1.4, 0.16),
+            Quat::IDENTITY,
+            mode,
+        ),
+    }
 
     // Facade fins restore vertical rhythm without a texture read per building.
     let fins = (10usize.saturating_sub(lot_count)).clamp(2, 6);
@@ -2244,18 +2373,38 @@ pub fn build_chunk_mesh_with_content(
     content: &[ContentLotSpec],
     waterfront: bool,
 ) -> ChunkMesh {
+    build_chunk_mesh_owned(cx, cz, lots, content, waterfront, SignOwner::Archetype)
+}
+
+/// Same build with explicit sign ownership.
+///
+/// The live path is [`SignOwner::Archetype`] because `city_chunk_plans` does not
+/// activate the frontage kit yet; the kit path passes [`SignOwner::FrontageKit`],
+/// which suppresses the archetype's shop-face boards while keeping its fins and
+/// its signs on the other elevations.  Exactly one side emits each socket.
+pub fn build_chunk_mesh_owned(
+    cx: i16,
+    cz: i16,
+    lots: &[LotSpec],
+    content: &[ContentLotSpec],
+    waterfront: bool,
+    sign_owner: SignOwner,
+) -> ChunkMesh {
     let chunk_origin = Vec3::new(
         cx as f32 * CITY_CHUNK_SIZE_M,
         0.0,
         cz as f32 * CITY_CHUNK_SIZE_M,
     );
     let mut materials = LotMaterials::new();
+    // One signage ledger per chunk, resolved before any lot is painted: a bay's
+    // artwork is chosen against its neighbours, not re-derived per lot.
+    let storefronts = chunk_storefront_signs(lots, sign_owner);
 
     if lots.is_empty() && waterfront {
         paint_waterfront_high(&mut materials);
     }
     for lot in lots {
-        paint_high(lot, chunk_origin, &mut materials);
+        paint_high(lot, chunk_origin, &mut materials, storefronts.get(&lot.id));
     }
     for lot in content {
         paint_content(lot, chunk_origin, &mut materials);
@@ -2268,6 +2417,7 @@ pub fn build_chunk_mesh_with_content(
             chunk_origin,
             lots.len(),
             index < HLOD_DETAILED_LOTS,
+            storefronts.get(&lot.id),
             &mut hlod,
         );
     }
@@ -2718,5 +2868,406 @@ mod tests {
                 kind.id()
             );
         }
+    }
+
+    // --- W6 storefront signage -------------------------------------------
+
+    use crate::city_chunks::frontage::{SignLevel, SignRole};
+    use std::collections::BTreeSet;
+
+    /// Three contiguous tenancy lots on one street line (same `size.y`, so all
+    /// three faces sit on `z = 72` and their bays genuinely neighbour each other).
+    fn tenancy_lots() -> Vec<LotSpec> {
+        vec![
+            LotSpec {
+                id: 11,
+                archetype: Archetype::NeonCyberArcade,
+                center: Vec2::new(30.0, 64.0),
+                size: Vec2::new(22.0, 16.0),
+                yaw_rad: 0.0,
+                floors: 8,
+                height_m: 26.0,
+            },
+            LotSpec {
+                id: 12,
+                archetype: Archetype::AlleyShophouse,
+                center: Vec2::new(52.0, 64.0),
+                size: Vec2::new(22.0, 16.0),
+                yaw_rad: 0.0,
+                floors: 6,
+                height_m: 18.0,
+            },
+            LotSpec {
+                id: 13,
+                archetype: Archetype::NeonCyberArcade,
+                center: Vec2::new(74.0, 64.0),
+                size: Vec2::new(22.0, 16.0),
+                yaw_rad: 0.0,
+                floors: 8,
+                height_m: 26.0,
+            },
+        ]
+    }
+
+    #[test]
+    fn storefront_signs_have_one_owner_per_socket_and_no_coincident_boards() {
+        let lots = tenancy_lots();
+        for owner in [SignOwner::Archetype, SignOwner::FrontageKit] {
+            let signed = lot_storefront_signs(&lots, owner);
+            assert_eq!(signed.len(), lots.len());
+            let mut ids: Vec<String> = Vec::new();
+            let mut centers: Vec<Vec3> = Vec::new();
+            for (_, frontage, signs) in &signed {
+                assert_eq!(signs.owner, owner);
+                for bay in &frontage.bays {
+                    assert_eq!(
+                        signs
+                            .assignments
+                            .iter()
+                            .filter(|a| {
+                                a.role == SignRole::TenantPrimary && a.socket.bay == bay.index
+                            })
+                            .count(),
+                        1,
+                        "bay {} does not own exactly one primary board",
+                        bay.index
+                    );
+                }
+                ids.extend(signs.owner_ids());
+                centers.extend(signs.boards(&frontage.frame).iter().map(|b| b.center));
+            }
+            let unique: BTreeSet<&String> = ids.iter().collect();
+            assert_eq!(unique.len(), ids.len(), "two boards claim one socket");
+            for (index, a) in centers.iter().enumerate() {
+                for b in centers.iter().skip(index + 1) {
+                    assert!(
+                        (*a - *b).length() > 0.2,
+                        "two signs share one transform at {a:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn adjacent_bays_and_lots_do_not_repeat_sign_artwork() {
+        let lots = tenancy_lots();
+        let signed = lot_storefront_signs(&lots, SignOwner::Archetype);
+        // (frontage id, bay) -> artwork, so neighbours are compared by tenancy
+        // and not by a distance that depends on bay widths.
+        let mut primaries: HashMap<(String, usize), u8> = HashMap::new();
+        let mut secondaries: Vec<(String, usize, u8)> = Vec::new();
+        for (_, frontage, signs) in &signed {
+            for assignment in &signs.assignments {
+                let key = (frontage.frontage_id.clone(), assignment.socket.bay);
+                match assignment.role {
+                    SignRole::TenantPrimary => {
+                        primaries.insert(key, assignment.art_id());
+                    }
+                    SignRole::TenantSecondary => {
+                        secondaries.push((key.0, key.1, assignment.art_id()))
+                    }
+                    SignRole::RequiredLabel => {}
+                }
+            }
+        }
+        assert!(primaries.len() > 15, "only {} bays", primaries.len());
+        // Adjacent bays inside one face, and across the lot boundary.
+        for (_, frontage, _) in &signed {
+            for bay in 0..frontage.bays.len().saturating_sub(1) {
+                let left = primaries[&(frontage.frontage_id.clone(), bay)];
+                let right = primaries[&(frontage.frontage_id.clone(), bay + 1)];
+                assert_ne!(
+                    left,
+                    right,
+                    "{} bays {bay}/{} share atlas tile {left}",
+                    frontage.frontage_id,
+                    bay + 1
+                );
+            }
+        }
+        for pair in signed.windows(2) {
+            let left_face = &pair[0].1;
+            let right_face = &pair[1].1;
+            let left = primaries[&(left_face.frontage_id.clone(), left_face.bays.len() - 1)];
+            let right = primaries[&(right_face.frontage_id.clone(), 0)];
+            assert_ne!(
+                left, right,
+                "the last bay of {} and the first of {} share atlas tile {left}",
+                left_face.frontage_id, right_face.frontage_id
+            );
+        }
+        // An upper board clears both adjacent tenancies (its own shop may repeat
+        // its own fascia art on the second board).
+        assert!(!secondaries.is_empty());
+        for (frontage_id, bay, art) in secondaries {
+            for neighbour in [bay.checked_sub(1), Some(bay + 1)].into_iter().flatten() {
+                if let Some(other) = primaries.get(&(frontage_id.clone(), neighbour)) {
+                    assert_ne!(
+                        *other, art,
+                        "{frontage_id} bay {bay} upper board repeats neighbour artwork {art}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn hlod_keeps_the_same_sign_transform_as_lod0() {
+        let lots = tenancy_lots();
+        let signed = lot_storefront_signs(&lots, SignOwner::Archetype);
+        let mesh = build_chunk_mesh_owned(0, 0, &lots, &[], false, SignOwner::Archetype);
+        let chunk_origin = Vec3::ZERO;
+        for (_, frontage, signs) in &signed {
+            let fin = signs.hlod_board(&frontage.frame).expect("centre primary");
+            // The far-field fin is an LOD0 board at its own transform, not an
+            // extra board at a different offset.
+            assert!(
+                signs
+                    .boards(&frontage.frame)
+                    .iter()
+                    .any(|board| (board.center - fin.center).length() < 1e-4
+                        && (board.half - fin.half).length() < 1e-4),
+                "{} HLOD fin is not an LOD0 board",
+                frontage.frontage_id
+            );
+            // ...and it is the board the HLOD mesh actually carries.
+            let local = fin.center - chunk_origin;
+            for corner in [
+                Vec3::new(1.0, 1.0, 1.0),
+                Vec3::new(1.0, 1.0, -1.0),
+                Vec3::new(1.0, -1.0, 1.0),
+                Vec3::new(1.0, -1.0, -1.0),
+                Vec3::new(-1.0, 1.0, 1.0),
+                Vec3::new(-1.0, 1.0, -1.0),
+                Vec3::new(-1.0, -1.0, 1.0),
+                Vec3::new(-1.0, -1.0, -1.0),
+            ] {
+                let expected = local + fin.yaw * (fin.half * corner);
+                assert!(
+                    mesh.hlod
+                        .verts
+                        .iter()
+                        .any(|v| (Vec3::from(v.pos) - expected).length() < 1e-3),
+                    "{} HLOD does not carry its own sign corner {expected:?}",
+                    frontage.frontage_id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn frontage_kit_ownership_suppresses_only_the_shop_face_boards() {
+        let lots = tenancy_lots();
+        let archetype = build_chunk_mesh_owned(0, 0, &lots, &[], false, SignOwner::Archetype);
+        let kit_owned = build_chunk_mesh_owned(0, 0, &lots, &[], false, SignOwner::FrontageKit);
+        let boards: usize = lot_storefront_signs(&lots, SignOwner::Archetype)
+            .iter()
+            .map(|(_, _, signs)| signs.assignments.len())
+            .sum();
+        assert!(boards > 0);
+        assert_eq!(
+            archetype.high_tris(),
+            kit_owned.high_tris() + 12 * boards,
+            "kit ownership must remove exactly the archetype storefront boards"
+        );
+        // Each tenancy lot keeps one far-field fin while it owns its face, and
+        // none once the kit owns it.  The HLOD is padded to its triangle floor, so
+        // the fin is checked by transform instead of by a triangle count.
+        for (_, frontage, signs) in lot_storefront_signs(&lots, SignOwner::Archetype) {
+            let fin = signs.hlod_board(&frontage.frame).expect("centre primary");
+            let corner = fin.center + fin.yaw * fin.half;
+            let present = |mesh: &ChunkMesh| {
+                mesh.hlod
+                    .verts
+                    .iter()
+                    .any(|v| (Vec3::from(v.pos) - corner).length() < 1e-3)
+            };
+            assert!(
+                present(&archetype),
+                "{} lost its HLOD sign",
+                frontage.frontage_id
+            );
+            assert!(
+                !present(&kit_owned),
+                "{} kept an archetype HLOD sign on a kit-owned face",
+                frontage.frontage_id
+            );
+        }
+    }
+
+    #[test]
+    fn non_tenancy_archetypes_are_untouched_by_sign_ownership() {
+        let lots = vec![
+            lot(Archetype::BrutalistFinancialTower, 64.0),
+            lot(Archetype::MidRiseResidential, 48.0),
+            lot(Archetype::WaterfrontWarehouse, 30.0),
+        ];
+        assert!(lot_storefront_signs(&lots, SignOwner::Archetype).is_empty());
+        let archetype = build_chunk_mesh_owned(0, 0, &lots, &[], false, SignOwner::Archetype);
+        let kit_owned = build_chunk_mesh_owned(0, 0, &lots, &[], false, SignOwner::FrontageKit);
+        assert_eq!(archetype.high_tris(), kit_owned.high_tris());
+        assert_eq!(archetype.hlod_tris(), kit_owned.hlod_tris());
+    }
+
+    #[test]
+    fn content_venue_labels_are_not_affected_by_sign_ownership() {
+        let content = [
+            content_lot(ContentKind::TramStop),
+            content_lot(ContentKind::Clinic),
+        ];
+        let archetype = build_chunk_mesh_with_content(0, 0, &[], &content, false);
+        let kit_owned = build_chunk_mesh_owned(0, 0, &[], &content, false, SignOwner::FrontageKit);
+        assert!(archetype.high_tris() > 20);
+        assert_eq!(archetype.high_tris(), kit_owned.high_tris());
+        assert_eq!(archetype.hlod_tris(), kit_owned.hlod_tris());
+    }
+
+    #[test]
+    fn generated_storefronts_still_carry_multi_level_signage() {
+        let lots = tenancy_lots();
+        let signed = lot_storefront_signs(&lots, SignOwner::Archetype);
+        let mut multi_level = 0usize;
+        for (_, _, signs) in &signed {
+            let bays: BTreeSet<usize> = signs
+                .assignments
+                .iter()
+                .filter(|a| a.role == SignRole::TenantSecondary)
+                .map(|a| a.socket.bay)
+                .collect();
+            for bay in bays {
+                let primary = signs.primary_for_bay(bay).expect("primary board");
+                let secondary = signs
+                    .assignments
+                    .iter()
+                    .find(|a| a.socket.bay == bay && a.role == SignRole::TenantSecondary)
+                    .expect("upper board");
+                assert_ne!(primary.socket.level, secondary.socket.level);
+                assert_eq!(secondary.socket.level, SignLevel::UpperStorey);
+                assert!(
+                    secondary.height_m - primary.height_m >= 1.0,
+                    "bay {bay} upper board is not on a separate storey"
+                );
+                multi_level += 1;
+            }
+        }
+        assert!(multi_level > 0, "no generated shop kept an upper board");
+    }
+
+    #[test]
+    fn storefront_sign_ledger_is_stable_across_reload_and_lot_order() {
+        let lots = tenancy_lots();
+        let first = lot_storefront_signs(&lots, SignOwner::Archetype);
+        let mut reversed = lots.clone();
+        reversed.reverse();
+        let second = lot_storefront_signs(&reversed, SignOwner::Archetype);
+        assert_eq!(first.len(), second.len());
+        for ((id_a, face_a, signs_a), (id_b, face_b, signs_b)) in first.iter().zip(second.iter()) {
+            assert_eq!(id_a, id_b);
+            assert_eq!(face_a.frontage_id, face_b.frontage_id);
+            assert_eq!(signs_a, signs_b, "lot {id_a} changed with lot order");
+        }
+        // Painting twice from the same seed is byte-identical.
+        let again = build_chunk_mesh_owned(0, 0, &lots, &[], false, SignOwner::Archetype);
+        let repeat = build_chunk_mesh_owned(0, 0, &lots, &[], false, SignOwner::Archetype);
+        assert_eq!(again.high_tris(), repeat.high_tris());
+        assert_eq!(again.hlod_tris(), repeat.hlod_tris());
+    }
+
+    /// Art-review hook: when `GTCSA_ART_OBJ_DIR` is set, writes the three-lot
+    /// storefront strip and its sign ledger so a CPU dry-clay capture can be
+    /// annotated with shop and atlas ids.  A normal test run is a no-op.
+    #[test]
+    fn dump_storefront_strip_obj_for_art_review() {
+        let Ok(dir) = std::env::var("GTCSA_ART_OBJ_DIR") else {
+            return;
+        };
+        let lots = tenancy_lots();
+        let mesh = build_chunk_mesh_owned(0, 0, &lots, &[], false, SignOwner::Archetype);
+        let mut obj = String::from("# GTCSA W6 storefront strip, chunk-local metres\n");
+        let mut base = 1usize;
+        for batch in &mesh.high_batches {
+            obj.push_str(&format!("o {}\n", batch.material.id()));
+            for vertex in &batch.mesh.verts {
+                obj.push_str(&format!(
+                    "v {} {} {}\n",
+                    vertex.pos[0], vertex.pos[1], vertex.pos[2]
+                ));
+            }
+            for tri in batch.mesh.indices.chunks_exact(3) {
+                obj.push_str(&format!(
+                    "f {} {} {}\n",
+                    base + tri[0] as usize,
+                    base + tri[1] as usize,
+                    base + tri[2] as usize
+                ));
+            }
+            base += batch.mesh.verts.len();
+        }
+        // Each board as its own group named after its lot, bay and atlas tile, so
+        // a capture can colour and label the artwork identity of every shop.
+        let signed = lot_storefront_signs(&lots, SignOwner::Archetype);
+        for (lot_id, frontage, signs) in &signed {
+            for assignment in &signs.assignments {
+                let board = assignment.board(&frontage.frame);
+                let mut builder = MeshBuilder::default();
+                push_box(
+                    &mut builder,
+                    board.center,
+                    board.half,
+                    board.yaw,
+                    UvMode::Tiled,
+                );
+                let cpu = builder.into_mesh();
+                obj.push_str(&format!(
+                    "o sign_lot{lot_id}_bay{}_art{}\n",
+                    assignment.socket.bay,
+                    assignment.art_id()
+                ));
+                for vertex in &cpu.verts {
+                    obj.push_str(&format!(
+                        "v {} {} {}\n",
+                        vertex.pos[0], vertex.pos[1], vertex.pos[2]
+                    ));
+                }
+                for tri in cpu.indices.chunks_exact(3) {
+                    obj.push_str(&format!(
+                        "f {} {} {}\n",
+                        base + tri[0] as usize,
+                        base + tri[1] as usize,
+                        base + tri[2] as usize
+                    ));
+                }
+                base += cpu.verts.len();
+            }
+        }
+        let dir = std::path::Path::new(&dir);
+        std::fs::write(dir.join("storefront_strip_lod0.obj"), obj).expect("write strip OBJ");
+
+        let mut csv = String::from(
+            "lot_id,frontage_id,bay,level,slot,role,tenant_id,art_id,along_m,height_m,out_m,world_x,world_y,world_z\n",
+        );
+        for (lot_id, frontage, signs) in &signed {
+            for assignment in &signs.assignments {
+                let center = assignment.center(&frontage.frame);
+                csv.push_str(&format!(
+                    "{lot_id},{},{},{},{},{},{},{},{:.2},{:.2},{:.2},{:.2},{:.2},{:.2}\n",
+                    frontage.frontage_id,
+                    assignment.socket.bay,
+                    assignment.socket.level.id(),
+                    assignment.socket.slot,
+                    assignment.role.id(),
+                    assignment.tenant_id,
+                    assignment.art_id(),
+                    assignment.along_m,
+                    assignment.height_m,
+                    assignment.out_m,
+                    center.x,
+                    center.y,
+                    center.z
+                ));
+            }
+        }
+        std::fs::write(dir.join("storefront_strip_signs.csv"), csv).expect("write strip ledger");
     }
 }

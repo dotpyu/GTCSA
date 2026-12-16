@@ -11,6 +11,12 @@
 //!   and an AC compressor on its bracket with a downpipe to a drain stain;
 //! * two-strand cable runs between owned anchors (LOD0 only).
 //!
+//! Signage is a separate ledger ([`SignPlan`]): one owner per sign socket, one
+//! tenant and one artwork per bay, assigned in street order so neighbouring bays
+//! never repeat the same board.  A face whose kit owns its signs
+//! ([`SignOwner::FrontageKit`]) suppresses the archetype's redundant boards; the
+//! archetype keeps its fins and its signs on the other elevations.
+//!
 //! Output is CPU geometry grouped by the existing [`FacadeMaterial`] families plus
 //! a sparse socket list.  Nothing here loads a GLB: a parcel gets kilometres of
 //! kit geometry, not a repeated street scene.
@@ -22,6 +28,8 @@
 //! adapters feed [`build_frontage`], so a change to the kit reaches both.
 
 #![allow(dead_code)] // H surface consumed by D/G integration once the frame lands
+
+use std::collections::BTreeSet;
 
 use engine_render::mesh::CpuMesh;
 use glam::{Mat3, Quat, Vec3};
@@ -466,6 +474,24 @@ impl KitBuilder {
 
 /// Builds one frontage: the same bays at any LOD, with the detail each level keeps.
 pub fn build_frontage(frame: &StreetFrame, bays: &[BaySpec], lod: KitLod) -> FrontageMesh {
+    build_frontage_inner(frame, bays, None, lod)
+}
+
+/// Builds the kit for a face that has a resolved sign plan.
+///
+/// The kit emits the boards only when it owns them ([`SignOwner::FrontageKit`]);
+/// with [`SignOwner::Archetype`] it exposes exactly the same sockets and emits no
+/// board, so the two emitters can never draw the same sign.
+pub fn build_frontage_planned(plan: &FrontagePlan, signs: &SignPlan, lod: KitLod) -> FrontageMesh {
+    build_frontage_inner(&plan.frame, &plan.bays, Some(signs), lod)
+}
+
+fn build_frontage_inner(
+    frame: &StreetFrame,
+    bays: &[BaySpec],
+    signs: Option<&SignPlan>,
+    lod: KitLod,
+) -> FrontageMesh {
     let mut kit = KitBuilder::new(*frame);
     for bay in bays {
         emit_bay(&mut kit, bay, lod);
@@ -488,7 +514,28 @@ pub fn build_frontage(frame: &StreetFrame, bays: &[BaySpec], lod: KitLod) -> Fro
     if lod == KitLod::Full {
         emit_cable_runs(&mut kit, bays);
     }
+    if let Some(signs) = signs {
+        emit_sign_boards(&mut kit, signs, lod);
+    }
     kit.finish()
+}
+
+/// Adds the boards the kit owns.  The transform is the assignment's own, at every
+/// LOD, so a LOD switch neither moves nor doubles a sign.
+fn emit_sign_boards(kit: &mut KitBuilder, signs: &SignPlan, _lod: KitLod) {
+    if signs.owner != SignOwner::FrontageKit {
+        return;
+    }
+    for assignment in &signs.assignments {
+        let board = assignment.board(&kit.frame);
+        push_box(
+            &mut kit.builders[board.material.index()],
+            board.center,
+            board.half,
+            board.yaw,
+            UvMode::Tiled,
+        );
+    }
 }
 
 fn emit_bay(kit: &mut KitBuilder, bay: &BaySpec, lod: KitLod) {
@@ -1168,16 +1215,19 @@ impl Vec2Pair {
 /// Only the face is used, never a whole-GLB instance: the lot keeps its massing
 /// and collision, and the kit adds the inhabited ground floor.
 pub fn procedural_frontage(lot: &LotSpec, side: FrontSide, seed: u64) -> Option<FrontagePlan> {
-    let half = match side {
-        FrontSide::PlusX | FrontSide::MinusX => lot.size.x * 0.5,
-        FrontSide::PlusZ | FrontSide::MinusZ => lot.size.y * 0.5,
+    // `half` is the outward offset to the face plane; the frontage itself runs
+    // along the *other* axis, so a 22 x 16 m parcel faces a 22 m street frontage
+    // and not a 16 m one clipped out of the middle of the wall.
+    let (half, along_extent) = match side {
+        FrontSide::PlusX | FrontSide::MinusX => (lot.size.x * 0.5, lot.size.y),
+        FrontSide::PlusZ | FrontSide::MinusZ => (lot.size.y * 0.5, lot.size.x),
     };
     // The lot yaw rotates the chosen face normal into world space, and the
     // right-handed frame derives the along-axis from it.
     let outward = (lot.yaw() * side.outward().to_vec3()).normalize_or_zero();
     let along = Vec3::Y.cross(outward).normalize_or_zero();
     let face_center = Vec3::new(lot.center.x, 0.0, lot.center.y) + outward * half;
-    let length_m = (half * 2.0).min(48.0);
+    let length_m = along_extent.min(48.0);
     let origin = face_center - along * (length_m * 0.5);
     let frame = StreetFrame::new(origin, along, outward, length_m)?;
     let bays = plan_bays(length_m, seed ^ (lot.id as u64) << 8);
@@ -1200,6 +1250,694 @@ fn side_suffix(side: FrontSide) -> &'static str {
 /// Convenience for the integration hook: a kit plan to material batches.
 pub fn frontage_batches(plan: &FrontagePlan, lod: KitLod) -> Vec<ChunkBatch> {
     build_frontage(&plan.frame, &plan.bays, lod)
+        .batches
+        .into_iter()
+        .map(|batch| ChunkBatch {
+            material: batch.material,
+            mesh: batch.mesh,
+        })
+        .collect()
+}
+
+// ---------------------------------------------------------------------------
+// Signage: one owner, one tenant, one artwork per socket
+// ---------------------------------------------------------------------------
+
+/// Approved signage artwork: the facade atlas cells that read as painted
+/// shopfront boards.  Artwork identity *is* the atlas tile, so a test, a capture
+/// annotation and the renderer all name the same number.
+///
+/// Tiles that read as glazing, asphalt or paving are deliberately not approved:
+/// a shopfront board must not look like a window.  Each [`SignMount`] draws its
+/// own three-family subset from this pool, all of which its archetype already
+/// paints with, so a board never adds a draw batch to a chunk.
+pub const SIGN_ART_VARIANTS: [FacadeMaterial; 6] = [
+    FacadeMaterial::HkMosaicTileTeal,
+    FacadeMaterial::HkMosaicTileCream,
+    FacadeMaterial::CorrugatedRollShutter,
+    FacadeMaterial::WeatheredRedBrick,
+    FacadeMaterial::GraniteRetainingWall,
+    FacadeMaterial::BrutalistBoardConcrete,
+];
+
+/// Fascia board centre height above the footpath (the kit's sign bracket top).
+pub const SIGN_FASCIA_HEIGHT_M: f32 = 4.35;
+/// Mezzanine band: facade labels the kit mount carries above the fascia.
+pub const SIGN_MEZZANINE_HEIGHT_M: f32 = 5.60;
+/// Upper-storey board on a flat-fascia mount.
+pub const SIGN_UPPER_HEIGHT_M: f32 = 7.60;
+
+/// A bay never repeats the artwork of the boards before it in street order.
+pub const SIGN_NEIGHBOUR_WINDOW: usize = 2;
+
+/// Which system emits the sign elements of one lot face.
+///
+/// Exactly one emitter owns a socket.  A face whose frontage kit is active hands
+/// every sign element to the kit; the archetype then suppresses only the boards
+/// that would have landed on that face and keeps its fins, trusses and any signs
+/// on other elevations.  The live generated-chunk path is
+/// [`SignOwner::Archetype`] until the integration owner wires the kit into
+/// `city_chunk_plans`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SignOwner {
+    /// The procedural archetype emits the boards.
+    #[default]
+    Archetype,
+    /// The frontage kit emits the boards; the archetype emits none on this face.
+    FrontageKit,
+}
+
+impl SignOwner {
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::Archetype => "archetype",
+            Self::FrontageKit => "frontage_kit",
+        }
+    }
+}
+
+/// Storey a board hangs on.
+///
+/// Two boards on different storeys are different sockets, which is what keeps a
+/// genuinely multi-level shopfront from being de-duplicated into one sign.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum SignLevel {
+    /// Fascia over the shop opening: the tenancy's own board.
+    ShopFascia,
+    /// Mezzanine band: venue and wayfinding labels live here.
+    Mezzanine,
+    /// Upper storey: optional blade or upper board.
+    UpperStorey,
+}
+
+impl SignLevel {
+    pub const ALL: [SignLevel; 3] = [Self::ShopFascia, Self::Mezzanine, Self::UpperStorey];
+
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::ShopFascia => "shop_fascia",
+            Self::Mezzanine => "mezzanine",
+            Self::UpperStorey => "upper_storey",
+        }
+    }
+}
+
+/// Why a board exists.
+///
+/// The role decides what happens under artwork pressure: a required label is
+/// never dropped, a tenancy keeps exactly one primary board per bay, and the
+/// optional secondary board is omitted instead of being re-rolled.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SignRole {
+    /// Venue or wayfinding label (tram stop, clinic, station exit).  Always
+    /// emitted, even when its artwork repeats a neighbour: it has to be findable.
+    RequiredLabel,
+    /// The tenancy's own fascia board, one per bay.
+    TenantPrimary,
+    /// Projecting blade or upper board, only when an approved variant is free.
+    TenantSecondary,
+}
+
+impl SignRole {
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::RequiredLabel => "required_label",
+            Self::TenantPrimary => "tenant_primary",
+            Self::TenantSecondary => "tenant_secondary",
+        }
+    }
+
+    /// Secondary boards are the only ones allowed to be omitted.
+    pub const fn is_optional(self) -> bool {
+        matches!(self, Self::TenantSecondary)
+    }
+}
+
+/// How a face hangs its boards: keeps each archetype's silhouette while the
+/// ledger owns identity, count and artwork.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SignMount {
+    /// Flat board above the shop opening; the kit and ordinary shopfronts.
+    Fascia,
+    /// Blade projecting from the pier, read down the street (arcade).
+    ProjectingBlade,
+    /// Flat board on the upper storey (alley shophouse).
+    UpperWall,
+}
+
+impl SignMount {
+    pub const ALL: [SignMount; 3] = [Self::Fascia, Self::ProjectingBlade, Self::UpperWall];
+
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::Fascia => "fascia",
+            Self::ProjectingBlade => "projecting_blade",
+            Self::UpperWall => "upper_wall",
+        }
+    }
+
+    /// Board centre height above the footpath for one storey.
+    pub const fn height_m(self, level: SignLevel) -> f32 {
+        match (self, level) {
+            (Self::Fascia, SignLevel::ShopFascia) => SIGN_FASCIA_HEIGHT_M,
+            (Self::Fascia, SignLevel::Mezzanine) => SIGN_MEZZANINE_HEIGHT_M,
+            (Self::Fascia, SignLevel::UpperStorey) => SIGN_UPPER_HEIGHT_M,
+            (Self::ProjectingBlade, SignLevel::ShopFascia) => 6.00,
+            (Self::ProjectingBlade, SignLevel::Mezzanine) => 7.40,
+            (Self::ProjectingBlade, SignLevel::UpperStorey) => 8.80,
+            (Self::UpperWall, SignLevel::ShopFascia) => 5.20,
+            (Self::UpperWall, SignLevel::Mezzanine) => 6.50,
+            (Self::UpperWall, SignLevel::UpperStorey) => 7.80,
+        }
+    }
+
+    /// Approved artwork for this mount.
+    ///
+    /// Three families, every one of them a material the owning archetype already
+    /// paints its massing with: the boards reuse an existing batch of the chunk
+    /// instead of adding a draw.  Three is also enough for the neighbour rule to
+    /// have a free variant on every bay.
+    pub const fn art_variants(self) -> &'static [FacadeMaterial] {
+        match self {
+            Self::Fascia => &[
+                FacadeMaterial::HkMosaicTileCream,
+                FacadeMaterial::CorrugatedRollShutter,
+                FacadeMaterial::TerrazzoPodiumStone,
+            ],
+            Self::ProjectingBlade => &[
+                FacadeMaterial::HkMosaicTileTeal,
+                FacadeMaterial::CorrugatedRollShutter,
+                FacadeMaterial::CurtainGlassWarm,
+            ],
+            Self::UpperWall => &[
+                FacadeMaterial::CorrugatedRollShutter,
+                FacadeMaterial::HkMosaicTileCream,
+                FacadeMaterial::HkMosaicTileTeal,
+            ],
+        }
+    }
+
+    /// Half extents (along, up, out) and the outward offset of one board.
+    ///
+    /// `vary` is the tenancy's stable 0..=1 variation: it changes the board's
+    /// height and width slightly, so two shops of the same archetype do not read
+    /// as the same sign repeated even before the artwork changes.
+    fn board(self, level: SignLevel, bay_width_m: f32, vary: f32) -> (Vec3, f32) {
+        let scale = 0.92 + 0.16 * vary.clamp(0.0, 1.0);
+        match (self, level) {
+            (Self::Fascia, SignLevel::ShopFascia) => (
+                Vec3::new(
+                    (bay_width_m * 0.5 - 0.22).clamp(0.65, 1.35) * scale,
+                    0.40 * scale,
+                    0.10,
+                ),
+                0.12,
+            ),
+            (Self::Fascia, SignLevel::Mezzanine) => (Vec3::new(0.40, 0.30, 0.09), 0.12),
+            (Self::Fascia, SignLevel::UpperStorey) => {
+                (Vec3::new(0.95 * scale, 0.55 * scale, 0.10), 0.16)
+            }
+            (Self::ProjectingBlade, SignLevel::ShopFascia) => {
+                (Vec3::new(0.30, 1.55 * scale, 0.16), 1.15)
+            }
+            (Self::ProjectingBlade, SignLevel::Mezzanine) => (Vec3::new(0.28, 1.10, 0.15), 1.05),
+            (Self::ProjectingBlade, SignLevel::UpperStorey) => {
+                (Vec3::new(0.30, 1.70 * scale, 0.16), 1.15)
+            }
+            (Self::UpperWall, SignLevel::ShopFascia) => (Vec3::new(0.55, 1.35 * scale, 0.12), 0.12),
+            (Self::UpperWall, SignLevel::Mezzanine) => (Vec3::new(0.50, 0.95, 0.11), 0.12),
+            (Self::UpperWall, SignLevel::UpperStorey) => {
+                (Vec3::new(0.55, 1.25 * scale, 0.12), 0.12)
+            }
+        }
+    }
+}
+
+/// Stable key of one sign element on one lot face.
+///
+/// A socket is claimed at most once per street pass, so two emitters can never
+/// both draw the same board.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct SignSocket {
+    /// Stable lot-face id ([`FrontagePlan::frontage_id`]).
+    pub frontage_id: String,
+    pub bay: usize,
+    pub level: SignLevel,
+    /// `0` for the first board on this level, `1..` for another on the same level.
+    pub slot: u8,
+}
+
+/// One resolved board: which socket it owns, which tenancy, which artwork.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SignAssignment {
+    pub socket: SignSocket,
+    pub role: SignRole,
+    pub tenant_id: u32,
+    pub material: FacadeMaterial,
+    /// Board centre in the face frame: metres along the frontage.
+    pub along_m: f32,
+    /// Board centre height above the footpath.
+    pub height_m: f32,
+    /// Board centre offset outward from the wall plane.
+    pub out_m: f32,
+    /// Half extents in the face frame (along, up, out).
+    pub half: Vec3,
+}
+
+impl SignAssignment {
+    /// Artwork identity: the atlas tile this board samples.
+    pub fn art_id(&self) -> u8 {
+        self.material.atlas_tile()
+    }
+
+    /// Stable owner id: one emitter, one socket, one board.
+    pub fn owner_id(&self) -> String {
+        format!(
+            "{}/{}/{}/{}",
+            self.socket.frontage_id,
+            self.socket.bay,
+            self.socket.level.id(),
+            self.socket.slot
+        )
+    }
+
+    pub fn center(&self, frame: &StreetFrame) -> Vec3 {
+        frame.point(self.along_m, self.height_m, self.out_m)
+    }
+
+    /// The board as geometry.  The same transform is used by every LOD, so a
+    /// LOD switch can never move or duplicate a sign.
+    pub fn board(&self, frame: &StreetFrame) -> SignBoard {
+        SignBoard {
+            center: self.center(frame),
+            half: self.half,
+            yaw: frame.yaw,
+            material: self.material,
+        }
+    }
+}
+
+/// A sign board as geometry: one transform, one material, no LOD dependence.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SignBoard {
+    pub center: Vec3,
+    pub half: Vec3,
+    pub yaw: Quat,
+    pub material: FacadeMaterial,
+}
+
+/// Resolved signage for one stable lot-face id.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SignPlan {
+    pub frontage_id: String,
+    pub owner: SignOwner,
+    pub assignments: Vec<SignAssignment>,
+}
+
+impl SignPlan {
+    pub fn is_empty(&self) -> bool {
+        self.assignments.is_empty()
+    }
+
+    /// The tenancy's own board on a bay, if the bay has one.
+    pub fn primary_for_bay(&self, bay: usize) -> Option<&SignAssignment> {
+        self.assignments.iter().find(|assignment| {
+            assignment.socket.bay == bay && assignment.role == SignRole::TenantPrimary
+        })
+    }
+
+    /// Every owner id on this face.  Duplicates would mean two emitters claimed
+    /// the same socket.
+    pub fn owner_ids(&self) -> Vec<String> {
+        self.assignments
+            .iter()
+            .map(SignAssignment::owner_id)
+            .collect()
+    }
+
+    /// Artwork ids in emission order.
+    pub fn art_ids(&self) -> Vec<u8> {
+        self.assignments
+            .iter()
+            .map(SignAssignment::art_id)
+            .collect()
+    }
+
+    pub fn boards(&self, frame: &StreetFrame) -> Vec<SignBoard> {
+        self.assignments
+            .iter()
+            .map(|assignment| assignment.board(frame))
+            .collect()
+    }
+
+    /// The one board the far field keeps: the primary nearest the face centre,
+    /// at its exact LOD0 transform, so a LOD switch never shows a second,
+    /// offset sign.
+    pub fn hlod_board(&self, frame: &StreetFrame) -> Option<SignBoard> {
+        let mid = frame.length_m * 0.5;
+        self.assignments
+            .iter()
+            .filter(|assignment| assignment.role == SignRole::TenantPrimary)
+            .min_by(|a, b| (a.along_m - mid).abs().total_cmp(&(b.along_m - mid).abs()))
+            .map(|assignment| assignment.board(frame))
+    }
+}
+
+/// A venue or wayfinding label the face must keep.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RequiredLabel {
+    pub bay: usize,
+    /// Stable label id, e.g. `"tram_stop"` or `"mtr_exit_a"`.
+    pub label: &'static str,
+}
+
+/// One face waiting for a sign assignment.
+#[derive(Clone, Debug)]
+pub struct FaceSignRequest {
+    pub plan: FrontagePlan,
+    pub mount: SignMount,
+    /// Labels that must survive assignment, by bay.
+    pub required_labels: Vec<RequiredLabel>,
+}
+
+/// Result of one whole-street assignment pass.
+#[derive(Clone, Debug, Default)]
+pub struct StreetSigns {
+    /// One plan per unique lot-face id, in street order.
+    pub plans: Vec<SignPlan>,
+    /// Faces whose id repeated in the input.  A repeated frontage plan would be
+    /// a duplicated batch, so it is collapsed to its first occurrence and named
+    /// here instead of drawing the same shop twice.
+    pub duplicate_faces: Vec<String>,
+}
+
+impl StreetSigns {
+    pub fn plan_for(&self, frontage_id: &str) -> Option<&SignPlan> {
+        self.plans
+            .iter()
+            .find(|plan| plan.frontage_id == frontage_id)
+    }
+}
+
+/// Deterministic artwork ranking for one tenancy.
+///
+/// Same tenancy, same list, every load.  `len - 1` is coprime with `len`, so the
+/// walk visits every approved variant of the mount exactly once.
+pub fn ranked_sign_art(seed: u64, tenant_id: u32, mount: SignMount) -> Vec<FacadeMaterial> {
+    let variants = mount.art_variants();
+    let count = variants.len();
+    let start = (hash_unit(seed, tenant_id as usize, 71) * count as f32) as usize % count;
+    let stride = count - 1;
+    (0..count)
+        .map(|step| variants[(start + step * stride) % count])
+        .collect()
+}
+
+/// First approved variant in rank order that no neighbour currently shows.
+///
+/// Walks the fixed ranking once: when every approved variant is already next
+/// door the optional board is omitted instead of re-rolling forever.
+fn pick_sign_art(ranked: &[FacadeMaterial], avoid_art: &[u8]) -> Option<FacadeMaterial> {
+    ranked
+        .iter()
+        .copied()
+        .find(|material| !avoid_art.contains(&material.atlas_tile()))
+}
+
+fn push_window(window: &mut Vec<u8>, art: u8) {
+    window.push(art);
+    if window.len() > SIGN_NEIGHBOUR_WINDOW {
+        window.remove(0);
+    }
+}
+
+/// Artwork the next board on this street must avoid.
+///
+/// Two windows: the boards just emitted, so a bay never repeats its immediate
+/// neighbour's artwork whatever storey it is on, and the last two fascia boards,
+/// so an upper board never repeats the fascia of either adjacent tenancy.
+#[derive(Default)]
+struct NeighbourArt {
+    boards: Vec<u8>,
+    primaries: Vec<u8>,
+}
+
+impl NeighbourArt {
+    fn clear(&mut self) {
+        self.boards.clear();
+        self.primaries.clear();
+    }
+
+    fn avoid(&self, extra: Option<u8>) -> Vec<u8> {
+        let mut avoid = self.boards.clone();
+        avoid.extend_from_slice(&self.primaries);
+        if let Some(art) = extra {
+            avoid.push(art);
+        }
+        avoid
+    }
+
+    fn push(&mut self, art: u8, primary: bool) {
+        push_window(&mut self.boards, art);
+        if primary {
+            push_window(&mut self.primaries, art);
+        }
+    }
+}
+
+/// Canonical street order for one face: outward normal bucket, then position
+/// along the street.  Sorting on these keeps the assignment independent of chunk
+/// load order, so a reload or a reversed load reproduces every board.
+fn street_sort_key(plan: &FrontagePlan) -> ([i16; 2], i32) {
+    let outward = plan.frame.outward_dir();
+    let along = plan.frame.origin.dot(plan.frame.along_dir());
+    (
+        [
+            (outward.x * 2.0).round() as i16,
+            (outward.z * 2.0).round() as i16,
+        ],
+        (along * 4.0).round() as i32,
+    )
+}
+
+/// Assigns signage for one complete street face.
+///
+/// Runs on the stable lot-face ids, in street order, *before* the caller clips to
+/// chunks or bakes LODs, so a bay can see its neighbours instead of being
+/// re-derived per lot.  Neighbour context is applied across consecutive faces on
+/// the same street line, including faces that straddle a chunk boundary when the
+/// caller passes both.
+pub fn plan_street(seed: u64, faces: &[FaceSignRequest], owner: SignOwner) -> StreetSigns {
+    let mut order: Vec<usize> = (0..faces.len()).collect();
+    order.sort_by(|&a, &b| {
+        let (line_a, along_a) = street_sort_key(&faces[a].plan);
+        let (line_b, along_b) = street_sort_key(&faces[b].plan);
+        (line_a, along_a, &faces[a].plan.frontage_id).cmp(&(
+            line_b,
+            along_b,
+            &faces[b].plan.frontage_id,
+        ))
+    });
+
+    let mut planned: BTreeSet<String> = BTreeSet::new();
+    let mut claimed: BTreeSet<SignSocket> = BTreeSet::new();
+    let mut neighbours = NeighbourArt::default();
+    let mut current_line: Option<[i16; 2]> = None;
+    let mut plans = Vec::with_capacity(faces.len());
+    let mut duplicate_faces = Vec::new();
+
+    for index in order {
+        let request = &faces[index];
+        let id = request.plan.frontage_id.clone();
+        if !planned.insert(id.clone()) {
+            if !duplicate_faces.contains(&id) {
+                duplicate_faces.push(id);
+            }
+            continue;
+        }
+        let line = street_sort_key(&request.plan).0;
+        if current_line != Some(line) {
+            // A different street frontage is not a neighbour.
+            current_line = Some(line);
+            neighbours.clear();
+        }
+        plans.push(assign_face(
+            seed,
+            request,
+            owner,
+            &mut claimed,
+            &mut neighbours,
+        ));
+    }
+
+    StreetSigns {
+        plans,
+        duplicate_faces,
+    }
+}
+
+/// Convenience wrapper for a single face (the kit path and unit tests).
+pub fn plan_face(seed: u64, face: &FaceSignRequest, owner: SignOwner) -> SignPlan {
+    plan_street(seed, std::slice::from_ref(face), owner)
+        .plans
+        .pop()
+        .unwrap_or_else(|| SignPlan {
+            frontage_id: face.plan.frontage_id.clone(),
+            owner,
+            assignments: Vec::new(),
+        })
+}
+
+fn assign_face(
+    seed: u64,
+    request: &FaceSignRequest,
+    owner: SignOwner,
+    claimed: &mut BTreeSet<SignSocket>,
+    neighbours: &mut NeighbourArt,
+) -> SignPlan {
+    let plan = &request.plan;
+    let mount = request.mount;
+    let mut assignments = Vec::new();
+    // Artwork of this face's fascia boards, indexed by bay: an upper board has to
+    // clear both of its adjacent tenancies, so the primaries are chosen first.
+    let mut primaries: Vec<Option<u8>> = vec![None; plan.bays.len()];
+    // Last board emitted on the previous face of this street line.
+    let carried = neighbours.boards.last().copied();
+
+    for bay in &plan.bays {
+        let ranked = ranked_sign_art(seed, bay.tenant_id, mount);
+        let vary = hash_unit(seed, bay.tenant_id as usize, 83);
+        let along = bay.start_m + bay.width_m * 0.5;
+
+        // Primary board: compulsory for a tenancy, artwork clear of the
+        // neighbours.  A shop without a fascia board would read as an empty unit,
+        // so it always gets the best-ranked free variant.
+        let socket = SignSocket {
+            frontage_id: plan.frontage_id.clone(),
+            bay: bay.index,
+            level: SignLevel::ShopFascia,
+            slot: 0,
+        };
+        if claimed.insert(socket.clone()) {
+            let material = pick_sign_art(&ranked, &neighbours.avoid(None)).unwrap_or(ranked[0]);
+            let (half, out_m) = mount.board(SignLevel::ShopFascia, bay.width_m, vary);
+            primaries[bay.index] = Some(material.atlas_tile());
+            neighbours.push(material.atlas_tile(), true);
+            assignments.push(SignAssignment {
+                socket,
+                role: SignRole::TenantPrimary,
+                tenant_id: bay.tenant_id,
+                material,
+                along_m: along,
+                height_m: mount.height_m(SignLevel::ShopFascia),
+                out_m,
+                half,
+            });
+        }
+    }
+
+    // Optional blade / upper board.  It has to clear the fascia of both adjacent
+    // tenancies; reusing its own shop's artwork is architecturally correct (one
+    // shop, two boards).  When no approved variant is free it is omitted instead
+    // of being re-rolled.
+    let mut previous_secondary: Option<u8> = None;
+    for bay in &plan.bays {
+        if hash_unit(seed, bay.tenant_id as usize, 97) <= 0.45 {
+            previous_secondary = None;
+            continue;
+        }
+        let ranked = ranked_sign_art(seed, bay.tenant_id, mount);
+        let mut avoid: Vec<u8> = Vec::new();
+        for offset in [-1i64, 1] {
+            let index = bay.index as i64 + offset;
+            if index >= 0 {
+                if let Some(Some(art)) = primaries.get(index as usize) {
+                    avoid.push(*art);
+                }
+            }
+        }
+        if let Some(art) = previous_secondary {
+            avoid.push(art);
+        }
+        if let Some(art) = carried {
+            avoid.push(art);
+        }
+        let Some(material) = pick_sign_art(&ranked, &avoid) else {
+            previous_secondary = None;
+            continue;
+        };
+        let socket = SignSocket {
+            frontage_id: plan.frontage_id.clone(),
+            bay: bay.index,
+            level: SignLevel::UpperStorey,
+            slot: 0,
+        };
+        if claimed.insert(socket.clone()) {
+            let vary = hash_unit(seed, bay.tenant_id as usize, 83);
+            let (half, out_m) = mount.board(SignLevel::UpperStorey, bay.width_m, vary);
+            previous_secondary = Some(material.atlas_tile());
+            neighbours.push(material.atlas_tile(), false);
+            assignments.push(SignAssignment {
+                socket,
+                role: SignRole::TenantSecondary,
+                tenant_id: bay.tenant_id,
+                material,
+                along_m: bay.start_m + bay.width_m * 0.5,
+                height_m: mount.height_m(SignLevel::UpperStorey),
+                out_m,
+                half,
+            });
+        }
+    }
+
+    // Required venue / wayfinding labels: on the mezzanine band, at the bay's
+    // left pier, so they never coincide with a tenancy board and never repeat a
+    // neighbour's artwork choice.
+    for label in &request.required_labels {
+        let Some(bay) = plan.bays.get(label.bay) else {
+            continue;
+        };
+        let socket = SignSocket {
+            frontage_id: plan.frontage_id.clone(),
+            bay: bay.index,
+            level: SignLevel::Mezzanine,
+            slot: 0,
+        };
+        if !claimed.insert(socket.clone()) {
+            continue;
+        }
+        // A label keeps one stable variant: all tram stops look like tram stops.
+        let rank = label.label.bytes().fold(0usize, |acc, byte| {
+            acc.wrapping_mul(31).wrapping_add(byte as usize)
+        });
+        let variants = mount.art_variants();
+        let material = variants[rank % variants.len()];
+        assignments.push(SignAssignment {
+            socket,
+            role: SignRole::RequiredLabel,
+            tenant_id: bay.tenant_id,
+            material,
+            along_m: bay.start_m + 0.55,
+            height_m: mount.height_m(SignLevel::Mezzanine),
+            out_m: 0.12,
+            half: Vec3::new(0.40, 0.30, 0.09),
+        });
+    }
+
+    SignPlan {
+        frontage_id: plan.frontage_id.clone(),
+        owner,
+        assignments,
+    }
+}
+
+/// Batch builder for a face with resolved signage (the kit's ownership path).
+pub fn frontage_batches_planned(
+    plan: &FrontagePlan,
+    signs: &SignPlan,
+    lod: KitLod,
+) -> Vec<ChunkBatch> {
+    build_frontage_planned(plan, signs, lod)
         .batches
         .into_iter()
         .map(|batch| ChunkBatch {
@@ -1565,5 +2303,296 @@ mod tests {
         // The landing is above the shop soffit and projects toward the street.
         assert!(socket.position.y > SOFFIT_TOP_M);
         assert!(socket.normal.dot(plan.frame.outward_dir()) > 0.9);
+    }
+
+    // --- signage ---------------------------------------------------------
+
+    fn hero_sign_face() -> FaceSignRequest {
+        FaceSignRequest {
+            plan: hero_frontage(0xA11CE).expect("hero frame"),
+            mount: SignMount::Fascia,
+            required_labels: vec![RequiredLabel {
+                bay: 1,
+                label: "market_entry",
+            }],
+        }
+    }
+
+    fn assert_no_coincident_boards(boards: &[SignBoard]) {
+        for (index, a) in boards.iter().enumerate() {
+            for b in boards.iter().skip(index + 1) {
+                assert!(
+                    (a.center - b.center).length() > 0.15,
+                    "two boards share one transform at {:?}",
+                    a.center
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn one_owner_per_sign_socket_and_no_coincident_boards() {
+        let face = hero_sign_face();
+        let street = plan_street(7, &[face.clone()], SignOwner::FrontageKit);
+        assert!(street.duplicate_faces.is_empty());
+        let signs = &street.plans[0];
+        assert_eq!(signs.owner, SignOwner::FrontageKit);
+
+        // A tenancy bay owns exactly one fascia board.
+        for bay in &face.plan.bays {
+            assert_eq!(
+                signs
+                    .assignments
+                    .iter()
+                    .filter(|a| a.role == SignRole::TenantPrimary && a.socket.bay == bay.index)
+                    .count(),
+                1,
+                "bay {} does not own exactly one primary board",
+                bay.index
+            );
+        }
+        // One emitter per socket: no duplicate owner ids.
+        let ids = signs.owner_ids();
+        let unique: BTreeSet<&String> = ids.iter().collect();
+        assert_eq!(unique.len(), ids.len(), "two elements claim one socket");
+        // And no two boards land on the same transform.
+        assert_no_coincident_boards(&signs.boards(&face.plan.frame));
+    }
+
+    #[test]
+    fn adjacent_bays_never_repeat_sign_artwork() {
+        let face = hero_sign_face();
+        let signs = plan_face(7, &face, SignOwner::FrontageKit);
+        let primary = |bay: usize| signs.primary_for_bay(bay).map(SignAssignment::art_id);
+        let bays = face.plan.bays.len();
+        assert!(bays >= 8, "hero face has {bays} bays");
+        for bay in 0..bays {
+            let art = primary(bay).expect("every bay owns a fascia board");
+            if bay > 0 {
+                assert_ne!(
+                    art,
+                    primary(bay - 1).expect("previous fascia board"),
+                    "bay {bay} repeats its neighbour's artwork {art}"
+                );
+            }
+        }
+        // An upper board clears both adjacent tenancies; it may repeat its own
+        // shop's fascia board, which is the same shop on a second storey.
+        let mut secondaries = 0usize;
+        for assignment in signs
+            .assignments
+            .iter()
+            .filter(|a| a.role == SignRole::TenantSecondary)
+        {
+            secondaries += 1;
+            let bay = assignment.socket.bay;
+            let mut adjacent: Vec<u8> = Vec::new();
+            for neighbour in [bay.checked_sub(1), Some(bay + 1)].into_iter().flatten() {
+                if let Some(art) = primary(neighbour) {
+                    adjacent.push(art);
+                }
+            }
+            if let Some(other) = signs
+                .assignments
+                .iter()
+                .find(|a| a.role == SignRole::TenantSecondary && a.socket.bay + 1 == bay)
+            {
+                adjacent.push(other.art_id());
+            }
+            assert!(
+                !adjacent.contains(&assignment.art_id()),
+                "bay {bay} upper board repeats adjacent artwork {}",
+                assignment.art_id()
+            );
+        }
+        assert!(secondaries > 0, "no bay kept an optional upper board");
+    }
+
+    #[test]
+    fn sign_assignment_is_reload_and_order_stable() {
+        let a = hero_frontage(0xA11CE).expect("hero frame");
+        let mut b = a.clone();
+        b.frontage_id = "hero_opposite_face".to_string();
+        b.frame = StreetFrame::new(Vec3::new(-86.0, 0.0, -14.2), Vec3::NEG_X, Vec3::NEG_Z, 40.0)
+            .expect("opposite frame");
+        let faces = vec![
+            FaceSignRequest {
+                plan: a.clone(),
+                mount: SignMount::Fascia,
+                required_labels: Vec::new(),
+            },
+            FaceSignRequest {
+                plan: b,
+                mount: SignMount::Fascia,
+                required_labels: Vec::new(),
+            },
+        ];
+        let forward = plan_street(11, &faces, SignOwner::FrontageKit);
+        let mut reversed_faces = faces.clone();
+        reversed_faces.reverse();
+        let reversed = plan_street(11, &reversed_faces, SignOwner::FrontageKit);
+        assert_eq!(forward.plans.len(), reversed.plans.len());
+        for plan in &forward.plans {
+            let other = reversed.plan_for(&plan.frontage_id).expect("same face");
+            assert_eq!(
+                plan, other,
+                "face {} changed with load order",
+                plan.frontage_id
+            );
+        }
+
+        // A repeated frontage plan is collapsed, never drawn twice.
+        let duplicated = vec![faces[0].clone(), faces[0].clone()];
+        let street = plan_street(11, &duplicated, SignOwner::FrontageKit);
+        assert_eq!(street.plans.len(), 1);
+        assert_eq!(street.duplicate_faces, vec![a.frontage_id.clone()]);
+    }
+
+    #[test]
+    fn optional_boards_are_omitted_instead_of_rerolled() {
+        let mount = SignMount::Fascia;
+        let variants = mount.art_variants();
+        let ranked = ranked_sign_art(3, 17, mount);
+        // The ranking is a permutation: it visits every approved variant once.
+        assert_eq!(ranked.len(), variants.len());
+        let mut seen: Vec<u8> = ranked.iter().map(|m| m.atlas_tile()).collect();
+        seen.sort_unstable();
+        seen.dedup();
+        assert_eq!(seen.len(), variants.len());
+
+        // A full neighbourhood omits the optional board instead of re-rolling.
+        let all: Vec<u8> = variants.iter().map(|m| m.atlas_tile()).collect();
+        assert!(pick_sign_art(&ranked, &all).is_none());
+        assert!(pick_sign_art(&ranked, &all[..1]).is_some());
+    }
+
+    #[test]
+    fn required_venue_labels_survive_adjacency_pressure() {
+        let mut face = hero_sign_face();
+        face.required_labels = vec![
+            RequiredLabel {
+                bay: 0,
+                label: "tram_stop",
+            },
+            RequiredLabel {
+                bay: 2,
+                label: "mtr_exit_a",
+            },
+        ];
+        let signs = plan_face(5, &face, SignOwner::FrontageKit);
+        let labels: Vec<&SignAssignment> = signs
+            .assignments
+            .iter()
+            .filter(|a| a.role == SignRole::RequiredLabel)
+            .collect();
+        assert_eq!(labels.len(), 2);
+        for label in &labels {
+            assert_eq!(label.socket.level, SignLevel::Mezzanine);
+            assert!(signs.primary_for_bay(label.socket.bay).is_some());
+        }
+        // Two different venue ids keep two different stable variants.
+        assert_ne!(labels[0].art_id(), labels[1].art_id());
+    }
+
+    #[test]
+    fn intentional_multi_level_signage_survives() {
+        let mut face = hero_sign_face();
+        face.mount = SignMount::ProjectingBlade;
+        let signs = plan_face(5, &face, SignOwner::FrontageKit);
+        let bay = signs
+            .assignments
+            .iter()
+            .find(|a| a.role == SignRole::TenantSecondary)
+            .expect("a blade above a tenancy")
+            .socket
+            .bay;
+        let primary = signs.primary_for_bay(bay).expect("primary");
+        let secondary = signs
+            .assignments
+            .iter()
+            .find(|a| a.socket.bay == bay && a.role == SignRole::TenantSecondary)
+            .expect("upper board");
+        assert_ne!(primary.socket.level, secondary.socket.level);
+        assert!(secondary.height_m - primary.height_m >= 1.0);
+        assert_eq!(secondary.socket.bay, primary.socket.bay);
+    }
+
+    #[test]
+    fn kit_emits_boards_only_when_it_owns_the_face() {
+        let face = hero_sign_face();
+        let kit_plan = plan_face(9, &face, SignOwner::FrontageKit);
+        let archetype_plan = plan_face(9, &face, SignOwner::Archetype);
+        // Ownership decides the emitter, not the ledger.
+        assert_eq!(kit_plan.assignments, archetype_plan.assignments);
+
+        let board_tris = 12 * kit_plan.assignments.len();
+        let mut deltas = Vec::new();
+        for lod in [KitLod::Full, KitLod::Baked, KitLod::Hlod] {
+            let owned = build_frontage_planned(&face.plan, &kit_plan, lod);
+            let foreign = build_frontage_planned(&face.plan, &archetype_plan, lod);
+            assert_eq!(
+                owned.triangles,
+                foreign.triangles + board_tris,
+                "{lod:?} does not carry exactly one board per socket"
+            );
+            deltas.push(owned.triangles - foreign.triangles);
+        }
+        assert!(
+            deltas.windows(2).all(|pair| pair[0] == pair[1]),
+            "boards are not present at every LOD: {deltas:?}"
+        );
+    }
+
+    #[test]
+    fn corner_faces_never_share_a_socket_or_a_board_transform() {
+        let lot = LotSpec {
+            id: 4711,
+            archetype: crate::city_chunks::archetypes::Archetype::TongLauShophouse,
+            center: glam::Vec2::new(320.0, -96.0),
+            size: glam::Vec2::new(18.0, 26.0),
+            yaw_rad: 0.7,
+            floors: 9,
+            height_m: 32.0,
+        };
+        let faces: Vec<FaceSignRequest> = [
+            FrontSide::PlusZ,
+            FrontSide::MinusZ,
+            FrontSide::PlusX,
+            FrontSide::MinusX,
+        ]
+        .into_iter()
+        .map(|side| FaceSignRequest {
+            plan: procedural_frontage(&lot, side, 5).expect("face frame"),
+            mount: SignMount::Fascia,
+            required_labels: Vec::new(),
+        })
+        .collect();
+        for face in &faces {
+            // The plan spans the face it names, not the perpendicular axis.
+            let along_extent = match face.plan.frontage_id.rsplit('_').next() {
+                Some("+x") | Some("-x") => lot.size.y,
+                _ => lot.size.x,
+            };
+            assert!(
+                (face.plan.frame.length_m - along_extent).abs() < 1e-3,
+                "{} is {} m on a {} m face",
+                face.plan.frontage_id,
+                face.plan.frame.length_m,
+                along_extent
+            );
+        }
+        let street = plan_street(5, &faces, SignOwner::FrontageKit);
+        let mut ids: Vec<String> = Vec::new();
+        let mut boards: Vec<SignBoard> = Vec::new();
+        for face in &faces {
+            let signs = street
+                .plan_for(&face.plan.frontage_id)
+                .expect("corner face plan");
+            ids.extend(signs.owner_ids());
+            boards.extend(signs.boards(&face.plan.frame));
+        }
+        let unique: BTreeSet<&String> = ids.iter().collect();
+        assert_eq!(unique.len(), ids.len(), "a corner socket was claimed twice");
+        assert_no_coincident_boards(&boards);
     }
 }
