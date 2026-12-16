@@ -7,14 +7,16 @@ regenerated [v024_world_fixture.json](../../assets/maps/hk_downtown/v024_world_f
 
 | item | value |
 |---|---|
-| world digest | `18b33c0b1ef39940` |
-| fixture SHA-256 | `634e296d1a4b46d2f5c19230ce251cf290a30a29eaf9303f2debef98619532e5` |
+| world digest | `12a31ef35868c314` |
+| fixture SHA-256 | `e65caf777de66bb7b5b90b378bd934a3a7d7af60ef74b209b4a25ddb3fbb76be` |
 | W3 parcels | **142** (137 street-frontage + 5 landmarks) |
 | chunks with new frontage | **35 / 49** buildable chunks; 7 waterfront chunks stay open; 2 chunk(s) lack headroom below 44%; 9 have no free lane-facing strip; the signed seam is untouched |
 | covered buildable frontage | **4464 m → 7601 m** of 32896 m (13.6% → **23.1%**) |
 | usable entrances | **197 → 339** |
 | mean longest blank frontage | **75.5 m → 70.2 m** (buildable chunks) |
 | footprint cap | 44% (D6 band stays ≤45%; one legacy chunk is already 50.7% and receives no massing) |
+| generated street network | **778 lane runs / 40,759 m** meshed (was 0 m outside Des Voeux), **190 flyover deck spans**, **180,886 road tris** |
+| street draw budget | **8 submissions** (4 hero + 4 merged road meshes) and high batches still **63 ≤ 64** |
 
 ## 1. Seam vs trial audit
 
@@ -46,14 +48,36 @@ buildable street edge — blocks sat on a jittered lattice with no street facing
 4 contiguous parcels, lifting coverage to 25.1% and entrances to
 10; the longest blank drops 56 → 48 m.
 
-**Roads on the minimap, unreadable on foot.** Only the compiled Des Voeux corridor has a street
-ribbon mesh. Every other lane in the city — including the elevated `Rumsey Street Flyover`
-(metamap y≈6.5) — is drawn by the minimap but has no kerb, surface or sidewalk underfoot. That is
-100% of the non-Des-Voeux lane metres in both chunks. W3 keeps the flyover's ground envelope clear
-so the existing elevation stays usable later, but deck geometry needs `street_net.rs`/`mod.rs` and
-is outside this workstream's write set (handoff note below).
+**Roads that were minimap-only.** At v0.2.4 only the compiled Des Voeux corridor had a street
+ribbon mesh; every other lane in the city — including the elevated `Rumsey Street Flyover`
+(metamap y≈6.5) — was drawn by the minimap but had no kerb, surface or sidewalk underfoot. That was
+100% of the non-Des-Voeux lane metres in both chunks. v0.2.5 now meshes all of it (see §2), so the
+audit column below keeps its honest "was minimap-only" measurement while the geometry is covered.
 
-## 2. District massing rules
+## 2. Generated street network (v0.2.5)
+
+The compiled hero ribbon is one authored `StreetSpec`. Everything else is generated from the
+metamap with the same section language, in `street_net::build_lane_meshes`:
+
+| item | value |
+|---|---|
+| lane runs meshed | **778** (split where a lane crosses the Des Voeux corridor) |
+| centreline metres | **40,759 m** vs 40,873 m audited as minimap-only (99.7%) |
+| carriageway | wet-HK asphalt, metre UVs (`u = station/4`), same material as Des Voeux |
+| kerb + footpath | 0.12 m granite curb + 2.4 m paving band, skipped where another lane owns the space |
+| merging | one asphalt, one paving, one curb and one bridge mesh for the whole city |
+| triangles | 41,048 asphalt + 55,138 paving + 81,304 curb + 3,396 bridge = **180,886** |
+| draws | **4** generated submissions; hero 4; total 8 << 64 |
+| flyover | **190 deck spans**, top **6.50 m**, underside **5.50 m** (1.0 m thick), piers every 24 m |
+| deck colliders | published as `bridge_deck` / `bridge_pier`; a ramp within 2 m of grade is solid to the street so no box starts between 0 and 1 m |
+| ground query | `Street` stays at grade under the deck; `Bridge` returns 6.50 on the deck, so a tyre and a foot agree on their own layer |
+
+Junction handling matches the hero rule as closely as a runtime network allows: crossing surfaces
+get sub-centimetre per-lane offsets instead of z-fighting, and sharp turns get a corner patch
+instead of a wedge. No lane-facing segment is left unmeshed; the coverage test rasterises the
+actual asphalt triangles and walks every 2 m sample of every run against them.
+
+## 3. District massing rules
 
 Five rules, one per district. All share one metric contract: a parcel must be fully inside its
 chunk with a 5 m boundary margin, clear of the coarse buildable mask, clear of every lane by at
@@ -75,7 +99,7 @@ and preferred archetypes differ.
 - Archetypes are filtered to facade materials already present in that chunk, so densifying never raises the far-field batch budget.
 - No bridge or overpass is invented. The only elevated layer (Rumsey Street Flyover) is excluded from the massing mask and left as an open undercroft.
 
-## 3. Skyline landmarks
+## 4. Skyline landmarks
 
 | id | district | chunk | centre (x,z) | height | archetype |
 |---|---|---|---:|---:|---|
@@ -88,13 +112,13 @@ and preferred archetypes differ.
 Each landmark is the tallest parcel W3 adds to its chunk, resolves from its stable id via
 `resolve_world_anchor`, and is verified not to overlap a base parcel, facility or authored anchor.
 
-## 4. Density / frontage table (all sampled chunks)
+## 5. Density / frontage table (all sampled chunks)
 
 Eligible area is the D6 4 m-cell buildable land; excluded area is the rest of the 16,384 m2 chunk
 (roads, sidewalks, water, plazas). "Covered" counts 1 m frontage samples within 2 m of a facade.
 Waterfront chunks are published with 0 eligible land. Rows are ordered south→north, west→east.
 
-| chunk | district | eligible m2 | excluded m2 | buildable frontage m | covered frontage base → now | longest blank m base → now | entrances base → now | tall buildings ≥80 m | boundary links | minimap-only lane m | W3 parcels |
+| chunk | district | eligible m2 | excluded m2 | buildable frontage m | covered frontage base → now | longest blank m base → now | entrances base → now | tall buildings ≥80 m | boundary links | generated ribbon m (was minimap-only) | W3 parcels |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | (-3,-2) | sheung_wan | 5760 | 10624 | 817 | 12.7% → 25.1% | 56 → 48 | 6 → 10 | 1 | 2 | 1308 | 4 |
 | (-2,-2) | sheung_wan | 5440 | 10944 | 789 | 12.4% → 20.0% | 36 → 36 | 7 → 9 | 1 | 3 | 1340 | 2 |
@@ -153,7 +177,7 @@ Waterfront chunks are published with 0 eligible land. Rows are ordered south→n
 | (5,3) | mid_levels | 10240 | 6144 | 896 | 13.8% → 16.1% | 128 → 128 | 7 → 8 | 3 | 4 | 384 | 1 |
 | (6,3) | mid_levels | 12288 | 4096 | 256 | 14.1% → 21.9% | 42 → 42 | 2 → 3 | 1 | 2 | 256 | 1 |
 
-## 5. Routes across the boundary
+## 6. Routes across the boundary
 
 Both routes are published in the fixture (`routes`) and checked by
 `w3_walk_and_taxi_routes_cross_the_hero_boundary`.
@@ -169,13 +193,13 @@ within 4 m of a published lane centreline for its full length and is clear of ev
 [plan_view.svg](plan_view.svg) is the same evidence as a top-down generated plan: base/D6 parcels,
 W3 parcels, open facilities, both routes and the landmark markers over the canonical lane network.
 
-## 6. Preservation and determinism evidence
+## 7. Preservation and determinism evidence
 
 | check | result |
 |---|---|
 | `cargo test -p GTCSA --bin GTCSA` | **458 passed, 0 failed** |
 | `python3 tools/build_hk_chunks.py --check` | passed: 49 buildable chunks, footprint 24.0–50.7%, 55 facilities, 1 legacy over-density exception |
-| `GTCSA_REGEN_WORLD_FIXTURE=1` twice + `cargo clean -p GTCSA` rebuild | fixture SHA-256 `634e296d1a4b46d2…` identical all three times; digest `18b33c0b1ef39940` |
+| `GTCSA_REGEN_WORLD_FIXTURE=1` twice + `cargo clean -p GTCSA` rebuild | fixture SHA-256 `e65caf777de66bb7…` identical all three times; digest `12a31ef35868c314` |
 | `two_clean_compiles_produce_identical_digests` / `w3_regeneration_is_deterministic_for_massing_and_frontage` | pass |
 | `w3_massing_parcels_extend_blocks_and_stay_clear` | no parcel overlaps a lot, lane, anchor or chunk edge; no isolated parcel |
 | `w3_landmarks_anchor_five_district_skylines` | 5/5 resolve; one per district |
@@ -185,14 +209,19 @@ W3 parcels, open facilities, both routes and the landmark markers over the canon
 | `minimap_lots_route_through_the_compiled_world` | minimap still draws 601 lots / 60 districts / 7 markers |
 | `chunk_coverage_is_sixty_chunks_with_no_gaps` | every chunk HLOD stays ≤ 1500 tris |
 | `expansion_high_detail_switches_before_the_street_budget_breaks` | worst high-batch submissions **63 ≤ 64** |
+| `generated_road_meshes_cover_every_minimap_only_lane_segment` | every 2 m sample of all 778 runs has asphalt; every chunk with minimap-only metres has a ribbon |
+| `flyover_deck_has_an_underside_and_its_own_walkable_layer` | top 6.50 / underside 5.50, Bridge query 6.50, Street query 0 under the deck, published deck collider agrees |
+| `generated_roads_keep_the_street_draw_budget` | 4 merged road groups (8 street submissions), high batches still ≤ 64 |
+| `generated_road_meshes_regenerate_identically` | two builds byte-identical for all four meshes |
 
 Runtime smoke from the capture run:
-`[city] hk_city chunks=56 authored=4 lots=601 batches=369 hlod_meshes=56 hlod_tris=60896 high_tris=111804`,
-`ground colliders ground=229 backstop=1 buildings=647 total=877`, `[minimap] roads=421 buildings=601 districts=60 markers=7`,
-`[vehicle] parked registered=87 active=24`, `world_draws=1938`. Collider and lot counts grow only by
-the new parcels; ground, backstop, stop, socket, parking, draw and route counts are unchanged.
+`[city] hk_city chunks=56 authored=4 lots=601 batches=369 hlod_meshes=56 hlod_tris=60896 high_tris=111804 road_tris=180886`,
+`ground colliders ground=229 backstop=1 buildings=837 total=1067`, `[minimap] roads=421 buildings=601 districts=60 markers=7`,
+`[vehicle] parked registered=87 active=24`. Buildings rise by the 190 deck/pier boxes; ground,
+backstop, stop, socket, parking, draw and route counts are unchanged, and `world_draws` stays 1938
+because the road network merges into four submissions.
 
-## 7. Captures (pedestrian height, 1.9 m eye)
+## 8. Captures (pedestrian height, 1.9 m eye)
 
 Rendered with the wgpu 31 build against **lavapipe (software Vulkan)** inside the container, so
 lighting and materials may differ from a real GPU. All three are 1024×576.
@@ -203,16 +232,17 @@ lighting and materials may differ from a real GPU. All three are 1024×576.
 | [near_generated_block.png](near_generated_block.png) | `--cam-pos -258,1.9,-120 --cam-yaw 3.1416` | Rumsey Street inside the trial chunk: continuous street wall, varied rooflines, flyover corridor ahead |
 | [non_adjacent_wan_chai.png](non_adjacent_wan_chai.png) | `--cam-pos 786,1.9,-37.9 --cam-yaw 1.571` | Wan Chai `(6,-1)`: new 52%-covered frontage run, arcade canopy, skyline behind |
 
-The captures also show the remaining gap honestly: in generated districts the ground is a plate
-with no kerb or road ribbon, because only the Des Voeux corridor is compiled to street geometry.
+The captures now show asphalt, kerbs and footpaths in the generated districts; only the lane
+texture and lighting differ from the authored Des Voeux corridor because the same materials are
+sampled with metre UVs.
 
-## 8. Handoff / limits
+## 9. Remaining limits
 
-1. **Street ribbons outside Des Voeux** — `street_net.rs` and `city_chunks/mod.rs` only mesh the
-   compiled corridor. Every other lane (including the Rumsey flyover) is minimap-only. W3 measures
-   it (`minimap_only_road_m`) but cannot fix it from its write set.
-2. **Flyover deck** — the metamap carries an elevation (y≈6.5) but no deck mesh; W3 preserves its
-   footprint and adds no fake overpass.
+1. **Flyover dressing** — the deck is a plain 1.0 m box with fascia and piers; there are no
+   guardrails or expansion joints. The metamap has no guardrail layer, so inventing one would be
+   new schema.
+2. **Junction stitching** — crossings use sub-centimetre surface offsets rather than explicit
+   junction ownership polygons; the hero corridor keeps its authored trim/ownership.
 3. **Budget coupling** — massing is capped at 44% footprint, 10 parcels/chunk, and by the existing
    HLOD (1500 tris) and 64-submission draw budgets. Reusing only facade materials already in the
    chunk is what keeps the draw budget at 63.

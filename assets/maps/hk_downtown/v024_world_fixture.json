@@ -4828,6 +4828,2856 @@
       "kind": "facility_envelope",
       "layer": "street",
       "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        2.609,
+        272.96
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        2.727,
+        274.88
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        2.845,
+        276.8
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        2.963,
+        278.72
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        3.081,
+        280.64
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        3.199,
+        282.56
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        3.317,
+        284.48
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        3.435,
+        286.4
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        3.553,
+        288.32
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        3.671,
+        290.24
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        3.789,
+        292.16
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        3.907,
+        294.08
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        4.025,
+        296.0
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        4.143,
+        297.92
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        4.261,
+        299.84
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        4.379,
+        301.76
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        4.497,
+        303.68
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        4.615,
+        305.6
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        4.733,
+        307.52
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        4.851,
+        309.44
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        4.969,
+        311.36
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        5.087,
+        313.28
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        5.205,
+        315.2
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        5.323,
+        317.12
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.0,
+        5.441,
+        319.04
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        2.609,
+        272.96
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        2.727,
+        274.88
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        2.845,
+        276.8
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        2.963,
+        278.72
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        3.081,
+        280.64
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        3.199,
+        282.56
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        3.317,
+        284.48
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        3.435,
+        286.4
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        3.553,
+        288.32
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        3.671,
+        290.24
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        3.789,
+        292.16
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        3.907,
+        294.08
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        4.025,
+        296.0
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        4.143,
+        297.92
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        4.261,
+        299.84
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        4.379,
+        301.76
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        4.497,
+        303.68
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        4.615,
+        305.6
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        4.733,
+        307.52
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        4.851,
+        309.44
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        4.969,
+        311.36
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        5.087,
+        313.28
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        5.205,
+        315.2
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        5.323,
+        317.12
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -280.0,
+        5.441,
+        319.04
+      ],
+      "half": [
+        0.96,
+        0.5,
+        1.2
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -315.2941,
+        0.4779,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.4779,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -313.4118,
+        0.6691,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.6691,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -311.5294,
+        0.8603,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.8603,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -309.6471,
+        1.6029,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -307.7647,
+        1.9853,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -305.8824,
+        2.3676,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -304.0,
+        2.75,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -302.1176,
+        3.1324,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -300.2353,
+        3.5147,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -298.353,
+        3.8971,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -296.4706,
+        4.2794,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -294.5883,
+        4.6618,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -292.7059,
+        5.0441,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -290.8235,
+        5.4265,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -288.9412,
+        5.8088,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -287.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -285.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -283.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -281.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -279.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -277.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -275.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -273.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -271.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -269.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -267.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -265.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -263.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -261.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "shared_boundary"
+    },
+    {
+      "center": [
+        -259.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "shared_boundary"
+    },
+    {
+      "center": [
+        -257.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "shared_boundary"
+    },
+    {
+      "center": [
+        -255.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "shared_boundary"
+    },
+    {
+      "center": [
+        -253.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "shared_boundary"
+    },
+    {
+      "center": [
+        -251.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "shared_boundary"
+    },
+    {
+      "center": [
+        -249.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -247.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -245.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -243.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -241.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -239.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -237.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -235.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -233.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -231.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -229.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -227.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -225.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -223.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -221.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -219.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -217.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -215.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -213.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -211.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -209.0,
+        6.0,
+        -181.8
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -207.0588,
+        5.8088,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -205.1765,
+        5.4265,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -203.2941,
+        5.0441,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -201.4118,
+        4.6618,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -199.5294,
+        4.2794,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -197.6471,
+        3.8971,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -195.7647,
+        3.5147,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -193.8824,
+        3.1324,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -192.0,
+        2.75,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.1176,
+        2.3676,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -188.2353,
+        1.9853,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -186.3529,
+        1.6029,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -184.4706,
+        0.8603,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.8603,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -182.5882,
+        0.6691,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.6691,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -180.7059,
+        0.4779,
+        -181.8
+      ],
+      "half": [
+        0.9412,
+        0.4779,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -180.7059,
+        0.4779,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.4779,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -182.5882,
+        0.6691,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.6691,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -184.4706,
+        0.8603,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.8603,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -186.3529,
+        1.6029,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -188.2353,
+        1.9853,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -190.1176,
+        2.3676,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -192.0,
+        2.75,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -193.8824,
+        3.1324,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -195.7647,
+        3.5147,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -197.6471,
+        3.8971,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -199.5294,
+        4.2794,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -201.4118,
+        4.6618,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -203.2941,
+        5.0441,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -205.1765,
+        5.4265,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -207.0588,
+        5.8088,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -209.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -211.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -213.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -215.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -217.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -219.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -221.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -223.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -225.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -227.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -229.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -231.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -233.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -235.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -237.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -239.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -241.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -243.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -245.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -247.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -249.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -251.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "shared_boundary"
+    },
+    {
+      "center": [
+        -253.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "shared_boundary"
+    },
+    {
+      "center": [
+        -255.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "shared_boundary"
+    },
+    {
+      "center": [
+        -257.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "shared_boundary"
+    },
+    {
+      "center": [
+        -259.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "shared_boundary"
+    },
+    {
+      "center": [
+        -261.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "shared_boundary"
+    },
+    {
+      "center": [
+        -263.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -265.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -267.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -269.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -271.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -273.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -275.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -277.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -279.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -281.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -283.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -285.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -287.0,
+        6.0,
+        -178.2
+      ],
+      "half": [
+        1.0,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -288.9412,
+        5.8088,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -290.8235,
+        5.4265,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -292.7059,
+        5.0441,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -294.5883,
+        4.6618,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -296.4706,
+        4.2794,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -298.3529,
+        3.8971,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -300.2353,
+        3.5147,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -302.1176,
+        3.1324,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -304.0,
+        2.75,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -305.8824,
+        2.3676,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -307.7647,
+        1.9853,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -309.647,
+        1.6029,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.5,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -311.5294,
+        0.8603,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.8603,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -313.4117,
+        0.6691,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.6691,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
+    },
+    {
+      "center": [
+        -315.2941,
+        0.4779,
+        -178.2
+      ],
+      "half": [
+        0.9412,
+        0.4779,
+        1.8
+      ],
+      "kind": "bridge_deck",
+      "layer": "bridge",
+      "owner": "generated"
     }
   ],
   "density": [
@@ -5799,7 +8649,7 @@
     },
     "waterfront_exception": "building_lots == 0 chunks keep a quay and receive pier/park facilities instead of buildings"
   },
-  "digest": "18b33c0b1ef39940",
+  "digest": "12a31ef35868c314",
   "exceptions": [
     "chunk(-3,-2): W3 massing adds 4 contiguous street-frontage parcel(s)",
     "chunk(-3,-1): W3 massing adds 3 contiguous street-frontage parcel(s)",

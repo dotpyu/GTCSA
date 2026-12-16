@@ -1808,6 +1808,11 @@ pub struct CompiledWorld {
     pub retired: Vec<(u32, String)>,
     pub reconfigured: Vec<u32>,
     pub lanes: Vec<PlanLane>,
+    /// Generated-district lanes whose street surface is meshed from the
+    /// metamap (everything the compiled Des Voeux ribbon does not cover).
+    pub road_lanes: Vec<RoadLane>,
+    /// Elevated spans of [`Self::road_lanes`], drawn on the bridge layer.
+    pub flyover_decks: Vec<FlyoverDeck>,
     pub stops: Vec<PlanStop>,
     pub parking: Vec<PlanSlot>,
     pub sockets: Vec<PlanSocket>,
@@ -1965,6 +1970,42 @@ fn build_world() -> CompiledWorld {
     building_colliders(&fill, &mut colliders);
     facility_colliders(&content, &mut colliders);
 
+    // v0.2.5 road meshing: every lane outside the compiled corridor gets a
+    // ribbon, and elevated spans are published as bridge-layer deck boxes so the
+    // ground query and the physics boxes agree on top and underside.
+    let road_lanes = generated_road_lanes(&street);
+    let flyover_decks = flyover_decks_of(&road_lanes);
+    for deck in &flyover_decks {
+        let underside = deck.collider_underside_m();
+        let deck_center_y = (deck.top_m() + underside) * 0.5;
+        let deck_half_y = (deck.top_m() - underside) * 0.5;
+        colliders.push(PublishedCollider {
+            center: Vec3::new(deck.center.x, deck_center_y, deck.center.z),
+            half: Vec3::new(deck.half.x, deck_half_y, deck.half.z),
+            kind: "bridge_deck",
+            layer: "bridge",
+            owner: ownership_of_point(deck.center),
+        });
+        let (sin, cos) = deck.yaw_rad.sin_cos();
+        let mut offset = -deck.half.x + 6.0;
+        while offset <= deck.half.x - 6.0 {
+            let pier_height = underside.max(0.5);
+            let center = Vec3::new(
+                deck.center.x + cos * offset,
+                pier_height * 0.5,
+                deck.center.z + sin * offset,
+            );
+            colliders.push(PublishedCollider {
+                center,
+                half: Vec3::new(0.35, pier_height * 0.5, 0.35),
+                kind: "bridge_pier",
+                layer: "bridge",
+                owner: ownership_of_point(center),
+            });
+            offset += 24.0;
+        }
+    }
+
     let ledger = build_ledger(&resolution, &street);
     let lane_conflicts = audit_lane_conflicts();
     let buildable_mask = road_mask();
@@ -2061,6 +2102,8 @@ fn build_world() -> CompiledWorld {
         retired: resolution.retired,
         reconfigured: resolution.reconfigured,
         lanes,
+        road_lanes,
+        flyover_decks,
         stops,
         parking,
         sockets,
@@ -2817,6 +2860,206 @@ fn city_lane_segments() -> Vec<LaneSegment> {
             .unwrap_or(std::cmp::Ordering::Equal)
     });
     out
+}
+
+/// Thickness of the generated flyover deck (metres).  The underside is exactly
+/// this far below the metamap node elevation, so the deck and the ground below
+/// are two separate walkable surfaces.
+pub const FLYOVER_DECK_THICKNESS_M: f32 = 1.0;
+/// Deck top at or above which a generated lane span is meshed and published as
+/// a bridge (the Rumsey flyover ramps from grade to y≈6.5).
+pub const FLYOVER_MIN_DECK_TOP_M: f32 = 0.6;
+
+/// One run of a generated-district lane that the compiled hero ribbon does not
+/// cover, with the metamap node elevation kept per point.  Several runs may
+/// share a lane id when the lane crosses the Des Voeux corridor.
+#[derive(Clone, Debug)]
+pub struct RoadLane {
+    pub id: u32,
+    pub name: String,
+    /// Centreline points in world space; `y` is the lane surface height.
+    pub points: Vec<Vec3>,
+    pub width_m: f32,
+    pub junction: bool,
+}
+
+impl RoadLane {
+    pub fn length_m(&self) -> f32 {
+        self.points
+            .windows(2)
+            .map(|pair| pair[0].distance(pair[1]))
+            .sum()
+    }
+
+    pub fn elevated(&self) -> bool {
+        self.points
+            .iter()
+            .any(|point| point.y >= FLYOVER_MIN_DECK_TOP_M)
+    }
+}
+
+/// One straight deck span of an elevated generated lane.
+///
+/// `center.y` is the deck's mid-thickness, so `center.y + half.y` is the top the
+/// ground query answers on the bridge layer and `center.y - half.y` is the
+/// underside a pedestrian walks beneath.
+#[derive(Clone, Copy, Debug)]
+pub struct FlyoverDeck {
+    pub lane_id: u32,
+    pub center: Vec3,
+    pub half: Vec3,
+    pub yaw_rad: f32,
+}
+
+impl FlyoverDeck {
+    pub fn top_m(&self) -> f32 {
+        self.center.y + self.half.y
+    }
+
+    pub fn underside_m(&self) -> f32 {
+        self.center.y - self.half.y
+    }
+
+    /// Published collider underside: a ramp within two metres of grade is
+    /// solid down to the street, so no collider box ever starts between 0 and
+    /// 1 m (the physics invariant every building envelope already follows).
+    pub fn collider_underside_m(&self) -> f32 {
+        if self.top_m() > 2.0 * FLYOVER_DECK_THICKNESS_M + 1e-3 {
+            self.top_m() - FLYOVER_DECK_THICKNESS_M
+        } else {
+            0.0
+        }
+    }
+
+    pub fn contains(&self, x: f32, z: f32) -> bool {
+        let (sin, cos) = self.yaw_rad.sin_cos();
+        let dx = x - self.center.x;
+        let dz = z - self.center.z;
+        let local_x = dx * cos + dz * sin;
+        let local_z = -dx * sin + dz * cos;
+        local_x.abs() <= self.half.x && local_z.abs() <= self.half.z
+    }
+}
+
+/// Samples one lane centreline and splits it into the runs that fall outside
+/// the compiled hero ribbon.  The corridor is tested with the same
+/// station/lateral predicate as [`minimap_only_roads`], so "minimap-only" and
+/// "gets a generated ribbon" are the same set by construction.
+fn generated_road_lanes(street: &Street) -> Vec<RoadLane> {
+    let map = city_metamap();
+    let mut out = Vec::new();
+    for lane in &map.lanes {
+        let mut points: Vec<Vec3> = if lane.control_points.len() >= 2 {
+            lane.control_points
+                .iter()
+                .map(|point| Vec3::new(point[0], point[1], point[2]))
+                .collect()
+        } else if let Some((start, end)) = map.lane_ends(lane.id) {
+            vec![start, end]
+        } else {
+            continue;
+        };
+        points.dedup_by(|a, b| a.distance(*b) < 0.25);
+        if points.len() < 2 {
+            continue;
+        }
+        let mut run: Vec<Vec3> = Vec::new();
+        let mut runs: Vec<Vec<Vec3>> = Vec::new();
+        for pair in points.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            let length = a.distance(b);
+            if length < 0.25 {
+                continue;
+            }
+            let steps = (length / 2.0).ceil() as usize;
+            for index in 0..=steps {
+                let t = index as f32 / steps as f32;
+                let point = a.lerp(b, t);
+                let (station, lateral) = street.project(Vec2::new(point.x, point.z));
+                let covered = station >= street.start_station_m()
+                    && station <= street.end_station_m()
+                    && lateral.abs() <= street.outer_half_m();
+                if covered {
+                    if run.len() >= 2 {
+                        runs.push(std::mem::take(&mut run));
+                    } else {
+                        run.clear();
+                    }
+                } else {
+                    if run.last().is_none_or(|last| last.distance(point) > 0.05) {
+                        run.push(point);
+                    }
+                }
+            }
+        }
+        if run.len() >= 2 {
+            runs.push(run);
+        }
+        for run in runs {
+            if run.windows(2).all(|pair| pair[0].distance(pair[1]) < 0.25) {
+                continue;
+            }
+            out.push(RoadLane {
+                id: lane.id,
+                name: lane.street_name.clone(),
+                points: run,
+                width_m: lane.width_m,
+                junction: lane.lane_kind == crate::metamap::schema::LaneKindTag::Junction,
+            });
+        }
+    }
+    out.sort_by(|a, b| {
+        (a.id, q(a.points[0].x), q(a.points[0].z))
+            .partial_cmp(&(b.id, q(b.points[0].x), q(b.points[0].z)))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    out
+}
+
+/// Splits every elevated run into deck spans.  Spans are drawn on the bridge
+/// layer, so the street below keeps its own surface and collider.
+fn flyover_decks_of(lanes: &[RoadLane]) -> Vec<FlyoverDeck> {
+    let mut out = Vec::new();
+    for lane in lanes {
+        for pair in lane.points.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            let top = (a.y + b.y) * 0.5;
+            if top < FLYOVER_MIN_DECK_TOP_M {
+                continue;
+            }
+            let length = Vec2::new(b.x - a.x, b.z - a.z).length();
+            if length < 0.5 {
+                continue;
+            }
+            let yaw = (b.z - a.z).atan2(b.x - a.x);
+            out.push(FlyoverDeck {
+                lane_id: lane.id,
+                center: Vec3::new(
+                    (a.x + b.x) * 0.5,
+                    top - FLYOVER_DECK_THICKNESS_M * 0.5,
+                    (a.z + b.z) * 0.5,
+                ),
+                half: Vec3::new(
+                    length * 0.5,
+                    FLYOVER_DECK_THICKNESS_M * 0.5,
+                    lane.width_m * 0.5,
+                ),
+                yaw_rad: yaw,
+            });
+        }
+    }
+    out
+}
+
+/// Bridge-layer surface height at `(x, z)`, if a generated flyover deck covers
+/// it.  The street layer below is intentionally untouched: a pedestrian walks
+/// under the deck, a vehicle drives on top of it.
+pub fn flyover_deck_top_at(x: f32, z: f32) -> Option<f32> {
+    compile()
+        .flyover_decks
+        .iter()
+        .find(|deck| deck.contains(x, z))
+        .map(FlyoverDeck::top_m)
 }
 
 fn cell_of(point: Vec2) -> (i32, i32) {
