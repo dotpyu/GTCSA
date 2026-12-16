@@ -1,0 +1,1432 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 760" role="img" aria-labelledby="title desc">
+<title id="title">GTCSA v0.2.6 W0 city plan</title>
+<desc id="desc">GTCSA v0.2.6 W0 derived vector. World X east, Z south, Y up, metres. Design input, not an as-built survey. No reference image content is embedded or traced.</desc>
+<style>
+text{font-family:Helvetica,Arial,sans-serif;fill:#20302c}
+.title{font-size:30px;font-weight:bold}
+.sub{font-size:13px;fill:#4b5b55}
+.label{font-size:10px;font-weight:bold;fill:#20302c}
+.micro{font-size:9px;fill:#4b5b55}
+.chunk{font-size:9px;font-weight:bold;fill:#20302c}
+.legend{font-size:12px}
+.edge{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.asbuilt{fill:none;stroke:#8b9388;stroke-width:1.1;opacity:.45}
+.parcel{fill:#6b5a4f;opacity:.55}
+.port{fill:#fff6dc;stroke:#243b36;stroke-width:1.8}
+.pier{fill:#5f4a3c;stroke:#2e241d;stroke-width:1.2}
+.wall{stroke:#7b5a44;stroke-width:4;stroke-linecap:round}
+.clear{fill:none;stroke:#467c8f;stroke-width:1.4;stroke-dasharray:6 4}
+.hero{fill:none;stroke:#a83a54;stroke-width:2;stroke-dasharray:8 5}
+.grid{stroke:#b9c4bd;stroke-width:.7;opacity:.55}
+.scale{stroke:#20302c;stroke-width:2}
+</style>
+<rect width="100%" height="100%" fill="#f7f3e7"/>
+<text x="64.00" y="34.00" class="title">GTCSA v0.2.6 / W0 city graph and port plan</text>
+<text x="64.00" y="52.00" class="sub">World metres, X east, Z south. Derived from plan_v026; proposed, not an as-built survey. No reference content embedded.</text>
+<g id="grid" data-layer="grid">
+<path class="grid" d="M64.00 118.40 L64.00 641.60"/>
+<path class="grid" d="M151.20 118.40 L151.20 641.60"/>
+<path class="grid" d="M238.40 118.40 L238.40 641.60"/>
+<path class="grid" d="M325.60 118.40 L325.60 641.60"/>
+<path class="grid" d="M412.80 118.40 L412.80 641.60"/>
+<path class="grid" d="M500.00 118.40 L500.00 641.60"/>
+<path class="grid" d="M587.20 118.40 L587.20 641.60"/>
+<path class="grid" d="M674.40 118.40 L674.40 641.60"/>
+<path class="grid" d="M761.60 118.40 L761.60 641.60"/>
+<path class="grid" d="M848.80 118.40 L848.80 641.60"/>
+<path class="grid" d="M936.00 118.40 L936.00 641.60"/>
+<path class="grid" d="M64.00 118.40 L936.00 118.40"/>
+<path class="grid" d="M64.00 205.60 L936.00 205.60"/>
+<path class="grid" d="M64.00 292.80 L936.00 292.80"/>
+<path class="grid" d="M64.00 380.00 L936.00 380.00"/>
+<path class="grid" d="M64.00 467.20 L936.00 467.20"/>
+<path class="grid" d="M64.00 554.40 L936.00 554.40"/>
+<path class="grid" d="M64.00 641.60 L936.00 641.60"/>
+</g>
+<g id="districts" data-layer="districts">
+<rect id="hk026:district:sheung_wan" data-id="hk026:district:sheung_wan" x="64.00" y="118.40" width="174.40" height="348.80" fill="#6a7c6b" fill-opacity="0.28" stroke="#6a7c6b" stroke-width="1.2"><title>Sheung Wan | d1 | 8 chunks</title></rect>
+<rect id="hk026:district:central" data-id="hk026:district:central" x="238.40" y="118.40" width="174.40" height="348.80" fill="#6c6f86" fill-opacity="0.28" stroke="#6c6f86" stroke-width="1.2"><title>Central | d2 | 8 chunks</title></rect>
+<rect id="hk026:district:admiralty" data-id="hk026:district:admiralty" x="412.80" y="118.40" width="174.40" height="348.80" fill="#5b7392" fill-opacity="0.28" stroke="#5b7392" stroke-width="1.2"><title>Admiralty | d3 | 8 chunks</title></rect>
+<rect id="hk026:district:wan_chai" data-id="hk026:district:wan_chai" x="587.20" y="118.40" width="348.80" height="436.00" fill="#8a6a70" fill-opacity="0.28" stroke="#8a6a70" stroke-width="1.2"><title>Wan Chai | d4 | 20 chunks</title></rect>
+<rect id="hk026:district:mid_levels" data-id="hk026:district:mid_levels" x="64.00" y="467.20" width="523.20" height="87.20" fill="#5f7f70" fill-opacity="0.28" stroke="#5f7f70" stroke-width="1.2"><title>Mid-Levels | d5 | 16 chunks</title></rect>
+<rect id="hk026:district:mid_levels" data-id="hk026:district:mid_levels" x="64.00" y="554.40" width="872.00" height="87.20" fill="#5f7f70" fill-opacity="0.28" stroke="#5f7f70" stroke-width="1.2"><title>Mid-Levels | d5 | 16 chunks</title></rect>
+</g>
+<g id="open-spaces" data-layer="open-spaces">
+<rect id="hk026:chunk:-1,2" data-id="hk026:chunk:-1,2" class="chunk-area" x="238.40" y="467.20" width="87.20" height="87.20" fill="#4f9a62" fill-opacity="0.30" stroke="#4f9a62" stroke-width="1"><title>hk026:chunk:-1,2 | public_open_space | Mid-Levels terrace reserve with zero as-built lanes and 16,384 m2 eligible land; deliberately kept open, no through-street.</title></rect>
+<rect id="hk026:chunk:0,2" data-id="hk026:chunk:0,2" class="chunk-area" x="325.60" y="467.20" width="87.20" height="87.20" fill="#4f9a62" fill-opacity="0.30" stroke="#4f9a62" stroke-width="1"><title>hk026:chunk:0,2 | public_open_space | Mid-Levels terrace reserve with zero as-built lanes and 16,384 m2 eligible land; deliberately kept open, no through-street.</title></rect>
+<rect id="hk026:chunk:-1,3" data-id="hk026:chunk:-1,3" class="chunk-area" x="238.40" y="554.40" width="87.20" height="87.20" fill="#4f9a62" fill-opacity="0.30" stroke="#4f9a62" stroke-width="1"><title>hk026:chunk:-1,3 | public_open_space | Mid-Levels terrace reserve with zero as-built lanes and 16,384 m2 eligible land; deliberately kept open, no through-street.</title></rect>
+<rect id="hk026:chunk:0,3" data-id="hk026:chunk:0,3" class="chunk-area" x="325.60" y="554.40" width="87.20" height="87.20" fill="#4f9a62" fill-opacity="0.30" stroke="#4f9a62" stroke-width="1"><title>hk026:chunk:0,3 | public_open_space | Mid-Levels terrace reserve with zero as-built lanes and 16,384 m2 eligible land; deliberately kept open, no through-street.</title></rect>
+</g>
+<g id="exclusions" data-layer="exclusions">
+<rect id="hk026:chunk:2,-2" data-id="hk026:chunk:2,-2" class="chunk-area" x="500.00" y="118.40" width="87.20" height="87.20" fill="#b6544c" fill-opacity="0.30" stroke="#b6544c" stroke-width="1"><title>hk026:chunk:2,-2 | excluded | As-built zero eligible land in building_lots.json (waterfront or infrastructure reservation); v0.2.6 adds no parcels here.</title></rect>
+<rect id="hk026:chunk:3,-2" data-id="hk026:chunk:3,-2" class="chunk-area" x="587.20" y="118.40" width="87.20" height="87.20" fill="#b6544c" fill-opacity="0.30" stroke="#b6544c" stroke-width="1"><title>hk026:chunk:3,-2 | excluded | As-built zero eligible land in building_lots.json (waterfront or infrastructure reservation); v0.2.6 adds no parcels here.</title></rect>
+<rect id="hk026:chunk:4,-2" data-id="hk026:chunk:4,-2" class="chunk-area" x="674.40" y="118.40" width="87.20" height="87.20" fill="#b6544c" fill-opacity="0.30" stroke="#b6544c" stroke-width="1"><title>hk026:chunk:4,-2 | excluded | As-built zero eligible land in building_lots.json (waterfront or infrastructure reservation); v0.2.6 adds no parcels here.</title></rect>
+<rect id="hk026:chunk:5,-2" data-id="hk026:chunk:5,-2" class="chunk-area" x="761.60" y="118.40" width="87.20" height="87.20" fill="#b6544c" fill-opacity="0.30" stroke="#b6544c" stroke-width="1"><title>hk026:chunk:5,-2 | excluded | As-built zero eligible land in building_lots.json (waterfront or infrastructure reservation); v0.2.6 adds no parcels here.</title></rect>
+<rect id="hk026:chunk:6,-2" data-id="hk026:chunk:6,-2" class="chunk-area" x="848.80" y="118.40" width="87.20" height="87.20" fill="#b6544c" fill-opacity="0.30" stroke="#b6544c" stroke-width="1"><title>hk026:chunk:6,-2 | excluded | As-built zero eligible land in building_lots.json (waterfront or infrastructure reservation); v0.2.6 adds no parcels here.</title></rect>
+<rect id="hk026:chunk:3,-1" data-id="hk026:chunk:3,-1" class="chunk-area" x="587.20" y="205.60" width="87.20" height="87.20" fill="#b6544c" fill-opacity="0.30" stroke="#b6544c" stroke-width="1"><title>hk026:chunk:3,-1 | excluded | As-built zero eligible land in building_lots.json (waterfront or infrastructure reservation); v0.2.6 adds no parcels here.</title></rect>
+<rect id="hk026:chunk:4,-1" data-id="hk026:chunk:4,-1" class="chunk-area" x="674.40" y="205.60" width="87.20" height="87.20" fill="#b6544c" fill-opacity="0.30" stroke="#b6544c" stroke-width="1"><title>hk026:chunk:4,-1 | excluded | As-built zero eligible land in building_lots.json (waterfront or infrastructure reservation); v0.2.6 adds no parcels here.</title></rect>
+</g>
+<g id="parcels" data-layer="parcels">
+<circle class="parcel" data-id="as-built:parcel:-3,-2:0" cx="112.64" cy="196.06" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,-2:1" cx="80.42" cy="188.09" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,-2:2" cx="137.78" cy="148.78" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,-2:3" cx="80.62" cy="142.79" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,-2:4" cx="105.15" cy="127.53" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,-2:5" cx="79.40" cy="166.09" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,-2:6" cx="132.74" cy="131.00" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,-2:0" cx="200.18" cy="197.08" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,-2:1" cx="165.23" cy="151.58" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,-2:2" cx="183.83" cy="130.80" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,-2:3" cx="216.06" cy="190.48" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,-2:4" cx="160.60" cy="196.20" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,-2:5" cx="202.23" cy="133.05" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,-2:6" cx="227.09" cy="154.91" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,-2:0" cx="302.98" cy="186.59" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,-2:1" cx="298.49" cy="159.82" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,-2:2" cx="257.82" cy="132.77" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,-2:3" cx="257.48" cy="179.71" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,-2:4" cx="271.10" cy="190.61" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,-2:5" cx="292.90" cy="129.30" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,-2:0" cx="338.00" cy="149.53" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,-2:1" cx="356.19" cy="172.63" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,-2:2" cx="382.01" cy="137.13" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,-2:3" cx="385.55" cy="179.71" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,-2:4" cx="365.11" cy="194.70" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,-2:5" cx="336.50" cy="194.70" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,-2:0" cx="488.62" cy="188.36" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,-2:1" cx="428.06" cy="186.05" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,-2:2" cx="421.52" cy="139.25" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,-2:3" cx="470.03" cy="175.62" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,-2:4" cx="463.21" cy="191.97" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,-2:5" cx="490.46" cy="174.26" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,-1:0" cx="131.99" cy="228.08" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,-1:1" cx="110.53" cy="267.53" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,-1:2" cx="93.23" cy="258.06" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,-1:3" cx="126.33" cy="265.82" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,-1:4" cx="97.31" cy="245.32" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,-1:5" cx="139.21" cy="240.75" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,-1:6" cx="81.03" cy="265.75" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,-1:7" cx="75.24" cy="214.86" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,-1:8" cx="110.33" cy="232.37" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,-1:9" cx="134.85" cy="216.09" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,-1:0" cx="195.89" cy="283.13" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,-1:1" cx="165.10" cy="270.45" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,-1:2" cx="206.38" cy="247.56" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,-1:3" cx="204.06" cy="263.10" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,-1:4" cx="169.19" cy="216.50" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,-1:5" cx="202.50" cy="228.69" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,-1:6" cx="185.94" cy="224.27" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,-1:7" cx="183.83" cy="240.96" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,-1:8" cx="165.85" cy="252.67" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,-1:0" cx="430.85" cy="226.31" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,-1:1" cx="481.74" cy="276.79" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,-1:2" cx="448.29" cy="277.81" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,-1:3" cx="426.43" cy="262.82" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,-1:4" cx="474.11" cy="220.59" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,-1:0" cx="557.29" cy="273.11" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,-1:1" cx="526.30" cy="252.54" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,-1:2" cx="532.97" cy="220.38" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,-1:3" cx="561.31" cy="249.20" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,-1:4" cx="549.05" cy="226.04" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,-1:0" cx="826.25" cy="269.57" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,-1:1" cx="801.25" cy="266.64" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,-1:2" cx="771.00" cy="247.97" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,-1:3" cx="794.30" cy="217.86" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,-1:4" cx="837.90" cy="228.76" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,-1:5" cx="790.21" cy="245.11" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,-1:0" cx="862.77" cy="260.71" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,-1:1" cx="925.92" cy="226.92" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,-1:2" cx="861.47" cy="273.66" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,-1:3" cx="919.65" cy="241.02" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,-1:4" cx="885.59" cy="235.57" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,-1:5" cx="897.85" cy="217.86" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,-1:6" cx="900.58" cy="258.74" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,0:0" cx="109.98" cy="350.71" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,0:1" cx="94.79" cy="308.54" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,0:2" cx="88.18" cy="323.12" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,0:3" cx="124.56" cy="319.44" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,0:4" cx="93.77" cy="342.46" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,0:5" cx="127.29" cy="308.95" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,0:6" cx="116.73" cy="331.43" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,0:7" cx="136.21" cy="344.92" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,0:8" cx="97.31" cy="363.85" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,0:9" cx="121.91" cy="359.43" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,0:0" cx="194.60" cy="363.72" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,0:1" cx="179.34" cy="315.35" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,0:2" cx="210.47" cy="340.83" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,0:3" cx="200.32" cy="328.63" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,0:4" cx="161.28" cy="365.42" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,0:5" cx="199.84" cy="308.67" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,0:6" cx="176.75" cy="304.93" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,0:7" cx="187.17" cy="333.54" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,0:8" cx="168.78" cy="356.97" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,0:9" cx="220.76" cy="304.04" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,0:10" cx="170.96" cy="334.02" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,0:0" cx="429.22" cy="307.99" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,0:1" cx="491.76" cy="344.37" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,0:2" cx="432.56" cy="344.64" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,0:3" cx="483.65" cy="329.59" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,0:4" cx="461.85" cy="309.15" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,0:0" cx="511.65" cy="309.35" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,0:1" cx="546.73" cy="350.84" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,0:2" cx="519.62" cy="346.89" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,0:3" cx="546.33" cy="311.88" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,0:4" cx="561.31" cy="329.59" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,0:5" cx="565.40" cy="341.85" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,0:6" cx="512.26" cy="329.59" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,0:0" cx="605.18" cy="307.51" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,0:1" cx="597.28" cy="362.56" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,0:2" cx="612.88" cy="369.30" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,0:3" cx="630.80" cy="306.42" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,0:4" cx="623.99" cy="332.31" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,0:5" cx="611.73" cy="336.40" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,0:6" cx="599.46" cy="318.69" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,0:7" cx="602.19" cy="336.40" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,0:8" cx="617.18" cy="317.32" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,0:0" cx="701.31" cy="349.68" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,0:1" cx="747.16" cy="328.43" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,0:2" cx="747.02" cy="344.10" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,0:3" cx="700.29" cy="317.32" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,0:4" cx="685.30" cy="337.76" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,0:5" cx="683.94" cy="320.05" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,0:0" cx="779.59" cy="336.94" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,0:1" cx="784.35" cy="311.67" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,0:2" cx="791.30" cy="356.43" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,0:3" cx="835.18" cy="314.60" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,0:4" cx="837.90" cy="332.31" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,0:5" cx="795.66" cy="317.32" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,0:6" cx="777.95" cy="324.14" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,0:7" cx="798.39" cy="305.06" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,0:0" cx="914.88" cy="311.19" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,0:1" cx="901.05" cy="363.24" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,0:2" cx="869.37" cy="328.84" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,0:3" cx="879.05" cy="350.30" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,0:4" cx="891.04" cy="311.88" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,0:5" cx="910.11" cy="332.31" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,0:6" cx="880.14" cy="311.88" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,1:0" cx="138.05" cy="419.85" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,1:1" cx="108.42" cy="416.45" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,1:2" cx="101.60" cy="430.14" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,1:3" cx="102.42" cy="396.42" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,1:4" cx="81.17" cy="438.93" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,1:5" cx="140.16" cy="391.58" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,1:6" cx="83.08" cy="419.51" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,1:0" cx="231.25" cy="402.75" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,1:1" cx="184.44" cy="452.08" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,1:2" cx="201.34" cy="412.63" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,1:3" cx="178.79" cy="436.88" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,1:4" cx="218.64" cy="448.19" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,1:5" cx="207.54" cy="429.73" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,1:6" cx="175.93" cy="412.02" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,1:7" cx="228.05" cy="423.87" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,1:0" cx="262.99" cy="409.50" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,1:1" cx="259.59" cy="454.05" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,1:2" cx="275.32" cy="429.25" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,1:3" cx="279.48" cy="402.55" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,1:4" cx="296.31" cy="422.24" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,1:5" cx="314.02" cy="443.15" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,1:6" cx="307.89" cy="401.80" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,1:0" cx="373.15" cy="406.64" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,1:1" cx="389.02" cy="409.91" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,1:2" cx="349.17" cy="452.89" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,1:3" cx="365.11" cy="426.32" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,1:4" cx="392.36" cy="423.60" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,1:5" cx="395.09" cy="393.62" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,1:6" cx="333.78" cy="392.26" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,1:7" cx="336.50" cy="418.15" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,1:0" cx="453.68" cy="410.11" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,1:1" cx="464.98" cy="439.00" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,1:2" cx="436.51" cy="391.92" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,1:3" cx="476.84" cy="392.26" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,1:4" cx="425.06" cy="416.79" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,1:5" cx="474.11" cy="419.51" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,1:0" cx="564.72" cy="429.12" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,1:1" cx="538.01" cy="446.76" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,1:2" cx="533.18" cy="392.06" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,1:3" cx="557.23" cy="397.71" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,1:4" cx="510.90" cy="420.88" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,1:5" cx="579.02" cy="423.60" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,1:0" cx="614.59" cy="456.44" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,1:1" cx="606.07" cy="393.83" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,1:2" cx="605.39" cy="427.48" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,1:3" cx="622.62" cy="422.24" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,1:4" cx="634.89" cy="424.96" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,1:5" cx="614.45" cy="408.61" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,1:6" cx="596.74" cy="408.61" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,1:7" cx="634.89" cy="412.70" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,1:0" cx="747.84" cy="412.15" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,1:1" cx="705.19" cy="440.97" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,1:2" cx="725.15" cy="412.02" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,1:3" cx="686.66" cy="418.15" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,1:4" cx="686.66" cy="394.99" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,1:5" cx="738.44" cy="392.26" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,1:0" cx="783.81" cy="449.22" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,1:1" cx="781.22" cy="390.22" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,1:2" cx="837.83" cy="403.16" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,1:3" cx="783.40" cy="426.32" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,1:4" cx="798.39" cy="422.24" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,1:5" cx="833.81" cy="423.60" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,1:6" cx="783.40" cy="409.97" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,1:0" cx="897.58" cy="404.05" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,1:1" cx="883.75" cy="439.75" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,1:2" cx="859.43" cy="426.12" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,1:3" cx="915.90" cy="404.80" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,1:4" cx="891.04" cy="418.15" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,1:5" cx="878.77" cy="393.62" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,1:6" cx="921.01" cy="389.54" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,2:0" cx="75.45" cy="510.73" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,2:1" cx="98.95" cy="521.43" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,2:2" cx="79.60" cy="492.54" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,2:3" cx="96.29" cy="543.09" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,2:4" cx="84.44" cy="531.24" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,2:5" cx="74.90" cy="480.82" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,2:6" cx="84.44" cy="523.06" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,2:7" cx="85.80" cy="475.38" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,2:8" cx="74.90" cy="544.86" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,2:9" cx="91.25" cy="508.07" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,2:10" cx="73.54" cy="524.42" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,2:11" cx="89.89" cy="495.81" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,2:0" cx="213.13" cy="502.01" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,2:1" cx="231.38" cy="479.19" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,2:2" cx="221.50" cy="530.56" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,2:3" cx="222.05" cy="499.90" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,2:4" cx="170.28" cy="540.77" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,2:5" cx="181.18" cy="494.45" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,2:6" cx="182.54" cy="533.96" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,2:7" cx="168.91" cy="524.42" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,2:8" cx="177.09" cy="505.35" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,2:9" cx="179.81" cy="521.70" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,2:10" cx="179.81" cy="475.38" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:0" cx="300.05" cy="518.70" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:1" cx="260.47" cy="515.84" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:2" cx="268.78" cy="534.85" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:3" cx="286.09" cy="505.35" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:4" cx="298.35" cy="490.36" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:5" cx="256.11" cy="480.82" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:6" cx="299.71" cy="535.33" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:7" cx="271.10" cy="486.27" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:8" cx="288.81" cy="517.61" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:9" cx="276.55" cy="516.25" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:10" cx="313.34" cy="482.19" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:11" cx="257.48" cy="497.18" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:12" cx="287.45" cy="533.96" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:13" cx="311.98" cy="512.16" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:14" cx="247.94" cy="512.16" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:15" cx="283.36" cy="478.10" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,2:16" cx="269.74" cy="475.38" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:0" cx="366.48" cy="525.92" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:1" cx="394.27" cy="501.88" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:2" cx="393.79" cy="481.30" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:3" cx="350.40" cy="521.56" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:4" cx="369.20" cy="512.16" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:5" cx="377.38" cy="486.27" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:6" cx="377.38" cy="542.14" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:7" cx="346.04" cy="543.50" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:8" cx="352.85" cy="510.80" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:9" cx="385.55" cy="521.70" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:10" cx="344.68" cy="490.36" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:11" cx="363.75" cy="478.10" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:12" cx="363.75" cy="491.72" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:13" cx="382.82" cy="498.54" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:14" cx="396.45" cy="538.05" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,2:15" cx="397.81" cy="517.61" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:0" cx="421.11" cy="527.35" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:1" cx="423.29" cy="539.89" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:2" cx="475.82" cy="502.97" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:3" cx="476.84" cy="489.00" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:4" cx="475.48" cy="528.51" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:5" cx="427.79" cy="513.52" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:6" cx="426.43" cy="490.36" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:7" cx="487.74" cy="531.24" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:8" cx="461.85" cy="490.36" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:9" cx="472.75" cy="544.86" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:10" cx="489.10" cy="510.80" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:11" cx="465.94" cy="476.74" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:12" cx="460.49" cy="538.05" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:13" cx="471.39" cy="516.25" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:14" cx="490.46" cy="544.86" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,2:15" cx="487.74" cy="475.38" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:0" cx="571.94" cy="516.45" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:1" cx="546.60" cy="535.60" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:2" cx="560.84" cy="477.28" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:3" cx="551.78" cy="509.44" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:4" cx="513.62" cy="529.88" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:5" cx="565.40" cy="498.54" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:6" cx="513.62" cy="483.55" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:7" cx="557.23" cy="546.22" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:8" cx="509.54" cy="498.54" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:9" cx="550.41" cy="521.70" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:10" cx="574.94" cy="474.01" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:11" cx="579.02" cy="491.72" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,2:12" cx="508.18" cy="508.07" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,2:0" cx="605.93" cy="479.67" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,2:1" cx="624.74" cy="491.45" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,2:2" cx="606.34" cy="508.62" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,2:3" cx="642.45" cy="526.67" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,2:4" cx="602.19" cy="523.06" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,2:5" cx="595.38" cy="490.36" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,2:6" cx="607.64" cy="543.50" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,2:7" cx="633.52" cy="476.74" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,2:8" cx="622.62" cy="532.60" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,2:9" cx="630.80" cy="503.99" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,2:0" cx="712.21" cy="531.71" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,2:1" cx="694.43" cy="494.86" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,2:2" cx="729.58" cy="536.07" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,2:3" cx="710.37" cy="520.47" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,2:4" cx="691.23" cy="511.41" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,2:5" cx="748.72" cy="486.55" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,2:6" cx="753.56" cy="542.27" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,2:7" cx="689.39" cy="482.19" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,2:8" cx="745.25" cy="516.25" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,2:9" cx="703.01" cy="483.55" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,2:10" cx="737.08" cy="487.64" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,2:0" cx="811.06" cy="497.24" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,2:1" cx="776.59" cy="530.56" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,2:2" cx="828.09" cy="534.71" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,2:3" cx="782.86" cy="516.79" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,2:4" cx="783.40" cy="483.14" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,2:5" cx="828.43" cy="510.12" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,2:6" cx="794.98" cy="521.50" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,2:7" cx="819.85" cy="481.78" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,2:0" cx="858.54" cy="511.07" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,2:1" cx="882.11" cy="507.87" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,2:2" cx="869.99" cy="508.28" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,2:3" cx="893.83" cy="502.49" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,2:4" cx="927.69" cy="530.90" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,2:5" cx="888.72" cy="534.64" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,2:6" cx="893.42" cy="523.81" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,2:7" cx="877.96" cy="494.38" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,2:8" cx="915.56" cy="531.24" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:0" cx="84.98" cy="588.60" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:1" cx="109.78" cy="591.26" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:2" cx="107.87" cy="577.56" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:3" cx="76.26" cy="608.90" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:4" cx="85.80" cy="629.34" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:5" cx="74.90" cy="630.70" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:6" cx="126.68" cy="583.01" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:7" cx="87.16" cy="617.08" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:8" cx="73.54" cy="588.46" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:9" cx="130.76" cy="627.97" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:10" cx="80.35" cy="572.11" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-3,3:11" cx="134.85" cy="563.94" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:0" cx="215.10" cy="595.34" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:1" cx="205.29" cy="617.35" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:2" cx="188.40" cy="571.29" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:3" cx="188.67" cy="623.41" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:4" cx="176.07" cy="599.98" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:5" cx="173.00" cy="566.66" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:6" cx="224.78" cy="621.16" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:7" cx="177.09" cy="584.38" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:8" cx="170.28" cy="627.97" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:9" cx="186.62" cy="607.54" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:10" cx="223.41" cy="581.65" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-2,3:11" cx="226.14" cy="572.11" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:0" cx="309.93" cy="622.80" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:1" cx="262.45" cy="602.56" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:2" cx="256.79" cy="579.88" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:3" cx="288.61" cy="630.56" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:4" cx="247.73" cy="562.71" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:5" cx="289.77" cy="578.65" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:6" cx="269.74" cy="562.58" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:7" cx="282.00" cy="593.91" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:8" cx="275.19" cy="573.47" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:9" cx="310.61" cy="611.62" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:10" cx="258.84" cy="565.30" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:11" cx="313.34" cy="574.84" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:12" cx="298.35" cy="563.94" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:13" cx="269.74" cy="625.25" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:14" cx="299.71" cy="589.83" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:15" cx="273.83" cy="584.38" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:-1,3:16" cx="249.30" cy="621.16" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:0" cx="340.11" cy="582.67" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:1" cx="360.96" cy="618.78" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:2" cx="337.73" cy="622.25" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:3" cx="347.67" cy="566.87" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:4" cx="369.54" cy="600.18" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:5" cx="380.10" cy="615.71" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:6" cx="369.20" cy="581.65" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:7" cx="378.74" cy="568.02" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:8" cx="401.90" cy="573.47" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:9" cx="399.18" cy="627.97" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:10" cx="391.00" cy="596.64" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:11" cx="400.54" cy="606.17" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:0,3:12" cx="352.85" cy="632.06" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:0" cx="435.96" cy="569.59" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:1" cx="460.49" cy="579.54" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:2" cx="443.12" cy="595.27" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:3" cx="489.10" cy="632.06" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:4" cx="427.79" cy="595.27" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:5" cx="470.03" cy="598.00" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:6" cx="468.66" cy="627.97" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:7" cx="480.93" cy="563.94" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:8" cx="423.70" cy="626.61" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:9" cx="427.79" cy="604.81" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:10" cx="485.01" cy="611.62" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:11" cx="461.85" cy="614.35" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:12" cx="422.34" cy="572.11" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:1,3:13" cx="472.75" cy="610.26" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,3:0" cx="562.95" cy="591.05" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,3:1" cx="517.85" cy="576.13" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,3:2" cx="542.51" cy="564.69" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,3:3" cx="516.35" cy="614.35" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,3:4" cx="568.12" cy="578.92" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,3:5" cx="510.90" cy="566.66" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,3:6" cx="573.58" cy="626.61" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,3:7" cx="555.86" cy="621.16" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,3:8" cx="554.50" cy="576.20" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,3:9" cx="508.18" cy="585.74" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:2,3:10" cx="550.41" cy="595.27" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:0" cx="598.51" cy="574.84" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:1" cx="613.09" cy="578.31" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:2" cx="660.84" cy="613.53" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:3" cx="604.50" cy="633.22" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:4" cx="650.49" cy="579.81" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:5" cx="613.84" cy="601.00" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:6" cx="660.77" cy="628.38" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:7" cx="607.64" cy="618.44" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:8" cx="596.74" cy="612.99" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:9" cx="629.44" cy="578.92" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:10" cx="600.83" cy="589.83" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:3,3:11" cx="621.26" cy="621.16" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,3:0" cx="726.18" cy="598.07" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,3:1" cx="695.72" cy="567.14" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,3:2" cx="739.94" cy="567.68" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,3:3" cx="750.22" cy="610.74" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,3:4" cx="718.14" cy="606.04" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,3:5" cx="698.65" cy="587.92" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,3:6" cx="713.37" cy="632.74" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,3:7" cx="735.85" cy="604.95" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,3:8" cx="682.58" cy="592.55" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:4,3:9" cx="745.05" cy="627.16" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,3:0" cx="812.29" cy="630.22" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,3:1" cx="785.51" cy="618.30" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,3:2" cx="773.25" cy="600.59" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,3:3" cx="786.87" cy="575.86" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,3:4" cx="822.03" cy="598.14" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,3:5" cx="791.17" cy="596.57" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,3:6" cx="835.65" cy="575.59" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,3:7" cx="797.64" cy="631.65" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,3:8" cx="771.55" cy="628.93" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:5,3:9" cx="788.99" cy="567.68" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:0" cx="917.61" cy="582.06" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:1" cx="871.69" cy="628.72" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:2" cx="899.08" cy="593.23" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:3" cx="886.00" cy="597.11" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:4" cx="873.19" cy="589.76" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:5" cx="912.50" cy="567.82" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:6" cx="908.75" cy="610.26" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:7" cx="916.93" cy="625.25" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:8" cx="891.04" cy="574.84" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:9" cx="927.83" cy="622.52" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:10" cx="922.38" cy="600.72" r="1.3"/>
+<circle class="parcel" data-id="as-built:parcel:6,3:11" cx="889.68" cy="612.99" r="1.3"/>
+</g>
+<g id="as-built" data-layer="as-built">
+<path class="asbuilt" data-id="as-built:lane:0" d="M266.33 282.62 L267.01 282.62"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:1" d="M267.01 282.62 L275.19 282.62"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:2" d="M275.19 282.62 L283.36 282.62"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:3" d="M283.36 282.62 L291.54 282.62"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:4" d="M291.54 282.62 L299.03 282.62"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:5" d="M299.03 286.63 L296.99 286.63"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:6" d="M296.99 286.63 L291.54 286.63"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:7" d="M291.54 286.63 L283.36 286.63"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:8" d="M283.36 286.63 L266.33 286.63"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:9" d="M267.01 282.72 L283.36 282.72"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:10" d="M283.36 282.72 L291.54 282.72"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:11" d="M291.54 286.53 L283.36 286.53"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:12" d="M283.36 286.53 L267.01 286.53"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:13" d="M299.03 282.62 L302.44 282.62"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:14" d="M302.44 286.63 L299.03 286.63"><title>South Cross Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:15" d="M302.44 282.62 L325.60 282.62"><title>South Cross Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:16" d="M325.60 282.62 L344.68 282.62"><title>South Cross Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:17" d="M344.68 282.62 L350.81 282.62"><title>South Cross Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:18" d="M350.81 286.63 L344.68 286.63"><title>South Cross Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:19" d="M344.68 286.63 L325.60 286.63"><title>South Cross Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:20" d="M325.60 286.63 L302.44 286.63"><title>South Cross Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:21" d="M327.92 310.51 L327.92 292.80"><title>Central Boulevard | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:22" d="M327.92 292.80 L327.92 284.62"><title>Central Boulevard | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:23" d="M327.92 284.62 L327.92 265.55"><title>Central Boulevard | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:24" d="M323.28 265.55 L323.28 284.62"><title>Central Boulevard | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:25" d="M323.28 284.62 L323.28 292.80"><title>Central Boulevard | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:26" d="M323.28 292.80 L323.28 310.51"><title>Central Boulevard | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:27" d="M302.44 242.05 L325.60 242.05"><title>Queen's Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:28" d="M325.60 242.05 L346.04 242.05"><title>Queen's Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:29" d="M346.04 245.45 L325.60 245.45"><title>Queen's Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:30" d="M325.60 245.45 L302.44 245.45"><title>Queen's Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:31" d="M327.92 261.46 L327.92 243.75"><title>Queen's Road Extension | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:32" d="M327.92 243.75 L327.92 235.57"><title>Queen's Road Extension | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:33" d="M323.28 235.57 L323.28 243.75"><title>Queen's Road Extension | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:34" d="M323.28 243.75 L323.28 261.46"><title>Queen's Road Extension | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:35" d="M325.60 282.62 L327.92 284.62"><title>South Cross Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:36" d="M325.60 286.63 L323.28 284.62"><title>South Cross Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:37" d="M325.60 282.62 L323.28 284.62"><title>South Cross Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:38" d="M325.60 286.63 L327.92 284.62"><title>South Cross Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:39" d="M327.92 265.55 L327.92 261.46"><title>Central Boulevard | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:40" d="M323.28 261.46 L323.28 265.55"><title>Queen's Road Extension | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:41" d="M327.92 265.55 L323.28 261.46"><title>Central Boulevard | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:42" d="M327.92 243.75 L325.60 242.05"><title>Queen's Road Extension | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:43" d="M323.28 243.75 L325.60 245.45"><title>Queen's Road Extension | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:44" d="M327.92 243.75 L325.60 245.45"><title>Queen's Road Extension | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:45" d="M323.28 243.75 L325.60 242.05"><title>Queen's Road Extension | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:46" d="M327.92 235.57 L331.66 236.53"><title>Queen's Road Extension | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:47" d="M331.66 236.53 L333.50 235.30"><title>Lan Kwai Fong Lane | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:48" d="M333.50 235.30 L336.50 235.27"><title>Lan Kwai Fong Lane | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:49" d="M336.50 235.27 L333.50 235.30"><title>Lan Kwai Fong Lane | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:50" d="M333.50 235.30 L331.66 236.53"><title>Lan Kwai Fong Lane | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:51" d="M344.68 282.62 L343.72 284.62"><title>South Cross Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:52" d="M344.68 286.63 L345.63 284.62"><title>South Cross Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:53" d="M344.68 282.62 L345.63 284.62"><title>South Cross Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:54" d="M344.68 286.63 L343.72 284.62"><title>South Cross Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:55" d="M343.72 311.88 L343.72 284.62"><title>East Market Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:56" d="M343.72 284.62 L343.72 267.59"><title>East Market Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:57" d="M345.63 267.59 L345.63 284.62"><title>East Market Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:58" d="M345.63 284.62 L345.63 311.88"><title>East Market Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:59" d="M343.72 267.59 L348.08 266.91"><title>East Market Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:60" d="M345.63 267.59 L348.08 264.19"><title>East Market Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:61" d="M343.72 267.59 L348.08 264.19"><title>East Market Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:62" d="M345.63 267.59 L348.08 266.91"><title>East Market Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:63" d="M348.08 266.91 L353.53 266.91"><title>Mid-Levels Service Ramp | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:64" d="M353.53 266.91 L360.34 266.91"><title>Mid-Levels Service Ramp | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:65" d="M360.34 264.19 L353.53 264.19"><title>Mid-Levels Service Ramp | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:66" d="M353.53 264.19 L348.08 264.19"><title>Mid-Levels Service Ramp | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:67" d="M360.34 266.91 L360.34 264.19"><title>Mid-Levels Service Ramp | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:68" d="M348.08 264.19 L348.08 266.91"><title>Mid-Levels Service Ramp | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:69" d="M266.33 282.62 L266.33 286.63"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:70" d="M266.33 282.62 L267.01 282.72"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:71" d="M291.54 282.62 L291.54 282.72"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:72" d="M266.33 286.63 L267.01 286.53"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:73" d="M291.54 286.63 L291.54 286.53"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:74" d="M350.81 282.62 L350.81 286.63"><title>South Cross Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:75" d="M299.03 282.62 L299.03 286.63"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:76" d="M296.99 286.63 L299.03 286.63"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:77" d="M327.92 310.51 L323.28 310.51"><title>Central Boulevard | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:78" d="M302.44 242.05 L302.44 245.45"><title>Queen's Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:79" d="M346.04 242.05 L346.04 245.45"><title>Queen's Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:80" d="M343.72 311.88 L345.63 311.88"><title>East Market Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:81" d="M327.92 235.57 L323.28 235.57"><title>Queen's Road Extension | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:82" d="M64.00 149.87 L107.60 149.87"><title>Connaught Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:83" d="M107.60 149.87 L151.20 149.87"><title>Connaught Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:84" d="M151.20 149.87 L205.70 149.87"><title>Connaught Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:85" d="M205.70 149.87 L325.60 149.87"><title>Connaught Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:86" d="M325.60 149.87 L445.50 149.87"><title>Connaught Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:87" d="M445.50 149.87 L532.70 149.87"><title>Harcourt Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:88" d="M532.70 149.87 L652.60 149.87"><title>Harcourt Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:89" d="M652.60 149.87 L718.00 149.87"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:90" d="M718.00 149.87 L761.60 149.87"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:91" d="M761.60 149.87 L816.10 149.87"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:92" d="M816.10 149.87 L859.70 149.87"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:93" d="M859.70 149.87 L936.00 149.87"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:94" d="M64.00 147.42 L107.60 147.42"><title>Connaught Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:95" d="M107.60 147.42 L151.20 147.42"><title>Connaught Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:96" d="M151.20 147.42 L205.70 147.42"><title>Connaught Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:97" d="M205.70 147.42 L325.60 147.42"><title>Connaught Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:98" d="M325.60 147.42 L445.50 147.42"><title>Connaught Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:99" d="M445.50 147.42 L532.70 147.42"><title>Harcourt Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:100" d="M532.70 147.42 L652.60 147.42"><title>Harcourt Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:101" d="M652.60 147.42 L718.00 147.42"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:102" d="M718.00 147.42 L761.60 147.42"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:103" d="M761.60 147.42 L816.10 147.42"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:104" d="M816.10 147.42 L859.70 147.42"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:105" d="M859.70 147.42 L936.00 147.42"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:106" d="M64.00 144.97 L107.60 144.97"><title>Connaught Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:107" d="M107.60 144.97 L151.20 144.97"><title>Connaught Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:108" d="M151.20 144.97 L205.70 144.97"><title>Connaught Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:109" d="M205.70 144.97 L325.60 144.97"><title>Connaught Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:110" d="M325.60 144.97 L445.50 144.97"><title>Connaught Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:111" d="M445.50 144.97 L532.70 144.97"><title>Harcourt Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:112" d="M532.70 144.97 L652.60 144.97"><title>Harcourt Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:113" d="M652.60 144.97 L718.00 144.97"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:114" d="M718.00 144.97 L761.60 144.97"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:115" d="M761.60 144.97 L816.10 144.97"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:116" d="M816.10 144.97 L859.70 144.97"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:117" d="M859.70 144.97 L936.00 144.97"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:118" d="M936.00 152.33 L859.70 152.33"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:119" d="M859.70 152.33 L816.10 152.33"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:120" d="M816.10 152.33 L761.60 152.33"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:121" d="M761.60 152.33 L718.00 152.33"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:122" d="M718.00 152.33 L652.60 152.33"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:123" d="M652.60 152.33 L532.70 152.33"><title>Harcourt Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:124" d="M532.70 152.33 L445.50 152.33"><title>Harcourt Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:125" d="M445.50 152.33 L325.60 152.33"><title>Connaught Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:126" d="M325.60 152.33 L205.70 152.33"><title>Connaught Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:127" d="M205.70 152.33 L151.20 152.33"><title>Connaught Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:128" d="M151.20 152.33 L107.60 152.33"><title>Connaught Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:129" d="M107.60 152.33 L64.00 152.33"><title>Connaught Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:130" d="M936.00 154.78 L859.70 154.78"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:131" d="M859.70 154.78 L816.10 154.78"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:132" d="M816.10 154.78 L761.60 154.78"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:133" d="M761.60 154.78 L718.00 154.78"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:134" d="M718.00 154.78 L652.60 154.78"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:135" d="M652.60 154.78 L532.70 154.78"><title>Harcourt Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:136" d="M532.70 154.78 L445.50 154.78"><title>Harcourt Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:137" d="M445.50 154.78 L325.60 154.78"><title>Connaught Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:138" d="M325.60 154.78 L205.70 154.78"><title>Connaught Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:139" d="M205.70 154.78 L151.20 154.78"><title>Connaught Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:140" d="M151.20 154.78 L107.60 154.78"><title>Connaught Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:141" d="M107.60 154.78 L64.00 154.78"><title>Connaught Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:142" d="M936.00 157.23 L859.70 157.23"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:143" d="M859.70 157.23 L816.10 157.23"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:144" d="M816.10 157.23 L761.60 157.23"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:145" d="M761.60 157.23 L718.00 157.23"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:146" d="M718.00 157.23 L652.60 157.23"><title>Gloucester Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:147" d="M652.60 157.23 L532.70 157.23"><title>Harcourt Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:148" d="M532.70 157.23 L445.50 157.23"><title>Harcourt Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:149" d="M445.50 157.23 L325.60 157.23"><title>Connaught Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:150" d="M325.60 157.23 L205.70 157.23"><title>Connaught Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:151" d="M205.70 157.23 L151.20 157.23"><title>Connaught Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:152" d="M151.20 157.23 L107.60 157.23"><title>Connaught Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:153" d="M107.60 157.23 L64.00 157.23"><title>Connaught Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:154" d="M64.00 282.62 L107.60 282.62"><title>Des Voeux Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:155" d="M107.60 282.62 L151.20 282.62"><title>Des Voeux Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:156" d="M151.20 282.62 L205.70 282.62"><title>Des Voeux Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:157" d="M205.70 282.62 L266.33 282.62"><title>Des Voeux Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:158" d="M64.00 280.16 L107.60 280.16"><title>Des Voeux Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:159" d="M107.60 280.16 L151.20 280.16"><title>Des Voeux Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:160" d="M151.20 280.16 L205.70 280.16"><title>Des Voeux Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:161" d="M205.70 280.16 L238.40 280.16"><title>Des Voeux Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:162" d="M252.03 281.39 L266.33 282.62"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:163" d="M266.33 286.63 L205.70 286.63"><title>Des Voeux Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:164" d="M205.70 286.63 L151.20 286.63"><title>Des Voeux Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:165" d="M151.20 286.63 L107.60 286.63"><title>Des Voeux Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:166" d="M107.60 286.63 L64.00 286.63"><title>Des Voeux Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:167" d="M252.03 287.86 L238.40 289.09"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:168" d="M205.70 289.09 L151.20 289.09"><title>Des Voeux Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:169" d="M151.20 289.09 L107.60 289.09"><title>Des Voeux Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:170" d="M107.60 289.09 L64.00 289.09"><title>Des Voeux Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:171" d="M64.00 289.09 L238.40 289.09"><title>Des Voeux Road West | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:172" d="M363.75 282.62 L377.38 280.16"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:173" d="M350.81 282.62 L445.50 282.62"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:174" d="M445.50 282.62 L532.70 282.62"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:175" d="M532.70 282.62 L652.60 282.62"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:176" d="M652.60 282.62 L718.00 282.62"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:177" d="M718.00 282.62 L761.60 282.62"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:178" d="M761.60 282.62 L816.10 282.62"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:179" d="M816.10 282.62 L859.70 282.62"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:180" d="M859.70 282.62 L936.00 282.62"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:181" d="M377.38 280.16 L445.50 280.16"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:182" d="M445.50 280.16 L532.70 280.16"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:183" d="M532.70 280.16 L652.60 280.16"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:184" d="M652.60 280.16 L718.00 280.16"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:185" d="M718.00 280.16 L761.60 280.16"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:186" d="M761.60 280.16 L816.10 280.16"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:187" d="M816.10 280.16 L859.70 280.16"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:188" d="M859.70 280.16 L936.00 280.16"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:189" d="M363.75 289.09 L350.81 286.63"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:190" d="M350.81 286.63 L936.00 286.63"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:191" d="M936.00 286.63 L859.70 286.63"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:192" d="M859.70 286.63 L816.10 286.63"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:193" d="M816.10 286.63 L761.60 286.63"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:194" d="M761.60 286.63 L718.00 286.63"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:195" d="M718.00 286.63 L652.60 286.63"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:196" d="M652.60 286.63 L532.70 286.63"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:197" d="M532.70 286.63 L445.50 286.63"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:198" d="M936.00 289.09 L859.70 289.09"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:199" d="M859.70 289.09 L816.10 289.09"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:200" d="M816.10 289.09 L761.60 289.09"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:201" d="M761.60 289.09 L718.00 289.09"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:202" d="M718.00 289.09 L652.60 289.09"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:203" d="M652.60 289.09 L532.70 289.09"><title>Hennessy Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:204" d="M532.70 289.09 L445.50 289.09"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:205" d="M445.50 289.09 L377.38 289.09"><title>Des Voeux Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:206" d="M64.00 282.72 L107.60 282.72"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:207" d="M107.60 282.72 L151.20 282.72"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:208" d="M151.20 282.72 L205.70 282.72"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:209" d="M205.70 282.72 L267.01 282.72"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:210" d="M267.01 286.53 L205.70 286.53"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:211" d="M205.70 286.53 L151.20 286.53"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:212" d="M151.20 286.53 L107.60 286.53"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:213" d="M107.60 286.53 L64.00 286.53"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:214" d="M291.54 282.72 L445.50 282.72"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:215" d="M445.50 282.72 L532.70 282.72"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:216" d="M532.70 282.72 L652.60 282.72"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:217" d="M652.60 282.72 L718.00 282.72"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:218" d="M718.00 282.72 L761.60 282.72"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:219" d="M761.60 282.72 L816.10 282.72"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:220" d="M816.10 282.72 L859.70 282.72"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:221" d="M859.70 282.72 L936.00 282.72"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:222" d="M936.00 286.53 L859.70 286.53"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:223" d="M859.70 286.53 L816.10 286.53"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:224" d="M816.10 286.53 L761.60 286.53"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:225" d="M761.60 286.53 L718.00 286.53"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:226" d="M718.00 286.53 L652.60 286.53"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:227" d="M652.60 286.53 L532.70 286.53"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:228" d="M532.70 286.53 L445.50 286.53"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:229" d="M445.50 286.53 L291.54 286.53"><title>Des Voeux Road Central Tramway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:230" d="M64.00 356.56 L107.60 356.56"><title>Queen's Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:231" d="M107.60 356.56 L151.20 356.56"><title>Queen's Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:232" d="M151.20 356.56 L205.70 356.56"><title>Queen's Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:233" d="M205.70 356.56 L325.60 356.56"><title>Queensway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:234" d="M325.60 356.56 L344.68 356.56"><title>Queensway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:235" d="M344.68 356.56 L445.50 356.56"><title>Queensway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:236" d="M445.50 356.56 L532.70 356.56"><title>Queensway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:237" d="M532.70 356.56 L652.60 356.56"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:238" d="M652.60 356.56 L718.00 356.56"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:239" d="M718.00 356.56 L761.60 356.56"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:240" d="M761.60 356.56 L816.10 356.56"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:241" d="M816.10 356.56 L859.70 356.56"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:242" d="M859.70 356.56 L936.00 356.56"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:243" d="M64.00 354.11 L107.60 354.11"><title>Queen's Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:244" d="M107.60 354.11 L151.20 354.11"><title>Queen's Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:245" d="M151.20 354.11 L205.70 354.11"><title>Queen's Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:246" d="M205.70 354.11 L325.60 354.11"><title>Queensway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:247" d="M325.60 354.11 L344.68 354.11"><title>Queensway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:248" d="M344.68 354.11 L445.50 354.11"><title>Queensway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:249" d="M445.50 354.11 L532.70 354.11"><title>Queensway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:250" d="M532.70 354.11 L652.60 354.11"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:251" d="M652.60 354.11 L718.00 354.11"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:252" d="M718.00 354.11 L761.60 354.11"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:253" d="M761.60 354.11 L816.10 354.11"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:254" d="M816.10 354.11 L859.70 354.11"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:255" d="M859.70 354.11 L936.00 354.11"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:256" d="M936.00 359.83 L859.70 359.83"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:257" d="M859.70 359.83 L816.10 359.83"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:258" d="M816.10 359.83 L761.60 359.83"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:259" d="M761.60 359.83 L718.00 359.83"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:260" d="M718.00 359.83 L652.60 359.83"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:261" d="M652.60 359.83 L532.70 359.83"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:262" d="M532.70 359.83 L445.50 359.83"><title>Queensway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:263" d="M445.50 359.83 L344.68 359.83"><title>Queensway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:264" d="M344.68 359.83 L325.60 359.83"><title>Queensway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:265" d="M325.60 359.83 L205.70 359.83"><title>Queensway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:266" d="M205.70 359.83 L151.20 359.83"><title>Queen's Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:267" d="M151.20 359.83 L107.60 359.83"><title>Queen's Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:268" d="M107.60 359.83 L64.00 359.83"><title>Queen's Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:269" d="M936.00 362.29 L859.70 362.29"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:270" d="M859.70 362.29 L816.10 362.29"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:271" d="M816.10 362.29 L761.60 362.29"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:272" d="M761.60 362.29 L718.00 362.29"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:273" d="M718.00 362.29 L652.60 362.29"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:274" d="M652.60 362.29 L532.70 362.29"><title>Johnston Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:275" d="M532.70 362.29 L445.50 362.29"><title>Queensway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:276" d="M445.50 362.29 L344.68 362.29"><title>Queensway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:277" d="M344.68 362.29 L325.60 362.29"><title>Queensway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:278" d="M325.60 362.29 L205.70 362.29"><title>Queensway | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:279" d="M205.70 362.29 L151.20 362.29"><title>Queen's Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:280" d="M151.20 362.29 L107.60 362.29"><title>Queen's Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:281" d="M107.60 362.29 L64.00 362.29"><title>Queen's Road Central | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:282" d="M64.00 444.04 L107.60 444.04"><title>Hollywood Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:283" d="M107.60 444.04 L134.85 444.04"><title>Hollywood Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:284" d="M134.85 444.04 L151.20 444.04"><title>Hollywood Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:285" d="M151.20 444.04 L196.16 444.04"><title>Hollywood Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:286" d="M196.16 444.04 L205.70 444.04"><title>Hollywood Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:287" d="M205.70 444.04 L325.60 444.04"><title>Hollywood Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:288" d="M325.60 444.04 L445.50 444.04"><title>Caine Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:289" d="M445.50 444.04 L532.70 444.04"><title>Caine Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:290" d="M532.70 444.04 L652.60 444.04"><title>Caine Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:291" d="M652.60 444.04 L718.00 444.04"><title>Caine Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:292" d="M718.00 444.04 L761.60 444.04"><title>Caine Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:293" d="M761.60 444.04 L816.10 444.04"><title>Caine Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:294" d="M816.10 444.04 L859.70 444.04"><title>Caine Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:295" d="M859.70 444.04 L914.20 444.04"><title>Caine Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:296" d="M914.20 444.04 L936.00 444.04"><title>Caine Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:297" d="M936.00 446.76 L914.20 446.76"><title>Caine Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:298" d="M914.20 446.76 L859.70 446.76"><title>Caine Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:299" d="M859.70 446.76 L816.10 446.76"><title>Caine Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:300" d="M816.10 446.76 L761.60 446.76"><title>Caine Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:301" d="M761.60 446.76 L718.00 446.76"><title>Caine Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:302" d="M718.00 446.76 L652.60 446.76"><title>Caine Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:303" d="M652.60 446.76 L532.70 446.76"><title>Caine Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:304" d="M532.70 446.76 L445.50 446.76"><title>Caine Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:305" d="M445.50 446.76 L325.60 446.76"><title>Caine Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:306" d="M325.60 446.76 L205.70 446.76"><title>Hollywood Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:307" d="M205.70 446.76 L196.16 446.76"><title>Hollywood Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:308" d="M196.16 446.76 L151.20 446.76"><title>Hollywood Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:309" d="M151.20 446.76 L134.85 446.76"><title>Hollywood Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:310" d="M134.85 446.76 L107.60 446.76"><title>Hollywood Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:311" d="M107.60 446.76 L64.00 446.76"><title>Hollywood Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:312" d="M109.23 118.40 L109.23 151.10"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:313" d="M109.23 151.10 L109.23 284.62"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:314" d="M109.23 284.62 L109.23 358.20"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:315" d="M109.23 358.20 L109.23 445.40"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:316" d="M109.23 445.40 L109.23 554.40"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:317" d="M109.23 554.40 L109.23 641.60"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:318" d="M105.97 641.60 L105.97 554.40"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:319" d="M105.97 554.40 L105.97 445.40"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:320" d="M105.97 445.40 L105.97 358.20"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:321" d="M105.97 358.20 L105.97 284.62"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:322" d="M105.97 284.62 L105.97 151.10"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:323" d="M105.97 151.10 L105.97 118.40"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:324" d="M152.84 118.40 L152.84 151.10"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:325" d="M152.84 151.10 L152.84 284.62"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:326" d="M152.84 284.62 L152.84 358.20"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:327" d="M152.84 358.20 L152.84 445.40"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:328" d="M152.84 445.40 L152.84 554.40"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:329" d="M152.84 554.40 L152.84 641.60"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:330" d="M149.56 641.60 L149.56 554.40"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:331" d="M149.56 554.40 L149.56 445.40"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:332" d="M149.56 445.40 L149.56 358.20"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:333" d="M149.56 358.20 L149.56 284.62"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:334" d="M149.56 284.62 L149.56 151.10"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:335" d="M149.56 151.10 L149.56 118.40"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:336" d="M207.34 118.40 L207.34 151.10"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:337" d="M207.34 151.10 L207.34 284.62"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:338" d="M207.34 284.62 L207.34 358.20"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:339" d="M207.34 358.20 L207.34 445.40"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:340" d="M207.34 445.40 L207.34 554.40"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:341" d="M207.34 554.40 L207.34 641.60"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:342" d="M204.06 641.60 L204.06 554.40"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:343" d="M204.06 554.40 L204.06 445.40"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:344" d="M204.06 445.40 L204.06 358.20"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:345" d="M204.06 358.20 L204.06 284.62"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:346" d="M204.06 284.62 L204.06 151.10"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:347" d="M204.06 151.10 L204.06 118.40"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:348" d="M447.13 118.40 L447.13 151.10"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:349" d="M447.13 151.10 L447.13 284.62"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:350" d="M447.13 284.62 L447.13 358.20"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:351" d="M447.13 358.20 L447.13 445.40"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:352" d="M447.13 445.40 L447.13 554.40"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:353" d="M447.13 554.40 L447.13 641.60"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:354" d="M443.87 641.60 L443.87 554.40"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:355" d="M443.87 554.40 L443.87 445.40"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:356" d="M443.87 445.40 L443.87 358.20"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:357" d="M443.87 358.20 L443.87 284.62"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:358" d="M443.87 284.62 L443.87 151.10"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:359" d="M443.87 151.10 L443.87 118.40"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:360" d="M534.34 118.40 L534.34 151.10"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:361" d="M534.34 151.10 L534.34 284.62"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:362" d="M534.34 284.62 L534.34 358.20"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:363" d="M534.34 358.20 L534.34 445.40"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:364" d="M534.34 445.40 L534.34 554.40"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:365" d="M534.34 554.40 L534.34 641.60"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:366" d="M531.07 641.60 L531.07 554.40"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:367" d="M531.07 554.40 L531.07 445.40"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:368" d="M531.07 445.40 L531.07 358.20"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:369" d="M531.07 358.20 L531.07 284.62"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:370" d="M531.07 284.62 L531.07 151.10"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:371" d="M531.07 151.10 L531.07 118.40"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:372" d="M654.24 118.40 L654.24 151.10"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:373" d="M654.24 151.10 L654.24 284.62"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:374" d="M654.24 284.62 L654.24 358.20"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:375" d="M654.24 358.20 L654.24 445.40"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:376" d="M654.24 445.40 L654.24 554.40"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:377" d="M654.24 554.40 L654.24 641.60"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:378" d="M650.97 641.60 L650.97 554.40"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:379" d="M650.97 554.40 L650.97 445.40"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:380" d="M650.97 445.40 L650.97 358.20"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:381" d="M650.97 358.20 L650.97 284.62"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:382" d="M650.97 284.62 L650.97 151.10"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:383" d="M650.97 151.10 L650.97 118.40"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:384" d="M719.63 118.40 L719.63 151.10"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:385" d="M719.63 151.10 L719.63 284.62"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:386" d="M719.63 284.62 L719.63 358.20"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:387" d="M719.63 358.20 L719.63 445.40"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:388" d="M719.63 445.40 L719.63 554.40"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:389" d="M719.63 554.40 L719.63 641.60"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:390" d="M716.37 641.60 L716.37 554.40"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:391" d="M716.37 554.40 L716.37 445.40"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:392" d="M716.37 445.40 L716.37 358.20"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:393" d="M716.37 358.20 L716.37 284.62"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:394" d="M716.37 284.62 L716.37 151.10"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:395" d="M716.37 151.10 L716.37 118.40"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:396" d="M763.24 118.40 L763.24 151.10"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:397" d="M763.24 151.10 L763.24 284.62"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:398" d="M763.24 284.62 L763.24 358.20"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:399" d="M763.24 358.20 L763.24 445.40"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:400" d="M763.24 445.40 L763.24 554.40"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:401" d="M763.24 554.40 L763.24 641.60"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:402" d="M759.97 641.60 L759.97 554.40"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:403" d="M759.97 554.40 L759.97 445.40"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:404" d="M759.97 445.40 L759.97 358.20"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:405" d="M759.97 358.20 L759.97 284.62"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:406" d="M759.97 284.62 L759.97 151.10"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:407" d="M759.97 151.10 L759.97 118.40"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:408" d="M817.74 118.40 L817.74 151.10"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:409" d="M817.74 151.10 L817.74 284.62"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:410" d="M817.74 284.62 L817.74 358.20"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:411" d="M817.74 358.20 L817.74 445.40"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:412" d="M817.74 445.40 L817.74 554.40"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:413" d="M817.74 554.40 L817.74 641.60"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:414" d="M814.46 641.60 L814.46 554.40"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:415" d="M814.46 554.40 L814.46 445.40"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:416" d="M814.46 445.40 L814.46 358.20"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:417" d="M814.46 358.20 L814.46 284.62"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:418" d="M814.46 284.62 L814.46 151.10"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:419" d="M814.46 151.10 L814.46 118.40"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:420" d="M861.34 118.40 L861.34 151.10"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:421" d="M861.34 151.10 L861.34 284.62"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:422" d="M861.34 284.62 L861.34 358.20"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:423" d="M861.34 358.20 L861.34 445.40"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:424" d="M861.34 445.40 L861.34 554.40"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:425" d="M861.34 554.40 L861.34 641.60"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:426" d="M858.06 641.60 L858.06 554.40"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:427" d="M858.06 554.40 L858.06 445.40"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:428" d="M858.06 445.40 L858.06 358.20"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:429" d="M858.06 358.20 L858.06 284.62"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:430" d="M858.06 284.62 L858.06 151.10"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:431" d="M858.06 151.10 L858.06 118.40"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:432" d="M196.16 478.10 L196.16 510.80"><title>Pottinger Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:433" d="M196.16 444.04 L196.16 445.40"><title>Pottinger Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:434" d="M196.16 446.76 L196.16 445.40"><title>Pottinger Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:435" d="M134.85 478.10 L134.85 510.80"><title>Shelley Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:436" d="M134.85 444.04 L134.85 445.40"><title>Shelley Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:437" d="M134.85 446.76 L134.85 445.40"><title>Shelley Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:438" d="M914.20 478.10 L914.20 510.80"><title>Tai Yuen Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:439" d="M914.20 444.04 L914.20 445.40"><title>Tai Yuen Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:440" d="M914.20 446.76 L914.20 445.40"><title>Tai Yuen Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:441" d="M107.60 168.95 L129.40 168.95"><title>Rumsey Street Flyover | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:442" d="M129.40 168.95 L183.90 168.95"><title>Rumsey Street Flyover | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:443" d="M183.90 168.95 L205.70 168.95"><title>Rumsey Street Flyover | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:444" d="M205.70 171.40 L183.90 171.40"><title>Rumsey Street Flyover | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:445" d="M183.90 171.40 L129.40 171.40"><title>Rumsey Street Flyover | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:446" d="M129.40 171.40 L107.60 171.40"><title>Rumsey Street Flyover | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:447" d="M107.60 159.41 L107.60 168.95"><title>Rumsey Street Flyover | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:448" d="M205.70 159.41 L205.70 149.87"><title>Rumsey Street Flyover | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:449" d="M205.70 161.86 L205.70 171.40"><title>Rumsey Street Flyover | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:450" d="M107.60 161.86 L107.60 152.33"><title>Rumsey Street Flyover | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:451" d="M323.28 333.67 L323.28 358.20"><title>Central Boulevard | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:452" d="M323.28 358.20 L325.60 356.56"><title>Central Boulevard | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:453" d="M323.28 358.20 L325.60 359.83"><title>Central Boulevard | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:454" d="M327.92 333.67 L327.92 310.51"><title>Central Boulevard | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:455" d="M325.60 356.56 L327.92 358.20"><title>Central Boulevard | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:456" d="M325.60 359.83 L327.92 358.20"><title>Central Boulevard | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:457" d="M345.63 333.67 L345.63 358.20"><title>East Market Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:458" d="M345.63 358.20 L344.68 356.56"><title>East Market Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:459" d="M345.63 358.20 L344.68 359.83"><title>East Market Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:460" d="M343.72 333.67 L343.72 311.88"><title>East Market Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:461" d="M344.68 356.56 L343.72 358.20"><title>East Market Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:462" d="M344.68 359.83 L343.72 358.20"><title>East Market Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:463" d="M107.60 149.87 L109.23 151.10"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:464" d="M107.60 149.87 L105.97 151.10"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:465" d="M107.60 152.33 L109.23 151.10"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:466" d="M107.60 152.33 L105.97 151.10"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:467" d="M109.23 151.10 L107.60 149.87"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:468" d="M109.23 151.10 L107.60 152.33"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:469" d="M105.97 151.10 L107.60 149.87"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:470" d="M105.97 151.10 L107.60 152.33"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:471" d="M107.60 282.62 L109.23 284.62"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:472" d="M107.60 282.62 L105.97 284.62"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:473" d="M107.60 286.63 L109.23 284.62"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:474" d="M107.60 286.63 L105.97 284.62"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:475" d="M109.23 284.62 L107.60 282.62"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:476" d="M109.23 284.62 L107.60 286.63"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:477" d="M105.97 284.62 L107.60 282.62"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:478" d="M105.97 284.62 L107.60 286.63"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:479" d="M107.60 356.56 L109.23 358.20"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:480" d="M107.60 356.56 L105.97 358.20"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:481" d="M107.60 359.83 L109.23 358.20"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:482" d="M107.60 359.83 L105.97 358.20"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:483" d="M109.23 358.20 L107.60 356.56"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:484" d="M109.23 358.20 L107.60 359.83"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:485" d="M105.97 358.20 L107.60 356.56"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:486" d="M105.97 358.20 L107.60 359.83"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:487" d="M107.60 444.04 L109.23 445.40"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:488" d="M107.60 444.04 L105.97 445.40"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:489" d="M107.60 446.76 L109.23 445.40"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:490" d="M107.60 446.76 L105.97 445.40"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:491" d="M109.23 445.40 L107.60 444.04"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:492" d="M109.23 445.40 L107.60 446.76"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:493" d="M105.97 445.40 L107.60 444.04"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:494" d="M105.97 445.40 L107.60 446.76"><title>Hillier Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:495" d="M151.20 149.87 L152.84 151.10"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:496" d="M151.20 149.87 L149.56 151.10"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:497" d="M151.20 152.33 L152.84 151.10"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:498" d="M151.20 152.33 L149.56 151.10"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:499" d="M152.84 151.10 L151.20 149.87"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:500" d="M152.84 151.10 L151.20 152.33"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:501" d="M149.56 151.10 L151.20 149.87"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:502" d="M149.56 151.10 L151.20 152.33"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:503" d="M151.20 282.62 L152.84 284.62"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:504" d="M151.20 282.62 L149.56 284.62"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:505" d="M151.20 286.63 L152.84 284.62"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:506" d="M151.20 286.63 L149.56 284.62"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:507" d="M152.84 284.62 L151.20 282.62"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:508" d="M152.84 284.62 L151.20 286.63"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:509" d="M149.56 284.62 L151.20 282.62"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:510" d="M149.56 284.62 L151.20 286.63"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:511" d="M151.20 356.56 L152.84 358.20"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:512" d="M151.20 356.56 L149.56 358.20"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:513" d="M151.20 359.83 L152.84 358.20"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:514" d="M151.20 359.83 L149.56 358.20"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:515" d="M152.84 358.20 L151.20 356.56"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:516" d="M152.84 358.20 L151.20 359.83"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:517" d="M149.56 358.20 L151.20 356.56"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:518" d="M149.56 358.20 L151.20 359.83"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:519" d="M151.20 444.04 L152.84 445.40"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:520" d="M151.20 444.04 L149.56 445.40"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:521" d="M151.20 446.76 L152.84 445.40"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:522" d="M151.20 446.76 L149.56 445.40"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:523" d="M152.84 445.40 L151.20 444.04"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:524" d="M152.84 445.40 L151.20 446.76"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:525" d="M149.56 445.40 L151.20 444.04"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:526" d="M149.56 445.40 L151.20 446.76"><title>Rumsey Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:527" d="M205.70 149.87 L207.34 151.10"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:528" d="M205.70 149.87 L204.06 151.10"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:529" d="M205.70 152.33 L207.34 151.10"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:530" d="M205.70 152.33 L204.06 151.10"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:531" d="M207.34 151.10 L205.70 149.87"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:532" d="M207.34 151.10 L205.70 152.33"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:533" d="M204.06 151.10 L205.70 149.87"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:534" d="M204.06 151.10 L205.70 152.33"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:535" d="M205.70 282.62 L207.34 284.62"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:536" d="M205.70 282.62 L204.06 284.62"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:537" d="M205.70 286.63 L207.34 284.62"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:538" d="M205.70 286.63 L204.06 284.62"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:539" d="M207.34 284.62 L205.70 282.62"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:540" d="M207.34 284.62 L205.70 286.63"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:541" d="M204.06 284.62 L205.70 282.62"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:542" d="M204.06 284.62 L205.70 286.63"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:543" d="M205.70 356.56 L207.34 358.20"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:544" d="M205.70 356.56 L204.06 358.20"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:545" d="M205.70 359.83 L207.34 358.20"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:546" d="M205.70 359.83 L204.06 358.20"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:547" d="M207.34 358.20 L205.70 356.56"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:548" d="M207.34 358.20 L205.70 359.83"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:549" d="M204.06 358.20 L205.70 356.56"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:550" d="M204.06 358.20 L205.70 359.83"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:551" d="M205.70 444.04 L207.34 445.40"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:552" d="M205.70 444.04 L204.06 445.40"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:553" d="M205.70 446.76 L207.34 445.40"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:554" d="M205.70 446.76 L204.06 445.40"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:555" d="M207.34 445.40 L205.70 444.04"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:556" d="M207.34 445.40 L205.70 446.76"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:557" d="M204.06 445.40 L205.70 444.04"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:558" d="M204.06 445.40 L205.70 446.76"><title>Wyndham Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:559" d="M445.50 149.87 L447.13 151.10"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:560" d="M445.50 149.87 L443.87 151.10"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:561" d="M445.50 152.33 L447.13 151.10"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:562" d="M445.50 152.33 L443.87 151.10"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:563" d="M447.13 151.10 L445.50 149.87"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:564" d="M447.13 151.10 L445.50 152.33"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:565" d="M443.87 151.10 L445.50 149.87"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:566" d="M443.87 151.10 L445.50 152.33"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:567" d="M445.50 282.62 L447.13 284.62"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:568" d="M445.50 282.62 L443.87 284.62"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:569" d="M445.50 286.63 L447.13 284.62"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:570" d="M445.50 286.63 L443.87 284.62"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:571" d="M447.13 284.62 L445.50 282.62"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:572" d="M447.13 284.62 L445.50 286.63"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:573" d="M443.87 284.62 L445.50 282.62"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:574" d="M443.87 284.62 L445.50 286.63"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:575" d="M445.50 356.56 L447.13 358.20"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:576" d="M445.50 356.56 L443.87 358.20"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:577" d="M445.50 359.83 L447.13 358.20"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:578" d="M445.50 359.83 L443.87 358.20"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:579" d="M447.13 358.20 L445.50 356.56"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:580" d="M447.13 358.20 L445.50 359.83"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:581" d="M443.87 358.20 L445.50 356.56"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:582" d="M443.87 358.20 L445.50 359.83"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:583" d="M445.50 444.04 L447.13 445.40"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:584" d="M445.50 444.04 L443.87 445.40"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:585" d="M445.50 446.76 L447.13 445.40"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:586" d="M445.50 446.76 L443.87 445.40"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:587" d="M447.13 445.40 L445.50 444.04"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:588" d="M447.13 445.40 L445.50 446.76"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:589" d="M443.87 445.40 L445.50 444.04"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:590" d="M443.87 445.40 L445.50 446.76"><title>Murray Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:591" d="M532.70 149.87 L534.34 151.10"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:592" d="M532.70 149.87 L531.07 151.10"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:593" d="M532.70 152.33 L534.34 151.10"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:594" d="M532.70 152.33 L531.07 151.10"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:595" d="M534.34 151.10 L532.70 149.87"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:596" d="M534.34 151.10 L532.70 152.33"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:597" d="M531.07 151.10 L532.70 149.87"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:598" d="M531.07 151.10 L532.70 152.33"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:599" d="M532.70 282.62 L534.34 284.62"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:600" d="M532.70 282.62 L531.07 284.62"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:601" d="M532.70 286.63 L534.34 284.62"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:602" d="M532.70 286.63 L531.07 284.62"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:603" d="M534.34 284.62 L532.70 282.62"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:604" d="M534.34 284.62 L532.70 286.63"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:605" d="M531.07 284.62 L532.70 282.62"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:606" d="M531.07 284.62 L532.70 286.63"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:607" d="M532.70 356.56 L534.34 358.20"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:608" d="M532.70 356.56 L531.07 358.20"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:609" d="M532.70 359.83 L534.34 358.20"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:610" d="M532.70 359.83 L531.07 358.20"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:611" d="M534.34 358.20 L532.70 356.56"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:612" d="M534.34 358.20 L532.70 359.83"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:613" d="M531.07 358.20 L532.70 356.56"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:614" d="M531.07 358.20 L532.70 359.83"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:615" d="M532.70 444.04 L534.34 445.40"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:616" d="M532.70 444.04 L531.07 445.40"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:617" d="M532.70 446.76 L534.34 445.40"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:618" d="M532.70 446.76 L531.07 445.40"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:619" d="M534.34 445.40 L532.70 444.04"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:620" d="M534.34 445.40 L532.70 446.76"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:621" d="M531.07 445.40 L532.70 444.04"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:622" d="M531.07 445.40 L532.70 446.76"><title>Tim Wa Avenue | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:623" d="M652.60 149.87 L654.24 151.10"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:624" d="M652.60 149.87 L650.97 151.10"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:625" d="M652.60 152.33 L654.24 151.10"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:626" d="M652.60 152.33 L650.97 151.10"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:627" d="M654.24 151.10 L652.60 149.87"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:628" d="M654.24 151.10 L652.60 152.33"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:629" d="M650.97 151.10 L652.60 149.87"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:630" d="M650.97 151.10 L652.60 152.33"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:631" d="M652.60 282.62 L654.24 284.62"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:632" d="M652.60 282.62 L650.97 284.62"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:633" d="M652.60 286.63 L654.24 284.62"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:634" d="M652.60 286.63 L650.97 284.62"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:635" d="M654.24 284.62 L652.60 282.62"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:636" d="M654.24 284.62 L652.60 286.63"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:637" d="M650.97 284.62 L652.60 282.62"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:638" d="M650.97 284.62 L652.60 286.63"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:639" d="M652.60 356.56 L654.24 358.20"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:640" d="M652.60 356.56 L650.97 358.20"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:641" d="M652.60 359.83 L654.24 358.20"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:642" d="M652.60 359.83 L650.97 358.20"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:643" d="M654.24 358.20 L652.60 356.56"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:644" d="M654.24 358.20 L652.60 359.83"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:645" d="M650.97 358.20 L652.60 356.56"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:646" d="M650.97 358.20 L652.60 359.83"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:647" d="M652.60 444.04 L654.24 445.40"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:648" d="M652.60 444.04 L650.97 445.40"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:649" d="M652.60 446.76 L654.24 445.40"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:650" d="M652.60 446.76 L650.97 445.40"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:651" d="M654.24 445.40 L652.60 444.04"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:652" d="M654.24 445.40 L652.60 446.76"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:653" d="M650.97 445.40 L652.60 444.04"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:654" d="M650.97 445.40 L652.60 446.76"><title>Lung Hop Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:655" d="M718.00 149.87 L719.63 151.10"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:656" d="M718.00 149.87 L716.37 151.10"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:657" d="M718.00 152.33 L719.63 151.10"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:658" d="M718.00 152.33 L716.37 151.10"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:659" d="M719.63 151.10 L718.00 149.87"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:660" d="M719.63 151.10 L718.00 152.33"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:661" d="M716.37 151.10 L718.00 149.87"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:662" d="M716.37 151.10 L718.00 152.33"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:663" d="M718.00 282.62 L719.63 284.62"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:664" d="M718.00 282.62 L716.37 284.62"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:665" d="M718.00 286.63 L719.63 284.62"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:666" d="M718.00 286.63 L716.37 284.62"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:667" d="M719.63 284.62 L718.00 282.62"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:668" d="M719.63 284.62 L718.00 286.63"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:669" d="M716.37 284.62 L718.00 282.62"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:670" d="M716.37 284.62 L718.00 286.63"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:671" d="M718.00 356.56 L719.63 358.20"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:672" d="M718.00 356.56 L716.37 358.20"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:673" d="M718.00 359.83 L719.63 358.20"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:674" d="M718.00 359.83 L716.37 358.20"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:675" d="M719.63 358.20 L718.00 356.56"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:676" d="M719.63 358.20 L718.00 359.83"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:677" d="M716.37 358.20 L718.00 356.56"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:678" d="M716.37 358.20 L718.00 359.83"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:679" d="M718.00 444.04 L719.63 445.40"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:680" d="M718.00 444.04 L716.37 445.40"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:681" d="M718.00 446.76 L719.63 445.40"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:682" d="M718.00 446.76 L716.37 445.40"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:683" d="M719.63 445.40 L718.00 444.04"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:684" d="M719.63 445.40 L718.00 446.76"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:685" d="M716.37 445.40 L718.00 444.04"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:686" d="M716.37 445.40 L718.00 446.76"><title>Fenwick Street | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:687" d="M761.60 149.87 L763.24 151.10"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:688" d="M761.60 149.87 L759.97 151.10"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:689" d="M761.60 152.33 L763.24 151.10"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:690" d="M761.60 152.33 L759.97 151.10"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:691" d="M763.24 151.10 L761.60 149.87"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:692" d="M763.24 151.10 L761.60 152.33"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:693" d="M759.97 151.10 L761.60 149.87"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:694" d="M759.97 151.10 L761.60 152.33"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:695" d="M761.60 282.62 L763.24 284.62"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:696" d="M761.60 282.62 L759.97 284.62"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:697" d="M761.60 286.63 L763.24 284.62"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:698" d="M761.60 286.63 L759.97 284.62"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:699" d="M763.24 284.62 L761.60 282.62"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:700" d="M763.24 284.62 L761.60 286.63"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:701" d="M759.97 284.62 L761.60 282.62"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:702" d="M759.97 284.62 L761.60 286.63"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:703" d="M761.60 356.56 L763.24 358.20"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:704" d="M761.60 356.56 L759.97 358.20"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:705" d="M761.60 359.83 L763.24 358.20"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:706" d="M761.60 359.83 L759.97 358.20"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:707" d="M763.24 358.20 L761.60 356.56"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:708" d="M763.24 358.20 L761.60 359.83"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:709" d="M759.97 358.20 L761.60 356.56"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:710" d="M759.97 358.20 L761.60 359.83"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:711" d="M761.60 444.04 L763.24 445.40"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:712" d="M761.60 444.04 L759.97 445.40"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:713" d="M761.60 446.76 L763.24 445.40"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:714" d="M761.60 446.76 L759.97 445.40"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:715" d="M763.24 445.40 L761.60 444.04"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:716" d="M763.24 445.40 L761.60 446.76"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:717" d="M759.97 445.40 L761.60 444.04"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:718" d="M759.97 445.40 L761.60 446.76"><title>Luard Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:719" d="M816.10 149.87 L817.74 151.10"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:720" d="M816.10 149.87 L814.46 151.10"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:721" d="M816.10 152.33 L817.74 151.10"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:722" d="M816.10 152.33 L814.46 151.10"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:723" d="M817.74 151.10 L816.10 149.87"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:724" d="M817.74 151.10 L816.10 152.33"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:725" d="M814.46 151.10 L816.10 149.87"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:726" d="M814.46 151.10 L816.10 152.33"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:727" d="M816.10 282.62 L817.74 284.62"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:728" d="M816.10 282.62 L814.46 284.62"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:729" d="M816.10 286.63 L817.74 284.62"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:730" d="M816.10 286.63 L814.46 284.62"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:731" d="M817.74 284.62 L816.10 282.62"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:732" d="M817.74 284.62 L816.10 286.63"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:733" d="M814.46 284.62 L816.10 282.62"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:734" d="M814.46 284.62 L816.10 286.63"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:735" d="M816.10 356.56 L817.74 358.20"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:736" d="M816.10 356.56 L814.46 358.20"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:737" d="M816.10 359.83 L817.74 358.20"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:738" d="M816.10 359.83 L814.46 358.20"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:739" d="M817.74 358.20 L816.10 356.56"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:740" d="M817.74 358.20 L816.10 359.83"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:741" d="M814.46 358.20 L816.10 356.56"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:742" d="M814.46 358.20 L816.10 359.83"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:743" d="M816.10 444.04 L817.74 445.40"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:744" d="M816.10 444.04 L814.46 445.40"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:745" d="M816.10 446.76 L817.74 445.40"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:746" d="M816.10 446.76 L814.46 445.40"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:747" d="M817.74 445.40 L816.10 444.04"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:748" d="M817.74 445.40 L816.10 446.76"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:749" d="M814.46 445.40 L816.10 444.04"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:750" d="M814.46 445.40 L816.10 446.76"><title>O'Brien Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:751" d="M859.70 149.87 L861.34 151.10"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:752" d="M859.70 149.87 L858.06 151.10"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:753" d="M859.70 152.33 L861.34 151.10"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:754" d="M859.70 152.33 L858.06 151.10"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:755" d="M861.34 151.10 L859.70 149.87"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:756" d="M861.34 151.10 L859.70 152.33"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:757" d="M858.06 151.10 L859.70 149.87"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:758" d="M858.06 151.10 L859.70 152.33"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:759" d="M859.70 282.62 L861.34 284.62"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:760" d="M859.70 282.62 L858.06 284.62"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:761" d="M859.70 286.63 L861.34 284.62"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:762" d="M859.70 286.63 L858.06 284.62"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:763" d="M861.34 284.62 L859.70 282.62"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:764" d="M861.34 284.62 L859.70 286.63"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:765" d="M858.06 284.62 L859.70 282.62"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:766" d="M858.06 284.62 L859.70 286.63"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:767" d="M859.70 356.56 L861.34 358.20"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:768" d="M859.70 356.56 L858.06 358.20"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:769" d="M859.70 359.83 L861.34 358.20"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:770" d="M859.70 359.83 L858.06 358.20"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:771" d="M861.34 358.20 L859.70 356.56"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:772" d="M861.34 358.20 L859.70 359.83"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:773" d="M858.06 358.20 L859.70 356.56"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:774" d="M858.06 358.20 L859.70 359.83"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:775" d="M859.70 444.04 L861.34 445.40"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:776" d="M859.70 444.04 L858.06 445.40"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:777" d="M859.70 446.76 L861.34 445.40"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:778" d="M859.70 446.76 L858.06 445.40"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:779" d="M861.34 445.40 L859.70 444.04"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:780" d="M861.34 445.40 L859.70 446.76"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:781" d="M858.06 445.40 L859.70 444.04"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<path class="asbuilt" data-id="as-built:lane:782" d="M858.06 445.40 L859.70 446.76"><title>Fleming Road | as-built v0.2.5 centreline</title></path>
+<rect class="hero" data-id="as-built:hero-envelope" x="238.40" y="205.60" width="174.40" height="174.40"><title>Hero envelope [-128,128] x [-128,128]; signed seam is chunk (-2,-1)</title></rect>
+<rect class="hero" data-id="as-built:seam-chunk" x="151.20" y="205.60" width="87.20" height="87.20"><title>Signed seam chunk (-2,-1)</title></rect>
+</g>
+<g id="structures" data-layer="structures">
+<path class="wall" id="hk026:structure:ml_east_retaining_wall" data-id="hk026:structure:ml_east_retaining_wall" d="M587.20 554.40 L936.00 554.40"><title>hk026:structure:ml_east_retaining_wall | retaining wall 0.1..6.0 m</title></path>
+<path id="hk026:structure:ml_terrace_foundation" data-id="hk026:structure:ml_terrace_foundation" d="M64.00 467.20 L587.20 467.20 L587.20 554.40 L936.00 554.40 L936.00 641.60 L64.00 641.60 Z" fill="none" stroke="#7b5a44" stroke-width="1" stroke-dasharray="7 4"><title>hk026:structure:ml_terrace_foundation | foundation reserve</title></path>
+<path class="wall" id="hk026:structure:ml_west_retaining_wall" data-id="hk026:structure:ml_west_retaining_wall" d="M64.00 467.20 L587.20 467.20"><title>hk026:structure:ml_west_retaining_wall | retaining wall 0.1..6.0 m</title></path>
+<path id="hk026:structure:p1_arcade" data-id="hk026:structure:p1_arcade" d="M440.05 325.50 L457.08 316.64 L479.56 335.72 L486.38 358.20 L502.04 373.87 L517.03 385.45" fill="none" stroke="#314c63" stroke-width="2.00" stroke-opacity=".55"><title>hk026:structure:p1_arcade | walk_deck top 7.1 m underside 6.45 m</title></path>
+<path id="hk026:structure:u1_deck" data-id="hk026:structure:u1_deck" d="M426.43 395.67 L442.09 404.52 L449.59 375.23 L467.30 366.38 L477.52 360.92 L486.38 358.20 L519.76 347.30 L532.70 320.05 L560.63 325.50 L589.24 370.46 L623.99 368.42 L682.58 333.67 L708.46 339.81" fill="none" stroke="#314c63" stroke-width="2.86" stroke-opacity=".55"><title>hk026:structure:u1_deck | bridge_deck top 14.1 m underside 12.9 m</title></path>
+<circle class="pier" id="hk026:structure:x1_pier_east" data-id="hk026:structure:x1_pier_east" cx="529.98" cy="325.50" r="2.50"><title>hk026:structure:x1_pier_east | pier r=0.9 m</title></circle>
+<circle class="pier" id="hk026:structure:x1_pier_west" data-id="hk026:structure:x1_pier_west" cx="366.48" cy="388.18" r="2.50"><title>hk026:structure:x1_pier_west | pier r=0.9 m</title></circle>
+<rect class="clear" id="hk026:structure:x1_vehicle_clear" data-id="hk026:structure:x1_vehicle_clear" x="465.94" y="345.94" width="42.24" height="25.89"><title>hk026:structure:x1_vehicle_clear | vehicle clear volume 0.2..6.3 m</title></rect>
+<rect class="clear" id="hk026:structure:x1_walk_clear" data-id="hk026:structure:x1_walk_clear" x="471.39" y="343.21" width="29.98" height="29.98"><title>hk026:structure:x1_walk_clear | pedestrian clear volume 7.2..12.8 m</title></rect>
+</g>
+<g id="roads" data-layer="roads">
+<path id="hk026:edge:R1" data-id="hk026:edge:R1" data-mode="road" data-level="ground" data-alignment="R1" class="edge" d="M76.26 166.09 L138.26 141.56 L175.04 194.02 L229.54 187.89 L280.64 162.68 L316.06 172.90 L382.14 217.86 L425.06 206.96 L482.97 147.69 L544.96 162.68 L616.49 220.59 L663.50 199.47 L738.44 160.64 L801.11 202.88 L877.41 214.46 L917.61 177.67" stroke="#e5c264" stroke-width="8.40"><title>hk026:edge:R1 | road/arterial/ground | 1446.6 m | 20.0 m clear | max grade 0.00%</title></path>
+<path id="hk026:edge:R2" data-id="hk026:edge:R2" data-mode="road" data-level="ground" data-alignment="R2" class="edge" d="M76.26 317.32 L103.51 296.89 L143.03 253.97 L167.55 256.01 L195.48 266.91 L222.05 286.67 L238.40 284.62 L293.58 276.45 L317.43 330.27 L370.56 313.24 L414.16 289.39 L440.05 325.50 L463.89 354.11 L487.74 304.38 L529.98 290.07 L586.52 291.44 L622.62 273.04 L688.02 309.15 L741.16 269.64 L839.26 263.51 L893.08 307.11 L914.88 314.60" stroke="#e5c264" stroke-width="8.40"><title>hk026:edge:R2 | road/arterial/ground | 1507.2 m | 20.0 m clear | max grade 0.00%</title></path>
+<path id="hk026:edge:R3" data-id="hk026:edge:R3" data-mode="road" data-level="ground" data-alignment="R3" class="edge" d="M76.94 418.83 L119.86 393.62 L154.61 418.83 L206.38 432.46 L261.56 409.97 L294.94 429.05 L347.40 445.40 L401.22 455.62 L426.43 395.67 L446.86 379.32 L462.53 409.29 L491.82 424.96 L565.40 453.57 L598.78 435.18 L656.01 411.34 L684.62 436.54 L711.87 469.24 L729.58 463.79 L771.14 431.09 L812.69 444.04 L883.54 421.56 L913.52 401.12" stroke="#e5c264" stroke-width="6.72"><title>hk026:edge:R3 | road/arterial/ground | 1464.3 m | 16.0 m clear | max grade 0.00%</title></path>
+<path id="hk026:edge:R4" data-id="hk026:edge:R4" data-mode="road" data-level="terrace" data-alignment="R4" class="edge" d="M136.21 153.14 L165.51 172.22 L155.29 190.61 L114.41 220.59 L85.80 243.75 L103.51 296.89 L133.49 330.27 L113.73 356.84 L96.70 399.76 L102.83 414.06 L120.54 409.97 L153.93 412.70 L175.04 449.49 L146.43 470.61 L90.57 489.00 L108.28 510.12 L198.21 492.41 L209.11 506.71 L152.56 530.56 L146.43 553.72 L158.69 585.06 L178.45 591.19" stroke="#c7874f" stroke-width="5.00"><title>hk026:edge:R4 | road/arterial/terrace | 1181.0 m | 9.0 m clear | max grade 4.27%</title></path>
+<path id="hk026:edge:R5" data-id="hk026:edge:R5" data-mode="road" data-level="terrace" data-alignment="R5" class="edge" d="M801.11 202.88 L841.31 206.96 L844.03 225.36 L808.61 262.82 L774.54 285.31 L794.30 314.60 L794.30 366.38 L760.92 388.86 L777.27 413.38 L812.69 444.04 L854.25 469.24 L835.18 497.18 L767.73 519.66 L724.13 518.29 L735.71 536.01 L820.87 546.91 L869.92 559.17 L833.13 580.29 L754.11 601.41" stroke="#c7874f" stroke-width="5.00"><title>hk026:edge:R5 | road/arterial/terrace | 1224.2 m | 9.0 m clear | max grade 4.06%</title></path>
+<path id="hk026:edge:U1" data-id="hk026:edge:U1" data-mode="road" data-level="upper" data-alignment="U1" class="edge" d="M426.43 395.67 L442.09 404.52 L449.59 375.23 L467.30 366.38 L477.52 360.92 L486.38 358.20 L519.76 347.30 L532.70 320.05 L560.63 325.50 L589.24 370.46 L623.99 368.42 L682.58 333.67 L708.46 339.81" stroke="#7aa8ff" stroke-width="7.00"><title>hk026:edge:U1 | road/arterial/upper | 536.4 m | 12.0 m clear | max grade 0.00%</title></path>
+<path id="hk026:edge:adm_ml_ramp" data-id="hk026:edge:adm_ml_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M529.98 442.68 L527.25 456.30 L524.53 469.93 L521.80 483.55" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:adm_ml_ramp | ramp/local/terrace | 61.2 m | 9.0 m clear | max grade 9.81%</title></path>
+<path id="hk026:edge:u1_ramp_east" data-id="hk026:edge:u1_ramp_east" data-mode="ramp" data-level="upper" data-alignment="" class="edge" d="M708.46 339.81 L734.35 333.67 L768.41 326.86 L802.48 320.05 L813.38 317.32" stroke="#7aa8ff" stroke-width="4.50"><title>hk026:edge:u1_ramp_east | ramp/arterial/upper | 157.5 m | 7.0 m clear | max grade 8.89%</title></path>
+<path id="hk026:edge:u1_ramp_west" data-id="hk026:edge:u1_ramp_west" data-mode="ramp" data-level="upper" data-alignment="" class="edge" d="M352.85 429.05 L380.10 418.15 L401.90 408.61 L418.25 401.12 L426.43 395.67" stroke="#7aa8ff" stroke-width="4.50"><title>hk026:edge:u1_ramp_west | ramp/arterial/upper | 118.8 m | 7.0 m clear | max grade 11.78%</title></path>
+<path id="hk026:edge:walk_adm_ml_east_ramp" data-id="hk026:edge:walk_adm_ml_east_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M554.50 456.30 L551.78 472.65 L549.05 490.36" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:walk_adm_ml_east_ramp | ramp/pedestrian/terrace | 50.6 m | 2.4 m clear | max grade 11.65%</title></path>
+<path id="hk026:edge:walk_adm_ml_west_ramp" data-id="hk026:edge:walk_adm_ml_west_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M500.00 454.94 L497.28 471.29 L494.55 489.00" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:walk_adm_ml_west_ramp | ramp/pedestrian/terrace | 50.6 m | 2.4 m clear | max grade 11.65%</title></path>
+<path id="hk026:edge:walk_central_ml_east_ramp" data-id="hk026:edge:walk_central_ml_east_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M380.10 453.57 L382.82 471.29 L385.55 491.72" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:walk_central_ml_east_ramp | ramp/pedestrian/terrace | 56.6 m | 2.4 m clear | max grade 10.43%</title></path>
+<path id="hk026:edge:wc_ml_ramp" data-id="hk026:edge:wc_ml_ramp" data-mode="ramp" data-level="terrace" data-alignment="" class="edge" d="M802.48 531.24 L805.20 543.50 L802.48 555.76 L799.75 568.02" stroke="#c7874f" stroke-width="4.50"><title>hk026:edge:wc_ml_ramp | ramp/local/terrace | 55.3 m | 9.0 m clear | max grade 10.85%</title></path>
+<path id="hk026:edge:x1_freight" data-id="hk026:edge:x1_freight" data-mode="road" data-level="ground" data-alignment="X1" class="edge" d="M426.43 395.67 L433.92 368.42 L453.68 361.61 L486.38 358.20 L504.77 367.06 L517.03 385.45 L553.82 407.25 L583.11 407.25 L601.51 382.04" stroke="#e5c264" stroke-width="3.36"><title>hk026:edge:x1_freight | road/service/ground | 334.4 m | 8.0 m clear | max grade 0.00%</title></path>
+</g>
+<g id="trams" data-layer="trams">
+<path id="hk026:edge:T1" data-id="hk026:edge:T1" data-mode="tram" data-level="ground" data-alignment="R2" class="edge" d="M76.26 317.32 L103.51 296.89 L143.03 253.97 L167.55 256.01 L195.48 266.91 L222.05 286.67 L238.40 284.62 L293.58 276.45 L317.43 330.27 L370.56 313.24 L414.16 289.39 L440.05 325.50 L463.89 354.11 L487.74 304.38 L529.98 290.07 L586.52 291.44 L622.62 273.04 L688.02 309.15 L741.16 269.64 L839.26 263.51 L893.08 307.11 L914.88 314.60" stroke="#d7e3a2" stroke-width="3.00" stroke-dasharray="11 5"><title>hk026:edge:T1 | tram/tram/ground | 1507.2 m | 7.0 m clear | max grade 0.00%</title></path>
+</g>
+<g id="walks" data-layer="walks">
+<path id="hk026:edge:P1" data-id="hk026:edge:P1" data-mode="walk" data-level="arcade" data-alignment="P1" class="edge" d="M440.05 325.50 L457.08 316.64 L479.56 335.72 L486.38 358.20 L502.04 373.87 L517.03 385.45" stroke="#62c4a8" stroke-width="2.60"><title>hk026:edge:P1 | walk/pedestrian/arcade | 166.3 m | 3.6 m clear | max grade 0.00%</title></path>
+<path data-for="hk026:edge:P1" class="edge" d="M440.05 325.50 L457.08 316.64 L479.56 335.72 L486.38 358.20 L502.04 373.87 L517.03 385.45" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:P2" data-id="hk026:edge:P2" data-mode="walk" data-level="ground" data-alignment="P2" class="edge" d="M136.21 218.54 L141.66 237.62 L163.46 247.84 L177.09 263.51 L195.48 266.91" stroke="#e5c264" stroke-width="2.60"><title>hk026:edge:P2 | walk/pedestrian/ground | 122.4 m | 3.6 m clear | max grade 0.00%</title></path>
+<path data-for="hk026:edge:P2" class="edge" d="M136.21 218.54 L141.66 237.62 L163.46 247.84 L177.09 263.51 L195.48 266.91" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:P3" data-id="hk026:edge:P3" data-mode="stair" data-level="terrace" data-alignment="P3" class="edge" d="M347.40 445.40 L340.59 467.20 L324.24 476.06 L330.37 483.55 L310.61 493.09 L317.43 499.22 L299.03 514.89" stroke="#c7874f" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:P3 | stair/pedestrian/terrace | 156.2 m | 2.4 m clear | max grade 5.52%</title></path>
+<path data-for="hk026:edge:P3" class="edge" d="M347.40 445.40 L340.59 467.20 L324.24 476.06 L330.37 483.55 L310.61 493.09 L317.43 499.22 L299.03 514.89" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:p1_stair_east" data-id="hk026:edge:p1_stair_east" data-mode="stair" data-level="arcade" data-alignment="" class="edge" d="M517.03 385.45 L523.84 392.94 L529.98 400.44" stroke="#62c4a8" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:p1_stair_east | stair/pedestrian/arcade | 29.1 m | 2.4 m clear | max grade 24.07%</title></path>
+<path data-for="hk026:edge:p1_stair_east" class="edge" d="M517.03 385.45 L523.84 392.94 L529.98 400.44" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:p1_stair_west" data-id="hk026:edge:p1_stair_west" data-mode="stair" data-level="arcade" data-alignment="" class="edge" d="M430.51 337.76 L435.28 330.95 L440.05 325.50" stroke="#62c4a8" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:p1_stair_west | stair/pedestrian/arcade | 22.8 m | 2.4 m clear | max grade 30.65%</title></path>
+<path data-for="hk026:edge:p1_stair_west" class="edge" d="M430.51 337.76 L435.28 330.95 L440.05 325.50" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:walk_admiralty_wc_north" data-id="hk026:edge:walk_admiralty_wc_north" data-mode="walk" data-level="ground" data-alignment="" class="edge" d="M576.30 415.43 L587.20 418.15 L598.10 420.88" stroke="#e5c264" stroke-width="2.60"><title>hk026:edge:walk_admiralty_wc_north | walk/pedestrian/ground | 33.0 m | 3.0 m clear | max grade 0.00%</title></path>
+<path data-for="hk026:edge:walk_admiralty_wc_north" class="edge" d="M576.30 415.43 L587.20 418.15 L598.10 420.88" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:walk_admiralty_wc_queensway" data-id="hk026:edge:walk_admiralty_wc_queensway" data-mode="walk" data-level="ground" data-alignment="" class="edge" d="M576.30 374.55 L587.20 377.27 L598.10 380.00" stroke="#e5c264" stroke-width="2.60"><title>hk026:edge:walk_admiralty_wc_queensway | walk/pedestrian/ground | 33.0 m | 4.0 m clear | max grade 0.00%</title></path>
+<path data-for="hk026:edge:walk_admiralty_wc_queensway" class="edge" d="M576.30 374.55 L587.20 377.27 L598.10 380.00" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:walk_central_admiralty_queensway" data-id="hk026:edge:walk_central_admiralty_queensway" data-mode="walk" data-level="ground" data-alignment="" class="edge" d="M401.90 322.77 L412.80 325.50 L423.70 328.23" stroke="#e5c264" stroke-width="2.60"><title>hk026:edge:walk_central_admiralty_queensway | walk/pedestrian/ground | 33.0 m | 4.0 m clear | max grade 0.00%</title></path>
+<path data-for="hk026:edge:walk_central_admiralty_queensway" class="edge" d="M401.90 322.77 L412.80 325.50 L423.70 328.23" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:walk_central_admiralty_waterfront" data-id="hk026:edge:walk_central_admiralty_waterfront" data-mode="walk" data-level="ground" data-alignment="" class="edge" d="M401.90 427.69 L412.80 430.41 L423.70 433.14" stroke="#e5c264" stroke-width="2.60"><title>hk026:edge:walk_central_admiralty_waterfront | walk/pedestrian/ground | 33.0 m | 3.0 m clear | max grade 0.00%</title></path>
+<path data-for="hk026:edge:walk_central_admiralty_waterfront" class="edge" d="M401.90 427.69 L412.80 430.41 L423.70 433.14" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:walk_sw_central_market" data-id="hk026:edge:walk_sw_central_market" data-mode="walk" data-level="ground" data-alignment="" class="edge" d="M230.22 302.34 L238.40 299.61 L246.58 296.89" stroke="#e5c264" stroke-width="2.60"><title>hk026:edge:walk_sw_central_market | walk/pedestrian/ground | 25.3 m | 4.0 m clear | max grade 0.00%</title></path>
+<path data-for="hk026:edge:walk_sw_central_market" class="edge" d="M230.22 302.34 L238.40 299.61 L246.58 296.89" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:walk_sw_central_waterfront" data-id="hk026:edge:walk_sw_central_waterfront" data-mode="walk" data-level="ground" data-alignment="" class="edge" d="M230.22 157.91 L238.40 160.64 L246.58 163.36" stroke="#e5c264" stroke-width="2.60"><title>hk026:edge:walk_sw_central_waterfront | walk/pedestrian/ground | 25.3 m | 3.0 m clear | max grade 0.00%</title></path>
+<path data-for="hk026:edge:walk_sw_central_waterfront" class="edge" d="M230.22 157.91 L238.40 160.64 L246.58 163.36" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:walk_sw_ml_gallery_stair" data-id="hk026:edge:walk_sw_ml_gallery_stair" data-mode="stair" data-level="terrace" data-alignment="" class="edge" d="M69.45 456.30 L72.17 471.29 L74.90 487.64" stroke="#c7874f" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:walk_sw_ml_gallery_stair | stair/pedestrian/terrace | 46.7 m | 2.4 m clear | max grade 12.64%</title></path>
+<path data-for="hk026:edge:walk_sw_ml_gallery_stair" class="edge" d="M69.45 456.30 L72.17 471.29 L74.90 487.64" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:walk_sw_ml_west_stair" data-id="hk026:edge:walk_sw_ml_west_stair" data-mode="stair" data-level="terrace" data-alignment="" class="edge" d="M88.53 453.57 L91.25 468.56 L93.97 484.91" stroke="#c7874f" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:walk_sw_ml_west_stair | stair/pedestrian/terrace | 46.7 m | 2.4 m clear | max grade 12.64%</title></path>
+<path data-for="hk026:edge:walk_sw_ml_west_stair" class="edge" d="M88.53 453.57 L91.25 468.56 L93.97 484.91" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:walk_wc_ml_east_stair" data-id="hk026:edge:walk_wc_ml_east_stair" data-mode="stair" data-level="terrace" data-alignment="" class="edge" d="M843.35 540.77 L846.08 557.12 L848.80 574.84" stroke="#c7874f" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:walk_wc_ml_east_stair | stair/pedestrian/terrace | 50.6 m | 2.4 m clear | max grade 11.65%</title></path>
+<path data-for="hk026:edge:walk_wc_ml_east_stair" class="edge" d="M843.35 540.77 L846.08 557.12 L848.80 574.84" stroke="#f7f3e7" stroke-width="1.1"/>
+<path id="hk026:edge:walk_wc_ml_west_stair" data-id="hk026:edge:walk_wc_ml_west_stair" data-mode="stair" data-level="terrace" data-alignment="" class="edge" d="M783.40 539.41 L786.12 555.76 L788.85 573.47" stroke="#c7874f" stroke-width="2.40" stroke-dasharray="2 3"><title>hk026:edge:walk_wc_ml_west_stair | stair/pedestrian/terrace | 50.6 m | 2.4 m clear | max grade 11.65%</title></path>
+<path data-for="hk026:edge:walk_wc_ml_west_stair" class="edge" d="M783.40 539.41 L786.12 555.76 L788.85 573.47" stroke="#f7f3e7" stroke-width="1.1"/>
+</g>
+<g id="portals" data-layer="portals">
+<circle class="port" id="hk026:port:admiralty-mid-levels:road" data-id="hk026:port:admiralty-mid-levels:road" data-pair="hk026:pair:admiralty-mid-levels" cx="525.07" cy="467.20" r="4.6"><title>hk026:port:admiralty-mid-levels:road | ramp | [292.8, 3.6, 256.0] | yaw 101.3099 | 9.0 m | proposed</title></circle>
+<circle class="port" id="hk026:port:admiralty-mid-levels:walk-alternate" data-id="hk026:port:admiralty-mid-levels:walk-alternate" data-pair="hk026:pair:admiralty-mid-levels" cx="552.68" cy="467.20" r="4.6"><title>hk026:port:admiralty-mid-levels:walk-alternate | ramp | [333.3333, 1.9899, 256.0] | yaw 99.4623 | 2.4 m | proposed</title></circle>
+<circle class="port" id="hk026:port:admiralty-mid-levels:walk-primary" data-id="hk026:port:admiralty-mid-levels:walk-primary" data-pair="hk026:pair:admiralty-mid-levels" cx="497.96" cy="467.20" r="4.6"><title>hk026:port:admiralty-mid-levels:walk-primary | ramp | [253.0, 2.2262, 256.0] | yaw 99.4623 | 2.4 m | proposed</title></circle>
+<circle class="port" id="hk026:port:admiralty-wan-chai:road" data-id="hk026:port:admiralty-wan-chai:road" data-pair="hk026:pair:admiralty-wan-chai" cx="587.20" cy="291.09" r="4.6"><title>hk026:port:admiralty-wan-chai:road | road | [384.0, 0.1, -2.5094] | yaw -26.9958 | 20.0 m | proposed</title></circle>
+<circle class="port" id="hk026:port:admiralty-wan-chai:walk-alternate" data-id="hk026:port:admiralty-wan-chai:walk-alternate" data-pair="hk026:pair:admiralty-wan-chai" cx="587.20" cy="418.15" r="4.6"><title>hk026:port:admiralty-wan-chai:walk-alternate | walk | [384.0, 0.1, 184.0] | yaw 14.0362 | 3.0 m | proposed</title></circle>
+<circle class="port" id="hk026:port:admiralty-wan-chai:walk-primary" data-id="hk026:port:admiralty-wan-chai:walk-primary" data-pair="hk026:pair:admiralty-wan-chai" cx="587.20" cy="377.27" r="4.6"><title>hk026:port:admiralty-wan-chai:walk-primary | walk | [384.0, 0.1, 124.0] | yaw 14.0362 | 4.0 m | proposed</title></circle>
+<circle class="port" id="hk026:port:central-admiralty:road" data-id="hk026:port:central-admiralty:road" data-pair="hk026:pair:central-admiralty" cx="412.80" cy="290.14" r="4.6"><title>hk026:port:central-admiralty:road | road | [128.0, 0.1, -3.9062] | yaw -28.6731 | 20.0 m | proposed</title></circle>
+<circle class="port" id="hk026:port:central-admiralty:walk-alternate" data-id="hk026:port:central-admiralty:walk-alternate" data-pair="hk026:pair:central-admiralty" cx="412.80" cy="430.41" r="4.6"><title>hk026:port:central-admiralty:walk-alternate | walk | [128.0, 0.1, 202.0] | yaw 14.0362 | 3.0 m | proposed</title></circle>
+<circle class="port" id="hk026:port:central-admiralty:walk-primary" data-id="hk026:port:central-admiralty:walk-primary" data-pair="hk026:pair:central-admiralty" cx="412.80" cy="325.50" r="4.6"><title>hk026:port:central-admiralty:walk-primary | walk | [128.0, 0.1, 48.0] | yaw 14.0362 | 4.0 m | proposed</title></circle>
+<circle class="port" id="hk026:port:central-mid-levels:walk-alternate" data-id="hk026:port:central-mid-levels:walk-alternate" data-pair="hk026:pair:central-mid-levels" cx="382.20" cy="467.20" r="4.6"><title>hk026:port:central-mid-levels:walk-alternate | ramp | [83.0769, 2.2104, 256.0] | yaw 81.2538 | 2.4 m | proposed</title></circle>
+<circle class="port" id="hk026:port:central-mid-levels:walk-primary" data-id="hk026:port:central-mid-levels:walk-primary" data-pair="hk026:pair:central-mid-levels" cx="340.59" cy="467.20" r="4.6"><title>hk026:port:central-mid-levels:walk-primary | stair | [22.0, 1.951, 256.0] | yaw 107.354 | 2.4 m | proposed</title></circle>
+<circle class="port" id="hk026:port:sheung-wan-mid-levels:road" data-id="hk026:port:sheung-wan-mid-levels:road" data-pair="hk026:pair:sheung-wan-mid-levels" cx="151.05" cy="467.20" r="4.6"><title>hk026:port:sheung-wan-mid-levels:road | road | [-256.2258, 2.5673, 256.0] | yaw 143.5691 | 9.0 m | proposed</title></circle>
+<circle class="port" id="hk026:port:sheung-wan-mid-levels:walk-alternate" data-id="hk026:port:sheung-wan-mid-levels:walk-alternate" data-pair="hk026:pair:sheung-wan-mid-levels" cx="71.43" cy="467.20" r="4.6"><title>hk026:port:sheung-wan-mid-levels:walk-alternate | stair | [-373.0909, 2.1549, 256.0] | yaw 79.6952 | 2.4 m | proposed</title></circle>
+<circle class="port" id="hk026:port:sheung-wan-mid-levels:walk-primary" data-id="hk026:port:sheung-wan-mid-levels:walk-primary" data-pair="hk026:pair:sheung-wan-mid-levels" cx="91.00" cy="467.20" r="4.6"><title>hk026:port:sheung-wan-mid-levels:walk-primary | stair | [-344.3636, 2.6686, 256.0] | yaw 79.6952 | 2.4 m | proposed</title></circle>
+<circle class="port" id="hk026:port:sw-central:road" data-id="hk026:port:sw-central:road" data-pair="hk026:pair:sw-central" cx="238.40" cy="284.62" r="4.6"><title>hk026:port:sw-central:road | road | [-128.0, 0.1, -12.0] | yaw -7.125 | 20.0 m | proposed</title></circle>
+<circle class="port" id="hk026:port:sw-central:walk-alternate" data-id="hk026:port:sw-central:walk-alternate" data-pair="hk026:pair:sw-central" cx="238.40" cy="160.64" r="4.6"><title>hk026:port:sw-central:walk-alternate | walk | [-128.0, 0.1, -194.0] | yaw 18.4349 | 3.0 m | proposed</title></circle>
+<circle class="port" id="hk026:port:sw-central:walk-primary" data-id="hk026:port:sw-central:walk-primary" data-pair="hk026:pair:sw-central" cx="238.40" cy="299.61" r="4.6"><title>hk026:port:sw-central:walk-primary | walk | [-128.0, 0.1, 10.0] | yaw -18.4349 | 4.0 m | proposed</title></circle>
+<circle class="port" id="hk026:port:wan-chai-mid-levels:road" data-id="hk026:port:wan-chai-mid-levels:road" data-pair="hk026:pair:wan-chai-mid-levels" cx="802.78" cy="554.40" r="4.6"><title>hk026:port:wan-chai-mid-levels:road | ramp | [700.4444, 3.7778, 384.0] | yaw 102.5288 | 9.0 m | proposed</title></circle>
+<circle class="port" id="hk026:port:wan-chai-mid-levels:walk-alternate" data-id="hk026:port:wan-chai-mid-levels:walk-alternate" data-pair="hk026:pair:wan-chai-mid-levels" cx="845.62" cy="554.40" r="4.6"><title>hk026:port:wan-chai-mid-levels:walk-alternate | stair | [763.3333, 2.4624, 384.0] | yaw 80.5377 | 2.4 m | proposed</title></circle>
+<circle class="port" id="hk026:port:wan-chai-mid-levels:walk-primary" data-id="hk026:port:wan-chai-mid-levels:walk-primary" data-pair="hk026:pair:wan-chai-mid-levels" cx="785.90" cy="554.40" r="4.6"><title>hk026:port:wan-chai-mid-levels:walk-primary | stair | [675.6667, 2.6987, 384.0] | yaw 80.5377 | 2.4 m | proposed</title></circle>
+</g>
+<g id="labels" data-layer="labels">
+<text x="489.38" y="354.20" class="label">P1</text>
+<text x="166.46" y="243.84" class="label">P2</text>
+<text x="333.37" y="479.55" class="label">P3</text>
+<text x="485.97" y="143.69" class="label">R1</text>
+<text x="443.05" y="321.50" class="label">R2</text>
+<text x="494.82" y="420.96" class="label">R3</text>
+<text x="156.93" y="408.70" class="label">R4</text>
+<text x="815.69" y="440.04" class="label">R5</text>
+<text x="443.05" y="321.50" class="label">R2</text>
+<text x="522.76" y="343.30" class="label">U1</text>
+<text x="507.77" y="363.06" class="label">X1</text>
+<circle id="hk026:crossing:X1" data-id="hk026:crossing:X1" cx="486.38" cy="358.20" r="13" fill="none" stroke="#243b36" stroke-width="2"><title>hk026:crossing:X1 | 3 stacked supports</title></circle>
+<text x="502.38" y="348.20" class="label">X1</text>
+</g>
+<g id="legend" data-layer="legend">
+<text x="64.00" y="636.00" class="label">LEVELS / LAYERS</text>
+<path d="M64.00 660.00 h30" stroke="#e5c264" stroke-width="5"/>
+<text x="102.00" y="664.00" class="legend">ground datum 0.1 m</text>
+<path d="M244.00 660.00 h30" stroke="#c7874f" stroke-width="5"/>
+<text x="282.00" y="664.00" class="legend">terrace 6.0 m (proposed)</text>
+<path d="M514.00 660.00 h30" stroke="#62c4a8" stroke-width="5"/>
+<text x="552.00" y="664.00" class="legend">arcade 7.1 m</text>
+<path d="M714.00 660.00 h30" stroke="#7aa8ff" stroke-width="5"/>
+<text x="752.00" y="664.00" class="legend">upper 14.1 m</text>
+<path d="M64.00 684.00 h30" stroke="#d7e3a2" stroke-width="3" stroke-dasharray="11 5"/>
+<text x="102.00" y="688.00" class="legend">tram wire</text>
+<circle class="port" cx="259.00" cy="684.00" r="4.2"/>
+<text x="270.00" y="688.00" class="legend">port (proposed)</text>
+<rect class="hero" x="444.00" y="674.00" width="26" height="20"/>
+<text x="478.00" y="688.00" class="legend">hero envelope / signed seam</text>
+<rect x="764.00" y="674.00" width="22" height="20" fill="#b6544c" fill-opacity=".3"/>
+<text x="794.00" y="688.00" class="legend">excluded chunk</text>
+<path class="scale" d="M64.00 716.00 h87.20"/>
+<path class="scale" d="M64.00 711.00 v10 M151.20 711.00 v10"/>
+<text x="155.29" y="720.00" class="legend">128 m</text>
+</g>
+</svg>
