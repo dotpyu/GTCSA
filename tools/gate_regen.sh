@@ -17,9 +17,13 @@
 #   * tree A and tree B each regenerate metamap.json then building_lots.json;
 #   * A and B must match byte for byte (determinism);
 #   * A must also match the committed documents (the checkout is current);
-#   * every regenerated SVG under the map documents must match as well; when no
-#     vector document exists yet the gate prints SKIP for that half and names
-#     the missing exporter instead of pretending it compared something.
+#   * when W0's tools/export_plan_v026_svg.py exists, each tree runs
+#     `export_plan_v026_svg.py --check` and every SVG in A and B is compared by
+#     bytes; while the exporter is absent the gate prints SKIP for that half.
+#
+# The third-party Night City city_plan.png under target_look/ is a visual
+# reference only. target_look/ is never staged into a tree, so no generator or
+# exporter in this gate can read it as a GTCSA plan.
 #
 # Network access is redirected to a closed proxy for the child processes, so a
 # generator that starts fetching instead of reading tools/cache/ fails.
@@ -52,6 +56,7 @@ if ! command -v "$PYTHON" >/dev/null 2>&1; then
 fi
 
 MAP_DIR="$ROOT_DIR/assets/maps/hk_downtown"
+SVG_EXPORTER_REL="tools/export_plan_v026_svg.py"
 for required in \
     "$ROOT_DIR/tools/build_hk_metamap.py" \
     "$ROOT_DIR/tools/build_hk_chunks.py" \
@@ -97,11 +102,9 @@ stage_tree() {
         "$tree/crates/GTCSA/src/metamap/fixtures" \
         "$tree/crates/GTCSA/src/city_chunks" \
         "$tree/assets/maps/hk_downtown" || return 1
-    cp -a \
-        "$ROOT_DIR/tools/build_hk_metamap.py" \
-        "$ROOT_DIR/tools/build_hk_chunks.py" \
-        "$ROOT_DIR/tools/hk_editor_overrides.py" \
-        "$tree/tools/" || return 1
+    # Every top-level tool module travels, so the W0 exporter and any sibling
+    # import it grows resolve without editing this list.
+    cp -a "$ROOT_DIR"/tools/*.py "$tree/tools/" || return 1
     cp -a "$ROOT_DIR/tools/cache/hk_osm_raw.json" "$tree/tools/cache/" || return 1
     cp -a \
         "$ROOT_DIR/crates/GTCSA/src/metamap/fixtures/hk_central_v022.json" \
@@ -110,19 +113,15 @@ stage_tree() {
         "$ROOT_DIR/crates/GTCSA/src/city_chunks/geography.rs" \
         "$tree/crates/GTCSA/src/city_chunks/" || return 1
     # The regeneration path validates editor_overrides.json against the
-    # committed pair, so the tree starts from exactly those documents.
-    cp -a "$MAP_DIR/metamap.json" "$MAP_DIR/building_lots.json" "$tree/assets/maps/hk_downtown/" || return 1
-    if [[ -f "$MAP_DIR/editor_overrides.json" ]]; then
-        cp -a "$MAP_DIR/editor_overrides.json" "$tree/assets/maps/hk_downtown/" || return 1
+    # committed pair, so the tree starts from exactly those documents. The same
+    # copy carries plan_v026/ and any committed SVG into the tree.
+    cp -a "$MAP_DIR/." "$tree/assets/maps/hk_downtown/" || return 1
+    # Reference images are visual-only inputs for humans: the third-party Night
+    # City city_plan.png must never become a plan document for a generator.
+    if [[ -e "$tree/target_look" ]]; then
+        echo "stage_tree: target_look/ must not be staged" >&2
+        return 1
     fi
-    # Any committed vector documents travel with the tree, so a future W0 SVG
-    # export is compared without editing this script.
-    find "$MAP_DIR" -maxdepth 2 -type f -name '*.svg' -print0 2>/dev/null \
-        | while IFS= read -r -d '' svg; do
-            rel="${svg#"$MAP_DIR"/}"
-            mkdir -p "$tree/assets/maps/hk_downtown/$(dirname "$rel")"
-            cp -a "$svg" "$tree/assets/maps/hk_downtown/$rel"
-        done
 }
 
 regenerate() {
@@ -138,6 +137,10 @@ regenerate() {
         "$PYTHON" tools/build_hk_chunks.py
         "$PYTHON" tools/build_hk_metamap.py --check
         "$PYTHON" tools/build_hk_chunks.py --check
+        if [[ -f "$SVG_EXPORTER_REL" ]]; then
+            echo "gate_regen: $SVG_EXPORTER_REL --check"
+            "$PYTHON" "$SVG_EXPORTER_REL" --check
+        fi
     )
 }
 
@@ -195,22 +198,32 @@ for relative in assets/maps/hk_downtown/metamap.json assets/maps/hk_downtown/bui
     fi
 done
 
-# SVG half of the plan's "digests/SVG bytes" comparison.
+# SVG half of the plan's "digests/SVG bytes" comparison. The W0 exporter is
+# optional: while tools/export_plan_v026_svg.py is absent this prints SKIP.
+# target_look/ is never staged (stage_tree refuses it), so the exporter cannot
+# read the third-party Night City city_plan.png as a GTCSA plan.
 svg_found=0
-while IFS= read -r -d '' svg; do
-    svg_found=$((svg_found + 1))
-    relative="${svg#"$WORK/a/"}"
-    if ! cmp -s "$WORK/a/$relative" "$WORK/b/$relative"; then
-        echo "  $relative: FAIL tree A != tree B"
-        failures=$((failures + 1))
-    else
-        echo "  $relative: ok (SVG bytes identical)"
-    fi
-done < <(find "$WORK/a/assets/maps/hk_downtown" -type f -name '*.svg' -print0 2>/dev/null)
+if [[ -f "$ROOT_DIR/$SVG_EXPORTER_REL" ]]; then
+    echo "  SVG exporter: PASS - $SVG_EXPORTER_REL --check passed in both isolated trees"
+    while IFS= read -r -d '' svg; do
+        svg_found=$((svg_found + 1))
+        relative="${svg#"$WORK/a/"}"
+        if ! cmp -s "$WORK/a/$relative" "$WORK/b/$relative"; then
+            echo "  $relative: FAIL tree A != tree B"
+            failures=$((failures + 1))
+        else
+            echo "  $relative: ok (SVG bytes identical)"
+        fi
+    done < <(find "$WORK/a" -type f -name '*.svg' -print0 2>/dev/null)
 
-if [[ $svg_found -eq 0 ]]; then
-    echo "  SVG documents: SKIP - no vector document under assets/maps/hk_downtown yet;"
-    echo "                 wire W0's graph-to-SVG exporter output here when it lands (plan 1.4/7)"
+    if [[ $svg_found -eq 0 ]]; then
+        echo "  SVG bytes: SKIP - the exporter --check passed but wrote no SVG document in the trees"
+    else
+        echo "  SVG bytes: PASS - $svg_found document(s) byte-identical between trees"
+    fi
+else
+    echo "  SVG documents: SKIP - $SVG_EXPORTER_REL does not exist yet;"
+    echo "                 the optional W0 SVG-byte check activates automatically when it lands"
 fi
 
 echo

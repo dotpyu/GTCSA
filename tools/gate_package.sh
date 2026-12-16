@@ -10,7 +10,8 @@
 # its assets/ directory -- and boots that copy from an empty working directory
 # with GTCSA_ASSET_ROOT cleared. The only resolver rule that can win is
 # `<exe_dir>/assets`, so a build that still leans on the checkout (or on the
-# development fallback) fails here instead of on a player machine.
+# development fallback) fails here instead of on a player machine. The
+# reference-only target_look/ tree is refused, never staged.
 #
 # Evidence captured from the run log:
 #   * [assets] root=<bundle> source=exe/assets (never dev-fallback)
@@ -159,7 +160,7 @@ fi
 
 CANONICAL_BUNDLE="$(cd "$BUNDLE" && pwd -P)"
 
-for forbidden in crates tools roadmaps captures .git; do
+for forbidden in crates tools roadmaps captures target_look .git; do
     if [[ -e "$BUNDLE/$forbidden" ]]; then
         echo "gate_package: FAIL - the packaged bundle contains the source-only tree '$forbidden'" >&2
         exit 1

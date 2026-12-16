@@ -145,8 +145,9 @@ for gate in "${GATES[@]}"; do
 done
 
 echo "gate_release: checks not runnable on this host remain named in their gate output"
-echo "              (gate_package needs a Vulkan adapter; visual parity needs a real GPU"
-echo "              and the target_look reference images, neither of which section 7 wires)"
+echo "              (gate_package needs a Vulkan adapter; visual parity still needs a real"
+echo "              GPU and the read-only target_look references, which are review inputs"
+echo "              rather than automated checks)"
 if [[ $failed -ne 0 ]]; then
     echo "gate_release: FAIL - $failed gate(s) failed, $skipped skipped" >&2
     exit 1
