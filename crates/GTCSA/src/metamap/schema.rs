@@ -999,6 +999,215 @@ pub fn plan_spines() -> &'static PlanSpineDocument {
     })
 }
 
+// ---------------------------------------------------------------------------
+// v0.2.6 W1 compiled station table
+// ---------------------------------------------------------------------------
+
+/// Uniform station sample interval of [`SampledStationTable`], in metres.
+pub const STATION_SAMPLE_M: f32 = 4.0;
+
+/// Column names of one [`SampledStation`] row, in published order.
+pub const SAMPLED_STATION_COLUMNS: [&str; 12] = [
+    "edge_id",
+    "surface_id",
+    "owner",
+    "mode",
+    "level",
+    "station_m",
+    "x_m",
+    "y_m",
+    "z_m",
+    "grade_pct",
+    "yaw_rad",
+    "width_m",
+];
+
+/// One station sample of one frozen W0 edge.
+///
+/// The table is sampled **once** from `spines.json` and is the only spline
+/// sample the world compiler, the exporters and the consumers share; no
+/// exporter re-samples an edge on its own.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SampledStation {
+    pub edge_id: String,
+    pub surface_id: String,
+    pub owner: String,
+    pub mode: String,
+    pub level: String,
+    pub station_m: f32,
+    pub pos: [f32; 3],
+    pub grade_pct: f32,
+    pub yaw_rad: f32,
+    pub width_m: f32,
+}
+
+/// Every frozen edge sampled on one uniform station grid.
+#[derive(Clone, Debug)]
+pub struct SampledStationTable {
+    pub step_m: f32,
+    pub rows: Vec<SampledStation>,
+}
+
+impl SampledStationTable {
+    /// Rows for one edge, in station order.
+    pub fn rows_for(&self, edge_id: &str) -> impl Iterator<Item = &SampledStation> {
+        self.rows.iter().filter(move |row| row.edge_id == edge_id)
+    }
+
+    /// Edge station count (all edges).
+    pub fn len(&self) -> usize {
+        self.rows.len()
+    }
+
+    /// True when the table has no rows.
+    pub fn is_empty(&self) -> bool {
+        self.rows.is_empty()
+    }
+
+    /// Linearly interpolated position at an arbitrary station of one edge.
+    pub fn position_at(&self, edge_id: &str, station_m: f32) -> Option<[f32; 3]> {
+        let (before, after) = self.bracket(edge_id, station_m)?;
+        let span = after.station_m - before.station_m;
+        let t = if span.abs() <= f32::EPSILON {
+            0.0
+        } else {
+            ((station_m - before.station_m) / span).clamp(0.0, 1.0)
+        };
+        Some([
+            before.pos[0] + (after.pos[0] - before.pos[0]) * t,
+            before.pos[1] + (after.pos[1] - before.pos[1]) * t,
+            before.pos[2] + (after.pos[2] - before.pos[2]) * t,
+        ])
+    }
+
+    /// Linearly interpolated grade in percent at an arbitrary station.
+    pub fn grade_at(&self, edge_id: &str, station_m: f32) -> Option<f32> {
+        let (before, after) = self.bracket(edge_id, station_m)?;
+        let span = after.station_m - before.station_m;
+        let t = if span.abs() <= f32::EPSILON {
+            0.0
+        } else {
+            ((station_m - before.station_m) / span).clamp(0.0, 1.0)
+        };
+        Some(before.grade_pct + (after.grade_pct - before.grade_pct) * t)
+    }
+
+    /// Linearly interpolated heading at an arbitrary station.
+    pub fn yaw_at(&self, edge_id: &str, station_m: f32) -> Option<f32> {
+        self.bracket(edge_id, station_m)
+            .map(|(before, _)| before.yaw_rad)
+    }
+
+    fn bracket(&self, edge_id: &str, station_m: f32) -> Option<(&SampledStation, &SampledStation)> {
+        let mut previous: Option<&SampledStation> = None;
+        let mut last: Option<&SampledStation> = None;
+        for row in self.rows_for(edge_id) {
+            if let Some(before) = previous {
+                if station_m <= row.station_m {
+                    return Some((before, row));
+                }
+            } else if station_m <= row.station_m {
+                return Some((row, row));
+            }
+            previous = Some(row);
+            last = Some(row);
+        }
+        last.map(|row| (row, row))
+    }
+}
+
+/// Parsed station table, sampled once per process.
+pub fn sampled_station_table() -> &'static SampledStationTable {
+    static TABLE: OnceLock<SampledStationTable> = OnceLock::new();
+    TABLE.get_or_init(build_station_table)
+}
+
+fn build_station_table() -> SampledStationTable {
+    let document = plan_spines();
+    let mut rows = Vec::new();
+    for edge in &document.edges {
+        let controls = &edge.controls_x_y_z_m;
+        if controls.len() < 2 {
+            continue;
+        }
+        let mut cumulative = Vec::with_capacity(controls.len());
+        cumulative.push(0.0_f32);
+        for pair in controls.windows(2) {
+            let dx = pair[1][0] - pair[0][0];
+            let dz = pair[1][2] - pair[0][2];
+            let previous = cumulative.last().copied().unwrap_or(0.0);
+            cumulative.push(previous + (dx * dx + dz * dz).sqrt());
+        }
+        let total = cumulative.last().copied().unwrap_or(0.0);
+        // The uniform grid keeps one shared station system; the authored
+        // control stations are added as exact rows so a consumer interpolating
+        // between rows never cuts a control vertex.
+        let mut stations: Vec<f32> = Vec::new();
+        let mut station = 0.0_f32;
+        while station < total - 1e-3 {
+            stations.push(station);
+            station += STATION_SAMPLE_M;
+        }
+        stations.push(total);
+        for authored in &edge.stations_m {
+            if *authored >= 0.0 && *authored <= total + 1e-3 {
+                stations.push(authored.clamp(0.0, total));
+            }
+        }
+        stations.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        stations.dedup_by(|a, b| (*a - *b).abs() < 1e-4);
+        for station in stations {
+            rows.push(sample_station(edge, controls, &cumulative, station));
+        }
+    }
+    SampledStationTable {
+        step_m: STATION_SAMPLE_M,
+        rows,
+    }
+}
+
+fn sample_station(
+    edge: &PlanSpineEdge,
+    controls: &[[f32; 3]],
+    cumulative: &[f32],
+    station_m: f32,
+) -> SampledStation {
+    let total = cumulative.last().copied().unwrap_or(0.0);
+    let station = station_m.clamp(0.0, total);
+    let mut segment = controls.len() - 2;
+    for index in 0..controls.len() - 1 {
+        if station <= cumulative[index + 1] + 1e-4 {
+            segment = index;
+            break;
+        }
+    }
+    let start = cumulative[segment];
+    let end = cumulative[segment + 1];
+    let span = (end - start).max(f32::EPSILON);
+    let t = ((station - start) / span).clamp(0.0, 1.0);
+    let a = controls[segment];
+    let b = controls[segment + 1];
+    let dx = b[0] - a[0];
+    let dz = b[2] - a[2];
+    let horizontal = (dx * dx + dz * dz).sqrt().max(f32::EPSILON);
+    SampledStation {
+        edge_id: edge.id.clone(),
+        surface_id: edge.surface.clone(),
+        owner: edge.owner.clone(),
+        mode: edge.mode.clone(),
+        level: edge.level.clone(),
+        station_m: station,
+        pos: [
+            a[0] + (b[0] - a[0]) * t,
+            a[1] + (b[1] - a[1]) * t,
+            a[2] + (b[2] - a[2]) * t,
+        ],
+        grade_pct: (b[1] - a[1]) / horizontal * 100.0,
+        yaw_rad: dz.atan2(dx),
+        width_m: edge.width_m,
+    }
+}
+
 /// The Central hero-block fixture the v0.2.2 `NODE_SPECS` / `EDGE_SPECS` tables
 /// were migrated into. Embedded, so builds and CI never read `assets/`.
 pub fn central_v022_fixture() -> &'static CityMetaMap {
