@@ -44,9 +44,9 @@ use engine_audio::{AudioSystem, SoundId};
 use engine_core::{FixedTimestep, GameMode, InputState, ModeConfig, ModeStateSnapshot};
 use engine_physics::{CsMovementInput, DestructionSystem, HybridPhysicsWorld};
 use engine_render::{
-    CameraParams, ContextOptions, DrawCmd, FrameFx, FrameParams, LaserSight, LocalLightGpu,
-    PresentModePreference, QualityPreset, RenderContext, Renderer, SpotLight, UiLayout, ViewMode,
-    WeatherMode,
+    CameraParams, ContextOptions, DebugView, DrawCmd, FrameFx, FrameParams, LaserSight,
+    LocalLightGpu, PresentModePreference, QualityPreset, RenderContext, Renderer, SpotLight,
+    StreetEnvCard, UiLayout, ViewMode, WeatherMode,
 };
 
 use crate::ballistics::BallisticsSystem;
@@ -110,6 +110,30 @@ enum MenuScreenDebug {
     Pause,
     Lobby,
     Journal,
+}
+
+/// `--street-env-card` baked local environment assigned to capture sessions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum StreetEnvCardShot {
+    /// The warm market card the workstream I acceptance captures use.
+    Warm,
+    /// Explicit sky fallback, which is also the shipped default.
+    Off,
+}
+
+impl StreetEnvCardShot {
+    /// Card handed to `Renderer::set_street_env_card`, `None` for the fallback.
+    fn card(self) -> Option<StreetEnvCard> {
+        match self {
+            Self::Warm => {
+                let mut faces = [Vec3::splat(0.05); 6];
+                faces[engine_render::ENV_FACE_POS_Y] = Vec3::new(0.85, 0.62, 0.18);
+                faces[engine_render::ENV_FACE_POS_X] = Vec3::new(0.55, 0.30, 0.10);
+                Some(StreetEnvCard::new(faces, 1.0))
+            }
+            Self::Off => None,
+        }
+    }
 }
 
 /// `--gta-transport-demo` phases used by the Phase 4b screenshot harness.
@@ -234,6 +258,14 @@ struct GameApp {
     print_stats: bool,
     tod_override: Option<f32>,
     weather_override: Option<WeatherMode>,
+    /// `--exposure-lock <EV>` pins eye exposure for capture pairs.
+    exposure_lock_debug: Option<f32>,
+    /// `--debug-view <roughness|emission|cover|wet_pool|geometric_up|street_env>`.
+    debug_view_debug: Option<DebugView>,
+    /// `--neutral-grade` disables the district colour grade for neutral shots.
+    neutral_grade_debug: bool,
+    /// `--street-env-card <warm|off>` overrides the baked street environment.
+    street_env_card_debug: Option<StreetEnvCardShot>,
     flashlight_on: bool,
     /// 0 = off, 1 = visible green, 2 = IR (only shown under NVG).
     laser_mode: u8,
@@ -369,6 +401,21 @@ struct GameApp {
     attachments: Option<AttachmentLibrary>,
     /// v0.2.3 driver-seat claims mirrored from the Worker.
     vehicle_locks: HashMap<u32, u32>,
+    // ------------------------------------------------------------------
+    // v0.2.4 workstream E: in-game Hammer editor (`--editor`)
+    // ------------------------------------------------------------------
+    /// Live editor session; `None` until `--editor` (or `F1`) opens one.
+    editor: Option<crate::editor::runtime::EditorRuntime>,
+    /// `--editor` launched this process straight into the flat editor.
+    editor_requested: bool,
+    /// `--editor-output` overrides the canonical patch path.
+    editor_output: Option<std::path::PathBuf>,
+    /// `--editor-focus <id>` frames and selects an entity on boot (captures).
+    editor_focus: Option<String>,
+    /// Unit-box proxy mesh uploaded for the flat editor path.
+    editor_mesh: usize,
+    /// Flat material bound by every editor proxy draw.
+    editor_material: usize,
 }
 
 impl GameApp {
@@ -423,6 +470,10 @@ impl GameApp {
         let mut print_stats = false;
         let mut tod_override = None;
         let mut weather_override = None;
+        let mut exposure_lock_debug: Option<f32> = None;
+        let mut debug_view_debug: Option<DebugView> = None;
+        let mut neutral_grade_debug = false;
+        let mut street_env_card_debug: Option<StreetEnvCardShot> = None;
         let mut flashlight_on = false;
         let mut laser_mode = 0u8;
         let mut view_mode = ViewMode::Normal;
@@ -455,6 +506,9 @@ impl GameApp {
         let mut font_diag = false;
         let mut menu_debug: Option<MenuScreenDebug> = None;
         let mut require_assets = false;
+        let mut editor_requested = false;
+        let mut editor_output: Option<std::path::PathBuf> = None;
+        let mut editor_focus: Option<String> = None;
         let mut ai = 1;
         while ai < args.len() {
             match args[ai].as_str() {
@@ -795,6 +849,24 @@ impl GameApp {
                     require_assets = true;
                     ai += 1;
                 }
+                // v0.2.4 E: flat-lit Hammer-style level editor.
+                "--editor" => {
+                    editor_requested = true;
+                    mode = GameMode::Gta;
+                    ai += 1;
+                }
+                "--editor-output" if ai + 1 < args.len() => {
+                    editor_output = Some(std::path::PathBuf::from(&args[ai + 1]));
+                    editor_requested = true;
+                    mode = GameMode::Gta;
+                    ai += 2;
+                }
+                "--editor-focus" if ai + 1 < args.len() => {
+                    editor_focus = Some(args[ai + 1].clone());
+                    editor_requested = true;
+                    mode = GameMode::Gta;
+                    ai += 2;
+                }
                 "--tod" if ai + 1 < args.len() => {
                     tod_override = args[ai + 1].parse::<f32>().ok().map(|t| t.rem_euclid(24.0));
                     ai += 2;
@@ -806,6 +878,52 @@ impl GameApp {
                         "rain" | "monsoon" => Some(WeatherMode::Monsoon),
                         other => {
                             eprintln!("Unknown --weather '{other}'; expected clear | snow | rain");
+                            None
+                        }
+                    };
+                    ai += 2;
+                }
+                "--exposure-lock" if ai + 1 < args.len() => {
+                    match args[ai + 1].parse::<f32>() {
+                        Ok(exposure) if exposure.is_finite() && exposure > 0.0 => {
+                            exposure_lock_debug = Some(exposure);
+                        }
+                        _ => eprintln!(
+                            "Invalid --exposure-lock '{}'; expected a positive EV number",
+                            args[ai + 1]
+                        ),
+                    }
+                    ai += 2;
+                }
+                "--debug-view" if ai + 1 < args.len() => {
+                    debug_view_debug = match args[ai + 1].as_str() {
+                        "off" => Some(DebugView::Off),
+                        "roughness" => Some(DebugView::Roughness),
+                        "emission" => Some(DebugView::Emission),
+                        "cover" => Some(DebugView::Cover),
+                        "wet_pool" | "wet-pool" => Some(DebugView::WetPool),
+                        "geometric_up" | "geometric-up" => Some(DebugView::GeometricUp),
+                        "street_env" | "street-env" => Some(DebugView::StreetEnv),
+                        other => {
+                            eprintln!(
+                                "Unknown --debug-view '{other}'; expected off | roughness | \
+                                 emission | cover | wet_pool | geometric_up | street_env"
+                            );
+                            None
+                        }
+                    };
+                    ai += 2;
+                }
+                "--neutral-grade" => {
+                    neutral_grade_debug = true;
+                    ai += 1;
+                }
+                "--street-env-card" if ai + 1 < args.len() => {
+                    street_env_card_debug = match args[ai + 1].as_str() {
+                        "warm" => Some(StreetEnvCardShot::Warm),
+                        "off" => Some(StreetEnvCardShot::Off),
+                        other => {
+                            eprintln!("Unknown --street-env-card '{other}'; expected warm | off");
                             None
                         }
                     };
@@ -957,6 +1075,10 @@ impl GameApp {
             print_stats,
             tod_override,
             weather_override,
+            exposure_lock_debug,
+            debug_view_debug,
+            neutral_grade_debug,
+            street_env_card_debug,
             flashlight_on,
             laser_mode,
             view_mode,
@@ -1036,6 +1158,12 @@ impl GameApp {
             appearance_cache: AppearanceMaterialCache::new(64),
             attachments: None,
             vehicle_locks: HashMap::new(),
+            editor: None,
+            editor_requested: editor_requested || editor_focus.is_some(),
+            editor_output,
+            editor_focus,
+            editor_mesh: usize::MAX,
+            editor_material: 0,
         };
         // The stored outfit seeds the local player; profiles written before
         // v0.2.3 fall back to the default cap + courier backpack look.
@@ -6085,6 +6213,12 @@ impl GameApp {
     }
 
     fn draw_frame(&mut self, frame_dt: f32) -> bool {
+        // v0.2.4 E: the editor owns its frame and the flat path replaces the HDR
+        // frame entirely, so the game draw list is never even built with the
+        // editor open (and adding zero draws when it is closed).
+        if self.editor_is_active() {
+            return self.draw_editor_frame(frame_dt);
+        }
         let (Some(map), Some(renderer)) = (&self.map, &mut self.renderer) else {
             return false;
         };
@@ -7101,6 +7235,337 @@ impl GameApp {
         self.last_draw_counts = (renderer.stats.world_draws, renderer.stats.visible_draws);
         false
     }
+
+    // ------------------------------------------------------------------
+    // v0.2.4 E: in-game Hammer-style editor
+    // ------------------------------------------------------------------
+
+    /// Opens the flat editor against the committed city documents.
+    fn open_editor(&mut self) -> Result<(), String> {
+        let Some(renderer) = self.renderer.as_mut() else {
+            return Err("renderer is not ready".into());
+        };
+        let paths = crate::editor::runtime::EditorPaths::resolve(self.editor_output.clone());
+        let cohorts = crate::editor::runtime::cohort_sources();
+        let mut editor = crate::editor::runtime::EditorRuntime::load(paths, &cohorts)?;
+
+        // The flat path has its own material list; one neutral material plus a
+        // per-draw tint covers every proxy colour without touching the game's
+        // PBR materials.
+        if self.editor_mesh == usize::MAX {
+            let device = &renderer.ctx.device;
+            if let Some(flat) = renderer.flat.as_mut() {
+                self.editor_material =
+                    flat.add_material(device, engine_render::FlatMaterial::default());
+            }
+            let mesh = engine_render::GpuMesh::unit_box(device, glam::Vec2::splat(2.0));
+            self.editor_mesh = renderer.add_mesh(mesh);
+        }
+        renderer.request_flat_editor(true);
+
+        if let Some(focus) = self.editor_focus.clone() {
+            editor.focus_on(&focus);
+        } else if let Some((pos, yaw, pitch)) = self.cam_override {
+            editor.camera.pos = pos;
+            editor.camera.yaw = yaw;
+            editor.camera.pitch = pitch;
+        }
+        println!(
+            "[editor] opened {} entities revision={} patch={} mesh={} material={}",
+            editor.world.entities().count(),
+            editor.world.revision,
+            editor.paths.patch.display(),
+            self.editor_mesh,
+            self.editor_material,
+        );
+        if let Some(reason) = &editor.patch_rejected {
+            println!("[editor] WARN {reason}");
+        }
+        self.editor = Some(editor);
+        self.toggle_cursor_lock(true);
+        Ok(())
+    }
+
+    /// Leaves the editor without discarding unsaved in-memory edits.
+    fn close_editor(&mut self) {
+        if let Some(renderer) = self.renderer.as_mut() {
+            renderer.request_flat_editor(false);
+        }
+        if let Some(editor) = self.editor.as_mut() {
+            editor.active = false;
+        }
+        self.toggle_cursor_lock(true);
+        println!("[editor] closed (flat path off, HDR path restored)");
+    }
+
+    fn editor_is_active(&self) -> bool {
+        self.editor.as_ref().is_some_and(|editor| editor.active)
+    }
+
+    /// F1: enters the editor when `--editor` launched the process, otherwise
+    /// keeps the documented in-game sky hotkey.
+    fn editor_toggle(&mut self) {
+        if self.editor_is_active() {
+            self.close_editor();
+            return;
+        }
+        if self.editor.is_some() {
+            if let Some(editor) = self.editor.as_mut() {
+                editor.active = true;
+            }
+            if let Some(renderer) = self.renderer.as_mut() {
+                renderer.request_flat_editor(true);
+            }
+            self.toggle_cursor_lock(true);
+            return;
+        }
+        if !self.editor_requested {
+            return;
+        }
+        if let Err(err) = self.open_editor() {
+            eprintln!("[editor] cannot open: {err}");
+        }
+    }
+
+    fn draw_editor_frame(&mut self, frame_dt: f32) -> bool {
+        let (Some(renderer), Some(editor)) = (self.renderer.as_mut(), self.editor.as_mut()) else {
+            return false;
+        };
+        if !editor.active {
+            return false;
+        }
+        let dt = frame_dt.clamp(0.0, 0.1);
+        let (dx, dy) = self.input.mouse_delta;
+        if dx != 0.0 || dy != 0.0 {
+            editor.camera.look(dx, dy);
+        }
+        let axis = |positive: bool, negative: bool| {
+            if positive {
+                1.0
+            } else if negative {
+                -1.0
+            } else {
+                0.0
+            }
+        };
+        let forward = axis(
+            self.input.is_key_down(KeyCode::KeyW),
+            self.input.is_key_down(KeyCode::KeyS),
+        );
+        let right = axis(
+            self.input.is_key_down(KeyCode::KeyD),
+            self.input.is_key_down(KeyCode::KeyA),
+        );
+        let up = axis(
+            self.input.is_key_down(KeyCode::Space),
+            self.input.is_key_down(KeyCode::KeyC),
+        );
+        let fast = self.input.is_key_down(KeyCode::ShiftLeft)
+            || self.input.is_key_down(KeyCode::ShiftRight);
+        editor.camera.fly(forward, right, up, dt, fast);
+
+        let (w, h) = renderer.render_size();
+        let aspect = w as f32 / h.max(1) as f32;
+        let (view, proj) = editor.camera.view_proj(aspect);
+        let cam = CameraParams {
+            pos: editor.camera.pos,
+            view,
+            proj,
+        };
+        let draws = editor.draws(self.editor_mesh, self.editor_material);
+        renderer.set_flat_overlays(editor.overlays());
+
+        // Inspector HUD: the flat path owns the frame, and the F pass draws the
+        // same 2D HUD after it.
+        renderer.hud.clear();
+        let layout = UiLayout::new(w, h, renderer.ctx.dpi_scale, self.settings.ui_scale);
+        let lines = editor.hud_lines();
+        let px = layout.px(13.0);
+        let line_h = (px * 1.45).round();
+        let panel_x = layout.px(10.0);
+        let panel_y = layout.px(10.0);
+        let padding = layout.px(10.0);
+        let panel_w = (w as f32 - panel_x * 2.0).min(layout.px(900.0));
+        // Wrap to the panel instead of letting long help lines run off-screen.
+        let max_chars = (((panel_w - padding * 2.0) / (px * 0.62)).floor() as usize).max(32);
+        let mut wrapped: Vec<String> = Vec::new();
+        for line in &lines {
+            wrapped.extend(wrap_editor_line(line, max_chars));
+        }
+        let panel_h = line_h * wrapped.len() as f32 + layout.px(16.0);
+        renderer
+            .hud
+            .push_rect(panel_x, panel_y, panel_w, panel_h, [0.03, 0.04, 0.05, 0.82]);
+        for (index, line) in wrapped.iter().enumerate() {
+            let color = if index == 0 {
+                [1.0, 0.82, 0.35, 1.0]
+            } else if line.starts_with("status:") {
+                [0.55, 0.9, 1.0, 1.0]
+            } else {
+                [0.86, 0.9, 0.94, 1.0]
+            };
+            renderer.hud.push_text(
+                panel_x + padding,
+                panel_y + layout.px(8.0) + index as f32 * line_h,
+                px,
+                line,
+                color,
+            );
+        }
+        // Crosshair for the screen-centre picking ray.
+        let (cx, cy) = (w as f32 * 0.5, h as f32 * 0.5);
+        renderer
+            .hud
+            .push_rect(cx - 6.0, cy - 0.75, 12.0, 1.5, [1.0, 0.85, 0.3, 0.9]);
+        renderer
+            .hud
+            .push_rect(cx - 0.75, cy - 6.0, 1.5, 12.0, [1.0, 0.85, 0.3, 0.9]);
+
+        let frame = FrameParams {
+            time: self.timestep.total_sim_time,
+            dt: frame_dt,
+            flash_alpha: 0.0,
+            damage_vignette: 0.0,
+            indoor_factor: 0.0,
+            bullet_time: 0.0,
+            player_shadow: None,
+            fx: FrameFx::default(),
+        };
+        if let Some(path) = self.screenshot_path.clone() {
+            self.warmup_frames += 1;
+            if self.warmup_frames >= 3 {
+                renderer.capture_frame_png(
+                    &cam,
+                    &frame,
+                    &[],
+                    &[],
+                    &draws,
+                    &[],
+                    std::path::Path::new(&path),
+                );
+                println!(
+                    "[editor-capture] entities={} draws={} selection={:?} revision={}",
+                    editor.world.entities().count(),
+                    draws.len(),
+                    editor.selection,
+                    editor.world.revision,
+                );
+                return true;
+            }
+        }
+        renderer.render_frame(&cam, &frame, &[], &[], &draws, &[]);
+        self.last_draw_counts = (renderer.stats.world_draws, renderer.stats.visible_draws);
+        false
+    }
+
+    fn handle_editor_key(&mut self, code: KeyCode) {
+        if matches!(code, KeyCode::F1 | KeyCode::Escape) && self.editor_requested {
+            self.close_editor();
+            return;
+        }
+        let aspect = self
+            .renderer
+            .as_ref()
+            .map(|renderer| {
+                let (w, h) = renderer.render_size();
+                w as f32 / h.max(1) as f32
+            })
+            .unwrap_or(1.0);
+        let ctrl = self.input.is_key_down(KeyCode::ControlLeft)
+            || self.input.is_key_down(KeyCode::ControlRight);
+        let Some(editor) = self.editor.as_mut() else {
+            return;
+        };
+        match code {
+            KeyCode::KeyG => {
+                if editor.snap_meters > 0.0 {
+                    editor.snap_meters = 0.0;
+                    editor.snap_yaw = 0.0;
+                } else {
+                    editor.snap_meters = crate::editor::runtime::SNAP_METERS;
+                    editor.snap_yaw = crate::editor::runtime::SNAP_YAW;
+                }
+                editor.poke_status("grid snap toggled");
+            }
+            KeyCode::KeyO => {
+                editor.camera.ortho = !editor.camera.ortho;
+                editor.poke_status(if editor.camera.ortho {
+                    "top-down orthographic"
+                } else {
+                    "perspective fly"
+                });
+            }
+            KeyCode::Tab => {
+                editor.select_next();
+            }
+            KeyCode::KeyP => {
+                editor.place_under_crosshair(aspect);
+            }
+            KeyCode::Delete | KeyCode::Backspace => {
+                editor.delete_selected();
+            }
+            KeyCode::KeyX => editor.cycle_palette(),
+            KeyCode::Digit1 => editor.set_place_kind(crate::editor::EntityKind::Building),
+            KeyCode::Digit2 => editor.set_place_kind(crate::editor::EntityKind::Walkway),
+            KeyCode::Digit3 => editor.set_place_kind(crate::editor::EntityKind::Roadway),
+            KeyCode::Digit4 => editor.set_place_kind(crate::editor::EntityKind::ParkedCar),
+            KeyCode::Digit5 => editor.set_place_kind(crate::editor::EntityKind::CohortAnchor),
+            KeyCode::F5 => {
+                let report = editor.save_and_regenerate();
+                println!("[editor] save+regen: {}", report.lines.join(" | "));
+            }
+            KeyCode::F6 => {
+                if let Err(err) = editor.reload() {
+                    editor.poke_status(&format!("reload failed: {err}"));
+                }
+            }
+            KeyCode::F8 => {
+                let report = editor.regenerate();
+                println!("[editor] regen: {}", report.lines.join(" | "));
+            }
+            KeyCode::KeyZ if ctrl => {
+                editor.undo();
+            }
+            KeyCode::KeyY if ctrl => {
+                editor.redo();
+            }
+            KeyCode::KeyW if ctrl => {
+                let forward = Vec3::new(-editor.camera.yaw.sin(), 0.0, -editor.camera.yaw.cos());
+                editor.nudge_selected(forward * editor.snap_meters.max(0.5));
+            }
+            KeyCode::KeyS if ctrl => {
+                let forward = Vec3::new(-editor.camera.yaw.sin(), 0.0, -editor.camera.yaw.cos());
+                editor.nudge_selected(-forward * editor.snap_meters.max(0.5));
+            }
+            KeyCode::KeyD if ctrl => {
+                let right = Vec3::new(editor.camera.yaw.cos(), 0.0, -editor.camera.yaw.sin());
+                editor.nudge_selected(right * editor.snap_meters.max(0.5));
+            }
+            KeyCode::KeyA if ctrl => {
+                let right = Vec3::new(editor.camera.yaw.cos(), 0.0, -editor.camera.yaw.sin());
+                editor.nudge_selected(-right * editor.snap_meters.max(0.5));
+            }
+            KeyCode::KeyE if ctrl => {
+                editor.nudge_selected(Vec3::Y * editor.snap_meters.max(0.5));
+            }
+            KeyCode::KeyQ if ctrl => {
+                editor.nudge_selected(Vec3::NEG_Y * editor.snap_meters.max(0.5));
+            }
+            KeyCode::KeyR if ctrl => {
+                editor.rotate_selected(crate::editor::runtime::SNAP_YAW);
+            }
+            KeyCode::KeyF if ctrl => {
+                editor.rotate_selected(-crate::editor::runtime::SNAP_YAW);
+            }
+            KeyCode::Equal if ctrl => {
+                editor.scale_selected(1.1);
+            }
+            KeyCode::Minus if ctrl => {
+                editor.scale_selected(1.0 / 1.1);
+            }
+            _ => {}
+        }
+    }
 }
 
 impl ApplicationHandler for GameApp {
@@ -7143,6 +7608,31 @@ impl ApplicationHandler for GameApp {
         }
         if let Some(mode) = self.weather_override {
             renderer.weather.set_mode(mode);
+        }
+        // Workstream I capture hooks. They are capture-only, so the shipped
+        // adaptive exposure, district grade and analytic sky reflection stay
+        // untouched during play, and they never reach the flat editor path.
+        if self.screenshot_path.is_some() && !self.editor_requested {
+            if let Some(exposure) = self.exposure_lock_debug {
+                renderer.set_exposure_lock(Some(exposure));
+                println!("[capture] exposure lock {exposure:.2}");
+            }
+            if let Some(view) = self.debug_view_debug {
+                renderer.set_debug_view(view);
+                println!("[capture] debug view {view:?}");
+            }
+            if self.neutral_grade_debug {
+                renderer.set_scene_grading(false);
+                println!("[capture] scene grading off (neutral shot)");
+            }
+            if let Some(card) = self.street_env_card_debug {
+                let baked = card.card();
+                renderer.set_street_env_card(baked);
+                println!(
+                    "[capture] street env card {}",
+                    if baked.is_some() { "warm" } else { "off" }
+                );
+            }
         }
         let sul_path = crate::runtime_paths::asset_path(crate::character_custom::BASE_RIGS[0].glb);
         let sul_tpl = match RiggedCharacter::load(&mut renderer, &sul_path) {
@@ -7276,6 +7766,15 @@ impl ApplicationHandler for GameApp {
         self.destruction
             .set_debris_cap(self.quality_preset.settings().debris_cap as usize);
         self.setup_mode_world();
+        // v0.2.4 E: `--editor` launches the flat-lit level editor instead of the
+        // HDR game frame; the world above stays loaded so F1 can hand control
+        // back to the game without rebuilding anything.
+        if self.editor_requested {
+            if let Err(err) = self.open_editor() {
+                eprintln!("[editor] FATAL cannot open the editor: {err}");
+                std::process::exit(1);
+            }
+        }
         // `--at x,y,z` teleport staging for expansion-street captures.
         if let Some(at) = self.at_debug {
             // `--at` is a GTA street capture: keep the 420/420 loadout.
@@ -7342,6 +7841,23 @@ impl ApplicationHandler for GameApp {
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(code) = event.physical_key {
+                    if self.editor_is_active() {
+                        if event.state == ElementState::Pressed {
+                            self.handle_editor_key(code);
+                        }
+                        self.input.on_key(code, event.state);
+                        return;
+                    }
+                    // F1 enters the editor only when this process was launched
+                    // with `--editor`/`--editor-focus`; otherwise it stays the
+                    // documented in-game sky hotkey.
+                    if code == KeyCode::F1
+                        && event.state == ElementState::Pressed
+                        && self.editor_requested
+                    {
+                        self.editor_toggle();
+                        return;
+                    }
                     if self.menu.is_open() {
                         if event.state == ElementState::Pressed {
                             self.handle_menu_input(event_loop, code);
@@ -7478,6 +7994,23 @@ impl ApplicationHandler for GameApp {
                 }
             }
             WindowEvent::MouseInput { state, button, .. } => {
+                if self.editor_is_active() {
+                    if state == ElementState::Pressed && button == MouseButton::Left {
+                        let aspect = self
+                            .renderer
+                            .as_ref()
+                            .map(|renderer| {
+                                let (w, h) = renderer.render_size();
+                                w as f32 / h.max(1) as f32
+                            })
+                            .unwrap_or(1.0);
+                        if let Some(editor) = self.editor.as_mut() {
+                            editor.select_under_crosshair(aspect);
+                        }
+                    }
+                    self.input.on_mouse_button(button, state);
+                    return;
+                }
                 if state == ElementState::Pressed
                     && !self.match_state.buy_menu_open
                     && !self.lobby_open
@@ -7525,11 +8058,18 @@ impl ApplicationHandler for GameApp {
                         self.stats_frames = 0;
                     }
                 }
-                self.handle_hotkeys();
+                // v0.2.4 E: the editor freezes the game simulation; only the
+                // flat editor frame advances while it is open.
+                let editor_active = self.editor_is_active();
+                if !editor_active {
+                    self.handle_hotkeys();
+                }
                 let (steps, _) = self.timestep.begin_frame();
                 let dt = self.timestep.fixed_dt;
-                for _ in 0..steps {
-                    self.step_simulation(dt);
+                if !editor_active {
+                    for _ in 0..steps {
+                        self.step_simulation(dt);
+                    }
                 }
                 self.input.end_frame();
                 if self.draw_frame(frame_dt) {
@@ -8584,6 +9124,44 @@ mod character_demo_tests {
             GtaCharacterVariant::FactionDefault
         );
     }
+
+    #[test]
+    fn editor_hud_lines_wrap_to_the_panel() {
+        let line = "a b c d e f g h i j k l m n o p";
+        let chunks = wrap_editor_line(line, 10);
+        assert!(chunks.len() > 1);
+        assert!(chunks.iter().all(|chunk| chunk.chars().count() <= 10));
+        assert_eq!(chunks.join(" "), line);
+        assert_eq!(wrap_editor_line("short", 10), vec!["short".to_string()]);
+    }
+}
+
+/// Splits one editor HUD line at spaces so it fits `max_chars`.
+///
+/// The help block is a single long line; without wrapping it runs past the
+/// inspector panel and off the screen edge in small windows.
+fn wrap_editor_line(line: &str, max_chars: usize) -> Vec<String> {
+    if line.chars().count() <= max_chars {
+        return vec![line.to_string()];
+    }
+    let mut out = Vec::new();
+    let mut current = String::new();
+    for word in line.split(' ') {
+        let extra = usize::from(!current.is_empty());
+        if !current.is_empty() && current.chars().count() + word.chars().count() + extra > max_chars
+        {
+            out.push(current);
+            current = String::new();
+        }
+        if !current.is_empty() {
+            current.push(' ');
+        }
+        current.push_str(word);
+    }
+    if !current.is_empty() {
+        out.push(current);
+    }
+    out
 }
 
 fn main() {

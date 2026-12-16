@@ -5647,7 +5647,7 @@
     },
     "waterfront_exception": "building_lots == 0 chunks keep a quay and receive pier/park facilities instead of buildings"
   },
-  "digest": "362f19ca03846001",
+  "digest": "25a6e111dacae34e",
   "exceptions": [
     "chunk(-2,-1): corridor keep-out and sidewalks consume 8704 m2 of the chunk",
     "chunk(-2,0): v0.2.3 parcels already cover 50.7% of buildable land; D6 adds no mass",
@@ -8846,7 +8846,7 @@
       ],
       "id": "v023/lot/0,1/0",
       "pos": [
-        66.8,
+        69.8,
         0.0,
         167.1
       ],
