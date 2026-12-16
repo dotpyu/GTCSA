@@ -1,6 +1,6 @@
 captures/v026/mid_levels/v026-w3-d5-mid-levels.bundle 可以
 这个归档包中含有这个引用：
-fec8add6e2afd05857e84e907e4760b5e4ec3650 refs/heads/v026/w3-d5-mid-levels
+3cdf65e9c5e08ecc0cd05e95e8a0d24411d0349d refs/heads/v026/w3-d5-mid-levels
 这个归档包需要这个引用：
 5d4e42f47e202809594ef758c18589cfd44e5682 
 该归档包使用的哈希算法：sha1
