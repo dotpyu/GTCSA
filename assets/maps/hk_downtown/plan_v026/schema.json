@@ -6,9 +6,9 @@
   "source_of_truth": [
     "roadmaps/v0.2.6-implementation-plan.md sections 0, 1 and 7",
     "roadmaps/v0.2.6-city-framework-b.svg (Option B design controls R1..R5, U1, P1..P3, X1)",
-    "roadmaps/v0.2.6-city-framework.svg (Option A comparison and the section X1 intent)",
-    "target_look/city_plan.png (authoritative city plan reference; hierarchy and negative space only, no traced geometry)"
+    "roadmaps/v0.2.6-city-framework.svg (Option A comparison and the section X1 intent)"
   ],
+  "reference_policy": "No third-party image is a GTCSA plan or a source of GTCSA coordinates. target_look/city_plan.png is a Cyberpunk 2077 Night City map recorded as a mood reference with provenance blocked; all graph geometry comes from the supplied v0.2.6 SVG controls.",
   "documents": {
     "schema": "schema.json",
     "spines": "spines.json",
@@ -78,7 +78,8 @@
     "divided_by": ["arterial", "hillside", "highway", "water"],
     "structure_kind": ["bridge_deck", "walk_deck", "pier", "retaining_wall", "foundation", "clear_volume"],
     "elevation_basis": ["as_built_sample", "design_proposal", "supplied_design_control"],
-    "reference_state": ["reviewed", "unavailable_in_task_environment"],
+    "reference_state": ["reviewed", "mood_reference_only", "unavailable_in_task_environment"],
+    "reference_provenance": ["team_supplied_district_look", "blocked_third_party"],
     "port_status": ["proposed", "signed", "retired"],
     "record_status": ["active", "retired"]
   },
@@ -231,7 +232,7 @@
     {"id": "INV-019", "title": "Ports resolve to the declared border with position, tangent and elevation", "severity": "error"},
     {"id": "INV-020", "title": "Every neighboring pair keeps primary and alternate pedestrian access", "severity": "error"},
     {"id": "INV-021", "title": "As-built digests and counts match the shipped documents", "severity": "error"},
-    {"id": "INV-022", "title": "Reference review evidence is complete and no reference content is copied", "severity": "error"},
+    {"id": "INV-022", "title": "Reference evidence is complete and third-party references stay non-authoritative", "severity": "error"},
     {"id": "INV-023", "title": "Retired records carry a reason and a replacement", "severity": "error"},
     {"id": "INV-024", "title": "Committed collections are sorted and reproducible", "severity": "error"},
     {"id": "INV-025", "title": "W0 touches only its own write set", "severity": "error"},
@@ -341,8 +342,9 @@
     ]
   },
   "reference_protocol": {
-    "required_rule": "Open target_look/city_plan.png and any assigned TIFF at kickoff, during greybox review and before handoff. Record filename, one visible fact, one inference, the resulting design/test and a matching in-engine camera pose.",
-    "assigned_to_w0": ["target_look/city_plan.png"],
+    "required_rule": "Record filename, one visible fact, one inference, the resulting design/test and a matching in-engine camera pose. A third-party map is never a GTCSA plan: it may inform mood only and may not supply district boundaries, coordinates, ports or measured grades.",
+    "assigned_to_w0": [],
+    "mood_references": ["target_look/city_plan.png"],
     "district_only": [
       "target_look/targetlook1.tiff",
       "target_look/targetlook2.tiff",
@@ -350,15 +352,15 @@
       "target_look/targetlook4.tiff"
     ],
     "files": [
-      {"path": "target_look/city_plan.png", "bytes": 1017343, "pixels": [590, 936], "sha256": "f95c4e7e9c250d3090df66a874acf955461b0f19cf981312a4da9a34b02c9b57"},
-      {"path": "target_look/targetlook1.tiff", "bytes": 6224550, "pixels": [1920, 1080], "sha256": "dd2b765ca835bdc3f7fd75a27ac39bcbfded4d8b82c9efc2043e9b2cb6e34424"},
-      {"path": "target_look/targetlook2.tiff", "bytes": 602370, "pixels": [596, 335], "sha256": "9d1c244fe923255a06e8f9e5d5fef3e44fc5cbf0fd910876f05093a61b40b7ce"},
-      {"path": "target_look/targetlook3.tiff", "bytes": 923470, "pixels": [739, 415], "sha256": "9c51ae4e3a9c566bd6c034cdd2cef79548e70c9505cf1bddf4fd8c7e22e9a198"},
-      {"path": "target_look/targetlook4.tiff", "bytes": 694598, "pixels": [640, 360], "sha256": "08f4a5f1d62830c0bb9c6ed0d0248bb8f6d34b535f33337fbc2bd2b2f9e3c06d"}
+      {"path": "target_look/city_plan.png", "bytes": 1017343, "pixels": [590, 936], "sha256": "f95c4e7e9c250d3090df66a874acf955461b0f19cf981312a4da9a34b02c9b57", "provenance": "blocked_third_party", "authoritative_plan": false, "usage": "mood_reference_only", "note": "Third-party Cyberpunk 2077 Night City map. Visible labels include ESTERO BAY, NORCAL MILITARY BASE, WATSON DEVELOPMENT, KABUKI, NEW WESTBROOK, DEL CORONADO BAY, CORONADO BAY BRIDGE, LITTLE EUROPE, UPPER MARINA, DOWNTOWN, THE HOT ZONE, UNIVERSITY DISTRICT, LITTLE CHINA, SOUTH NIGHT CITY, THE GLEN, OLD JAPANTOWN, OLD COMBAT ZONE, SAN MORRO BRIDGE, MORRO CANAL, PORT OF NIGHT CITY, RECLAMATION ZONE and HEYWOOD INDUSTRIAL ZONE. Not a GTCSA or Hong Kong plan; do not trace, copy or redistribute."},
+      {"path": "target_look/targetlook1.tiff", "bytes": 6224550, "pixels": [1920, 1080], "sha256": "dd2b765ca835bdc3f7fd75a27ac39bcbfded4d8b82c9efc2043e9b2cb6e34424", "provenance": "team_supplied_district_look", "authoritative_plan": false, "usage": "district_look_only"},
+      {"path": "target_look/targetlook2.tiff", "bytes": 602370, "pixels": [596, 335], "sha256": "9d1c244fe923255a06e8f9e5d5fef3e44fc5cbf0fd910876f05093a61b40b7ce", "provenance": "team_supplied_district_look", "authoritative_plan": false, "usage": "district_look_only"},
+      {"path": "target_look/targetlook3.tiff", "bytes": 923470, "pixels": [739, 415], "sha256": "9c51ae4e3a9c566bd6c034cdd2cef79548e70c9505cf1bddf4fd8c7e22e9a198", "provenance": "team_supplied_district_look", "authoritative_plan": false, "usage": "district_look_only"},
+      {"path": "target_look/targetlook4.tiff", "bytes": 694598, "pixels": [640, 360], "sha256": "08f4a5f1d62830c0bb9c6ed0d0248bb8f6d34b535f33337fbc2bd2b2f9e3c06d", "provenance": "team_supplied_district_look", "authoritative_plan": false, "usage": "district_look_only"}
     ],
-    "evidence_fields": ["filename", "sha256", "visible_fact", "inference", "design_or_test", "camera_pose"],
+    "evidence_fields": ["filename", "sha256", "provenance", "authoritative_plan", "visible_fact", "inference", "design_or_test", "camera_pose"],
     "camera_pose_fields": ["pos", "yaw_rad", "pitch_rad", "fov_deg", "note"],
-    "no_copy_rule": "Reference images are read-only. No coordinates, parcel shapes, labels or image bytes may be traced, embedded or redistributed in the game or in these documents."
+    "no_copy_rule": "Reference images are read-only. No coordinates, parcel shapes, labels or image bytes may be traced, embedded or redistributed in the game or in these documents. The third-party Night City map may not be used as a GTCSA plan or a substitute for supplied GTCSA design controls."
   },
   "ownership": {
     "w0_exclusive_writes": [

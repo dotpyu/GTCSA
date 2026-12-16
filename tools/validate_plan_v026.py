@@ -766,16 +766,44 @@ def main(argv=None):
             report.require("INV-022", disk.exists(), f"reference file {path} is missing")
             if disk.exists():
                 report.require("INV-022", sha256(disk) == meta["sha256"], f"{path}: digest does not match the contract")
-        if state == "reviewed":
+            provenance = meta.get("provenance")
+            if provenance:
+                check_enum(provenance, "reference_provenance", path, "INV-022")
+            if provenance == "blocked_third_party":
+                report.require("INV-022", meta.get("authoritative_plan") is False,
+                               f"{path}: third-party provenance must set authoritative_plan=false")
+                report.require("INV-022", meta.get("usage") == "mood_reference_only",
+                               f"{path}: third-party provenance is mood-reference only")
+                report.require("INV-022", path not in ref.get("assigned_images", []),
+                               f"{path}: third-party file may not be an assigned plan input")
+        if state in ("reviewed", "mood_reference_only"):
+            if state == "mood_reference_only":
+                report.require("INV-022", ref.get("authoritative_plan") is False,
+                               "mood_reference_only must record authoritative_plan=false")
+                report.require("INV-022", ref.get("provenance") in enums["reference_provenance"],
+                               "mood_reference_only must record a known provenance")
             evidence = ref.get("evidence", [])
-            report.require("INV-022", bool(evidence), "reviewed reference needs at least one evidence row")
+            report.require("INV-022", bool(evidence), f"{state} reference needs at least one evidence row")
             covered = set()
             for row in evidence:
                 filename = row.get("filename")
                 covered.add(filename)
                 report.require("INV-022", filename in files, f"reference evidence names an unlisted file {filename!r}")
-                report.require("INV-022", row.get("sha256") == files.get(filename, {}).get("sha256"),
+                meta = files.get(filename, {})
+                report.require("INV-022", row.get("sha256") == meta.get("sha256"),
                                f"{filename}: evidence digest is stale")
+                provenance = row.get("provenance")
+                check_enum(provenance, "reference_provenance", f"evidence {filename}", "INV-022")
+                report.require("INV-022", provenance == meta.get("provenance"),
+                               f"{filename}: evidence provenance does not match the file contract")
+                report.require("INV-022", row.get("authoritative_plan") == meta.get("authoritative_plan"),
+                               f"{filename}: evidence authoritative_plan does not match the file contract")
+                if provenance == "blocked_third_party":
+                    report.require("INV-022", row.get("authoritative_plan") is False,
+                                   f"{filename}: a third-party map may not be authoritative")
+                    fact = str(row.get("visible_fact", "")).lower()
+                    report.require("INV-022", "third-party" in fact or "night city" in fact,
+                                   f"{filename}: visible_fact must identify the third-party Night City map")
                 for field in ("visible_fact", "inference", "design_or_test"):
                     report.require("INV-022", isinstance(row.get(field), str) and len(row[field].strip()) >= 15,
                                    f"{filename}: {field} must be explicit")
@@ -784,6 +812,8 @@ def main(argv=None):
                     report.require("INV-022", field in pose, f"{filename}: camera_pose is missing {field}")
             for path in ref.get("assigned_images", []):
                 report.require("INV-022", path in covered, f"assigned image {path} has no evidence row")
+            for path in ref.get("mood_references", []):
+                report.require("INV-022", path in covered, f"mood reference {path} has no evidence row")
         for doc_name, doc in (("spines", spines), ("ports", ports), ("schema", schema)):
             text = json.dumps(doc)
             report.require("INV-022", "data:image" not in text, f"{doc_name}: embedded image data is forbidden")

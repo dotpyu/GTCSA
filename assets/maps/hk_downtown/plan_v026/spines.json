@@ -949,7 +949,8 @@
         "PRE-004"
       ],
       "note": "W0 records these defects and defines the binding contract; it does not repair the ledger or author binding rows. Unrepaired defects block the W4 binding table."
-    }
+    },
+    "target_look_usage": "mood_reference_only_provenance_blocked"
   },
   "nodes": [
     {
@@ -5662,20 +5663,25 @@
     ]
   },
   "reference_review": {
-    "state": "reviewed",
+    "state": "mood_reference_only",
+    "provenance": "blocked_third_party",
+    "authoritative_plan": false,
     "protocol": "roadmaps/v0.2.6-implementation-plan.md#0-execution-rules-and-ownership",
-    "assigned_images": [
+    "assigned_images": [],
+    "mood_references": [
       "target_look/city_plan.png"
     ],
     "assigned_tiffs": [],
-    "no_derivation": "No vector coordinates, parcel shapes or labels were traced from city_plan.png; the graph uses the supplied v0.2.6 SVG design controls. The PNG informed hierarchy and deliberate negative space only.",
+    "no_derivation": "No GTCSA vector coordinates, parcel shapes, district boundaries or labels were derived from city_plan.png. The committed file is a third-party Cyberpunk 2077 Night City map, not a GTCSA plan; all graph geometry comes from the supplied v0.2.6 SVG controls R1..R5, U1, P1..P3 and X1.",
     "evidence": [
       {
         "filename": "target_look/city_plan.png",
         "sha256": "f95c4e7e9c250d3090df66a874acf955461b0f19cf981312a4da9a34b02c9b57",
-        "visible_fact": "A continuous bright-yellow arterial network loops around a large dark central void while a much finer grey street mesh fills each labeled district; distinct bridge links cross the water at separate portals.",
-        "inference": "The rebuild should keep a small number of continuous through-routes with explicit bridge/level portals, reserve a large negative-space core, and treat the local mesh as subordinate rather than equal-weight.",
-        "design_or_test": "R2 is the single lowland trunk, R4/R5 are the two hill approaches, P3 is the only mid-block Central pedestrian shortcut, and four Mid-Levels terrace chunks are public_open_space. INV-015/INV-016 reject implicit level joins; INV-020 requires primary and alternate pedestrian ports for every neighbor.",
+        "provenance": "blocked_third_party",
+        "authoritative_plan": false,
+        "visible_fact": "Third-party Cyberpunk 2077 Night City map. Visible labels: ESTERO BAY, NORCAL MILITARY BASE, WATSON DEVELOPMENT, KABUKI, NEW WESTBROOK, DEL CORONADO BAY, CORONADO BAY BRIDGE, LITTLE EUROPE, UPPER MARINA, DOWNTOWN, THE HOT ZONE, UNIVERSITY DISTRICT, LITTLE CHINA, SOUTH NIGHT CITY, THE GLEN, OLD JAPANTOWN, OLD COMBAT ZONE, SAN MORRO BRIDGE, MORRO CANAL, PORT OF NIGHT CITY, RECLAMATION ZONE and HEYWOOD INDUSTRIAL ZONE. Bright yellow arterial loops, a grey local mesh, water, bridges and a dark central 'THE HOT ZONE'.",
+        "inference": "This is not Hong Kong and not a GTCSA plan. It cannot define GTCSA districts, ports, grades or coordinates; at most it is a mood reference for arterial/local contrast and negative space.",
+        "design_or_test": "No design coordinates or boundaries were taken from this image. R2, R4/R5, P3 and the four public_open_space chunks come from the supplied v0.2.6 SVG controls. INV-022 rejects any authoritative-plan claim or assignment of this file as a W0 plan input.",
         "camera_pose": {
           "pos": [
             256.0,
@@ -5685,12 +5691,13 @@
           "yaw_rad": 0.0,
           "pitch_rad": -1.5533,
           "fov_deg": 50.0,
-          "note": "Top-down plan review over the Central/Admiralty seam; engine capture still pending."
+          "note": "Mood review only; this pose does not claim to match the third-party map."
         }
       }
     ],
     "gaps": [
-      "targetlook1..4.tiff are district look targets, not W0 plan inputs; W0 records no observations for them."
+      "targetlook1..4.tiff are district look targets; W0 records no observations for them.",
+      "city_plan.png provenance is blocked as third-party; no GTCSA contract may cite it as a plan."
     ]
   },
   "retired": []

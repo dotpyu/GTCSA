@@ -130,17 +130,31 @@ class PlanDocumentsTests(unittest.TestCase):
         self.assertEqual(set(contract["envelope_values"]), {"hero", "city"})
         self.assertEqual(len(self.schema["migration_prerequisites"]["items"]), 4)
 
-    def test_reference_review_uses_the_authoritative_plan(self):
+    def test_reference_review_blocks_the_third_party_plan(self):
         review = self.spines["reference_review"]
-        self.assertEqual(review["state"], "reviewed")
-        self.assertEqual(review["assigned_images"], ["target_look/city_plan.png"])
+        self.assertEqual(review["state"], "mood_reference_only")
+        self.assertEqual(review["provenance"], "blocked_third_party")
+        self.assertFalse(review["authoritative_plan"])
+        self.assertEqual(review["assigned_images"], [])
+        self.assertEqual(review["mood_references"], ["target_look/city_plan.png"])
         evidence = review["evidence"][0]
         self.assertEqual(evidence["filename"], "target_look/city_plan.png")
         self.assertEqual(evidence["sha256"], "f95c4e7e9c250d3090df66a874acf955461b0f19cf981312a4da9a34b02c9b57")
+        self.assertEqual(evidence["provenance"], "blocked_third_party")
+        self.assertFalse(evidence["authoritative_plan"])
+        self.assertIn("third-party", evidence["visible_fact"].lower())
+        self.assertIn("NIGHT CITY", evidence["visible_fact"].upper())
+        for label in ("KABUKI", "WATSON", "WESTBROOK", "HEYWOOD", "JAPANTOWN"):
+            self.assertIn(label, evidence["visible_fact"].upper())
         for field in ("visible_fact", "inference", "design_or_test"):
             self.assertGreaterEqual(len(evidence[field]), 15)
         self.assertIn("pos", evidence["camera_pose"])
         self.assertIn("pitch_rad", evidence["camera_pose"])
+        meta = next(f for f in self.schema["reference_protocol"]["files"] if f["path"] == "target_look/city_plan.png")
+        self.assertEqual(meta["provenance"], "blocked_third_party")
+        self.assertFalse(meta["authoritative_plan"])
+        self.assertEqual(meta["usage"], "mood_reference_only")
+        self.assertNotIn("target_look/city_plan.png", self.schema["source_of_truth"])
 
     def test_no_reference_or_binary_content_is_embedded(self):
         for path in PLAN.iterdir():
@@ -205,8 +219,12 @@ class MutatedDocumentTests(unittest.TestCase):
         self.spines["as_built"]["known_defects"]["duplicate_ids"] = []
         self.assert_fails("INV-027")
 
-    def test_reviewed_reference_without_evidence_fails(self):
+    def test_mood_reference_without_evidence_fails(self):
         self.spines["reference_review"]["evidence"] = []
+        self.assert_fails("INV-022")
+
+    def test_third_party_reference_cannot_claim_authority(self):
+        self.spines["reference_review"]["authoritative_plan"] = True
         self.assert_fails("INV-022")
 
     def test_binding_contract_owner_drift_fails(self):
