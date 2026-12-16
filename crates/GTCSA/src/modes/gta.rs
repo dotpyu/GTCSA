@@ -3641,6 +3641,28 @@ mod tests {
     }
 
     #[test]
+    fn suppressed_shots_report_no_heat_while_loud_ones_still_do() {
+        // QA repro: `main.rs` reports every discharge through the rules, so a
+        // suppressor (which only lowers cue volume and AI hearing) used to raise
+        // wanted heat. The GTA sandbox loadout ships no suppressor, so the branch
+        // is only reachable from rules — hence this test.
+        let mut city = GtaState::new();
+        for _ in 0..16 {
+            assert!(city.on_gunshot_observed(false, 1).is_empty());
+        }
+        assert_eq!(
+            city.wanted.heat, 0.0,
+            "a suppressed shot is not a public report"
+        );
+        assert_eq!(city.wanted.stars(), 0);
+
+        // The same discharge fired loud still credits one low-impact report.
+        assert!(city.on_gunshot().is_empty(), "one report is not a star yet");
+        assert_eq!(city.wanted.heat, GTA_GUNFIRE_HEAT);
+        assert_eq!(city.wanted.stars(), 0);
+    }
+
+    #[test]
     fn three_isolated_gunshots_do_not_raise_a_star() {
         // The plan's tuning fixture: three discharges inside 200 ms are one
         // low-impact report, never three.

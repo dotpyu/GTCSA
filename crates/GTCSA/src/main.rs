@@ -6232,10 +6232,21 @@ impl GameApp {
                         );
                     }
                     self.pending_gta_events.extend(transport_events);
+                    // QA: a suppressed discharge is not a public report. It only
+                    // lowers the cue volume and the AI hearing radius, so heat
+                    // must use the unobserved path (`on_gunshot_observed(false,
+                    // ..)`) and stay untouched. Unsuppressed fire keeps the
+                    // witness-aware report.
                     let events = self
                         .mode_state
                         .gta_mut()
-                        .map(|gta| gta.on_gunshot())
+                        .map(|gta| {
+                            if fired_suppressed {
+                                gta.on_gunshot_observed(false, 1)
+                            } else {
+                                gta.on_gunshot()
+                            }
+                        })
                         .unwrap_or_default();
                     for event in events {
                         if let GtaEvent::HeatEscalated { tier, stars } = event {

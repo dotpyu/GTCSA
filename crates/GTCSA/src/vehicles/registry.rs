@@ -628,15 +628,25 @@ impl VehicleRegistry {
         true
     }
 
-    /// Ends one dispatch and leaves the hull parked (legacy name used by the
-    /// host's withdraw path). Collection happens through [`Self::collect_police`].
+    /// Hard reset used on mode exit (QA: no ghost hulls).
+    ///
+    /// [`Self::end_dispatch`] parks a hull and leaves it enterable, which is what
+    /// a wanted **tier change** wants; a sandbox restart wants the fleet gone.
+    /// This removes the registry slot *and* despawns the manager-owned body, so
+    /// the next restart starts clean and the dispatch budget is fully available.
+    /// Idempotent: a second call for the same unit is a no-op.
     pub fn release_police(
         &mut self,
-        _world: &mut HybridPhysicsWorld,
+        world: &mut HybridPhysicsWorld,
         manager: &mut VehicleManager,
         unit_id: u32,
     ) -> bool {
-        self.end_dispatch(manager, unit_id)
+        let Some(index) = self.police.iter().position(|slot| slot.unit_id == unit_id) else {
+            return false;
+        };
+        let slot = self.police.remove(index);
+        manager.despawn(world, slot.vehicle);
+        true
     }
 
     pub fn police_count(&self) -> usize {
@@ -969,11 +979,16 @@ mod tests {
         // Ending the dispatch is idempotent and does not touch the body.
         assert!(registry.end_dispatch(&mut manager, 8));
         assert!(!registry.end_dispatch(&mut manager, 8));
-        assert!(!registry.release_police(&mut world, &mut manager, 8));
         assert_eq!(manager.actors.len(), 1);
-        // Re-requesting the same unit after it retired must not respawn it.
-        assert_eq!(
-            registry.ensure_police(
+        // The mode-exit hard reset removes the slot and despawns the hull, so a
+        // restart cannot inherit a ghost; a second call is a no-op.
+        assert!(registry.release_police(&mut world, &mut manager, 8));
+        assert!(!registry.release_police(&mut world, &mut manager, 8));
+        assert_eq!(manager.actors.len(), 0);
+        assert_eq!(registry.police_count(), 0);
+        // A fresh dispatch after the reset is a new unit, not a duplicate.
+        let fresh = registry
+            .ensure_police(
                 &mut world,
                 &mut manager,
                 8,
@@ -981,10 +996,66 @@ mod tests {
                 spot,
                 0.5,
                 0.0,
-            ),
-            Some(id)
-        );
+            )
+            .expect("dispatch after the hard reset");
+        assert_ne!(fresh, id);
         assert_eq!(manager.actors.len(), 1);
+        assert_eq!(registry.police_responding_count(), 1);
+    }
+
+    #[test]
+    fn gta_restarts_leave_no_ghost_hulls_and_keep_the_dispatch_budget() {
+        // QA repro: `start_gta_sandbox` withdraws every police actor through
+        // `release_police`; when that delegated to `end_dispatch` it left the
+        // bodies and slots behind, so two restarts burned the whole 4-hull
+        // budget on ghosts and the next dispatch silently failed.
+        let mut world = flat_world();
+        let mut manager = VehicleManager::new();
+        let mut registry = VehicleRegistry::new();
+        for restart in 0..2u32 {
+            let spot = Vec3::new(restart as f32 * 30.0, 0.0, 0.0);
+            registry
+                .ensure_police(
+                    &mut world,
+                    &mut manager,
+                    restart,
+                    VehicleKind::PatrolCar,
+                    spot,
+                    0.5,
+                    0.0,
+                )
+                .expect("sandbox dispatch");
+            assert!(registry.release_police(&mut world, &mut manager, restart));
+            assert_eq!(
+                registry.police_count(),
+                0,
+                "restart {restart} left a ghost registry slot"
+            );
+            assert_eq!(
+                manager.actors.len(),
+                0,
+                "restart {restart} left a ghost hull body"
+            );
+        }
+        // The budget is intact: a full fresh response still fits.
+        for unit in 0..POLICE_ACTIVE_BUDGET as u32 {
+            assert!(
+                registry
+                    .ensure_police(
+                        &mut world,
+                        &mut manager,
+                        100 + unit,
+                        VehicleKind::PatrolCar,
+                        Vec3::new(unit as f32 * 30.0, 0.0, 0.0),
+                        0.5,
+                        0.0,
+                    )
+                    .is_some(),
+                "dispatch {unit} lost its budget slot to a ghost hull"
+            );
+        }
+        assert_eq!(registry.police_count(), POLICE_ACTIVE_BUDGET);
+        assert_eq!(manager.actors.len(), POLICE_ACTIVE_BUDGET);
     }
 
     #[test]
