@@ -37,7 +37,7 @@ Both required images were re-opened at kickoff and again at handoff. Full log: [
 |---|---|---|---|---|---|---|
 | kickoff | `target.tiff` | `6b4477a214466d3e264fa982464fd6be0f2bd2a856dacfb535701a69ab1a3bd6` | Red `24時間営業` and blue `HOテル` blades face each other across a narrow wet street; a white `MOTEL` marker sits on the far axis above a steam vent; the right glazing curves away. | The street reads as one axis because a single distant marker terminates it, not because the facades are symmetric; wetness is local to the asphalt and vent, while the service return stays matte. | 10 m hotel street at x=-55 with `MOTEL` on axis; separate 6 m matte service lane at x=-99 with two loading doors, six vents, three lamps; both street ends captured; mission/arrest/vehicle tests unchanged. | `D2-AX-NIGHT` `--cam-pos -55.0,1.65,132.0 --cam-yaw 0.0 --cam-pitch 0.02 --tod 21.5 --weather rain --exposure-lock 0.8` |
 | kickoff | `target_look/city_plan.png` | `f95c4e7e9c250d3090df66a874acf955461b0f19cf981312a4da9a34b02c9b57` | A dark blue-grey city map with a yellow route hierarchy, small red service icons and third-party district labels; these five districts are not drawn on it. | It teaches route hierarchy and night palette, not block boundaries; one axis should carry the eye while service lanes recede into dark walls and small pools of light. | Mood only: one lit commercial axis, one dim service lane, no global neon wash and no mirror reflection on every surface. No boundary, coordinate, port or grade comes from it. | `D2-SERVICE-REVERSE` `--cam-pos -99.0,1.65,170.0 --cam-yaw 3.1416 --cam-pitch 0.0 --tod 21.5 --weather rain` |
-| handoff | both | same two digests | unchanged | unchanged | Final state is the signed copy, eight chunk rows, six parcel detail rows and nine detail clusters. | same two poses |
+| handoff | both | same two digests | unchanged | unchanged | Final state is the signed copy, eight chunk rows, six parcel detail rows and ten detail clusters. | same two poses |
 
 `target_look/city_plan.png` was never traced, digitised, used as a base map or redistributed; the SVG is the sole layout authority. No image bytes are copied into this submission.
 
@@ -260,7 +260,7 @@ Machine table: [recipe_table.json](../../../../../../captures/v026/central/recip
 
 | street | width | level / grade | traversal | frontage | wet patches | detail |
 |---|---|---|---|---|---|---|
-| Hotel street `hk026:proposed_surface:central_commercial_street` | 10 m | 0.1 m / 0 % | pedestrian, delivery access only | arcade / arcade | 3 local | opposed red/blue sign pair, MOTEL axis marker, 6 wall lamps, 8 entrances |
+| Hotel street `hk026:proposed_surface:central_commercial_street` | 10 m | 0.1 m / 0 % | pedestrian, delivery access only | arcade / arcade | 3 local | opposed red/blue sign pair, MOTEL axis marker, 6 wall lamps, 7 entrances |
 | Service lane `hk026:proposed_surface:central_service_lane` | 6 m | 0.1 m / 0 % | service walk | service / service | 1 sump | 2 loading doors, 3 vents, 3 low lamps, no neon, no glazing |
 
 - **Landmark axis**: x=-55 from the hero edge to the MOTEL blade at z=171. No parcel on the axis is raised above 0.1 m. The north end opens to the R3 forecourt at z=183; south end is the hero edge at z=128.

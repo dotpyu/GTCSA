@@ -36,7 +36,7 @@
 
 Both files were re-opened immediately before handoff. No visible fact, inference, design or pose changed.
 The final state is the signed port copy, the eight chunk rows, the per-parcel recipe table and the
-nine detail clusters in `district.json` plus the evidence under `captures/v026/central/`.
+ten detail clusters in `district.json` plus the evidence under `captures/v026/central/`.
 
 | file | sha256 | re-check |
 |---|---|---|
