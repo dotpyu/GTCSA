@@ -24,13 +24,18 @@ use std::path::Path;
 use glam::{Mat4, Vec2, Vec3};
 use serde_json::Value;
 
+use crate::city_chunks::district_plan::{self as plan, MigrationStatus};
 use crate::city_chunks::{BuildingLotsDocument, LotBounds};
 use crate::editor::{
-    EditOp, EditVerb, EditorOverrides, EntityKind, LayoutTargets, OverrideError, Quantized,
+    EditOp, EditVerb, EditorOverrides, EntityKind, LayoutTargets, MigratedOp, OverrideError,
+    Quantized, SaveMigrationReport, SaveRule, compiled_saved_id, saved_id_migration,
 };
 use crate::metamap::schema::{CityMetaMap, DistrictId, LaneKindTag, RoadClass};
 
 /// Prefix of a committed building-lot ID (`lot:<cx>:<cz>:<id>`).
+///
+/// This is the compiler-facing spelling `tools/hk_editor_overrides.py` applies;
+/// [`compiled_lot_id`] returns the W1 ledger spelling of the same entity.
 pub const LOT_PREFIX: &str = "lot:";
 /// Prefix of a committed roadway ID (`road:<lane id>`).
 pub const ROAD_PREFIX: &str = "road:";
@@ -38,6 +43,72 @@ pub const ROAD_PREFIX: &str = "road:";
 pub const CAR_PREFIX: &str = "car:";
 /// Generated city chunk size in metres (`chunk_size_m` in the lot document).
 pub const CHUNK_SIZE_M: f32 = 128.0;
+
+/// Compiler-facing editor id for one generated lot (`lot:<cx>:<cz>:<n>`).
+pub fn canonical_lot_id(cx: i16, cz: i16, index: u32) -> String {
+    format!("{LOT_PREFIX}{cx}:{cz}:{index}")
+}
+
+/// W1 compiled ledger id of the same lot (`v023/lot/<cx>,<cz>/<n>`).
+pub fn compiled_lot_id(cx: i16, cz: i16, index: u32) -> String {
+    format!("v023/lot/{cx},{cz}/{index}")
+}
+
+/// Compiler-facing parked-slot id for one metamap slot index.
+pub fn canonical_parking_id(index: usize) -> String {
+    format!("{CAR_PREFIX}slot_{index:04}")
+}
+
+/// One compiled landing and whether the compiler published a clear approach.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CompiledLanding {
+    pub id: String,
+    pub district: String,
+    pub pos: Vec3,
+    pub surface_id: String,
+    pub clear_width_m: f32,
+    /// No parcel, no clear width, or a `landing` kind the compiler could not
+    /// connect: the editor displays it instead of hiding it.
+    pub disconnected: bool,
+}
+
+/// District owner of the compiled chunk that contains `(x, z)`.
+///
+/// This is a containment test against the published chunk rectangles, not a
+/// nearest-feature lookup: a point outside every compiled chunk has no owner.
+pub fn compiled_district_at(x: f32, z: f32) -> Option<&'static str> {
+    plan::compile().districts.chunks.iter().find_map(|row| {
+        let [min_x, min_z, max_x, max_z] = row.rect_xz.unwrap_or_else(|| {
+            let (cx, cz) = row.coord;
+            let origin_x = f32::from(cx) * CHUNK_SIZE_M;
+            let origin_z = f32::from(cz) * CHUNK_SIZE_M;
+            [
+                origin_x,
+                origin_z,
+                origin_x + CHUNK_SIZE_M,
+                origin_z + CHUNK_SIZE_M,
+            ]
+        });
+        (x >= min_x && x < max_x && z >= min_z && z < max_z).then_some(row.district.as_str())
+    })
+}
+
+/// Every compiled landing/entrance the editor can display.
+pub fn compiled_landings() -> Vec<CompiledLanding> {
+    plan::compile()
+        .districts
+        .entrances
+        .iter()
+        .map(|row| CompiledLanding {
+            id: row.id.clone(),
+            district: row.district.clone(),
+            pos: row.pos,
+            surface_id: row.surface_id.clone(),
+            clear_width_m: row.clear_width_m,
+            disconnected: row.parcel.is_empty() || row.clear_width_m <= 0.0,
+        })
+        .collect()
+}
 
 /// Default footprint of an archetype when the editor places a new building
 /// before the compiler has generated it, `(width, depth, floors, height)`.
@@ -321,8 +392,15 @@ pub struct EditorWorld {
     /// City envelope from the lot document.
     pub bounds: LotBounds,
     entities: BTreeMap<String, EditorEntity>,
+    /// Entities an owner-selector switched off. They stay in the map so a save
+    /// keeps every base op (no anchor is lost) but are not drawn or selectable.
+    hidden: BTreeSet<String>,
     /// IDs removed by a tombstone in the loaded patch.
     pub tombstones: BTreeSet<String>,
+    /// Metamap parking rows the compiled ledger retired (replaced by slots).
+    pub retired_slots: usize,
+    /// Every compiled district this world loaded, in D1-D5 order.
+    pub districts: Vec<String>,
 }
 
 impl EditorWorld {
@@ -352,12 +430,11 @@ impl EditorWorld {
         let mut entities = BTreeMap::new();
 
         // Buildings: generated lots only (the authored hero geometry has none).
+        // Identity is the compiled ledger id, never the position: an as-built
+        // lot keeps `v023/lot/<cx>,<cz>/<n>` and a W3 lot keeps `v026/lot/...`.
         for chunk in lots.generated_chunks() {
             for lot in &chunk.lots {
-                let id = lot
-                    .lot_id
-                    .clone()
-                    .unwrap_or_else(|| format!("{LOT_PREFIX}{}:{}:{}", chunk.cx, chunk.cz, lot.id));
+                let id = canonical_lot_id(chunk.cx, chunk.cz, lot.id);
                 let mut entity = EditorEntity::new(id, EntityKind::Building);
                 entity.archetype = Some(lot.archetype.clone());
                 entity.district = DistrictId::from_wire(&chunk.district);
@@ -405,14 +482,22 @@ impl EditorWorld {
             entities.insert(entity.id.clone(), entity);
         }
 
-        // Parked slots: stable `slot_id` written by the metamap compiler.
+        // Parked slots: the metamap slot id is the compiler-facing identity.
+        // A bay the compiled ledger retired is skipped and counted, never
+        // silently re-created at its old coordinate.
+        let compiled = plan::compile();
+        let mut retired_slots = 0usize;
         for (index, slot) in metamap.parked_vehicles.iter().enumerate() {
-            let slot_id = slot
-                .slot_id
-                .clone()
-                .unwrap_or_else(|| format!("{index:04}"));
-            let mut entity =
-                EditorEntity::new(format!("{CAR_PREFIX}{slot_id}"), EntityKind::ParkedCar);
+            let id = canonical_parking_id(index);
+            let retired = compiled_saved_id(&id)
+                .as_deref()
+                .and_then(|ledger_id| compiled.ledger_row(ledger_id))
+                .is_some_and(|row| row.status == MigrationStatus::Retired);
+            if retired {
+                retired_slots += 1;
+                continue;
+            }
+            let mut entity = EditorEntity::new(id, EntityKind::ParkedCar);
             entity.archetype = slot.allowed_archetypes.first().cloned();
             entity.pos = slot.position();
             entity.yaw = slot.yaw_rad;
@@ -445,7 +530,10 @@ impl EditorWorld {
             revision,
             bounds,
             entities,
+            hidden: BTreeSet::new(),
             tombstones: BTreeSet::new(),
+            retired_slots,
+            districts: plan::compile().districts.accepted.clone(),
         })
     }
 
@@ -462,9 +550,48 @@ impl EditorWorld {
         Self::load(&metamap, &lots, cohorts)
     }
 
-    /// Every entity, ID-sorted.
+    /// Every visible entity, ID-sorted.
     pub fn entities(&self) -> impl Iterator<Item = &EditorEntity> {
+        self.entities
+            .values()
+            .filter(|entity| !self.hidden.contains(&entity.id))
+    }
+
+    /// Every entity including the ones an owner-selector switched off.
+    pub fn all_entities(&self) -> impl Iterator<Item = &EditorEntity> {
         self.entities.values()
+    }
+
+    /// Number of entities hidden by the owner selector.
+    pub fn hidden_count(&self) -> usize {
+        self.hidden.len()
+    }
+
+    /// Compiled district owner of an entity, falling back to the district of
+    /// the compiled chunk that contains its XZ.
+    pub fn district_of(&self, entity: &EditorEntity) -> Option<&'static str> {
+        if let Some(district) = entity.district {
+            return Some(district.wire_id());
+        }
+        compiled_district_at(entity.pos.x, entity.pos.z)
+    }
+
+    /// Applies one switch per district: a rejected district's detail is hidden
+    /// from drawing and picking, but its entities and base ops stay loaded so a
+    /// save cannot lose an anchor.
+    pub fn apply_district_selector(&mut self, permits: impl Fn(&str) -> bool) -> usize {
+        self.hidden.clear();
+        let mut hidden = BTreeSet::new();
+        for entity in self.entities.values() {
+            let Some(district) = self.district_of(entity) else {
+                continue;
+            };
+            if !permits(district) {
+                hidden.insert(entity.id.clone());
+            }
+        }
+        self.hidden = hidden;
+        self.hidden.len()
     }
 
     /// Entity snapshot for the bounded undo ring.
@@ -495,12 +622,14 @@ impl EditorWorld {
     /// Inserts or replaces an entity.
     pub fn insert(&mut self, entity: EditorEntity) {
         self.tombstones.remove(&entity.id);
+        self.hidden.remove(&entity.id);
         self.entities.insert(entity.id.clone(), entity);
     }
 
     /// Removes an entity and records a tombstone.
     pub fn remove(&mut self, id: &str) -> Option<EditorEntity> {
         let removed = self.entities.remove(id);
+        self.hidden.remove(id);
         if removed.is_some() {
             self.tombstones.insert(id.to_string());
         }
@@ -538,10 +667,15 @@ impl EditorWorld {
                     let prior = self.entities.get(&op.id).cloned();
                     let baked = prior.as_ref().is_some_and(|entity| entity.baked);
                     if baked && mode == ApplyMode::TrustBaked {
-                        // The compiled document already contains this record.
-                        report.skipped_baked += 1;
-                        verify_baked_place(&mut self.entities, op);
-                        continue;
+                        if op_matches_baked(prior.as_ref().unwrap(), op) {
+                            // The compiled document already contains this record.
+                            report.skipped_baked += 1;
+                            verify_baked_place(&mut self.entities, op);
+                            continue;
+                        }
+                        // An in-progress save over a document that has not been
+                        // regenerated yet: apply it, so a chunk unload/reload
+                        // cannot lose the edit.
                     }
                     let entity = entity_from_op(op, prior.as_ref());
                     self.entities.insert(entity.id.clone(), entity);
@@ -550,8 +684,14 @@ impl EditorWorld {
                 EditVerb::Move | EditVerb::Rotate | EditVerb::Scale => {
                     let baked = self.entities.get(&op.id).is_some_and(|e| e.baked);
                     if baked && mode == ApplyMode::TrustBaked {
-                        report.skipped_baked += 1;
-                        continue;
+                        let already = self
+                            .entities
+                            .get(&op.id)
+                            .is_some_and(|entity| op_matches_baked(entity, op));
+                        if already {
+                            report.skipped_baked += 1;
+                            continue;
+                        }
                     }
                     let Some(entity) = self.entities.get_mut(&op.id) else {
                         continue;
@@ -588,10 +728,70 @@ impl EditorWorld {
         Ok(report)
     }
 
+    /// Resolves every saved id against the compiled ledger before validation.
+    ///
+    /// The persisted spelling stays the compiler contract (`lot:…`, `car:…`,
+    /// `road:…`), because `tools/hk_editor_overrides.py` applies exactly that
+    /// form. What this pass does is name the compiled binding of every op in
+    /// [`crate::editor::SAVED_ID_MIGRATIONS`] and refuse a retired id with an
+    /// actionable conflict naming its published replacement. No op is rewritten
+    /// onto an id the compiler cannot regenerate, and no anchor is guessed.
+    pub fn migrate_patch(&mut self, patch: &mut EditorOverrides) -> SaveMigrationReport {
+        let mut report = SaveMigrationReport::default();
+        for op in &patch.ops {
+            let original = op.id.clone();
+            if let Some(row) = saved_id_migration(&original) {
+                match row.save_rule {
+                    SaveRule::Reject => report.rejected.push(format!(
+                        "{original}: retired ({}); replacement {} is compiler-owned and not editor-editable",
+                        row.reason, row.replacement
+                    )),
+                    _ => report.migrated.push(MigratedOp {
+                        from: original,
+                        to: row.replacement.to_string(),
+                        rule: row.save_rule,
+                        disposition: row.disposition,
+                    }),
+                }
+                continue;
+            }
+            // A normal editor id must still name a live entity (or be a fresh
+            // `place`, whose id is new by definition).
+            if op.op != EditVerb::Place && self.entities.get(&original).is_none() {
+                report.rejected.push(format!(
+                    "{original}: no live entity in the compiled layout (unknown id)"
+                ));
+            }
+        }
+        patch.ops.sort_by(|a, b| a.id.cmp(&b.id));
+        report
+    }
+
+    /// Entities stacked at one XZ whose feet sit on `level_y`, ID-sorted.
+    ///
+    /// Selecting by level is how two features at the same XZ stay
+    /// distinguishable: the XZ radius keeps an unrelated street-level car out.
+    pub fn entities_at_level(
+        &self,
+        xz: glam::Vec2,
+        level_y: f32,
+        xy_tolerance: f32,
+        level_tolerance: f32,
+    ) -> Vec<&EditorEntity> {
+        self.entities
+            .values()
+            .filter(|entity| !self.hidden.contains(&entity.id))
+            .filter(|entity| {
+                glam::Vec2::new(entity.pos.x, entity.pos.z).distance(xz) <= xy_tolerance
+                    && (entity.pos.y - level_y).abs() <= level_tolerance
+            })
+            .collect()
+    }
+
     /// Ray pick against every entity envelope. Returns the nearest hit ID.
     pub fn pick(&self, origin: Vec3, direction: Vec3) -> Option<(String, f32)> {
         let mut best: Option<(String, f32)> = None;
-        for entity in self.entities.values() {
+        for entity in self.entities() {
             let aabb = entity.aabb();
             if let Some(t) = ray_aabb(origin, direction, aabb.min, aabb.max) {
                 if best.as_ref().is_none_or(|(_, best_t)| t < *best_t) {
@@ -755,6 +955,52 @@ fn apply_scale(entity: &mut EditorEntity, scale: Vec3) {
             }
         }
         _ => {}
+    }
+}
+
+/// True when the op's payload is already present in a baked entity.
+///
+/// Trust mode skips only a satisfied op. A saved-but-not-regenerated edit has a
+/// payload the document does not carry yet, so it still applies on reload.
+fn op_matches_baked(entity: &EditorEntity, op: &EditOp) -> bool {
+    let position_matches = |pos: Option<[Quantized; 3]>| {
+        pos.is_none_or(|pos| (vec3_from_quantized(pos) - entity.pos).length_squared() < 4.0e-6)
+    };
+    let yaw_matches =
+        |yaw: Option<Quantized>| yaw.is_none_or(|yaw| (yaw.as_f32() - entity.yaw).abs() < 1.0e-4);
+    let scale_matches = |scale: Option<[Quantized; 3]>| {
+        scale.is_none_or(|scale| {
+            (Vec3::from(scale.map(Quantized::as_f32)) - entity.scale)
+                .abs()
+                .max_element()
+                < 1.0e-4
+        })
+    };
+    match op.op {
+        EditVerb::Place => {
+            position_matches(op.pos)
+                && yaw_matches(op.yaw_rad)
+                && scale_matches(op.scale)
+                && op
+                    .width_m
+                    .is_none_or(|width| (width.as_f32() - entity.width).abs() < 1.0e-4)
+        }
+        EditVerb::Move => {
+            if entity.kind == EntityKind::Roadway {
+                op.points.as_ref().is_none_or(|points| {
+                    points.len() == entity.points.len()
+                        && points
+                            .iter()
+                            .zip(&entity.points)
+                            .all(|(a, b)| (vec3_from_quantized(*a) - *b).length_squared() < 4.0e-6)
+                })
+            } else {
+                position_matches(op.pos)
+            }
+        }
+        EditVerb::Rotate => yaw_matches(op.yaw_rad),
+        EditVerb::Scale => scale_matches(op.scale),
+        EditVerb::Delete => false,
     }
 }
 
@@ -930,13 +1176,15 @@ mod tests {
     fn committed_patch_is_canonical_and_already_baked() {
         let path = map_dir().join("editor_overrides.json");
         let text = std::fs::read_to_string(&path).expect("committed patch exists");
-        let document = EditorOverrides::parse(&text).expect("committed patch is schema v1");
+        let mut document = EditorOverrides::parse(&text).expect("committed patch is schema v1");
         assert_eq!(
             document.to_canonical_json(),
             text,
             "committed patch is written in canonical form"
         );
-        let world = load_world();
+        let mut world = load_world();
+        let report = world.migrate_patch(&mut document);
+        assert!(report.is_clean(), "committed patch migrates: {report:?}");
         document
             .validate(&world.targets())
             .expect("committed patch matches the compiled revision and IDs");
@@ -991,24 +1239,37 @@ mod tests {
     }
 
     #[test]
-    fn baked_entities_are_not_reapplied_in_trust_mode() {
+    fn trust_mode_skips_only_satisfied_baked_ops() {
         let mut world = load_world();
         let building = world
             .entities()
             .find(|entity| entity.kind == EntityKind::Building)
             .cloned()
             .unwrap();
-        let mut patch = EditorOverrides::new(world.revision.clone());
-        patch.ops.push(move_op(
-            &building.id,
-            EntityKind::Building,
-            building.pos + Vec3::X * 10.0,
-        ));
+        // A baked document already carrying the op is skipped (no compounding).
+        let mut already = EditorOverrides::new(world.revision.clone());
+        already
+            .ops
+            .push(move_op(&building.id, EntityKind::Building, building.pos));
         let report = world
-            .apply(&patch, ApplyMode::TrustBaked)
-            .expect("valid patch loads");
+            .apply(&already, ApplyMode::TrustBaked)
+            .expect("satisfied patch loads");
         assert_eq!(report.skipped_baked, 1);
         assert_eq!(world.entity(&building.id).unwrap().pos, building.pos);
+
+        // An in-progress save whose payload the document does not carry yet is
+        // applied, so a chunk unload/reload cannot silently lose it.
+        let target = building.pos + Vec3::X * 10.0;
+        let mut in_progress = EditorOverrides::new(world.revision.clone());
+        in_progress
+            .ops
+            .push(move_op(&building.id, EntityKind::Building, target));
+        let report = world
+            .apply(&in_progress, ApplyMode::TrustBaked)
+            .expect("in-progress patch loads");
+        assert_eq!(report.moved, 1);
+        let moved = world.entity(&building.id).unwrap();
+        assert!((moved.pos.x - target.x).abs() < 1e-4);
     }
 
     #[test]

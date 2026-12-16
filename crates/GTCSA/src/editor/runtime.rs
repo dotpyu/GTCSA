@@ -11,9 +11,12 @@ use glam::{Mat4, Vec3, Vec4};
 
 use crate::editor::regen::{self, RegenReport};
 use crate::editor::world::{
-    CohortAnchorSource, EditorEntity, EditorWorld, archetype_default_shape, snap_scalar, snap_vec3,
+    CohortAnchorSource, EditorEntity, EditorWorld, archetype_default_shape, compiled_landings,
+    snap_scalar, snap_vec3,
 };
-use crate::editor::{EditOp, EditorOverrides, EntityKind, GENERATED_BY, SCHEMA_VERSION};
+use crate::editor::{
+    EditOp, EditorOverrides, EntityKind, GENERATED_BY, SCHEMA_VERSION, SaveMigrationReport,
+};
 use crate::metamap::schema::{DistrictId, RoadClass};
 use engine_core::Aabb;
 use engine_render::{AxisGizmo, DrawCmd, FlatGrid, FlatOverlays};
@@ -49,6 +52,51 @@ impl EditorPaths {
             metamap,
             lots,
         }
+    }
+}
+
+/// Loads, id-migrates and applies the saved patch against `world`.
+///
+/// A rejected id migration refuses the whole patch: a retired id never silently
+/// lands on a guessed feature.
+fn load_patch(
+    world: &mut EditorWorld,
+    path: &std::path::Path,
+) -> (Vec<EditOp>, SaveMigrationReport, Option<String>) {
+    let mut migration = SaveMigrationReport::default();
+    if !path.exists() {
+        return (Vec::new(), migration, None);
+    }
+    match EditorOverrides::load(path) {
+        Ok(mut patch) => {
+            migration = world.migrate_patch(&mut patch);
+            if !migration.is_clean() {
+                return (
+                    Vec::new(),
+                    migration.clone(),
+                    Some(format!(
+                        "patch rejected, ids do not migrate: {}",
+                        migration.rejected.join("; ")
+                    )),
+                );
+            }
+            match world.apply(&patch, crate::editor::world::ApplyMode::TrustBaked) {
+                Ok(_) => (patch.ops.clone(), migration, None),
+                Err(errors) => (
+                    Vec::new(),
+                    migration,
+                    Some(format!(
+                        "patch rejected, not applied: {}",
+                        errors
+                            .iter()
+                            .map(ToString::to_string)
+                            .collect::<Vec<_>>()
+                            .join("; ")
+                    )),
+                ),
+            }
+        }
+        Err(err) => (Vec::new(), migration, Some(err)),
     }
 }
 
@@ -203,6 +251,10 @@ pub struct EditorRuntime {
     status: String,
     /// Set when the on-disk patch was rejected (stale revision or schema).
     pub patch_rejected: Option<String>,
+    /// Id migration applied to the loaded patch (legacy -> compiled spellings).
+    pub migration: SaveMigrationReport,
+    /// Districts an owner-selector switched off for this session.
+    pub disabled_districts: Vec<String>,
     /// Last auto-regeneration report.
     pub last_regen: Option<RegenReport>,
     /// Repository root owning the Python compilers, when discoverable.
@@ -210,38 +262,34 @@ pub struct EditorRuntime {
 }
 
 impl EditorRuntime {
-    /// Loads the world, applies the committed patch (tombstones and un-baked
-    /// placements) and refuses a stale patch without touching it.
+    /// Loads the world with every district enabled.
     pub fn load(paths: EditorPaths, cohorts: &[CohortAnchorSource]) -> Result<Self, String> {
+        Self::load_with_selector(paths, cohorts, None)
+    }
+
+    /// Loads the world, migrates the saved patch onto the compiled ids,
+    /// applies it and then applies the manifest owner selector.
+    pub fn load_with_selector(
+        paths: EditorPaths,
+        cohorts: &[CohortAnchorSource],
+        selector: Option<&crate::w4_manifest::DistrictSelector>,
+    ) -> Result<Self, String> {
         let mut world = EditorWorld::load_from_paths(&paths.metamap, &paths.lots, cohorts)?;
-        let mut base_ops = Vec::new();
-        let mut patch_rejected = None;
-        if paths.patch.exists() {
-            match EditorOverrides::load(&paths.patch) {
-                Ok(patch) => match world.apply(&patch, crate::editor::world::ApplyMode::TrustBaked)
-                {
-                    Ok(_) => base_ops = patch.ops.clone(),
-                    Err(errors) => {
-                        patch_rejected = Some(format!(
-                            "patch rejected, not applied: {}",
-                            errors
-                                .iter()
-                                .map(ToString::to_string)
-                                .collect::<Vec<_>>()
-                                .join("; ")
-                        ));
-                    }
-                },
-                Err(err) => patch_rejected = Some(err),
-            }
+        let (base_ops, migration, patch_rejected) = load_patch(&mut world, &paths.patch);
+        let mut disabled_districts = Vec::new();
+        if let Some(selector) = selector {
+            world.apply_district_selector(|district| selector.permits(district));
+            disabled_districts = selector.rejected().map(str::to_string).collect();
         }
         let repo_root = regen::find_repo_root();
         let status = match &patch_rejected {
             Some(reason) => reason.clone(),
             None => format!(
-                "{} entities, revision {}",
+                "{} entities ({} hidden), revision {}, {}",
                 world.entities().count(),
-                world.revision
+                world.hidden_count(),
+                world.revision,
+                migration.summary()
             ),
         };
         Ok(Self {
@@ -261,6 +309,8 @@ impl EditorRuntime {
             redo: Vec::new(),
             status,
             patch_rejected,
+            migration,
+            disabled_districts,
             last_regen: None,
             repo_root,
         })
@@ -375,6 +425,39 @@ impl EditorRuntime {
             None => 0,
         };
         self.selection = Some(ids[next].clone());
+        Some(ids[next].clone())
+    }
+
+    /// Selects the next visible entity stacked at `xz` and sitting on `level_y`.
+    ///
+    /// Two features stacked at one XZ differ only by level; cycling here picks
+    /// the deck under the camera instead of whichever AABB the crosshair hits.
+    pub fn select_by_level(
+        &mut self,
+        xz: glam::Vec2,
+        level_y: f32,
+        tolerance: f32,
+    ) -> Option<String> {
+        let ids: Vec<String> = self
+            .world
+            .entities_at_level(xz, level_y, 2.0, tolerance)
+            .iter()
+            .map(|entity| entity.id.clone())
+            .collect();
+        if ids.is_empty() {
+            self.status = format!("no entity at level {level_y:.2} m");
+            return None;
+        }
+        let next = match self
+            .selection
+            .as_ref()
+            .and_then(|sel| ids.iter().position(|id| id == sel))
+        {
+            Some(index) => (index + 1) % ids.len(),
+            None => 0,
+        };
+        self.selection = Some(ids[next].clone());
+        self.status = format!("selected {} at level {level_y:.2} m", ids[next]);
         Some(ids[next].clone())
     }
 
@@ -508,13 +591,22 @@ impl EditorRuntime {
     pub fn place_under_crosshair(&mut self, aspect: f32) -> Option<String> {
         let point = self.camera.ground_point(aspect, 0.0)?;
         let pos = snap_vec3(Vec3::new(point.x, 0.0, point.z), self.snap_meters);
+        // No flat-ground fallback: a placement outside every compiled chunk has
+        // no district owner and is refused instead of defaulting to Sheung Wan.
+        let Some(district) = self.nearest_district(pos) else {
+            self.status = format!(
+                "place refused: no compiled district contains ({:.1}, {:.1})",
+                pos.x, pos.z
+            );
+            return None;
+        };
         let yaw = snap_scalar(self.camera.yaw, self.snap_yaw);
         let id = self.next_placed_id(self.place_kind);
         let mut entity = EditorEntity {
             id: id.clone(),
             kind: self.place_kind,
             archetype: None,
-            district: self.nearest_district(pos).or(Some(DistrictId::SheungWan)),
+            district: Some(district),
             cohort: None,
             class: None,
             pos,
@@ -598,15 +690,7 @@ impl EditorRuntime {
     }
 
     fn nearest_district(&self, pos: Vec3) -> Option<DistrictId> {
-        self.world
-            .entities()
-            .filter(|entity| entity.district.is_some())
-            .min_by(|a, b| {
-                a.pos
-                    .distance_squared(pos)
-                    .total_cmp(&b.pos.distance_squared(pos))
-            })
-            .and_then(|entity| entity.district)
+        crate::editor::world::compiled_district_at(pos.x, pos.z).and_then(DistrictId::from_wire)
     }
 
     fn fail(&mut self, message: &str) -> bool {
@@ -737,41 +821,28 @@ impl EditorRuntime {
     }
 
     /// Reloads the documents and re-applies the patch (tombstones and un-baked
-    /// placements). Pending unsaved edits are discarded.
+    /// placements). Pending unsaved edits are discarded; the owner selector is
+    /// re-applied so a chunk unload/reload keeps the same visible districts.
     pub fn reload(&mut self) -> Result<(), String> {
         let cohorts = cohort_sources();
         let mut world =
             EditorWorld::load_from_paths(&self.paths.metamap, &self.paths.lots, &cohorts)?;
-        let mut base_ops = Vec::new();
-        let mut rejected = None;
-        if self.paths.patch.exists() {
-            match EditorOverrides::load(&self.paths.patch) {
-                Ok(patch) => match world.apply(&patch, crate::editor::world::ApplyMode::TrustBaked)
-                {
-                    Ok(_) => base_ops = patch.ops.clone(),
-                    Err(errors) => {
-                        rejected = Some(format!(
-                            "patch rejected, not applied: {}",
-                            errors
-                                .iter()
-                                .map(ToString::to_string)
-                                .collect::<Vec<_>>()
-                                .join("; ")
-                        ));
-                    }
-                },
-                Err(err) => rejected = Some(err),
-            }
+        let (base_ops, migration, rejected) = load_patch(&mut world, &self.paths.patch);
+        if !self.disabled_districts.is_empty() {
+            let rejected = self.disabled_districts.clone();
+            world.apply_district_selector(|district| !rejected.iter().any(|id| id == district));
         }
         self.world = world;
         self.base_ops = base_ops;
+        self.migration = migration;
         self.edited.clear();
         self.tombstone_kinds.clear();
         self.patch_rejected = rejected;
         self.status = format!(
-            "reloaded {} ({} entities)",
+            "reloaded {} ({} entities, {} hidden)",
             self.world.revision,
-            self.world.entities().count()
+            self.world.entities().count(),
+            self.world.hidden_count()
         );
         Ok(())
     }
@@ -920,6 +991,50 @@ impl EditorRuntime {
             None => lines.push("no selection - click to select, Tab cycles".into()),
         }
         lines.push(format!("status: {}", self.status));
+        if !self.disabled_districts.is_empty() {
+            lines.push(format!(
+                "district owner selector OFF: {} (detail and routes hidden, saves kept)",
+                self.disabled_districts.join(", ")
+            ));
+        }
+        if !self.migration.migrated.is_empty() || !self.migration.rejected.is_empty() {
+            lines.push(self.migration.summary());
+        }
+        let landings = compiled_landings();
+        let disconnected: Vec<&crate::editor::world::CompiledLanding> = landings
+            .iter()
+            .filter(|landing| landing.disconnected)
+            .collect();
+        lines.push(format!(
+            "compiled landings {} ({} disconnected{})",
+            landings.len(),
+            disconnected.len(),
+            if disconnected.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    ": {}",
+                    disconnected
+                        .iter()
+                        .map(|landing| {
+                            format!(
+                                "{} @{:?} on {}",
+                                landing.id, landing.pos, landing.surface_id
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
+            }
+        ));
+        if let Some(entity) = self.selected() {
+            if let Some(surface) = crate::minimap_data::compiled_surface_at(
+                glam::Vec2::new(entity.pos.x, entity.pos.z),
+                3.0,
+            ) {
+                lines.push(format!("surface {surface}"));
+            }
+        }
         if let Some(report) = &self.last_regen {
             for line in report.lines.iter().rev().take(2).rev() {
                 lines.push(format!("regen: {line}"));
@@ -935,6 +1050,7 @@ impl EditorRuntime {
     /// Creates the patch-only walkway/cohort records for a test fixture.
     #[cfg(test)]
     pub fn insert_for_test(&mut self, entity: EditorEntity) {
+        self.edited.insert(entity.id.clone());
         self.world.insert(entity);
     }
 }
@@ -1207,6 +1323,217 @@ mod tests {
                 .iter()
                 .any(|line| line.contains("grid") || line.contains("snap"))
         );
+    }
+
+    #[test]
+    fn in_progress_save_survives_a_chunk_unload_and_reload() {
+        let (mut runtime, _dir) = runtime("reload");
+        let id = first_building(&runtime);
+        runtime.select(&id);
+        let start = runtime.selected().unwrap().pos;
+        assert!(runtime.nudge_selected(Vec3::new(2.0, 0.0, 0.0)));
+        let moved = runtime.selected().unwrap().pos;
+        runtime.save().expect("in-progress save");
+
+        // Chunk unload/reload: the documents and patch are re-read from disk.
+        runtime.reload().expect("reload");
+        let reloaded = runtime.world.entity(&id).expect("anchor survives reload");
+        assert!(
+            (reloaded.pos.x - moved.x).abs() < 2e-3,
+            "reloaded {} vs saved {} (start {})",
+            reloaded.pos,
+            moved,
+            start
+        );
+        assert!(
+            (reloaded.pos.x - start.x).abs() > 1.0,
+            "the edit is the loaded one"
+        );
+
+        // A fresh editor session (another process) reads the same anchor.
+        let again = EditorRuntime::load(
+            EditorPaths {
+                patch: runtime.paths.patch.clone(),
+                metamap: runtime.paths.metamap.clone(),
+                lots: runtime.paths.lots.clone(),
+            },
+            &[],
+        )
+        .expect("second session");
+        let session = again.world.entity(&id).expect("anchor survives a session");
+        assert!((session.pos.x - moved.x).abs() < 2e-3);
+        assert!(
+            again.migration.migrated.is_empty(),
+            "a canonical save needs no migration: {:?}",
+            again.migration
+        );
+    }
+
+    #[test]
+    fn two_features_at_the_same_xz_round_trip_and_select_by_level() {
+        let (mut runtime, _dir) = runtime("stacked");
+        for (id, y) in [("new_walk_9001", 0.0), ("new_walk_9002", 6.0)] {
+            runtime.insert_for_test(EditorEntity {
+                id: id.to_string(),
+                kind: EntityKind::Walkway,
+                archetype: None,
+                district: Some(DistrictId::SheungWan),
+                cohort: None,
+                class: None,
+                pos: Vec3::new(-200.0, y, -40.0),
+                yaw: 0.0,
+                size: glam::Vec2::new(8.0, 2.4),
+                height: 0.0,
+                radius: 0.0,
+                points: Vec::new(),
+                width: 2.4,
+                scale: Vec3::ONE,
+                baked: false,
+            });
+        }
+        let xz = glam::Vec2::new(-200.0, -40.0);
+        assert_eq!(
+            runtime.select_by_level(xz, 6.0, 0.1).as_deref(),
+            Some("new_walk_9002")
+        );
+        assert_eq!(
+            runtime.select_by_level(xz, 0.0, 0.1).as_deref(),
+            Some("new_walk_9001")
+        );
+        // Move only the upper feature, save and reload.
+        assert!(runtime.select("new_walk_9002"));
+        assert!(runtime.nudge_selected(Vec3::new(1.5, 0.0, 0.0)));
+        let target_x = runtime.selected().unwrap().pos.x;
+        runtime.save().expect("stacked save");
+        runtime.reload().expect("reload");
+        let lower_pos = runtime
+            .world
+            .entity("new_walk_9001")
+            .expect("lower feature")
+            .pos;
+        let upper_pos = runtime
+            .world
+            .entity("new_walk_9002")
+            .expect("upper feature")
+            .pos;
+        assert_eq!(lower_pos, Vec3::new(-200.0, 0.0, -40.0));
+        assert!((upper_pos.x - target_x).abs() < 2e-3);
+        let xz = glam::Vec2::new(upper_pos.x, upper_pos.z);
+        assert_eq!(
+            runtime.select_by_level(xz, 6.0, 0.1).as_deref(),
+            Some("new_walk_9002"),
+            "upper {:?} lower {:?}",
+            upper_pos,
+            lower_pos
+        );
+        assert_eq!(
+            runtime.select_by_level(xz, 0.0, 0.1).as_deref(),
+            Some("new_walk_9001")
+        );
+    }
+
+    #[test]
+    fn retired_ids_have_a_disposition_and_a_save_rule() {
+        use crate::editor::{SAVED_ID_MIGRATIONS, SaveRule, compiled_saved_id};
+        assert_eq!(SAVED_ID_MIGRATIONS.len(), 4);
+        assert_eq!(
+            SAVED_ID_MIGRATIONS
+                .iter()
+                .filter(|row| row.save_rule == SaveRule::Reject)
+                .map(|row| row.legacy_id)
+                .collect::<Vec<_>>(),
+            vec!["car:slot_0028"],
+            "the retired bay is the only id with no editable replacement"
+        );
+        // Every editor spelling maps to a compiled ledger id.
+        assert_eq!(
+            compiled_saved_id("lot:0:1:0").as_deref(),
+            Some("v023/lot/0,1/0")
+        );
+        assert_eq!(
+            compiled_saved_id("car:slot_0028").as_deref(),
+            Some("v023/parked/028")
+        );
+
+        let (mut runtime, _dir) = runtime("migration");
+        let mut patch = EditorOverrides::new(runtime.world.revision.clone());
+        let mut retired = EditOp::delete("car:slot_0028", EntityKind::ParkedCar);
+        retired.op = EditVerb::Move;
+        retired.pos = Some([
+            Quantized::new(-178.4),
+            Quantized::new(0.2),
+            Quantized::new(-21.0),
+        ]);
+        patch.ops.push(retired);
+        let mut legacy = EditOp::delete("lot:-2:-1:0", EntityKind::Building);
+        legacy.op = EditVerb::Move;
+        legacy.pos = Some([
+            Quantized::new(-195.6668),
+            Quantized::new(0.0),
+            Quantized::new(-8.1223),
+        ]);
+        patch.ops.push(legacy);
+        let report = runtime.world.migrate_patch(&mut patch);
+        assert_eq!(report.migrated.len(), 1, "the moved lot is recorded");
+        assert_eq!(report.migrated[0].disposition, "moved");
+        assert_eq!(report.migrated[0].to, "v023/lot/-2,-1/0");
+        assert_eq!(
+            report.rejected.len(),
+            1,
+            "the retired bay reports a conflict"
+        );
+        assert!(
+            report.rejected[0].contains("v024/slot/des_voeux_bay_0"),
+            "the conflict names the replacement: {}",
+            report.rejected[0]
+        );
+        assert_eq!(
+            patch
+                .ops
+                .iter()
+                .find(|op| op.id == "lot:-2:-1:0")
+                .unwrap()
+                .id,
+            "lot:-2:-1:0",
+            "the compiler contract spelling is never rewritten"
+        );
+
+        let mut unknown = EditorOverrides::new(runtime.world.revision.clone());
+        unknown
+            .ops
+            .push(EditOp::delete("lot:99:99:0", EntityKind::Building));
+        let report = runtime.world.migrate_patch(&mut unknown);
+        assert!(!report.is_clean(), "an unknown id is refused, not guessed");
+    }
+
+    #[test]
+    fn disconnected_landings_are_displayed() {
+        let (mut runtime, _dir) = runtime("landings");
+        let lines = runtime.hud_lines();
+        assert!(
+            lines.iter().any(|line| line.contains("compiled landings")),
+            "{lines:#?}"
+        );
+        assert!(
+            lines
+                .iter()
+                .any(|line| line.contains("disconnected")
+                    && line.contains("adm:door:p1:east-landing")),
+            "the disconnected landing is named: {lines:#?}"
+        );
+        // A rejected district hides its detail without losing the save set.
+        let rejected = crate::w4_manifest::DistrictSelector::reject("sheung_wan").unwrap();
+        runtime
+            .world
+            .apply_district_selector(|district| rejected.permits(district));
+        assert!(runtime.world.hidden_count() > 0);
+        assert!(runtime.world.all_entities().count() > runtime.world.entities().count());
+        assert!(runtime.world.entities().all(|entity| {
+            runtime
+                .world
+                .district_of(entity)
+                .is_none_or(|d| d != "sheung_wan")
+        }));
     }
 
     #[test]
