@@ -17,16 +17,21 @@
 # Nothing here deletes, renames or ignores a test. `cargo test --workspace`
 # stays the release gate; this file only picks a subset for the iteration loop.
 # Live suite after the v0.2.6 Wave 3 W1 regen (983861e, re-baselined here):
-# 757 tests discovered, 756 passing, 1 ignored (the V repro harness
+# 767 tests discovered, 766 passing, 1 ignored (the V repro harness
 # `vehicles::registry::tests::v_repro_visible_vehicle_frame`). The four W1
-# district-compilation tests in `city_chunks::district_plan::tests::` are
-# absorbed by that already-selected row, so the selection needs no new row.
+# district-compilation tests in `city_chunks::district_plan::tests::` and W4's
+# `gta_persist::tests::legacy_ids_are_preserved_and_never_rebound` are absorbed
+# by already-selected rows, so the selection needs no new row.
 # tools/gate_full.sh asserts those totals exactly, so this header cannot drift
 # away from the suite again. Rationale and the deferred list live in
 # docs/gate-test-selection.md.
 #
-# Curation budget: the rows below select 231 tests, 30.6% of the 756-test live
-# suite, against a target of roughly 30% (~225). The kept groups are the ones
+# Curation budget: the rows below select 236 tests, 30.8% of the 766-test live
+# suite. The `city_chunks::district_plan::tests::` row carries the four W1
+# district-compilation tests (28 + 4 = 32), so it was lifted from 28 to 32, and
+# `gta_persist::tests::` carries W4's migration test (2 + 1 = 3); SELECTION_TOTAL
+# moved 231 -> 235 -> 236 in tools/gate_quick.sh; no row was added or removed and
+# no test was touched. The kept groups are the ones
 # that regress silently: asset loading, character rigs, vehicles, GTA vitals,
 # map seams/anchors plus the plan filters, editor overrides and render paths.
 # Deferred to tools/gate_full.sh (never dropped from the suite): network
@@ -81,7 +86,7 @@ GTCSA | bin:GTCSA | gta_respawn_restores_420_armor | 1 | respawn restores the 42
 GTCSA | bin:GTCSA | damage_absorbs_through_420_armor | 1 | damage order through the 420 armor pool
 GTCSA | bin:GTCSA | hp_and_armor_are_run_state_and_are_never_persisted | 1 | vitals stay run state, never written to the profile
 GTCSA | bin:GTCSA | bomb_mode_keeps_100_hp | 1 | non-GTA modes keep their own HP rule
-GTCSA | bin:GTCSA | gta_persist::tests:: | 2 | profile store defaults and reopen round-trip
+GTCSA | bin:GTCSA | gta_persist::tests:: | 3 | profile store defaults, reopen round-trip and W4's saved-id migration (legacy ids preserved, never rebound)
 GTCSA | bin:GTCSA | test_health_override_scales_body_and_survives_respawn | 1 | health override scales body parts and survives respawn
 
 # --- 5. Map seams, colliders, anchors and the Wave 2 plan modules ---------
@@ -89,7 +94,7 @@ GTCSA | bin:GTCSA | test_health_override_scales_body_and_survives_respawn | 1 | 
 # traversal. The Wave 2 modules (district plan, pilot block, W3 kit) carry the
 # new seams and anchors, so they replace the blanket `city_chunks::` row; the
 # `metamap::` and `lane_graph::` rows are the plan's section 7 filters.
-GTCSA | bin:GTCSA | city_chunks::district_plan::tests:: | 28 | D1-D5 district contract, seams, route and port reconciliation
+GTCSA | bin:GTCSA | city_chunks::district_plan::tests:: | 32 | D1-D5 district contract, seams, route and port reconciliation
 GTCSA | bin:GTCSA | city_chunks::pilot::tests:: | 8 | W1 pilot block, X1 crossing and the compiled pilot geometry
 GTCSA | bin:GTCSA | city_chunks::kit_w3::tests:: | 6 | W3 building kit, four façades and sign ownership
 GTCSA | bin:GTCSA | metamap:: | 57 | section 7 filter: spatial index, traffic AI, walk graph, schema
