@@ -64,15 +64,10 @@ No borrowed street photography, branded advertising or editorial imagery is used
 OSM attribution for `assets/maps/hk_downtown/` is unchanged and separate.
 
 ## 3D Props, Weapons & Lights (glTF 2.0, 1K) — Poly Haven (CC0)
-- `assets/models/bolt_action_rifle_7_62/` — Poly Haven (`bolt_action_rifle_7_62`, CC0)
-- `assets/models/service_pistol/` — Poly Haven (`service_pistol`, CC0)
-- `assets/models/stick_grenade/` — Poly Haven (`stick_grenade`, CC0)
 - `assets/models/fish_knife/` — Poly Haven (`fish_knife`, CC0)
-- `assets/models/old_military_crate/` — Poly Haven (`old_military_crate`, CC0)
 - `assets/models/wooden_military_crate/` — Poly Haven (`wooden_military_crate`, CC0)
 - `assets/models/barrel_03/` — Poly Haven (`barrel_03`, CC0)
 - `assets/models/concrete_road_barrier/` — Poly Haven (`concrete_road_barrier`, CC0)
-- `assets/models/ammo_box/` — Poly Haven (`ammo_box`, CC0)
 - `assets/models/caged_hanging_light/` — Poly Haven (`caged_hanging_light`, CC0)
 
 ## Rigged Characters (glTF 2.0) — Quaternius (CC0 1.0)
@@ -325,3 +320,20 @@ Regenerate with `python3 tools/gen_character_attachments.py`.
   `assets/vehicles/vehicles_manifest.json` provenance; license text pending).
 - `assets/vehicles/caiman/` — CGTrader Royalty Free License (no AI), attribution
   in `assets/vehicles/caiman/LICENSE.md`.
+
+## Removed in the v0.2.4 asset cleanup (unreferenced)
+
+A repository-wide audit found no consumer in `crates/`, `tools/`, tests, asset
+manifests, map data or docs for the files below, so they were deleted:
+
+- `assets/maps/cenote/` — Source 2 Cenote reference export (VPK, entity dump,
+  physics GLB and two trigger PNGs). It was never loaded by the runtime and had
+  no entry in this ledger.
+- `assets/models/ammo_box/`, `assets/models/bolt_action_rifle_7_62/`,
+  `assets/models/old_military_crate/`, `assets/models/service_pistol/`,
+  `assets/models/stick_grenade/` — raw Poly Haven (CC0) glTF imports that were
+  never referenced by a loader, manifest or map. Their licence lines were
+  removed from the props section above because the files no longer ship.
+
+No attribution obligation is lost: the deleted prop packs were CC0, and the
+Cenote export was never a shipped runtime asset.
