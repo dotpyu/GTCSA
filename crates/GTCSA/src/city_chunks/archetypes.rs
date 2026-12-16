@@ -1960,7 +1960,7 @@ fn paint_content(lot: &ContentLotSpec, chunk_origin: Vec3, out: &mut LotMaterial
 /// single prism instead of a full block.
 fn paint_hlod_content(lot: &ContentLotSpec, chunk_origin: Vec3, out: &mut MeshBuilder) {
     let frame = lot.frame(chunk_origin);
-    let mode = UvMode::Atlas(lot.kind.atlas_tile());
+    let mode = UvMode::AtlasIsland(lot.kind.atlas_tile());
     if lot.kind.is_open_air() {
         // 2-triangle pad: the far field must not read a park or pier as massing.
         push_box(
