@@ -5669,9 +5669,18 @@
     "protocol": "roadmaps/v0.2.6-implementation-plan.md#0-execution-rules-and-ownership",
     "assigned_images": [],
     "mood_references": [
-      "target_look/city_plan.png"
+      "target_look/city_plan.png",
+      "target.tiff"
     ],
     "assigned_tiffs": [],
+    "district_assignments": [
+      {
+        "district": "central",
+        "file": "target.tiff",
+        "survey": "roadmaps/v0.2.6-implementation-plan.md:130",
+        "note": "D2's assigned reference is the repo-root target.tiff. target_look/target.tiff does not exist; see schema.reference_protocol.path_reconciliation."
+      }
+    ],
     "no_derivation": "No GTCSA vector coordinates, parcel shapes, district boundaries or labels were derived from city_plan.png. The committed file is a third-party Cyberpunk 2077 Night City map, not a GTCSA plan; all graph geometry comes from the supplied v0.2.6 SVG controls R1..R5, U1, P1..P3 and X1.",
     "evidence": [
       {
@@ -5693,11 +5702,28 @@
           "fov_deg": 50.0,
           "note": "Mood review only; this pose does not claim to match the third-party map."
         }
+      },
+      {
+        "filename": "target.tiff",
+        "sha256": "6b4477a214466d3e264fa982464fd6be0f2bd2a856dacfb535701a69ab1a3bd6",
+        "provenance": "blocked_third_party",
+        "authoritative_plan": false,
+        "visible_fact": "Third-party Cyberpunk 2077 Night City street frame: opposing red and blue hotel signs (24\u6642\u9593\u55b6\u696d and HO\u30c6\u30eb), curved hotel glazing lit from below, rain-slick asphalt with a steam vent and a distant motel sign above the street canyon.",
+        "inference": "The reference is a mood target for D2's hotel street, not a layout: it shows sign contrast, wet-surface speculars and a distant vertical marker, and supplies no GTCSA coordinates, widths, grades or boundaries.",
+        "design_or_test": "D2 reworks one commercial street and a dim service lane with opposing emissive signs, a distant motel landmark and wet patches on the R2 approach; the mission, arrest and vehicle-entry tests stay unchanged and no texture or geometry is traced from the frame.",
+        "camera_pose": {
+          "pos": [12.0, 1.7, -36.0],
+          "yaw_rad": -1.5708,
+          "pitch_rad": 0.02,
+          "fov_deg": 70.0,
+          "note": "Mood pose on the R2 hotel street looking north; it does not claim to match the third-party frame."
+        }
       }
     ],
     "gaps": [
       "targetlook1..4.tiff are district look targets; W0 records no observations for them.",
-      "city_plan.png provenance is blocked as third-party; no GTCSA contract may cite it as a plan."
+      "city_plan.png provenance is blocked as third-party; no GTCSA contract may cite it as a plan.",
+      "target_look/target.tiff does not exist; D2's assigned reference is the repo-root target.tiff (schema.reference_protocol.path_reconciliation)."
     ]
   },
   "retired": []

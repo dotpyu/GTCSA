@@ -136,7 +136,7 @@ class PlanDocumentsTests(unittest.TestCase):
         self.assertEqual(review["provenance"], "blocked_third_party")
         self.assertFalse(review["authoritative_plan"])
         self.assertEqual(review["assigned_images"], [])
-        self.assertEqual(review["mood_references"], ["target_look/city_plan.png"])
+        self.assertEqual(review["mood_references"], ["target_look/city_plan.png", "target.tiff"])
         evidence = review["evidence"][0]
         self.assertEqual(evidence["filename"], "target_look/city_plan.png")
         self.assertEqual(evidence["sha256"], "f95c4e7e9c250d3090df66a874acf955461b0f19cf981312a4da9a34b02c9b57")
@@ -289,6 +289,61 @@ class ExporterTests(unittest.TestCase):
         index = load(VECTORS / "index.json")
         self.assertEqual(len(index["outputs"]), 10)
         self.assertEqual(len(index["sources"]), 4)
+
+
+class ToolingReconciliationTests(unittest.TestCase):
+    """The tooling branch must audit the authoritative documents, not fork them."""
+
+    def test_build_audit_matches_the_pinned_as_built_rows(self):
+        proc = run("build_plan_v026.py", "--check")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_build_audit_reports_as_built_drift(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            copy_plan(Path(tmp))
+            target = Path(tmp) / "spines.json"
+            doc = load(target)
+            doc["as_built"]["sources"][0]["counts"]["lanes"] += 1
+            target.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+            proc = run("build_plan_v026.py", "--plan-dir", tmp, "--check")
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            self.assertIn("DRIFT", proc.stdout)
+            self.assertIn("lanes", proc.stdout)
+
+    def test_build_emit_is_a_projection_with_fresh_digests(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "as_built.json"
+            proc = run("build_plan_v026.py", "--emit", str(out))
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            projection = load(out)
+            self.assertEqual(projection["doc"], "as_built_projection")
+            self.assertIs(projection["authoritative"], False)
+            self.assertTrue(projection["derived_from"].endswith("spines.json#as_built"))
+            self.assertEqual(len(projection["sources"]), 4)
+
+    def test_d2_reference_is_the_repo_root_target_tiff(self):
+        schema = load(PLAN / "schema.json")
+        spines = load(PLAN / "spines.json")
+        files = {row["path"]: row for row in schema["reference_protocol"]["files"]}
+        self.assertIn("target.tiff", files)
+        self.assertEqual(files["target.tiff"]["provenance"], "blocked_third_party")
+        self.assertIs(files["target.tiff"]["authoritative_plan"], False)
+        self.assertEqual(files["target.tiff"]["pixels"], [1920, 1080])
+        reconciliation = schema["reference_protocol"]["path_reconciliation"]
+        self.assertEqual(reconciliation["resolved_path"], "target.tiff")
+        self.assertIn("target_look/target.tiff", reconciliation["absent_paths"])
+        assignments = [row for row in spines["reference_review"]["district_assignments"]
+                       if row["district"] == "central"]
+        self.assertTrue(any(row["file"] == "target.tiff" for row in assignments))
+        self.assertNotIn("target_look/target.tiff", files)
+        self.assertNotIn("target_look/target.tiff", schema["reference_protocol"]["mood_references"])
+        self.assertNotIn("target_look/target.tiff", spines["reference_review"]["mood_references"])
+        self.assertFalse((ROOT / "target_look" / "target.tiff").exists())
+
+    def test_export_entry_point_checks_the_committed_vectors(self):
+        proc = run("export_plan_v026.py", "--check")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("byte-identical", proc.stdout)
 
 
 if __name__ == "__main__":

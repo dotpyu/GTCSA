@@ -244,8 +244,8 @@
   "determinism": {
     "sorted_by": "id for nodes/sockets/edges/junctions/structures/crossings/ports/pairs; (cz, cx) for chunks; (x, z) then id for imported parcels",
     "float_rendering": "fixed two decimals in derived SVG; no timestamps or environment data",
-    "checked_by": "export_plan_v026_svg --check and tools/tests/test_plan_v026.py byte comparison",
-    "regeneration": "python3 tools/export_plan_v026_svg.py; python3 tools/validate_plan_v026.py"
+    "checked_by": "python3 tools/export_plan_v026.py --check (delegates to export_plan_v026_svg) and tools/tests/test_plan_v026.py byte comparison",
+    "regeneration": "python3 tools/export_plan_v026.py; python3 tools/validate_plan_v026.py; python3 tools/build_plan_v026.py --check"
   },
   "as_built_contract": {
     "inputs": [
@@ -344,7 +344,7 @@
   "reference_protocol": {
     "required_rule": "Record filename, one visible fact, one inference, the resulting design/test and a matching in-engine camera pose. A third-party map is never a GTCSA plan: it may inform mood only and may not supply district boundaries, coordinates, ports or measured grades.",
     "assigned_to_w0": [],
-    "mood_references": ["target_look/city_plan.png"],
+    "mood_references": ["target_look/city_plan.png", "target.tiff"],
     "district_only": [
       "target_look/targetlook1.tiff",
       "target_look/targetlook2.tiff",
@@ -356,11 +356,19 @@
       {"path": "target_look/targetlook1.tiff", "bytes": 6224550, "pixels": [1920, 1080], "sha256": "dd2b765ca835bdc3f7fd75a27ac39bcbfded4d8b82c9efc2043e9b2cb6e34424", "provenance": "team_supplied_district_look", "authoritative_plan": false, "usage": "district_look_only"},
       {"path": "target_look/targetlook2.tiff", "bytes": 602370, "pixels": [596, 335], "sha256": "9d1c244fe923255a06e8f9e5d5fef3e44fc5cbf0fd910876f05093a61b40b7ce", "provenance": "team_supplied_district_look", "authoritative_plan": false, "usage": "district_look_only"},
       {"path": "target_look/targetlook3.tiff", "bytes": 923470, "pixels": [739, 415], "sha256": "9c51ae4e3a9c566bd6c034cdd2cef79548e70c9505cf1bddf4fd8c7e22e9a198", "provenance": "team_supplied_district_look", "authoritative_plan": false, "usage": "district_look_only"},
-      {"path": "target_look/targetlook4.tiff", "bytes": 694598, "pixels": [640, 360], "sha256": "08f4a5f1d62830c0bb9c6ed0d0248bb8f6d34b535f33337fbc2bd2b2f9e3c06d", "provenance": "team_supplied_district_look", "authoritative_plan": false, "usage": "district_look_only"}
+      {"path": "target_look/targetlook4.tiff", "bytes": 694598, "pixels": [640, 360], "sha256": "08f4a5f1d62830c0bb9c6ed0d0248bb8f6d34b535f33337fbc2bd2b2f9e3c06d", "provenance": "team_supplied_district_look", "authoritative_plan": false, "usage": "district_look_only"},
+      {"path": "target.tiff", "bytes": 6224550, "pixels": [1920, 1080], "sha256": "6b4477a214466d3e264fa982464fd6be0f2bd2a856dacfb535701a69ab1a3bd6", "provenance": "blocked_third_party", "authoritative_plan": false, "usage": "mood_reference_only", "note": "Third-party Cyberpunk 2077 Night City street frame assigned to D2 central by roadmaps/v0.2.6-implementation-plan.md:130. Visible: opposing red and blue hotel signage, curved hotel glazing, wet asphalt with steam and a distant motel sign. Not a GTCSA or Hong Kong plan; do not trace, copy or redistribute. This is the repo-root target.tiff, not target_look/target.tiff."}
     ],
     "evidence_fields": ["filename", "sha256", "provenance", "authoritative_plan", "visible_fact", "inference", "design_or_test", "camera_pose"],
     "camera_pose_fields": ["pos", "yaw_rad", "pitch_rad", "fov_deg", "note"],
-    "no_copy_rule": "Reference images are read-only. No coordinates, parcel shapes, labels or image bytes may be traced, embedded or redistributed in the game or in these documents. The third-party Night City map may not be used as a GTCSA plan or a substitute for supplied GTCSA design controls."
+    "no_copy_rule": "Reference images are read-only. No coordinates, parcel shapes, labels or image bytes may be traced, embedded or redistributed in the game or in these documents. The third-party Night City map may not be used as a GTCSA plan or a substitute for supplied GTCSA design controls.",
+    "path_reconciliation": {
+      "issue": "The D2 brief and the tooling handoff name the repo-root target.tiff, while an earlier task-local draft listed target_look/target.tiff.",
+      "resolved_path": "target.tiff",
+      "absent_paths": ["target_look/target.tiff"],
+      "survey": "roadmaps/v0.2.6-implementation-plan.md:130 assigns D2 central to the repo-root target.tiff; line 24 states that the existing root target.tiff is not the reference directory.",
+      "rule": "D2 reads the repo-root target.tiff. target_look/target.tiff does not exist and must never be substituted, traced or recorded as a plan input; if a file with that name appears later it is a different asset needing its own digest and provenance row."
+    }
   },
   "ownership": {
     "w0_exclusive_writes": [
@@ -369,6 +377,9 @@
       "assets/maps/hk_downtown/plan_v026/ports.json",
       "tools/validate_plan_v026.py",
       "tools/export_plan_v026_svg.py",
+      "tools/export_plan_v026.py",
+      "tools/build_plan_v026.py",
+      "tools/plan_v026.py",
       "tools/fixtures/plan_v026/sample_plan.json",
       "tools/tests/test_plan_v026.py",
       "captures/v026/plan/"

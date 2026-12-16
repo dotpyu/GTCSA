@@ -1,152 +1,83 @@
 #!/usr/bin/env python3
-"""Import the v0.2.5 as-built layer and derive the committed W0 plan documents.
+"""Audit the v0.2.6 W0 as-built import and reference images.
 
-Outputs
--------
-* ``assets/maps/hk_downtown/plan_v026/as_built.json`` — the v0.2.5 world read
-  back as an as-built layer (centre lines, exclusions, hero seam, waterfront,
-  tram stops, parcels, mission/service doors, eligible land, editor overrides)
-  plus one disposition per 128 m chunk.
-* ``assets/maps/hk_downtown/plan_v026/ports.json`` — the district-border and
-  city-gateway port manifest derived from the authored graph, including the
-  seven neighbouring-district pairs.
+Inputs (read-only):
+  assets/maps/hk_downtown/plan_v026/spines.json   pinned as_built rows + review
+  assets/maps/hk_downtown/plan_v026/schema.json   reference_protocol contract
+  assets/maps/hk_downtown/{metamap,building_lots,editor_overrides,v024_world_fixture}.json
+  target_look/*, target.tiff                      reference files on disk
 
-Usage
------
-    python3 tools/build_plan_v026.py            # regenerate both documents
-    python3 tools/build_plan_v026.py --check    # fail if a committed copy drifted
-    python3 tools/build_plan_v026.py --print-ports
-    python3 tools/build_plan_v026.py --plan-dir /tmp/plan-copy   # tests
+The authoritative contract pins source digests and counts inside
+``spines.as_built`` and forbids extra files in the plan directory (INV-025), so
+this tool never writes into ``plan_v026``. It recomputes every pinned value and
+reports drift; ``--emit`` projects the refreshed block to a path outside the
+plan directory when a caller needs a standalone baseline snapshot.
 
-The import never edits the authored graph.  ``--check`` proves the committed
-documents are exactly what the current inputs produce, including the input
-digests, so a changed ``metamap.json`` or ``spines.json`` fails loudly instead
-of silently blessing an old artefact.
+Usage:
+  python3 tools/build_plan_v026.py
+  python3 tools/build_plan_v026.py --check
+  python3 tools/build_plan_v026.py --emit /tmp/as_built.json
+  python3 tools/build_plan_v026.py --plan-dir /tmp/plan-copy --json
+
+Exit status: 0 when every pinned value and reference file matches, 1 on drift,
+2 when the plan documents cannot be read.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-import plan_v026 as plan  # noqa: E402
+import plan_v026 as plan
 
 
-def describe(schema: dict, as_built: dict, ports: dict, spines: dict, graph: plan.Graph) -> list[str]:
-    imports = as_built["imports"]
-    chunks = as_built["dispositions"]
-    edges = graph.edges
-    lines = [
-        "v0.2.6 W0 as-built import",
-        f"  envelope            {int(plan.CITY_MAX_X - plan.CITY_MIN_X)} x {int(plan.CITY_MAX_Z - plan.CITY_MIN_Z)} m, "
-        f"{as_built['envelope']['chunks_x']}x{as_built['envelope']['chunks_z']} chunks of {plan.CHUNK_M:.0f} m",
-        f"  centre lines        {imports['centerlines']['lanes']} lanes / "
-        f"{imports['centerlines']['drawn_lane_length_m']:.0f} m drawn "
-        f"({imports['centerlines']['lanes_with_control_points']} with control points)",
-        f"  tram                {imports['tram']['lanes']} lanes / {imports['tram']['length_m']:.0f} m, "
-        f"{len(imports['tram']['stops'])} published stops",
-        f"  parcels             {imports['parcels']['lots']} lots, "
-        f"{imports['parcels']['buildable_lots']} building, {imports['parcels']['landmarks']} landmarks",
-        f"  doors               {len(imports['doors']['sockets'])} compiled sockets, "
-        f"{imports['doors']['mission_anchors']} mission anchors, {imports['doors']['service_anchors']} service anchors",
-        f"  eligible/excluded   {imports['exclusions']['eligible_m2']:.0f} / "
-        f"{imports['exclusions']['excluded_m2']:.0f} m² over {imports['exclusions']['chunks']} chunks",
-        f"  waterfront          {imports['waterfront']['count']} chunks kept open",
-        f"  hero seam           chunk {as_built['hero']['seam_chunk']} signed, "
-        f"trial {as_built['hero']['trial_chunk']}",
-        f"  dispositions        {chunks['retained']} retained, {chunks['reworked']} reworked, "
-        f"{chunks['public_open_space']} public open space, {chunks['excluded']} excluded",
-        f"  graph               {len(edges)} edges / "
-        f"{as_built['graph_stats']['length_m']:.0f} m, ports {ports['counts']['ports']} "
-        f"({ports['counts']['district_border']} border, {ports['counts']['city_gateway']} gateway), "
-        f"{ports['counts']['pairs']} neighbour pairs",
-    ]
-    for pair in ports["pairs"]:
-        accessories = []
-        if pair["pedestrian"]:
-            accessories.append("walk")
-        if pair["alternate"]:
-            accessories.append("alternate")
-        lines.append(
-            f"    pair {pair['pair']:<26} ports={len(pair['ports'])} "
-            f"{'/'.join(accessories) if accessories else 'VEHICLE ONLY'}"
-        )
-    for edge in sorted(edges, key=lambda row: row["id"]):
-        radius = "n/a" if edge["min_radius_m"] is None else f"{edge['min_radius_m']:.1f}"
-        lines.append(
-            f"    edge {edge['id']:<30} {edge['length_m']:7.1f} m  y "
-            f"{edge['elevation_range_m'][0]:5.2f}..{edge['elevation_range_m'][1]:5.2f}  "
-            f"grade<={abs(edge['grade_pct']['max_abs']):5.2f}%  "
-            f"r>={radius:>4}  as-built {edge['as_built_support_pct']:5.1f}%"
-        )
-    protocol = spines.get("reference_protocol", {})
-    missing = [
-        row["path"]
-        for row in schema.get("reference_protocol", {}).get("required", [])
-        if not (plan.ROOT / row["path"]).exists()
-    ]
-    if protocol.get("status") != "recorded":
-        lines.append(f"  references          {protocol.get('status', 'unset')}; missing: {', '.join(missing) or 'none'}")
-    if spines.get("open_items"):
-        lines.append(f"  open items          {len(spines['open_items'])} declared in spines.json")
-    return lines
-
-
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--check", action="store_true", help="verify the committed documents instead of writing")
-    parser.add_argument("--print-ports", action="store_true", help="print the derived port table")
-    parser.add_argument("--plan-dir", default=None, help="alternate plan directory (tests)")
-    parser.add_argument("--quiet", action="store_true")
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--plan-dir", type=Path, default=plan.PLAN,
+                        help="directory holding schema.json, spines.json and ports.json")
+    parser.add_argument("--check", action="store_true", help="print only failures")
+    parser.add_argument("--json", action="store_true", help="emit the audit as JSON")
+    parser.add_argument("--emit", type=Path, help="write the refreshed as_built projection")
     args = parser.parse_args(argv)
 
-    plan_dir = Path(args.plan_dir).resolve() if args.plan_dir else plan.PLAN_DIR
-    schema = plan.load_json(plan_dir / "schema.json")
-    spines = plan.load_json(plan_dir / "spines.json")
-    baseline = plan.Baseline()
-    graph = plan.Graph(schema, spines, baseline)
-    as_built = plan.as_built_document(graph, baseline, plan_dir)
-    ports = graph.derive_ports()
+    try:
+        schema = plan.load(args.plan_dir / "schema.json")
+        spines = plan.load(args.plan_dir / "spines.json")
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"cannot read the plan documents: {exc}", file=sys.stderr)
+        return 2
 
-    failed = False
-    targets = {
-        plan_dir / "as_built.json": plan.dumps_committed(as_built),
-        plan_dir / "ports.json": plan.dumps_committed(ports),
-    }
-    if args.check:
-        for path, text in targets.items():
-            if not path.exists():
-                print(f"MISSING {plan.rel(path)}")
-                failed = True
-                continue
-            if path.read_text(encoding="utf-8") != text:
-                print(f"STALE   {plan.rel(path)}: run python3 tools/build_plan_v026.py")
-                failed = True
-            else:
-                print(f"ok      {plan.rel(path)}")
+    baseline = plan.as_built_drift(spines)
+    references = plan.reference_audit(schema, spines)
+    failures = [row for row in baseline + references if not row["ok"]]
+
+    if args.emit:
+        args.emit.parent.mkdir(parents=True, exist_ok=True)
+        args.emit.write_text(json.dumps(plan.derived_baseline(spines), indent=2) + "\n",
+                             encoding="utf-8")
+        print(f"wrote as_built projection to {args.emit}")
+
+    if args.json:
+        print(json.dumps({"baseline": baseline, "references": references,
+                          "failures": len(failures)}, indent=2))
     else:
-        for path, text in targets.items():
-            path.write_text(text, encoding="utf-8")
-            print(f"wrote   {plan.rel(path)}")
+        for row in baseline + references:
+            if row["ok"] and args.check:
+                continue
+            mark = "ok  " if row["ok"] else "DRIFT"
+            if "path" in row:
+                print(f"{mark} {row['path']} {row['field']}: pinned {row['pinned']!r} "
+                      f"observed {row['observed']!r}")
+            else:
+                print(f"{mark} {row['code']}: {row['detail']}")
+        print(f"\nv0.2.6 W0 as-built audit: {len(failures)} failure(s) over "
+              f"{len(baseline)} pinned values and {len(references)} reference checks")
 
-    if not args.quiet:
-        print()
-        for line in describe(schema, as_built, ports, spines, graph):
-            print(line)
-        if args.print_ports:
-            print()
-            print(f"{'port id':<52} {'station':>8} {'pos':>22} {'yaw':>7} {'grade':>6}  modes")
-            for port in ports["ports"]:
-                print(
-                    f"{port['id']:<52} {port['station_m']:8.1f} "
-                    f"{port['pos'][0]:7.1f},{port['pos'][2]:7.1f} "
-                    f"{port['yaw_deg']:7.1f} {port['grade_pct']:6.2f}  {','.join(port['modes'])}"
-                )
-    return 1 if failed else 0
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())
