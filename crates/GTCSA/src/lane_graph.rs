@@ -14,6 +14,7 @@ use glam::Vec3;
 
 use crate::map_hk_cyberpunk::v022_roads;
 use crate::metamap::schema::{CityMetaMap, LaneKindTag};
+use crate::metamap::traffic_ai::LaneRun;
 
 /// One drivable rectangle from [`v022_roads::DRIVABLE_SURFACES`], in the XZ
 /// plane (`min`/`max` are `(x, z)`).
@@ -116,7 +117,8 @@ pub fn meta_map_corridors(map: &CityMetaMap) -> Vec<RoadCorridor> {
     map.lanes
         .iter()
         .map(|lane| {
-            let (a, b) = map.lane_ends(lane.id).unwrap_or((Vec3::ZERO, Vec3::ZERO));
+            let run = LaneRun::from_metamap_lane(map, lane);
+            let (a, b) = run.bounds();
             let half = lane.width_m * 0.5;
             RoadCorridor {
                 id: lane.class.label(),
@@ -172,6 +174,8 @@ pub struct LaneGraph {
     pub source: &'static str,
     pub nodes: Vec<LaneNode>,
     pub edges: Vec<LaneEdge>,
+    /// Sampled centreline of each directed edge, parallel to `edges`.
+    pub edge_runs: Vec<LaneRun>,
     /// Authored links pruned because a parked prop blocks them (`from`, `to`,
     /// reason). Logged at boot so the level pass can author a bypass.
     pub blocked: Vec<(&'static str, &'static str, &'static str)>,
@@ -239,6 +243,7 @@ impl LaneGraph {
             })
             .collect();
         let mut edges = Vec::with_capacity(authored.edges.len() * 2);
+        let mut edge_runs: Vec<LaneRun> = Vec::with_capacity(authored.edges.len() * 2);
         let mut blocked: Vec<(&'static str, &'static str, &'static str)> = Vec::new();
         for edge in &authored.edges {
             let from_id = authored.nodes[edge.from].id;
@@ -248,23 +253,28 @@ impl LaneGraph {
                 continue;
             }
             let speed_limit = edge.speed_kmh / 3.6;
+            let a = authored.nodes[edge.from].pos;
+            let b = authored.nodes[edge.to].pos;
             edges.push(LaneEdge {
                 from: edge.from,
                 to: edge.to,
                 speed_limit,
             });
+            edge_runs.push(LaneRun::from_polyline(vec![a, b], from_id));
             if edge.two_way {
                 edges.push(LaneEdge {
                     from: edge.to,
                     to: edge.from,
                     speed_limit,
                 });
+                edge_runs.push(LaneRun::from_polyline(vec![b, a], to_id));
             }
         }
         Self {
             source: "map_hk_v022_roads",
             nodes,
             edges,
+            edge_runs,
             blocked,
         }
     }
@@ -331,26 +341,43 @@ impl LaneGraph {
             })
             .collect();
         let mut edges = Vec::with_capacity(map.lanes.len() * 2);
+        let mut edge_runs: Vec<LaneRun> = Vec::with_capacity(map.lanes.len() * 2);
         for lane in &map.lanes {
+            let run = LaneRun::from_metamap_lane(map, lane);
             edges.push(LaneEdge {
                 from: lane.from_node as usize,
                 to: lane.to_node as usize,
                 speed_limit: lane.speed_limit_mps,
             });
+            edge_runs.push(run.clone());
             if lane.two_way {
+                let mut reversed: Vec<Vec3> = run.points().iter().rev().copied().collect();
+                if reversed.len() < 2 {
+                    reversed = vec![run.end(), run.start()];
+                }
                 edges.push(LaneEdge {
                     from: lane.to_node as usize,
                     to: lane.from_node as usize,
                     speed_limit: lane.speed_limit_mps,
                 });
+                edge_runs.push(LaneRun::from_polyline(reversed, &lane.street_name));
             }
         }
         Self {
             source: "hk_downtown_metamap",
             nodes,
             edges,
+            edge_runs,
             blocked: Vec::new(),
         }
+    }
+
+    /// Sampled centreline for one directed edge, if it is in the graph.
+    pub fn edge_run(&self, from: usize, to: usize) -> Option<&LaneRun> {
+        self.edges
+            .iter()
+            .position(|edge| edge.from == from && edge.to == to)
+            .and_then(|index| self.edge_runs.get(index))
     }
 
     #[allow(dead_code)]
@@ -472,20 +499,28 @@ pub fn plan_lane_path(graph: &LaneGraph, start: Vec3, goal: Vec3) -> Option<Lane
         speed_limit: f32::INFINITY,
         ..LaneRoute::default()
     };
+    let mut previous_node: Option<usize> = None;
     for node in segment {
         let pos = graph.nodes[node].pos;
         route.speed_limit = route.speed_limit.min(graph.nodes[node].speed_limit);
         if graph.nodes[node].junction && !route.turn_exempt.contains(&pos) {
             route.turn_exempt.push(pos);
         }
-        let duplicate = route
-            .points
-            .last()
-            .is_some_and(|last| Vec3::from(*last).distance(Vec3::from(pos)) < 0.25);
-        if !duplicate {
-            route.points.push(pos);
+        if let Some(previous) = previous_node {
+            // Follow the authored edge centreline, so a control-point bend never
+            // collapses back to the endpoint chord.
+            if let Some(run) = graph.edge_run(previous, node) {
+                for point in run.points() {
+                    push_route_point(&mut route.points, point.to_array());
+                }
+            } else {
+                push_route_point(&mut route.points, pos);
+            }
+        } else {
+            push_route_point(&mut route.points, pos);
         }
         route.nodes.push(node);
+        previous_node = Some(node);
     }
     route.speed_limit = if route.speed_limit.is_finite() {
         route.speed_limit.clamp(3.0, 14.0)
@@ -535,22 +570,26 @@ pub fn plan_lane_route(
             .stop_node(id)
             .or_else(|| graph.nearest_node(*anchor))?;
         let segment = graph.astar(current, goal)?;
+        let mut previous = current;
         for node in segment {
             let pos = graph.nodes[node].pos;
             speed_limit = speed_limit.min(graph.nodes[node].speed_limit);
             if graph.nodes[node].junction && !route.turn_exempt.contains(&pos) {
                 route.turn_exempt.push(pos);
             }
-            let duplicate = route
-                .points
-                .last()
-                .is_some_and(|last| Vec3::from(*last).distance(Vec3::from(pos)) < 0.25);
-            if !duplicate {
-                route.points.push(pos);
+            if node != previous {
+                if let Some(run) = graph.edge_run(previous, node) {
+                    for point in run.points() {
+                        push_route_point(&mut route.points, point.to_array());
+                    }
+                } else {
+                    push_route_point(&mut route.points, pos);
+                }
             }
             route.nodes.push(node);
+            previous = node;
         }
-        route.stops.push(route.points.len() - 1);
+        route.stops.push(route.points.len().saturating_sub(1));
         route.stop_ids.push(*id);
         current = goal;
     }
@@ -571,6 +610,17 @@ pub fn plan_lane_route(
         .map(|pair| Vec3::from(pair[0]).distance(Vec3::from(pair[1])))
         .sum();
     Some(route)
+}
+
+/// Appends a route point unless it duplicates the previous one. Keeping the
+/// dedupe here means sampled runs and authored node fallbacks behave alike.
+fn push_route_point(points: &mut Vec<[f32; 3]>, point: [f32; 3]) {
+    let duplicate = points
+        .last()
+        .is_some_and(|last| Vec3::from(*last).distance(Vec3::from(point)) < 0.25);
+    if !duplicate {
+        points.push(point);
+    }
 }
 
 /// Replaces every non-stop corner with a circular arc of `radius`, sampling the
@@ -1561,7 +1611,6 @@ mod tests {
     /// the 57.7 m curve becomes a 40 m straight chord through the block on the
     /// inside of the corner.
     #[test]
-    #[ignore = "intentionally red W2 spec from 0135b40; implement in Wave 2"]
     fn w2_planned_route_follows_the_authored_bend() {
         let graph = LaneGraph::from_metamap(&curved_map());
         let route = plan_lane_path(&graph, Vec3::new(0.0, 0.0, 0.0), Vec3::new(40.0, 0.0, 0.0))
