@@ -28,6 +28,10 @@
 # all the gate reports SKIP (exit 3) instead of failing, exactly like the
 # headless render tests -- pass --require-gpu to turn that skip into a failure.
 #
+# X11: the boot needs winit's X11 runtime libraries, and a missing one fails
+# (exit 1) before the boot with the package to install, instead of the bare
+# xkbcommon-dl loading panic that hid every packaged-path check.
+#
 # Usage:
 #   tools/gate_package.sh                       # build if needed, stage, run
 #   tools/gate_package.sh --binary target/release/GTCSA
@@ -68,7 +72,7 @@ while [[ $# -gt 0 ]]; do
         --require-gpu) REQUIRE_GPU=1; shift ;;
         --fresh-checkout) FRESH_CHECKOUT=1; shift ;;
         -h|--help)
-            sed -n '2,45p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+            sed -n '2,51p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         *)
@@ -130,6 +134,87 @@ if [[ -z "$ICD" ]]; then
         exit 3
     fi
     ICD="${any_icd[0]}"
+fi
+
+# Runtime libraries the packaged boot dlopen()s, checked before the boot so a
+# missing one is reported as an installable package instead of the bare panic
+# trace winit produces. The failure this replaces:
+#
+#   thread 'main' panicked: xkbcommon-dl: libxkbcommon-x11.so.0: cannot open
+#   shared object file ... (exit 101)
+#
+# which also made every asset/minimap/frame check fail downstream. A missing
+# X11 library is an environment defect, so the gate fails here (it does not
+# skip), and the X11 set is only required when the run really uses an X11
+# display. The Vulkan loader keeps the documented skip: without it there is no
+# adapter, which is what SKIP (exit 3) already means.
+LDCONFIG_CACHE=""
+if command -v ldconfig >/dev/null 2>&1; then
+    LDCONFIG_CACHE="$(ldconfig -p 2>/dev/null || true)"
+fi
+# ldconfig -p is a fast index but not authoritative (a host without an
+# /etc/ld.so.cache prints "No matches found" and lists nothing), so the probe
+# also walks the usual library directories, multiarch ones included.
+library_dirs=(
+    /lib /lib64 /usr/lib /usr/lib64 /usr/local/lib
+    /lib/*-linux-gnu* /usr/lib/*-linux-gnu*
+)
+have_soname() {
+    local soname="$1" dir
+    if [[ -n "$LDCONFIG_CACHE" ]] && grep -qF -- "$soname" <<<"$LDCONFIG_CACHE"; then
+        return 0
+    fi
+    for dir in "${library_dirs[@]}"; do
+        if [[ -e "$dir/$soname" ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+missing_sonames=()
+missing_packages=()
+if [[ -n "${DISPLAY:-}" ]]; then
+    x11_libraries=(
+        "libxkbcommon.so.0|libxkbcommon0"
+        "libxkbcommon-x11.so.0|libxkbcommon-x11-0"
+        "libX11.so.6|libx11-6"
+        "libX11-xcb.so.1|libx11-xcb1"
+        "libxcb.so.1|libxcb1"
+        "libXcursor.so.1|libxcursor1"
+        "libXrandr.so.2|libxrandr2"
+        "libXi.so.6|libxi6"
+    )
+    for entry in "${x11_libraries[@]}"; do
+        soname="${entry%%|*}"
+        package="${entry##*|}"
+        if ! have_soname "$soname"; then
+            missing_sonames+=("$soname")
+            missing_packages+=("$package")
+        fi
+    done
+fi
+if [[ ${#missing_sonames[@]} -gt 0 ]]; then
+    echo "gate_package: FAIL - the packaged boot needs X11 runtime libraries that are not installed:" >&2
+    for i in "${!missing_sonames[@]}"; do
+        printf 'gate_package:   %s (package %s)\n' "${missing_sonames[$i]}" "${missing_packages[$i]}" >&2
+    done
+    printf 'gate_package: install them with: sudo apt-get install -y --no-install-recommends' >&2
+    printf ' %s' "${missing_packages[@]}" >&2
+    printf '\n' >&2
+    echo "gate_package: xkbcommon-dl panics without libxkbcommon-x11.so.0, which hides every" >&2
+    echo "gate_package: packaged-path check behind a loading trace; this failure is not a skip" >&2
+    exit 1
+fi
+if ! have_soname libvulkan.so.1; then
+    if [[ $REQUIRE_GPU -eq 1 ]]; then
+        echo "gate_package: FAIL --require-gpu and the Vulkan loader libvulkan.so.1 is missing" >&2
+        echo "gate_package: install libvulkan1 (Debian/Ubuntu) or the platform Vulkan loader" >&2
+        exit 1
+    fi
+    echo "gate_package: SKIP - the Vulkan loader libvulkan.so.1 is not installed (install libvulkan1)"
+    echo "gate_package: packaged layout was staged but not executed"
+    exit 3
 fi
 
 # Fresh-checkout mode: build and stage from a pristine `git archive HEAD`

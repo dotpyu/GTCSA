@@ -252,10 +252,11 @@ ignored count drifts, and never removes a test from `cargo test --workspace`
 `v0.2.6 plan gates` workflow and in the `verify` job before the four-platform
 packaging.
 
-**v0.2.6 release status.** The release candidate is the `v026/w4-integration` tree (Wave 3
+**v0.2.6 release status.** The release is version **0.2.6** (`Cargo.toml` and every workspace
+member in `Cargo.lock`), tagged `v0.2.6` on `main` with a GitHub Release built from the
+CHANGELOG section. The release candidate is the `v026/w4-integration` tree (Wave 3
 `02032ab` plus W4 final `3496c7d`, W1 pilot retirement `d228495` and the licence audit
-`b1d67be`). This is a notes-only release: the crate version stays 0.2.5, there is no tag and
-no GitHub Release, and nothing is deployed. The gate ledger, quick-gate numbers, district
+`b1d67be`). Nothing is deployed. The gate ledger, quick-gate numbers, district
 verifier totals and the unresolved exceptions (no GPU evidence, packaged runs skipped on a
 host without a Vulkan ICD, two deferred compiler ledger targets) are published in
 [docs/v0.2.6-release-evidence.md](docs/v0.2.6-release-evidence.md). Publishing binary asset

@@ -128,6 +128,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
+      # This job boots the packaged binary, so it needs the X11 *runtime*
+      # libraries winit dlopen()s, not just the -dev headers: libxkbcommon-x11-0
+      # provides libxkbcommon-x11.so.0, which xkbcommon-dl loads for the X11
+      # backend. Without it the boot panics before any gate check runs.
       - name: Install Linux system dependencies
         run: |
           sudo apt-get update
@@ -136,6 +140,10 @@ jobs:
             libdbus-1-dev \
             libasound2-dev \
             libxkbcommon-dev \
+            libxkbcommon-x11-0 \
+            libxkbcommon-x11-dev \
+            libx11-xcb1 \
+            libxcb1 \
             libwayland-dev \
             libx11-dev \
             libxcursor-dev \

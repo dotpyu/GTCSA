@@ -2,10 +2,11 @@
 
 All notable changes to GTCSA. Dates are the integration dates recorded in the repository.
 
-## v0.2.6 — One city plan, five playable districts (release notes, version unchanged)
+## v0.2.6 — One city plan, five playable districts
 
-Notes-only release: `Cargo.toml` stays **0.2.5**, there is no tag and no GitHub Release, and
-nothing is deployed. The release candidate is the `v026/w4-integration` tree — Wave 3
+Released as version **0.2.6**: `Cargo.toml` and every workspace member in `Cargo.lock` read
+`0.2.6`, and the annotated tag `v0.2.6` carries a GitHub Release built from these notes. Nothing
+is deployed. The release candidate is the `v026/w4-integration` tree — Wave 3
 `02032ab` plus W4 final `3496c7d`, W1 pilot retirement `d228495` and the licence audit
 `b1d67be`. The gate ledger, quick-gate numbers, district verifier totals and the unresolved
 exceptions are published in
