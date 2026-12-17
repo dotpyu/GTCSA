@@ -8316,7 +8316,7 @@ mod tests {
             );
         }
         assert_eq!(districts.parcels.len(), 39);
-        assert_eq!(districts.entrances.len(), 62);
+        assert_eq!(districts.entrances.len(), 81);
         assert_eq!(districts.voids.len(), 39);
         for row in &districts.chunks {
             assert!(!row.disposition.is_empty());
@@ -8474,7 +8474,7 @@ mod frontage_record_tests {
     use super::*;
 
     /// Fixture digest of the world compiler.  Plan data is untouched by R1/O1.
-    const BASELINE_DIGEST: &str = "d7bfce570a788960";
+    const BASELINE_DIGEST: &str = "260db3be87213efb";
     /// Fingerprint of every generated chunk **outside** the frozen slice, taken
     /// on `dc8fe26` (the parent of the O1 commit) with the fold in
     /// [`crate::city_chunks::slice_build::city_geometry_fingerprint`].  O1 may

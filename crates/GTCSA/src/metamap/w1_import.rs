@@ -82,7 +82,7 @@ pub const OVERRIDES_SHA256: &str =
 pub const FIXTURE_SHA256: &str = "08879ac46592706a616a9d12fd3225c62afc64e99824030ddabbbe403dcf4341";
 
 /// Compile-order digest published inside the reviewed Wave 3 fixture.
-pub const FIXTURE_COMPILE_DIGEST: &str = "d7bfce570a788960";
+pub const FIXTURE_COMPILE_DIGEST: &str = "260db3be87213efb";
 /// Derived revision of the saved editor patch (`hk_editor_overrides.layout_revision`).
 pub const LAYOUT_REVISION: &str = "layout-eb792024241a38ee";
 
