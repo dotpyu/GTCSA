@@ -686,6 +686,238 @@ for p in POSES:
           str(p['pos']))
     check('precision pose is marked engine-skipped ' + p['id'], p.get('engine_skipped') is True)
 
+# ---------------------------------------------------------------- v0.2.7 W2 frontage / level compliance
+SURF = json.load(open(os.path.join(PLAN, 'surfaces', 'surfaces.json')))
+MID_SURF = {s['id']: s for s in SURF['surfaces'] if ':mid_levels:' in s['id']}
+LS = {s['id']: s for s in DJ.get('level_surfaces', [])}
+SUPPORTS = {s['id'] for s in SURF['support_surfaces']}
+WALK_KINDS = ('sidewalk', 'threshold', 'public_open_space')
+SUPPORTED = {t['id']: t for t in SURF['thresholds']}
+DOORS = {d['id']: d for d in SURF['doors']}
+COMP = DJ.get('compliance', {})
+FC = DJ.get('frontage_compliance', [])
+CHUNK_IDS = {c['id'] for c in DJ['footprint']['chunks']}
+
+
+def poly_edge_len(poly):
+    return [math.dist(a, b) for a, b in zip(poly, poly[1:] + poly[:1])]
+
+
+def boundary_dist(p, poly):
+    return min(seg_dist(p, a, b)[0] for a, b in zip(poly, poly[1:] + poly[:1]))
+
+
+def _orient(x, y, z):
+    return (y[0] - x[0]) * (z[1] - x[1]) - (y[1] - x[1]) * (z[0] - x[0])
+
+
+def seg_seg_dist(a, b, c, d):
+    o1, o2, o3, o4 = _orient(a, b, c), _orient(a, b, d), _orient(c, d, a), _orient(c, d, b)
+    if ((o1 > 1e-12 and o2 < -1e-12) or (o1 < -1e-12 and o2 > 1e-12)) and \
+            ((o3 > 1e-12 and o4 < -1e-12) or (o3 < -1e-12 and o4 > 1e-12)):
+        return 0.0
+    return min(seg_dist(a, c, d)[0], seg_dist(b, c, d)[0],
+               seg_dist(c, a, b)[0], seg_dist(d, a, b)[0])
+
+
+def outward_of(a, b, poly):
+    ex, ez = b[0] - a[0], b[1] - a[1]
+    n = math.hypot(ex, ez)
+    o = 1.0 if area(poly) > 0 else -1.0
+    return (o * ez / n, -o * ex / n)
+
+
+check('W2 compliance block present', COMP.get('revision') == 'v0.2.7-w2', str(COMP.get('revision')))
+check('W2 compliance covers all 16 owned chunks', len(FC) == 16 and {r['chunk'] for r in FC} == CHUNK_IDS, '%d rows' % len(FC))
+check('W2 level surfaces are declared', len(DJ.get('level_surfaces', [])) >= 18, '%d' % len(DJ.get('level_surfaces', [])))
+
+# frontage columns and door sockets, parcel by parcel
+for p in DJ['parcels']:
+    tag = p['id'].split(':')[-1]
+    poly = [tuple(q) for q in p['polygon_xz']]
+    check('W2 frontage edge declared ' + tag, len(p.get('frontage_edges', [])) == 1)
+    if not p.get('frontage_edges'):
+        continue
+    fe = p['frontage_edges'][0]
+    a, b = tuple(fe['from']), tuple(fe['to'])
+    check('W2 frontage edge is a parcel boundary edge ' + tag,
+          any(boundary_dist(a, [c, d]) <= 1e-6 and boundary_dist(b, [c, d]) <= 1e-6
+              for c, d in zip(poly, poly[1:] + poly[:1])), '%s %s' % (a, b))
+    check('W2 frontage length matches its edge ' + tag, abs(math.dist(a, b) - fe['length_m']) <= 0.01,
+          '%.2f vs %.2f' % (math.dist(a, b), fe['length_m']))
+    check('W2 frontage support is a frozen owned walk ' + tag,
+          fe['support']['contract'] == 'w0_frozen' and fe['support']['surface_id'] in MID_SURF
+          and MID_SURF[fe['support']['surface_id']]['kind'] in WALK_KINDS
+          and abs(MID_SURF[fe['support']['surface_id']]['level_y_m'] - 6.0) <= 1e-9,
+          fe['support']['surface_id'])
+    sw = MID_SURF.get(fe['support']['surface_id'])
+    if sw:
+        meas = min(seg_seg_dist(a, b, c, d)
+                   for c, d in zip(sw['polygon_xz'], sw['polygon_xz'][1:] + sw['polygon_xz'][:1]))
+        check('W2 build-to recomputes ' + tag, abs(meas - fe['build_to_m']) <= 0.25,
+              '%.2f vs %.2f' % (meas, fe['build_to_m']))
+    check('W2 build-to status follows the measured offset ' + tag,
+          fe['build_to_status'] == ('on_build_to' if fe['build_to_m'] <= 6.0
+                                    else 'set_back' if fe['build_to_m'] <= 25.0 else 'blank'),
+          fe['build_to_status'])
+    check('W2 frontage level is terrace 6.0 m ' + tag,
+          fe['support']['level'] == 'terrace' and abs(fe['support']['y_m'] - 6.0) <= 1e-9)
+    check('W2 frontage approach does not climb ' + tag, abs(fe['approach']['climb_m']) <= 1e-9)
+
+    doors = p.get('door_sockets', [])
+    check('W2 parcel declares a public and a service socket ' + tag,
+          sorted(d['kind'] for d in doors) == ['public', 'service'], str([d['kind'] for d in doors]))
+    pub = next((d for d in doors if d['kind'] == 'public'), None)
+    svc = next((d for d in doors if d['kind'] == 'service'), None)
+    if pub:
+        dxz = (pub['xyz'][0], pub['xyz'][2])
+        check('W2 public socket sits on the frontage edge ' + tag, seg_dist(dxz, a, b)[0] <= 0.02,
+              '%.3f m off' % seg_dist(dxz, a, b)[0])
+        check('W2 public socket names its level ' + tag,
+              pub['level'] == 'terrace' and abs(pub['y_m'] - 6.0) <= 1e-9 and pub['xyz'][1] == 6.0)
+        check('W2 public socket reaches a same-level walk ' + tag,
+              pub['same_level'] is True and pub['walk_surface_id'] in MID_SURF
+              and abs(MID_SURF[pub['walk_surface_id']]['level_y_m'] - pub['y_m']) <= 1e-9,
+              pub['walk_surface_id'])
+        check('W2 public socket approach stays level ' + tag, abs(pub['climb_m']) <= 1e-9)
+        check('W2 public socket reaches a W0 sidewalk, threshold or named open space ' + tag,
+              pub['walk_kind'] in WALK_KINDS, pub['walk_kind'])
+        if pub['walk_kind'] == 'threshold':
+            th = next((t for t in SURF['thresholds'] if t['surface_id'] == pub['walk_surface_id']), None)
+            check('W2 threshold joins a same-level sidewalk ' + tag,
+                  th is not None and th['level'] == pub['walk_level']
+                  and th['joins_sidewalk'] in MID_SURF
+                  and abs(MID_SURF[th['joins_sidewalk']]['level_y_m'] - 6.0) <= 1e-9,
+                  '' if th is None else th['joins_sidewalk'])
+        check('W2 public socket keeps a jamb ' + tag, pub['edge_clearance_m'] >= 1.4, str(pub['edge_clearance_m']))
+    if svc:
+        check('W2 service socket names ground 0.1 m ' + tag,
+              svc['level'] == 'ground' and abs(svc['y_m'] - 0.1) <= 1e-9 and abs(svc['xyz'][1] - 0.1) <= 1e-9)
+        check('W2 service socket reaches a same-level district walk ' + tag,
+              svc['same_level'] is True and svc['walk_surface_id'] in LS
+              and abs(LS[svc['walk_surface_id']]['level_y_m'] - 0.1) <= 1e-9,
+              svc['walk_surface_id'])
+        check('W2 service socket keeps the lower door station ' + tag,
+              svc['xyz'] == p['lower_door_xyz'], str(svc['xyz']))
+        check('W2 service dock joins a declared lane ' + tag,
+              any(k.startswith(svc['connects_to_lane']) for k in LS), svc['connects_to_lane'])
+
+# party walls: recompute the claim that no two parcels share a boundary
+shared_pairs = []
+for i in range(len(DJ['parcels'])):
+    for j in range(i + 1, len(DJ['parcels'])):
+        A = [tuple(q) for q in DJ['parcels'][i]['polygon_xz']]
+        B = [tuple(q) for q in DJ['parcels'][j]['polygon_xz']]
+        for a, b in zip(A, A[1:] + A[:1]):
+            for c, d in zip(B, B[1:] + B[:1]):
+                if boundary_dist(a, [c, d]) <= 0.05 and boundary_dist(b, [c, d]) <= 0.05:
+                    shared_pairs.append((DJ['parcels'][i]['id'], DJ['parcels'][j]['id']))
+check('W2 no parcel shares a party wall', not shared_pairs, str(shared_pairs))
+for p in DJ['parcels']:
+    check('W2 party walls empty where no edge is shared ' + p['id'].split(':')[-1],
+          p.get('party_walls') == [] and p.get('nearest_parcel_gap_m', 0) > 6.0,
+          str(p.get('nearest_parcel_gap_m')))
+
+# level surfaces: inside the footprint, supported, and at a declared level
+for ls in DJ.get('level_surfaces', []):
+    tag = ls['id'].split(':')[-1]
+    poly = [tuple(q) for q in ls['polygon_xz']]
+    check('W2 level surface inside the footprint ' + tag,
+          all(inside(q[0] + 1e-6, q[1] + 1e-6, DJ['footprint']['bounds']) for q in poly))
+    check('W2 level surface support exists ' + tag, ls['support_surface'] in SUPPORTS, ls['support_surface'])
+    check('W2 level surface area recomputes ' + tag, abs(area(poly) - ls['area_m2']) <= 1.0,
+          '%.1f vs %.1f' % (area(poly), ls['area_m2']))
+    check('W2 level surface level matches its datum ' + tag,
+          (ls['level'] == 'ground' and abs(ls['level_y_m'] - 0.1) <= 1e-9) or
+          (ls['level'] == 'terrace' and abs(ls['level_y_m'] - 6.0) <= 1e-9), ls['level'])
+    check('W2 level surface is a district proposal ' + tag, ls['contract'] == 'district_proposed')
+    if ls['kind'] == 'service_ramp':
+        check('W2 service ramp grade within the ramp limit ' + tag,
+              abs(ls['grade_pct']) <= LIM['max_grade_pct']['ramp'], str(ls['grade_pct']))
+        check('W2 service ramp rises 0.1 to 6.0 m ' + tag,
+              abs(ls['level_y_m'] - 0.1) <= 1e-9 and abs(ls['top_y_m'] - 6.0) <= 1e-9)
+
+# route: every level change is on a stair or a ramp
+RT = DJ['route']
+check('W2 route legs cover every segment', len(RT['legs']) == len(RT['points_xz']) - 1,
+      '%d legs / %d points' % (len(RT['legs']), len(RT['points_xz'])))
+wrong_samples = 0
+for i, leg in enumerate(RT['legs']):
+    dy = RT['levels_m'][i + 1] - RT['levels_m'][i]
+    check('W2 route leg records its level change %d' % (i + 1),
+          abs(leg['level_change_m'] - dy) <= 0.01, '%.2f vs %.2f' % (leg['level_change_m'], dy))
+    ok = abs(dy) <= 1.0 or leg['mode'] in ('stair', 'ramp')
+    check('W2 route climbs only on stair or ramp %d' % (i + 1), ok,
+          '%s %.2f m' % (leg['mode'], dy))
+    if not ok:
+        wrong_samples += max(1, int(math.dist(RT['points_xz'][i], RT['points_xz'][i + 1]) / 2.0))
+check('W2 route wrong-level samples are zero', wrong_samples == 0, str(wrong_samples))
+check('W2 route keeps the two-level pair', min(RT['levels_m']) == 0.1 and max(RT['levels_m']) == 6.0)
+pidx = [i for i, p in enumerate(RT['points_xz']) if p == [300, 291]]
+check('W2 route descends on the A-lane ramp', len(pidx) >= 2 and
+      RT['levels_m'][pidx[0]] == 6.0 and RT['levels_m'][pidx[1]] == 0.1, str(pidx))
+
+# metrics: recompute served frontage, blank runs, fallback and door wrong levels
+par_rows = [p['frontage_edges'][0] for p in DJ['parcels']]
+elig = sum(r['length_m'] for r in par_rows)
+served = sum(r['length_m'] for r in par_rows if r['served'])
+check('W2 served frontage recomputes', abs(COMP['metrics']['served_frontage']['after_pct'] - 100.0 * served / elig) <= 0.01,
+      '%.2f vs %.2f' % (COMP['metrics']['served_frontage']['after_pct'], 100.0 * served / elig))
+blank = max([r['length_m'] for r in par_rows if not r['served']] + [0.0])
+check('W2 longest blank run recomputes', abs(COMP['metrics']['blank_runs']['after_longest_m'] - blank) <= 0.01,
+      '%.2f vs %.2f' % (COMP['metrics']['blank_runs']['after_longest_m'], blank))
+wrong_doors = sum(1 for p in DJ['parcels'] for d in p['door_sockets'] if not d['same_level'])
+check('W2 door wrong-level count recomputes', wrong_doors == COMP['metrics']['wrong_level']['door_samples_after'],
+      '%d' % wrong_doors)
+
+ground_polys = [s['polygon_xz'] for s in DJ['level_surfaces'] if s['level'] == 'ground']
+cells = set()
+for poly in ground_polys:
+    xs = [q[0] for q in poly]
+    zs = [q[1] for q in poly]
+    x = math.floor(min(xs)) + 0.5
+    while x < max(xs):
+        z = math.floor(min(zs)) + 0.5
+        while z < max(zs):
+            if point_in((x, z), poly):
+                cells.add((round(x, 1), round(z, 1)))
+            z += 1.0
+        x += 1.0
+unowned = sum(1 for (x, z) in cells
+              if not any(abs(s['level_y_m'] - 0.1) <= 1.0 and point_in((x, z), s['polygon_xz'])
+                         for s in DJ['level_surfaces']))
+check('W2 ground fallback cells are zero', unowned == 0, str(unowned))
+check('W2 fallback sample count matches the record', len(cells) == COMP['metrics']['fallback']['ground_cells_sampled'],
+      '%d vs %d' % (len(cells), COMP['metrics']['fallback']['ground_cells_sampled']))
+
+# chunk table
+for row in FC:
+    tag = row['chunk'].split(':')[-1]
+    det = next((d for d in DJ['chunk_detail'] if d['chunk'] == row['chunk']), None)
+    check('W2 chunk row has a detail row ' + tag, det is not None)
+    if det is None:
+        continue
+    check('W2 chunk disposition agrees ' + tag, row['disposition'] == det['disposition'])
+    if row['disposition'] == 'public_open_space':
+        check('W2 open-space chunk carries no door row ' + tag, row['door_sockets'] == 0)
+    else:
+        check('W2 reworked chunk counts its two same-level doors ' + tag,
+              row['door_sockets'] == 2 and row['same_level_doors'] == 2 and row['wrong_level_doors'] == 0)
+        check('W2 reworked chunk frontage level is terrace ' + tag,
+              row['support_level'] == 'terrace' and abs(row['support_y_m'] - 6.0) <= 1e-9)
+
+# leg B: unchanged, reserved, zero openings and zero ports
+wallb = next((s for s in DJ['structures'] if s['kind'] == 'retaining_wall' and s['alignment'] == 'L-border leg B'), None)
+check('W2 leg B wall still reserved', wallb is not None and COMP['leg_b']['structure_id'] == wallb['id'])
+if wallb:
+    check('W2 leg B wall has zero openings and zero ports',
+          wallb['openings'] == [] and wallb['ports'] == [] and COMP['leg_b']['openings'] == 0
+          and COMP['leg_b']['ports'] == 0)
+    check('W2 leg B wall still 128 m / 5.9 m',
+          abs(wallb['length_m'] - 128.0) <= 0.01 and abs(wallb['height_m'] - 5.9) <= 0.01)
+    check('W2 leg B wall still not a frozen spine',
+          not any(s['id'] == wallb['id'] for s in S['structures']))
+
 # ---------------------------------------------------------------- evidence files
 REPO = os.path.abspath(os.path.join(PLAN, '..', '..', '..', '..'))
 for rel in DJ.get('captures', {}).get('wave3', []):

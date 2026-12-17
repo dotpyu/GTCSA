@@ -1,5 +1,10 @@
 # Mid-Levels (D5) — v0.2.6 Wave 3 detail submission
 
+> **Superseded in part by §14 (v0.2.7 W2).** Sections 3-10 record the v0.2.6 W3 submission.
+> The W2 compliance pass moved the public doors onto the measured frontage edges, replaced the
+> walk route and recomputed the five baseline metrics. `compliance.md` and §14 are the current
+> record; the old upper-door coordinates and route stations here are historical.
+
 - Branch: `v026/w3-d5-mid-levels`, cut from `v026/w2-integration` = `5d4e42f47e202809594ef758c18589cfd44e5682`
 - Prerequisite: `a900c85958b2ef8c0aa9458e611906b5a135334c` (present, fetched from `origin/trae/v026-wave1`)
 - Directory: `assets/maps/hk_downtown/plan_v026/districts/mid_levels/`
@@ -201,3 +206,51 @@ Last run: **805 checks, PASS** (contract baseline 105 preserved, including the l
 - **W0:** settle the brief/frozen-graph footprint text; record leg B as a closed terrace edge or promote `d5_leg_b_retaining_wall` in a later schema revision. This lane does not edit shared plan files.
 - **W1:** adopt the stepped foundation, the three 0.1 m service lanes and the R4-under-A-lane stacked crossing when the terraces are built.
 - **W4 / W3:** add a sign-emission toggle so the sign-on/off pair can be captured; then run the five poses and the drive replay on a GPU host.
+
+## 14. v0.2.7 W2 compliance pass
+
+- Branch `v027/w2-d5-mid-levels`, cut from `v027/w1-integration-2` = `f3c4ca411d1c57b20c4eefe9045d1708f21e6ea3`.
+- Data only: `districts/mid_levels/district.json`, `route_capture.json`, `compliance.json`, `compliance.md`, `verify.py`. No street, port, spine or shared plan file is edited.
+- Frozen: terrace grades (0.1 / 6.0 m) and the leg-B retaining wall (128 m, 5.9 m step, zero openings, zero ports).
+- Environment: no `/dev/dri`, so no engine capture. Every number below is structural and recomputed by `verify.py`.
+
+### 14.1 What the audit found
+
+The 16 owned chunks hold 12 parcels and 4 open-space chunks. Every parcel already carried two doors, but the doors named no level and no surface. The frozen W0 contract owns 166 D5 surfaces, **all at terrace 6.0 m and none at ground 0.1 m**, so the lower level the district designs (three service lanes, three ramps, twelve docks) was unowned. The 128 m blank frontage and the wrong-level samples were both on that terrace/ground split.
+
+### 14.2 What changed
+
+1. One frontage edge per parcel, measured to the nearest same-level owned walk. `build_to_m` is the measured offset; `on_build_to <= 6 m`, `set_back <= 25 m`.
+2. One public door socket per parcel, on that edge at 6.0 m, bound to the W0 threshold/sidewalk/open-space at the same level (12/12).
+3. One service door socket per parcel at 0.1 m, bound to a district dock and lane at 0.1 m (12/12).
+4. Eighteen district ground surfaces (three lane flats, three ramps, twelve docks) declared at 0.1 m, plus one extra dock leg.
+5. The walk route now climbs only on P3 (stair) and the A-lane ramp; the 335 m `walk` climb is gone.
+6. Party walls are measured: no two parcels share a boundary (nearest gap 20 m), so the table reports zero shared edges.
+
+### 14.3 Metrics
+
+| metric | before | after |
+|---|---:|---:|
+| served frontage | 20.49% | **88.00%** |
+| longest blank run | 128.0 m | **48.0 m** |
+| fallback ground cells | 12309 | **0** |
+| door wrong-level samples | 24 | **0** |
+| route wrong-level samples | 219 | **0** |
+| distinct silhouettes | 4 | 8 |
+
+The served/blank denominators changed from the fixture's chunk frontage to the district's parcel frontage; the two are reported side by side and are not interchangeable. Two parcels stay beyond the 12 m served radius (`ml_two_level_west` 22.26 m, `ml_service_base_mid` 14.0 m) and hold the remaining 36 m and 48 m blank runs.
+
+The W1 walk metric still prints **95 wrong-level samples**. That number is produced by `tools/v027_metrics.py` from its own walk spec, joining terrace stations to the nearest lane at any level; D5 has no released 6.0 m lane (C1: all 32 lanes are ground, R4/R5 are design-only). District data cannot move it.
+
+### 14.4 Per-chunk table
+
+See [compliance.md](compliance.md) for the 16-row table and the generated `compliance.json` for the machine form.
+
+### 14.5 Blockers
+
+- **W0/A1 / surface_contract** — The frozen surfaces contract has 166 D5 surfaces, all at terrace 6.0 m and zero at ground 0.1 m. The lower level (three service lanes, three ramps, twelve docks) is district-proposed only; W0 must adopt the 18 ground surfaces or the generator will drop the lower level.
+- **W0/A1 / stacked_levels** — The 0.1 m service lanes share XZ with 6.0 m carriageway/sidewalk surfaces (5.9 m separation >= 2.5 m minimum). The XZ-only occupancy check must not suppress either level.
+- **W0/A1 / door_contract** — Twelve frozen W0 doors sit 1.4-25.8 m from their parcel wall (they were placed on the sidewalk edge). The district now publishes the wall socket and the approach length; W0 should either move the door to the wall or record the approach as a plot threshold.
+- **B / enclosure** — Two parcels stay set back more than the 12 m served radius: ml_two_level_west 22.26 m and ml_service_base_mid 14.0 m. They are the remaining 36 m and 48 m blank runs.
+- **C1 / walk_metric** — The W1 walk metric still reports 95 wrong-level samples because it joins terrace stations to the nearest ground lane. D5 has no released 6.0 m lane; C1 must either release R4/R5 at terrace level or the metric needs a level-aware join. District data cannot change this count.
+- **B / party_walls** — No two D5 parcels share a boundary (nearest gap > 6 m), so no party wall exists. A continuous shophouse wall needs B1 to re-cut the blocks; district data alone cannot create one.
