@@ -4234,7 +4234,7 @@ mod slice_build_tests {
             assert_eq!(owner.massing_xz, owner.hlod_xz, "{id} HLOD prism");
         }
         let expected_chunks: [(i16, i16, usize, usize, usize, usize); 2] =
-            [(4, 1, 11, 7_643, 898, 70), (5, 1, 14, 4_665, 1_044, 26)];
+            [(4, 1, 8, 18_111, 1_090, 70), (5, 1, 7, 13_112, 1_052, 26)];
         for (cx, cz, lots, high, hlod, slice_hlod) in expected_chunks {
             let plan = plans
                 .iter()

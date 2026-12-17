@@ -214,11 +214,11 @@ pub fn building_lots_json() -> &'static str {
 /// clearance checks.
 pub fn building_lot_aabbs() -> Vec<Aabb> {
     let world = district_plan::compile();
-    let slice = slice_build::compile_slice(&world);
+    let slice = slice_build::compile_city();
     let mut out = Vec::new();
     for chunk in building_lots().generated_chunks() {
         for lot in world.buildings_of((chunk.cx, chunk.cz)) {
-            // v0.2.7 W1 O1: the frozen slice owners replace their legacy lots,
+            // v0.2.7 W2: the frontage-record owners replace their legacy lots,
             // so queries see the new massing instead of a stale envelope.
             if slice.is_legacy(&lot.stable_id) {
                 continue;
@@ -280,7 +280,7 @@ pub struct ExpansionCollider {
 /// two metres so there is no moat between Central and the expansion.
 pub fn expansion_colliders() -> Vec<ExpansionCollider> {
     let world = district_plan::compile();
-    let slice = slice_build::compile_slice(&world);
+    let slice = slice_build::compile_city();
     let mut out = Vec::new();
     for (center, half) in geography::city_ground_rects() {
         out.push(ExpansionCollider {
@@ -502,10 +502,11 @@ fn pilot_claims(center: Vec2) -> bool {
 /// falls back to the unchanged v0.2.3 base document.
 pub fn city_chunk_plans() -> Vec<CityChunkPlan> {
     let world = district_plan::compile();
-    // v0.2.7 W1 O1: the frozen slice owners replace their legacy generated lots
-    // by stable id (never by overlay), so the two contract parcels stop being
-    // drawn by the position-derived archetype path.
-    let slice = slice_build::compile_slice(&world);
+    // v0.2.7 W2: every buildable block is built from its frontage records and
+    // the replaced legacy lots are dropped by stable id (never overlaid), so a
+    // parcel stops being drawn by the position-derived archetype path.  The
+    // signed seam and the non-buildable blocks keep their legacy geometry.
+    let slice = slice_build::compile_city();
     // The W3 pilot is verification scaffolding compiled only by the test build:
     // when it is present, the four kit parcels own that ground and the generated
     // lots underneath them are suppressed instead of growing through the new
