@@ -1,0 +1,7001 @@
+{
+  "base": "v027/w1-integration-2 f3c4ca4",
+  "blocks": [
+    {
+      "below_target": false,
+      "blank_m": 38.1581,
+      "block": "hk026:block:admiralty:1_-1",
+      "chunks": [
+        [
+          1,
+          -1
+        ]
+      ],
+      "coverage": 0.6133,
+      "frontage_coverage": 0.8745,
+      "frontage_covered_m": 265.8419,
+      "frontage_m": 304.0,
+      "legacy_retired": 7,
+      "owners": 18,
+      "parcel_m2": 4568.0659,
+      "planned": 18,
+      "plot_m2": 7448.0
+    },
+    {
+      "below_target": true,
+      "blank_m": 0.0,
+      "block": "hk026:block:admiralty:1_1",
+      "chunks": [
+        [
+          1,
+          1
+        ]
+      ],
+      "coverage": 0.2313,
+      "frontage_coverage": 1.0,
+      "frontage_covered_m": 0.0,
+      "frontage_m": 0.0,
+      "legacy_retired": 10,
+      "owners": 3,
+      "parcel_m2": 562.5156,
+      "planned": 3,
+      "plot_m2": 2432.0
+    },
+    {
+      "below_target": true,
+      "blank_m": 152.0,
+      "block": "hk026:block:admiralty:2_-1",
+      "chunks": [
+        [
+          2,
+          -1
+        ]
+      ],
+      "coverage": 0.4737,
+      "frontage_coverage": 0.0,
+      "frontage_covered_m": 0.0,
+      "frontage_m": 152.0,
+      "legacy_retired": 7,
+      "owners": 2,
+      "parcel_m2": 144.0,
+      "planned": 2,
+      "plot_m2": 304.0
+    },
+    {
+      "below_target": true,
+      "blank_m": 135.2219,
+      "block": "hk026:block:admiralty:2_0",
+      "chunks": [
+        [
+          2,
+          0
+        ]
+      ],
+      "coverage": 0.2543,
+      "frontage_coverage": 0.427,
+      "frontage_covered_m": 100.7781,
+      "frontage_m": 236.0,
+      "legacy_retired": 9,
+      "owners": 7,
+      "parcel_m2": 559.5244,
+      "planned": 7,
+      "plot_m2": 2200.0
+    },
+    {
+      "below_target": false,
+      "blank_m": 9.2647,
+      "block": "hk026:block:admiralty:2_1",
+      "chunks": [
+        [
+          2,
+          1
+        ]
+      ],
+      "coverage": 0.8213,
+      "frontage_coverage": 0.9187,
+      "frontage_covered_m": 104.7353,
+      "frontage_m": 114.0,
+      "legacy_retired": 10,
+      "owners": 8,
+      "parcel_m2": 1314.0605,
+      "planned": 8,
+      "plot_m2": 1600.0
+    },
+    {
+      "below_target": true,
+      "blank_m": 72.0,
+      "block": "hk026:block:central:-1_-2",
+      "chunks": [
+        [
+          -1,
+          -2
+        ]
+      ],
+      "coverage": 0.7224,
+      "frontage_coverage": 0.234,
+      "frontage_covered_m": 22.0,
+      "frontage_m": 94.0,
+      "legacy_retired": 9,
+      "owners": 7,
+      "parcel_m2": 3224.6631,
+      "planned": 7,
+      "plot_m2": 4464.0
+    },
+    {
+      "below_target": true,
+      "blank_m": 104.0,
+      "block": "hk026:block:central:-1_1",
+      "chunks": [
+        [
+          -1,
+          1
+        ]
+      ],
+      "coverage": 0.8525,
+      "frontage_coverage": 0.4409,
+      "frontage_covered_m": 82.0,
+      "frontage_m": 186.0,
+      "legacy_retired": 7,
+      "owners": 16,
+      "parcel_m2": 2844.0,
+      "planned": 16,
+      "plot_m2": 3336.0
+    },
+    {
+      "below_target": false,
+      "blank_m": 0.0,
+      "block": "hk026:block:central:0_1",
+      "chunks": [
+        [
+          0,
+          1
+        ]
+      ],
+      "coverage": 0.9258,
+      "frontage_coverage": 1.0,
+      "frontage_covered_m": 56.0,
+      "frontage_m": 56.0,
+      "legacy_retired": 11,
+      "owners": 6,
+      "parcel_m2": 2696.0,
+      "planned": 6,
+      "plot_m2": 2912.0
+    },
+    {
+      "below_target": false,
+      "blank_m": 0.0,
+      "block": "hk026:block:mid_levels:-2_2",
+      "chunks": [
+        [
+          -2,
+          2
+        ]
+      ],
+      "coverage": 0.9194,
+      "frontage_coverage": 1.0,
+      "frontage_covered_m": 80.0,
+      "frontage_m": 80.0,
+      "legacy_retired": 11,
+      "owners": 7,
+      "parcel_m2": 2648.0,
+      "planned": 7,
+      "plot_m2": 2880.0
+    },
+    {
+      "below_target": false,
+      "blank_m": 76.0,
+      "block": "hk026:block:mid_levels:-2_3",
+      "chunks": [
+        [
+          -2,
+          3
+        ]
+      ],
+      "coverage": 0.6628,
+      "frontage_coverage": 0.5,
+      "frontage_covered_m": 76.0,
+      "frontage_m": 152.0,
+      "legacy_retired": 16,
+      "owners": 6,
+      "parcel_m2": 2417.7461,
+      "planned": 6,
+      "plot_m2": 3648.0
+    },
+    {
+      "below_target": false,
+      "blank_m": 0.0,
+      "block": "hk026:block:mid_levels:-3_2",
+      "chunks": [
+        [
+          -3,
+          2
+        ]
+      ],
+      "coverage": 0.9028,
+      "frontage_coverage": 1.0,
+      "frontage_covered_m": 168.0,
+      "frontage_m": 168.0,
+      "legacy_retired": 12,
+      "owners": 8,
+      "parcel_m2": 1560.0,
+      "planned": 8,
+      "plot_m2": 1728.0
+    },
+    {
+      "below_target": false,
+      "blank_m": 0.0,
+      "block": "hk026:block:mid_levels:-3_3",
+      "chunks": [
+        [
+          -3,
+          3
+        ]
+      ],
+      "coverage": 0.6551,
+      "frontage_coverage": 1.0,
+      "frontage_covered_m": 72.0,
+      "frontage_m": 72.0,
+      "legacy_retired": 15,
+      "owners": 6,
+      "parcel_m2": 3018.6445,
+      "planned": 6,
+      "plot_m2": 4608.0
+    },
+    {
+      "below_target": true,
+      "blank_m": 0.0,
+      "block": "hk026:block:mid_levels:1_2",
+      "chunks": [
+        [
+          1,
+          2
+        ]
+      ],
+      "coverage": 0.5682,
+      "frontage_coverage": 1.0,
+      "frontage_covered_m": 0.0,
+      "frontage_m": 0.0,
+      "legacy_retired": 20,
+      "owners": 4,
+      "parcel_m2": 3272.7754,
+      "planned": 4,
+      "plot_m2": 5760.0
+    },
+    {
+      "below_target": true,
+      "blank_m": 44.0,
+      "block": "hk026:block:mid_levels:1_3",
+      "chunks": [
+        [
+          1,
+          3
+        ]
+      ],
+      "coverage": 0.5623,
+      "frontage_coverage": 0.5,
+      "frontage_covered_m": 44.0,
+      "frontage_m": 88.0,
+      "legacy_retired": 16,
+      "owners": 5,
+      "parcel_m2": 3364.9922,
+      "planned": 5,
+      "plot_m2": 5984.0
+    },
+    {
+      "below_target": true,
+      "blank_m": 0.0,
+      "block": "hk026:block:mid_levels:2_2",
+      "chunks": [
+        [
+          2,
+          2
+        ]
+      ],
+      "coverage": 0.559,
+      "frontage_coverage": 1.0,
+      "frontage_covered_m": 0.0,
+      "frontage_m": 0.0,
+      "legacy_retired": 16,
+      "owners": 4,
+      "parcel_m2": 3398.4805,
+      "planned": 4,
+      "plot_m2": 6080.0
+    },
+    {
+      "below_target": true,
+      "blank_m": 40.0,
+      "block": "hk026:block:mid_levels:2_3",
+      "chunks": [
+        [
+          2,
+          3
+        ]
+      ],
+      "coverage": 0.556,
+      "frontage_coverage": 0.5,
+      "frontage_covered_m": 40.0,
+      "frontage_m": 80.0,
+      "legacy_retired": 14,
+      "owners": 5,
+      "parcel_m2": 3202.4141,
+      "planned": 5,
+      "plot_m2": 5760.0
+    },
+    {
+      "below_target": true,
+      "blank_m": 24.0,
+      "block": "hk026:block:mid_levels:3_3",
+      "chunks": [
+        [
+          3,
+          3
+        ]
+      ],
+      "coverage": 0.457,
+      "frontage_coverage": 0.75,
+      "frontage_covered_m": 72.0,
+      "frontage_m": 96.0,
+      "legacy_retired": 12,
+      "owners": 6,
+      "parcel_m2": 3333.9375,
+      "planned": 6,
+      "plot_m2": 7296.0
+    },
+    {
+      "below_target": false,
+      "blank_m": 80.0,
+      "block": "hk026:block:mid_levels:4_3",
+      "chunks": [
+        [
+          4,
+          3
+        ]
+      ],
+      "coverage": 0.6663,
+      "frontage_coverage": 0.5,
+      "frontage_covered_m": 80.0,
+      "frontage_m": 160.0,
+      "legacy_retired": 11,
+      "owners": 7,
+      "parcel_m2": 2558.5469,
+      "planned": 7,
+      "plot_m2": 3840.0
+    },
+    {
+      "below_target": true,
+      "blank_m": 5.8744,
+      "block": "hk026:block:mid_levels:5_3",
+      "chunks": [
+        [
+          5,
+          3
+        ]
+      ],
+      "coverage": 0.4851,
+      "frontage_coverage": 0.9184,
+      "frontage_covered_m": 66.1256,
+      "frontage_m": 72.0,
+      "legacy_retired": 11,
+      "owners": 5,
+      "parcel_m2": 1257.4531,
+      "planned": 5,
+      "plot_m2": 2592.0
+    },
+    {
+      "below_target": false,
+      "blank_m": 0.0,
+      "block": "hk026:block:mid_levels:6_3",
+      "chunks": [
+        [
+          6,
+          3
+        ]
+      ],
+      "coverage": 0.9417,
+      "frontage_coverage": 1.0,
+      "frontage_covered_m": 0.0,
+      "frontage_m": 0.0,
+      "legacy_retired": 13,
+      "owners": 4,
+      "parcel_m2": 4520.0,
+      "planned": 4,
+      "plot_m2": 4800.0
+    },
+    {
+      "below_target": true,
+      "blank_m": 127.9577,
+      "block": "hk026:block:sheung_wan:-2_-2",
+      "chunks": [
+        [
+          -2,
+          -2
+        ]
+      ],
+      "coverage": 0.1665,
+      "frontage_coverage": 0.3355,
+      "frontage_covered_m": 64.6067,
+      "frontage_m": 192.5644,
+      "legacy_retired": 9,
+      "owners": 4,
+      "parcel_m2": 362.2461,
+      "planned": 4,
+      "plot_m2": 2176.0
+    },
+    {
+      "below_target": true,
+      "blank_m": 234.2458,
+      "block": "hk026:block:sheung_wan:-2_0",
+      "chunks": [
+        [
+          -2,
+          0
+        ]
+      ],
+      "coverage": 0.5566,
+      "frontage_coverage": 0.5389,
+      "frontage_covered_m": 273.7542,
+      "frontage_m": 508.0,
+      "legacy_retired": 11,
+      "owners": 20,
+      "parcel_m2": 2867.4063,
+      "planned": 20,
+      "plot_m2": 5152.0
+    },
+    {
+      "below_target": true,
+      "blank_m": 22.0101,
+      "block": "hk026:block:sheung_wan:-2_1",
+      "chunks": [
+        [
+          -2,
+          1
+        ]
+      ],
+      "coverage": 0.4982,
+      "frontage_coverage": 0.6667,
+      "frontage_covered_m": 44.0202,
+      "frontage_m": 66.0303,
+      "legacy_retired": 8,
+      "owners": 4,
+      "parcel_m2": 1313.1396,
+      "planned": 4,
+      "plot_m2": 2636.0
+    },
+    {
+      "below_target": false,
+      "blank_m": 6.0,
+      "block": "hk026:block:sheung_wan:-3_-1",
+      "chunks": [
+        [
+          -3,
+          -1
+        ]
+      ],
+      "coverage": 0.7921,
+      "frontage_coverage": 0.94,
+      "frontage_covered_m": 94.0213,
+      "frontage_m": 100.0213,
+      "legacy_retired": 13,
+      "owners": 7,
+      "parcel_m2": 1514.5669,
+      "planned": 7,
+      "plot_m2": 1912.0
+    },
+    {
+      "below_target": false,
+      "blank_m": 3.9564,
+      "block": "hk026:block:sheung_wan:-3_-2",
+      "chunks": [
+        [
+          -3,
+          -2
+        ]
+      ],
+      "coverage": 0.6206,
+      "frontage_coverage": 0.9332,
+      "frontage_covered_m": 55.272,
+      "frontage_m": 59.2284,
+      "legacy_retired": 11,
+      "owners": 6,
+      "parcel_m2": 1302.1211,
+      "planned": 6,
+      "plot_m2": 2098.0
+    },
+    {
+      "below_target": true,
+      "blank_m": 5.2709,
+      "block": "hk026:block:sheung_wan:-3_0",
+      "chunks": [
+        [
+          -3,
+          0
+        ]
+      ],
+      "coverage": 0.3195,
+      "frontage_coverage": 0.8902,
+      "frontage_covered_m": 42.7291,
+      "frontage_m": 48.0,
+      "legacy_retired": 10,
+      "owners": 6,
+      "parcel_m2": 904.9131,
+      "planned": 6,
+      "plot_m2": 2832.0
+    },
+    {
+      "below_target": true,
+      "blank_m": 20.0111,
+      "block": "hk026:block:sheung_wan:-3_1",
+      "chunks": [
+        [
+          -3,
+          1
+        ]
+      ],
+      "coverage": 0.2335,
+      "frontage_coverage": 0.6667,
+      "frontage_covered_m": 40.0222,
+      "frontage_m": 60.0333,
+      "legacy_retired": 9,
+      "owners": 3,
+      "parcel_m2": 758.3516,
+      "planned": 3,
+      "plot_m2": 3248.0
+    },
+    {
+      "below_target": true,
+      "blank_m": 0.0,
+      "block": "hk026:block:wan_chai:3_0",
+      "chunks": [
+        [
+          3,
+          0
+        ]
+      ],
+      "coverage": 0.3614,
+      "frontage_coverage": 1.0,
+      "frontage_covered_m": 0.0,
+      "frontage_m": 0.0,
+      "legacy_retired": 11,
+      "owners": 2,
+      "parcel_m2": 1618.9365,
+      "planned": 2,
+      "plot_m2": 4480.0
+    },
+    {
+      "below_target": false,
+      "blank_m": 0.0,
+      "block": "hk026:block:wan_chai:3_1",
+      "chunks": [
+        [
+          3,
+          1
+        ]
+      ],
+      "coverage": 0.75,
+      "frontage_coverage": 1.0,
+      "frontage_covered_m": 36.0,
+      "frontage_m": 36.0,
+      "legacy_retired": 13,
+      "owners": 4,
+      "parcel_m2": 216.0,
+      "planned": 4,
+      "plot_m2": 288.0
+    },
+    {
+      "below_target": true,
+      "blank_m": 0.0,
+      "block": "hk026:block:wan_chai:4_0",
+      "chunks": [
+        [
+          4,
+          0
+        ]
+      ],
+      "coverage": 0.0,
+      "frontage_coverage": 1.0,
+      "frontage_covered_m": 0.0,
+      "frontage_m": 0.0,
+      "legacy_retired": 12,
+      "owners": 0,
+      "parcel_m2": 0.0,
+      "planned": 0,
+      "plot_m2": 1920.0
+    },
+    {
+      "below_target": true,
+      "blank_m": 0.0,
+      "block": "hk026:block:wan_chai:4_1",
+      "chunks": [
+        [
+          4,
+          1
+        ]
+      ],
+      "coverage": 0.2716,
+      "frontage_coverage": 1.0,
+      "frontage_covered_m": 144.0,
+      "frontage_m": 144.0,
+      "legacy_retired": 9,
+      "owners": 6,
+      "parcel_m2": 1008.0,
+      "planned": 6,
+      "plot_m2": 3712.0
+    },
+    {
+      "below_target": true,
+      "blank_m": 0.0,
+      "block": "hk026:block:wan_chai:5_0",
+      "chunks": [
+        [
+          5,
+          0
+        ]
+      ],
+      "coverage": 0.0,
+      "frontage_coverage": 1.0,
+      "frontage_covered_m": 0.0,
+      "frontage_m": 0.0,
+      "legacy_retired": 16,
+      "owners": 0,
+      "parcel_m2": 0.0,
+      "planned": 0,
+      "plot_m2": 1728.0
+    },
+    {
+      "below_target": true,
+      "blank_m": 0.0,
+      "block": "hk026:block:wan_chai:5_1",
+      "chunks": [
+        [
+          5,
+          1
+        ]
+      ],
+      "coverage": 0.4167,
+      "frontage_coverage": 1.0,
+      "frontage_covered_m": 136.0,
+      "frontage_m": 136.0,
+      "legacy_retired": 13,
+      "owners": 6,
+      "parcel_m2": 920.0,
+      "planned": 6,
+      "plot_m2": 2208.0
+    },
+    {
+      "below_target": true,
+      "blank_m": 21.8744,
+      "block": "hk026:block:wan_chai:6_1",
+      "chunks": [
+        [
+          6,
+          1
+        ]
+      ],
+      "coverage": 0.5506,
+      "frontage_coverage": 0.7721,
+      "frontage_covered_m": 74.1256,
+      "frontage_m": 96.0,
+      "legacy_retired": 11,
+      "owners": 6,
+      "parcel_m2": 1259.7539,
+      "planned": 6,
+      "plot_m2": 2288.0
+    }
+  ],
+  "blocks_not_generated": [
+    {
+      "block": "hk026:block:sheung_wan:-2_-1",
+      "chunk": [
+        -2,
+        -1
+      ],
+      "reason": "signed Des Voeux seam: authored content and v0.2.4 re-cut parcels; R1 publishes no generated record and the seam must not be re-meshed"
+    }
+  ],
+  "chunks": [
+    {
+      "chunk": [
+        -3,
+        -2
+      ],
+      "delta_high": 3598,
+      "district": "sheung_wan",
+      "high_after": 5542,
+      "high_batches_after": 6,
+      "high_before": 1944,
+      "hlod_after": 984,
+      "hlod_before": 1100
+    },
+    {
+      "chunk": [
+        -2,
+        -2
+      ],
+      "delta_high": 5134,
+      "district": "sheung_wan",
+      "high_after": 6682,
+      "high_batches_after": 6,
+      "high_before": 1548,
+      "hlod_after": 952,
+      "hlod_before": 1000
+    },
+    {
+      "chunk": [
+        -1,
+        -2
+      ],
+      "delta_high": 1302,
+      "district": "central",
+      "high_after": 2694,
+      "high_batches_after": 6,
+      "high_before": 1392,
+      "hlod_after": 988,
+      "hlod_before": 1000
+    },
+    {
+      "chunk": [
+        -3,
+        -1
+      ],
+      "delta_high": 3373,
+      "district": "sheung_wan",
+      "high_after": 5485,
+      "high_batches_after": 6,
+      "high_before": 2112,
+      "hlod_after": 996,
+      "hlod_before": 1156
+    },
+    {
+      "chunk": [
+        -2,
+        -1
+      ],
+      "delta_high": 0,
+      "district": "sheung_wan",
+      "high_after": 3456,
+      "high_batches_after": 10,
+      "high_before": 3456,
+      "hlod_after": 1364,
+      "hlod_before": 1364
+    },
+    {
+      "chunk": [
+        1,
+        -1
+      ],
+      "delta_high": 22249,
+      "district": "admiralty",
+      "high_after": 23245,
+      "high_batches_after": 6,
+      "high_before": 996,
+      "hlod_after": 1408,
+      "hlod_before": 908
+    },
+    {
+      "chunk": [
+        2,
+        -1
+      ],
+      "delta_high": 48,
+      "district": "admiralty",
+      "high_after": 1056,
+      "high_batches_after": 6,
+      "high_before": 1008,
+      "hlod_after": 852,
+      "hlod_before": 892
+    },
+    {
+      "chunk": [
+        -3,
+        0
+      ],
+      "delta_high": -859,
+      "district": "sheung_wan",
+      "high_after": 965,
+      "high_batches_after": 4,
+      "high_before": 1824,
+      "hlod_after": 952,
+      "hlod_before": 1088
+    },
+    {
+      "chunk": [
+        -2,
+        0
+      ],
+      "delta_high": 21533,
+      "district": "sheung_wan",
+      "high_after": 23609,
+      "high_batches_after": 6,
+      "high_before": 2076,
+      "hlod_after": 1408,
+      "hlod_before": 1116
+    },
+    {
+      "chunk": [
+        2,
+        0
+      ],
+      "delta_high": 6516,
+      "district": "admiralty",
+      "high_after": 8064,
+      "high_batches_after": 6,
+      "high_before": 1548,
+      "hlod_after": 1024,
+      "hlod_before": 1000
+    },
+    {
+      "chunk": [
+        3,
+        0
+      ],
+      "delta_high": -1806,
+      "district": "wan_chai",
+      "high_after": 402,
+      "high_batches_after": 5,
+      "high_before": 2208,
+      "hlod_after": 852,
+      "hlod_before": 1100
+    },
+    {
+      "chunk": [
+        4,
+        0
+      ],
+      "delta_high": -2388,
+      "district": "wan_chai",
+      "high_after": 24,
+      "high_batches_after": 2,
+      "high_before": 2412,
+      "hlod_after": 808,
+      "hlod_before": 1144
+    },
+    {
+      "chunk": [
+        5,
+        0
+      ],
+      "delta_high": -2760,
+      "district": "wan_chai",
+      "high_after": 72,
+      "high_batches_after": 3,
+      "high_before": 2832,
+      "hlod_after": 804,
+      "hlod_before": 1240
+    },
+    {
+      "chunk": [
+        -3,
+        1
+      ],
+      "delta_high": 2739,
+      "district": "sheung_wan",
+      "high_after": 4431,
+      "high_batches_after": 6,
+      "high_before": 1692,
+      "hlod_after": 900,
+      "hlod_before": 984
+    },
+    {
+      "chunk": [
+        -2,
+        1
+      ],
+      "delta_high": 3041,
+      "district": "sheung_wan",
+      "high_after": 4397,
+      "high_batches_after": 6,
+      "high_before": 1356,
+      "hlod_after": 928,
+      "hlod_before": 912
+    },
+    {
+      "chunk": [
+        -1,
+        1
+      ],
+      "delta_high": 8195,
+      "district": "central",
+      "high_after": 9275,
+      "high_batches_after": 6,
+      "high_before": 1080,
+      "hlod_after": 1248,
+      "hlod_before": 892
+    },
+    {
+      "chunk": [
+        0,
+        1
+      ],
+      "delta_high": 3425,
+      "district": "central",
+      "high_after": 5453,
+      "high_batches_after": 6,
+      "high_before": 2028,
+      "hlod_after": 988,
+      "hlod_before": 1116
+    },
+    {
+      "chunk": [
+        1,
+        1
+      ],
+      "delta_high": -929,
+      "district": "admiralty",
+      "high_after": 511,
+      "high_batches_after": 4,
+      "high_before": 1440,
+      "hlod_after": 880,
+      "hlod_before": 1088
+    },
+    {
+      "chunk": [
+        2,
+        1
+      ],
+      "delta_high": 9122,
+      "district": "admiralty",
+      "high_after": 10730,
+      "high_batches_after": 6,
+      "high_before": 1608,
+      "hlod_after": 1084,
+      "hlod_before": 1088
+    },
+    {
+      "chunk": [
+        3,
+        1
+      ],
+      "delta_high": -624,
+      "district": "wan_chai",
+      "high_after": 2352,
+      "high_batches_after": 6,
+      "high_before": 2976,
+      "hlod_after": 916,
+      "hlod_before": 1172
+    },
+    {
+      "chunk": [
+        4,
+        1
+      ],
+      "delta_high": 10468,
+      "district": "wan_chai",
+      "high_after": 18111,
+      "high_batches_after": 6,
+      "high_before": 7643,
+      "hlod_after": 1090,
+      "hlod_before": 898
+    },
+    {
+      "chunk": [
+        5,
+        1
+      ],
+      "delta_high": 8447,
+      "district": "wan_chai",
+      "high_after": 13112,
+      "high_batches_after": 6,
+      "high_before": 4665,
+      "hlod_after": 1052,
+      "hlod_before": 1044
+    },
+    {
+      "chunk": [
+        6,
+        1
+      ],
+      "delta_high": 4781,
+      "district": "wan_chai",
+      "high_after": 7337,
+      "high_batches_after": 6,
+      "high_before": 2556,
+      "hlod_after": 996,
+      "hlod_before": 1100
+    },
+    {
+      "chunk": [
+        -3,
+        2
+      ],
+      "delta_high": 13115,
+      "district": "mid_levels",
+      "high_after": 15155,
+      "high_batches_after": 6,
+      "high_before": 2040,
+      "hlod_after": 1092,
+      "hlod_before": 1128
+    },
+    {
+      "chunk": [
+        -2,
+        2
+      ],
+      "delta_high": 5609,
+      "district": "mid_levels",
+      "high_after": 7625,
+      "high_batches_after": 6,
+      "high_before": 2016,
+      "hlod_after": 1024,
+      "hlod_before": 1116
+    },
+    {
+      "chunk": [
+        1,
+        2
+      ],
+      "delta_high": -2856,
+      "district": "mid_levels",
+      "high_after": 792,
+      "high_batches_after": 5,
+      "high_before": 3648,
+      "hlod_after": 900,
+      "hlod_before": 1352
+    },
+    {
+      "chunk": [
+        2,
+        2
+      ],
+      "delta_high": -1143,
+      "district": "mid_levels",
+      "high_after": 705,
+      "high_batches_after": 4,
+      "high_before": 1848,
+      "hlod_after": 904,
+      "hlod_before": 1256
+    },
+    {
+      "chunk": [
+        -3,
+        3
+      ],
+      "delta_high": 3882,
+      "district": "mid_levels",
+      "high_after": 6738,
+      "high_batches_after": 6,
+      "high_before": 2856,
+      "hlod_after": 984,
+      "hlod_before": 1212
+    },
+    {
+      "chunk": [
+        -2,
+        3
+      ],
+      "delta_high": 3937,
+      "district": "mid_levels",
+      "high_after": 6817,
+      "high_batches_after": 6,
+      "high_before": 2880,
+      "hlod_after": 1000,
+      "hlod_before": 1256
+    },
+    {
+      "chunk": [
+        1,
+        3
+      ],
+      "delta_high": 1142,
+      "district": "mid_levels",
+      "high_after": 4214,
+      "high_batches_after": 6,
+      "high_before": 3072,
+      "hlod_after": 948,
+      "hlod_before": 1240
+    },
+    {
+      "chunk": [
+        2,
+        3
+      ],
+      "delta_high": 1299,
+      "district": "mid_levels",
+      "high_after": 4251,
+      "high_batches_after": 6,
+      "high_before": 2952,
+      "hlod_after": 952,
+      "hlod_before": 1200
+    },
+    {
+      "chunk": [
+        3,
+        3
+      ],
+      "delta_high": 4676,
+      "district": "mid_levels",
+      "high_after": 6728,
+      "high_batches_after": 6,
+      "high_before": 2052,
+      "hlod_after": 984,
+      "hlod_before": 1128
+    },
+    {
+      "chunk": [
+        4,
+        3
+      ],
+      "delta_high": 5769,
+      "district": "mid_levels",
+      "high_after": 7581,
+      "high_batches_after": 6,
+      "high_before": 1812,
+      "hlod_after": 1024,
+      "hlod_before": 1116
+    },
+    {
+      "chunk": [
+        5,
+        3
+      ],
+      "delta_high": 4043,
+      "district": "mid_levels",
+      "high_after": 6179,
+      "high_batches_after": 6,
+      "high_before": 2136,
+      "hlod_after": 960,
+      "hlod_before": 1100
+    },
+    {
+      "chunk": [
+        6,
+        3
+      ],
+      "delta_high": -1892,
+      "district": "mid_levels",
+      "high_after": 520,
+      "high_batches_after": 4,
+      "high_before": 2412,
+      "hlod_after": 904,
+      "hlod_before": 1172
+    }
+  ],
+  "districts": [
+    {
+      "blank_frontage_after_m": 0.0,
+      "blank_frontage_before_m": 502.5604,
+      "blank_union_m": 419.452,
+      "block_frontage_coverage": 0.5943,
+      "block_frontage_covered_m": 614.4257,
+      "block_frontage_m": 1033.8777,
+      "blocks": 8,
+      "blocks_retained": 1,
+      "clipped_triangles": 39392,
+      "contract_plot_m2": 21806.0,
+      "coverage": 0.4499,
+      "covered_frontage_m": 502.5604,
+      "district": "sheung_wan",
+      "doors": 27,
+      "doors_dropped": 0,
+      "doors_in_lanes": 0,
+      "doors_moved": 0,
+      "doors_recorded": 27,
+      "footprint_m2": 9022.7441,
+      "frontage_m": 502.5604,
+      "frontage_owners": 27,
+      "high_tris_after": 54567,
+      "high_tris_before": 16008,
+      "hlod_tris_after": 8484,
+      "hlod_tris_before": 8720,
+      "owners_built": 50,
+      "owners_recorded": 121,
+      "owners_replaced": 71,
+      "owners_skipped": 71,
+      "parcel_m2": 9022.7441,
+      "parcels": 50,
+      "plot_m2": 20054.0,
+      "recorded_doors_in_lanes": 0,
+      "recorded_doors_in_lanes_kept": 0,
+      "skip_reasons": {
+        "replaced_by_parcel": 71
+      },
+      "triangles_in_lanes": 0,
+      "unknown_frontage_m": 0.0,
+      "unserved_frontage_m": 0.0
+    },
+    {
+      "blank_frontage_after_m": 0.0,
+      "blank_frontage_before_m": 160.0,
+      "blank_union_m": 176.0,
+      "block_frontage_coverage": 0.4762,
+      "block_frontage_covered_m": 160.0,
+      "block_frontage_m": 336.0,
+      "blocks": 3,
+      "blocks_retained": 0,
+      "clipped_triangles": 11696,
+      "contract_plot_m2": 10712.0,
+      "coverage": 0.8182,
+      "covered_frontage_m": 160.0,
+      "district": "central",
+      "doors": 9,
+      "doors_dropped": 0,
+      "doors_in_lanes": 0,
+      "doors_moved": 0,
+      "doors_recorded": 9,
+      "footprint_m2": 8764.6631,
+      "frontage_m": 160.0,
+      "frontage_owners": 9,
+      "high_tris_after": 17422,
+      "high_tris_before": 4500,
+      "hlod_tris_after": 3224,
+      "hlod_tris_before": 3008,
+      "owners_built": 29,
+      "owners_recorded": 56,
+      "owners_replaced": 27,
+      "owners_skipped": 27,
+      "parcel_m2": 8764.6631,
+      "parcels": 29,
+      "plot_m2": 10712.0,
+      "recorded_doors_in_lanes": 0,
+      "recorded_doors_in_lanes_kept": 0,
+      "skip_reasons": {
+        "replaced_by_parcel": 27
+      },
+      "triangles_in_lanes": 0,
+      "unknown_frontage_m": 0.0,
+      "unserved_frontage_m": 0.0
+    },
+    {
+      "blank_frontage_after_m": 0.0,
+      "blank_frontage_before_m": 423.9676,
+      "blank_union_m": 334.6447,
+      "block_frontage_coverage": 0.5848,
+      "block_frontage_covered_m": 471.3553,
+      "block_frontage_m": 806.0,
+      "blocks": 5,
+      "blocks_retained": 0,
+      "clipped_triangles": 32248,
+      "contract_plot_m2": 13984.0,
+      "coverage": 0.5112,
+      "covered_frontage_m": 423.9676,
+      "district": "admiralty",
+      "doors": 25,
+      "doors_dropped": 0,
+      "doors_in_lanes": 0,
+      "doors_moved": 0,
+      "doors_recorded": 25,
+      "footprint_m2": 7148.1665,
+      "frontage_m": 423.9676,
+      "frontage_owners": 25,
+      "high_tris_after": 43606,
+      "high_tris_before": 6600,
+      "hlod_tris_after": 5248,
+      "hlod_tris_before": 4976,
+      "owners_built": 38,
+      "owners_recorded": 81,
+      "owners_replaced": 43,
+      "owners_skipped": 43,
+      "parcel_m2": 7148.1665,
+      "parcels": 38,
+      "plot_m2": 13984.0,
+      "recorded_doors_in_lanes": 0,
+      "recorded_doors_in_lanes_kept": 0,
+      "skip_reasons": {
+        "replaced_by_parcel": 43
+      },
+      "triangles_in_lanes": 0,
+      "unknown_frontage_m": 0.0,
+      "unserved_frontage_m": 0.0
+    },
+    {
+      "blank_frontage_after_m": 0.0,
+      "blank_frontage_before_m": 378.1256,
+      "blank_union_m": 21.8744,
+      "block_frontage_coverage": 0.9469,
+      "block_frontage_covered_m": 390.1256,
+      "block_frontage_m": 412.0,
+      "blocks": 7,
+      "blocks_retained": 0,
+      "clipped_triangles": 28263,
+      "contract_plot_m2": 16624.0,
+      "coverage": 0.3021,
+      "covered_frontage_m": 378.1256,
+      "district": "wan_chai",
+      "doors": 21,
+      "doors_dropped": 0,
+      "doors_in_lanes": 0,
+      "doors_moved": 0,
+      "doors_recorded": 21,
+      "footprint_m2": 7070.6904,
+      "frontage_m": 378.1256,
+      "frontage_owners": 17,
+      "high_tris_after": 41410,
+      "high_tris_before": 25292,
+      "hlod_tris_after": 6518,
+      "hlod_tris_before": 7698,
+      "owners_built": 26,
+      "owners_recorded": 111,
+      "owners_replaced": 88,
+      "owners_skipped": 85,
+      "parcel_m2": 5022.6904,
+      "parcels": 24,
+      "plot_m2": 16624.0,
+      "recorded_doors_in_lanes": 0,
+      "recorded_doors_in_lanes_kept": 0,
+      "skip_reasons": {
+        "replaced_by_parcel": 85
+      },
+      "triangles_in_lanes": 0,
+      "unknown_frontage_m": 0.0,
+      "unserved_frontage_m": 0.0
+    },
+    {
+      "blank_frontage_after_m": 0.0,
+      "blank_frontage_before_m": 699.7442,
+      "blank_union_m": 269.8744,
+      "block_frontage_coverage": 0.7212,
+      "block_frontage_covered_m": 698.1256,
+      "block_frontage_m": 968.0,
+      "blocks": 12,
+      "blocks_retained": 0,
+      "clipped_triangles": 51110,
+      "contract_plot_m2": 54976.0,
+      "coverage": 0.6285,
+      "covered_frontage_m": 699.7442,
+      "district": "mid_levels",
+      "doors": 33,
+      "doors_dropped": 0,
+      "doors_in_lanes": 0,
+      "doors_moved": 0,
+      "doors_recorded": 33,
+      "footprint_m2": 34552.9922,
+      "frontage_m": 699.7442,
+      "frontage_owners": 33,
+      "high_tris_after": 67305,
+      "high_tris_before": 29724,
+      "hlod_tris_after": 11676,
+      "hlod_tris_before": 14276,
+      "owners_built": 67,
+      "owners_recorded": 234,
+      "owners_replaced": 167,
+      "owners_skipped": 167,
+      "parcel_m2": 34552.9922,
+      "parcels": 67,
+      "plot_m2": 54976.0,
+      "recorded_doors_in_lanes": 0,
+      "recorded_doors_in_lanes_kept": 0,
+      "skip_reasons": {
+        "replaced_by_parcel": 167
+      },
+      "triangles_in_lanes": 0,
+      "unknown_frontage_m": 0.0,
+      "unserved_frontage_m": 0.0
+    }
+  ],
+  "largest_increases": [
+    {
+      "chunk": [
+        1,
+        -1
+      ],
+      "delta_high": 22249
+    },
+    {
+      "chunk": [
+        -2,
+        0
+      ],
+      "delta_high": 21533
+    },
+    {
+      "chunk": [
+        -3,
+        2
+      ],
+      "delta_high": 13115
+    }
+  ],
+  "schema": "v027.w2_city_census.v2",
+  "skipped_owners": [
+    {
+      "chunk": [
+        1,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 485.85,
+      "stable_id": "v023/lot/1,-1/0"
+    },
+    {
+      "chunk": [
+        1,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 267.67,
+      "stable_id": "v023/lot/1,-1/1"
+    },
+    {
+      "chunk": [
+        1,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 527.88,
+      "stable_id": "v023/lot/1,-1/2"
+    },
+    {
+      "chunk": [
+        1,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 565.02,
+      "stable_id": "v024/lot/fill/1_-1_3"
+    },
+    {
+      "chunk": [
+        1,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 516.24,
+      "stable_id": "v024/lot/fill/1_-1_4"
+    },
+    {
+      "chunk": [
+        1,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 107.25,
+      "stable_id": "v025/massing/1_-1_00"
+    },
+    {
+      "chunk": [
+        1,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 107.25,
+      "stable_id": "v025/massing/1_-1_01"
+    },
+    {
+      "chunk": [
+        1,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 291.2,
+      "stable_id": "v023/lot/1,1/0"
+    },
+    {
+      "chunk": [
+        1,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 597.69,
+      "stable_id": "v023/lot/1,1/1"
+    },
+    {
+      "chunk": [
+        1,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 395.28,
+      "stable_id": "v023/lot/1,1/2"
+    },
+    {
+      "chunk": [
+        1,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 533.52,
+      "stable_id": "v024/lot/fill/1_1_3"
+    },
+    {
+      "chunk": [
+        1,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 285.48,
+      "stable_id": "v024/lot/fill/1_1_4"
+    },
+    {
+      "chunk": [
+        1,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 249.28,
+      "stable_id": "v024/lot/fill/1_1_5"
+    },
+    {
+      "chunk": [
+        1,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 85.8,
+      "stable_id": "v025/massing/1_1_00"
+    },
+    {
+      "chunk": [
+        1,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 85.8,
+      "stable_id": "v025/massing/1_1_01"
+    },
+    {
+      "chunk": [
+        1,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 49.5,
+      "stable_id": "v025/massing/1_1_02"
+    },
+    {
+      "chunk": [
+        1,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 49.5,
+      "stable_id": "v025/massing/1_1_03"
+    },
+    {
+      "chunk": [
+        2,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 381.78,
+      "stable_id": "v023/lot/2,-1/0"
+    },
+    {
+      "chunk": [
+        2,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 639.84,
+      "stable_id": "v023/lot/2,-1/1"
+    },
+    {
+      "chunk": [
+        2,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 341.44,
+      "stable_id": "v023/lot/2,-1/2"
+    },
+    {
+      "chunk": [
+        2,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 582.36,
+      "stable_id": "v024/lot/fill/2_-1_3"
+    },
+    {
+      "chunk": [
+        2,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 308.76,
+      "stable_id": "v024/lot/fill/2_-1_4"
+    },
+    {
+      "chunk": [
+        2,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 126.75,
+      "stable_id": "v025/massing/2_-1_02"
+    },
+    {
+      "chunk": [
+        2,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 91.0,
+      "stable_id": "v025/massing/2_-1_03"
+    },
+    {
+      "chunk": [
+        2,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 480.24,
+      "stable_id": "v023/lot/2,0/0"
+    },
+    {
+      "chunk": [
+        2,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 218.27,
+      "stable_id": "v023/lot/2,0/1"
+    },
+    {
+      "chunk": [
+        2,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 277.2,
+      "stable_id": "v023/lot/2,0/2"
+    },
+    {
+      "chunk": [
+        2,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 247.68,
+      "stable_id": "v024/lot/fill/2_0_3"
+    },
+    {
+      "chunk": [
+        2,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 317.68,
+      "stable_id": "v024/lot/fill/2_0_4"
+    },
+    {
+      "chunk": [
+        2,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 277.98,
+      "stable_id": "v024/lot/fill/2_0_5"
+    },
+    {
+      "chunk": [
+        2,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 486.08,
+      "stable_id": "v024/lot/fill/2_0_6"
+    },
+    {
+      "chunk": [
+        2,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 49.5,
+      "stable_id": "v025/massing/2_0_04"
+    },
+    {
+      "chunk": [
+        2,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 49.5,
+      "stable_id": "v025/massing/2_0_05"
+    },
+    {
+      "chunk": [
+        2,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 306.09,
+      "stable_id": "v023/lot/2,1/0"
+    },
+    {
+      "chunk": [
+        2,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 430.95,
+      "stable_id": "v023/lot/2,1/1"
+    },
+    {
+      "chunk": [
+        2,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 376.2,
+      "stable_id": "v023/lot/2,1/2"
+    },
+    {
+      "chunk": [
+        2,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 558.6,
+      "stable_id": "v024/lot/fill/2_1_3"
+    },
+    {
+      "chunk": [
+        2,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 391.4,
+      "stable_id": "v024/lot/fill/2_1_4"
+    },
+    {
+      "chunk": [
+        2,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 221.0,
+      "stable_id": "v024/lot/fill/2_1_5"
+    },
+    {
+      "chunk": [
+        2,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 85.8,
+      "stable_id": "v025/massing/2_1_03"
+    },
+    {
+      "chunk": [
+        2,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 85.8,
+      "stable_id": "v025/massing/2_1_04"
+    },
+    {
+      "chunk": [
+        2,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 107.25,
+      "stable_id": "v025/massing/2_1_08"
+    },
+    {
+      "chunk": [
+        2,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 107.25,
+      "stable_id": "v025/massing/2_1_09"
+    },
+    {
+      "chunk": [
+        -1,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 656.88,
+      "stable_id": "v023/lot/-1,-2/0"
+    },
+    {
+      "chunk": [
+        -1,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 404.01,
+      "stable_id": "v023/lot/-1,-2/1"
+    },
+    {
+      "chunk": [
+        -1,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 716.3,
+      "stable_id": "v023/lot/-1,-2/2"
+    },
+    {
+      "chunk": [
+        -1,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 420.09,
+      "stable_id": "v024/lot/fill/-1_-2_3"
+    },
+    {
+      "chunk": [
+        -1,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 386.26,
+      "stable_id": "v024/lot/fill/-1_-2_4"
+    },
+    {
+      "chunk": [
+        -1,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 396.17,
+      "stable_id": "v024/lot/fill/-1_-2_5"
+    },
+    {
+      "chunk": [
+        -1,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 36.0,
+      "stable_id": "v025/massing/-1_-2_01"
+    },
+    {
+      "chunk": [
+        -1,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 49.2,
+      "stable_id": "v025/massing/-1_-2_02"
+    },
+    {
+      "chunk": [
+        -1,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 49.2,
+      "stable_id": "v025/massing/-1_-2_03"
+    },
+    {
+      "chunk": [
+        -1,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 618.3,
+      "stable_id": "v023/lot/-1,1/0"
+    },
+    {
+      "chunk": [
+        -1,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 682.04,
+      "stable_id": "v023/lot/-1,1/1"
+    },
+    {
+      "chunk": [
+        -1,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 575.0,
+      "stable_id": "v023/lot/-1,1/2"
+    },
+    {
+      "chunk": [
+        -1,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 247.5,
+      "stable_id": "v023/lot/-1,1/3"
+    },
+    {
+      "chunk": [
+        -1,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 254.04,
+      "stable_id": "v023/lot/-1,1/4"
+    },
+    {
+      "chunk": [
+        -1,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 495.04,
+      "stable_id": "v023/lot/-1,1/5"
+    },
+    {
+      "chunk": [
+        -1,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 409.16,
+      "stable_id": "v024/lot/fill/-1_1_6"
+    },
+    {
+      "chunk": [
+        0,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 318.72,
+      "stable_id": "v023/lot/0,1/0"
+    },
+    {
+      "chunk": [
+        0,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 252.0,
+      "stable_id": "v023/lot/0,1/1"
+    },
+    {
+      "chunk": [
+        0,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 604.8,
+      "stable_id": "v023/lot/0,1/2"
+    },
+    {
+      "chunk": [
+        0,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 419.89,
+      "stable_id": "v024/lot/fill/0_1_3"
+    },
+    {
+      "chunk": [
+        0,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 251.22,
+      "stable_id": "v024/lot/fill/0_1_4"
+    },
+    {
+      "chunk": [
+        0,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 709.66,
+      "stable_id": "v024/lot/fill/0_1_5"
+    },
+    {
+      "chunk": [
+        0,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 203.36,
+      "stable_id": "v024/lot/fill/0_1_6"
+    },
+    {
+      "chunk": [
+        0,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 294.52,
+      "stable_id": "v024/lot/fill/0_1_7"
+    },
+    {
+      "chunk": [
+        0,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 62.4,
+      "stable_id": "v025/massing/0_1_01"
+    },
+    {
+      "chunk": [
+        0,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 85.28,
+      "stable_id": "v025/massing/0_1_06"
+    },
+    {
+      "chunk": [
+        0,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 85.28,
+      "stable_id": "v025/massing/0_1_07"
+    },
+    {
+      "chunk": [
+        -2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 118.45,
+      "stable_id": "v023/lot/-2,2/0"
+    },
+    {
+      "chunk": [
+        -2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 109.0,
+      "stable_id": "v023/lot/-2,2/1"
+    },
+    {
+      "chunk": [
+        -2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 245.34,
+      "stable_id": "v023/lot/-2,2/2"
+    },
+    {
+      "chunk": [
+        -2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 159.82,
+      "stable_id": "v024/lot/fill/-2_2_3"
+    },
+    {
+      "chunk": [
+        -2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 293.7,
+      "stable_id": "v024/lot/fill/-2_2_4"
+    },
+    {
+      "chunk": [
+        -2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 230.79,
+      "stable_id": "v024/lot/fill/-2_2_5"
+    },
+    {
+      "chunk": [
+        -2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 268.71,
+      "stable_id": "v024/lot/fill/-2_2_6"
+    },
+    {
+      "chunk": [
+        -2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 297.5,
+      "stable_id": "v024/lot/fill/-2_2_7"
+    },
+    {
+      "chunk": [
+        -2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 170.1,
+      "stable_id": "v024/lot/fill/-2_2_8"
+    },
+    {
+      "chunk": [
+        -2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 143.17,
+      "stable_id": "v024/lot/fill/-2_2_9"
+    },
+    {
+      "chunk": [
+        -2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 203.0,
+      "stable_id": "v024/lot/fill/-2_2_10"
+    },
+    {
+      "chunk": [
+        -2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 154.56,
+      "stable_id": "v023/lot/-2,3/0"
+    },
+    {
+      "chunk": [
+        -2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 535.0,
+      "stable_id": "v023/lot/-2,3/1"
+    },
+    {
+      "chunk": [
+        -2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 126.96,
+      "stable_id": "v023/lot/-2,3/2"
+    },
+    {
+      "chunk": [
+        -2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 194.4,
+      "stable_id": "v023/lot/-2,3/3"
+    },
+    {
+      "chunk": [
+        -2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 227.84,
+      "stable_id": "v023/lot/-2,3/4"
+    },
+    {
+      "chunk": [
+        -2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 242.15,
+      "stable_id": "v024/lot/fill/-2_3_5"
+    },
+    {
+      "chunk": [
+        -2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 211.2,
+      "stable_id": "v024/lot/fill/-2_3_6"
+    },
+    {
+      "chunk": [
+        -2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 123.14,
+      "stable_id": "v024/lot/fill/-2_3_7"
+    },
+    {
+      "chunk": [
+        -2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 294.0,
+      "stable_id": "v024/lot/fill/-2_3_8"
+    },
+    {
+      "chunk": [
+        -2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 175.15,
+      "stable_id": "v024/lot/fill/-2_3_9"
+    },
+    {
+      "chunk": [
+        -2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 168.19,
+      "stable_id": "v024/lot/fill/-2_3_10"
+    },
+    {
+      "chunk": [
+        -2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 135.59,
+      "stable_id": "v024/lot/fill/-2_3_11"
+    },
+    {
+      "chunk": [
+        -2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 324.0,
+      "stable_id": "v025/landmark/mid_levels_ridge_tower"
+    },
+    {
+      "chunk": [
+        -2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 55.2,
+      "stable_id": "v025/massing/-2_3_00"
+    },
+    {
+      "chunk": [
+        -2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 36.0,
+      "stable_id": "v025/massing/-2_3_01"
+    },
+    {
+      "chunk": [
+        -2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 49.2,
+      "stable_id": "v025/massing/-2_3_02"
+    },
+    {
+      "chunk": [
+        -3,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 143.0,
+      "stable_id": "v023/lot/-3,2/0"
+    },
+    {
+      "chunk": [
+        -3,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 249.9,
+      "stable_id": "v023/lot/-3,2/1"
+    },
+    {
+      "chunk": [
+        -3,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 207.08,
+      "stable_id": "v023/lot/-3,2/2"
+    },
+    {
+      "chunk": [
+        -3,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 273.6,
+      "stable_id": "v023/lot/-3,2/3"
+    },
+    {
+      "chunk": [
+        -3,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 106.0,
+      "stable_id": "v024/lot/fill/-3_2_4"
+    },
+    {
+      "chunk": [
+        -3,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 186.44,
+      "stable_id": "v024/lot/fill/-3_2_5"
+    },
+    {
+      "chunk": [
+        -3,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 142.59,
+      "stable_id": "v024/lot/fill/-3_2_6"
+    },
+    {
+      "chunk": [
+        -3,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 130.68,
+      "stable_id": "v024/lot/fill/-3_2_7"
+    },
+    {
+      "chunk": [
+        -3,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 177.12,
+      "stable_id": "v024/lot/fill/-3_2_8"
+    },
+    {
+      "chunk": [
+        -3,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 150.48,
+      "stable_id": "v024/lot/fill/-3_2_9"
+    },
+    {
+      "chunk": [
+        -3,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 177.92,
+      "stable_id": "v024/lot/fill/-3_2_10"
+    },
+    {
+      "chunk": [
+        -3,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 262.8,
+      "stable_id": "v024/lot/fill/-3_2_11"
+    },
+    {
+      "chunk": [
+        -3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 224.44,
+      "stable_id": "v023/lot/-3,3/0"
+    },
+    {
+      "chunk": [
+        -3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 177.5,
+      "stable_id": "v023/lot/-3,3/1"
+    },
+    {
+      "chunk": [
+        -3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 194.34,
+      "stable_id": "v023/lot/-3,3/2"
+    },
+    {
+      "chunk": [
+        -3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 302.4,
+      "stable_id": "v024/lot/fill/-3_3_3"
+    },
+    {
+      "chunk": [
+        -3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 157.92,
+      "stable_id": "v024/lot/fill/-3_3_4"
+    },
+    {
+      "chunk": [
+        -3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 234.27,
+      "stable_id": "v024/lot/fill/-3_3_5"
+    },
+    {
+      "chunk": [
+        -3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 257.6,
+      "stable_id": "v024/lot/fill/-3_3_6"
+    },
+    {
+      "chunk": [
+        -3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 206.4,
+      "stable_id": "v024/lot/fill/-3_3_7"
+    },
+    {
+      "chunk": [
+        -3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 162.26,
+      "stable_id": "v024/lot/fill/-3_3_8"
+    },
+    {
+      "chunk": [
+        -3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 160.59,
+      "stable_id": "v024/lot/fill/-3_3_9"
+    },
+    {
+      "chunk": [
+        -3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 132.99,
+      "stable_id": "v024/lot/fill/-3_3_10"
+    },
+    {
+      "chunk": [
+        -3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 250.8,
+      "stable_id": "v024/lot/fill/-3_3_11"
+    },
+    {
+      "chunk": [
+        -3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 92.0,
+      "stable_id": "v025/massing/-3_3_03"
+    },
+    {
+      "chunk": [
+        -3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 82.0,
+      "stable_id": "v025/massing/-3_3_04"
+    },
+    {
+      "chunk": [
+        -3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 70.0,
+      "stable_id": "v025/massing/-3_3_05"
+    },
+    {
+      "chunk": [
+        1,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 135.52,
+      "stable_id": "v023/lot/1,2/0"
+    },
+    {
+      "chunk": [
+        1,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 251.68,
+      "stable_id": "v023/lot/1,2/1"
+    },
+    {
+      "chunk": [
+        1,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 244.2,
+      "stable_id": "v023/lot/1,2/2"
+    },
+    {
+      "chunk": [
+        1,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 233.1,
+      "stable_id": "v024/lot/fill/1_2_3"
+    },
+    {
+      "chunk": [
+        1,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 153.9,
+      "stable_id": "v024/lot/fill/1_2_4"
+    },
+    {
+      "chunk": [
+        1,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 256.0,
+      "stable_id": "v024/lot/fill/1_2_5"
+    },
+    {
+      "chunk": [
+        1,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 248.5,
+      "stable_id": "v024/lot/fill/1_2_6"
+    },
+    {
+      "chunk": [
+        1,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 291.4,
+      "stable_id": "v024/lot/fill/1_2_7"
+    },
+    {
+      "chunk": [
+        1,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 153.44,
+      "stable_id": "v024/lot/fill/1_2_8"
+    },
+    {
+      "chunk": [
+        1,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 215.73,
+      "stable_id": "v024/lot/fill/1_2_9"
+    },
+    {
+      "chunk": [
+        1,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 97.76,
+      "stable_id": "v024/lot/fill/1_2_10"
+    },
+    {
+      "chunk": [
+        1,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 156.16,
+      "stable_id": "v024/lot/fill/1_2_11"
+    },
+    {
+      "chunk": [
+        1,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 110.58,
+      "stable_id": "v024/lot/fill/1_2_12"
+    },
+    {
+      "chunk": [
+        1,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 146.88,
+      "stable_id": "v024/lot/fill/1_2_13"
+    },
+    {
+      "chunk": [
+        1,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 157.3,
+      "stable_id": "v024/lot/fill/1_2_14"
+    },
+    {
+      "chunk": [
+        1,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 175.16,
+      "stable_id": "v024/lot/fill/1_2_15"
+    },
+    {
+      "chunk": [
+        1,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 70.0,
+      "stable_id": "v025/massing/1_2_02"
+    },
+    {
+      "chunk": [
+        1,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 70.0,
+      "stable_id": "v025/massing/1_2_03"
+    },
+    {
+      "chunk": [
+        1,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 92.0,
+      "stable_id": "v025/massing/1_2_04"
+    },
+    {
+      "chunk": [
+        1,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 36.0,
+      "stable_id": "v025/massing/1_2_09"
+    },
+    {
+      "chunk": [
+        1,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 235.62,
+      "stable_id": "v023/lot/1,3/0"
+    },
+    {
+      "chunk": [
+        1,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 264.41,
+      "stable_id": "v023/lot/1,3/1"
+    },
+    {
+      "chunk": [
+        1,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 135.7,
+      "stable_id": "v023/lot/1,3/2"
+    },
+    {
+      "chunk": [
+        1,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 238.4,
+      "stable_id": "v024/lot/fill/1_3_3"
+    },
+    {
+      "chunk": [
+        1,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 111.02,
+      "stable_id": "v024/lot/fill/1_3_4"
+    },
+    {
+      "chunk": [
+        1,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 292.16,
+      "stable_id": "v024/lot/fill/1_3_5"
+    },
+    {
+      "chunk": [
+        1,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 271.95,
+      "stable_id": "v024/lot/fill/1_3_6"
+    },
+    {
+      "chunk": [
+        1,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 328.86,
+      "stable_id": "v024/lot/fill/1_3_7"
+    },
+    {
+      "chunk": [
+        1,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 213.76,
+      "stable_id": "v024/lot/fill/1_3_8"
+    },
+    {
+      "chunk": [
+        1,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 200.2,
+      "stable_id": "v024/lot/fill/1_3_9"
+    },
+    {
+      "chunk": [
+        1,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 256.32,
+      "stable_id": "v024/lot/fill/1_3_10"
+    },
+    {
+      "chunk": [
+        1,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 116.1,
+      "stable_id": "v024/lot/fill/1_3_11"
+    },
+    {
+      "chunk": [
+        1,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 155.89,
+      "stable_id": "v024/lot/fill/1_3_12"
+    },
+    {
+      "chunk": [
+        1,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 133.38,
+      "stable_id": "v024/lot/fill/1_3_13"
+    },
+    {
+      "chunk": [
+        1,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 92.0,
+      "stable_id": "v025/massing/1_3_02"
+    },
+    {
+      "chunk": [
+        1,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 60.0,
+      "stable_id": "v025/massing/1_3_03"
+    },
+    {
+      "chunk": [
+        2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 176.7,
+      "stable_id": "v023/lot/2,2/0"
+    },
+    {
+      "chunk": [
+        2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 407.96,
+      "stable_id": "v023/lot/2,2/1"
+    },
+    {
+      "chunk": [
+        2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 340.67,
+      "stable_id": "v023/lot/2,2/2"
+    },
+    {
+      "chunk": [
+        2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 131.56,
+      "stable_id": "v024/lot/fill/2_2_3"
+    },
+    {
+      "chunk": [
+        2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 349.11,
+      "stable_id": "v024/lot/fill/2_2_4"
+    },
+    {
+      "chunk": [
+        2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 445.22,
+      "stable_id": "v024/lot/fill/2_2_5"
+    },
+    {
+      "chunk": [
+        2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 129.54,
+      "stable_id": "v024/lot/fill/2_2_6"
+    },
+    {
+      "chunk": [
+        2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 154.35,
+      "stable_id": "v024/lot/fill/2_2_7"
+    },
+    {
+      "chunk": [
+        2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 168.74,
+      "stable_id": "v024/lot/fill/2_2_8"
+    },
+    {
+      "chunk": [
+        2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 186.26,
+      "stable_id": "v024/lot/fill/2_2_9"
+    },
+    {
+      "chunk": [
+        2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 158.4,
+      "stable_id": "v024/lot/fill/2_2_10"
+    },
+    {
+      "chunk": [
+        2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 283.86,
+      "stable_id": "v024/lot/fill/2_2_11"
+    },
+    {
+      "chunk": [
+        2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 117.6,
+      "stable_id": "v024/lot/fill/2_2_12"
+    },
+    {
+      "chunk": [
+        2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 36.0,
+      "stable_id": "v025/massing/2_2_01"
+    },
+    {
+      "chunk": [
+        2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 36.0,
+      "stable_id": "v025/massing/2_2_02"
+    },
+    {
+      "chunk": [
+        2,
+        2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 49.2,
+      "stable_id": "v025/massing/2_2_03"
+    },
+    {
+      "chunk": [
+        2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 305.76,
+      "stable_id": "v023/lot/2,3/0"
+    },
+    {
+      "chunk": [
+        2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 320.4,
+      "stable_id": "v023/lot/2,3/1"
+    },
+    {
+      "chunk": [
+        2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 449.46,
+      "stable_id": "v023/lot/2,3/2"
+    },
+    {
+      "chunk": [
+        2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 190.28,
+      "stable_id": "v024/lot/fill/2_3_3"
+    },
+    {
+      "chunk": [
+        2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 193.11,
+      "stable_id": "v024/lot/fill/2_3_4"
+    },
+    {
+      "chunk": [
+        2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 237.98,
+      "stable_id": "v024/lot/fill/2_3_5"
+    },
+    {
+      "chunk": [
+        2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 312.34,
+      "stable_id": "v024/lot/fill/2_3_6"
+    },
+    {
+      "chunk": [
+        2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 196.25,
+      "stable_id": "v024/lot/fill/2_3_7"
+    },
+    {
+      "chunk": [
+        2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 294.14,
+      "stable_id": "v024/lot/fill/2_3_8"
+    },
+    {
+      "chunk": [
+        2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 210.0,
+      "stable_id": "v024/lot/fill/2_3_9"
+    },
+    {
+      "chunk": [
+        2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 240.12,
+      "stable_id": "v024/lot/fill/2_3_10"
+    },
+    {
+      "chunk": [
+        2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 73.6,
+      "stable_id": "v025/massing/2_3_00"
+    },
+    {
+      "chunk": [
+        2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 48.0,
+      "stable_id": "v025/massing/2_3_01"
+    },
+    {
+      "chunk": [
+        2,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 92.0,
+      "stable_id": "v025/massing/2_3_08"
+    },
+    {
+      "chunk": [
+        3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 132.5,
+      "stable_id": "v023/lot/3,3/0"
+    },
+    {
+      "chunk": [
+        3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 294.88,
+      "stable_id": "v023/lot/3,3/1"
+    },
+    {
+      "chunk": [
+        3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 334.0,
+      "stable_id": "v023/lot/3,3/2"
+    },
+    {
+      "chunk": [
+        3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 307.44,
+      "stable_id": "v023/lot/3,3/3"
+    },
+    {
+      "chunk": [
+        3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 150.7,
+      "stable_id": "v023/lot/3,3/4"
+    },
+    {
+      "chunk": [
+        3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 410.06,
+      "stable_id": "v023/lot/3,3/5"
+    },
+    {
+      "chunk": [
+        3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 154.5,
+      "stable_id": "v023/lot/3,3/6"
+    },
+    {
+      "chunk": [
+        3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 197.81,
+      "stable_id": "v024/lot/fill/3_3_7"
+    },
+    {
+      "chunk": [
+        3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 285.18,
+      "stable_id": "v024/lot/fill/3_3_8"
+    },
+    {
+      "chunk": [
+        3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 284.8,
+      "stable_id": "v024/lot/fill/3_3_9"
+    },
+    {
+      "chunk": [
+        3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 290.28,
+      "stable_id": "v024/lot/fill/3_3_10"
+    },
+    {
+      "chunk": [
+        3,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 189.0,
+      "stable_id": "v024/lot/fill/3_3_11"
+    },
+    {
+      "chunk": [
+        4,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 405.0,
+      "stable_id": "v023/lot/4,3/0"
+    },
+    {
+      "chunk": [
+        4,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 326.8,
+      "stable_id": "v023/lot/4,3/1"
+    },
+    {
+      "chunk": [
+        4,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 454.5,
+      "stable_id": "v023/lot/4,3/2"
+    },
+    {
+      "chunk": [
+        4,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 101.92,
+      "stable_id": "v023/lot/4,3/3"
+    },
+    {
+      "chunk": [
+        4,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 134.31,
+      "stable_id": "v023/lot/4,3/4"
+    },
+    {
+      "chunk": [
+        4,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 299.2,
+      "stable_id": "v023/lot/4,3/5"
+    },
+    {
+      "chunk": [
+        4,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 229.25,
+      "stable_id": "v023/lot/4,3/6"
+    },
+    {
+      "chunk": [
+        4,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 199.32,
+      "stable_id": "v023/lot/4,3/7"
+    },
+    {
+      "chunk": [
+        4,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 481.5,
+      "stable_id": "v023/lot/4,3/8"
+    },
+    {
+      "chunk": [
+        4,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 99.96,
+      "stable_id": "v023/lot/4,3/9"
+    },
+    {
+      "chunk": [
+        4,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 92.0,
+      "stable_id": "v025/massing/4_3_09"
+    },
+    {
+      "chunk": [
+        5,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 254.34,
+      "stable_id": "v023/lot/5,3/0"
+    },
+    {
+      "chunk": [
+        5,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 393.3,
+      "stable_id": "v023/lot/5,3/1"
+    },
+    {
+      "chunk": [
+        5,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 388.96,
+      "stable_id": "v023/lot/5,3/2"
+    },
+    {
+      "chunk": [
+        5,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 404.79,
+      "stable_id": "v023/lot/5,3/3"
+    },
+    {
+      "chunk": [
+        5,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 351.0,
+      "stable_id": "v023/lot/5,3/4"
+    },
+    {
+      "chunk": [
+        5,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 254.54,
+      "stable_id": "v023/lot/5,3/5"
+    },
+    {
+      "chunk": [
+        5,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 157.44,
+      "stable_id": "v023/lot/5,3/6"
+    },
+    {
+      "chunk": [
+        5,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 235.62,
+      "stable_id": "v023/lot/5,3/7"
+    },
+    {
+      "chunk": [
+        5,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 287.28,
+      "stable_id": "v023/lot/5,3/8"
+    },
+    {
+      "chunk": [
+        5,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 205.92,
+      "stable_id": "v023/lot/5,3/9"
+    },
+    {
+      "chunk": [
+        5,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 92.0,
+      "stable_id": "v025/massing/5_3_02"
+    },
+    {
+      "chunk": [
+        6,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 144.16,
+      "stable_id": "v023/lot/6,3/0"
+    },
+    {
+      "chunk": [
+        6,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 250.98,
+      "stable_id": "v023/lot/6,3/1"
+    },
+    {
+      "chunk": [
+        6,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 344.0,
+      "stable_id": "v023/lot/6,3/2"
+    },
+    {
+      "chunk": [
+        6,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 179.08,
+      "stable_id": "v023/lot/6,3/3"
+    },
+    {
+      "chunk": [
+        6,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 417.3,
+      "stable_id": "v023/lot/6,3/4"
+    },
+    {
+      "chunk": [
+        6,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 149.04,
+      "stable_id": "v023/lot/6,3/5"
+    },
+    {
+      "chunk": [
+        6,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 287.57,
+      "stable_id": "v024/lot/fill/6_3_6"
+    },
+    {
+      "chunk": [
+        6,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 153.72,
+      "stable_id": "v024/lot/fill/6_3_7"
+    },
+    {
+      "chunk": [
+        6,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 290.72,
+      "stable_id": "v024/lot/fill/6_3_8"
+    },
+    {
+      "chunk": [
+        6,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 382.5,
+      "stable_id": "v024/lot/fill/6_3_9"
+    },
+    {
+      "chunk": [
+        6,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 208.8,
+      "stable_id": "v024/lot/fill/6_3_10"
+    },
+    {
+      "chunk": [
+        6,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 306.52,
+      "stable_id": "v024/lot/fill/6_3_11"
+    },
+    {
+      "chunk": [
+        6,
+        3
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 92.0,
+      "stable_id": "v025/massing/6_3_03"
+    },
+    {
+      "chunk": [
+        -2,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 120.91,
+      "stable_id": "v023/lot/-2,-2/0"
+    },
+    {
+      "chunk": [
+        -2,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 118.11,
+      "stable_id": "v023/lot/-2,-2/1"
+    },
+    {
+      "chunk": [
+        -2,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 271.56,
+      "stable_id": "v023/lot/-2,-2/2"
+    },
+    {
+      "chunk": [
+        -2,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 341.0,
+      "stable_id": "v023/lot/-2,-2/3"
+    },
+    {
+      "chunk": [
+        -2,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 248.82,
+      "stable_id": "v023/lot/-2,-2/4"
+    },
+    {
+      "chunk": [
+        -2,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 287.04,
+      "stable_id": "v023/lot/-2,-2/5"
+    },
+    {
+      "chunk": [
+        -2,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 185.22,
+      "stable_id": "v023/lot/-2,-2/6"
+    },
+    {
+      "chunk": [
+        -2,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 81.4,
+      "stable_id": "v025/massing/-2_-2_01"
+    },
+    {
+      "chunk": [
+        -2,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 81.4,
+      "stable_id": "v025/massing/-2_-2_02"
+    },
+    {
+      "chunk": [
+        -2,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 572.85,
+      "stable_id": "v023/lot/-2,0/0"
+    },
+    {
+      "chunk": [
+        -2,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 282.72,
+      "stable_id": "v023/lot/-2,0/1"
+    },
+    {
+      "chunk": [
+        -2,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 446.04,
+      "stable_id": "v023/lot/-2,0/2"
+    },
+    {
+      "chunk": [
+        -2,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 203.2,
+      "stable_id": "v023/lot/-2,0/3"
+    },
+    {
+      "chunk": [
+        -2,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 261.0,
+      "stable_id": "v023/lot/-2,0/4"
+    },
+    {
+      "chunk": [
+        -2,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 221.01,
+      "stable_id": "v023/lot/-2,0/5"
+    },
+    {
+      "chunk": [
+        -2,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 165.12,
+      "stable_id": "v023/lot/-2,0/6"
+    },
+    {
+      "chunk": [
+        -2,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 400.89,
+      "stable_id": "v023/lot/-2,0/7"
+    },
+    {
+      "chunk": [
+        -2,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 132.86,
+      "stable_id": "v023/lot/-2,0/8"
+    },
+    {
+      "chunk": [
+        -2,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 328.52,
+      "stable_id": "v023/lot/-2,0/9"
+    },
+    {
+      "chunk": [
+        -2,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 228.78,
+      "stable_id": "v023/lot/-2,0/10"
+    },
+    {
+      "chunk": [
+        -2,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 113.68,
+      "stable_id": "v023/lot/-2,1/0"
+    },
+    {
+      "chunk": [
+        -2,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 556.85,
+      "stable_id": "v023/lot/-2,1/1"
+    },
+    {
+      "chunk": [
+        -2,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 275.55,
+      "stable_id": "v023/lot/-2,1/2"
+    },
+    {
+      "chunk": [
+        -2,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 206.4,
+      "stable_id": "v023/lot/-2,1/3"
+    },
+    {
+      "chunk": [
+        -2,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 166.88,
+      "stable_id": "v023/lot/-2,1/4"
+    },
+    {
+      "chunk": [
+        -2,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 400.95,
+      "stable_id": "v023/lot/-2,1/5"
+    },
+    {
+      "chunk": [
+        -2,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 120.51,
+      "stable_id": "v023/lot/-2,1/6"
+    },
+    {
+      "chunk": [
+        -2,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 229.1,
+      "stable_id": "v023/lot/-2,1/7"
+    },
+    {
+      "chunk": [
+        -3,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 461.7,
+      "stable_id": "v023/lot/-3,-1/0"
+    },
+    {
+      "chunk": [
+        -3,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 509.6,
+      "stable_id": "v023/lot/-3,-1/1"
+    },
+    {
+      "chunk": [
+        -3,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 307.98,
+      "stable_id": "v023/lot/-3,-1/2"
+    },
+    {
+      "chunk": [
+        -3,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 246.74,
+      "stable_id": "v023/lot/-3,-1/3"
+    },
+    {
+      "chunk": [
+        -3,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 159.96,
+      "stable_id": "v023/lot/-3,-1/4"
+    },
+    {
+      "chunk": [
+        -3,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 117.42,
+      "stable_id": "v023/lot/-3,-1/5"
+    },
+    {
+      "chunk": [
+        -3,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 128.8,
+      "stable_id": "v023/lot/-3,-1/6"
+    },
+    {
+      "chunk": [
+        -3,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 141.11,
+      "stable_id": "v023/lot/-3,-1/7"
+    },
+    {
+      "chunk": [
+        -3,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 311.75,
+      "stable_id": "v023/lot/-3,-1/8"
+    },
+    {
+      "chunk": [
+        -3,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 145.14,
+      "stable_id": "v023/lot/-3,-1/9"
+    },
+    {
+      "chunk": [
+        -3,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 440.0,
+      "stable_id": "v025/landmark/sheung_wan_market_crown"
+    },
+    {
+      "chunk": [
+        -3,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 63.25,
+      "stable_id": "v025/massing/-3_-1_00"
+    },
+    {
+      "chunk": [
+        -3,
+        -1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 55.0,
+      "stable_id": "v025/massing/-3_-1_01"
+    },
+    {
+      "chunk": [
+        -3,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 436.58,
+      "stable_id": "v023/lot/-3,-2/0"
+    },
+    {
+      "chunk": [
+        -3,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 257.42,
+      "stable_id": "v023/lot/-3,-2/1"
+    },
+    {
+      "chunk": [
+        -3,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 367.36,
+      "stable_id": "v023/lot/-3,-2/2"
+    },
+    {
+      "chunk": [
+        -3,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 294.12,
+      "stable_id": "v023/lot/-3,-2/3"
+    },
+    {
+      "chunk": [
+        -3,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 233.45,
+      "stable_id": "v023/lot/-3,-2/4"
+    },
+    {
+      "chunk": [
+        -3,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 481.65,
+      "stable_id": "v023/lot/-3,-2/5"
+    },
+    {
+      "chunk": [
+        -3,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 187.68,
+      "stable_id": "v023/lot/-3,-2/6"
+    },
+    {
+      "chunk": [
+        -3,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 55.0,
+      "stable_id": "v025/massing/-3_-2_00"
+    },
+    {
+      "chunk": [
+        -3,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 63.25,
+      "stable_id": "v025/massing/-3_-2_02"
+    },
+    {
+      "chunk": [
+        -3,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 55.0,
+      "stable_id": "v025/massing/-3_-2_03"
+    },
+    {
+      "chunk": [
+        -3,
+        -2
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 34.5,
+      "stable_id": "v025/massing/-3_-2_04"
+    },
+    {
+      "chunk": [
+        -3,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 360.96,
+      "stable_id": "v023/lot/-3,0/0"
+    },
+    {
+      "chunk": [
+        -3,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 352.8,
+      "stable_id": "v023/lot/-3,0/1"
+    },
+    {
+      "chunk": [
+        -3,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 274.32,
+      "stable_id": "v023/lot/-3,0/2"
+    },
+    {
+      "chunk": [
+        -3,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 205.92,
+      "stable_id": "v023/lot/-3,0/3"
+    },
+    {
+      "chunk": [
+        -3,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 253.44,
+      "stable_id": "v023/lot/-3,0/4"
+    },
+    {
+      "chunk": [
+        -3,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 252.77,
+      "stable_id": "v023/lot/-3,0/5"
+    },
+    {
+      "chunk": [
+        -3,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 207.9,
+      "stable_id": "v023/lot/-3,0/6"
+    },
+    {
+      "chunk": [
+        -3,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 378.87,
+      "stable_id": "v023/lot/-3,0/7"
+    },
+    {
+      "chunk": [
+        -3,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 389.25,
+      "stable_id": "v023/lot/-3,0/8"
+    },
+    {
+      "chunk": [
+        -3,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 173.99,
+      "stable_id": "v023/lot/-3,0/9"
+    },
+    {
+      "chunk": [
+        -3,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 273.36,
+      "stable_id": "v023/lot/-3,1/0"
+    },
+    {
+      "chunk": [
+        -3,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 243.36,
+      "stable_id": "v023/lot/-3,1/1"
+    },
+    {
+      "chunk": [
+        -3,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 269.28,
+      "stable_id": "v023/lot/-3,1/2"
+    },
+    {
+      "chunk": [
+        -3,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 157.95,
+      "stable_id": "v023/lot/-3,1/3"
+    },
+    {
+      "chunk": [
+        -3,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 482.6,
+      "stable_id": "v023/lot/-3,1/4"
+    },
+    {
+      "chunk": [
+        -3,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 267.3,
+      "stable_id": "v023/lot/-3,1/5"
+    },
+    {
+      "chunk": [
+        -3,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 159.6,
+      "stable_id": "v024/lot/fill/-3_1_6"
+    },
+    {
+      "chunk": [
+        -3,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 50.6,
+      "stable_id": "v025/massing/-3_1_00"
+    },
+    {
+      "chunk": [
+        -3,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 44.0,
+      "stable_id": "v025/massing/-3_1_01"
+    },
+    {
+      "chunk": [
+        3,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 131.84,
+      "stable_id": "v023/lot/3,0/0"
+    },
+    {
+      "chunk": [
+        3,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 297.56,
+      "stable_id": "v023/lot/3,0/1"
+    },
+    {
+      "chunk": [
+        3,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 283.72,
+      "stable_id": "v023/lot/3,0/2"
+    },
+    {
+      "chunk": [
+        3,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 194.3,
+      "stable_id": "v024/lot/fill/3_0_3"
+    },
+    {
+      "chunk": [
+        3,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 129.27,
+      "stable_id": "v024/lot/fill/3_0_4"
+    },
+    {
+      "chunk": [
+        3,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 110.24,
+      "stable_id": "v024/lot/fill/3_0_5"
+    },
+    {
+      "chunk": [
+        3,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 305.28,
+      "stable_id": "v024/lot/fill/3_0_6"
+    },
+    {
+      "chunk": [
+        3,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 119.97,
+      "stable_id": "v024/lot/fill/3_0_7"
+    },
+    {
+      "chunk": [
+        3,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 284.7,
+      "stable_id": "v024/lot/fill/3_0_8"
+    },
+    {
+      "chunk": [
+        3,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 30.0,
+      "stable_id": "v025/massing/3_0_02"
+    },
+    {
+      "chunk": [
+        3,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 30.0,
+      "stable_id": "v025/massing/3_0_05"
+    },
+    {
+      "chunk": [
+        3,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 345.92,
+      "stable_id": "v023/lot/3,1/0"
+    },
+    {
+      "chunk": [
+        3,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 354.76,
+      "stable_id": "v023/lot/3,1/1"
+    },
+    {
+      "chunk": [
+        3,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 366.0,
+      "stable_id": "v023/lot/3,1/2"
+    },
+    {
+      "chunk": [
+        3,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 276.36,
+      "stable_id": "v024/lot/fill/3_1_3"
+    },
+    {
+      "chunk": [
+        3,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 344.04,
+      "stable_id": "v024/lot/fill/3_1_4"
+    },
+    {
+      "chunk": [
+        3,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 214.6,
+      "stable_id": "v024/lot/fill/3_1_5"
+    },
+    {
+      "chunk": [
+        3,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 302.51,
+      "stable_id": "v024/lot/fill/3_1_6"
+    },
+    {
+      "chunk": [
+        3,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 183.27,
+      "stable_id": "v024/lot/fill/3_1_7"
+    },
+    {
+      "chunk": [
+        3,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 44.0,
+      "stable_id": "v025/massing/3_1_01"
+    },
+    {
+      "chunk": [
+        3,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 72.16,
+      "stable_id": "v025/massing/3_1_02"
+    },
+    {
+      "chunk": [
+        3,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 44.0,
+      "stable_id": "v025/massing/3_1_03"
+    },
+    {
+      "chunk": [
+        3,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 72.16,
+      "stable_id": "v025/massing/3_1_04"
+    },
+    {
+      "chunk": [
+        3,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 55.0,
+      "stable_id": "v025/massing/3_1_07"
+    },
+    {
+      "chunk": [
+        4,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 334.64,
+      "stable_id": "v023/lot/4,0/0"
+    },
+    {
+      "chunk": [
+        4,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 293.4,
+      "stable_id": "v023/lot/4,0/1"
+    },
+    {
+      "chunk": [
+        4,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 263.9,
+      "stable_id": "v023/lot/4,0/2"
+    },
+    {
+      "chunk": [
+        4,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 316.75,
+      "stable_id": "v024/lot/fill/4_0_3"
+    },
+    {
+      "chunk": [
+        4,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 323.4,
+      "stable_id": "v024/lot/fill/4_0_4"
+    },
+    {
+      "chunk": [
+        4,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 198.17,
+      "stable_id": "v024/lot/fill/4_0_5"
+    },
+    {
+      "chunk": [
+        4,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 55.0,
+      "stable_id": "v025/massing/4_0_00"
+    },
+    {
+      "chunk": [
+        4,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 90.2,
+      "stable_id": "v025/massing/4_0_01"
+    },
+    {
+      "chunk": [
+        4,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 55.0,
+      "stable_id": "v025/massing/4_0_02"
+    },
+    {
+      "chunk": [
+        4,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 90.2,
+      "stable_id": "v025/massing/4_0_03"
+    },
+    {
+      "chunk": [
+        4,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 55.0,
+      "stable_id": "v025/massing/4_0_07"
+    },
+    {
+      "chunk": [
+        4,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 90.2,
+      "stable_id": "v025/massing/4_0_08"
+    },
+    {
+      "chunk": [
+        4,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 422.22,
+      "stable_id": "v023/lot/4,1/1"
+    },
+    {
+      "chunk": [
+        4,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 406.35,
+      "stable_id": "v023/lot/4,1/2"
+    },
+    {
+      "chunk": [
+        4,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 402.05,
+      "stable_id": "v024/lot/fill/4_1_3"
+    },
+    {
+      "chunk": [
+        4,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 405.82,
+      "stable_id": "v024/lot/fill/4_1_4"
+    },
+    {
+      "chunk": [
+        4,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 44.0,
+      "stable_id": "v025/massing/4_1_02"
+    },
+    {
+      "chunk": [
+        4,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 72.16,
+      "stable_id": "v025/massing/4_1_03"
+    },
+    {
+      "chunk": [
+        4,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 55.0,
+      "stable_id": "v025/massing/4_1_07"
+    },
+    {
+      "chunk": [
+        4,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 90.2,
+      "stable_id": "v025/massing/4_1_08"
+    },
+    {
+      "chunk": [
+        4,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 55.0,
+      "stable_id": "v025/massing/4_1_09"
+    },
+    {
+      "chunk": [
+        5,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 336.74,
+      "stable_id": "v023/lot/5,0/0"
+    },
+    {
+      "chunk": [
+        5,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 221.76,
+      "stable_id": "v023/lot/5,0/1"
+    },
+    {
+      "chunk": [
+        5,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 188.94,
+      "stable_id": "v023/lot/5,0/2"
+    },
+    {
+      "chunk": [
+        5,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 348.82,
+      "stable_id": "v024/lot/fill/5_0_3"
+    },
+    {
+      "chunk": [
+        5,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 142.0,
+      "stable_id": "v024/lot/fill/5_0_4"
+    },
+    {
+      "chunk": [
+        5,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 127.65,
+      "stable_id": "v024/lot/fill/5_0_5"
+    },
+    {
+      "chunk": [
+        5,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 147.32,
+      "stable_id": "v024/lot/fill/5_0_6"
+    },
+    {
+      "chunk": [
+        5,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 161.7,
+      "stable_id": "v024/lot/fill/5_0_7"
+    },
+    {
+      "chunk": [
+        5,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 55.0,
+      "stable_id": "v025/massing/5_0_00"
+    },
+    {
+      "chunk": [
+        5,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 90.2,
+      "stable_id": "v025/massing/5_0_01"
+    },
+    {
+      "chunk": [
+        5,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 55.0,
+      "stable_id": "v025/massing/5_0_02"
+    },
+    {
+      "chunk": [
+        5,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 90.2,
+      "stable_id": "v025/massing/5_0_03"
+    },
+    {
+      "chunk": [
+        5,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 90.2,
+      "stable_id": "v025/massing/5_0_04"
+    },
+    {
+      "chunk": [
+        5,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 90.2,
+      "stable_id": "v025/massing/5_0_05"
+    },
+    {
+      "chunk": [
+        5,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 30.0,
+      "stable_id": "v025/massing/5_0_07"
+    },
+    {
+      "chunk": [
+        5,
+        0
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 49.2,
+      "stable_id": "v025/massing/5_0_08"
+    },
+    {
+      "chunk": [
+        5,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 306.68,
+      "stable_id": "v023/lot/5,1/0"
+    },
+    {
+      "chunk": [
+        5,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 277.83,
+      "stable_id": "v023/lot/5,1/2"
+    },
+    {
+      "chunk": [
+        5,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 192.2,
+      "stable_id": "v024/lot/fill/5_1_3"
+    },
+    {
+      "chunk": [
+        5,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 331.15,
+      "stable_id": "v024/lot/fill/5_1_4"
+    },
+    {
+      "chunk": [
+        5,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 365.72,
+      "stable_id": "v024/lot/fill/5_1_5"
+    },
+    {
+      "chunk": [
+        5,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 281.99,
+      "stable_id": "v024/lot/fill/5_1_6"
+    },
+    {
+      "chunk": [
+        5,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 44.0,
+      "stable_id": "v025/massing/5_1_02"
+    },
+    {
+      "chunk": [
+        5,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 72.16,
+      "stable_id": "v025/massing/5_1_03"
+    },
+    {
+      "chunk": [
+        5,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 44.0,
+      "stable_id": "v025/massing/5_1_04"
+    },
+    {
+      "chunk": [
+        5,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 72.16,
+      "stable_id": "v025/massing/5_1_05"
+    },
+    {
+      "chunk": [
+        5,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 48.0,
+      "stable_id": "v025/massing/5_1_07"
+    },
+    {
+      "chunk": [
+        5,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 65.6,
+      "stable_id": "v025/massing/5_1_08"
+    },
+    {
+      "chunk": [
+        5,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 65.6,
+      "stable_id": "v025/massing/5_1_09"
+    },
+    {
+      "chunk": [
+        6,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 405.15,
+      "stable_id": "v023/lot/6,1/0"
+    },
+    {
+      "chunk": [
+        6,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 297.85,
+      "stable_id": "v023/lot/6,1/1"
+    },
+    {
+      "chunk": [
+        6,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 377.36,
+      "stable_id": "v023/lot/6,1/2"
+    },
+    {
+      "chunk": [
+        6,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 327.24,
+      "stable_id": "v023/lot/6,1/3"
+    },
+    {
+      "chunk": [
+        6,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 399.5,
+      "stable_id": "v024/lot/fill/6_1_4"
+    },
+    {
+      "chunk": [
+        6,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 380.88,
+      "stable_id": "v024/lot/fill/6_1_5"
+    },
+    {
+      "chunk": [
+        6,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 337.08,
+      "stable_id": "v024/lot/fill/6_1_6"
+    },
+    {
+      "chunk": [
+        6,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 72.16,
+      "stable_id": "v025/massing/6_1_00"
+    },
+    {
+      "chunk": [
+        6,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 72.16,
+      "stable_id": "v025/massing/6_1_01"
+    },
+    {
+      "chunk": [
+        6,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 44.0,
+      "stable_id": "v025/massing/6_1_05"
+    },
+    {
+      "chunk": [
+        6,
+        1
+      ],
+      "clipped_m2": 0.0,
+      "contract_plot_m2": 0.0,
+      "doors_in_lanes": 0,
+      "doors_recorded": 0,
+      "reason": "replaced_by_parcel",
+      "recorded_frontage_m": 0.0,
+      "recorded_m2": 72.16,
+      "stable_id": "v025/massing/6_1_06"
+    }
+  ],
+  "source": "compiled output: compile_city + the patched chunk-plan replay (release path, no pilot)",
+  "totals": {
+    "blank_frontage_after_m": 0.0,
+    "blank_frontage_before_m": 2164.3977,
+    "blank_union_m": 1221.8457,
+    "block_frontage_coverage": 0.6564,
+    "block_frontage_covered_m": 2334.0317,
+    "block_frontage_m": 3555.8774,
+    "blocks": 34,
+    "build_errors": 0,
+    "clipped_triangles": 162709,
+    "coverage": 0.5545,
+    "doors": 115,
+    "doors_dropped": 0,
+    "doors_in_lanes": 0,
+    "doors_moved": 0,
+    "doors_recorded": 115,
+    "first_errors": [],
+    "frontage_m": 2164.3977,
+    "generated_owners_built": 208,
+    "legacy_owners": 396,
+    "owners": 210,
+    "parcel_m2": 64511.2578,
+    "plot_m2": 116350.0,
+    "recorded_doors_in_lanes": 0,
+    "recorded_doors_in_lanes_kept": 0,
+    "skipped_owners": 393,
+    "triangles_in_lanes": 0
+  },
+  "worst_chunk": {
+    "chunk": [
+      -2,
+      0
+    ],
+    "delta_high": 21533,
+    "district": "sheung_wan",
+    "high_after": 23609,
+    "high_batches_after": 6,
+    "high_before": 2076,
+    "hlod_after": 1408,
+    "hlod_before": 1116
+  },
+  "worst_five": [
+    {
+      "chunk": [
+        -2,
+        0
+      ],
+      "delta_high": 21533,
+      "district": "sheung_wan",
+      "high_after": 23609,
+      "high_batches_after": 6,
+      "high_before": 2076,
+      "hlod_after": 1408,
+      "hlod_before": 1116
+    },
+    {
+      "chunk": [
+        1,
+        -1
+      ],
+      "delta_high": 22249,
+      "district": "admiralty",
+      "high_after": 23245,
+      "high_batches_after": 6,
+      "high_before": 996,
+      "hlod_after": 1408,
+      "hlod_before": 908
+    },
+    {
+      "chunk": [
+        4,
+        1
+      ],
+      "delta_high": 10468,
+      "district": "wan_chai",
+      "high_after": 18111,
+      "high_batches_after": 6,
+      "high_before": 7643,
+      "hlod_after": 1090,
+      "hlod_before": 898
+    },
+    {
+      "chunk": [
+        -3,
+        2
+      ],
+      "delta_high": 13115,
+      "district": "mid_levels",
+      "high_after": 15155,
+      "high_batches_after": 6,
+      "high_before": 2040,
+      "hlod_after": 1092,
+      "hlod_before": 1128
+    },
+    {
+      "chunk": [
+        5,
+        1
+      ],
+      "delta_high": 8447,
+      "district": "wan_chai",
+      "high_after": 13112,
+      "high_batches_after": 6,
+      "high_before": 4665,
+      "hlod_after": 1052,
+      "hlod_before": 1044
+    }
+  ]
+}

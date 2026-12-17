@@ -2026,6 +2026,12 @@ pub struct FrontageRecord {
     pub polygon: Vec<[f32; 2]>,
     pub frontage_edge: Option<usize>,
     pub frontage_length_m: f32,
+    /// Authored street-facing run on `frontage_edge`, as `[start_m, end_m]`
+    /// measured from the edge's first vertex.  `None` means the publisher
+    /// supplied no run: consumers must not infer a dressed length from the edge
+    /// (W2 derives one from the stated contract-plot/street adjacency rule and
+    /// records it on the build, never in this field).
+    pub run_interval_m: Option<[f32; 2]>,
     /// Edge length exposed to a lane or public space; drives the detail rank.
     pub public_frontage_m: f32,
     pub street: Option<StreetAnchor>,
@@ -2055,6 +2061,7 @@ impl FrontageRecord {
             "polygon": self.polygon.iter().map(|[x, z]| q2(*x, *z)).collect::<Vec<_>>(),
             "frontage_edge": self.frontage_edge,
             "frontage_length_m": q(self.frontage_length_m),
+            "run_interval_m": self.run_interval_m.map(|[lo, hi]| json!([q(lo), q(hi)])),
             "public_frontage_m": q(self.public_frontage_m),
             "street": self.street.as_ref().map(|street| json!({
                 "street_id": street.street_id,
@@ -2588,6 +2595,7 @@ fn generated_frontage_record(
         polygon: ring.iter().map(|point| [point.x, point.y]).collect(),
         frontage_edge,
         frontage_length_m: frontage_length,
+        run_interval_m: None,
         public_frontage_m: if kind == FrontageKind::Frontage {
             frontage_length
         } else {
@@ -2709,6 +2717,7 @@ fn frozen_slice_records(districts: &DistrictCompile) -> Vec<FrontageRecord> {
             polygon: ring.iter().map(|point| [point.x, point.y]).collect(),
             frontage_edge: Some(edge),
             frontage_length_m: frontage_length,
+            run_interval_m: None,
             public_frontage_m: frontage_length,
             street: anchor,
             support,
