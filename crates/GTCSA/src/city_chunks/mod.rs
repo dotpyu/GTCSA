@@ -25,6 +25,7 @@ pub mod kit_w3;
 pub mod massing_proto;
 #[cfg(test)]
 pub mod pilot;
+pub mod slice_build;
 pub mod street_net;
 
 use std::path::PathBuf;
@@ -213,9 +214,15 @@ pub fn building_lots_json() -> &'static str {
 /// clearance checks.
 pub fn building_lot_aabbs() -> Vec<Aabb> {
     let world = district_plan::compile();
+    let slice = slice_build::compile_slice(&world);
     let mut out = Vec::new();
     for chunk in building_lots().generated_chunks() {
         for lot in world.buildings_of((chunk.cx, chunk.cz)) {
+            // v0.2.7 W1 O1: the frozen slice owners replace their legacy lots,
+            // so queries see the new massing instead of a stale envelope.
+            if slice.is_legacy(&lot.stable_id) {
+                continue;
+            }
             let (sin, cos) = lot.yaw_rad.sin_cos();
             let hx = lot.size.x.abs() * 0.5;
             let hz = lot.size.y.abs() * 0.5;
@@ -228,6 +235,12 @@ pub fn building_lot_aabbs() -> Vec<Aabb> {
                 Vec3::new(ex, half_y, ez),
             ));
         }
+    }
+    // The minimap shows the two slice owners where their legacy lots were.
+    for owner in &slice.owners {
+        let center = (owner.massing_min + owner.massing_max) * 0.5;
+        let half = (owner.massing_max - owner.massing_min) * 0.5;
+        out.push(Aabb::from_center_half(center, half.max(Vec3::splat(0.5))));
     }
     out
 }
@@ -267,6 +280,7 @@ pub struct ExpansionCollider {
 /// two metres so there is no moat between Central and the expansion.
 pub fn expansion_colliders() -> Vec<ExpansionCollider> {
     let world = district_plan::compile();
+    let slice = slice_build::compile_slice(&world);
     let mut out = Vec::new();
     for (center, half) in geography::city_ground_rects() {
         out.push(ExpansionCollider {
@@ -303,6 +317,10 @@ pub fn expansion_colliders() -> Vec<ExpansionCollider> {
     }
     for chunk in building_lots().generated_chunks() {
         for lot in world.buildings_of((chunk.cx, chunk.cz)) {
+            // v0.2.7 W1 O1: the frozen slice proxies replace these envelopes.
+            if slice.is_legacy(&lot.stable_id) {
+                continue;
+            }
             let (sin, cos) = lot.yaw_rad.sin_cos();
             let hx = lot.size.x.abs() * 0.5;
             let hz = lot.size.y.abs() * 0.5;
@@ -318,6 +336,8 @@ pub fn expansion_colliders() -> Vec<ExpansionCollider> {
             });
         }
     }
+    // Collision massing of the two frozen slice owners.
+    out.extend(slice.colliders.iter().copied());
     out
 }
 
@@ -452,6 +472,10 @@ fn pilot_claims(center: Vec2) -> bool {
 /// falls back to the unchanged v0.2.3 base document.
 pub fn city_chunk_plans() -> Vec<CityChunkPlan> {
     let world = district_plan::compile();
+    // v0.2.7 W1 O1: the frozen slice owners replace their legacy generated lots
+    // by stable id (never by overlay), so the two contract parcels stop being
+    // drawn by the position-derived archetype path.
+    let slice = slice_build::compile_slice(&world);
     // The W3 pilot is verification scaffolding compiled only by the test build:
     // when it is present, the four kit parcels own that ground and the generated
     // lots underneath them are suppressed instead of growing through the new
@@ -463,7 +487,7 @@ pub fn city_chunk_plans() -> Vec<CityChunkPlan> {
             let lots: Vec<LotSpec> = world
                 .buildings_of(coord)
                 .into_iter()
-                .filter(|lot| !pilot_claims(lot.center))
+                .filter(|lot| !pilot_claims(lot.center) && !slice.is_legacy(&lot.stable_id))
                 .map(|lot| {
                     let archetype = match lot.kind {
                         district_plan::PlanLotKind::Building(archetype) => archetype,
@@ -498,19 +522,21 @@ pub fn city_chunk_plans() -> Vec<CityChunkPlan> {
                     district_plan::PlanLotKind::Building(_) => None,
                 })
                 .collect();
+            let mut mesh = build_chunk_mesh_with_content(
+                chunk.cx,
+                chunk.cz,
+                &lots,
+                &content,
+                chunk.building_lots == 0,
+            );
+            let slice_owners = slice.apply(&mut mesh, chunk.cx, chunk.cz);
             Some(CityChunkPlan {
                 cx: chunk.cx,
                 cz: chunk.cz,
                 district: chunk.district.clone(),
-                lot_count: lots.len(),
+                lot_count: lots.len() + slice_owners,
                 waterfront: chunk.building_lots == 0,
-                mesh: build_chunk_mesh_with_content(
-                    chunk.cx,
-                    chunk.cz,
-                    &lots,
-                    &content,
-                    chunk.building_lots == 0,
-                ),
+                mesh,
             })
         })
         .collect()
@@ -1347,11 +1373,13 @@ mod tests {
                 plan.cz,
                 plan.mesh.hlod_tris()
             );
+            // Buildings may overhang a chunk edge; the frozen slice's 64 m
+            // megablock crosses x = 640 and reaches 40 m into the next chunk.
             assert!(
-                plan.mesh.aabb.min.x >= -32.0
-                    && plan.mesh.aabb.min.z >= -32.0
-                    && plan.mesh.aabb.max.x <= CITY_CHUNK_SIZE_M + 32.0
-                    && plan.mesh.aabb.max.z <= CITY_CHUNK_SIZE_M + 32.0,
+                plan.mesh.aabb.min.x >= -64.0
+                    && plan.mesh.aabb.min.z >= -64.0
+                    && plan.mesh.aabb.max.x <= CITY_CHUNK_SIZE_M + 64.0
+                    && plan.mesh.aabb.max.z <= CITY_CHUNK_SIZE_M + 64.0,
                 "chunk ({},{}) aabb {:?}",
                 plan.cx,
                 plan.cz,

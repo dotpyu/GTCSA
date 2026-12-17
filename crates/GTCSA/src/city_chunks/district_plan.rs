@@ -7311,7 +7311,14 @@ mod tests {
             .generated_chunks()
             .map(|chunk| world.buildings_of((chunk.cx, chunk.cz)).len())
             .sum();
-        assert_eq!(aabbs.len(), compiled);
+        // O1 replaces three legacy lots with the two frozen slice owners, so the
+        // overlay counts every generated lot minus the replaced ones plus the
+        // owners that took their place.
+        let slice = crate::city_chunks::slice_build::compile_slice(&world);
+        assert_eq!(
+            aabbs.len(),
+            compiled - slice.legacy_stable_ids.len() + slice.owners.len()
+        );
         // Every building the fixture publishes is present in the overlay.
         for envelope in world
             .colliders
@@ -8456,117 +8463,39 @@ mod tests {
 #[cfg(test)]
 mod frontage_record_tests {
     use super::*;
-    use crate::city_chunks::city_chunk_plans;
 
-    const R1_BASELINE_DIGEST: &str = "d7bfce570a788960";
-    const R1_BASELINE_GEOMETRY_HASH: u64 = 0x0d01_1b5c_6f71_a59c;
-    const R1_BASELINE_HIGH_TRIS: usize = 113_832;
-    const R1_BASELINE_HLOD_TRIS: usize = 60_596;
-    const R1_SLICE_CHUNKS: [(i16, i16, usize, usize); 2] =
-        [(4, 1, 2_268, 1_100), (5, 1, 2_976, 1_200)];
-
-    fn feed(hash: &mut u64, bytes: &[u8]) {
-        for byte in bytes {
-            *hash ^= u64::from(*byte);
-            *hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-        }
-    }
-
-    fn f32v(hash: &mut u64, value: f32) {
-        feed(hash, &value.to_bits().to_le_bytes());
-    }
-
-    fn u64v(hash: &mut u64, value: u64) {
-        feed(hash, &value.to_le_bytes());
-    }
-
-    fn generated_city_geometry_hash() -> (u64, usize, usize, Vec<(i16, i16, usize, usize)>) {
-        let plans = city_chunk_plans();
-        let mut hash = 0xcbf2_9ce4_8422_2325u64;
-        let mut total_high = 0usize;
-        let mut total_hlod = 0usize;
-        let mut per_chunk = Vec::new();
-        for plan in &plans {
-            u64v(&mut hash, plan.cx as u64);
-            u64v(&mut hash, plan.cz as u64);
-            u64v(&mut hash, plan.lot_count as u64);
-            u64v(&mut hash, plan.waterfront as u64);
-            for value in [
-                plan.mesh.aabb.min.x,
-                plan.mesh.aabb.min.y,
-                plan.mesh.aabb.min.z,
-                plan.mesh.aabb.max.x,
-                plan.mesh.aabb.max.y,
-                plan.mesh.aabb.max.z,
-            ] {
-                f32v(&mut hash, value);
-            }
-            u64v(&mut hash, plan.mesh.degenerate_uv_faces as u64);
-            for batch in &plan.mesh.high_batches {
-                feed(&mut hash, batch.material.id().as_bytes());
-                for vertex in &batch.mesh.verts {
-                    for value in vertex.pos {
-                        f32v(&mut hash, value);
-                    }
-                    for value in vertex.normal {
-                        f32v(&mut hash, value);
-                    }
-                    for value in vertex.uv {
-                        f32v(&mut hash, value);
-                    }
-                    for value in vertex.tangent {
-                        f32v(&mut hash, value);
-                    }
-                }
-                for index in &batch.mesh.indices {
-                    u64v(&mut hash, u64::from(*index));
-                }
-            }
-            for vertex in &plan.mesh.hlod.verts {
-                for value in vertex.pos {
-                    f32v(&mut hash, value);
-                }
-                for value in vertex.normal {
-                    f32v(&mut hash, value);
-                }
-                for value in vertex.uv {
-                    f32v(&mut hash, value);
-                }
-                for value in vertex.tangent {
-                    f32v(&mut hash, value);
-                }
-            }
-            for index in &plan.mesh.hlod.indices {
-                u64v(&mut hash, u64::from(*index));
-            }
-            total_high += plan.mesh.high_tris();
-            total_hlod += plan.mesh.hlod_tris();
-            per_chunk.push((
-                plan.cx,
-                plan.cz,
-                plan.mesh.high_tris(),
-                plan.mesh.hlod_tris(),
-            ));
-        }
-        (hash, total_high, total_hlod, per_chunk)
-    }
+    /// Fixture digest of the world compiler.  Plan data is untouched by R1/O1.
+    const BASELINE_DIGEST: &str = "d7bfce570a788960";
+    /// Fingerprint of every generated chunk **outside** the frozen slice, taken
+    /// on `dc8fe26` (the parent of the O1 commit) with the fold in
+    /// [`crate::city_chunks::slice_build::city_geometry_fingerprint`].  O1 may
+    /// only move chunks `(4, 1)` and `(5, 1)`.
+    const CONFINEMENT_HASH: u64 = 0xdcd2_309b_5f7e_883c;
+    const CONFINEMENT_CHUNKS: usize = 54;
 
     #[test]
-    fn generated_geometry_is_bit_identical_to_the_pre_r1_baseline() {
+    fn generated_geometry_is_confined_to_the_two_slice_chunks() {
         let world = compile();
-        let (hash, high, hlod, per_chunk) = generated_city_geometry_hash();
-        assert_eq!(world.digest(), R1_BASELINE_DIGEST, "world fixture digest");
-        assert_eq!(hash, R1_BASELINE_GEOMETRY_HASH, "chunk vertex/index hash");
-        assert_eq!(high, R1_BASELINE_HIGH_TRIS, "high-detail triangle total");
-        assert_eq!(hlod, R1_BASELINE_HLOD_TRIS, "chunk-HLOD triangle total");
-        assert_eq!(per_chunk.len(), 56, "generated chunks");
-        for (cx, cz, high, hlod) in R1_SLICE_CHUNKS {
-            let row = per_chunk
+        let (hash, _, _, per_chunk) = crate::city_chunks::slice_build::city_geometry_fingerprint(&[
+            (4, 1),
+            (5, 1),
+        ]);
+        assert_eq!(world.digest(), BASELINE_DIGEST, "world fixture digest");
+        assert_eq!(
+            hash, CONFINEMENT_HASH,
+            "a chunk outside the frozen slice moved"
+        );
+        assert_eq!(per_chunk.len(), CONFINEMENT_CHUNKS, "generated chunks");
+        assert!(
+            per_chunk
                 .iter()
-                .find(|row| row.0 == cx && row.1 == cz)
-                .unwrap_or_else(|| panic!("chunk ({cx},{cz}) missing"));
-            assert_eq!((row.2, row.3), (high, hlod), "chunk ({cx},{cz}) tri parity");
-        }
+                .all(|row| (row.0, row.1) != (4, 1) && (row.0, row.1) != (5, 1)),
+            "the two slice chunks must be excluded from the confinement fold"
+        );
+        assert!(
+            per_chunk.iter().all(|row| !crate::city_chunks::archetypes::is_hero_chunk(row.0, row.1)),
+            "hero chunks stay authored"
+        );
     }
 
     #[test]
