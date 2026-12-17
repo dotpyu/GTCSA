@@ -227,11 +227,22 @@ if [[ $FRESH_CHECKOUT -eq 1 ]]; then
         echo "gate_package: --fresh-checkout needs git on PATH" >&2
         exit 2
     fi
-    if [[ -n "$(git -C "$ROOT_DIR" status --porcelain --untracked-files=no)" ]]; then
+    # The build cannot see the working tree at all (it comes from `git archive
+    # HEAD`), so the guard only refuses a tree whose tracked content differs from
+    # the commit -- except for captures/: the unit suite rewrites that evidence
+    # directory on every run, and on a rasterizer other than the one that
+    # produced the committed bytes those PNGs legitimately differ. Captures never
+    # reach the build, so they cannot make this run describe a different commit.
+    dirty="$(git -C "$ROOT_DIR" status --porcelain --untracked-files=no \
+        | grep -vE '^.. captures/' || true)"
+    if [[ -n "$dirty" ]]; then
         echo "gate_package: FAIL - --fresh-checkout requires a clean tracked working tree" >&2
         echo "gate_package: commit or stash first; the run must correspond to a commit" >&2
-        git -C "$ROOT_DIR" status --short --untracked-files=no | sed 's/^/         /' >&2
+        printf '%s\n' "$dirty" | sed 's/^/         /' >&2
         exit 1
+    fi
+    if [[ -n "$(git -C "$ROOT_DIR" status --porcelain --untracked-files=no -- captures)" ]]; then
+        echo "gate_package: note - ignoring regenerated capture evidence under captures/"
     fi
     FRESH_DIR="$(mktemp -d "${TMPDIR:-/tmp}/gtcsa-fresh.XXXXXX")" || {
         echo "gate_package: cannot create the fresh export directory" >&2
