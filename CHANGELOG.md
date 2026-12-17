@@ -2,6 +2,50 @@
 
 All notable changes to GTCSA. Dates are the integration dates recorded in the repository.
 
+## v0.2.7 — Five detailed districts and a parcelized city
+
+Prepared as version **0.2.7**: `Cargo.toml` and every workspace member in `Cargo.lock` read
+`0.2.7`. The annotated tag `v0.2.7` and its GitHub Release are cut on the final commit after
+QA's verdict; nothing is deployed and no full release gate has run on this tree yet. The
+release candidate is `ac07509`, built as `f3c4ca4` → districts `a483b5d` → sections `667228c`
+→ generator `32dbc51` → pins/fixture `9a73360` → district pins `8df9598` → host-stable
+`ac07509`. The merge chain, gate ledger, tables and carried risks are published in
+[docs/v0.2.7-release-evidence.md](docs/v0.2.7-release-evidence.md).
+
+### Districts
+
+- **Five detailed districts** — Sheung Wan, Central, Admiralty, Wan Chai and Mid-Levels —
+  compile from their door and frontage records into the single city plan. The five district
+  verifiers report **3,138 checks, 0 failed**.
+
+### City generation
+
+- **Parcelized city.** The generator builds **34 blocks / 210 owners** from frontage records,
+  with **65.64% frontage coverage**, **1,221.85 m** of blank frontage and **zero geometry in
+  lanes**. Two accepted exceptions are documented below.
+- **Street sections.** Sampled sections retire lanes with an all-or-nothing rule over every
+  2 m sample: **43 of 778** lanes are retired, lane 87 is meshed, and the section asphalt,
+  paving, kerb and 0.26 m far ground share the existing road submissions.
+- **World fixture.** Regenerated to SHA-256 `afff9b02…`, digest `260db3be87213efb`, with
+  **81 entrances** and counts 404 ledger / 219 lots / 10 sockets / 68 spans / 2 bands.
+  `spines.json#as_built` and the capture index point at the same fixture.
+- **Host-stable confinement test.** The old f32-bit fold is replaced by a structural
+  per-chunk baseline: 54 non-slice chunks compared by vertex count, index count, material-id
+  set and AABB rounded to 10 mm. The float fold remains an informational log line and is not
+  asserted, so hosts with different math libraries agree on the invariant.
+
+### Accepted exceptions
+
+`wan_chai:4_0` and `wan_chai:5_0` produce zero owners because their contract plot sits entirely under a released carriageway — a plan-data defect, not a generator defect; 22 of 34 blocks sit below 60% plot coverage, dominated by lane subtraction, and are named in W1's doc. Overall: 210 owners, frontage covered 65.64%, blank 1,221.85 m, zero geometry in lanes.
+
+### Gates
+
+- Wave gate `tools/gate_wave.sh --base 667228c`: **12/12**, PASS.
+- `city_chunks::` **195 passed / 0 failed / 1 ignored**, `metamap::` 57/0,
+  `lane_graph::` 11/0; the plan validator and exporter are byte-stable across two runs.
+- The full release gate (`tools/gate_full.sh` via `tools/gate_release.sh`) runs on the final
+  commit after QA's audit; it has not run on this pre-release tree.
+
 ## v0.2.6 — One city plan, five playable districts
 
 Released as version **0.2.6**: `Cargo.toml` and every workspace member in `Cargo.lock` read

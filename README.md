@@ -264,6 +264,19 @@ deleted, renamed or `#[ignore]`d to make either tier green; the workspace totals
 in `tools/gate_full.sh` are still asserted exactly
 ([policy and wave-gate scope](docs/gate-test-selection.md#8-v027-standing-policy-wave-gate-between-waves-release-gate-pre-release)).
 
+**v0.2.7 release status.** The release is version **0.2.7** (`Cargo.toml` and every
+workspace member in `Cargo.lock`). The final commit `ac07509` is the release candidate:
+districts `a483b5d`, sections `667228c`, generator `32dbc51`, pins/fixture `9a73360`,
+district pins `8df9598`, host-stable `ac07509`. The annotated tag `v0.2.7` and its GitHub
+Release are cut on that commit after QA's verdict; nothing is deployed. The evidence
+document — merge chain, gate ledger, fixture/digest tables, accepted exceptions and carried
+risks (GPU-only evidence, untested audio, the two zero-owner Wan Chai blocks, the 2.7×
+triangle budget, and the police-car/Bearcat licence blocking public asset redistribution) —
+is [docs/v0.2.7-release-evidence.md](docs/v0.2.7-release-evidence.md). `tools/gate_wave.sh`
+is the between-wave tier used on this tree; `tools/gate_full.sh` (aliased by
+`tools/gate_release.sh`) is the pre-release/final-tree gate and does not run until QA's
+verdict is in.
+
 **v0.2.6 release status.** The release is version **0.2.6** (`Cargo.toml` and every workspace
 member in `Cargo.lock`), tagged `v0.2.6` on `main` with a GitHub Release built from the
 CHANGELOG section. The release candidate is the `v026/w4-integration` tree (Wave 3
