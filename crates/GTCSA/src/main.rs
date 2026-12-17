@@ -30,6 +30,7 @@ mod runtime_paths;
 mod state;
 #[cfg(test)]
 mod v023_integration_tests;
+mod v027_overlay;
 mod vehicle_glb;
 mod vehicles;
 mod weapons;
@@ -436,6 +437,13 @@ struct GameApp {
     editor_mesh: usize,
     /// Flat material bound by every editor proxy draw.
     editor_material: usize,
+    /// v0.2.7 W1 development overlay flags; `None` unless `--v027-overlay*` is
+    /// on the command line, so the release user path never runs it.
+    v027: Option<crate::v027_overlay::OverlayArgs>,
+    /// Live overlay scene, built lazily and rebuilt when the eye moves.
+    v027_runtime: Option<crate::v027_overlay::Runtime>,
+    /// Last second a live reticle line was printed.
+    v027_last_pick_s: f32,
 }
 
 /// Heat floor the host pins while a low-heat encounter legitimately holds a
@@ -1054,6 +1062,35 @@ impl GameApp {
             None
         };
 
+        // v0.2.7 W1: development-only pick/overlay. Off unless a `--v027-overlay*`
+        // flag is present; it never changes the drawn frame except through the
+        // explicit group toggles.
+        let v027 = crate::v027_overlay::OverlayArgs::parse(&args);
+        if let Some(overlay) = &v027 {
+            println!(
+                "[v027-overlay] development-only overlay build_sha={} hide={} pick={} cpu={} capture={}",
+                crate::v027_overlay::BUILD_SHA,
+                if overlay.hide.is_empty() {
+                    "none".to_string()
+                } else {
+                    overlay
+                        .hide
+                        .hidden()
+                        .iter()
+                        .map(|group| group.id())
+                        .collect::<Vec<_>>()
+                        .join("+")
+                },
+                overlay.pick,
+                overlay.cpu,
+                overlay
+                    .capture_dir
+                    .as_ref()
+                    .map(|dir| dir.display().to_string())
+                    .unwrap_or_else(|| "none".to_string()),
+            );
+        }
+
         // Automated screenshot runs bypass the splash so existing capture
         // tooling keeps producing in-game frames.
         let mut menu = SplashMenu::new();
@@ -1237,6 +1274,9 @@ impl GameApp {
             editor_mesh: usize::MAX,
             editor_material: 0,
             district_selector,
+            v027,
+            v027_runtime: None,
+            v027_last_pick_s: f32::NEG_INFINITY,
         };
         // The stored outfit seeds the local player; profiles written before
         // v0.2.3 fall back to the default cap + courier backpack look.
@@ -6893,6 +6933,26 @@ impl GameApp {
         if let Some(city) = &self.city_map {
             city.append_world_draws(&mut world_draws);
         }
+        // v0.2.7 W1 group toggles: draw-submission level, only when a group was
+        // explicitly hidden on the command line.
+        if let Some(overlay) = self.v027.as_ref()
+            && !overlay.hide.is_empty()
+            && let Some(city) = self.city_map.as_ref()
+        {
+            let dropped = crate::v027_overlay::filter_draws(&mut world_draws, city, overlay.hide);
+            if self.warmup_frames <= 1 {
+                println!(
+                    "[v027-overlay] hid {dropped} city submissions for groups={}",
+                    overlay
+                        .hide
+                        .hidden()
+                        .iter()
+                        .map(|group| group.id())
+                        .collect::<Vec<_>>()
+                        .join("+")
+                );
+            }
+        }
         self.perf.stage_end();
         self.perf.set_gauge(
             Gauge::ChunksResident,
@@ -7325,6 +7385,25 @@ impl GameApp {
         let cam_fwd = view_inv.transform_vector3(Vec3::NEG_Z).normalize();
         let cam_right = view_inv.transform_vector3(Vec3::X).normalize();
         let cam_up = view_inv.transform_vector3(Vec3::Y).normalize();
+        // v0.2.7 W1 live reticle read-out. Development only: the overlay is opt-in,
+        // and the read-out is rate-limited so a recording run stays readable.
+        if let Some(overlay) = self.v027.as_ref()
+            && overlay.pick
+            && self.timestep.total_sim_time - self.v027_last_pick_s >= 1.0
+        {
+            self.v027_last_pick_s = self.timestep.total_sim_time;
+            let fov_deg = 2.0 * (1.0 / proj.y_axis.y).atan().to_degrees();
+            let yaw = (-cam_fwd.x).atan2(-cam_fwd.z);
+            let pitch = cam_fwd.y.clamp(-1.0, 1.0).asin();
+            crate::v027_overlay::tick(
+                overlay,
+                &mut self.v027_runtime,
+                cam.pos,
+                yaw,
+                pitch,
+                fov_deg,
+            );
+        }
         let spot = if self.flashlight_on {
             Some(SpotLight {
                 pos: cam_pos - Vec3::Y * 0.10,
@@ -7784,6 +7863,28 @@ impl GameApp {
                     &vm_draws,
                     std::path::Path::new(out_path),
                 );
+                // v0.2.7 W1: write the matched owner/albedo/edge passes and the
+                // capture manifest for this exact frame. The engine PNG above is
+                // the beauty slot; all passes share this pose.
+                if let Some(overlay) = self.v027.as_ref()
+                    && let Some(capture_dir) = overlay.capture_dir.as_ref()
+                {
+                    let fov_deg = 2.0 * (1.0 / proj.y_axis.y).atan().to_degrees();
+                    let yaw = (-cam_fwd.x).atan2(-cam_fwd.z);
+                    let pitch = cam_fwd.y.clamp(-1.0, 1.0).asin();
+                    if let Err(err) = crate::v027_overlay::gpu_capture(
+                        overlay,
+                        &mut self.v027_runtime,
+                        cam_pos,
+                        yaw,
+                        pitch,
+                        fov_deg,
+                        Some(std::path::Path::new(out_path)),
+                        capture_dir,
+                    ) {
+                        eprintln!("[v027-overlay] {err}");
+                    }
+                }
                 // Draw-call proxy for automated quality captures.
                 println!("[font] {}", renderer.hud.font_report());
                 println!(
@@ -13173,6 +13274,15 @@ fn main() {
                 std::process::exit(2);
             }
         }
+    }
+    // v0.2.7 W1: headless development overlay. `--v027-overlay-cpu` records the
+    // owner/albedo/edge passes and the manifest before any window or GPU work, so
+    // a machine without an adapter can still produce the owner evidence.
+    let v027_args: Vec<String> = std::env::args().collect();
+    if let Some(overlay) = v027_overlay::OverlayArgs::parse(&v027_args)
+        && overlay.cpu
+    {
+        std::process::exit(v027_overlay::run_cpu(&overlay));
     }
     let event_loop = EventLoop::new().expect("create event loop");
     event_loop.set_control_flow(ControlFlow::Poll);
