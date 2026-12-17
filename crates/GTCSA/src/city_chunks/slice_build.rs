@@ -90,6 +90,28 @@ pub struct SliceDoorBuild {
     pub surface_y: f32,
     /// `[min_x, min_z, max_x, max_z]` of the pad plus surface the door reaches.
     pub approach_xz: [f32; 4],
+    /// Emitted sill between the opening and the build-to line (empty when the
+    /// door already stands on the line).
+    pub threshold_polygon: Vec<Vec2>,
+    /// The walk the threshold joins.
+    pub surface_polygon: Vec<Vec2>,
+}
+
+/// One walkable surface the slice actually emits (sidewalk, sill or terrace).
+#[derive(Clone, Debug)]
+pub struct SliceWalkSurface {
+    pub id: String,
+    /// `sidewalk`, `threshold_sill` or `upper_walk`.
+    pub role: &'static str,
+    /// Facade material id the surface is drawn with.
+    pub material_family: &'static str,
+    /// `footpath` or `terrace`.
+    pub support: &'static str,
+    pub level_y_m: f32,
+    /// Emitted rectangle corners in world XZ, ring order.
+    pub polygon: Vec<Vec2>,
+    pub area_m2: f32,
+    pub chunks: Vec<(i16, i16)>,
 }
 
 /// One frozen slice owner, built at high detail from its record.
@@ -126,6 +148,8 @@ pub struct SliceOwnerBuild {
     /// `[min_x, min_z, max_x, max_z]` of the chunk HLOD proxy boxes.
     pub hlod_xz: [f32; 4],
     pub doors: Vec<SliceDoorBuild>,
+    /// Walkable surfaces emitted, in emission order (walk, then per door).
+    pub surfaces: Vec<SliceWalkSurface>,
 }
 
 /// One high-detail batch the slice contributes, tagged with the draw priority
@@ -232,6 +256,19 @@ impl SliceBuild {
     pub fn hlod_tris_in(&self, chunk: (i16, i16)) -> usize {
         self.hlod_tris.get(&chunk).copied().unwrap_or(0)
     }
+
+    /// High-detail triangles the slice contributes to one chunk.
+    pub fn high_tris_in(&self, chunk: (i16, i16)) -> usize {
+        self.high
+            .get(&chunk)
+            .map(|batches| {
+                batches
+                    .iter()
+                    .map(|batch| batch.mesh.indices.len() / 3)
+                    .sum()
+            })
+            .unwrap_or(0)
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -270,11 +307,15 @@ pub fn compile_slice(world: &CompiledWorld) -> SliceBuild {
                 }
                 for proxy in &owner.proxies {
                     let (sin, cos) = proxy.yaw_rad.sin_cos();
+                    // The slice stands on the 0.1 m footpath datum; its collision
+                    // massing reaches the ground plate so nothing slips under the
+                    // kerb.
+                    let top = (proxy.center.y + proxy.half.y).max(1.0);
                     colliders.push(ExpansionCollider {
-                        center: proxy.center,
+                        center: Vec3::new(proxy.center.x, top * 0.5, proxy.center.z),
                         half: Vec3::new(
                             (proxy.half.x * cos.abs() + proxy.half.z * sin.abs()).max(0.25),
-                            proxy.half.y.max(0.5),
+                            top * 0.5,
                             (proxy.half.x * sin.abs() + proxy.half.z * cos.abs()).max(0.25),
                         ),
                         kind: ExpansionColliderKind::Building,
@@ -444,6 +485,17 @@ fn build_owner(
         0.0,
     );
     let walk_rect = rect_of(walk, outward);
+    let walk_polygon = strip_polygon(walk, outward);
+    let mut surfaces = vec![SliceWalkSurface {
+        id: format!("{}/walk", record.owner_id),
+        role: "sidewalk",
+        material_family: FacadeMaterial::SidewalkPavingBlocks.id(),
+        support: "footpath",
+        level_y_m: SLICE_DATUM_Y_M,
+        area_m2: polygon_area(&walk_polygon),
+        chunks: chunks_of_rect(walk_rect),
+        polygon: walk_polygon.clone(),
+    }];
     let mut doors = Vec::new();
     for socket in &record.sockets {
         let a = ring[socket.edge];
@@ -456,7 +508,8 @@ fn build_owner(
         let along = (door_xz - edge_mid).dot(dir);
         let out = (door_xz - edge_mid).dot(outward);
 
-        let (threshold_y, surface_id, approach_xz) = if socket.level == "ground" {
+        let mut threshold_polygon: Vec<Vec2> = Vec::new();
+        let (threshold_y, surface_id, approach_xz, surface_polygon) = if socket.level == "ground" {
             let mut approach = walk_rect;
             // A recessed ground door gets a sill from the opening to the
             // build-to line; a door on the line already touches the walk.
@@ -471,6 +524,18 @@ fn build_owner(
                     0.0,
                 );
                 approach = union_xz(approach, rect_of(sill, outward));
+                let polygon = strip_polygon(sill, outward);
+                surfaces.push(SliceWalkSurface {
+                    id: format!("{}/sill/{}", record.owner_id, socket.id),
+                    role: "threshold_sill",
+                    material_family: FacadeMaterial::SidewalkPavingBlocks.id(),
+                    support: "footpath",
+                    level_y_m: SLICE_DATUM_Y_M,
+                    area_m2: polygon_area(&polygon),
+                    chunks: chunks_of_rect(rect_of(sill, outward)),
+                    polygon: polygon.clone(),
+                });
+                threshold_polygon = polygon;
             }
             (
                 SLICE_DATUM_Y_M,
@@ -479,6 +544,7 @@ fn build_owner(
                     .clone()
                     .unwrap_or_else(|| format!("{}/walk", record.owner_id)),
                 approach,
+                walk_polygon.clone(),
             )
         } else {
             let deck = strip(
@@ -545,6 +611,17 @@ fn build_owner(
                 SLICE_UPPER_LEVEL_Y_M - SLICE_DECK_THICKNESS_M,
                 0.0,
             );
+            let deck_polygon = strip_polygon(deck, outward);
+            surfaces.push(SliceWalkSurface {
+                id: format!("{}/terrace/{}", record.owner_id, socket.id),
+                role: "upper_walk",
+                material_family: FacadeMaterial::SidewalkPavingBlocks.id(),
+                support: "terrace",
+                level_y_m: SLICE_UPPER_LEVEL_Y_M,
+                area_m2: polygon_area(&deck_polygon),
+                chunks: chunks_of_rect(rect_of(deck, outward)),
+                polygon: deck_polygon.clone(),
+            });
             (
                 SLICE_UPPER_LEVEL_Y_M,
                 socket
@@ -552,6 +629,7 @@ fn build_owner(
                     .clone()
                     .unwrap_or_else(|| format!("{}/terrace", record.owner_id)),
                 rect_of(deck, outward),
+                deck_polygon,
             )
         };
 
@@ -566,6 +644,8 @@ fn build_owner(
             surface_id,
             surface_y: threshold_y,
             approach_xz,
+            threshold_polygon,
+            surface_polygon,
         });
     }
 
@@ -609,6 +689,7 @@ fn build_owner(
         massing_max,
         hlod_xz: [0.0; 4],
         doors,
+        surfaces,
     };
 
     let mut owner_high: BTreeMap<(i16, i16), Vec<SliceBatch>> = BTreeMap::new();
@@ -685,6 +766,79 @@ fn union_xz(a: [f32; 4], b: [f32; 4]) -> [f32; 4] {
         a[2].max(b[2]),
         a[3].max(b[3]),
     ]
+}
+
+/// Emitted rectangle corners of a strip, in ring order.
+fn strip_polygon(strip: Strip, outward: Vec2) -> Vec<Vec2> {
+    vec![
+        strip.center_line - strip.dir * strip.half_along + outward * strip.out_min,
+        strip.center_line + strip.dir * strip.half_along + outward * strip.out_min,
+        strip.center_line + strip.dir * strip.half_along + outward * strip.out_max,
+        strip.center_line - strip.dir * strip.half_along + outward * strip.out_max,
+    ]
+}
+
+/// Absolute shoelace area of a plan polygon.
+pub(crate) fn polygon_area(polygon: &[Vec2]) -> f32 {
+    let mut twice = 0.0f32;
+    for index in 0..polygon.len() {
+        let a = polygon[index];
+        let b = polygon[(index + 1) % polygon.len()];
+        twice += a.x * b.y - b.x * a.y;
+    }
+    twice.abs() * 0.5
+}
+
+/// Convex hull of emitted plan vertices (monotone chain), deterministic.
+pub(crate) fn convex_hull(points: &[Vec2]) -> Vec<Vec2> {
+    let mut sorted: Vec<Vec2> = points.to_vec();
+    sorted.sort_by(|a, b| {
+        a.x.partial_cmp(&b.x)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.y.partial_cmp(&b.y).unwrap_or(std::cmp::Ordering::Equal))
+    });
+    sorted.dedup_by(|a, b| a.distance(*b) <= 1e-4);
+    if sorted.len() < 3 {
+        return sorted;
+    }
+    let cross = |o: Vec2, a: Vec2, b: Vec2| (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+    let mut lower: Vec<Vec2> = Vec::new();
+    for point in &sorted {
+        while lower.len() >= 2
+            && cross(lower[lower.len() - 2], lower[lower.len() - 1], *point) <= 0.0
+        {
+            lower.pop();
+        }
+        lower.push(*point);
+    }
+    let mut upper: Vec<Vec2> = Vec::new();
+    for point in sorted.iter().rev() {
+        while upper.len() >= 2
+            && cross(upper[upper.len() - 2], upper[upper.len() - 1], *point) <= 0.0
+        {
+            upper.pop();
+        }
+        upper.push(*point);
+    }
+    lower.pop();
+    upper.pop();
+    lower.extend(upper);
+    lower
+}
+
+/// Chunks of the slice a plan rectangle overlaps.
+fn chunks_of_rect(rect: [f32; 4]) -> Vec<(i16, i16)> {
+    let size = super::geography::CITY_CHUNK_SIZE_M;
+    let mut out = Vec::new();
+    for chunk in SLICE_CHUNKS {
+        let origin = Vec2::new(chunk.0 as f32 * size, chunk.1 as f32 * size);
+        let min = Vec2::new(rect[0], rect[1]).max(origin);
+        let max = Vec2::new(rect[2], rect[3]).min(origin + Vec2::splat(size));
+        if max.x - min.x > 0.01 && max.y - min.y > 0.01 {
+            out.push(chunk);
+        }
+    }
+    out
 }
 
 /// Yaw that maps local +X onto `dir`.
@@ -1136,6 +1290,299 @@ fn seed_of(id: &str) -> u64 {
 // ---------------------------------------------------------------------------
 // Tests: the O1 acceptance contract
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Machine-readable dump (QA §6 reads this instead of plan/lot JSON)
+// ---------------------------------------------------------------------------
+
+/// Schema id of [`slice_dump_json`].
+pub const SLICE_DUMP_SCHEMA: &str = "v027.slice_build.v1";
+/// Committed dump path, relative to the crate root.
+pub const SLICE_DUMP_PATH: &str = "../../captures/v027/slice/slice_build.json";
+
+fn q(value: f32) -> f64 {
+    let rounded = ((value as f64) * 1e4).round() / 1e4;
+    if rounded == 0.0 { 0.0 } else { rounded }
+}
+
+fn pts(points: &[Vec2]) -> Vec<serde_json::Value> {
+    points
+        .iter()
+        .map(|point| serde_json::json!([q(point.x), q(point.y)]))
+        .collect()
+}
+
+fn batch_tris(batches: &[ChunkBatch]) -> usize {
+    batches
+        .iter()
+        .map(|batch| batch.mesh.indices.len() / 3)
+        .sum()
+}
+
+fn facet(polygon: &[Vec2]) -> serde_json::Value {
+    serde_json::json!({
+        "polygon": pts(polygon),
+        "area_m2": q(polygon_area(polygon)),
+    })
+}
+
+/// Deterministic JSON description of the built slice and the C2 section.
+///
+/// QA's §6 harness reads plan/lot JSON, which never sees this geometry.  The
+/// dump publishes exactly what the build emitted: owner parcels, the clipped
+/// apron footprint, the walkable surfaces, the door → threshold → sidewalk
+/// chain with chunk and level, and the section run/station table.  Ordering is
+/// construction order (frozen parcels, record sockets, sampled stations), floats
+/// are rounded to 1e-4, and nothing carries a timestamp or a filesystem path.
+pub fn slice_dump_json() -> String {
+    let world = super::district_plan::compile();
+    let slice = compile_slice(&world);
+    let section = super::street_net::v027_slice();
+    let section_meshes = super::street_net::v027_slice_meshes();
+
+    let mut owners: Vec<serde_json::Value> = Vec::new();
+    for owner in &slice.owners {
+        let apron_points: Vec<Vec2> = owner
+            .frontage_batches
+            .iter()
+            .flat_map(|batch| {
+                batch
+                    .mesh
+                    .verts
+                    .iter()
+                    .map(|vertex| Vec2::new(vertex.pos[0], vertex.pos[2]))
+            })
+            .collect();
+        let apron = convex_hull(&apron_points);
+        let mut doors: Vec<serde_json::Value> = Vec::new();
+        for door in &owner.doors {
+            let threshold = door.threshold_polygon.as_slice();
+            let surface = door.surface_polygon.as_slice();
+            doors.push(serde_json::json!({
+                "id": door.id,
+                "level": door.level,
+                "level_y_m": q(door.level_y),
+                "chunk": [door.chunk.0, door.chunk.1],
+                "same_level": (door.level_y - door.threshold_y).abs() <= 1e-4
+                    && (door.threshold_y - door.surface_y).abs() <= 1e-4,
+                "chain": [
+                    {
+                        "step": "door",
+                        "level": door.level,
+                        "y_m": q(door.level_y),
+                        "chunk": [door.chunk.0, door.chunk.1],
+                        "point": [q(door.door.x), q(door.door.z)],
+                    },
+                    {
+                        "step": "threshold",
+                        "y_m": q(door.threshold_y),
+                        "area_m2": q(polygon_area(threshold)),
+                        "polygon": pts(threshold),
+                    },
+                    {
+                        "step": "sidewalk",
+                        "surface_id": door.surface_id,
+                        "y_m": q(door.surface_y),
+                        "area_m2": q(polygon_area(surface)),
+                        "polygon": pts(surface),
+                    },
+                ],
+            }));
+        }
+        let surfaces: Vec<serde_json::Value> = owner
+            .surfaces
+            .iter()
+            .map(|surface| {
+                serde_json::json!({
+                    "id": surface.id,
+                    "role": surface.role,
+                    "material_family": surface.material_family,
+                    "support": surface.support,
+                    "level_y_m": q(surface.level_y_m),
+                    "area_m2": q(surface.area_m2),
+                    "chunks": surface.chunks.iter().map(|chunk| serde_json::json!([chunk.0, chunk.1])).collect::<Vec<_>>(),
+                    "polygon": pts(&surface.polygon),
+                })
+            })
+            .collect();
+        owners.push(serde_json::json!({
+            "owner_id": owner.owner_id,
+            "stable_id": owner.stable_id,
+            "recipe": owner.recipe,
+            "support": {
+                "level": "footpath",
+                "y_m": q(owner.support_y),
+            },
+            "chunks": owner.chunks.iter().map(|chunk| serde_json::json!([chunk.0, chunk.1])).collect::<Vec<_>>(),
+            "outward": [q(owner.outward.x), q(owner.outward.y)],
+            "parcel": {
+                "build_to_edge": owner.frontage_edge,
+                "polygon": pts(&owner.polygon),
+                "area_m2": q(polygon_area(&owner.polygon)),
+            },
+            "apron": {
+                "polygon": pts(&apron),
+                "area_m2": q(polygon_area(&apron)),
+                "clipped_recipe_triangles": owner.clipped_triangles,
+                "extent_before_m": q(owner.apron_before_m),
+                "extent_after_m": q(owner.apron_after_m),
+            },
+            "massing": {
+                "min_xz": [q(owner.massing_min.x), q(owner.massing_min.z)],
+                "max_xz": [q(owner.massing_max.x), q(owner.massing_max.z)],
+                "hlod_xz": [q(owner.hlod_xz[0]), q(owner.hlod_xz[1]), q(owner.hlod_xz[2]), q(owner.hlod_xz[3])],
+            },
+            "triangles": {
+                "recipe": batch_tris(&owner.high_batches),
+                "shop_band": batch_tris(&owner.frontage_batches),
+                "decor": batch_tris(&owner.decor_batches),
+            },
+            "surfaces": surfaces,
+            "doors": doors,
+        }));
+    }
+
+    let mut runs: Vec<serde_json::Value> = Vec::new();
+    for run in section
+        .collector
+        .iter()
+        .chain(std::iter::once(&section.service))
+    {
+        runs.push(serde_json::json!({
+            "edge_id": run.edge_id,
+            "level": run.level.label(),
+            "level_y_m": q(run.level.y_m()),
+            "length_m": q(run.length_m),
+            "cross_section": {
+                "carriageway_half_m": q(run.section.carriageway_half_m),
+                "curb_width_m": q(run.section.curb_width_m),
+                "curb_height_m": q(run.section.curb_height_m),
+                "walk_left_m": q(run.section.walk_left_m),
+                "walk_right_m": q(run.section.walk_right_m),
+            },
+            "walk_spans_m": [
+                [q(run.walk_spans_m[0][0]), q(run.walk_spans_m[0][1])],
+                [q(run.walk_spans_m[1][0]), q(run.walk_spans_m[1][1])],
+            ],
+            "curb_spans_m": [
+                [q(run.curb_spans_m[0][0]), q(run.curb_spans_m[0][1])],
+                [q(run.curb_spans_m[1][0]), q(run.curb_spans_m[1][1])],
+            ],
+            "stations": run.stations.iter().map(|station| serde_json::json!({
+                "station_m": q(station.station_m),
+                "x": q(station.pos.x),
+                "y": q(station.pos.y),
+                "z": q(station.pos.z),
+                "dir": [q(station.dir.x), q(station.dir.y)],
+                "normal": [q(station.normal.x), q(station.normal.y)],
+            })).collect::<Vec<_>>(),
+        }));
+    }
+
+    let section_surfaces: Vec<serde_json::Value> = section
+        .surfaces
+        .iter()
+        .map(|surface| {
+            serde_json::json!({
+                "id": surface.id,
+                "kind": surface.kind.label(),
+                "material_family": surface.kind.material_family(),
+                "level": surface.level.label(),
+                "level_y_m": q(surface.level_y_m),
+                "rect": [q(surface.rect[0]), q(surface.rect[1]), q(surface.rect[2]), q(surface.rect[3])],
+                "area_m2": q((surface.rect[2] - surface.rect[0]) * (surface.rect[3] - surface.rect[1])),
+                "chunks": section.chunks.iter()
+                    .filter(|chunk| surface.clipped_to_chunk(chunk.0, chunk.1).is_some())
+                    .map(|chunk| serde_json::json!([chunk.0, chunk.1]))
+                    .collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+
+    let routing: Vec<serde_json::Value> = section
+        .routing
+        .iter()
+        .map(|edge| {
+            serde_json::json!({
+                "id": edge.id,
+                "from_surface": edge.from_surface,
+                "to_surface": edge.to_surface,
+                "level": edge.level.label(),
+                "mode": edge.mode,
+                "status": edge.status,
+                "points": pts(&edge.points),
+            })
+        })
+        .collect();
+
+    let apron = section.mouth.apron;
+    let apron_area = polygon_area(&apron);
+    let per_chunk: Vec<serde_json::Value> = SLICE_CHUNKS
+        .iter()
+        .map(|chunk| {
+            serde_json::json!({
+                "chunk": [chunk.0, chunk.1],
+                "owners": slice.owners_in(*chunk).iter().map(|owner| owner.owner_id.clone()).collect::<Vec<_>>(),
+                "doors": slice.sockets_in(*chunk),
+                "high_tris": slice.high_tris_in(*chunk),
+                "hlod_tris": slice.hlod_tris_in(*chunk),
+            })
+        })
+        .collect();
+
+    let value = serde_json::json!({
+        "schema": SLICE_DUMP_SCHEMA,
+        "slice": {
+            "id": section.id,
+            "block_id": section.block_id,
+            "chunks": section.chunks.iter().map(|chunk| serde_json::json!([chunk.0, chunk.1])).collect::<Vec<_>>(),
+            "edges": {
+                "collector": section.collector_edge_id,
+                "service": section.service_edge_id,
+                "link": section.link_edge_id,
+                "junction": section.junction_id,
+                "apron": section.apron_id,
+            },
+        },
+        "owners": owners,
+        "section": {
+            "runs": runs,
+            "surfaces": section_surfaces,
+            "routing": routing,
+            "junction": {
+                "id": section.mouth.junction_id,
+                "apron_id": section.mouth.apron_id,
+                "level": section.mouth.level.label(),
+                "apron_instances": section.mouth.apron_instances,
+                "apron": pts(&apron),
+                "apron_area_m2": q(apron_area),
+                "curb_returns": section.mouth.curb_returns.len(),
+                "crossings": section.mouth.crossings.len(),
+                "permitted_turns": section.mouth.permitted_turns.len(),
+            },
+            "mesh_triangles": {
+                "asphalt": section_meshes.asphalt.indices.len() / 3,
+                "paving": section_meshes.paving.indices.len() / 3,
+                "curb": section_meshes.curb.indices.len() / 3,
+                "bridge": section_meshes.bridge.indices.len() / 3,
+                "total": section_meshes.tri_count(),
+            },
+        },
+        "chunks": per_chunk,
+        "totals": {
+            "owners": slice.owners.len(),
+            "doors": slice.owners.iter().map(|owner| owner.doors.len()).sum::<usize>(),
+            "surfaces": slice.owners.iter().map(|owner| owner.surfaces.len()).sum::<usize>(),
+            "recipe_triangles": slice.owners.iter().map(|owner| batch_tris(&owner.high_batches)).sum::<usize>(),
+            "shop_band_triangles": slice.owners.iter().map(|owner| batch_tris(&owner.frontage_batches)).sum::<usize>(),
+            "decor_triangles": slice.owners.iter().map(|owner| batch_tris(&owner.decor_batches)).sum::<usize>(),
+            "parcel_area_m2": q(slice.owners.iter().map(|owner| polygon_area(&owner.polygon)).sum::<f32>()),
+            "section_triangles": section_meshes.tri_count(),
+            "partial_builds": slice.errors.len(),
+        },
+    });
+    serde_json::to_string_pretty(&value).expect("the slice dump is serialisable") + "\n"
+}
 
 /// FNV-1a fold over every generated chunk's published geometry, skipping the
 /// chunks in `skip`.  This is the confinement guard: O1 may only move the two
@@ -1672,6 +2119,226 @@ mod slice_build_tests {
                 "({cx},{cz}) HLOD outside budget"
             );
         }
+        // Measured reconciliation with the published v027.slice_build.v1 dump:
+        // the chunk totals above are the whole chunk (11 and 14 lots), while the
+        // dump counts only the two slice owners. Slice-owned geometry therefore
+        // reads 5,867 / 1,905 here in the same 7,643 / 4,665 chunks; the owners
+        // sum to 7,772 = 5,867 + 1,905 (megablock 4,996 + workshop 2,776). Both
+        // numbers are authoritative in their own scope.
+        assert_eq!(slice.high_tris_in((4, 1)), 5_867, "slice high tris (4,1)");
+        assert_eq!(slice.high_tris_in((5, 1)), 1_905, "slice high tris (5,1)");
+    }
+
+    /// C2 wiring: the sampled section reaches the four existing road
+    /// submissions, and it only contributes triangles inside `(4, 1)`/`(5, 1)`.
+    #[test]
+    fn slice_section_meshes_reach_the_road_list_only_in_the_two_slice_chunks() {
+        use std::collections::BTreeSet;
+
+        let world = compile();
+        let paths: Vec<super::super::street_net::LanePath> = world
+            .road_lanes
+            .iter()
+            .enumerate()
+            .map(|(index, lane)| super::super::street_net::LanePath {
+                points: &lane.points,
+                width_m: lane.width_m,
+                elevated: lane.elevated(),
+                surface_offset_m: 0.001 + (index % 8) as f32 * 0.0006,
+            })
+            .collect();
+        let base = super::super::street_net::build_lane_meshes(&paths);
+        let wired = crate::city_chunks::generated_road_meshes();
+        let section = super::super::street_net::v027_slice_meshes();
+        assert!(section.tri_count() > 0, "the section exported no mesh");
+
+        fn per_chunk(mesh: &CpuMesh) -> BTreeMap<(i16, i16), usize> {
+            let mut out = BTreeMap::new();
+            for triangle in mesh.indices.chunks_exact(3) {
+                let centroid = triangle
+                    .iter()
+                    .map(|index| Vec3::from(mesh.verts[*index as usize].pos))
+                    .sum::<Vec3>()
+                    / 3.0;
+                *out.entry(chunk_of(centroid.x, centroid.z)).or_insert(0) += 1;
+            }
+            out
+        }
+
+        for (label, base_mesh, wired_mesh, section_mesh) in [
+            ("asphalt", &base.asphalt, &wired.asphalt, &section.asphalt),
+            ("paving", &base.paving, &wired.paving, &section.paving),
+            ("curb", &base.curb, &wired.curb, &section.curb),
+        ] {
+            assert_eq!(
+                wired_mesh.indices.len(),
+                base_mesh.indices.len() + section_mesh.indices.len(),
+                "{label}: the wiring added or dropped geometry"
+            );
+            let base_counts = per_chunk(base_mesh);
+            let wired_counts = per_chunk(wired_mesh);
+            let section_counts = per_chunk(section_mesh);
+            let chunks: BTreeSet<(i16, i16)> = base_counts
+                .keys()
+                .chain(wired_counts.keys())
+                .chain(section_counts.keys())
+                .copied()
+                .collect();
+            for chunk in chunks {
+                let added = wired_counts.get(&chunk).copied().unwrap_or(0) as i64
+                    - base_counts.get(&chunk).copied().unwrap_or(0) as i64;
+                let expected = section_counts.get(&chunk).copied().unwrap_or(0) as i64;
+                assert_eq!(added, expected, "{label} {chunk:?}");
+                if !SLICE.contains(&chunk) {
+                    assert_eq!(added, 0, "{label}: section leaked into {chunk:?}");
+                }
+            }
+        }
+
+        // R5 and the +7 m walk link stay staged: the section publishes geometry
+        // and routing but no released lane is ported or activated.
+        let compiled = super::super::street_net::v027_slice();
+        assert_eq!(compiled.chunks, SLICE);
+        assert!(
+            compiled
+                .routing
+                .iter()
+                .filter(|edge| edge.id.contains("R5"))
+                .all(|edge| edge.status == "staged"),
+            "R5 must stay staged"
+        );
+        let link = compiled
+            .routing
+            .iter()
+            .find(|edge| edge.level == super::super::street_net::SectionLevel::Terrace)
+            .expect("the +7 m walk link is exported");
+        assert_eq!(link.status, "staged", "the +7 m link must stay staged");
+        assert_eq!(link.mode, "walk");
+        assert!(
+            !world.road_lanes.iter().any(|lane| lane.name.contains("R5")),
+            "R5 must not be ported into the released lane list"
+        );
+        assert!(
+            !compiled.minimap_polyline().is_empty(),
+            "the section still exports its minimap polyline for later activation"
+        );
+    }
+
+    /// The QA dump is the audit surface: byte-stable, and it has to agree with
+    /// the mesh that was actually emitted.
+    #[test]
+    fn slice_dump_is_reproducible_and_matches_the_emitted_mesh() {
+        let first = slice_dump_json();
+        let second = slice_dump_json();
+        assert_eq!(first, second, "the dump must be byte-identical across runs");
+        if std::env::var("GTCSA_REGEN_SLICE_DUMP").ok().as_deref() == Some("1") {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(SLICE_DUMP_PATH);
+            std::fs::create_dir_all(path.parent().expect("dump directory")).expect("mkdir");
+            std::fs::write(&path, &first).expect("write slice dump");
+        }
+        let dump: serde_json::Value = serde_json::from_str(&first).expect("valid JSON");
+        assert_eq!(dump["schema"], SLICE_DUMP_SCHEMA);
+        assert!(
+            !first.contains(env!("CARGO_MANIFEST_DIR")),
+            "the dump must not carry an absolute path"
+        );
+
+        let slice = build();
+        let owners = dump["owners"].as_array().expect("owners");
+        assert_eq!(owners.len(), slice.owners.len());
+        for (json, owner) in owners.iter().zip(&slice.owners) {
+            assert_eq!(json["stable_id"], owner.stable_id);
+            assert_eq!(
+                json["triangles"]["recipe"].as_u64().unwrap() as usize,
+                owner.high_tris()
+            );
+            assert_eq!(
+                json["triangles"]["shop_band"].as_u64().unwrap() as usize,
+                batch_tris(&owner.frontage_batches)
+            );
+            assert_eq!(
+                json["triangles"]["decor"].as_u64().unwrap() as usize,
+                batch_tris(&owner.decor_batches)
+            );
+            // Parcel area is the emitted polygon's own area.
+            let parcel_area = json["parcel"]["area_m2"].as_f64().unwrap();
+            assert!((parcel_area - polygon_area(&owner.polygon) as f64).abs() <= 1e-3);
+            // The apron polygon is the convex hull of the emitted shop band.
+            let apron_points: Vec<Vec2> = owner
+                .frontage_batches
+                .iter()
+                .flat_map(|batch| {
+                    batch
+                        .mesh
+                        .verts
+                        .iter()
+                        .map(|vertex| Vec2::new(vertex.pos[0], vertex.pos[2]))
+                })
+                .collect();
+            let apron_area = json["apron"]["area_m2"].as_f64().unwrap();
+            assert!(
+                (apron_area - polygon_area(&convex_hull(&apron_points)) as f64).abs() <= 1e-3,
+                "{} apron area",
+                owner.stable_id
+            );
+            // Every emitted walkable surface is listed with its own area.
+            let surfaces = json["surfaces"].as_array().expect("surfaces");
+            assert_eq!(surfaces.len(), owner.surfaces.len());
+            for (json_surface, surface) in surfaces.iter().zip(&owner.surfaces) {
+                assert_eq!(json_surface["role"], surface.role);
+                let area = json_surface["area_m2"].as_f64().unwrap();
+                assert!((area - surface.area_m2 as f64).abs() <= 1e-3);
+            }
+            // Every door resolves to a same-level walk, with the chunk named.
+            let doors = json["doors"].as_array().expect("doors");
+            assert_eq!(doors.len(), owner.doors.len());
+            for (json_door, door) in doors.iter().zip(&owner.doors) {
+                assert_eq!(json_door["same_level"], true, "{}", door.id);
+                assert_eq!(json_door["chunk"][0], door.chunk.0 as i64);
+                assert_eq!(json_door["chunk"][1], door.chunk.1 as i64);
+                let chain = json_door["chain"].as_array().expect("chain");
+                assert_eq!(chain.len(), 3);
+                assert_eq!(chain[0]["step"], "door");
+                assert_eq!(chain[1]["step"], "threshold");
+                assert_eq!(chain[2]["step"], "sidewalk");
+            }
+        }
+        let totals = &dump["totals"];
+        assert_eq!(
+            totals["doors"].as_u64().unwrap() as usize,
+            slice
+                .owners
+                .iter()
+                .map(|owner| owner.doors.len())
+                .sum::<usize>()
+        );
+        assert_eq!(
+            totals["section_triangles"].as_u64().unwrap() as usize,
+            super::super::street_net::v027_slice_meshes().tri_count()
+        );
+        assert_eq!(dump["section"]["runs"].as_array().unwrap().len(), 3);
+        for (index, chunk) in SLICE_CHUNKS.iter().enumerate() {
+            assert_eq!(dump["chunks"][index]["chunk"][0], chunk.0 as i64);
+            assert_eq!(
+                dump["chunks"][index]["high_tris"].as_u64().unwrap() as usize,
+                slice.high_tris_in(*chunk)
+            );
+        }
+    }
+
+    /// The committed capture is the artifact QA reads; keep it in lockstep with
+    /// the build.  Regenerate with `GTCSA_REGEN_SLICE_DUMP=1`.
+    #[test]
+    fn committed_slice_dump_matches_the_current_build() {
+        let committed = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../captures/v027/slice/slice_build.json"
+        ));
+        assert_eq!(
+            slice_dump_json(),
+            committed,
+            "captures/v027/slice/slice_build.json is stale; regenerate it with GTCSA_REGEN_SLICE_DUMP=1"
+        );
     }
 
     #[test]
