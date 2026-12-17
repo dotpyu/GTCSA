@@ -8476,10 +8476,8 @@ mod frontage_record_tests {
     #[test]
     fn generated_geometry_is_confined_to_the_two_slice_chunks() {
         let world = compile();
-        let (hash, _, _, per_chunk) = crate::city_chunks::slice_build::city_geometry_fingerprint(&[
-            (4, 1),
-            (5, 1),
-        ]);
+        let (hash, _, _, per_chunk) =
+            crate::city_chunks::slice_build::city_geometry_fingerprint(&[(4, 1), (5, 1)]);
         assert_eq!(world.digest(), BASELINE_DIGEST, "world fixture digest");
         assert_eq!(
             hash, CONFINEMENT_HASH,
@@ -8493,7 +8491,9 @@ mod frontage_record_tests {
             "the two slice chunks must be excluded from the confinement fold"
         );
         assert!(
-            per_chunk.iter().all(|row| !crate::city_chunks::archetypes::is_hero_chunk(row.0, row.1)),
+            per_chunk
+                .iter()
+                .all(|row| !crate::city_chunks::archetypes::is_hero_chunk(row.0, row.1)),
             "hero chunks stay authored"
         );
     }
