@@ -278,3 +278,165 @@ output are recorded in the final task report; the bundle is not committed to the
   needed by P5.
 - W1/W4: the three megablock heights (52 m) and two workshop heights (30 m) are design
   proposals for the detail gate; they do not move any footprint, port or level change.
+
+## 16. v0.2.7 Wave 2 — D4 compliance audit (city-wide generation readiness)
+
+Base `v027/w1-integration-2` = `f3c4ca4`, branch `v027/w2-d4-wan-chai`. This wave audits all
+20 owned chunks parcel by parcel against the frozen surface contract (`surfaces.json`
+revision 3, 1,084 surfaces, 56 blocks) and against the frozen W0 slice that the contract
+folds into chunks `4,1`/`5,1`. The machine-readable record is
+[v027_compliance.json](v027_compliance.json) (`v027.d4_compliance.v1`); this section is its
+human summary. No street, port, minimap or Rust change was made. R5 stays staged with
+0 ports activated. Engine captures are skipped: this workspace has no GPU/Vulkan.
+
+### 16.1 What changed in the district data
+
+- `links[0]` now names the canonical frozen doors
+  `hk026:door:wan_chai:workshop_east:upper` and `hk026:door:wan_chai:megablock_east:south_upper`;
+  the legacy `wc:` ids are preserved in `legacy_from_door` / `legacy_to_door`. Run, rise and
+  both door positions are unchanged.
+- Every parcel carries a `v027` block: fragment refs, `frontage_on_ground`, frontage
+  surface, support, door sockets (fixture + contract), party-wall count, nearest owned
+  surface and status. `frontage_on` is left untouched as design intent because two parcels
+  declare an upper-level or far-away edge (B9).
+- Every `chunk_detail` row carries a `contract` block: block id, fragment ids, frontage,
+  served frontage, blank frontage and contract/fixture door counts. Before this wave chunk
+  `5,1` declared no authored parcel although the contract holds two there.
+- `metrics_v027` records the measured contract values next to the untouched W3 `metrics`.
+- Top-level `v027` records the compliance pointer, the staged R5 state, the frozen fixtures,
+  the blocker ids and the gate result.
+
+### 16.2 Per-fragment compliance (10 plot fragments: 7 contract rows + 3 frozen rows)
+
+| fragment | source | frontage edge | street | build-to | owned frontage surface | served / length | doors | status |
+|---|---|---|---|---|---|---|---|---|
+| 3,0/megablock_west | contract | 2 | R2 | 49.65 m | — | 0.0 / 70.0 m | 1 | `blocked_frontage` |
+| 4,0/megablock_east | contract | 3 | R2 | 97.45 m | — | 0.0 / 40.0 m | 1 | `blocked_frontage` |
+| 5,0/megablock_east | contract | 3 | R5 | 10.02 m | carriageway 1 | 17.5 / 48.0 m | 1 | `conflict_plot_over_street` |
+| 3,1/workshop_west | contract | 1 | R3 | 16.88 m | — | 0.0 / 12.0 m | 1 | `blocked_frontage` |
+| 4,1/workshop_west | contract | 3 | R3 | 36.71 m | — | 0.0 / 48.0 m | 1 | `blocked_frontage` |
+| 5,1/megablock_r3r5 | contract | 1 | R3 | 33.35 m | — | 0.0 / 24.0 m | 1 | `blocked_frontage` |
+| 6,1/megablock_r3r5 | contract | 3 | R3 | 21.86 m | — | 0.0 / 52.0 m | 1 | `blocked_frontage` |
+| 4,1/megablock_east | frozen | 2 | R5 | 7.07 m | sidewalk sidewalk_north | 64.0 / 64.0 m | 2 | `compliant` |
+| 5,1/megablock_east | frozen | 2 | R5 | 7.07 m | sidewalk sidewalk_north | 64.0 / 64.0 m | 2 | `compliant` |
+| 4,1/workshop_east | frozen | 0 | service_lane_east | 3.00 m | sidewalk sidewalk_workshop_front | 40.0 / 40.0 m | 3 | `compliant_fixture_overlay` |
+
+The two `megablock_east` rows are the two chunk portions of one frozen record (plot
+600-664 x 128-140, frontage z=140 on R5, build-to 7.07 m, 64 m frontage, 2 doors); the
+`workshop_east` row is the frozen plot 600-640 x 164-196 with 40 m frontage on the
+six-metre service lane at build-to 3.00 m. Neither id nor door moved. `5,0` keeps only
+17.5 m of served frontage, and that reach is a carriageway rather than a footpath, while the
+plot puts 299 m2 of itself under an owned R5 carriageway: it is the one
+`conflict_plot_over_street` row.
+
+### 16.3 Per-chunk compliance table (20 owned chunks)
+
+| chunk | disposition | contract block | fragments | frontage | served | blank | doors c/f | masses | high tris | status |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 3,-2 | excluded | 3_-2 | — | 0.0 | 0.0 | 0.0 | 0/0 | 0 | 0 | `excluded` |
+| 4,-2 | excluded | 4_-2 | — | 0.0 | 0.0 | 0.0 | 0/0 | 0 | 0 | `excluded` |
+| 5,-2 | excluded | 5_-2 | — | 0.0 | 0.0 | 0.0 | 0/0 | 0 | 0 | `excluded` |
+| 6,-2 | excluded | 6_-2 | — | 0.0 | 0.0 | 0.0 | 0/0 | 0 | 0 | `excluded` |
+| 3,-1 | excluded | 3_-1 | — | 0.0 | 0.0 | 0.0 | 0/0 | 0 | 0 | `excluded` |
+| 4,-1 | excluded | 4_-1 | — | 0.0 | 0.0 | 0.0 | 0/0 | 0 | 0 | `excluded` |
+| 5,-1 | reworked | 5_-1 | — | 0.0 | 0.0 | 0.0 | 0/0 | 3 | 2484 | `no_contract_plot` |
+| 6,-1 | reworked | 6_-1 | — | 0.0 | 0.0 | 0.0 | 0/0 | 3 | 2424 | `no_contract_plot` |
+| 3,0 | reworked | 3_0 | megablock_west | 70.0 | 0.0 | 70.0 | 1/0 | 3 | 2484 | `blocked_frontage` |
+| 4,0 | reworked | 4_0 | megablock_east | 40.0 | 0.0 | 40.0 | 1/0 | 3 | 2484 | `blocked_frontage` |
+| 5,0 | reworked | 5_0 | megablock_east | 48.0 | 17.5 | 30.5 | 1/0 | 2 | 1848 | `conflict_plot_over_street` |
+| 6,0 | reworked | 6_0 | — | 0.0 | 0.0 | 0.0 | 0/0 | 2 | 1404 | `no_contract_plot` |
+| 3,1 | reworked | 3_1 | workshop_west | 12.0 | 0.0 | 12.0 | 1/0 | 2 | 1488 | `blocked_frontage` |
+| 4,1 | reworked | 4_1 | workshop_west, megablock_east, workshop_east | 128.0 | 80.0 | 48.0 | 3/3 | 3 | 2040 | `partial` |
+| 5,1 | reworked | 5_1 | megablock_r3r5, megablock_east | 48.0 | 24.0 | 24.0 | 2/1 | 2 | 1788 | `partial` |
+| 6,1 | reworked | 6_1 | megablock_r3r5 | 52.0 | 0.0 | 52.0 | 1/0 | 2 | 1848 | `blocked_frontage` |
+| 3,2 | reworked | 3_2 | — | 0.0 | 0.0 | 0.0 | 0/0 | 2 | 1488 | `no_contract_plot` |
+| 4,2 | reworked | 4_2 | — | 0.0 | 0.0 | 0.0 | 0/0 | 2 | 1788 | `no_contract_plot` |
+| 5,2 | reworked | 5_2 | — | 0.0 | 0.0 | 0.0 | 0/0 | 2 | 1548 | `no_contract_plot` |
+| 6,2 | reworked | 6_2 | — | 0.0 | 0.0 | 0.0 | 0/0 | 2 | 1404 | `no_contract_plot` |
+
+Status mix: 6 `excluded`, 7 `no_contract_plot`, 4 `blocked_frontage`, 2 `partial`,
+1 `conflict_plot_over_street` — 20 of 20 rows accounted for.
+
+### 16.4 Metrics before / after
+
+| metric | W3 before | W3 after (claimed) | v0.2.7 measured |
+|---|---|---|---|
+| longest blank eligible frontage | 128 m | 40 m | 70.0 m (3,0/megablock_west) |
+| frontage served by doors or active uses | 26.65% | 56.0% | 30.53% (121.5 of 398.0 m) |
+| playable level changes | 0 | 1 | 1 (+7.0 m door-to-door link) |
+| distinct silhouettes | 5 | 8 | 8 |
+| public dead ends | 1 | 0 | 0 |
+| doors | 46 | 46 | 10 contract + 4 frozen = 14 |
+| blank frontage | — | — | 276.5 m |
+| fallback fragments (0 m served) | — | — | 6 |
+| plot over owned street | — | — | 379 m2 |
+| long valley | 10,608 m2 | 10,608 m2 | 10,608 m2, unbridged |
+
+The W3 "after" pair does not survive the folded contract: 56.0%% served and a 40 m blank
+run were computed from the W3 massing rows, while the contract measures 30.53% served and a
+70.0 m blank run at `3,0/megablock_west`. The W3 values stay untouched in `metrics` so the older checks
+keep their meaning; `metrics_v027` is authoritative for generation.
+
+Data-readiness deltas from this wave: chunks with a contract declaration 0 → 20/20;
+parcels with fragment records 0 → 5/5; canonical link door refs 0/2 → 2/2; door sockets
+recorded 0/14 → 14/14; ground frontage declared 0/5 → 5/5; R5 corridor recorded 0 → 1
+staged record.
+
+### 16.5 Doors, party walls, cost and the valley
+
+- 14 distinct doors: 10 contract (one per plot clip) and 4 frozen. All 14 resolve a
+  same-level threshold or sidewalk chain. Only 1 contract door sits on its own plot
+  (chunk `5,0`, 11.98 m from the edge); 9 were authored against the district parcel and
+  land 0.85-70.74 m outside their chunk clip (B7). The frozen `south_upper` door is 20 m
+  outside its plot and stays a fixture.
+- No party wall exists between two distinct parcels: the slice parcels face each other
+  across the 6 m service lane. The four shared edges are intra-parcel chunk splits at
+  x=512, x=640 (twice) and x=768; they are listed so generation does not strip detail.
+- Per-chunk cost is unchanged: 33 masses, 26,520 high triangles, 1,104 HLOD triangles,
+  114 signs, hot chunk `5,-1` at 2,484 high triangles, at most 9 batches per chunk.
+- The long valley stays 10,608 m2 and unbridged; the one level change is the +7 m link.
+
+### 16.6 R5 corridor, still staged
+
+The slice demonstrates R5 with `sidewalk_north`, `sidewalk_south`, a 9 m carriageway and a
+second sidewalk in front of the workshop. The folded contract keeps none of those under
+the two fixture plots: it emits `residual_terrain` there. Worse, the contract clip
+`4,1 / megablock_east` (600-640 x 128-160) overlaps 720 m2 of slice R5 walking and driving
+surfaces and the `5,1` clip (640-676 x 128-160) overlaps 382 m2. In the other direction the
+frozen plot overlaps the folded R5 band by 23 m2 in `4,1` and 229 m2 in `5,1`, because the
+slice R5 runs east-west at z 145-152 while the spine R5 curves through (639,141). R5 stays
+`staged`, `bound=false`, 0 ports activated, no minimap change; the delta is recorded, not
+resolved, because it needs a contract re-cut (B1-B4).
+
+### 16.7 Gate
+
+```
+python3 tools/validate_plan_v026.py
+  result    : OK   (60 chunks, 1084 surfaces, 42 district files, fallback_cells 0)
+python3 tools/export_plan_v026_svg.py --check
+  plan vectors OK (11 files, byte-identical)
+python3 assets/maps/hk_downtown/plan_v026/districts/wan_chai/verify.py
+  wan_chai: 206 checks, 0 failed
+```
+
+`verify.py` grew from 156 to 206 checks: 50 new checks recompute the 20-chunk table, the 10
+fragment rows (plot, frontage, build-to, surface, served length, blank runs, support,
+recipe, status), the 14-door census and its threshold chains, the party-wall exclusion, the
+headline metrics, the frozen plots and doors, the R5 deltas and the district copy. No
+`gate_release`, no tag: `gate_release: skipped`, `tag: none`.
+
+### 16.8 Blockers for the generator
+
+- **B1** the folded contract drops the slice's R5 frontage surfaces. Evidence: the all-chunk contract emits residual_terrain under both fixture plots; sidewalk_north and sidewalk_workshop_front exist only in captures/v027/w1-overlay/inputs/surfaces.json. Handover: consume the frozen slice surfaces for these two parcels, as the R1 frontage record already does (`Game Planner (surface contract)`).
+- **B2** contract plot clips overlap the slice's R5 corridor. Evidence: the 4,1 megablock clip overlaps 720 m2 of slice R5 walking/driving surfaces (sidewalk_north 160, sidewalk_south 200, carriageway_r5_west 280, service lane 80); the 5,1 clip overlaps 382 m2. Handover: re-cut both clips; this wave declares the frozen plot as the fixture plot limit (`Game Planner (surface contract)`).
+- **B3** the fixture plot overlaps the folded R5 band. Evidence: 23 m2 in 4,1 and 229 m2 in 5,1 against the folded contract's R5 carriageway/sidewalk. Handover: pick one R5 alignment before city-wide generation; the slice plot stays frozen meanwhile (`Game Planner + Level Designer`).
+- **B4** the 5,0 plot sits under an owned street. Evidence: 299 m2 of owned R5 carriageway/sidewalk under the 640-676 x 80-128 clip. Handover: re-cut the 5,0 clip along R5 (`Game Planner (surface contract)`).
+- **B5** six fragments have no owned frontage. Evidence: build-to 49.65 m (3,0), 97.45 m (4,0), 16.88 m (3,1), 36.71 m (4,1 workshop_west), 33.35 m (5,1 megablock_r3r5), 21.86 m (6,1 megablock_r3r5). Handover: extend the owned sidewalk/carriageway to these plots or re-cut them; district data marks them blocked (`Game Planner (surface contract)`).
+- **B6** seven reworked chunks have no contract plot limit. Evidence: chunks 5,-1 6,-1 6,0 3,2 4,2 5,2 6,2 carry 16 W3 masses and 16 doors but zero plot_limits. Handover: publish plot limits for these chunks (`Game Planner (surface contract)`).
+- **B7** contract doors are authored against the district parcel, not the chunk clip. Evidence: 9 of 10 contract doors sit 0.85-70.74 m outside their fragment; only the 5,0 door stays inside (11.98 m from its edge). Handover: use the frozen fixture doors where they exist and re-derive the rest after the plot re-cut (`Game Planner (surface contract)`).
+- **B8** there is no party wall between distinct parcels. Evidence: all six shared edges are intra-parcel chunk splits at x=512, x=640 and x=768. Handover: read party_walls; intra_parcel_splits lists the exclusions (`Level Designer (recorded)`).
+- **B9** frontage_on design intent is not a ground frontage. Evidence: megablock_west declares U1 (level upper, y 14.1) and megablock_r3r5 declares R5 at 71.47 m. Handover: read frontage_on_ground; frontage_on stays as design intent only (`Level Designer (recorded)`).
+- **B10** R5 stays staged and unactivated. Evidence: ports.json keeps R5 pending and unbound; no port, street or minimap change in this wave. Handover: wait for the port activation wave (`Level Designer + Game Planner`).
+
+Structural CPU evidence only: no engine frame, no GPU capture. The bundle, its SHA-256 and
+the full `verify.py` output live in `captures/v027/w2-d4-wan-chai/`.

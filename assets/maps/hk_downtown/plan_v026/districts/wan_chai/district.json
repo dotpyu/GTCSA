@@ -416,7 +416,34 @@
    ],
    "doors": 4,
    "reason": "Tall megablock at the U1 east approach; one 01-style identifier, perforated ochre panels, 11 m clear of U1.",
-   "recipe": "perforated_megablock"
+   "recipe": "perforated_megablock",
+   "v027": {
+    "compliance_refs": [
+     "3,0/megablock_west"
+    ],
+    "frontage_on_ground": [
+     "hk026:edge:R2"
+    ],
+    "frontage_surface": [],
+    "frontage_length_m": 70.0,
+    "frontage_served_m": 0,
+    "support": {
+     "kind": "ground",
+     "y_m": 0.0,
+     "footpath_fragments": 0,
+     "fragments": 1
+    },
+    "door_sockets": {
+     "fixture": [],
+     "contract": [
+      "hk026:door:wan_chai:3_0:megablock_west"
+     ]
+    },
+    "party_walls": 0,
+    "nearest_owned_surface_m": 19.94,
+    "recipe": "perforated_megablock",
+    "status": "blocked_frontage"
+   }
   },
   {
    "id": "hk026:parcel:wan_chai:megablock_east",
@@ -450,7 +477,47 @@
    ],
    "doors": 5,
    "reason": "Second megablock at the R2/R5 transit node; teal bracing distinguishes it from the ochre block without changing height.",
-   "recipe": "perforated_megablock"
+   "recipe": "perforated_megablock",
+   "v027": {
+    "compliance_refs": [
+     "4,0/megablock_east",
+     "5,0/megablock_east",
+     "4,1/megablock_east",
+     "5,1/megablock_east"
+    ],
+    "frontage_on_ground": [
+     "hk026:edge:R2",
+     "hk026:edge:R5"
+    ],
+    "frontage_surface": [
+     "hk026:surface:wan_chai:5_0:carriageway:1",
+     "hk026:surface:wan_chai:sidewalk_north"
+    ],
+    "frontage_length_m": 152.0,
+    "frontage_served_m": 81.5,
+    "support": {
+     "kind": "mixed",
+     "y_m": 0.1,
+     "footpath_fragments": 3,
+     "fragments": 4
+    },
+    "door_sockets": {
+     "fixture": [
+      "hk026:door:wan_chai:megablock_east:north_ground",
+      "hk026:door:wan_chai:megablock_east:south_upper"
+     ],
+     "contract": [
+      "hk026:door:wan_chai:4_0:megablock_east",
+      "hk026:door:wan_chai:5_0:megablock_east",
+      "hk026:door:wan_chai:4_1:megablock_east",
+      "hk026:door:wan_chai:5_1:megablock_east"
+     ]
+    },
+    "party_walls": 0,
+    "nearest_owned_surface_m": 0.0,
+    "recipe": "perforated_megablock",
+    "status": "conflict_plot_over_street"
+   }
   },
   {
    "id": "hk026:parcel:wan_chai:megablock_r3r5",
@@ -485,7 +552,36 @@
    ],
    "doors": 4,
    "reason": "Third megablock at the R3/R5 node; its east face closes the long valley without bridging it.",
-   "recipe": "perforated_megablock"
+   "recipe": "perforated_megablock",
+   "v027": {
+    "compliance_refs": [
+     "5,1/megablock_r3r5",
+     "6,1/megablock_r3r5"
+    ],
+    "frontage_on_ground": [
+     "hk026:edge:R3"
+    ],
+    "frontage_surface": [],
+    "frontage_length_m": 76.0,
+    "frontage_served_m": 0,
+    "support": {
+     "kind": "ground",
+     "y_m": 0.0,
+     "footpath_fragments": 0,
+     "fragments": 2
+    },
+    "door_sockets": {
+     "fixture": [],
+     "contract": [
+      "hk026:door:wan_chai:5_1:megablock_r3r5",
+      "hk026:door:wan_chai:6_1:megablock_r3r5"
+     ]
+    },
+    "party_walls": 0,
+    "nearest_owned_surface_m": 1.03,
+    "recipe": "perforated_megablock",
+    "status": "blocked_frontage"
+   }
   },
   {
    "id": "hk026:parcel:wan_chai:workshop_west",
@@ -519,7 +615,36 @@
    ],
    "doors": 3,
    "reason": "Low workshop on the valley edge; two floors, no identifier, so the megablock silhouettes stay distinct.",
-   "recipe": "recessed_service_base"
+   "recipe": "recessed_service_base",
+   "v027": {
+    "compliance_refs": [
+     "3,1/workshop_west",
+     "4,1/workshop_west"
+    ],
+    "frontage_on_ground": [
+     "hk026:edge:R3"
+    ],
+    "frontage_surface": [],
+    "frontage_length_m": 60.0,
+    "frontage_served_m": 0,
+    "support": {
+     "kind": "ground",
+     "y_m": 0.0,
+     "footpath_fragments": 0,
+     "fragments": 2
+    },
+    "door_sockets": {
+     "fixture": [],
+     "contract": [
+      "hk026:door:wan_chai:3_1:workshop_west",
+      "hk026:door:wan_chai:4_1:workshop_west"
+     ]
+    },
+    "party_walls": 0,
+    "nearest_owned_surface_m": 2.12,
+    "recipe": "recessed_service_base",
+    "status": "blocked_frontage"
+   }
   },
   {
    "id": "hk026:parcel:wan_chai:workshop_east",
@@ -553,7 +678,39 @@
    ],
    "doors": 2,
    "reason": "Low workshop between the east megablock and R5; the skewed +7 m link lands on its roof-level door.",
-   "recipe": "recessed_service_base"
+   "recipe": "recessed_service_base",
+   "v027": {
+    "compliance_refs": [
+     "4,1/workshop_east"
+    ],
+    "frontage_on_ground": [
+     "hk026:edge:wan_chai:service_lane_east"
+    ],
+    "frontage_surface": [
+     "hk026:surface:wan_chai:sidewalk_workshop_front"
+    ],
+    "frontage_length_m": 40.0,
+    "frontage_served_m": 40.0,
+    "support": {
+     "kind": "footpath",
+     "y_m": 0.1,
+     "footpath_fragments": 1,
+     "fragments": 1
+    },
+    "door_sockets": {
+     "fixture": [
+      "hk026:door:wan_chai:workshop_east:ground",
+      "hk026:door:wan_chai:workshop_east:upper"
+     ],
+     "contract": [
+      "hk026:door:wan_chai:4_1:workshop_east"
+     ]
+    },
+    "party_walls": 0,
+    "nearest_owned_surface_m": 0.0,
+    "recipe": "recessed_service_base",
+    "status": "compliant_fixture_overlay"
+   }
   }
  ],
  "open_space": [
@@ -588,8 +745,8 @@
    "mode": "stair",
    "level": "terrace",
    "proposed": true,
-   "from_door": "wc:door:workshop_east:upper",
-   "to_door": "wc:door:megablock_east:south-upper",
+   "from_door": "hk026:door:wan_chai:workshop_east:upper",
+   "to_door": "hk026:door:wan_chai:megablock_east:south_upper",
    "from_pos": [
     620.0,
     7.0,
@@ -606,7 +763,10 @@
    "clear_width_m": 2.4,
    "clear_below_m": 6.0,
    "crosses_valley": false,
-   "note": "The only above-grade link in the district. Both ends are named doors; it clears the 6.0 m service lane below and stops at the long_valley edge, so the 108 x 102 m valley stays unbridged."
+   "note": "The only above-grade link in the district. Both ends are named doors; it clears the 6.0 m service lane below and stops at the long_valley edge, so the 108 x 102 m valley stays unbridged.",
+   "legacy_from_door": "wc:door:workshop_east:upper",
+   "legacy_to_door": "wc:door:megablock_east:south-upper",
+   "door_source": "frozen_slice_v027"
   }
  ],
  "exclusions": [
@@ -1442,6 +1602,30 @@
    "source": "metamap.json lane nodes of degree 1 inside the district, map-edge stubs excluded"
   }
  },
+ "metrics_v027": {
+  "source": "v027_compliance.json#metrics.measured_v027 (recomputed from spines.json, surfaces.json and the frozen slice)",
+  "parcel_fragments": 10,
+  "buildable_frontage_m": 398.0,
+  "served_frontage_m": 121.5,
+  "served_pct": 30.53,
+  "blank_frontage_m": 276.5,
+  "longest_blank_run_m": 70.0,
+  "fallback_fragments": 6,
+  "contract_doors": 10,
+  "frozen_doors": 4,
+  "doors_same_level_chain": 14,
+  "playable_level_changes": 1,
+  "distinct_silhouettes": 8,
+  "plot_street_overlap_m2": 379.0,
+  "valley_area_m2": 10608.0,
+  "status_counts": {
+   "blocked_frontage": 6,
+   "conflict_plot_over_street": 1,
+   "compliant": 2,
+   "compliant_fixture_overlay": 1
+  },
+  "note": "W3 after_proposed claims (56.0% served, 40 m longest blank) are not reproduced by the folded contract; the measured values above are authoritative for generation."
+ },
  "obligations": [
   {
    "requirement": "tall brutalist megablocks at transit nodes",
@@ -1502,9 +1686,9 @@
  },
  "validation": {
   "script": "verify.py",
-  "checks": 156,
-  "baseline_checks": 88,
-  "new_checks": 68,
+  "checks": 206,
+  "baseline_checks": 156,
+  "new_checks": 50,
   "result": "pass",
   "failed": []
  },
@@ -1541,7 +1725,17 @@
     "high_batches": 0,
     "signs": 0
    },
-   "notes": "R1 waterfront corridor and harbour reservation; as-built zero eligible land."
+   "notes": "R1 waterfront corridor and harbour reservation; as-built zero eligible land.",
+   "contract": {
+    "block_id": "hk026:block:wan_chai:3_-2",
+    "parcels": [],
+    "frontage_m": 0,
+    "served_m": 0,
+    "blank_m": 0,
+    "doors_contract": 0,
+    "doors_fixture": 0,
+    "status": "excluded"
+   }
   },
   {
    "chunk": "hk026:chunk:4,-2",
@@ -1575,7 +1769,17 @@
     "high_batches": 0,
     "signs": 0
    },
-   "notes": "R1 waterfront corridor and harbour reservation; as-built zero eligible land."
+   "notes": "R1 waterfront corridor and harbour reservation; as-built zero eligible land.",
+   "contract": {
+    "block_id": "hk026:block:wan_chai:4_-2",
+    "parcels": [],
+    "frontage_m": 0,
+    "served_m": 0,
+    "blank_m": 0,
+    "doors_contract": 0,
+    "doors_fixture": 0,
+    "status": "excluded"
+   }
   },
   {
    "chunk": "hk026:chunk:5,-2",
@@ -1609,7 +1813,17 @@
     "high_batches": 0,
     "signs": 0
    },
-   "notes": "R1 waterfront corridor and harbour reservation; as-built zero eligible land."
+   "notes": "R1 waterfront corridor and harbour reservation; as-built zero eligible land.",
+   "contract": {
+    "block_id": "hk026:block:wan_chai:5_-2",
+    "parcels": [],
+    "frontage_m": 0,
+    "served_m": 0,
+    "blank_m": 0,
+    "doors_contract": 0,
+    "doors_fixture": 0,
+    "status": "excluded"
+   }
   },
   {
    "chunk": "hk026:chunk:6,-2",
@@ -1643,7 +1857,17 @@
     "high_batches": 0,
     "signs": 0
    },
-   "notes": "R1 waterfront corridor and harbour reservation; as-built zero eligible land."
+   "notes": "R1 waterfront corridor and harbour reservation; as-built zero eligible land.",
+   "contract": {
+    "block_id": "hk026:block:wan_chai:6_-2",
+    "parcels": [],
+    "frontage_m": 0,
+    "served_m": 0,
+    "blank_m": 0,
+    "doors_contract": 0,
+    "doors_fixture": 0,
+    "status": "excluded"
+   }
   },
   {
    "chunk": "hk026:chunk:3,-1",
@@ -1677,7 +1901,17 @@
     "high_batches": 0,
     "signs": 0
    },
-   "notes": "Waterfront transition; R1/R2 frontage reservations leave no eligible parcel."
+   "notes": "Waterfront transition; R1/R2 frontage reservations leave no eligible parcel.",
+   "contract": {
+    "block_id": "hk026:block:wan_chai:3_-1",
+    "parcels": [],
+    "frontage_m": 0,
+    "served_m": 0,
+    "blank_m": 0,
+    "doors_contract": 0,
+    "doors_fixture": 0,
+    "status": "excluded"
+   }
   },
   {
    "chunk": "hk026:chunk:4,-1",
@@ -1711,7 +1945,17 @@
     "high_batches": 0,
     "signs": 0
    },
-   "notes": "Waterfront transition; R1/R2 frontage reservations leave no eligible parcel."
+   "notes": "Waterfront transition; R1/R2 frontage reservations leave no eligible parcel.",
+   "contract": {
+    "block_id": "hk026:block:wan_chai:4_-1",
+    "parcels": [],
+    "frontage_m": 0,
+    "served_m": 0,
+    "blank_m": 0,
+    "doors_contract": 0,
+    "doors_fixture": 0,
+    "status": "excluded"
+   }
   },
   {
    "chunk": "hk026:chunk:5,-1",
@@ -1749,7 +1993,17 @@
     "high_batches": 9,
     "signs": 9
    },
-   "notes": "Low service frontage under the R2/R5 north gateway; one tall megablock marks the gateway, two low masses sit between it and the waterfront."
+   "notes": "Low service frontage under the R2/R5 north gateway; one tall megablock marks the gateway, two low masses sit between it and the waterfront.",
+   "contract": {
+    "block_id": "hk026:block:wan_chai:5_-1",
+    "parcels": [],
+    "frontage_m": 0,
+    "served_m": 0,
+    "blank_m": 0,
+    "doors_contract": 0,
+    "doors_fixture": 0,
+    "status": "no_contract_plot"
+   }
   },
   {
    "chunk": "hk026:chunk:6,-1",
@@ -1786,7 +2040,17 @@
     "high_batches": 9,
     "signs": 12
    },
-   "notes": "R2 frontage east of the gateway; stepped arcades with a service base behind, no tall silhouette on the water side."
+   "notes": "R2 frontage east of the gateway; stepped arcades with a service base behind, no tall silhouette on the water side.",
+   "contract": {
+    "block_id": "hk026:block:wan_chai:6_-1",
+    "parcels": [],
+    "frontage_m": 0,
+    "served_m": 0,
+    "blank_m": 0,
+    "doors_contract": 0,
+    "doors_fixture": 0,
+    "status": "no_contract_plot"
+   }
   },
   {
    "chunk": "hk026:chunk:3,0",
@@ -1828,7 +2092,19 @@
     "high_batches": 9,
     "signs": 9
    },
-   "notes": "U1 east landing and the west wall of the long valley. The authored ochre megablock (01 identifier) stands clear of U1; the valley floor stays open to the east."
+   "notes": "U1 east landing and the west wall of the long valley. The authored ochre megablock (01 identifier) stands clear of U1; the valley floor stays open to the east.",
+   "contract": {
+    "block_id": "hk026:block:wan_chai:3_0",
+    "parcels": [
+     "3,0/megablock_west"
+    ],
+    "frontage_m": 70.0,
+    "served_m": 0,
+    "blank_m": 70.0,
+    "doors_contract": 1,
+    "doors_fixture": 0,
+    "status": "blocked_frontage"
+   }
   },
   {
    "chunk": "hk026:chunk:4,0",
@@ -1872,7 +2148,19 @@
     "high_batches": 9,
     "signs": 9
    },
-   "notes": "Valley floor and R2 frontage. The braced megablock closes the east side without bridging the valley; the open space runs 108 x 102 m at 0.1 m."
+   "notes": "Valley floor and R2 frontage. The braced megablock closes the east side without bridging the valley; the open space runs 108 x 102 m at 0.1 m.",
+   "contract": {
+    "block_id": "hk026:block:wan_chai:4_0",
+    "parcels": [
+     "4,0/megablock_east"
+    ],
+    "frontage_m": 40.0,
+    "served_m": 0,
+    "blank_m": 40.0,
+    "doors_contract": 1,
+    "doors_fixture": 0,
+    "status": "blocked_frontage"
+   }
   },
   {
    "chunk": "hk026:chunk:5,0",
@@ -1909,7 +2197,19 @@
     "high_batches": 9,
     "signs": 7
    },
-   "notes": "Foot of the U1 east ramp; the curved approach lands here and reads against a megablock plus a round-crown podium."
+   "notes": "Foot of the U1 east ramp; the curved approach lands here and reads against a megablock plus a round-crown podium.",
+   "contract": {
+    "block_id": "hk026:block:wan_chai:5_0",
+    "parcels": [
+     "5,0/megablock_east"
+    ],
+    "frontage_m": 48.0,
+    "served_m": 17.5,
+    "blank_m": 30.5,
+    "doors_contract": 1,
+    "doors_fixture": 0,
+    "status": "conflict_plot_over_street"
+   }
   },
   {
    "chunk": "hk026:chunk:6,0",
@@ -1946,7 +2246,17 @@
     "high_batches": 8,
     "signs": 7
    },
-   "notes": "East valley head at the R2/R3 seam; one round crown and one service base keep the skyline from repeating."
+   "notes": "East valley head at the R2/R3 seam; one round crown and one service base keep the skyline from repeating.",
+   "contract": {
+    "block_id": "hk026:block:wan_chai:6_0",
+    "parcels": [],
+    "frontage_m": 0,
+    "served_m": 0,
+    "blank_m": 0,
+    "doors_contract": 0,
+    "doors_fixture": 0,
+    "status": "no_contract_plot"
+   }
   },
   {
    "chunk": "hk026:chunk:3,1",
@@ -1983,7 +2293,19 @@
     "high_batches": 9,
     "signs": 7
    },
-   "notes": "R3 south frontage west of the workshop pair; a stepped arcade faces R3 and a service base turns the corner to the service lane."
+   "notes": "R3 south frontage west of the workshop pair; a stepped arcade faces R3 and a service base turns the corner to the service lane.",
+   "contract": {
+    "block_id": "hk026:block:wan_chai:3_1",
+    "parcels": [
+     "3,1/workshop_west"
+    ],
+    "frontage_m": 12.0,
+    "served_m": 0,
+    "blank_m": 12.0,
+    "doors_contract": 1,
+    "doors_fixture": 0,
+    "status": "blocked_frontage"
+   }
   },
   {
    "chunk": "hk026:chunk:4,1",
@@ -2025,7 +2347,21 @@
     "high_batches": 9,
     "signs": 9
    },
-   "notes": "Low workshop pair on the valley edge; both masses are 30 m service bases, and the only above-grade link leaves the workshop_east roof door."
+   "notes": "Low workshop pair on the valley edge; both masses are 30 m service bases, and the only above-grade link leaves the workshop_east roof door.",
+   "contract": {
+    "block_id": "hk026:block:wan_chai:4_1",
+    "parcels": [
+     "4,1/workshop_west",
+     "4,1/megablock_east",
+     "4,1/workshop_east"
+    ],
+    "frontage_m": 128.0,
+    "served_m": 80.0,
+    "blank_m": 48.0,
+    "doors_contract": 3,
+    "doors_fixture": 3,
+    "status": "partial"
+   }
   },
   {
    "chunk": "hk026:chunk:5,1",
@@ -2062,7 +2398,20 @@
     "high_batches": 8,
     "signs": 10
    },
-   "notes": "R3/R5 approach; a stepped arcade and a round-crown podium frame the climb without closing the valley view."
+   "notes": "R3/R5 approach; a stepped arcade and a round-crown podium frame the climb without closing the valley view.",
+   "contract": {
+    "block_id": "hk026:block:wan_chai:5_1",
+    "parcels": [
+     "5,1/megablock_r3r5",
+     "5,1/megablock_east"
+    ],
+    "frontage_m": 48.0,
+    "served_m": 24.0,
+    "blank_m": 24.0,
+    "doors_contract": 2,
+    "doors_fixture": 1,
+    "status": "partial"
+   }
   },
   {
    "chunk": "hk026:chunk:6,1",
@@ -2101,7 +2450,19 @@
     "high_batches": 9,
     "signs": 7
    },
-   "notes": "R3/R5 transit node. The authored megablock_r3r5 closes the east end of the valley; a round crown sits beside it so the node has two silhouettes."
+   "notes": "R3/R5 transit node. The authored megablock_r3r5 closes the east end of the valley; a round crown sits beside it so the node has two silhouettes.",
+   "contract": {
+    "block_id": "hk026:block:wan_chai:6_1",
+    "parcels": [
+     "6,1/megablock_r3r5"
+    ],
+    "frontage_m": 52.0,
+    "served_m": 0,
+    "blank_m": 52.0,
+    "doors_contract": 1,
+    "doors_fixture": 0,
+    "status": "blocked_frontage"
+   }
   },
   {
    "chunk": "hk026:chunk:3,2",
@@ -2138,7 +2499,17 @@
     "high_batches": 9,
     "signs": 7
    },
-   "notes": "R3 south edge toward the Mid-Levels border; low stepped/service frontage, no through-deck."
+   "notes": "R3 south edge toward the Mid-Levels border; low stepped/service frontage, no through-deck.",
+   "contract": {
+    "block_id": "hk026:block:wan_chai:3_2",
+    "parcels": [],
+    "frontage_m": 0,
+    "served_m": 0,
+    "blank_m": 0,
+    "doors_contract": 0,
+    "doors_fixture": 0,
+    "status": "no_contract_plot"
+   }
   },
   {
    "chunk": "hk026:chunk:4,2",
@@ -2175,7 +2546,17 @@
     "high_batches": 8,
     "signs": 10
    },
-   "notes": "Approach to the Wan Chai-Mid-Levels ramp; a round crown and a stepped terrace step down to the ramp head."
+   "notes": "Approach to the Wan Chai-Mid-Levels ramp; a round crown and a stepped terrace step down to the ramp head.",
+   "contract": {
+    "block_id": "hk026:block:wan_chai:4_2",
+    "parcels": [],
+    "frontage_m": 0,
+    "served_m": 0,
+    "blank_m": 0,
+    "doors_contract": 0,
+    "doors_fixture": 0,
+    "status": "no_contract_plot"
+   }
   },
   {
    "chunk": "hk026:chunk:5,2",
@@ -2212,7 +2593,17 @@
     "high_batches": 6,
     "signs": 4
    },
-   "notes": "Wan Chai-Mid-Levels ramp head; a perforated megablock and a service base flank the 10.85 % ramp without touching the staged R5 seam."
+   "notes": "Wan Chai-Mid-Levels ramp head; a perforated megablock and a service base flank the 10.85 % ramp without touching the staged R5 seam.",
+   "contract": {
+    "block_id": "hk026:block:wan_chai:5_2",
+    "parcels": [],
+    "frontage_m": 0,
+    "served_m": 0,
+    "blank_m": 0,
+    "doors_contract": 0,
+    "doors_fixture": 0,
+    "status": "no_contract_plot"
+   }
   },
   {
    "chunk": "hk026:chunk:6,2",
@@ -2249,7 +2640,17 @@
     "high_batches": 8,
     "signs": 7
    },
-   "notes": "R5 east climb and the two terrace stairs; a round crown and a service base, no link to the staged R5 seam."
+   "notes": "R5 east climb and the two terrace stairs; a round crown and a service base, no link to the staged R5 seam.",
+   "contract": {
+    "block_id": "hk026:block:wan_chai:6_2",
+    "parcels": [],
+    "frontage_m": 0,
+    "served_m": 0,
+    "blank_m": 0,
+    "doors_contract": 0,
+    "doors_fixture": 0,
+    "status": "no_contract_plot"
+   }
   }
  ],
  "detail_cost": {
@@ -2301,5 +2702,53 @@
    "route": "see pose_manifest.json",
    "pose": "see pose_manifest.json"
   }
- ]
+ ],
+ "v027": {
+  "schema": "v027.d4_compliance.v1",
+  "wave": "v0.2.7 Wave 2",
+  "compliance": "v027_compliance.json",
+  "r5_corridor": {
+   "edge": "hk026:edge:R5",
+   "status": "staged",
+   "bound": false,
+   "ports_activated": 0,
+   "minimap_changed": false,
+   "slice_chunks": [
+    "hk026:chunk:4,1",
+    "hk026:chunk:5,1"
+   ]
+  },
+  "frozen_fixtures": {
+   "slice_id": "hk026:slice:wan_chai:r5_service_east",
+   "parcels": [
+    "hk026:parcel:wan_chai:megablock_east",
+    "hk026:parcel:wan_chai:workshop_east"
+   ],
+   "doors": [
+    "hk026:door:wan_chai:megablock_east:north_ground",
+    "hk026:door:wan_chai:megablock_east:south_upper",
+    "hk026:door:wan_chai:workshop_east:ground",
+    "hk026:door:wan_chai:workshop_east:upper"
+   ]
+  },
+  "blockers": [
+   "B1",
+   "B2",
+   "B3",
+   "B4",
+   "B5",
+   "B6",
+   "B7",
+   "B8",
+   "B9",
+   "B10"
+  ],
+  "gate": {
+   "plan_validator": "pass",
+   "exporter_check": "pass",
+   "verify": "pass",
+   "gate_release": "skipped",
+   "tag": "none"
+  }
+ }
 }

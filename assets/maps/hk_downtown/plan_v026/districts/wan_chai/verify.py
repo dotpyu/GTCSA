@@ -557,6 +557,509 @@ check('port signature diff present', os.path.exists(diff_path))
 if os.path.exists(diff_path):
     check('port signature diff records status/signed_by', 'status =' in open(diff_path).read())
 
+# ---------------------------------------------------------------- v0.2.7 D4 compliance
+import hashlib
+
+SU = json.load(open(os.path.join(PLAN, 'surfaces', 'surfaces.json')))
+FSL = json.load(open(os.path.join(REPO, 'captures', 'v027', 'w1-overlay', 'inputs', 'surfaces.json')))
+SB = json.load(open(os.path.join(REPO, 'captures', 'v027', 'slice', 'slice_build.json')))
+CD_PATH = os.path.join(HERE, 'v027_compliance.json')
+check('v027 compliance document present', os.path.exists(CD_PATH))
+CD = json.load(open(CD_PATH)) if os.path.exists(CD_PATH) else {}
+check('v027 compliance schema id', CD.get('schema') == 'v027.d4_compliance.v1', str(CD.get('schema')))
+check('v027 compliance names this district', CD.get('district') == name and CD.get('owner') == DJ['owner'])
+
+
+def sha256_of(path):
+    return hashlib.sha256(open(path, 'rb').read()).hexdigest()
+
+
+SRC = {s['role']: s for s in CD.get('sources', [])}
+for role, rel in (('spines', 'assets/maps/hk_downtown/plan_v026/spines.json'),
+                  ('surface_contract', 'assets/maps/hk_downtown/plan_v026/surfaces/surfaces.json'),
+                  ('frozen_slice_surfaces', 'captures/v027/w1-overlay/inputs/surfaces.json'),
+                  ('frozen_slice_build', 'captures/v027/slice/slice_build.json')):
+    check('v027 source digest ' + role, SRC.get(role, {}).get('sha256') == sha256_of(os.path.join(REPO, rel)))
+check('v027 frame keeps the 128 m chunk and the 0.1 m datum',
+      CD.get('frame', {}).get('chunk_size_m') == 128.0 and CD.get('frame', {}).get('slice_datum_y_m') == 0.1)
+check('v027 declares no new street, port or minimap change',
+      CD.get('r5_corridor', {}).get('status') == 'staged' and CD.get('r5_corridor', {}).get('bound') is False
+      and CD.get('r5_corridor', {}).get('ports_activated') == 0
+      and CD.get('r5_corridor', {}).get('minimap_changed') is False)
+
+
+def pt_poly(p, poly):
+    if point_in(p, poly):
+        return 0.0
+    return min(seg_dist(p, poly[k], poly[(k + 1) % len(poly)])[0] for k in range(len(poly)))
+
+
+def poly_gap(a, b):
+    if any(point_in(p, b) for p in a) or any(point_in(p, a) for p in b):
+        return 0.0
+    return min([pt_poly(p, b) for p in a] + [pt_poly(p, a) for p in b])
+
+
+def line_dist(p, controls):
+    return min(seg_dist(p, (c[0], c[2]), (n[0], n[2]))[0] for c, n in zip(controls, controls[1:]))
+
+
+def served_split(a, b, surfs):
+    L = math.hypot(b[0] - a[0], b[1] - a[1])
+    n = max(2, int(L / 0.5))
+    per = {}
+    for k in range(n):
+        t = (k + 0.5) / n
+        p = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+        hits = [s for s in surfs if pt_poly(p, [tuple(q) for q in s['polygon_xz']]) <= 0.06]
+        hits.sort(key=lambda s: (s['kind'] != 'sidewalk', s['id']))
+        if hits:
+            per[hits[0]['id']] = per.get(hits[0]['id'], 0.0) + L / n
+    return round(sum(per.values()), 2), (max(per, key=lambda k: (per[k], k)) if per else None)
+
+
+def served_len(a, b, surfs):
+    L = math.hypot(b[0] - a[0], b[1] - a[1])
+    n = max(2, int(L / 0.5))
+    got = 0.0
+    for k in range(n):
+        t = (k + 0.5) / n
+        p = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+        if any(pt_poly(p, [tuple(q) for q in s['polygon_xz']]) <= 0.06 for s in surfs):
+            got += L / n
+    return got
+
+
+def grid_overlap(poly, surfs):
+    tot = 0.0
+    xs = [p[0] for p in poly]
+    zs = [p[1] for p in poly]
+    x = min(xs) + 0.5
+    while x < max(xs):
+        z = min(zs) + 0.5
+        while z < max(zs):
+            if point_in((x, z), poly) and any(
+                    s['kind'] in ('sidewalk', 'carriageway') and s['level'] == 'ground'
+                    and point_in((x, z), [tuple(q) for q in s['polygon_xz']]) for s in surfs):
+                tot += 1.0
+            z += 1.0
+        x += 1.0
+    return tot
+
+
+WB = [b for b in SU['blocks'] if b['district'] == name and b['buildable']]
+SBY = {}
+for s in SU['surfaces']:
+    SBY.setdefault(s['block_id'], []).append(s)
+FSURF = [s for s in FSL['surfaces'] if ':wan_chai:' in s['id']]
+FBLK = [b for b in FSL['blocks'] if b['district'] == name][0]
+FPLOT = {p['parcel_id']: [tuple(q) for q in p['polygon_xz']] for p in FBLK['plot_limits']}
+FX_NAMES = ('megablock_east', 'workshop_east')
+FX_FRONT = {'megablock_east': (2, 'hk026:edge:R5', 'hk026:surface:wan_chai:sidewalk_north'),
+            'workshop_east': (0, 'hk026:edge:wan_chai:service_lane_east',
+                              'hk026:surface:wan_chai:sidewalk_workshop_front')}
+FX_CHUNKS = {'megablock_east': ['hk026:chunk:4,1', 'hk026:chunk:5,1'],
+             'workshop_east': ['hk026:chunk:4,1']}
+
+# expected fragments: every contract plot clip, except the two frozen clips that
+# sit south of the slice's R5 frontage, which keep the frozen plot instead
+EXP = {}
+for b in WB:
+    for p in b['plot_limits']:
+        nm = p['parcel_id'].split(':')[-1]
+        poly = [tuple(q) for q in p['polygon_xz']]
+        chunk = b['chunks'][0]
+        if nm in FX_NAMES and max(q[1] for q in poly) > 140:
+            continue
+        EXP['%s/%s' % (chunk.split(':')[-1], nm)] = dict(
+            chunk=chunk, parcel=p['parcel_id'], poly=poly, block=b['id'], fixture=False)
+for nm in FX_NAMES:
+    for chunk in FX_CHUNKS[nm]:
+        EXP['%s/%s' % (chunk.split(':')[-1], nm)] = dict(
+            chunk=chunk, parcel='hk026:parcel:wan_chai:' + nm, poly=FPLOT['hk026:parcel:wan_chai:' + nm],
+            block=FBLK['id'], fixture=True)
+
+CD_FR = {r['id']: r for r in CD.get('parcel_fragments', [])}
+check('v027 fragment table covers every buildable plot', len(CD_FR) == 10 and set(CD_FR) == set(EXP),
+      'missing %s, extra %s' % (sorted(set(EXP) - set(CD_FR)), sorted(set(CD_FR) - set(EXP))))
+check('v027 fragment source labels are right',
+      all((r['source'] == 'frozen_slice') == EXP[i]['fixture'] for i, r in CD_FR.items()))
+
+bad = []
+for i, r in EXP.items():
+    got = CD_FR[i]
+    poly = [tuple(q) for q in got['plot_limit']]
+    if poly != r['poly']:
+        bad.append(i + ' plot')
+    if abs(area(poly) - got['area_m2']) > 1.0:
+        bad.append(i + ' area')
+    if not all(inside(q[0], q[1], DJ['footprint']['bounds']) for q in poly):
+        bad.append(i + ' footprint')
+check('v027 plot limits, areas and footprints recompute', not bad, ', '.join(bad))
+
+bad = []
+for i, r in EXP.items():
+    got = CD_FR[i]
+    f = got['frontage']
+    a, b = tuple(f['a']), tuple(f['b'])
+    if abs(math.hypot(b[0] - a[0], b[1] - a[1]) - f['length_m']) > 0.01:
+        bad.append(i + ' length')
+    if r['fixture']:
+        fe, street, surf = FX_FRONT[i.split('/')[-1]]
+        if f['edge'] != fe or f['street_edge'] != street or f['surface'] != surf:
+            bad.append(i + ' fixture frontage')
+        mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+        if street in EDGES:
+            want = nearest(EDGES[street], mid)[0]
+        else:
+            ctrl = [c for e in FSL['edges'] if e['id'] == street for c in e['controls_x_y_z_m']]
+            want = line_dist(mid, ctrl)
+    else:
+        mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+        best = (1e9, None)
+        for eid in [eid for bid in [r['block']] for eid in
+                    [b['used_edge_ids'] for b in SU['blocks'] if b['id'] == bid][0]]:
+            d = nearest(EDGES[eid], mid)[0]
+            if d < best[0]:
+                best = (d, eid)
+        want = best[0]
+        if f['street_edge'] != best[1]:
+            bad.append(i + ' street')
+    if abs(want - f['build_to_m']) > 0.02:
+        bad.append('%s build-to %.2f vs %.2f' % (i, f['build_to_m'], want))
+    # the frontage edge must not be an internal chunk split of the same parcel
+    c = [x for x in S['chunks'] if x['id'] == r['chunk']][0]
+    x0, z0 = c['coord'][0] * 128, c['coord'][1] * 128
+    on_split = (abs(a[0] - b[0]) < 1e-6 and a[0] in (x0, x0 + 128)) or \
+               (abs(a[1] - b[1]) < 1e-6 and a[1] in (z0, z0 + 128))
+    same = [o for o in EXP.values() if o['parcel'] == r['parcel'] and o['chunk'] != r['chunk']]
+    if on_split and same:
+        bad.append(i + ' frontage on a chunk split')
+check('v027 frontage edges and build-to lines recompute', not bad, ', '.join(bad))
+
+bad = []
+for i, r in EXP.items():
+    got = CD_FR[i]
+    f = got['frontage']
+    a, b = tuple(f['a']), tuple(f['b'])
+    surfs = [s for s in (FSURF if r['fixture'] else SBY.get(r['block'], []))
+             if s['kind'] in ('sidewalk', 'carriageway') and s['level'] == 'ground']
+    got_served, got_surface = served_split(a, b, surfs)
+    if f['surface'] != got_surface:
+        bad.append('%s surface %s vs %s' % (i, f['surface'], got_surface))
+    if abs(got_served - f['served_m']) > 0.5:
+        bad.append('%s served %.2f vs %.2f' % (i, f['served_m'], got_served))
+    if abs(sum(f['blank_runs_m']) - (f['length_m'] - f['served_m'])) > 1.0:
+        bad.append(i + ' blank runs')
+    want_support = 'footpath' if got_served > 0 else 'ground'
+    if got['support']['kind'] != want_support:
+        bad.append(i + ' support')
+    if got_served > 0 and abs(got['support']['y_m'] - 0.1) > 1e-9:
+        bad.append(i + ' support datum')
+    if got['recipe'] != [p['recipe'] for p in DJ['parcels'] if p['id'] == r['parcel']][0]:
+        bad.append(i + ' recipe')
+check('v027 served frontage, blank runs, support and recipe recompute', not bad, ', '.join(bad))
+
+bad = []
+for i, r in EXP.items():
+    got = CD_FR[i]
+    f = got['frontage']
+    ov = grid_overlap([tuple(q) for q in got['plot_limit']],
+                      FSURF if r['fixture'] else SBY.get(r['block'], []))
+    if abs(ov - got['plot_street_overlap']['area_m2']) > 2.0:
+        bad.append('%s overlap %.0f vs %.0f' % (i, got['plot_street_overlap']['area_m2'], ov))
+    ok_front = f['served_m'] >= 0.5 * f['length_m']
+    ok_bto = f['build_to_m'] <= 12.0
+    ok_support = got['support']['kind'] == 'footpath' and got['support']['y_m'] == 0.1
+    doors = got['doors'] + got['contract_doors']
+    ok_doors = all(d['same_level'] for d in doors)
+    status = 'compliant' if (ok_front and ok_bto and ok_support and ok_doors) else 'blocked_frontage'
+    if ov > 1.0:
+        status = 'conflict_plot_over_street'
+    if r['fixture'] and ov > 1.0 and all(k == 'sidewalk' for k in got['plot_street_overlap']['kinds']):
+        status = 'compliant_fixture_overlay'
+    if status != got['status']:
+        bad.append('%s %s vs %s' % (i, got['status'], status))
+    if bool(got['issues']) == (status == 'compliant'):
+        bad.append(i + ' issues')
+check('v027 fragment statuses and street overlaps recompute', not bad, ', '.join(bad))
+
+# --- door census
+DCON = [d for d in SU['doors'] if ':wan_chai:' in d['id']]
+DFRO = [d for d in FSL['doors'] if ':wan_chai:' in d['id']]
+DOOR_ROWS = [d for r in CD_FR.values() for d in r['doors'] + r['contract_doors']]
+check('v027 door census is 10 contract + 4 frozen',
+      len(DCON) == 10 and len(DFRO) == 4 and len(DOOR_ROWS) == 14
+      and len(set(d['id'] for d in DOOR_ROWS)) == 14)
+check('v027 door ids are exactly the contract and frozen ids',
+      set(d['id'] for d in DOOR_ROWS) == set(d['id'] for d in DCON) | set(d['id'] for d in DFRO))
+check('v027 every door keeps a same-level threshold or sidewalk chain',
+      all(d['same_level'] for d in DOOR_ROWS)
+      and CD['door_census']['same_level_threshold_to_sidewalk'] == 14)
+bad = []
+for d in DOOR_ROWS:
+    src = [x for x in (SU['thresholds'] if d['source'] == 'contract' else FSL['thresholds'])
+           if x['door_id'] == d['id']]
+    sw = SURF_ALL_ID = None
+    if src:
+        sw = [s for s in SU['surfaces'] + FSL['surfaces'] if s['id'] == src[0]['joins_sidewalk']]
+    else:
+        sw = [s for s in SU['surfaces'] + FSL['surfaces'] if s['id'] == d['approach']]
+    if not sw:
+        bad.append(d['id'] + ' no sidewalk')
+        continue
+    if d['joins_sidewalk'] != sw[0]['id']:
+        bad.append(d['id'] + ' sidewalk')
+    if sw[0]['level'] != d['level'] or abs(sw[0]['level_y_m'] - d['pos'][1]) > 0.01:
+        bad.append(d['id'] + ' level')
+check('v027 door socket levels resolve against the contract surfaces', not bad, ', '.join(bad))
+check('v027 doors keep the frozen fixture positions and ids',
+      sorted((d['id'], tuple(d['pos'])) for d in DFRO) ==
+      sorted((d['id'], tuple(d['pos'])) for r in CD_FR.values() for d in r['doors']
+             if d['source'] == 'frozen_slice'))
+check('v027 contract door ids are unchanged from the surface contract',
+      all(any(x['id'] == d['id'] for r in CD_FR.values() for x in r['doors'] + r['contract_doors'])
+          for d in DCON))
+check('v027 door census in_plot counts recompute',
+      CD['door_census']['in_plot'] == len([d for d in DOOR_ROWS if d['in_plot']])
+      and CD['door_census']['contract_in_plot'] == len([d for d in DOOR_ROWS
+                                                        if d['source'] == 'contract' and d['in_plot']])
+      and CD['door_census']['frozen_in_plot'] == len([d for d in DOOR_ROWS
+                                                      if d['source'] == 'frozen_slice' and d['in_plot']]))
+
+# --- party walls
+bad = []
+for i, r in EXP.items():
+    got = CD_FR[i]
+    for o in EXP.values():
+        if o['parcel'] == r['parcel']:
+            continue
+        for a, b in zip([tuple(q) for q in got['plot_limit']], [tuple(q) for q in got['plot_limit']][1:] + [tuple(q) for q in got['plot_limit']][:1]):
+            for c, d in zip(o['poly'], o['poly'][1:] + o['poly'][:1]):
+                va = (b[0] - a[0], b[1] - a[1])
+                vc = (d[0] - c[0], d[1] - c[1])
+                la, lc = math.hypot(*va), math.hypot(*vc)
+                if la == 0 or lc == 0 or abs(va[0] * vc[1] - va[1] * vc[0]) / (la * lc) > 0.08:
+                    continue
+                if poly_gap([a, b], [c, d]) <= 0.6:
+                    bad.append('%s/%s' % (i, o['parcel'].split(':')[-1]))
+check('v027 no party wall is claimed between distinct parcels',
+      not bad and CD['party_walls']['between_distinct_parcels'] == 0
+      and all(not r['party_walls'] for r in CD_FR.values()), ', '.join(sorted(set(bad))[:4]))
+SPL = CD['party_walls']['intra_parcel_splits']
+want_split = [('hk026:parcel:wan_chai:workshop_west', 512.0, 24.0),
+              ('hk026:parcel:wan_chai:megablock_east', 640.0, 48.0),
+              ('hk026:parcel:wan_chai:megablock_east', 640.0, 12.0),
+              ('hk026:parcel:wan_chai:megablock_r3r5', 768.0, 44.0)]
+check('v027 intra-parcel chunk splits are exactly the four shared edges',
+      len(SPL) == 4 and [(s['parcel'], s['edge_x_m'], s['length_m']) for s in SPL] == want_split)
+
+# --- 20-chunk table
+CD_CH = {c['chunk']: c for c in CD.get('chunks', [])}
+SPINE_CH = [c for c in S['chunks'] if c['district'] == name]
+check('v027 chunk table has the 20 owned chunks', len(CD_CH) == 20 and set(CD_CH) == set(c['id'] for c in SPINE_CH))
+bad = []
+for c in SPINE_CH:
+    row = CD_CH[c['id']]
+    if row['coord'] != c['coord'] or row['rect_xz'] != [c['coord'][0] * 128, c['coord'][1] * 128,
+                                                        c['coord'][0] * 128 + 128, c['coord'][1] * 128 + 128]:
+        bad.append(c['id'] + ' rect')
+    fp = [r for r in DJ['footprint']['chunks'] if r['id'] == c['id']][0]
+    if row['disposition'] != fp['disposition']:
+        bad.append(c['id'] + ' disposition')
+    blocks_here = [b['id'] for b in SU['blocks'] if b['district'] == name and c['id'] in b['chunks']]
+    if row['block_id'] != (blocks_here[0] if blocks_here else None):
+        bad.append(c['id'] + ' block')
+    fr = [i for i, r in EXP.items() if r['chunk'] == c['id']]
+    if row['contract_fragments'] != fr:
+        bad.append(c['id'] + ' fragments')
+check('v027 chunk rows mirror the frozen chunk grid and blocks', not bad, ', '.join(bad))
+
+
+def portion_of(row, chunk_id):
+    f = row['frontage']
+    if not row['fixture']:
+        return f['length_m'], f['served_m']
+    c = [x for x in S['chunks'] if x['id'] == chunk_id][0]
+    x0, z0 = c['coord'][0] * 128, c['coord'][1] * 128
+    x1, z1 = x0 + 128, z0 + 128
+    a, b = f['a'], f['b']
+    if abs(a[0] - b[0]) < 1e-6:
+        lo, hi = sorted((a[1], b[1]))
+        lo, hi = max(lo, z0), min(hi, z1)
+    else:
+        lo, hi = sorted((a[0], b[0]))
+        lo, hi = max(lo, x0), min(hi, x1)
+    ln = max(0.0, hi - lo)
+    return ln, f['served_m'] * (ln / f['length_m'] if f['length_m'] else 0.0)
+
+
+bad = []
+for c in SPINE_CH:
+    row = CD_CH[c['id']]
+    fr = [CD_FR[i] for i in row['contract_fragments']]
+    fl = sum(portion_of(r, c['id'])[0] for r in fr)
+    sv = sum(portion_of(r, c['id'])[1] for r in fr)
+    if abs(fl - row['frontage_m']) > 0.01 or abs(sv - row['served_m']) > 0.01:
+        bad.append(c['id'] + ' frontage')
+    if abs(row['blank_m'] - (row['frontage_m'] - row['served_m'])) > 0.01:
+        bad.append(c['id'] + ' blank')
+    if row['doors_contract'] != sum(1 for r in fr for d in r['doors'] + r['contract_doors']
+                                    if d['source'] == 'contract'):
+        bad.append(c['id'] + ' doors')
+    if row['masses'] != [r for r in DETAIL if r['chunk'] == c['id']][0]['masses']:
+        bad.append(c['id'] + ' masses')
+    if row['cost'] != [r for r in DETAIL if r['chunk'] == c['id']][0]['cost']:
+        bad.append(c['id'] + ' cost')
+check('v027 chunk frontage, blank, doors, massing and cost recompute', not bad, ', '.join(bad))
+
+bad = []
+for c in SPINE_CH:
+    row = CD_CH[c['id']]
+    st = [CD_FR[i]['status'] for i in row['contract_fragments']]
+    if row['disposition'] == 'excluded':
+        want = 'excluded'
+    elif not st:
+        want = 'no_contract_plot'
+    elif any(s == 'conflict_plot_over_street' for s in st):
+        want = 'conflict_plot_over_street'
+    elif all(s in ('compliant', 'compliant_fixture_overlay') for s in st):
+        want = 'compliant'
+    elif any(s in ('compliant', 'compliant_fixture_overlay') for s in st):
+        want = 'partial'
+    else:
+        want = 'blocked_frontage'
+    if row['status'] != want:
+        bad.append('%s %s vs %s' % (c['id'], row['status'], want))
+check('v027 chunk compliance statuses recompute', not bad, ', '.join(bad))
+counts = {}
+for c in SPINE_CH:
+    counts[CD_CH[c['id']]['status']] = counts.get(CD_CH[c['id']]['status'], 0) + 1
+check('v027 20-chunk status mix is the audited one',
+      counts == {'excluded': 6, 'no_contract_plot': 7, 'blocked_frontage': 4,
+                 'conflict_plot_over_street': 1, 'partial': 2}, str(counts))
+
+# --- recomputed headline metrics
+MEAS = CD['metrics']['measured_v027']
+uniq = {}
+for r in CD_FR.values():
+    uniq[r['parcel'] if r['fixture'] else r['id']] = r
+front = sum(r['frontage']['length_m'] for r in uniq.values())
+served = sum(r['frontage']['served_m'] for r in uniq.values())
+check('v027 buildable frontage recomputes', abs(front - MEAS['buildable_frontage_m']) <= 0.01
+      and abs(front - 398.0) <= 0.01, '%.1f vs %.1f' % (front, MEAS['buildable_frontage_m']))
+check('v027 served frontage recomputes', abs(served - MEAS['served_frontage_m']) <= 0.01
+      and abs(served - 121.5) <= 0.01, '%.1f vs %.1f' % (served, MEAS['served_frontage_m']))
+check('v027 served percentage recomputes', abs(100.0 * served / front - MEAS['served_pct']) <= 0.01,
+      '%.2f vs %.2f' % (100.0 * served / front, MEAS['served_pct']))
+check('v027 blank frontage recomputes', abs((front - served) - MEAS['blank_frontage_m']) <= 0.01,
+      '%.1f' % (front - served))
+blank = max((max(r['frontage']['blank_runs_m']) if r['frontage']['blank_runs_m'] else 0.0, i)
+            for i, r in CD_FR.items())
+check('v027 longest blank run recomputes', abs(blank[0] - MEAS['longest_blank_run_m']) <= 0.01
+      and blank[1] == MEAS['longest_blank_fragment'], '%s %.1f' % (blank[1], blank[0]))
+check('v027 fallback count recomputes',
+      MEAS['fallback_fragments'] == len([r for r in CD_FR.values() if r['frontage']['served_m'] <= 0.0]) == 6)
+check('v027 level changes and silhouettes recompute',
+      MEAS['playable_level_changes'] == 1 and len(links) == 1
+      and MEAS['distinct_silhouettes'] == len(sil_after), '%d' % len(sil_after))
+check('v027 cost roll-up recomputes',
+      CD['cost']['totals']['high_tris'] == sum(r['cost']['high_tris'] for r in DETAIL)
+      and CD['cost']['totals']['hlod_tris'] == sum(r['cost']['hlod_tris'] for r in DETAIL)
+      and CD['cost']['totals']['signs'] == sum(r['cost']['signs'] for r in DETAIL)
+      and len(CD['cost']['per_chunk']) == 20)
+check('v027 valley stays 10,608 m2 and unbridged',
+      CD['valley']['area_m2'] == 10608.0 and CD['valley']['bridged'] is False
+      and abs(area([tuple(q) for q in valley[0]['polygon_xz']]) - 10608.0) <= 1.0)
+
+# --- R5 corridor deltas
+R5 = CD['r5_corridor']
+bad = []
+for cid, want in (('hk026:chunk:4,1', 720), ('hk026:chunk:5,1', 382)):
+    row = [r for r in R5['contract_plot_over_slice_corridor'] if r['chunk'] == cid][0]
+    got = grid_overlap([tuple(q) for q in row['contract_plot_limit']], FSURF)
+    if abs(got - want) > 2.0 or row['slice_surface_overlap_m2'] != want:
+        bad.append('%s %.0f vs %d' % (cid, got, want))
+check('v027 contract clips over the slice R5 corridor recompute', not bad, ', '.join(bad))
+bad = []
+for r in R5['fixture_plot_over_folded_contract']:
+    blk = 'hk026:block:wan_chai:' + ('4_1' if r['chunk'].endswith('4,1') else '5_1')
+    got = grid_overlap(FPLOT[r['parcel']], SBY.get(blk, []))
+    if abs(got - r['folded_contract_overlap_m2']) > 2.0:
+        bad.append('%s %s %.0f vs %.0f' % (r['chunk'], r['parcel'].split(':')[-1], got,
+                                           r['folded_contract_overlap_m2']))
+check('v027 fixture plot over the folded R5 band recomputes', not bad, ', '.join(bad))
+check('v027 fixture plots are the frozen slice plots',
+      [tuple(q) for q in CD_FR['4,1/megablock_east']['plot_limit']] == FPLOT['hk026:parcel:wan_chai:megablock_east']
+      and [tuple(q) for q in CD_FR['5,1/megablock_east']['plot_limit']] == FPLOT['hk026:parcel:wan_chai:megablock_east']
+      and [tuple(q) for q in CD_FR['4,1/workshop_east']['plot_limit']] == FPLOT['hk026:parcel:wan_chai:workshop_east'])
+check('v027 frozen slice lists the two parcels, four doors and both chunks',
+      len(CD['frozen_slice']['parcels']) == 2
+      and sorted(d['id'] for d in CD['frozen_slice']['doors']) == sorted(d['id'] for d in DFRO)
+      and CD['frozen_slice']['chunks'] == ['hk026:chunk:%d,%d' % tuple(c) for c in SB['slice']['chunks']] and
+      CD['frozen_slice']['id'] == SB['slice']['id'])
+
+# --- district.json integration
+check('district points at the compliance document',
+      DJ.get('v027', {}).get('compliance') == 'v027_compliance.json'
+      and DJ['v027']['schema'] == CD['schema'])
+bad = []
+for p in DJ['parcels']:
+    v = p.get('v027')
+    if not v:
+        bad.append(p['id'] + ' missing')
+        continue
+    if not set(v['compliance_refs']) <= set(CD_FR) or not v['compliance_refs']:
+        bad.append(p['id'] + ' refs')
+    if not v['frontage_on_ground']:
+        bad.append(p['id'] + ' ground frontage')
+    if not v['door_sockets']['contract'] and not v['door_sockets']['fixture']:
+        bad.append(p['id'] + ' doors')
+    if v['status'] not in ('compliant', 'compliant_fixture_overlay', 'blocked_frontage',
+                           'conflict_plot_over_street'):
+        bad.append(p['id'] + ' status')
+check('every district parcel carries a v027 contract summary', not bad, ', '.join(bad))
+bad = []
+for r in DJ['chunk_detail']:
+    c = CD_CH[r['chunk']]
+    if 'contract' not in r:
+        bad.append(r['chunk'] + ' missing')
+        continue
+    if (r['contract']['parcels'] != c['contract_fragments'] or r['contract']['status'] != c['status']
+            or r['contract']['frontage_m'] != c['frontage_m'] or r['contract']['served_m'] != c['served_m']):
+        bad.append(r['chunk'])
+check('every chunk row carries its contract fragment set', not bad, ', '.join(bad))
+lk = links[0]
+check('the valley link points at the canonical frozen doors',
+      lk['from_door'] == 'hk026:door:wan_chai:workshop_east:upper'
+      and lk['to_door'] == 'hk026:door:wan_chai:megablock_east:south_upper'
+      and lk['legacy_from_door'] == 'wc:door:workshop_east:upper'
+      and lk['legacy_to_door'] == 'wc:door:megablock_east:south-upper'
+      and tuple(lk['from_pos']) == (620.0, 7.0, 164.0) and tuple(lk['to_pos']) == (648.0, 7.0, 160.0))
+MV = DJ.get('metrics_v027', {})
+check('district metrics_v027 copy the measured values',
+      MV.get('buildable_frontage_m') == MEAS['buildable_frontage_m']
+      and MV.get('served_frontage_m') == MEAS['served_frontage_m']
+      and MV.get('served_pct') == MEAS['served_pct']
+      and MV.get('longest_blank_run_m') == MEAS['longest_blank_run_m']
+      and MV.get('fallback_fragments') == MEAS['fallback_fragments']
+      and MV.get('contract_doors') == 10 and MV.get('frozen_doors') == 4
+      and MV.get('valley_area_m2') == 10608.0)
+BL = CD.get('blockers', [])
+check('v027 blockers are recorded with owners and handovers',
+      len(BL) == 10 and len(set(b['id'] for b in BL)) == 10
+      and all(b.get('owner') and b.get('handover') and b.get('evidence') for b in BL)
+      and DJ['v027']['blockers'] == [b['id'] for b in BL])
+check('v027 gate is the minimal gate, no release and no tag',
+      DJ['v027']['gate'] == {'plan_validator': 'pass', 'exporter_check': 'pass', 'verify': 'pass',
+                             'gate_release': 'skipped', 'tag': 'none'}
+      and CD.get('gate', {}).get('tag') == 'none')
+check('R5 stays staged in the district copy',
+      DJ['v027']['r5_corridor']['status'] == 'staged'
+      and DJ['v027']['r5_corridor']['ports_activated'] == 0
+      and DJ['v027']['r5_corridor']['minimap_changed'] is False
+      and not any('R5' in p['id'] for p in DJ['ports']))
+
 # ---------------------------------------------------------------- reference protocol
 ref = DJ.get('reference', {})
 schema_files = {f['path']: f for f in SCHEMA['reference_protocol']['files']}
