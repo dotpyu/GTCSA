@@ -6,7 +6,7 @@ parcel areas and corridor clearances, profile grades against schema limits, both
 port samples with both-side crossing tests, and the greybox route stations.
 Exit 0 = all checks pass, 1 = at least one failure.
 """
-import json, math, os, sys
+import hashlib, json, math, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DISTRICT = os.path.basename(HERE)
@@ -14,6 +14,7 @@ PLAN = os.path.abspath(os.path.join(HERE, '..', '..'))
 S = json.load(open(os.path.join(PLAN, 'spines.json')))
 P = json.load(open(os.path.join(PLAN, 'ports.json')))
 SCHEMA = json.load(open(os.path.join(PLAN, 'schema.json')))
+SURF = json.load(open(os.path.join(PLAN, 'surfaces', 'surfaces.json')))
 DJ = json.load(open(os.path.join(HERE, 'district.json')))
 LIM = SCHEMA['limits']
 EDGES = {e['id']: e for e in S['edges']}
@@ -658,6 +659,365 @@ mood = ref.get('mood_reference', {})
 check('city_plan.png is recorded as mood only',
       mood.get('sha256') == schema_files['target_look/city_plan.png']['sha256'] and
       mood.get('authoritative_plan') is False and 'mood_reference_only' in mood.get('usage', ''))
+
+# ---------------------------------------------------------------- v0.2.7 Wave 2 compliance
+REPO = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..', '..', '..'))
+V = DJ.get('v027', {})
+SURF_BY_ID = {s['id']: s for s in SURF['surfaces']}
+D3_BLOCKS = {b['id']: b for b in SURF['blocks'] if b['id'].startswith('hk026:block:admiralty:')}
+D3_SURFS = [s for s in SURF['surfaces'] if s['block_id'] in D3_BLOCKS]
+CHUNK_IDS = [c['id'] for c in DJ['footprint']['chunks']]
+
+
+def canon_sha(obj):
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def file_sha(path):
+    h = hashlib.sha256()
+    h.update(open(path, 'rb').read())
+    return h.hexdigest()
+
+
+def on_boundary(p, poly, tol=0.06):
+    d = min(seg_dist(p, a, b)[0] for a, b in zip(poly, poly[1:] + poly[:1]))
+    return d <= tol
+
+
+def nearest_surface(p, kinds):
+    best = None
+    for s in D3_SURFS:
+        if s['kind'] not in kinds:
+            continue
+        d = min(seg_dist(p, a, b)[0] for a, b in zip(s['polygon_xz'], s['polygon_xz'][1:] + s['polygon_xz'][:1]))
+        if best is None or d < best[0]:
+            best = (d, s)
+    return best
+
+
+check('v027 compliance block present', V.get('wave') == 'v0.2.7 Wave 2', str(V.get('wave')))
+check('v027 branch and base recorded', V.get('branch') == 'v027/w2-d3-admiralty'
+      and V.get('base_commit') == 'f3c4ca411d1c57b20c4eefe9045d1708f21e6ea3',
+      '%s <- %s' % (V.get('branch'), V.get('base_commit')))
+sc = V.get('surface_contract', {})
+check('v027 surface contract is the A1 revision',
+      sc.get('revision') == SURF['contract_revision'] and sc.get('blocks') == len(D3_BLOCKS)
+      and sc.get('surfaces') == len(D3_SURFS) and sc.get('fallback_cells') == 0,
+      'rev %s, %s blocks, %s surfaces' % (sc.get('revision'), sc.get('blocks'), sc.get('surfaces')))
+check('A1 publishes seven D3 thresholds and seven ground doors',
+      sc.get('thresholds') == 7 and sc.get('doors') == 7,
+      '%s / %s' % (sc.get('thresholds'), sc.get('doors')))
+
+parcels = DJ['parcels']
+parcel_by_id = {p['id']: p for p in parcels}
+pcomp = V.get('parcel_compliance', [])
+check('every authored parcel has one compliance row',
+      len(pcomp) == len(parcels) and {r['parcel_id'] for r in pcomp} == set(parcel_by_id),
+      '%d rows' % len(pcomp))
+bands = V.get('frontage_bands', [])
+band_by_id = {b['id']: b for b in bands}
+sockets = V.get('door_sockets', [])
+socket_by_id = {d['id']: d for d in sockets}
+check('frontage bands are unique', len(band_by_id) == len(bands), '%d bands' % len(bands))
+check('door sockets are unique', len(socket_by_id) == len(sockets), '%d sockets' % len(sockets))
+
+for row in pcomp:
+    p = parcel_by_id[row['parcel_id']]
+    poly = [tuple(q) for q in p['polygon_xz']]
+    check('parcel support deck named ' + row['parcel_id'].split(':')[-1],
+          row['support']['level'] == 'ground' and row['support']['y_m'] == 0.1)
+    check('parcel recipe is a W3 kit id ' + row['parcel_id'].split(':')[-1],
+          row['recipe'] in COST_MODEL, str(row['recipe']))
+    mine = [band_by_id[b] for b in row['frontage_bands']]
+    check('parcel has a frontage band ' + row['parcel_id'].split(':')[-1], bool(mine))
+    for b in mine:
+        tag = row['parcel_id'].split(':')[-1] + '/' + b['id'].split(':')[-1]
+        check('band length recomputes ' + tag,
+              abs(math.hypot(b['band_xz'][1][0] - b['band_xz'][0][0],
+                             b['band_xz'][1][1] - b['band_xz'][0][1]) - b['length_m']) <= 0.01,
+              str(b['length_m']))
+        mid = ((b['band_xz'][0][0] + b['band_xz'][1][0]) / 2,
+               (b['band_xz'][0][1] + b['band_xz'][1][1]) / 2)
+        check('band edge lies on the parcel face ' + tag, on_boundary(mid, poly))
+        check('band names its deck ' + tag, b.get('deck') in ('ground', 'arcade', 'upper')
+              and isinstance(b.get('deck_y_m'), (int, float)), str(b.get('deck')))
+        check('band build-to is zero offset ' + tag, b.get('build_to_offset_m') == 0.0)
+        check('band is eligible and served ' + tag, b.get('eligible') is True and b.get('served') is True)
+        check('band has a door or contract entrance ' + tag,
+              bool(b.get('door_socket_ids')) or bool(b.get('contract_door_ids')))
+        check('band after served length equals its length ' + tag,
+              abs(b['after']['served_m'] - b['length_m']) <= 0.01)
+        check('band after fallback and wrong-level are zero ' + tag,
+              b['after']['fallback_m'] == 0.0 and b['after']['wrong_level_m'] == 0.0)
+        if b['deck'] == 'ground':
+            sw = SURF_BY_ID.get(b['sidewalk_surface_id'])
+            check('band sidewalk is a real owned A1 surface ' + tag,
+                  sw is not None and sw['kind'] == 'sidewalk' and sw['level_y_m'] == b['deck_y_m'],
+                  str(b['sidewalk_surface_id']))
+        else:
+            check('arcade band uses the declared link/P1 landing ' + tag,
+                  b['sidewalk_surface_id'] == 'hk026:link:adm_p1_east_arcade'
+                  and b['deck_y_m'] == 7.1)
+    got = [d['id'] for d in sockets if d['parcel_id'] == row['parcel_id']]
+    check('parcel door sockets match its door count ' + row['parcel_id'].split(':')[-1],
+          len(got) == p['doors'], '%d sockets vs %d doors' % (len(got), p['doors']))
+    check('parcel compliance row declares pass ' + row['parcel_id'].split(':')[-1],
+          row['compliance'] == 'pass')
+    pw = row['party_walls']
+    check('party-wall audit recorded ' + row['parcel_id'].split(':')[-1],
+          pw['shared_walls'] == 0 and pw['status'] == 'detached'
+          and isinstance(pw.get('nearest_gap_m'), (int, float)), str(pw))
+
+for d in sockets:
+    tag = d['id'].split(':')[-1]
+    check('door socket names its deck ' + tag, d.get('deck') in ('ground', 'arcade', 'upper')
+          and isinstance(d.get('deck_y_m'), (int, float)))
+    check('door socket is same-level ' + tag, d.get('same_level') is True and d.get('level_change') is None)
+    check('door socket has a same-level sidewalk ' + tag, d.get('sidewalk_surface_id') is not None
+          and d['sidewalk_deck'] == d['deck'] and d['sidewalk_y_m'] == d['deck_y_m'])
+    if d.get('parcel_id'):
+        check('authored door socket is on the parcel face ' + tag, d['on_parcel_face'] is True)
+        b = band_by_id[d['band_id']]
+        if d['deck'] == 'ground':
+            check('authored door socket lies on its band ' + tag,
+                  on_boundary((d['pos'][0], d['pos'][2]), [tuple(q) for q in b['band_xz']], 0.6))
+        else:
+            check('arcade door socket sits on the link landing ' + tag, d['pos'] == [306.0, 7.1, 132.0])
+
+check('27 door sockets cover 18 authored + 9 generic doors',
+      len(sockets) == 27 and sum(1 for d in sockets if d['parcel_id']) == 18
+      and sum(1 for d in sockets if not d['parcel_id']) == 9)
+check('every door socket is same-level', all(d['same_level'] for d in sockets))
+check('every door socket names a deck', all(d['deck'] in ('ground', 'arcade', 'upper') for d in sockets))
+check('exactly one arcade door socket',
+      [d['id'] for d in sockets if d['deck'] == 'arcade'] == ['adm:door:rounded_tower:arcade'])
+
+chunks = V.get('chunk_compliance', [])
+check('all 8 chunks have one compliance row',
+      len(chunks) == 8 and {c['chunk'] for c in chunks} == set(CHUNK_IDS), '%d rows' % len(chunks))
+generic_bands = V.get('generic_frontage_bands', [])
+for c in chunks:
+    tag = c['chunk'].split(':')[-1]
+    check('chunk names a real A1 block ' + tag,
+          c['surface_block_id'] in D3_BLOCKS, str(c['surface_block_id']))
+    if c['surface_block_id'] in D3_BLOCKS:
+        block = D3_BLOCKS[c['surface_block_id']]
+        expect = sum(1 for s in SURF['surfaces'] if s['block_id'] == block['id'])
+        check('chunk surface count matches A1 ' + tag, c['surface_count'] == expect,
+              '%d vs %d' % (c['surface_count'], expect))
+        check('chunk support levels named ' + tag, 'ground' in c['support_levels'])
+    check('chunk recipes are W3 kit ids ' + tag,
+          all(r in COST_MODEL for r in c['recipes']), str(c['recipes']))
+    sock = [d for d in sockets if d['chunk'] == c['chunk']]
+    check('chunk door sockets equal its door count ' + tag, len(sock) == c['doors'],
+          '%d vs %d' % (len(sock), c['doors']))
+    check('chunk door sockets are same-level ' + tag,
+          c['same_level_door_sockets'] == c['doors'] == len(sock))
+    own = [b for b in bands
+           if math.floor((b['band_xz'][0][0] + b['band_xz'][1][0]) / 2 / 128) == c['coord'][0]
+           and math.floor((b['band_xz'][0][1] + b['band_xz'][1][1]) / 2 / 128) == c['coord'][1]]
+    gen = [b for b in generic_bands if b['chunk'] == c['chunk']]
+    check('chunk eligible frontage recomputes ' + tag,
+          abs(c['eligible_frontage_m'] - sum(b['length_m'] for b in own + gen)) <= 0.02,
+          '%.2f' % c['eligible_frontage_m'])
+    check('chunk served frontage recomputes ' + tag,
+          abs(c['served_frontage_m'] - sum(b['length_m'] for b in own + gen if b['served'])) <= 0.02)
+    check('chunk blank runs are zero after ' + tag, c['blank_runs'] == 0)
+    check('chunk wrong-level samples are zero after ' + tag, c['wrong_level_samples_after'] == 0)
+    check('chunk fallback cells are zero after ' + tag, c['fallback_cells_after'] == 0)
+    if c['chunk'] in ('hk026:chunk:1,-2', 'hk026:chunk:1,0'):
+        check('A1 buildable=false conflict recorded ' + tag,
+              'a1_buildable_false_conflicts_with_reworked_massing' in c['flags'])
+
+fa = V['walk_audit']['frontage']
+check('authored frontage eligible recomputes',
+      abs(fa['eligible_authored_m'] - sum(b['length_m'] for b in bands)) <= 0.02,
+      '%.2f' % fa['eligible_authored_m'])
+check('before served frontage is zero', fa['before_served_m'] == 0.0)
+check('after served frontage recomputes',
+      abs(fa['after_served_m'] - sum(b['after']['served_m'] for b in bands)) <= 0.02,
+      '%.2f' % fa['after_served_m'])
+check('before blank runs recompute', fa['before_blank_runs'] == sum(1 for b in bands if b['before']['served_m'] == 0.0))
+check('after blank runs and longest blank are zero', fa['after_blank_runs'] == 0 and fa['after_longest_blank_m'] == 0.0)
+check('before longest blank recomputes', abs(fa['before_longest_blank_m'] - max(b['length_m'] for b in bands)) <= 0.02)
+check('external walk frontage baseline is recorded',
+      fa['external_walk_buildable_frontage_m'] == 3584.0 and abs(fa['external_walk_served_pct'] - 22.04) <= 0.01)
+
+# Fallback: external before value must equal the W0 walk metric; after recomputes zero.
+walks_path = os.path.join(REPO, 'captures', 'v027', 'walks', 'walk_metrics.json')
+WM = json.load(open(walks_path))
+wa = {w['district']: w for w in WM['walks']}['admiralty']
+check('fallback before matches the W0 walk audit',
+      abs(V['walk_audit']['fallback']['before_pct'] - wa['surface_coverage']['fallback_pct']) <= 0.01
+      and V['walk_audit']['fallback']['before_cells'] == wa['surface_coverage']['cells_1m'],
+      '%.2f%% / %d cells' % (wa['surface_coverage']['fallback_pct'], wa['surface_coverage']['cells_1m']))
+
+
+def resample_xz(pts, step=2.0):
+    out, distance, nxt = [], 0.0, 0.0
+    for a, b in zip(pts, pts[1:]):
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        if L < 1e-9:
+            continue
+        while nxt <= distance + L + 1e-9:
+            t = max(0.0, min(1.0, (nxt - distance) / L))
+            out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, nxt))
+            nxt += step
+        distance += L
+    return out
+
+
+def d3_covered(x, z):
+    return any(point_in((x, z), s['polygon_xz']) for s in D3_SURFS)
+
+
+route_pts = DJ['route']['points_xz']
+route_samples = resample_xz(route_pts, 2.0)
+fallback_cells = 0
+for i, (x, z, _s) in enumerate(route_samples):
+    j = min(i + 1, len(route_samples) - 1)
+    dx, dz = route_samples[j][0] - x, route_samples[j][1] - z
+    L = math.hypot(dx, dz) or 1.0
+    nx, nz = -dz / L, dx / L
+    for off in (-4, -3, -2, -1, 0, 1, 2, 3, 4):
+        if not d3_covered(x + nx * off, z + nz * off):
+            fallback_cells += 1
+check('fallback after recomputes to zero on the D3 walk',
+      fallback_cells == 0 and V['walk_audit']['fallback']['after_pct'] == 0.0,
+      '%d uncovered cells' % fallback_cells)
+
+# Wrong-level: reproduce the legacy 113 and prove the deck-aware path is zero.
+WALK = json.load(open(os.path.join(REPO, 'captures', 'v027', 'walks', 'd3_admiralty_arcade_deck.json')))
+node_by_id = {n['id']: n for n in MM['nodes']}
+lane_segments = []
+for lane in MM['lanes']:
+    pts = [(p[0], p[2], p[1]) for p in (lane.get('control_points') or [])]
+    if len(pts) < 2:
+        a = node_by_id[lane['from_node']]['pos']
+        b = node_by_id[lane['to_node']]['pos']
+        pts = [(a[0], a[2], a[1]), (b[0], b[2], b[1])]
+    for a, b in zip(pts, pts[1:]):
+        if math.hypot(a[0] - b[0], a[1] - b[1]) >= 0.05:
+            lane_segments.append((a[0], a[1], a[2], b[0], b[1], b[2]))
+
+
+def nearest_lane_y(x, z):
+    best = None
+    for x0, z0, y0, x1, z1, y1 in lane_segments:
+        d, t = seg_dist((x, z), (x0, z0), (x1, z1))
+        y = y0 + (y1 - y0) * t
+        if best is None or d < best[0]:
+            best = (d, y)
+    return best
+
+
+walk_pts = [{'x': s['xyz'][0], 'y': s['xyz'][1], 'z': s['xyz'][2], 'surface': s['surface']}
+            for s in WALK['stations']]
+walk_samples, distance, nxt = [], 0.0, 0.0
+for a, b in zip(walk_pts, walk_pts[1:]):
+    L = math.hypot(b['x'] - a['x'], b['z'] - a['z'])
+    if L < 1e-9:
+        continue
+    while nxt <= distance + L + 1e-9:
+        t = max(0.0, min(1.0, (nxt - distance) / L))
+        walk_samples.append({'x': a['x'] + (b['x'] - a['x']) * t,
+                             'y': a['y'] + (b['y'] - a['y']) * t,
+                             'z': a['z'] + (b['z'] - a['z']) * t,
+                             'surface': b['surface']})
+        nxt += 2.0
+    distance += L
+road_samples = wrong_total = wrong_in = wrong_out = 0
+for s in walk_samples:
+    if s['surface'] not in ('asphalt', 'deck', 'deck_ramp', 'service_asphalt', 'terrace_asphalt'):
+        continue
+    n = nearest_lane_y(s['x'], s['z'])
+    if n is None:
+        continue
+    road_samples += 1
+    if abs(n[1] - s['y']) > 1.0:
+        wrong_total += 1
+        if inside(s['x'], s['z'], DJ['footprint']['bounds']):
+            wrong_in += 1
+        else:
+            wrong_out += 1
+wl = V['walk_audit']['wrong_level']
+check('legacy wrong-level samples recompute to 113', wrong_total == 113 and wl['before_samples'] == 113,
+      '%d' % wrong_total)
+check('wrong-level split inside/outside the footprint recomputes',
+      wrong_in == wl['before_in_footprint'] and wrong_out == wl['before_outside_footprint'],
+      '%d / %d' % (wrong_in, wrong_out))
+check('road samples in the legacy walk recorded', wl['road_samples'] == road_samples,
+      '%d vs %d' % (wl['road_samples'], road_samples))
+
+deck_after = 0
+for path in V['walk_paths']:
+    for leg in path['legs']:
+        check('walk leg names a deck and surface %s/%d' % (path['id'], leg['index']),
+              leg['deck'] in ('ground', 'arcade', 'upper') and bool(leg['surface_id']))
+        if abs(leg['y_from_m'] - leg['y_to_m']) > 1e-9:
+            lc = leg.get('level_change')
+            check('walk level change is a stair or ramp %s/%d' % (path['id'], leg['index']),
+                  lc is not None and lc['mode'] in ('stair', 'ramp')
+                  and lc['edge_id'] in EDGES and EDGES[lc['edge_id']]['mode'] == lc['mode'])
+        else:
+            check('same-deck walk leg has no level change %s/%d' % (path['id'], leg['index']),
+                  leg.get('level_change') is None)
+            if leg['surface_id'] in SURF_BY_ID:
+                sw = SURF_BY_ID[leg['surface_id']]
+                check('walk leg surface level matches its deck %s/%d' % (path['id'], leg['index']),
+                      abs(sw['level_y_m'] - leg['y_from_m']) <= 0.01, str(sw['level_y_m']))
+            else:
+                eid = leg['surface_id'].replace('hk026:surface:', 'hk026:edge:')
+                if eid in EDGES:
+                    e = EDGES[eid]
+                    check('walk leg edge level matches its deck %s/%d' % (path['id'], leg['index']),
+                          abs(e['controls_x_y_z_m'][0][1] - leg['y_from_m']) <= 1.0)
+        if leg.get('level_change') is None and \
+                leg['deck'] != ('ground' if leg['y_from_m'] < 0.5 else 'arcade' if leg['y_from_m'] < 10 else 'upper'):
+            deck_after += 1
+check('deck-aware wrong-level samples are zero',
+      deck_after == 0 and wl['after_samples'] == 0, '%d' % deck_after)
+
+# X1 freeze proof: every frozen record hash and the three supports.
+fz = V['x1_freeze']
+x1_rec = next(c for c in S['crossings'] if c['id'] == 'hk026:crossing:X1')
+check('X1 freeze proof hashes the frozen crossing', fz['crossing_sha256'] == canon_sha(x1_rec))
+check('X1 freeze proof hashes the whole frozen spines file', fz['spines_sha256'] == file_sha(os.path.join(PLAN, 'spines.json')))
+for srow in fz['supports']:
+    e = EDGES[srow['edge_id']]
+    check('X1 support is unchanged ' + srow['edge_id'].split(':')[-1],
+          srow['sha256'] == canon_sha(e) and srow['width_m'] == e['width_m']
+          and srow['traversal_mask'] == e['traversal_mask']
+          and abs(srow['top_y_m'] - e['controls_x_y_z_m'][0][1]) <= 1e-9)
+check('X1 supports are the three distinct levels',
+      {s['edge_id']: s['top_y_m'] for s in fz['supports']} ==
+      {'hk026:edge:x1_freight': 0.1, 'hk026:edge:P1': 7.1, 'hk026:edge:U1': 14.1})
+for lrow in fz['level_edges']:
+    e = EDGES[lrow['edge_id']]
+    check('X1 level edge is unchanged ' + lrow['edge_id'].split(':')[-1],
+          lrow['sha256'] == canon_sha(e) and lrow['mode'] == e['mode']
+          and lrow['traversal_mask'] == e['traversal_mask'])
+check('X1 has exactly the four frozen level edges',
+      {s['edge_id'] for s in fz['level_edges']} ==
+      {'hk026:edge:p1_stair_west', 'hk026:edge:p1_stair_east',
+       'hk026:edge:u1_ramp_west', 'hk026:edge:u1_ramp_east'})
+lv = {l['support_id']: l for l in DJ['x1']['levels']}
+check('X1 clearances still recompute',
+      abs((lv['hk026:edge:P1']['top_y_m'] - lv['hk026:edge:P1']['thickness_m']) - lv['hk026:edge:x1_freight']['top_y_m'] - 6.35) <= 1e-9
+      and abs((lv['hk026:edge:U1']['top_y_m'] - lv['hk026:edge:U1']['thickness_m']) - lv['hk026:edge:P1']['top_y_m'] - 5.80) <= 1e-9
+      and abs((lv['hk026:edge:U1']['top_y_m'] - lv['hk026:edge:U1']['thickness_m']) - lv['hk026:edge:x1_freight']['top_y_m'] - 12.80) <= 1e-9)
+
+mv = DJ.get('metrics_v027', {})
+check('v027 frontage metrics match the audit',
+      mv['served_frontage_m']['after'] == fa['after_served_m']
+      and mv['blank_runs']['after'] == 0 and mv['walk_fallback_pct']['before'] == 48.49
+      and mv['walk_fallback_pct']['after'] == 0.0
+      and mv['wrong_level_samples']['before'] == 113 and mv['wrong_level_samples']['after'] == 0)
+check('v027 silhouette metric keeps 5 -> 10',
+      mv['distinct_silhouettes'] == {'before': 5, 'after': 10})
+check('all 8 chunks audited and 27 same-level sockets declared',
+      mv['chunks_audited']['after'] == 8 and mv['door_sockets']['after'] == 27
+      and mv['door_sockets']['same_level'] == 27)
 
 print('')
 print('%s: %d checks, %d failed' % (DISTRICT, COUNT[0], len(FAILS)))

@@ -6,13 +6,13 @@
  "district_id": "hk026:district:admiralty",
  "label": "Admiralty",
  "owner": "d3",
- "lane": "W3",
+ "lane": "W2",
  "gate": "detail",
- "base_commit": "5d4e42f47e202809594ef758c18589cfd44e5682",
- "base_branch": "v026/w2-integration",
- "branch": "v026/w3-d3-admiralty",
- "authored_utc": "2026-12-16",
- "author": "Level Designer (D3 Admiralty, Wave 3 detail)",
+ "base_commit": "f3c4ca411d1c57b20c4eefe9045d1708f21e6ea3",
+ "base_branch": "v027/w1-integration-2",
+ "branch": "v027/w2-d3-admiralty",
+ "authored_utc": "2026-12-17",
+ "author": "Level Designer (D3 Admiralty, v0.2.7 Wave 2 compliance)",
  "environment": {
   "gpu": "no /dev/dri, no vulkaninfo; no GPU/Vulkan in this sandbox; all captures are CPU vector greybox",
   "push": "no credentials; git push --dry-run fails 'could not read Username'; stage bundle+patch",
@@ -241,12 +241,41 @@
    ],
    "silhouette": "rounded_wedge_podium",
    "frontage_on": [
+    "hk026:surface:admiralty:1_-1:sidewalk:1"
+   ],
+   "doors": 6,
+   "reason": "North commercial block between R1 and the R2 bend; its owned walk frontage is the 1,-1 block sidewalk, and R1/R2 stay visual adjacency.",
+   "recipe": "crescent_podium",
+   "v027_party_wall": {
+    "shared_walls": 0,
+    "nearest_neighbour": "hk026:parcel:admiralty:north_service_podium",
+    "nearest_gap_m": 8.0,
+    "status": "detached",
+    "reason": "No parcel edge is shared; the north pair is separated by an 8 m service gap and the x1 east pair by a 6 m gap."
+   },
+   "visual_adjacency_on": [
     "hk026:edge:R1",
     "hk026:edge:R2"
    ],
-   "doors": 6,
-   "reason": "North commercial block between R1 and the R2 bend; its south frontage faces the X1 approach.",
-   "recipe": "crescent_podium"
+   "frontage_on_decks": {
+    "hk026:surface:admiralty:1_-1:sidewalk:1": "ground"
+   },
+   "support": {
+    "level": "ground",
+    "y_m": 0.1
+   },
+   "v027_frontage_band_ids": [
+    "adm:band:v027:north_commercial_block:north"
+   ],
+   "v027_door_socket_ids": [
+    "adm:door:v027:north_commercial_block:1",
+    "adm:door:v027:north_commercial_block:2",
+    "adm:door:v027:north_commercial_block:3",
+    "adm:door:v027:north_commercial_block:4",
+    "adm:door:v027:north_commercial_block:5",
+    "adm:door:v027:north_commercial_block:6"
+   ],
+   "v027_compliance": "pass"
   },
   {
    "id": "hk026:parcel:admiralty:north_service_podium",
@@ -275,11 +304,39 @@
    ],
    "silhouette": "recessed_service_base",
    "frontage_on": [
-    "hk026:edge:R2"
+    "hk026:surface:admiralty:1_-1:sidewalk:3",
+    "hk026:surface:admiralty:2_-1:sidewalk:3"
    ],
    "doors": 3,
-   "reason": "Service podium east of the north commercial block with an 8 m service gap; no arcade.",
-   "recipe": "recessed_service_base"
+   "reason": "Service podium east of the north commercial block with an 8 m service gap; its owned walk frontage is the 1,-1 and 2,-1 block sidewalks, and R2 stays visual adjacency.",
+   "recipe": "recessed_service_base",
+   "v027_party_wall": {
+    "shared_walls": 0,
+    "nearest_neighbour": "hk026:parcel:admiralty:north_commercial_block",
+    "nearest_gap_m": 8.0,
+    "status": "detached",
+    "reason": "No parcel edge is shared; the north pair is separated by an 8 m service gap and the x1 east pair by a 6 m gap."
+   },
+   "visual_adjacency_on": [
+    "hk026:edge:R2"
+   ],
+   "frontage_on_decks": {
+    "hk026:surface:admiralty:1_-1:sidewalk:3": "ground",
+    "hk026:surface:admiralty:2_-1:sidewalk:3": "ground"
+   },
+   "support": {
+    "level": "ground",
+    "y_m": 0.1
+   },
+   "v027_frontage_band_ids": [
+    "adm:band:v027:north_service_podium:south"
+   ],
+   "v027_door_socket_ids": [
+    "adm:door:v027:north_service_podium:1",
+    "adm:door:v027:north_service_podium:2",
+    "adm:door:v027:north_service_podium:3"
+   ],
+   "v027_compliance": "pass"
   },
   {
    "id": "hk026:parcel:admiralty:x1_east_block",
@@ -308,11 +365,37 @@
    ],
    "silhouette": "terraced_slab",
    "frontage_on": [
-    "hk026:edge:U1"
+    "hk026:surface:admiralty:2_0:sidewalk:2"
    ],
    "doors": 3,
-   "reason": "Low block under the U1 east approach, 10 m clear of the deck; frontage on the upper-road shadow line.",
-   "recipe": "stepped_terrace"
+   "reason": "Low block under the U1 east approach, 10 m clear of the deck; U1 is visual adjacency only and the walk frontage is the 2,0 ground sidewalk.",
+   "recipe": "stepped_terrace",
+   "v027_party_wall": {
+    "shared_walls": 0,
+    "nearest_neighbour": "hk026:parcel:admiralty:rounded_corner_tower",
+    "nearest_gap_m": 6.0,
+    "status": "detached",
+    "reason": "No parcel edge is shared; the north pair is separated by an 8 m service gap and the x1 east pair by a 6 m gap."
+   },
+   "visual_adjacency_on": [
+    "hk026:edge:U1"
+   ],
+   "frontage_on_decks": {
+    "hk026:surface:admiralty:2_0:sidewalk:2": "ground"
+   },
+   "support": {
+    "level": "ground",
+    "y_m": 0.1
+   },
+   "v027_frontage_band_ids": [
+    "adm:band:v027:x1_east_block:east"
+   ],
+   "v027_door_socket_ids": [
+    "adm:door:v027:x1_east_block:1",
+    "adm:door:v027:x1_east_block:2",
+    "adm:door:v027:x1_east_block:3"
+   ],
+   "v027_compliance": "pass"
   },
   {
    "id": "hk026:parcel:admiralty:rounded_corner_tower",
@@ -341,12 +424,42 @@
    ],
    "silhouette": "rounded_corner_tower",
    "frontage_on": [
+    "hk026:surface:admiralty:2_0:sidewalk:2",
+    "hk026:surface:admiralty:2_1:sidewalk:11"
+   ],
+   "doors": 2,
+   "reason": "Rounded corner tower at the P1 east landing; two reachable podium entrances (one arcade at +7.1 m, one grade), ground sidewalks in 2,0/2,1 and an arcade frontage on the P1 link.",
+   "recipe": "crescent_podium",
+   "v027_party_wall": {
+    "shared_walls": 0,
+    "nearest_neighbour": "hk026:parcel:admiralty:x1_east_block",
+    "nearest_gap_m": 6.0,
+    "status": "detached",
+    "reason": "No parcel edge is shared; the north pair is separated by an 8 m service gap and the x1 east pair by a 6 m gap."
+   },
+   "visual_adjacency_on": [
     "hk026:edge:x1_freight",
     "hk026:edge:P1"
    ],
-   "doors": 2,
-   "reason": "Rounded corner tower at the P1 east landing; two reachable podium entrances, one from the arcade and one from x1_freight.",
-   "recipe": "crescent_podium"
+   "frontage_on_decks": {
+    "hk026:surface:admiralty:2_0:sidewalk:2": "ground",
+    "hk026:surface:admiralty:2_1:sidewalk:11": "ground",
+    "hk026:link:adm_p1_east_arcade": "arcade"
+   },
+   "support": {
+    "level": "ground",
+    "y_m": 0.1
+   },
+   "v027_frontage_band_ids": [
+    "adm:band:v027:rounded_corner_tower:east",
+    "adm:band:v027:rounded_corner_tower:south",
+    "adm:band:v027:rounded_corner_tower:west_arcade"
+   ],
+   "v027_door_socket_ids": [
+    "adm:door:rounded_tower:grade",
+    "adm:door:rounded_tower:arcade"
+   ],
+   "v027_compliance": "pass"
   },
   {
    "id": "hk026:parcel:admiralty:south_commercial_block",
@@ -375,11 +488,38 @@
    ],
    "silhouette": "stepped_terrace",
    "frontage_on": [
-    "hk026:edge:R3"
+    "hk026:surface:admiralty:1_1:sidewalk:2"
    ],
    "doors": 4,
-   "reason": "South commercial block on R3; keeps the waterfront walk and the X1 landing clear.",
-   "recipe": "stepped_terrace"
+   "reason": "South commercial block on R3; its owned walk frontage is the 1,1 block sidewalk, and R3 stays visual adjacency; keeps the waterfront walk and the X1 landing clear.",
+   "recipe": "stepped_terrace",
+   "v027_party_wall": {
+    "shared_walls": 0,
+    "nearest_neighbour": "hk026:parcel:admiralty:rounded_corner_tower",
+    "nearest_gap_m": 102.956,
+    "status": "detached",
+    "reason": "No parcel edge is shared; the north pair is separated by an 8 m service gap and the x1 east pair by a 6 m gap."
+   },
+   "visual_adjacency_on": [
+    "hk026:edge:R3"
+   ],
+   "frontage_on_decks": {
+    "hk026:surface:admiralty:1_1:sidewalk:2": "ground"
+   },
+   "support": {
+    "level": "ground",
+    "y_m": 0.1
+   },
+   "v027_frontage_band_ids": [
+    "adm:band:v027:south_commercial_block:west"
+   ],
+   "v027_door_socket_ids": [
+    "adm:door:v027:south_commercial_block:1",
+    "adm:door:v027:south_commercial_block:2",
+    "adm:door:v027:south_commercial_block:3",
+    "adm:door:v027:south_commercial_block:4"
+   ],
+   "v027_compliance": "pass"
   }
  ],
  "open_space": [
@@ -1298,9 +1438,12 @@
  },
  "validation": {
   "script": "verify.py",
-  "checks": 205,
+  "checks": 593,
   "result": "pass",
-  "failed": []
+  "failed": [],
+  "wave": "v0.2.7 Wave 2",
+  "command": "python3 verify.py",
+  "base_commit": "f3c4ca411d1c57b20c4eefe9045d1708f21e6ea3"
  },
  "x1": {
   "crossing_id": "hk026:crossing:X1",
@@ -2110,5 +2253,2311 @@
    "kind": "landing",
    "note": "P1 east end; the arcade landing extension starts here and is not a podium door."
   }
- ]
+ ],
+ "v027": {
+  "wave": "v0.2.7 Wave 2",
+  "base_commit": "f3c4ca411d1c57b20c4eefe9045d1708f21e6ea3",
+  "base_branch": "v027/w1-integration-2",
+  "branch": "v027/w2-d3-admiralty",
+  "audit_rule": {
+   "frontage_edge": "the band edge must lie on the parcel face and join a same-level owned sidewalk or declared landing",
+   "build_to": "build_to_offset_m = 0.0; the setback is a declared threshold apron, not anonymous ground",
+   "support_level": "every band and door names deck + deck_y_m",
+   "recipe": "must be a W3 kit id",
+   "door_socket": "on the parcel face, same_level = true, with sidewalk_surface_id and threshold/forecourt",
+   "party_wall": "shared edge or explicit detached reason with measured gap"
+  },
+  "surface_contract": {
+   "revision": 3,
+   "source": "assets/maps/hk_downtown/plan_v026/surfaces/surfaces.json",
+   "blocks": 8,
+   "surfaces": 159,
+   "owners": 26,
+   "thresholds": 7,
+   "doors": 7,
+   "fallback_cells": 0
+  },
+  "parcel_compliance": [
+   {
+    "parcel_id": "hk026:parcel:admiralty:north_commercial_block",
+    "chunk": "hk026:chunk:1,-1",
+    "support": {
+     "level": "ground",
+     "y_m": 0.1,
+     "surface_id": "hk026:supported:sidewalk_slab_0p1"
+    },
+    "recipe": "crescent_podium",
+    "frontage_bands": [
+     "adm:band:v027:north_commercial_block:north"
+    ],
+    "eligible_frontage_m": 54.0,
+    "served_frontage_after_m": 54.0,
+    "doors": 6,
+    "door_sockets": [
+     "adm:door:v027:north_commercial_block:1",
+     "adm:door:v027:north_commercial_block:2",
+     "adm:door:v027:north_commercial_block:3",
+     "adm:door:v027:north_commercial_block:4",
+     "adm:door:v027:north_commercial_block:5",
+     "adm:door:v027:north_commercial_block:6"
+    ],
+    "same_level_door_sockets": 6,
+    "party_walls": {
+     "shared_walls": 0,
+     "nearest_neighbour": "hk026:parcel:admiralty:north_service_podium",
+     "nearest_gap_m": 8.0,
+     "status": "detached",
+     "reason": "No parcel edge is shared; the north pair is separated by an 8 m service gap and the x1 east pair by a 6 m gap."
+    },
+    "compliance": "pass"
+   },
+   {
+    "parcel_id": "hk026:parcel:admiralty:north_service_podium",
+    "chunk": "hk026:chunk:1,-1",
+    "support": {
+     "level": "ground",
+     "y_m": 0.1,
+     "surface_id": "hk026:supported:sidewalk_slab_0p1"
+    },
+    "recipe": "recessed_service_base",
+    "frontage_bands": [
+     "adm:band:v027:north_service_podium:south"
+    ],
+    "eligible_frontage_m": 48.0,
+    "served_frontage_after_m": 48.0,
+    "doors": 3,
+    "door_sockets": [
+     "adm:door:v027:north_service_podium:1",
+     "adm:door:v027:north_service_podium:2",
+     "adm:door:v027:north_service_podium:3"
+    ],
+    "same_level_door_sockets": 3,
+    "party_walls": {
+     "shared_walls": 0,
+     "nearest_neighbour": "hk026:parcel:admiralty:north_commercial_block",
+     "nearest_gap_m": 8.0,
+     "status": "detached",
+     "reason": "No parcel edge is shared; the north pair is separated by an 8 m service gap and the x1 east pair by a 6 m gap."
+    },
+    "compliance": "pass"
+   },
+   {
+    "parcel_id": "hk026:parcel:admiralty:x1_east_block",
+    "chunk": "hk026:chunk:2,0",
+    "support": {
+     "level": "ground",
+     "y_m": 0.1,
+     "surface_id": "hk026:supported:sidewalk_slab_0p1"
+    },
+    "recipe": "stepped_terrace",
+    "frontage_bands": [
+     "adm:band:v027:x1_east_block:east"
+    ],
+    "eligible_frontage_m": 30.0,
+    "served_frontage_after_m": 30.0,
+    "doors": 3,
+    "door_sockets": [
+     "adm:door:v027:x1_east_block:1",
+     "adm:door:v027:x1_east_block:2",
+     "adm:door:v027:x1_east_block:3"
+    ],
+    "same_level_door_sockets": 3,
+    "party_walls": {
+     "shared_walls": 0,
+     "nearest_neighbour": "hk026:parcel:admiralty:rounded_corner_tower",
+     "nearest_gap_m": 6.0,
+     "status": "detached",
+     "reason": "No parcel edge is shared; the north pair is separated by an 8 m service gap and the x1 east pair by a 6 m gap."
+    },
+    "compliance": "pass"
+   },
+   {
+    "parcel_id": "hk026:parcel:admiralty:rounded_corner_tower",
+    "chunk": "hk026:chunk:2,1",
+    "support": {
+     "level": "ground",
+     "y_m": 0.1,
+     "surface_id": "hk026:supported:sidewalk_slab_0p1"
+    },
+    "recipe": "crescent_podium",
+    "frontage_bands": [
+     "adm:band:v027:rounded_corner_tower:east",
+     "adm:band:v027:rounded_corner_tower:south",
+     "adm:band:v027:rounded_corner_tower:west_arcade"
+    ],
+    "eligible_frontage_m": 130.0,
+    "served_frontage_after_m": 130.0,
+    "doors": 2,
+    "door_sockets": [
+     "adm:door:rounded_tower:grade",
+     "adm:door:rounded_tower:arcade"
+    ],
+    "same_level_door_sockets": 2,
+    "party_walls": {
+     "shared_walls": 0,
+     "nearest_neighbour": "hk026:parcel:admiralty:x1_east_block",
+     "nearest_gap_m": 6.0,
+     "status": "detached",
+     "reason": "No parcel edge is shared; the north pair is separated by an 8 m service gap and the x1 east pair by a 6 m gap."
+    },
+    "compliance": "pass"
+   },
+   {
+    "parcel_id": "hk026:parcel:admiralty:south_commercial_block",
+    "chunk": "hk026:chunk:1,1",
+    "support": {
+     "level": "ground",
+     "y_m": 0.1,
+     "surface_id": "hk026:supported:sidewalk_slab_0p1"
+    },
+    "recipe": "stepped_terrace",
+    "frontage_bands": [
+     "adm:band:v027:south_commercial_block:west"
+    ],
+    "eligible_frontage_m": 38.0,
+    "served_frontage_after_m": 38.0,
+    "doors": 4,
+    "door_sockets": [
+     "adm:door:v027:south_commercial_block:1",
+     "adm:door:v027:south_commercial_block:2",
+     "adm:door:v027:south_commercial_block:3",
+     "adm:door:v027:south_commercial_block:4"
+    ],
+    "same_level_door_sockets": 4,
+    "party_walls": {
+     "shared_walls": 0,
+     "nearest_neighbour": "hk026:parcel:admiralty:rounded_corner_tower",
+     "nearest_gap_m": 102.956,
+     "status": "detached",
+     "reason": "No parcel edge is shared; the north pair is separated by an 8 m service gap and the x1 east pair by a 6 m gap."
+    },
+    "compliance": "pass"
+   }
+  ],
+  "chunk_compliance": [
+   {
+    "chunk": "hk026:chunk:1,-2",
+    "coord": [
+     1,
+     -2
+    ],
+    "disposition": "reworked",
+    "surface_block_id": "hk026:block:admiralty:1_-2",
+    "surface_buildable": false,
+    "surface_count": 9,
+    "surface_owner_ids": [
+     "hk026:owner:w0:admiralty:1_-2:residual",
+     "hk026:owner:w0:admiralty:1_-2:street"
+    ],
+    "authored_parcels": [],
+    "generic_masses": 2,
+    "recipes": {
+     "stepped_terrace": 1,
+     "recessed_service_base": 1
+    },
+    "support_levels": [
+     "ground"
+    ],
+    "frontage_bands": 1,
+    "eligible_frontage_m": 102.836,
+    "served_frontage_m": 102.836,
+    "blank_runs": 0,
+    "longest_blank_m": 0.0,
+    "doors": 2,
+    "door_sockets": 2,
+    "same_level_door_sockets": 2,
+    "party_walls": 0,
+    "fallback_cells_after": 0,
+    "wrong_level_samples_before": 0,
+    "wrong_level_samples_after": 0,
+    "compliance": "pass",
+    "flags": [
+     "a1_buildable_false_conflicts_with_reworked_massing",
+     "generic_mass_footprint_unpublished"
+    ]
+   },
+   {
+    "chunk": "hk026:chunk:2,-2",
+    "coord": [
+     2,
+     -2
+    ],
+    "disposition": "excluded",
+    "surface_block_id": "hk026:block:admiralty:2_-2",
+    "surface_buildable": false,
+    "surface_count": 9,
+    "surface_owner_ids": [
+     "hk026:owner:w0:admiralty:2_-2:residual",
+     "hk026:owner:w0:admiralty:2_-2:street"
+    ],
+    "authored_parcels": [],
+    "generic_masses": 0,
+    "recipes": {},
+    "support_levels": [
+     "ground"
+    ],
+    "frontage_bands": 0,
+    "eligible_frontage_m": 0,
+    "served_frontage_m": 0,
+    "blank_runs": 0,
+    "longest_blank_m": 0.0,
+    "doors": 0,
+    "door_sockets": 0,
+    "same_level_door_sockets": 0,
+    "party_walls": 0,
+    "fallback_cells_after": 0,
+    "wrong_level_samples_before": 0,
+    "wrong_level_samples_after": 0,
+    "compliance": "excluded_by_contract",
+    "flags": [
+     "waterfront_reservation"
+    ]
+   },
+   {
+    "chunk": "hk026:chunk:1,-1",
+    "coord": [
+     1,
+     -1
+    ],
+    "disposition": "reworked",
+    "surface_block_id": "hk026:block:admiralty:1_-1",
+    "surface_buildable": true,
+    "surface_count": 17,
+    "surface_owner_ids": [
+     "hk026:owner:parcel:admiralty:north_commercial_block",
+     "hk026:owner:parcel:admiralty:north_service_podium",
+     "hk026:owner:w0:admiralty:1_-1:pocket_open_space",
+     "hk026:owner:w0:admiralty:1_-1:residual",
+     "hk026:owner:w0:admiralty:1_-1:street"
+    ],
+    "authored_parcels": [
+     "hk026:parcel:admiralty:north_commercial_block",
+     "hk026:parcel:admiralty:north_service_podium"
+    ],
+    "generic_masses": 1,
+    "recipes": {
+     "crescent_podium": 1,
+     "recessed_service_base": 2
+    },
+    "support_levels": [
+     "ground"
+    ],
+    "frontage_bands": 3,
+    "eligible_frontage_m": 117.301,
+    "served_frontage_m": 117.301,
+    "blank_runs": 0,
+    "longest_blank_m": 0.0,
+    "doors": 10,
+    "door_sockets": 10,
+    "same_level_door_sockets": 10,
+    "party_walls": 0,
+    "fallback_cells_after": 0,
+    "wrong_level_samples_before": 0,
+    "wrong_level_samples_after": 0,
+    "compliance": "pass",
+    "flags": [
+     "generic_mass_footprint_unpublished"
+    ]
+   },
+   {
+    "chunk": "hk026:chunk:2,-1",
+    "coord": [
+     2,
+     -1
+    ],
+    "disposition": "reworked",
+    "surface_block_id": "hk026:block:admiralty:2_-1",
+    "surface_buildable": true,
+    "surface_count": 13,
+    "surface_owner_ids": [
+     "hk026:owner:parcel:admiralty:north_service_podium",
+     "hk026:owner:w0:admiralty:2_-1:pocket_open_space",
+     "hk026:owner:w0:admiralty:2_-1:residual",
+     "hk026:owner:w0:admiralty:2_-1:street"
+    ],
+    "authored_parcels": [],
+    "generic_masses": 2,
+    "recipes": {
+     "perforated_megablock": 1,
+     "recessed_service_base": 1
+    },
+    "support_levels": [
+     "ground"
+    ],
+    "frontage_bands": 1,
+    "eligible_frontage_m": 80.407,
+    "served_frontage_m": 80.407,
+    "blank_runs": 0,
+    "longest_blank_m": 0.0,
+    "doors": 2,
+    "door_sockets": 2,
+    "same_level_door_sockets": 2,
+    "party_walls": 0,
+    "fallback_cells_after": 0,
+    "wrong_level_samples_before": 0,
+    "wrong_level_samples_after": 0,
+    "compliance": "pass",
+    "flags": [
+     "generic_mass_footprint_unpublished"
+    ]
+   },
+   {
+    "chunk": "hk026:chunk:1,0",
+    "coord": [
+     1,
+     0
+    ],
+    "disposition": "reworked",
+    "surface_block_id": "hk026:block:admiralty:1_0",
+    "surface_buildable": false,
+    "surface_count": 30,
+    "surface_owner_ids": [
+     "hk026:owner:w0:admiralty:1_0:residual",
+     "hk026:owner:w0:admiralty:1_0:street"
+    ],
+    "authored_parcels": [],
+    "generic_masses": 2,
+    "recipes": {
+     "crescent_podium": 1,
+     "recessed_service_base": 1
+    },
+    "support_levels": [
+     "ground"
+    ],
+    "frontage_bands": 1,
+    "eligible_frontage_m": 46.527,
+    "served_frontage_m": 46.527,
+    "blank_runs": 0,
+    "longest_blank_m": 0.0,
+    "doors": 2,
+    "door_sockets": 2,
+    "same_level_door_sockets": 2,
+    "party_walls": 0,
+    "fallback_cells_after": 0,
+    "wrong_level_samples_before": 29,
+    "wrong_level_samples_after": 0,
+    "compliance": "pass",
+    "flags": [
+     "a1_buildable_false_conflicts_with_reworked_massing",
+     "generic_mass_footprint_unpublished"
+    ]
+   },
+   {
+    "chunk": "hk026:chunk:2,0",
+    "coord": [
+     2,
+     0
+    ],
+    "disposition": "reworked",
+    "surface_block_id": "hk026:block:admiralty:2_0",
+    "surface_buildable": true,
+    "surface_count": 23,
+    "surface_owner_ids": [
+     "hk026:owner:parcel:admiralty:rounded_corner_tower",
+     "hk026:owner:parcel:admiralty:x1_east_block",
+     "hk026:owner:w0:admiralty:2_0:pocket_open_space",
+     "hk026:owner:w0:admiralty:2_0:residual",
+     "hk026:owner:w0:admiralty:2_0:street"
+    ],
+    "authored_parcels": [
+     "hk026:parcel:admiralty:x1_east_block"
+    ],
+    "generic_masses": 0,
+    "recipes": {
+     "stepped_terrace": 1
+    },
+    "support_levels": [
+     "ground"
+    ],
+    "frontage_bands": 1,
+    "eligible_frontage_m": 30.0,
+    "served_frontage_m": 30.0,
+    "blank_runs": 0,
+    "longest_blank_m": 0.0,
+    "doors": 3,
+    "door_sockets": 3,
+    "same_level_door_sockets": 3,
+    "party_walls": 0,
+    "fallback_cells_after": 0,
+    "wrong_level_samples_before": 0,
+    "wrong_level_samples_after": 0,
+    "compliance": "pass",
+    "flags": []
+   },
+   {
+    "chunk": "hk026:chunk:1,1",
+    "coord": [
+     1,
+     1
+    ],
+    "disposition": "reworked",
+    "surface_block_id": "hk026:block:admiralty:1_1",
+    "surface_buildable": true,
+    "surface_count": 25,
+    "surface_owner_ids": [
+     "hk026:owner:parcel:admiralty:south_commercial_block",
+     "hk026:owner:w0:admiralty:1_1:pocket_open_space",
+     "hk026:owner:w0:admiralty:1_1:residual",
+     "hk026:owner:w0:admiralty:1_1:street"
+    ],
+    "authored_parcels": [
+     "hk026:parcel:admiralty:south_commercial_block"
+    ],
+    "generic_masses": 1,
+    "recipes": {
+     "stepped_terrace": 1,
+     "recessed_service_base": 1
+    },
+    "support_levels": [
+     "ground"
+    ],
+    "frontage_bands": 2,
+    "eligible_frontage_m": 86.765,
+    "served_frontage_m": 86.765,
+    "blank_runs": 0,
+    "longest_blank_m": 0.0,
+    "doors": 5,
+    "door_sockets": 5,
+    "same_level_door_sockets": 5,
+    "party_walls": 0,
+    "fallback_cells_after": 0,
+    "wrong_level_samples_before": 41,
+    "wrong_level_samples_after": 0,
+    "compliance": "pass",
+    "flags": [
+     "generic_mass_footprint_unpublished"
+    ]
+   },
+   {
+    "chunk": "hk026:chunk:2,1",
+    "coord": [
+     2,
+     1
+    ],
+    "disposition": "reworked",
+    "surface_block_id": "hk026:block:admiralty:2_1",
+    "surface_buildable": true,
+    "surface_count": 33,
+    "surface_owner_ids": [
+     "hk026:open:admiralty:x1_east_forecourt",
+     "hk026:owner:parcel:admiralty:rounded_corner_tower",
+     "hk026:owner:w0:admiralty:2_1:residual",
+     "hk026:owner:w0:admiralty:2_1:street"
+    ],
+    "authored_parcels": [
+     "hk026:parcel:admiralty:rounded_corner_tower"
+    ],
+    "generic_masses": 1,
+    "recipes": {
+     "crescent_podium": 1,
+     "recessed_service_base": 1
+    },
+    "support_levels": [
+     "ground",
+     "arcade"
+    ],
+    "frontage_bands": 4,
+    "eligible_frontage_m": 178.566,
+    "served_frontage_m": 178.566,
+    "blank_runs": 0,
+    "longest_blank_m": 0.0,
+    "doors": 3,
+    "door_sockets": 3,
+    "same_level_door_sockets": 3,
+    "party_walls": 0,
+    "fallback_cells_after": 0,
+    "wrong_level_samples_before": 0,
+    "wrong_level_samples_after": 0,
+    "compliance": "pass",
+    "flags": [
+     "generic_mass_footprint_unpublished"
+    ]
+   }
+  ],
+  "frontage_bands": [
+   {
+    "id": "adm:band:v027:north_commercial_block:north",
+    "parcel_id": "hk026:parcel:admiralty:north_commercial_block",
+    "band_kind": "street_frontage",
+    "band_xz": [
+     [
+      150,
+      -100
+     ],
+     [
+      204,
+      -100
+     ]
+    ],
+    "length_m": 54.0,
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "support_surface_id": "hk026:supported:sidewalk_slab_0p1",
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_-1:sidewalk:1",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_ids": [
+     "hk026:surface:admiralty:1_-1:threshold:1"
+    ],
+    "contract_door_ids": [
+     "hk026:door:admiralty:1_-1:north_commercial_block"
+    ],
+    "setback_m": 31.15,
+    "build_to_offset_m": 0.0,
+    "forecourt": {
+     "kind": "threshold_apron",
+     "deck": "ground",
+     "deck_y_m": 0.1,
+     "depth_m": 31.15,
+     "same_level": true,
+     "joins_sidewalk": "hk026:surface:admiralty:1_-1:sidewalk:1"
+    },
+    "door_socket_ids": [
+     "adm:door:v027:north_commercial_block:1",
+     "adm:door:v027:north_commercial_block:2",
+     "adm:door:v027:north_commercial_block:3",
+     "adm:door:v027:north_commercial_block:4",
+     "adm:door:v027:north_commercial_block:5",
+     "adm:door:v027:north_commercial_block:6"
+    ],
+    "party_wall_ids": [],
+    "eligible": true,
+    "served": true,
+    "served_by": "contract_door_on_band",
+    "before": {
+     "served_m": 0.0,
+     "fallback_m": 54.0,
+     "wrong_level_m": 0.0
+    },
+    "after": {
+     "served_m": 54.0,
+     "fallback_m": 0.0,
+     "wrong_level_m": 0.0
+    }
+   },
+   {
+    "id": "adm:band:v027:north_service_podium:south",
+    "parcel_id": "hk026:parcel:admiralty:north_service_podium",
+    "band_kind": "street_frontage",
+    "band_xz": [
+     [
+      260,
+      -24
+     ],
+     [
+      212,
+      -24
+     ]
+    ],
+    "length_m": 48.0,
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "support_surface_id": "hk026:supported:sidewalk_slab_0p1",
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_-1:sidewalk:3",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_ids": [
+     "hk026:surface:admiralty:1_-1:threshold:2",
+     "hk026:surface:admiralty:2_-1:threshold:1"
+    ],
+    "contract_door_ids": [
+     "hk026:door:admiralty:1_-1:north_service_podium",
+     "hk026:door:admiralty:2_-1:north_service_podium"
+    ],
+    "setback_m": 26.964,
+    "build_to_offset_m": 0.0,
+    "forecourt": {
+     "kind": "threshold_apron",
+     "deck": "ground",
+     "deck_y_m": 0.1,
+     "depth_m": 26.964,
+     "same_level": true,
+     "joins_sidewalk": "hk026:surface:admiralty:1_-1:sidewalk:3"
+    },
+    "door_socket_ids": [
+     "adm:door:v027:north_service_podium:1",
+     "adm:door:v027:north_service_podium:2",
+     "adm:door:v027:north_service_podium:3"
+    ],
+    "party_wall_ids": [],
+    "eligible": true,
+    "served": true,
+    "served_by": "contract_door_on_band",
+    "before": {
+     "served_m": 0.0,
+     "fallback_m": 48.0,
+     "wrong_level_m": 0.0
+    },
+    "after": {
+     "served_m": 48.0,
+     "fallback_m": 0.0,
+     "wrong_level_m": 0.0
+    }
+   },
+   {
+    "id": "adm:band:v027:x1_east_block:east",
+    "parcel_id": "hk026:parcel:admiralty:x1_east_block",
+    "band_kind": "street_frontage",
+    "band_xz": [
+     [
+      356,
+      84
+     ],
+     [
+      356,
+      114
+     ]
+    ],
+    "length_m": 30.0,
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "support_surface_id": "hk026:supported:sidewalk_slab_0p1",
+    "sidewalk_surface_id": "hk026:surface:admiralty:2_0:sidewalk:2",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_ids": [
+     "hk026:surface:admiralty:2_0:threshold:1"
+    ],
+    "contract_door_ids": [
+     "hk026:door:admiralty:2_0:x1_east_block"
+    ],
+    "setback_m": 23.628,
+    "build_to_offset_m": 0.0,
+    "forecourt": {
+     "kind": "threshold_apron",
+     "deck": "ground",
+     "deck_y_m": 0.1,
+     "depth_m": 23.628,
+     "same_level": true,
+     "joins_sidewalk": "hk026:surface:admiralty:2_0:sidewalk:2"
+    },
+    "door_socket_ids": [
+     "adm:door:v027:x1_east_block:1",
+     "adm:door:v027:x1_east_block:2",
+     "adm:door:v027:x1_east_block:3"
+    ],
+    "party_wall_ids": [],
+    "eligible": true,
+    "served": true,
+    "served_by": "contract_door_on_band",
+    "before": {
+     "served_m": 0.0,
+     "fallback_m": 30.0,
+     "wrong_level_m": 0.0
+    },
+    "after": {
+     "served_m": 30.0,
+     "fallback_m": 0.0,
+     "wrong_level_m": 0.0
+    }
+   },
+   {
+    "id": "adm:band:v027:rounded_corner_tower:east",
+    "parcel_id": "hk026:parcel:admiralty:rounded_corner_tower",
+    "band_kind": "street_frontage",
+    "band_xz": [
+     [
+      356,
+      120
+     ],
+     [
+      356,
+      160
+     ]
+    ],
+    "length_m": 40.0,
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "support_surface_id": "hk026:supported:sidewalk_slab_0p1",
+    "sidewalk_surface_id": "hk026:surface:admiralty:2_0:sidewalk:2",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_ids": [
+     "hk026:surface:admiralty:2_0:threshold:2"
+    ],
+    "contract_door_ids": [
+     "hk026:door:admiralty:2_0:rounded_corner_tower"
+    ],
+    "setback_m": 21.768,
+    "build_to_offset_m": 0.0,
+    "forecourt": {
+     "kind": "threshold_apron",
+     "deck": "ground",
+     "deck_y_m": 0.1,
+     "depth_m": 21.768,
+     "same_level": true,
+     "joins_sidewalk": "hk026:surface:admiralty:2_0:sidewalk:2"
+    },
+    "door_socket_ids": [],
+    "party_wall_ids": [],
+    "eligible": true,
+    "served": true,
+    "served_by": "contract_door_on_band",
+    "before": {
+     "served_m": 0.0,
+     "fallback_m": 40.0,
+     "wrong_level_m": 0.0
+    },
+    "after": {
+     "served_m": 40.0,
+     "fallback_m": 0.0,
+     "wrong_level_m": 0.0
+    }
+   },
+   {
+    "id": "adm:band:v027:rounded_corner_tower:south",
+    "parcel_id": "hk026:parcel:admiralty:rounded_corner_tower",
+    "band_kind": "street_frontage",
+    "band_xz": [
+     [
+      356,
+      160
+     ],
+     [
+      306,
+      160
+     ]
+    ],
+    "length_m": 50.0,
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "support_surface_id": "hk026:supported:sidewalk_slab_0p1",
+    "sidewalk_surface_id": "hk026:surface:admiralty:2_1:sidewalk:11",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_ids": [
+     "hk026:surface:admiralty:2_1:threshold:1"
+    ],
+    "contract_door_ids": [
+     "hk026:door:admiralty:2_1:rounded_corner_tower"
+    ],
+    "setback_m": 0.493,
+    "build_to_offset_m": 0.0,
+    "forecourt": {
+     "kind": "threshold_apron",
+     "deck": "ground",
+     "deck_y_m": 0.1,
+     "depth_m": 0.493,
+     "same_level": true,
+     "joins_sidewalk": "hk026:surface:admiralty:2_1:sidewalk:11"
+    },
+    "door_socket_ids": [
+     "adm:door:rounded_tower:grade"
+    ],
+    "party_wall_ids": [],
+    "eligible": true,
+    "served": true,
+    "served_by": "contract_door_on_band",
+    "before": {
+     "served_m": 0.0,
+     "fallback_m": 50.0,
+     "wrong_level_m": 0.0
+    },
+    "after": {
+     "served_m": 50.0,
+     "fallback_m": 0.0,
+     "wrong_level_m": 0.0
+    }
+   },
+   {
+    "id": "adm:band:v027:south_commercial_block:west",
+    "parcel_id": "hk026:parcel:admiralty:south_commercial_block",
+    "band_kind": "street_frontage",
+    "band_xz": [
+     [
+      152,
+      248
+     ],
+     [
+      152,
+      210
+     ]
+    ],
+    "length_m": 38.0,
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "support_surface_id": "hk026:supported:sidewalk_slab_0p1",
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_1:sidewalk:2",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_ids": [
+     "hk026:surface:admiralty:1_1:threshold:1"
+    ],
+    "contract_door_ids": [
+     "hk026:door:admiralty:1_1:south_commercial_block"
+    ],
+    "setback_m": 23.119,
+    "build_to_offset_m": 0.0,
+    "forecourt": {
+     "kind": "threshold_apron",
+     "deck": "ground",
+     "deck_y_m": 0.1,
+     "depth_m": 23.119,
+     "same_level": true,
+     "joins_sidewalk": "hk026:surface:admiralty:1_1:sidewalk:2"
+    },
+    "door_socket_ids": [
+     "adm:door:v027:south_commercial_block:1",
+     "adm:door:v027:south_commercial_block:2",
+     "adm:door:v027:south_commercial_block:3",
+     "adm:door:v027:south_commercial_block:4"
+    ],
+    "party_wall_ids": [],
+    "eligible": true,
+    "served": true,
+    "served_by": "contract_door_on_band",
+    "before": {
+     "served_m": 0.0,
+     "fallback_m": 38.0,
+     "wrong_level_m": 0.0
+    },
+    "after": {
+     "served_m": 38.0,
+     "fallback_m": 0.0,
+     "wrong_level_m": 0.0
+    }
+   },
+   {
+    "id": "adm:band:v027:rounded_corner_tower:west_arcade",
+    "parcel_id": "hk026:parcel:admiralty:rounded_corner_tower",
+    "band_kind": "arcade_frontage",
+    "band_xz": [
+     [
+      306,
+      160
+     ],
+     [
+      306,
+      120
+     ]
+    ],
+    "length_m": 40.0,
+    "deck": "arcade",
+    "deck_y_m": 7.1,
+    "support_surface_id": "hk026:supported:arcade_deck_7p1",
+    "sidewalk_surface_id": "hk026:link:adm_p1_east_arcade",
+    "sidewalk_deck": "arcade",
+    "sidewalk_y_m": 7.1,
+    "threshold_surface_ids": [],
+    "contract_door_ids": [],
+    "setback_m": 0.0,
+    "build_to_offset_m": 0.0,
+    "forecourt": {
+     "kind": "arcade_landing",
+     "deck": "arcade",
+     "deck_y_m": 7.1,
+     "depth_m": 0.0,
+     "same_level": true,
+     "joins_sidewalk": "hk026:link:adm_p1_east_arcade"
+    },
+    "door_socket_ids": [
+     "adm:door:rounded_tower:arcade"
+    ],
+    "party_wall_ids": [],
+    "eligible": true,
+    "served": true,
+    "served_by": "door_socket_on_band",
+    "before": {
+     "served_m": 40.0,
+     "fallback_m": 0.0,
+     "wrong_level_m": 0.0
+    },
+    "after": {
+     "served_m": 40.0,
+     "fallback_m": 0.0,
+     "wrong_level_m": 0.0
+    }
+   }
+  ],
+  "generic_frontage_bands": [
+   {
+    "id": "adm:band:v027:generic:1,-2:1",
+    "parcel_id": null,
+    "chunk": "hk026:chunk:1,-2",
+    "band_kind": "generic_frontage",
+    "band_xz": [
+     [
+      234.289,
+      -201.557
+     ],
+     [
+      162.424,
+      -128.0
+     ]
+    ],
+    "length_m": 102.836,
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_-2:sidewalk:1",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "door_socket_ids": [
+     "adm:door:v027:generic:1,-2:1",
+     "adm:door:v027:generic:1,-2:2"
+    ],
+    "eligible": true,
+    "served": true,
+    "source": "generic_mass_proxy",
+    "before": {
+     "served_m": 0.0,
+     "fallback_m": 102.836,
+     "wrong_level_m": 0.0
+    },
+    "after": {
+     "served_m": 102.836,
+     "fallback_m": 0.0,
+     "wrong_level_m": 0.0
+    }
+   },
+   {
+    "id": "adm:band:v027:generic:1,-1:1",
+    "parcel_id": null,
+    "chunk": "hk026:chunk:1,-1",
+    "band_kind": "generic_frontage",
+    "band_xz": [
+     [
+      155.156,
+      -117.055
+     ],
+     [
+      165.849,
+      -128.0
+     ]
+    ],
+    "length_m": 15.301,
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_-1:sidewalk:4",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "door_socket_ids": [
+     "adm:door:v027:generic:1,-1:1"
+    ],
+    "eligible": true,
+    "served": true,
+    "source": "generic_mass_proxy",
+    "before": {
+     "served_m": 0.0,
+     "fallback_m": 15.301,
+     "wrong_level_m": 0.0
+    },
+    "after": {
+     "served_m": 15.301,
+     "fallback_m": 0.0,
+     "wrong_level_m": 0.0
+    }
+   },
+   {
+    "id": "adm:band:v027:generic:2,-1:1",
+    "parcel_id": null,
+    "chunk": "hk026:chunk:2,-1",
+    "band_kind": "generic_frontage",
+    "band_xz": [
+     [
+      300.249,
+      -14.347
+     ],
+     [
+      380.633,
+      -12.41
+     ]
+    ],
+    "length_m": 80.407,
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:2_-1:sidewalk:1",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "door_socket_ids": [
+     "adm:door:v027:generic:2,-1:1",
+     "adm:door:v027:generic:2,-1:2"
+    ],
+    "eligible": true,
+    "served": true,
+    "source": "generic_mass_proxy",
+    "before": {
+     "served_m": 0.0,
+     "fallback_m": 80.407,
+     "wrong_level_m": 0.0
+    },
+    "after": {
+     "served_m": 80.407,
+     "fallback_m": 0.0,
+     "wrong_level_m": 0.0
+    }
+   },
+   {
+    "id": "adm:band:v027:generic:1,0:1",
+    "parcel_id": null,
+    "chunk": "hk026:chunk:1,0",
+    "band_kind": "generic_frontage",
+    "band_xz": [
+     [
+      235.224,
+      100.454
+     ],
+     [
+      188.947,
+      105.275
+     ]
+    ],
+    "length_m": 46.527,
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_0:sidewalk:7",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "door_socket_ids": [
+     "adm:door:v027:generic:1,0:1",
+     "adm:door:v027:generic:1,0:2"
+    ],
+    "eligible": true,
+    "served": true,
+    "source": "generic_mass_proxy",
+    "before": {
+     "served_m": 0.0,
+     "fallback_m": 46.527,
+     "wrong_level_m": 0.0
+    },
+    "after": {
+     "served_m": 46.527,
+     "fallback_m": 0.0,
+     "wrong_level_m": 0.0
+    }
+   },
+   {
+    "id": "adm:band:v027:generic:1,1:1",
+    "parcel_id": null,
+    "chunk": "hk026:chunk:1,1",
+    "band_kind": "generic_frontage",
+    "band_xz": [
+     [
+      240.062,
+      201.363
+     ],
+     [
+      197.062,
+      178.363
+     ]
+    ],
+    "length_m": 48.765,
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_1:sidewalk:1",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "door_socket_ids": [
+     "adm:door:v027:generic:1,1:1"
+    ],
+    "eligible": true,
+    "served": true,
+    "source": "generic_mass_proxy",
+    "before": {
+     "served_m": 0.0,
+     "fallback_m": 48.765,
+     "wrong_level_m": 0.0
+    },
+    "after": {
+     "served_m": 48.765,
+     "fallback_m": 0.0,
+     "wrong_level_m": 0.0
+    }
+   },
+   {
+    "id": "adm:band:v027:generic:2,1:1",
+    "parcel_id": null,
+    "chunk": "hk026:chunk:2,1",
+    "band_kind": "generic_frontage",
+    "band_xz": [
+     [
+      348.974,
+      243.782
+     ],
+     [
+      303.71,
+      226.18
+     ]
+    ],
+    "length_m": 48.566,
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:2_1:sidewalk:8",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "door_socket_ids": [
+     "adm:door:v027:generic:2,1:1"
+    ],
+    "eligible": true,
+    "served": true,
+    "source": "generic_mass_proxy",
+    "before": {
+     "served_m": 0.0,
+     "fallback_m": 48.566,
+     "wrong_level_m": 0.0
+    },
+    "after": {
+     "served_m": 48.566,
+     "fallback_m": 0.0,
+     "wrong_level_m": 0.0
+    }
+   }
+  ],
+  "door_sockets": [
+   {
+    "id": "adm:door:v027:north_commercial_block:1",
+    "parcel_id": "hk026:parcel:admiralty:north_commercial_block",
+    "chunk": "hk026:chunk:1,-1",
+    "source": "authored",
+    "pos": [
+     157.714,
+     0.1,
+     -100.0
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_-1:sidewalk:1",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": "hk026:surface:admiralty:1_-1:threshold:1",
+    "contract_door_id": "hk026:door:admiralty:1_-1:north_commercial_block",
+    "on_parcel_face": true,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:north_commercial_block:north"
+   },
+   {
+    "id": "adm:door:v027:north_commercial_block:2",
+    "parcel_id": "hk026:parcel:admiralty:north_commercial_block",
+    "chunk": "hk026:chunk:1,-1",
+    "source": "authored",
+    "pos": [
+     165.429,
+     0.1,
+     -100.0
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_-1:sidewalk:1",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": "hk026:surface:admiralty:1_-1:threshold:1",
+    "contract_door_id": "hk026:door:admiralty:1_-1:north_commercial_block",
+    "on_parcel_face": true,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:north_commercial_block:north"
+   },
+   {
+    "id": "adm:door:v027:north_commercial_block:3",
+    "parcel_id": "hk026:parcel:admiralty:north_commercial_block",
+    "chunk": "hk026:chunk:1,-1",
+    "source": "authored",
+    "pos": [
+     173.143,
+     0.1,
+     -100.0
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_-1:sidewalk:1",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": "hk026:surface:admiralty:1_-1:threshold:1",
+    "contract_door_id": "hk026:door:admiralty:1_-1:north_commercial_block",
+    "on_parcel_face": true,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:north_commercial_block:north"
+   },
+   {
+    "id": "adm:door:v027:north_commercial_block:4",
+    "parcel_id": "hk026:parcel:admiralty:north_commercial_block",
+    "chunk": "hk026:chunk:1,-1",
+    "source": "authored",
+    "pos": [
+     180.857,
+     0.1,
+     -100.0
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_-1:sidewalk:1",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": "hk026:surface:admiralty:1_-1:threshold:1",
+    "contract_door_id": "hk026:door:admiralty:1_-1:north_commercial_block",
+    "on_parcel_face": true,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:north_commercial_block:north"
+   },
+   {
+    "id": "adm:door:v027:north_commercial_block:5",
+    "parcel_id": "hk026:parcel:admiralty:north_commercial_block",
+    "chunk": "hk026:chunk:1,-1",
+    "source": "authored",
+    "pos": [
+     188.571,
+     0.1,
+     -100.0
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_-1:sidewalk:1",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": "hk026:surface:admiralty:1_-1:threshold:1",
+    "contract_door_id": "hk026:door:admiralty:1_-1:north_commercial_block",
+    "on_parcel_face": true,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:north_commercial_block:north"
+   },
+   {
+    "id": "adm:door:v027:north_commercial_block:6",
+    "parcel_id": "hk026:parcel:admiralty:north_commercial_block",
+    "chunk": "hk026:chunk:1,-1",
+    "source": "authored",
+    "pos": [
+     196.286,
+     0.1,
+     -100.0
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_-1:sidewalk:1",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": "hk026:surface:admiralty:1_-1:threshold:1",
+    "contract_door_id": "hk026:door:admiralty:1_-1:north_commercial_block",
+    "on_parcel_face": true,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:north_commercial_block:north"
+   },
+   {
+    "id": "adm:door:v027:north_service_podium:1",
+    "parcel_id": "hk026:parcel:admiralty:north_service_podium",
+    "chunk": "hk026:chunk:1,-1",
+    "source": "authored",
+    "pos": [
+     248.0,
+     0.1,
+     -24.0
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_-1:sidewalk:3",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": "hk026:surface:admiralty:1_-1:threshold:2",
+    "contract_door_id": "hk026:door:admiralty:1_-1:north_service_podium",
+    "on_parcel_face": true,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:north_service_podium:south"
+   },
+   {
+    "id": "adm:door:v027:north_service_podium:2",
+    "parcel_id": "hk026:parcel:admiralty:north_service_podium",
+    "chunk": "hk026:chunk:1,-1",
+    "source": "authored",
+    "pos": [
+     236.0,
+     0.1,
+     -24.0
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_-1:sidewalk:3",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": "hk026:surface:admiralty:1_-1:threshold:2",
+    "contract_door_id": "hk026:door:admiralty:1_-1:north_service_podium",
+    "on_parcel_face": true,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:north_service_podium:south"
+   },
+   {
+    "id": "adm:door:v027:north_service_podium:3",
+    "parcel_id": "hk026:parcel:admiralty:north_service_podium",
+    "chunk": "hk026:chunk:1,-1",
+    "source": "authored",
+    "pos": [
+     224.0,
+     0.1,
+     -24.0
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_-1:sidewalk:3",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": "hk026:surface:admiralty:1_-1:threshold:2",
+    "contract_door_id": "hk026:door:admiralty:1_-1:north_service_podium",
+    "on_parcel_face": true,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:north_service_podium:south"
+   },
+   {
+    "id": "adm:door:v027:x1_east_block:1",
+    "parcel_id": "hk026:parcel:admiralty:x1_east_block",
+    "chunk": "hk026:chunk:2,0",
+    "source": "authored",
+    "pos": [
+     356.0,
+     0.1,
+     91.5
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:2_0:sidewalk:2",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": "hk026:surface:admiralty:2_0:threshold:1",
+    "contract_door_id": "hk026:door:admiralty:2_0:x1_east_block",
+    "on_parcel_face": true,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:x1_east_block:east"
+   },
+   {
+    "id": "adm:door:v027:x1_east_block:2",
+    "parcel_id": "hk026:parcel:admiralty:x1_east_block",
+    "chunk": "hk026:chunk:2,0",
+    "source": "authored",
+    "pos": [
+     356.0,
+     0.1,
+     99.0
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:2_0:sidewalk:2",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": "hk026:surface:admiralty:2_0:threshold:1",
+    "contract_door_id": "hk026:door:admiralty:2_0:x1_east_block",
+    "on_parcel_face": true,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:x1_east_block:east"
+   },
+   {
+    "id": "adm:door:v027:x1_east_block:3",
+    "parcel_id": "hk026:parcel:admiralty:x1_east_block",
+    "chunk": "hk026:chunk:2,0",
+    "source": "authored",
+    "pos": [
+     356.0,
+     0.1,
+     106.5
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:2_0:sidewalk:2",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": "hk026:surface:admiralty:2_0:threshold:1",
+    "contract_door_id": "hk026:door:admiralty:2_0:x1_east_block",
+    "on_parcel_face": true,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:x1_east_block:east"
+   },
+   {
+    "id": "adm:door:rounded_tower:grade",
+    "parcel_id": "hk026:parcel:admiralty:rounded_corner_tower",
+    "chunk": "hk026:chunk:2,1",
+    "source": "podium_entrance",
+    "pos": [
+     330.0,
+     0.1,
+     160.0
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:2_1:sidewalk:11",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": "hk026:surface:admiralty:2_1:threshold:1",
+    "contract_door_id": "hk026:door:admiralty:2_1:rounded_corner_tower",
+    "on_parcel_face": true,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:rounded_corner_tower:south"
+   },
+   {
+    "id": "adm:door:v027:south_commercial_block:1",
+    "parcel_id": "hk026:parcel:admiralty:south_commercial_block",
+    "chunk": "hk026:chunk:1,1",
+    "source": "authored",
+    "pos": [
+     152.0,
+     0.1,
+     240.4
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_1:sidewalk:2",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": "hk026:surface:admiralty:1_1:threshold:1",
+    "contract_door_id": "hk026:door:admiralty:1_1:south_commercial_block",
+    "on_parcel_face": true,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:south_commercial_block:west"
+   },
+   {
+    "id": "adm:door:v027:south_commercial_block:2",
+    "parcel_id": "hk026:parcel:admiralty:south_commercial_block",
+    "chunk": "hk026:chunk:1,1",
+    "source": "authored",
+    "pos": [
+     152.0,
+     0.1,
+     232.8
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_1:sidewalk:2",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": "hk026:surface:admiralty:1_1:threshold:1",
+    "contract_door_id": "hk026:door:admiralty:1_1:south_commercial_block",
+    "on_parcel_face": true,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:south_commercial_block:west"
+   },
+   {
+    "id": "adm:door:v027:south_commercial_block:3",
+    "parcel_id": "hk026:parcel:admiralty:south_commercial_block",
+    "chunk": "hk026:chunk:1,1",
+    "source": "authored",
+    "pos": [
+     152.0,
+     0.1,
+     225.2
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_1:sidewalk:2",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": "hk026:surface:admiralty:1_1:threshold:1",
+    "contract_door_id": "hk026:door:admiralty:1_1:south_commercial_block",
+    "on_parcel_face": true,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:south_commercial_block:west"
+   },
+   {
+    "id": "adm:door:v027:south_commercial_block:4",
+    "parcel_id": "hk026:parcel:admiralty:south_commercial_block",
+    "chunk": "hk026:chunk:1,1",
+    "source": "authored",
+    "pos": [
+     152.0,
+     0.1,
+     217.6
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_1:sidewalk:2",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": "hk026:surface:admiralty:1_1:threshold:1",
+    "contract_door_id": "hk026:door:admiralty:1_1:south_commercial_block",
+    "on_parcel_face": true,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:south_commercial_block:west"
+   },
+   {
+    "id": "adm:door:rounded_tower:arcade",
+    "parcel_id": "hk026:parcel:admiralty:rounded_corner_tower",
+    "chunk": "hk026:chunk:2,1",
+    "source": "podium_entrance",
+    "pos": [
+     306.0,
+     7.1,
+     132.0
+    ],
+    "deck": "arcade",
+    "deck_y_m": 7.1,
+    "sidewalk_surface_id": "hk026:link:adm_p1_east_arcade",
+    "sidewalk_deck": "arcade",
+    "sidewalk_y_m": 7.1,
+    "threshold_surface_id": null,
+    "contract_door_id": null,
+    "on_parcel_face": true,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:rounded_corner_tower:west_arcade"
+   },
+   {
+    "id": "adm:door:v027:generic:1,-2:1",
+    "parcel_id": null,
+    "chunk": "hk026:chunk:1,-2",
+    "source": "generic_mass",
+    "pos": [
+     210.334,
+     0.1,
+     -177.038
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_-2:sidewalk:1",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": null,
+    "contract_door_id": null,
+    "on_parcel_face": false,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:generic:1,-2:1",
+    "footprint_source": "generic_mass_no_authored_polygon"
+   },
+   {
+    "id": "adm:door:v027:generic:1,-2:2",
+    "parcel_id": null,
+    "chunk": "hk026:chunk:1,-2",
+    "source": "generic_mass",
+    "pos": [
+     186.379,
+     0.1,
+     -152.519
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_-2:sidewalk:1",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": null,
+    "contract_door_id": null,
+    "on_parcel_face": false,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:generic:1,-2:2",
+    "footprint_source": "generic_mass_no_authored_polygon"
+   },
+   {
+    "id": "adm:door:v027:generic:1,-1:1",
+    "parcel_id": null,
+    "chunk": "hk026:chunk:1,-1",
+    "source": "generic_mass",
+    "pos": [
+     160.502,
+     0.1,
+     -122.528
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_-1:sidewalk:4",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": null,
+    "contract_door_id": null,
+    "on_parcel_face": false,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:generic:1,-1:1",
+    "footprint_source": "generic_mass_no_authored_polygon"
+   },
+   {
+    "id": "adm:door:v027:generic:2,-1:1",
+    "parcel_id": null,
+    "chunk": "hk026:chunk:2,-1",
+    "source": "generic_mass",
+    "pos": [
+     327.044,
+     0.1,
+     -13.701
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:2_-1:sidewalk:1",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": null,
+    "contract_door_id": null,
+    "on_parcel_face": false,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:generic:2,-1:1",
+    "footprint_source": "generic_mass_no_authored_polygon"
+   },
+   {
+    "id": "adm:door:v027:generic:2,-1:2",
+    "parcel_id": null,
+    "chunk": "hk026:chunk:2,-1",
+    "source": "generic_mass",
+    "pos": [
+     353.838,
+     0.1,
+     -13.056
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:2_-1:sidewalk:1",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": null,
+    "contract_door_id": null,
+    "on_parcel_face": false,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:generic:2,-1:2",
+    "footprint_source": "generic_mass_no_authored_polygon"
+   },
+   {
+    "id": "adm:door:v027:generic:1,0:1",
+    "parcel_id": null,
+    "chunk": "hk026:chunk:1,0",
+    "source": "generic_mass",
+    "pos": [
+     219.798,
+     0.1,
+     102.061
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_0:sidewalk:7",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": null,
+    "contract_door_id": null,
+    "on_parcel_face": false,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:generic:1,0:1",
+    "footprint_source": "generic_mass_no_authored_polygon"
+   },
+   {
+    "id": "adm:door:v027:generic:1,0:2",
+    "parcel_id": null,
+    "chunk": "hk026:chunk:1,0",
+    "source": "generic_mass",
+    "pos": [
+     204.373,
+     0.1,
+     103.668
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_0:sidewalk:7",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": null,
+    "contract_door_id": null,
+    "on_parcel_face": false,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:generic:1,0:2",
+    "footprint_source": "generic_mass_no_authored_polygon"
+   },
+   {
+    "id": "adm:door:v027:generic:1,1:1",
+    "parcel_id": null,
+    "chunk": "hk026:chunk:1,1",
+    "source": "generic_mass",
+    "pos": [
+     218.562,
+     0.1,
+     189.863
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:1_1:sidewalk:1",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": null,
+    "contract_door_id": null,
+    "on_parcel_face": false,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:generic:1,1:1",
+    "footprint_source": "generic_mass_no_authored_polygon"
+   },
+   {
+    "id": "adm:door:v027:generic:2,1:1",
+    "parcel_id": null,
+    "chunk": "hk026:chunk:2,1",
+    "source": "generic_mass",
+    "pos": [
+     326.342,
+     0.1,
+     234.981
+    ],
+    "deck": "ground",
+    "deck_y_m": 0.1,
+    "sidewalk_surface_id": "hk026:surface:admiralty:2_1:sidewalk:8",
+    "sidewalk_deck": "ground",
+    "sidewalk_y_m": 0.1,
+    "threshold_surface_id": null,
+    "contract_door_id": null,
+    "on_parcel_face": false,
+    "same_level": true,
+    "level_change": null,
+    "band_id": "adm:band:v027:generic:2,1:1",
+    "footprint_source": "generic_mass_no_authored_polygon"
+   }
+  ],
+  "party_wall_audit": {
+   "shared_party_walls": 0,
+   "detached_pairs": [
+    {
+     "parcels": [
+      "hk026:parcel:admiralty:north_commercial_block",
+      "hk026:parcel:admiralty:north_service_podium"
+     ],
+     "gap_m": 8.0,
+     "kind": "service_gap"
+    },
+    {
+     "parcels": [
+      "hk026:parcel:admiralty:x1_east_block",
+      "hk026:parcel:admiralty:rounded_corner_tower"
+     ],
+     "gap_m": 6.0,
+     "kind": "service_gap"
+    }
+   ],
+   "note": "Authored parcels are detached; no shared party wall exists. Generic masses have no published footprint, so their party walls are unresolved (generator blocker)."
+  },
+  "walk_paths": [
+   {
+    "id": "d3_x1_walk_loop",
+    "mode": "walk",
+    "surface_ids": [
+     "hk026:surface:x1_freight",
+     "hk026:surface:P1"
+    ],
+    "legs": [
+     {
+      "index": 1,
+      "from_xz": [
+       236,
+       96
+      ],
+      "to_xz": [
+       281,
+       136
+      ],
+      "station_m": 60.208,
+      "deck": "ground",
+      "surface_id": "hk026:surface:admiralty:2_0:sidewalk:5",
+      "y_from_m": 0.1,
+      "y_to_m": 0.1,
+      "level_change": null
+     },
+     {
+      "index": 2,
+      "from_xz": [
+       281,
+       136
+      ],
+      "to_xz": [
+       300,
+       158
+      ],
+      "station_m": 29.069,
+      "deck": "ground",
+      "surface_id": "hk026:surface:admiralty:2_1:sidewalk:2",
+      "y_from_m": 0.1,
+      "y_to_m": 0.1,
+      "level_change": null
+     },
+     {
+      "index": 3,
+      "from_xz": [
+       300,
+       158
+      ],
+      "to_xz": [
+       281,
+       136
+      ],
+      "station_m": 29.069,
+      "deck": "arcade",
+      "surface_id": "hk026:surface:p1_stair_east",
+      "y_from_m": 0.1,
+      "y_to_m": 7.1,
+      "level_change": {
+       "edge_id": "hk026:edge:p1_stair_east",
+       "mode": "stair"
+      }
+     },
+     {
+      "index": 4,
+      "from_xz": [
+       281,
+       136
+      ],
+      "to_xz": [
+       306,
+       132
+      ],
+      "station_m": 25.318,
+      "deck": "arcade",
+      "surface_id": "hk026:link:adm_p1_east_arcade",
+      "y_from_m": 7.1,
+      "y_to_m": 7.1,
+      "level_change": null
+     },
+     {
+      "index": 5,
+      "from_xz": [
+       306,
+       132
+      ],
+      "to_xz": [
+       236,
+       96
+      ],
+      "station_m": 78.715,
+      "deck": "arcade",
+      "surface_id": "hk026:surface:P1",
+      "y_from_m": 7.1,
+      "y_to_m": 7.1,
+      "level_change": null
+     },
+     {
+      "index": 6,
+      "from_xz": [
+       236,
+       96
+      ],
+      "to_xz": [
+       168,
+       48
+      ],
+      "station_m": 83.235,
+      "deck": "arcade",
+      "surface_id": "hk026:surface:P1",
+      "y_from_m": 7.1,
+      "y_to_m": 7.1,
+      "level_change": null
+     },
+     {
+      "index": 7,
+      "from_xz": [
+       168,
+       48
+      ],
+      "to_xz": [
+       154,
+       66
+      ],
+      "station_m": 22.803,
+      "deck": "arcade",
+      "surface_id": "hk026:surface:p1_stair_west",
+      "y_from_m": 7.1,
+      "y_to_m": 0.1,
+      "level_change": {
+       "edge_id": "hk026:edge:p1_stair_west",
+       "mode": "stair"
+      }
+     },
+     {
+      "index": 8,
+      "from_xz": [
+       154,
+       66
+      ],
+      "to_xz": [
+       236,
+       96
+      ],
+      "station_m": 87.316,
+      "deck": "ground",
+      "surface_id": "hk026:surface:admiralty:1_0:sidewalk:2",
+      "y_from_m": 0.1,
+      "y_to_m": 0.1,
+      "level_change": null
+     }
+    ],
+    "level_changes": [
+     {
+      "edge_id": "hk026:edge:p1_stair_east",
+      "mode": "stair"
+     },
+     {
+      "edge_id": "hk026:edge:p1_stair_west",
+      "mode": "stair"
+     }
+    ],
+    "rule": "level changes only on stair/ramp legs"
+   },
+   {
+    "id": "d3_u1_drive",
+    "mode": "drive",
+    "surface_ids": [
+     "hk026:surface:U1"
+    ],
+    "legs": [
+     {
+      "index": 1,
+      "from_xz": [
+       148,
+       151
+      ],
+      "to_xz": [
+       171,
+       164
+      ],
+      "station_m": 26.42,
+      "deck": "upper",
+      "surface_id": "hk026:surface:U1",
+      "y_from_m": 14.1,
+      "y_to_m": 14.1,
+      "level_change": null
+     },
+     {
+      "index": 2,
+      "from_xz": [
+       171,
+       164
+      ],
+      "to_xz": [
+       182,
+       121
+      ],
+      "station_m": 44.385,
+      "deck": "upper",
+      "surface_id": "hk026:surface:U1",
+      "y_from_m": 14.1,
+      "y_to_m": 14.1,
+      "level_change": null
+     },
+     {
+      "index": 3,
+      "from_xz": [
+       182,
+       121
+      ],
+      "to_xz": [
+       208,
+       108
+      ],
+      "station_m": 29.069,
+      "deck": "upper",
+      "surface_id": "hk026:surface:U1",
+      "y_from_m": 14.1,
+      "y_to_m": 14.1,
+      "level_change": null
+     },
+     {
+      "index": 4,
+      "from_xz": [
+       208,
+       108
+      ],
+      "to_xz": [
+       223,
+       100
+      ],
+      "station_m": 17.0,
+      "deck": "upper",
+      "surface_id": "hk026:surface:U1",
+      "y_from_m": 14.1,
+      "y_to_m": 14.1,
+      "level_change": null
+     },
+     {
+      "index": 5,
+      "from_xz": [
+       223,
+       100
+      ],
+      "to_xz": [
+       236,
+       96
+      ],
+      "station_m": 13.601,
+      "deck": "upper",
+      "surface_id": "hk026:surface:U1",
+      "y_from_m": 14.1,
+      "y_to_m": 14.1,
+      "level_change": null
+     },
+     {
+      "index": 6,
+      "from_xz": [
+       236,
+       96
+      ],
+      "to_xz": [
+       285,
+       80
+      ],
+      "station_m": 51.546,
+      "deck": "upper",
+      "surface_id": "hk026:surface:U1",
+      "y_from_m": 14.1,
+      "y_to_m": 14.1,
+      "level_change": null
+     },
+     {
+      "index": 7,
+      "from_xz": [
+       285,
+       80
+      ],
+      "to_xz": [
+       304,
+       40
+      ],
+      "station_m": 44.283,
+      "deck": "upper",
+      "surface_id": "hk026:surface:U1",
+      "y_from_m": 14.1,
+      "y_to_m": 14.1,
+      "level_change": null
+     },
+     {
+      "index": 8,
+      "from_xz": [
+       304,
+       40
+      ],
+      "to_xz": [
+       345,
+       48
+      ],
+      "station_m": 41.773,
+      "deck": "upper",
+      "surface_id": "hk026:surface:U1",
+      "y_from_m": 14.1,
+      "y_to_m": 14.1,
+      "level_change": null
+     },
+     {
+      "index": 9,
+      "from_xz": [
+       345,
+       48
+      ],
+      "to_xz": [
+       383.9,
+       109.14
+      ],
+      "station_m": 72.466,
+      "deck": "upper",
+      "surface_id": "hk026:surface:U1",
+      "y_from_m": 14.1,
+      "y_to_m": 14.1,
+      "level_change": null
+     }
+    ],
+    "level_changes": [],
+    "rule": "constant +14.1 m inside D3; access ramps are outside the owned footprint"
+   }
+  ],
+  "walk_audit": {
+   "frontage": {
+    "eligible_authored_m": 300.0,
+    "before_served_m": 0.0,
+    "after_served_m": 300.0,
+    "before_blank_runs": 6,
+    "after_blank_runs": 0,
+    "before_longest_blank_m": 54.0,
+    "after_longest_blank_m": 0.0,
+    "before_doors_on_parcel_face": 0,
+    "after_doors_on_parcel_face": 18,
+    "external_walk_buildable_frontage_m": 3584.0,
+    "external_walk_covered_m": 790.0,
+    "external_walk_served_pct": 22.04,
+    "note": "The external walk row samples five chunks, including (0,1) outside D3; the authored-band row is the D3-owned contract."
+   },
+   "fallback": {
+    "before_pct": 48.49,
+    "before_cells": 2448,
+    "before_source": "captures/v027/walks/walk_metrics.json#admiralty.surface_coverage",
+    "after_pct": 0.0,
+    "after_cells": 1872,
+    "after_method": "1 m coverage cells around the D3-owned walk samples, point-in-polygon against surfaces.json"
+   },
+   "wrong_level": {
+    "before_samples": 113,
+    "before_in_footprint": 70,
+    "before_outside_footprint": 43,
+    "before_method": "legacy XZ-nearest metamap lane; |lane_y - sample_y| > 1.0 m",
+    "after_samples": 0,
+    "after_method": "deck-aware: every leg names deck/surface; a level change is legal only on a stair or ramp edge",
+    "road_samples": 213
+   },
+   "silhouettes": {
+    "before": 5,
+    "after": 10,
+    "source": "district metrics.distinct_silhouettes"
+   },
+   "totals": {
+    "chunks_audited": 8,
+    "authored_parcels_compliant": 5,
+    "generic_sockets_proxy": 9,
+    "doors": 27,
+    "door_sockets": 27,
+    "same_level_door_sockets": 27,
+    "fallback_pct_after": 0.0,
+    "wrong_level_samples_after": 0
+   }
+  },
+  "x1_freeze": {
+   "spines_sha256": "acaf1c90a18690c368721fc20abe10dd90dd472719d91701a8e3e8f6ad3f2390",
+   "crossing_sha256": "24666a9d437073dbecc2c950447cc0565ef8d90e87e4fb512369c07415db8d7c",
+   "supports": [
+    {
+     "edge_id": "hk026:edge:x1_freight",
+     "sha256": "385d78d153aed4ab959df8281dc06f861b3fbe1d725cde841f2fc50f3062a100",
+     "level": "ground",
+     "top_y_m": 0.1,
+     "wall_thickness_m": 0.4,
+     "width_m": 8.0,
+     "traversal_mask": [
+      "vehicle"
+     ]
+    },
+    {
+     "edge_id": "hk026:edge:P1",
+     "sha256": "73b63859c01497e9e1cb315016993fb62155608aa60ccbe6e5a16746cab03146",
+     "level": "arcade",
+     "top_y_m": 7.1,
+     "wall_thickness_m": 0.65,
+     "width_m": 3.6,
+     "traversal_mask": [
+      "pedestrian"
+     ]
+    },
+    {
+     "edge_id": "hk026:edge:U1",
+     "sha256": "d66db26229cceb58856f95517ab81dccec3bb39a4d3719ccf521737eefba7c0a",
+     "level": "upper",
+     "top_y_m": 14.1,
+     "wall_thickness_m": 1.2,
+     "width_m": 12.0,
+     "traversal_mask": [
+      "vehicle"
+     ]
+    }
+   ],
+   "level_edges": [
+    {
+     "edge_id": "hk026:edge:p1_stair_west",
+     "sha256": "a66789af77eb09730c1559af2c05293d4b5c107da90ced0b8d798a954b2009c0",
+     "mode": "stair",
+     "traversal_mask": [
+      "pedestrian"
+     ],
+     "from_y_m": 0.1,
+     "to_y_m": 7.1
+    },
+    {
+     "edge_id": "hk026:edge:p1_stair_east",
+     "sha256": "7b9a4738dd608642f14c51584feb9d11325adeb05afb878b5229f1cba2bcbe55",
+     "mode": "stair",
+     "traversal_mask": [
+      "pedestrian"
+     ],
+     "from_y_m": 7.1,
+     "to_y_m": 0.1
+    },
+    {
+     "edge_id": "hk026:edge:u1_ramp_west",
+     "sha256": "fcca3a4623ca3eb741805dc6188107f74587942448c5c033facd8c6234d3f827",
+     "mode": "ramp",
+     "traversal_mask": [
+      "vehicle"
+     ],
+     "from_y_m": 0.1,
+     "to_y_m": 14.1
+    },
+    {
+     "edge_id": "hk026:edge:u1_ramp_east",
+     "sha256": "cd4ec6bc5b7be0da664d3babd978ecbaabc999e58948a22d91061e966c868921",
+     "mode": "ramp",
+     "traversal_mask": [
+      "vehicle"
+     ],
+     "from_y_m": 14.1,
+     "to_y_m": 0.1
+    }
+   ],
+   "assertions": {
+    "three_distinct_support_ids": true,
+    "four_level_edges_only": true,
+    "p1_over_freight_clear_m": 6.35,
+    "u1_over_p1_clear_m": 5.8,
+    "u1_over_freight_clear_m": 12.8,
+    "no_implicit_turn": true
+   }
+  },
+  "generator_blockers": [
+   {
+    "id": "D3-B1",
+    "blocker": "A1 marks blocks 1,-2 and 1,0 buildable=false while D3 chunk_detail keeps generic massing there.",
+    "evidence": "surfaces.json blocks hk026:block:admiralty:1_-2 and 1_0 buildable=false; chunk_detail masses 2 each.",
+    "request": "derive A1 buildable from eligible land, not authored-parcel count; no D3 footprint change."
+   },
+   {
+    "id": "D3-B2",
+    "blocker": "Generic masses have no published footprint, so their party walls and exact frontage cannot be validated.",
+    "evidence": "9 generic door sockets are proxy records on the block sidewalk.",
+    "request": "W1 publish mass footprints so D3 can replace proxy sockets with parcel faces."
+   },
+   {
+    "id": "D3-B3",
+    "blocker": "The W0 D3 walk descends from U1 +14.1 m to P1 +7.1 m with no stair/ramp and starts in chunk (0,1) outside D3.",
+    "evidence": "captures/v027/walks/d3_admiralty_arcade_deck.json stations 24-25; 113 legacy wrong-level samples (43 outside D3).",
+    "request": "regenerate the walk from v027.walk_paths; U1 and P1 stay separate."
+   },
+   {
+    "id": "D3-B4",
+    "blocker": "The A1 surface contract publishes one ground door per parcel-chunk and drops the authored upper-deck door.",
+    "evidence": "7 contract doors, all ground; the rounded tower arcade door at +7.1 m is district-only.",
+    "request": "consume v027.door_sockets and keep the arcade door on the P1 landing."
+   }
+  ]
+ },
+ "metrics_v027": {
+  "served_frontage_m": {
+   "before": 0.0,
+   "after": 300.0,
+   "eligible": 300.0,
+   "source": "v027.frontage_bands"
+  },
+  "blank_runs": {
+   "before": 6,
+   "after": 0,
+   "longest_before_m": 54.0,
+   "longest_after_m": 0.0
+  },
+  "walk_fallback_pct": {
+   "before": 48.49,
+   "after": 0.0
+  },
+  "wrong_level_samples": {
+   "before": 113,
+   "after": 0,
+   "in_footprint_before": 70,
+   "outside_footprint_before": 43
+  },
+  "distinct_silhouettes": {
+   "before": 5,
+   "after": 10
+  },
+  "chunks_audited": {
+   "before": 0,
+   "after": 8
+  },
+  "door_sockets": {
+   "before": 0,
+   "after": 27,
+   "same_level": 27
+  }
+ }
 }
