@@ -14,10 +14,12 @@
 # the W2 chunk-budget test passes through the real `city_chunk_plans`, and the
 # patched two slice chunks compile. Expected integration reconciliation:
 # `slice_census_is_pinned` pins the W1 whole-chunk totals 7,643/898 (4,1) and
-# 4,665/1,044 (5,1); W2 also replaces the remaining legacy lots in those two
-# buildable blocks, so re-pin them to 10,617/1,114 and 5,219/1,160 (lot counts
-# stay 11 and 14). `captures/v027/slice/slice_build.json` is owner-scoped and
-# stays byte-identical.
+# 4,665/1,044 (5,1); the re-cut removes every generated owner that has no
+# contract plot area, so re-pin them to 6,095/898 (4,1) and 2,085/860 (5,1) and
+# reduce the pinned lot counts to the built owners. The numbers match
+# `captures/v027/w2-city-generate/city_census.json` `chunks`.
+# `captures/v027/slice/slice_build.json` is owner-scoped and stays
+# byte-identical.
 #
 # Apply with:  git apply docs/v0.2.7-w2-mod-rs.patch
 diff --git a/crates/GTCSA/src/city_chunks/mod.rs b/crates/GTCSA/src/city_chunks/mod.rs
