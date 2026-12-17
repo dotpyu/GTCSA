@@ -4516,7 +4516,7 @@ mod slice_build_tests {
         for plan in &slice_plans {
             assert_eq!(
                 plan.lot_count,
-                if (plan.cx, plan.cz) == (4, 1) { 11 } else { 14 }
+                if (plan.cx, plan.cz) == (4, 1) { 8 } else { 7 }
             );
         }
         assert!(plans.iter().all(|plan| !is_hero_chunk(plan.cx, plan.cz)));

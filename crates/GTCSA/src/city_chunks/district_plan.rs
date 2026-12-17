@@ -7320,10 +7320,10 @@ mod tests {
             .generated_chunks()
             .map(|chunk| world.buildings_of((chunk.cx, chunk.cz)).len())
             .sum();
-        // O1 replaces three legacy lots with the two frozen slice owners, so the
-        // overlay counts every generated lot minus the replaced ones plus the
-        // owners that took their place.
-        let slice = crate::city_chunks::slice_build::compile_slice(&world);
+        // W2 replaces the buildable blocks' legacy lots with the frontage-record
+        // owners, so the overlay is counted through the same compiled build the
+        // minimap adapter now uses.
+        let slice = crate::city_chunks::slice_build::compile_city();
         assert_eq!(
             aabbs.len(),
             compiled - slice.legacy_stable_ids.len() + slice.owners.len()
