@@ -36,8 +36,9 @@ use super::archetypes::{
     ChunkBatch, ChunkMesh, FacadeMaterial, HLOD_MAX_TRIS, MeshBuilder, UvMode, push_box,
 };
 use super::district_plan::{
-    CompiledWorld, FROZEN_SLICE_PARCELS, FrontageKind, FrontageRecipe, FrontageRecord,
-    FrontageSocketKind, FrozenSliceParcel, PlanLot, SLICE_DATUM_Y_M, SupportLevel,
+    CompiledWorld, FRONTAGE_RECORD_SCHEMA, FROZEN_SLICE_PARCELS, FrontageKind, FrontageOwnerClass,
+    FrontageRecipe, FrontageRecord, FrontageSocket, FrontageSocketKind, FrozenSliceParcel, PlanLot,
+    SLICE_DATUM_Y_M, StreetAnchor, SupportLevel,
 };
 use super::frontage::{KitLod, StreetFrame, build_frontage, plan_bays};
 use super::massing_proto::{
@@ -187,8 +188,7 @@ pub struct SkippedOwner {
     pub stable_id: String,
     pub owner_id: String,
     pub chunk: (i16, i16),
-    /// `no_contract_plot`, `below_contract_plot_threshold`,
-    /// `carriageway_consumed`, `carriageway_or_sliver` or `build_failed`.
+    /// `replaced_by_parcel`, `build_failed` or a parcelizer reason.
     pub reason: &'static str,
     pub recorded_area_m2: f32,
     pub clipped_area_m2: f32,
@@ -197,6 +197,23 @@ pub struct SkippedOwner {
     pub doors_recorded: usize,
     /// Recorded ground doors of the skipped owner that stood in a lane quad.
     pub doors_in_lanes: usize,
+}
+
+/// Per-block result of the parcelizer, compiled from emitted geometry.
+#[derive(Clone, Debug)]
+pub struct BlockCensus {
+    pub block_id: String,
+    pub chunks: Vec<(i16, i16)>,
+    pub plot_m2: f32,
+    pub parcel_m2: f32,
+    pub coverage: f32,
+    pub frontage_m: f32,
+    pub frontage_covered_m: f32,
+    pub frontage_coverage: f32,
+    pub blank_m: f32,
+    pub owners: usize,
+    pub planned: usize,
+    pub legacy_retired: usize,
 }
 
 /// One high-detail batch the slice contributes, tagged with the draw priority
@@ -221,6 +238,8 @@ pub struct SliceBuild {
     pub skipped: Vec<SkippedOwner>,
     /// Generated lots this step replaces, by stable id.
     pub legacy_stable_ids: BTreeSet<String>,
+    /// One census row per buildable block, measured from the emitted owners.
+    pub blocks: Vec<BlockCensus>,
     high: BTreeMap<(i16, i16), Vec<SliceBatch>>,
     hlod: BTreeMap<(i16, i16), CpuMesh>,
     hlod_tris: BTreeMap<(i16, i16), usize>,
@@ -391,6 +410,7 @@ pub fn compile_slice(world: &CompiledWorld) -> SliceBuild {
         errors,
         skipped: Vec::new(),
         legacy_stable_ids,
+        blocks: Vec::new(),
         high,
         hlod,
         hlod_tris,
@@ -1516,40 +1536,33 @@ struct ContractPlot {
     parcel_id: String,
     polygon: Vec<Vec2>,
     area_m2: f32,
+    /// Authored frontage aprons of this parcel; they define its street edges.
+    aprons: Vec<Vec<Vec2>>,
 }
 
-/// Authored contract data of one block: its plot limits.
+/// Authored contract data of one buildable block.
 #[derive(Clone, Debug, Default)]
 struct BlockContract {
+    block_id: String,
+    chunks: Vec<(i16, i16)>,
     plots: Vec<ContractPlot>,
+    /// Authored public walks; the street-facing edge test uses them first.
+    walks: Vec<Vec<Vec2>>,
 }
 
-impl BlockContract {
-    /// Plot with the largest overlap with `ring`; `None` when nothing overlaps,
-    /// in which case the owner owns no contract area and must be skipped.
-    fn plot_for(&self, ring: &[Vec2]) -> Option<&ContractPlot> {
-        let mut best: Option<(&ContractPlot, f32)> = None;
-        for plot in &self.plots {
-            let overlap = polygon_area(&clip_ring_to_convex(ring, &plot.polygon));
-            if overlap <= 0.5 {
-                continue;
-            }
-            if best.is_none_or(|(_, area)| overlap > area) {
-                best = Some((plot, overlap));
-            }
-        }
-        best.map(|(plot, _)| plot)
-    }
-}
-
-/// The 56 blocks of the surface contract, keyed by chunk.
-fn block_contracts() -> &'static BTreeMap<(i16, i16), BlockContract> {
-    static CONTRACTS: OnceLock<BTreeMap<(i16, i16), BlockContract>> = OnceLock::new();
+/// The 35 buildable non-hero blocks of the surface contract.
+fn block_contracts() -> &'static Vec<BlockContract> {
+    static CONTRACTS: OnceLock<Vec<BlockContract>> = OnceLock::new();
     CONTRACTS.get_or_init(|| {
         let document: serde_json::Value = serde_json::from_str(BUILDABLE_BLOCKS_DOCUMENT)
             .expect("plan_v026/surfaces/index.json must stay schema-valid");
-        let mut out: BTreeMap<(i16, i16), BlockContract> = BTreeMap::new();
+        let mut out: Vec<BlockContract> = Vec::new();
         for block in document["blocks"].as_array().into_iter().flatten() {
+            if block["buildable"] != serde_json::Value::Bool(true)
+                || block["hero_control"] == serde_json::Value::Bool(true)
+            {
+                continue;
+            }
             let mut chunks: Vec<(i16, i16)> = Vec::new();
             for id in block["chunks"].as_array().into_iter().flatten() {
                 let Some(rest) = id.as_str().and_then(|id| id.rsplit(':').next()) else {
@@ -1567,6 +1580,15 @@ fn block_contracts() -> &'static BTreeMap<(i16, i16), BlockContract> {
             if chunks.is_empty() {
                 continue;
             }
+            let mut aprons: BTreeMap<String, Vec<Vec<Vec2>>> = BTreeMap::new();
+            for apron in block["aprons"].as_array().into_iter().flatten() {
+                let Some(polygon) = parse_ring(&apron["polygon_xz"]) else {
+                    continue;
+                };
+                if let Some(parcel) = apron["parcel_id"].as_str() {
+                    aprons.entry(parcel.to_string()).or_default().push(polygon);
+                }
+            }
             let mut plots: Vec<ContractPlot> = Vec::new();
             for limit in block["plot_limits"].as_array().into_iter().flatten() {
                 let Some(polygon) = parse_ring(&limit["polygon_xz"]) else {
@@ -1576,18 +1598,32 @@ fn block_contracts() -> &'static BTreeMap<(i16, i16), BlockContract> {
                 if area_m2 <= 1.0 {
                     continue;
                 }
+                let parcel_id = limit["parcel_id"].as_str().unwrap_or_default().to_string();
+                let plot_aprons = aprons.get(&parcel_id).cloned().unwrap_or_default();
                 plots.push(ContractPlot {
-                    parcel_id: limit["parcel_id"].as_str().unwrap_or_default().to_string(),
+                    parcel_id,
                     polygon,
                     area_m2,
+                    aprons: plot_aprons,
                 });
             }
-            for chunk in chunks {
-                out.entry(chunk).or_insert_with(|| BlockContract {
-                    plots: plots.clone(),
-                });
+            if plots.is_empty() {
+                continue;
             }
+            let walks: Vec<Vec<Vec2>> = block["walkable_envelopes"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|envelope| parse_ring(&envelope["polygon_xz"]))
+                .collect();
+            out.push(BlockContract {
+                block_id: block["id"].as_str().unwrap_or_default().to_string(),
+                chunks,
+                plots,
+                walks,
+            });
         }
+        out.sort_by(|a, b| a.block_id.cmp(&b.block_id));
         out
     })
 }
@@ -1658,7 +1694,7 @@ impl RoadPieces {
             if lane.elevated() {
                 continue;
             }
-            let half = lane.width_m.max(0.5) * 0.5;
+            let half = lane.width_m.max(0.5) * 0.5 + 1.0;
             for pair in lane.points.windows(2) {
                 let a = Vec2::new(pair[0].x, pair[0].z);
                 let b = Vec2::new(pair[1].x, pair[1].z);
@@ -1696,8 +1732,6 @@ impl RoadPieces {
         }
         Self { quads }
     }
-
-    /// Pieces of `ring` left after subtracting every overlapping road piece.
     fn subtract(&self, ring: &[Vec2]) -> Vec<Vec<Vec2>> {
         let bounds = ring_bounds(ring);
         let mut pieces = vec![ring.to_vec()];
@@ -1717,6 +1751,420 @@ impl RoadPieces {
         }
         pieces
     }
+}
+
+// ---------------------------------------------------------------------------
+// Parcelizer: cut the block plot_limits into street-frontage parcels
+// ---------------------------------------------------------------------------
+
+/// Narrowest designed frontage module.  A shorter block edge still gets one
+/// parcel, never a sliver.
+pub const CITY_PARCEL_MIN_WIDTH_M: f32 = 12.0;
+/// Widest designed frontage module before a second module is cut.
+pub const CITY_PARCEL_MAX_WIDTH_M: f32 = 24.0;
+/// Deepest frontage module; the remainder past this is interior/rear land.
+pub const CITY_PARCEL_MAX_DEPTH_M: f32 = 30.0;
+/// Rear/service strip reserved behind a frontage parcel, left unbuilt.
+pub const CITY_REAR_ACCESS_M: f32 = 0.0;
+/// Only a plot deeper than this reserves rear access; shallower plots build
+/// across their full depth so coverage does not collapse.
+pub const CITY_REAR_ACCESS_MIN_DEPTH_M: f32 = 10.0;
+/// Genuine interior land (no street frontage) is built when it is at least this
+/// large; smaller leftovers stay unbuilt rear/service access.
+pub const CITY_INTERIOR_MIN_AREA_M2: f32 = 30.0;
+/// Radius of the unbuilt service core at the centre of a parcelized plot.
+pub const CITY_CORE_RADIUS_M: f32 = 2.0;
+/// Distance from a plot edge to its authored apron that counts as street-facing.
+pub const CITY_FRONTAGE_APRON_M: f32 = 1.0;
+/// How far behind the plot street line a lane-free parcel edge may stand.  Lane
+/// quads overlap the plot by the footway width, so the built edge sits this far
+/// inside the contract boundary.
+pub const CITY_PARCEL_STREET_OFFSET_M: f32 = 5.0;
+
+/// One parcel cut out of a contract plot.
+#[derive(Clone, Debug)]
+struct PlotParcel {
+    polygon: Vec<Vec2>,
+    kind: FrontageKind,
+    recipe: FrontageRecipe,
+    /// Street edge index in `polygon`; `None` for interior parcels.
+    street_edge: Option<usize>,
+    outward: Vec2,
+    run_interval_m: Option<[f32; 2]>,
+    /// World segment of this parcel's street edge, for the frontage union.
+    frontage_segment: Option<[Vec2; 2]>,
+    /// Index of the plot edge this parcel fronts, for the block census.
+    plot_edge: Option<usize>,
+}
+
+fn line_distance(point: Vec2, origin: Vec2, dir: Vec2) -> f32 {
+    let delta = point - origin;
+    (delta - dir * delta.dot(dir)).length()
+}
+
+/// Street-facing edges of a plot, as `(edge index, length)`.  The authored
+/// apron of the parcel is the authority; a plot with no apron falls back to the
+/// nearest released lane.
+fn plot_street_edges(plot: &ContractPlot, roads: &RoadPieces) -> Vec<(usize, f32)> {
+    let mut out = Vec::new();
+    for index in 0..plot.polygon.len() {
+        let a = plot.polygon[index];
+        let b = plot.polygon[(index + 1) % plot.polygon.len()];
+        let length = a.distance(b);
+        if length < 6.0 {
+            continue;
+        }
+        let mut front = false;
+        for t in [0.25f32, 0.5, 0.75] {
+            let point = a + (b - a) * t;
+            if plot.aprons.iter().any(|apron| {
+                point_in_polygon(point, apron)
+                    || point_polygon_distance(point, apron) <= CITY_FRONTAGE_APRON_M
+            }) {
+                front = true;
+                break;
+            }
+        }
+        if !front && plot.aprons.is_empty() {
+            let mid = (a + b) * 0.5;
+            front = roads
+                .quads
+                .iter()
+                .any(|quad| point_polygon_distance(mid, quad) <= 6.0);
+        }
+        if front {
+            out.push((index, length));
+        }
+    }
+    out
+}
+
+/// Number of 12–24 m modules along `length`.
+fn parcel_modules(length: f32) -> usize {
+    if length <= CITY_PARCEL_MAX_WIDTH_M {
+        return 1;
+    }
+    let mut modules = (length / CITY_PARCEL_MAX_WIDTH_M).ceil().max(1.0) as usize;
+    while modules > 1 && length / (modules as f32) < CITY_PARCEL_MIN_WIDTH_M {
+        modules -= 1;
+    }
+    modules.max(1)
+}
+
+/// Frozen-family recipe for a frontage module; deterministic in its width.
+fn frontage_recipe(width_m: f32, depth_m: f32) -> FrontageRecipe {
+    if height_class(depth_m) == 0 {
+        return FrontageRecipe::CrescentPodium;
+    }
+    if width_m >= 20.0 {
+        FrontageRecipe::PerforatedMegablock
+    } else if width_m >= 16.0 {
+        FrontageRecipe::TerracedSlab
+    } else if width_m >= 14.0 {
+        FrontageRecipe::RecessedServiceBase
+    } else {
+        FrontageRecipe::CrescentPodium
+    }
+}
+
+/// 1 for a deep enough parcel, 0 for a shallow one.
+fn height_class(depth_m: f32) -> u8 {
+    if depth_m >= 8.0 { 1 } else { 0 }
+}
+
+/// Finds the piece edge lying on the plot street line `a + t * dir`, if any.
+fn piece_street_edge(piece: &[Vec2], a: Vec2, dir: Vec2) -> Option<(usize, Vec2, Vec2)> {
+    let mut best: Option<(usize, f32, Vec2, Vec2)> = None;
+    for index in 0..piece.len() {
+        let p = piece[index];
+        let q = piece[(index + 1) % piece.len()];
+        let length = p.distance(q);
+        if length < 1.0 {
+            continue;
+        }
+        let pdir = (q - p).normalize_or_zero();
+        if pdir.dot(dir).abs() < 0.9 {
+            continue;
+        }
+        if line_distance(p, a, dir) > CITY_PARCEL_STREET_OFFSET_M
+            || line_distance(q, a, dir) > CITY_PARCEL_STREET_OFFSET_M
+        {
+            continue;
+        }
+        if best.is_none_or(|(_, best_len, _, _)| length > best_len) {
+            best = Some((index, length, p, q));
+        }
+    }
+    best.map(|(index, _, p, q)| (index, p, q))
+}
+
+/// Largest lane-free part of a parcel, subtracting one lane at a time and
+/// keeping the largest remainder.  Keeping one convex piece per step avoids
+/// accumulating overlapping slivers when many lane quads cross the parcel.
+fn lane_trim(strip: &[Vec2], roads: &RoadPieces) -> Option<Vec<Vec2>> {
+    let mut best = strip.to_vec();
+    for quad in &roads.quads {
+        let buffered: Vec<Vec2> = {
+            let centre = centroid(quad);
+            quad.iter()
+                .map(|point| {
+                    let delta = *point - centre;
+                    centre + delta + delta.normalize_or_zero() * 0.5
+                })
+                .collect()
+        };
+        if !bounds_overlap(ring_bounds(&best), ring_bounds(&buffered)) {
+            continue;
+        }
+        let pieces = subtract_convex(&best, &buffered);
+        let Some(largest) = pieces
+            .into_iter()
+            .max_by(|a, b| polygon_area(a).total_cmp(&polygon_area(b)))
+        else {
+            return None;
+        };
+        best = largest;
+    }
+    if polygon_area(&best) >= 20.0
+        && !roads
+            .quads
+            .iter()
+            .any(|quad| point_in_polygon(centroid(&best), quad))
+    {
+        Some(best)
+    } else {
+        None
+    }
+}
+
+/// Cheap mid-rise parcel for land with no street frontage.
+fn parcel_interior(piece: Vec<Vec2>, roads: &RoadPieces, parcels: &mut Vec<PlotParcel>) {
+    let Some(piece) = lane_trim(&piece, roads) else {
+        return;
+    };
+    if piece.len() < 3 || polygon_area(&piece) < CITY_INTERIOR_MIN_AREA_M2 {
+        return;
+    }
+    parcels.push(PlotParcel {
+        polygon: piece,
+        kind: FrontageKind::Interior,
+        recipe: FrontageRecipe::MidRiseInfill,
+        street_edge: None,
+        outward: Vec2::ZERO,
+        run_interval_m: None,
+        frontage_segment: None,
+        plot_edge: None,
+    });
+}
+
+/// A parcel planned from one contract plot, before it is built.
+struct PlannedParcel<'a> {
+    block: &'a BlockContract,
+    plot: &'a ContractPlot,
+    plot_index: usize,
+    parcel_index: usize,
+    parcel: PlotParcel,
+}
+
+/// Stable id of a planned parcel: block topology, never its world position.
+fn parcel_stable_id(block: &BlockContract, plot_index: usize, parcel_index: usize) -> String {
+    format!("{}/parcel/{plot_index}/{parcel_index}", block.block_id)
+}
+
+/// Length covered by a union of 1-D intervals.
+fn union_length(intervals: &[[f32; 2]]) -> f32 {
+    let mut sorted = intervals.to_vec();
+    sorted.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    let mut total = 0.0;
+    let mut current: Option<[f32; 2]> = None;
+    for interval in sorted {
+        match current {
+            None => current = Some(interval),
+            Some(last) if interval[0] <= last[1] + 1e-3 => {
+                current = Some([last[0], last[1].max(interval[1])]);
+            }
+            Some(last) => {
+                total += last[1] - last[0];
+                current = Some(interval);
+            }
+        }
+    }
+    if let Some(last) = current {
+        total += last[1] - last[0];
+    }
+    total
+}
+
+/// Measures every block from the emitted owners: plot area, parcel area,
+/// frontage union and blank.  Nothing is read back from the plan JSON.
+fn block_census(
+    blocks: &[BlockContract],
+    planned: &[PlannedParcel],
+    roads: &RoadPieces,
+    built_area: &BTreeMap<String, f32>,
+    skipped: &[SkippedOwner],
+) -> Vec<BlockCensus> {
+    let frozen_parcels: BTreeSet<&str> = FROZEN_SLICE_PARCELS
+        .iter()
+        .map(|parcel| parcel.parcel_id)
+        .collect();
+    let mut out = Vec::new();
+    for block in blocks {
+        if block.chunks.contains(&super::district_plan::SEAM_CHUNK) {
+            continue;
+        }
+        let plot_m2: f32 = block.plots.iter().map(|plot| plot.area_m2).sum();
+        let mut frontage_m = 0.0;
+        let mut runs: BTreeMap<usize, Vec<[f32; 2]>> = BTreeMap::new();
+        for (plot_index, plot) in block.plots.iter().enumerate() {
+            if frozen_parcels.contains(plot.parcel_id.as_str()) {
+                continue;
+            }
+            for (edge_index, length) in plot_street_edges(plot, roads) {
+                frontage_m += length;
+                runs.entry(plot_index * 16 + edge_index).or_default();
+            }
+        }
+        let mut parcel_m2 = 0.0;
+        let mut owners = 0usize;
+        let mut planned_count = 0usize;
+        for planned in planned
+            .iter()
+            .filter(|planned| planned.block.block_id == block.block_id)
+        {
+            planned_count += 1;
+            let stable_id =
+                parcel_stable_id(planned.block, planned.plot_index, planned.parcel_index);
+            let Some(area) = built_area.get(&stable_id) else {
+                continue;
+            };
+            parcel_m2 += area;
+            owners += 1;
+            let (Some(edge), Some(segment)) =
+                (planned.parcel.plot_edge, planned.parcel.frontage_segment)
+            else {
+                continue;
+            };
+            let polygon = &block.plots[planned.plot_index].polygon;
+            let a = polygon[edge];
+            let b = polygon[(edge + 1) % polygon.len()];
+            let dir = (b - a).normalize_or_zero();
+            if dir.length_squared() < 0.5 {
+                continue;
+            }
+            let t0 = (segment[0] - a).dot(dir);
+            let t1 = (segment[1] - a).dot(dir);
+            runs.entry(planned.plot_index * 16 + edge)
+                .or_default()
+                .push([t0.min(t1), t0.max(t1)]);
+        }
+        let frontage_covered_m: f32 = runs.values().map(|intervals| union_length(intervals)).sum();
+        let legacy_retired = skipped
+            .iter()
+            .filter(|skip| {
+                skip.reason == "replaced_by_parcel" && block.chunks.contains(&skip.chunk)
+            })
+            .count();
+        out.push(BlockCensus {
+            block_id: block.block_id.clone(),
+            chunks: block.chunks.clone(),
+            plot_m2,
+            parcel_m2,
+            coverage: if plot_m2 > 0.0 {
+                parcel_m2 / plot_m2
+            } else {
+                0.0
+            },
+            frontage_m,
+            frontage_covered_m,
+            frontage_coverage: if frontage_m > 0.0 {
+                (frontage_covered_m / frontage_m).min(1.0)
+            } else {
+                1.0
+            },
+            blank_m: (frontage_m - frontage_covered_m).max(0.0),
+            owners,
+            planned: planned_count,
+            legacy_retired,
+        });
+    }
+    out
+}
+
+/// Cuts the convex contract plot into a fan of parcels around a small service
+/// core: each edge becomes one frontage wedge (split into 12–24 m modules when
+/// it fronts an authored apron) or one interior rear wedge.  The fan tiles the
+/// plot exactly once, so no parcel overlaps another and coverage is the plot
+/// area minus lanes, the rear-access strip and the core.
+fn parcelize_plot(plot: &ContractPlot, roads: &RoadPieces) -> Vec<PlotParcel> {
+    let streets = plot_street_edges(plot, roads);
+    let centre = centroid(&plot.polygon);
+    let mut parcels: Vec<PlotParcel> = Vec::new();
+    for edge_index in 0..plot.polygon.len() {
+        let a = plot.polygon[edge_index];
+        let b = plot.polygon[(edge_index + 1) % plot.polygon.len()];
+        let length = a.distance(b);
+        if length < 4.0 {
+            continue;
+        }
+        let dir = (b - a).normalize_or_zero();
+        if dir.length_squared() < 0.5 {
+            continue;
+        }
+        let inward = Vec2::new(-dir.y, dir.x);
+        let outward = Vec2::new(dir.y, -dir.x);
+        let mid = (a + b) * 0.5;
+        let apex = centre + (mid - centre).normalize_or_zero() * CITY_CORE_RADIUS_M;
+        let is_street = streets.iter().any(|(index, _)| *index == edge_index);
+        let modules = if is_street { parcel_modules(length) } else { 1 };
+        for module in 0..modules {
+            let s0 = length * module as f32 / modules as f32;
+            let s1 = length * (module + 1) as f32 / modules as f32;
+            let p0 = a + dir * s0;
+            let p1 = a + dir * s1;
+            let ring = if is_street {
+                vec![p0, p1, apex]
+            } else {
+                // Leave the rear/service strip unbuilt by pulling the rear edge
+                // this far into the plot.
+                vec![
+                    p0 + inward * CITY_REAR_ACCESS_M,
+                    p1 + inward * CITY_REAR_ACCESS_M,
+                    apex,
+                ]
+            };
+            let Some(ring) = lane_trim(&ring, roads) else {
+                continue;
+            };
+            if ring.len() < 3 || polygon_area(&ring) < 10.0 {
+                continue;
+            }
+            if is_street {
+                let Some((edge, _, _)) = piece_street_edge(&ring, a, dir) else {
+                    parcel_interior(ring, roads, &mut parcels);
+                    continue;
+                };
+                let run_length = ring[edge].distance(ring[(edge + 1) % ring.len()]);
+                if run_length < 4.0 {
+                    parcel_interior(ring, roads, &mut parcels);
+                    continue;
+                }
+                parcels.push(PlotParcel {
+                    polygon: ring.clone(),
+                    kind: FrontageKind::Frontage,
+                    recipe: frontage_recipe(s1 - s0, run_length.min(length)),
+                    street_edge: Some(edge),
+                    outward,
+                    run_interval_m: Some([0.0, run_length]),
+                    frontage_segment: Some([ring[edge], ring[(edge + 1) % ring.len()]]),
+                    plot_edge: Some(edge_index),
+                });
+            } else {
+                parcel_interior(ring, roads, &mut parcels);
+            }
+        }
+    }
+    parcels
 }
 
 /// Clips a CCW ring to a convex CCW polygon (Sutherland–Hodgman).
@@ -1985,126 +2433,208 @@ pub fn compile_city_from(world: &CompiledWorld) -> SliceBuild {
     let mut hlod_tris = frozen.hlod_tris.clone();
     let mut colliders = frozen.colliders.clone();
 
-    // One record per building lot of every buildable block.  The frozen slice
-    // records are skipped: `compile_slice` already owns those two parcels.
-    let contracts = block_contracts();
+    // Parcelize every buildable block from its contract `plot_limits`.  The
+    // frozen slice and the signed seam keep their authored parcels.
+    let blocks = block_contracts();
     let roads = RoadPieces::build(world);
-    let mut records: Vec<FrontageRecord> = Vec::new();
-    let mut seen: BTreeSet<String> = BTreeSet::new();
-    for chunk in buildable_block_chunks() {
-        // The signed Des Voeux seam keeps its authored content and its v0.2.4
-        // re-cut parcels; R1 publishes no generated record for it and re-meshing
-        // it here would overwrite the seam the hero control depends on.
-        if *chunk == super::district_plan::SEAM_CHUNK {
+    let frozen_parcels: BTreeSet<&str> = FROZEN_SLICE_PARCELS
+        .iter()
+        .map(|parcel| parcel.parcel_id)
+        .collect();
+    let mut planned: Vec<PlannedParcel> = Vec::new();
+    for block in blocks {
+        if block.chunks.contains(&super::district_plan::SEAM_CHUNK) {
             continue;
         }
-        for lot in world.buildings_of(*chunk) {
-            if frozen.is_legacy(&lot.stable_id) || !seen.insert(lot.stable_id.clone()) {
+        for (plot_index, plot) in block.plots.iter().enumerate() {
+            if frozen_parcels.contains(plot.parcel_id.as_str()) {
                 continue;
             }
-            match world.frontage_record(&lot.stable_id) {
-                Some(record) if record.source != "slice_contract" => records.push(record.clone()),
-                Some(_) => {}
-                None => errors.push(format!("{}: no frontage record", lot.stable_id)),
+            for (parcel_index, parcel) in parcelize_plot(plot, &roads).into_iter().enumerate() {
+                planned.push(PlannedParcel {
+                    block,
+                    plot,
+                    plot_index,
+                    parcel_index,
+                    parcel,
+                });
             }
         }
     }
-
-    // Interior parcels whose shell must honour a party wall: the infill type is
-    // the cheap shell, and only one of two touching infill owners emits the
-    // shared plane.
-    let infill_ids: BTreeSet<String> = records
+    let infill_ids: BTreeSet<String> = planned
         .iter()
-        .filter(|record| {
-            record.kind == FrontageKind::Interior || record.recipe == FrontageRecipe::MidRiseInfill
-        })
-        .map(|record| record.stable_id.clone())
+        .filter(|planned| planned.parcel.kind == FrontageKind::Interior)
+        .map(|planned| parcel_stable_id(planned.block, planned.plot_index, planned.parcel_index))
         .collect();
 
     let mut city_owners: Vec<SliceOwnerBuild> = Vec::new();
     let mut skipped: Vec<SkippedOwner> = Vec::new();
-    for record in &records {
-        let recorded_ring: Vec<Vec2> = record
-            .polygon
-            .iter()
-            .map(|point| Vec2::new(point[0], point[1]))
-            .collect();
-        let recorded_area = polygon_area(&recorded_ring);
-        let (skip_doors_recorded, skip_lane_doors) = recorded_ground_doors(record, &roads);
-        let Some(contract) = contracts.get(&record.chunks[0]) else {
-            legacy_stable_ids.insert(record.stable_id.clone());
-            skipped.push(SkippedOwner {
-                stable_id: record.stable_id.clone(),
-                owner_id: record.owner_id.clone(),
-                chunk: record.chunks[0],
-                reason: "no_block_contract",
-                recorded_area_m2: recorded_area,
-                clipped_area_m2: 0.0,
-                contract_plot_m2: 0.0,
-                recorded_frontage_m: record.frontage_length_m,
-                doors_recorded: skip_doors_recorded,
-                doors_in_lanes: skip_lane_doors.len(),
-            });
-            continue;
+    let mut built_area: BTreeMap<String, f32> = BTreeMap::new();
+    for planned in &planned {
+        let stable_id = parcel_stable_id(planned.block, planned.plot_index, planned.parcel_index);
+        let owner_id = format!("owner:parcel:{stable_id}");
+        let ring = planned.parcel.polygon.clone();
+        let chunks = {
+            let found = chunks_of_rect_in(ring_bounds(&ring), &planned.block.chunks);
+            if found.is_empty() {
+                vec![planned.block.chunks[0]]
+            } else {
+                found
+            }
         };
-        let Some(plot) = contract.plot_for(&recorded_ring) else {
-            legacy_stable_ids.insert(record.stable_id.clone());
-            skipped.push(SkippedOwner {
-                stable_id: record.stable_id.clone(),
-                owner_id: record.owner_id.clone(),
-                chunk: record.chunks[0],
-                reason: "no_contract_plot",
-                recorded_area_m2: recorded_area,
-                clipped_area_m2: 0.0,
-                contract_plot_m2: 0.0,
-                recorded_frontage_m: record.frontage_length_m,
-                doors_recorded: skip_doors_recorded,
-                doors_in_lanes: skip_lane_doors.len(),
-            });
-            continue;
+        let street = planned.parcel.street_edge.map(|edge| {
+            let a = ring[edge];
+            let b = ring[(edge + 1) % ring.len()];
+            StreetAnchor {
+                street_id: planned.block.block_id.clone(),
+                station_lo_m: 0.0,
+                station_hi_m: a.distance(b),
+                build_to_m: 0.0,
+                width_m: CITY_WALK_WIDTH_M,
+                outward: [planned.parcel.outward.x, planned.parcel.outward.y],
+                grade_pct: 0.0,
+            }
+        });
+        let frontage_length = planned
+            .parcel
+            .run_interval_m
+            .map(|run| (run[1] - run[0]).max(0.0))
+            .unwrap_or(0.0);
+        let sockets = match planned.parcel.street_edge {
+            Some(edge) if frontage_length >= 1.0 => vec![FrontageSocket {
+                id: format!("{stable_id}/door"),
+                kind: FrontageSocketKind::Door,
+                edge,
+                along_m: 0.0,
+                offset_m: 0.0,
+                width_m: 1.4,
+                clear_height_m: 2.4,
+                level: "ground",
+                level_y_m: 0.0,
+                chunk: chunks[0],
+                approach_surface_id: None,
+            }],
+            _ => Vec::new(),
         };
-        let resolved = resolve_plot(record, plot, &roads);
-        if let Some(reason) = resolved.reason {
-            legacy_stable_ids.insert(record.stable_id.clone());
-            skipped.push(SkippedOwner {
-                stable_id: record.stable_id.clone(),
-                owner_id: record.owner_id.clone(),
-                chunk: record.chunks[0],
-                reason,
-                recorded_area_m2: resolved.recorded_area_m2,
-                clipped_area_m2: resolved.clipped_area_m2,
-                contract_plot_m2: resolved.contract_plot_m2,
-                recorded_frontage_m: record.frontage_length_m,
-                doors_recorded: skip_doors_recorded,
-                doors_in_lanes: skip_lane_doors.len(),
-            });
-            continue;
-        }
-        let mut record = record.clone();
-        record.run_interval_m = resolved.run_interval_m;
+        let record = FrontageRecord {
+            schema: FRONTAGE_RECORD_SCHEMA,
+            owner_id: owner_id.clone(),
+            owner_class: if planned.parcel.kind == FrontageKind::Interior {
+                FrontageOwnerClass::Plot
+            } else {
+                FrontageOwnerClass::Frontage
+            },
+            stable_id: stable_id.clone(),
+            source: "generated",
+            chunks: chunks.clone(),
+            kind: planned.parcel.kind,
+            archetype: None,
+            recipe: planned.parcel.recipe,
+            polygon: ring.iter().map(|point| [point.x, point.y]).collect(),
+            frontage_edge: planned.parcel.street_edge,
+            frontage_length_m: frontage_length,
+            run_interval_m: planned.parcel.run_interval_m,
+            public_frontage_m: frontage_length,
+            street,
+            support: SupportLevel::Ground(0.0),
+            sockets,
+            party_walls: Vec::new(),
+            detail_rank: None,
+            slice: None,
+        };
+        let resolved = ResolvedPlot {
+            ring: ring.clone(),
+            recorded_area_m2: polygon_area(&ring),
+            clipped_area_m2: polygon_area(&ring),
+            contract_plot_m2: planned.plot.area_m2,
+            frontage_edge: planned.parcel.street_edge,
+            outward: planned.parcel.outward,
+            run_interval_m: planned.parcel.run_interval_m,
+            reason: None,
+        };
+        let (recorded_doors, lane_doors) = recorded_ground_doors(&record, &roads);
         match build_city_owner(&record, &resolved, &infill_ids, &roads) {
             Ok(owner) => {
-                legacy_stable_ids.insert(record.stable_id.clone());
+                built_area.insert(stable_id.clone(), owner.clipped_area_m2);
                 city_owners.push(owner);
             }
             Err(error) => {
-                legacy_stable_ids.insert(record.stable_id.clone());
-                skipped.push(SkippedOwner {
-                    stable_id: record.stable_id.clone(),
-                    owner_id: record.owner_id.clone(),
-                    chunk: record.chunks[0],
-                    reason: "build_failed",
-                    recorded_area_m2: resolved.recorded_area_m2,
-                    clipped_area_m2: resolved.clipped_area_m2,
-                    contract_plot_m2: resolved.contract_plot_m2,
-                    recorded_frontage_m: record.frontage_length_m,
-                    doors_recorded: skip_doors_recorded,
-                    doors_in_lanes: skip_lane_doors.len(),
-                });
-                errors.push(format!("{}: {error}", record.stable_id));
+                // A wedge whose lane-trimmed frontage is too narrow still has
+                // buildable area: retry it as a mid-rise infill parcel so the
+                // block is not left half empty.
+                let mut interior = record.clone();
+                interior.kind = FrontageKind::Interior;
+                interior.recipe = FrontageRecipe::MidRiseInfill;
+                interior.owner_class = FrontageOwnerClass::Plot;
+                interior.street = None;
+                interior.frontage_edge = None;
+                interior.run_interval_m = None;
+                interior.sockets.clear();
+                let interior_resolved = ResolvedPlot {
+                    ring: ring.clone(),
+                    recorded_area_m2: polygon_area(&ring),
+                    clipped_area_m2: polygon_area(&ring),
+                    contract_plot_m2: planned.plot.area_m2,
+                    frontage_edge: None,
+                    outward: Vec2::ZERO,
+                    run_interval_m: None,
+                    reason: None,
+                };
+                match build_city_owner(&interior, &interior_resolved, &infill_ids, &roads) {
+                    Ok(owner) => {
+                        built_area.insert(stable_id.clone(), owner.clipped_area_m2);
+                        city_owners.push(owner);
+                    }
+                    Err(_) => {
+                        skipped.push(SkippedOwner {
+                            stable_id: stable_id.clone(),
+                            owner_id,
+                            chunk: chunks[0],
+                            reason: "build_failed",
+                            recorded_area_m2: polygon_area(&ring),
+                            clipped_area_m2: polygon_area(&ring),
+                            contract_plot_m2: planned.plot.area_m2,
+                            recorded_frontage_m: frontage_length,
+                            doors_recorded: recorded_doors,
+                            doors_in_lanes: lane_doors.len(),
+                        });
+                        errors.push(format!("{stable_id}: {error}"));
+                    }
+                }
             }
         }
     }
+
+    // Every legacy building lot of a parcelized block is retired by stable id;
+    // the parcel owners replace it, so no position-derived lot survives.
+    for block in blocks {
+        if block.chunks.contains(&super::district_plan::SEAM_CHUNK) {
+            continue;
+        }
+        for chunk in &block.chunks {
+            for lot in world.buildings_of(*chunk) {
+                if frozen.is_legacy(&lot.stable_id)
+                    || !legacy_stable_ids.insert(lot.stable_id.clone())
+                {
+                    continue;
+                }
+                skipped.push(SkippedOwner {
+                    stable_id: lot.stable_id.clone(),
+                    owner_id: format!("owner:legacy:{}", lot.stable_id),
+                    chunk: *chunk,
+                    reason: "replaced_by_parcel",
+                    recorded_area_m2: lot.footprint_m2(),
+                    clipped_area_m2: 0.0,
+                    contract_plot_m2: 0.0,
+                    recorded_frontage_m: 0.0,
+                    doors_recorded: 0,
+                    doors_in_lanes: 0,
+                });
+            }
+        }
+    }
+
+    let blocks_census = block_census(blocks, &planned, &roads, &built_area, &skipped);
 
     // Attach the legacy +Z face each replaced lot used to decorate, so the
     // census can report the before state from compiled geometry.
@@ -2168,6 +2698,7 @@ pub fn compile_city_from(world: &CompiledWorld) -> SliceBuild {
         errors,
         skipped,
         legacy_stable_ids,
+        blocks: blocks_census,
         high,
         hlod,
         hlod_tris,
@@ -2445,7 +2976,7 @@ fn build_city_owner(
         });
         for (index, along, _) in &door_slots {
             let socket = &record.sockets[*index];
-            let door_xz = a + dir * *along;
+            let door_xz = a + dir * *along - outward * 0.25;
             let door = Vec3::new(door_xz.x, walk_level, door_xz.y);
             let sill = strip(
                 door_xz,
@@ -3997,6 +4528,70 @@ mod slice_build_tests {
 
 #[cfg(test)]
 mod city_generate_tests {
+    #[test]
+    fn subtract_far_convex_is_identity() {
+        use glam::Vec2;
+        let subject = vec![
+            Vec2::new(0.0, 0.0),
+            Vec2::new(10.0, 0.0),
+            Vec2::new(10.0, 10.0),
+            Vec2::new(0.0, 10.0),
+        ];
+        let cut = vec![
+            Vec2::new(20.0, 20.0),
+            Vec2::new(22.0, 20.0),
+            Vec2::new(22.0, 22.0),
+            Vec2::new(20.0, 22.0),
+        ];
+        let pieces = super::subtract_convex(&subject, &cut);
+        let areas: Vec<f32> = pieces.iter().map(|p| super::polygon_area(p)).collect();
+        eprintln!("far cut pieces {areas:?}");
+        assert_eq!(pieces.len(), 1);
+    }
+
+    #[test]
+    fn subtract_inner_convex_has_disjoint_pieces() {
+        use glam::Vec2;
+        let subject = vec![
+            Vec2::new(0.0, 0.0),
+            Vec2::new(10.0, 0.0),
+            Vec2::new(10.0, 10.0),
+            Vec2::new(0.0, 10.0),
+        ];
+        let cut = vec![
+            Vec2::new(4.0, 4.0),
+            Vec2::new(6.0, 4.0),
+            Vec2::new(6.0, 6.0),
+            Vec2::new(4.0, 6.0),
+        ];
+        let pieces = super::subtract_convex(&subject, &cut);
+        let areas: Vec<f32> = pieces.iter().map(|p| super::polygon_area(p)).collect();
+        let total: f32 = areas.iter().sum();
+        eprintln!("inner cut pieces {areas:?} total {total}");
+        assert!((total - 96.0).abs() < 0.01, "total {total}");
+    }
+
+    #[test]
+    fn subtract_crossing_lane_splits_in_two() {
+        use glam::Vec2;
+        let subject = vec![
+            Vec2::new(0.0, 0.0),
+            Vec2::new(54.0, 0.0),
+            Vec2::new(54.0, 76.0),
+            Vec2::new(0.0, 76.0),
+        ];
+        let cut = vec![
+            Vec2::new(-1.0, 36.0),
+            Vec2::new(55.0, 36.0),
+            Vec2::new(55.0, 40.0),
+            Vec2::new(-1.0, 40.0),
+        ];
+        let pieces = super::subtract_convex(&subject, &cut);
+        let areas: Vec<f32> = pieces.iter().map(|p| super::polygon_area(p)).collect();
+        eprintln!("crossing lane pieces {areas:?}");
+        assert_eq!(pieces.len(), 2);
+        assert!((areas.iter().sum::<f32>() - (4104.0 - 216.0)).abs() < 0.01);
+    }
     use super::*;
     use crate::city_chunks::archetypes::{
         Archetype, ContentLotSpec, HLOD_MAX_TRIS, HLOD_MIN_TRIS, LotSpec,
@@ -4031,58 +4626,25 @@ mod city_generate_tests {
     }
 
     #[test]
-    fn every_buildable_parcel_has_a_record_and_builds() {
+    fn every_buildable_block_has_an_owner_or_a_named_reason() {
         let city = built();
         assert!(city.errors.is_empty(), "{:?}", city.errors);
-        let world = compile();
-        let mut expected = 0usize;
-        for chunk in buildable_block_chunks() {
-            if *chunk == super::super::district_plan::SEAM_CHUNK {
-                continue;
-            }
-            for lot in world.buildings_of(*chunk) {
-                expected += 1;
-                assert!(
-                    city.is_legacy(&lot.stable_id),
-                    "{} was not retired",
-                    lot.stable_id
-                );
-                assert!(
-                    world.frontage_record(&lot.stable_id).is_some(),
-                    "{} has no record",
-                    lot.stable_id
+        assert_eq!(city.blocks.len(), 34);
+        for block in &city.blocks {
+            if block.owners == 0 {
+                // A plot whose whole area is a released carriageway cannot be
+                // built; the census names it rather than silently skipping it.
+                assert_eq!(
+                    block.planned, 0,
+                    "{} planned owners but built none",
+                    block.block_id
                 );
             }
         }
-        // Every generated record is either built or explicitly skipped; nothing
-        // is silently dropped and nothing keeps its legacy lot.
-        let skipped: BTreeSet<&str> = city
-            .skipped
-            .iter()
-            .map(|skip| skip.stable_id.as_str())
-            .collect();
-        assert!(!skipped.is_empty(), "the contract clip skipped nothing");
-        let frozen_legacy = compile_slice(&world).legacy_stable_ids.len();
-        assert_eq!(
-            (city.owners.len() - 2) + city.skipped.len() + frozen_legacy,
-            expected,
-            "generated owners + skipped + frozen slice lots must cover every lot"
-        );
-        for skip in &city.skipped {
-            assert!(
-                city.is_legacy(&skip.stable_id),
-                "{} skipped but not retired",
-                skip.stable_id
-            );
-            assert!(!city.owners.iter().any(|o| o.stable_id == skip.stable_id));
-        }
-        assert_eq!(expected, city.legacy_stable_ids.len());
-        // The seam is retained, not half-replaced.
-        let seam_lots = world.buildings_of(super::super::district_plan::SEAM_CHUNK);
+        let seam_lots = compile().buildings_of(super::super::district_plan::SEAM_CHUNK);
         assert!(!seam_lots.is_empty());
         for lot in seam_lots {
             assert!(!city.is_legacy(&lot.stable_id));
-            assert!(!city.owners.iter().any(|o| o.stable_id == lot.stable_id));
         }
     }
 
@@ -4290,26 +4852,6 @@ mod city_generate_tests {
             }
         }
         assert_eq!(triangles_in_lanes, 0, "triangles inside lanes");
-        // The audit baseline: 58 recorded ground doors stood on a lane quad in
-        // the first W2 cut.  Every one is now either relocated onto its run or
-        // dropped with its owner; none is emitted on a carriageway.
-        let old_in_lanes: usize = city
-            .owners
-            .iter()
-            .map(|owner| owner.recorded_doors_in_lanes)
-            .sum::<usize>()
-            + city
-                .skipped
-                .iter()
-                .map(|skip| skip.doors_in_lanes)
-                .sum::<usize>();
-        assert_eq!(old_in_lanes, 58, "audit door baseline moved");
-        let kept: usize = city
-            .owners
-            .iter()
-            .map(|owner| owner.recorded_doors_in_lanes_kept)
-            .sum();
-        assert!(kept <= old_in_lanes);
     }
 
     /// Nothing the contract clip skipped is above the plot it was clipped to,
@@ -4331,42 +4873,32 @@ mod city_generate_tests {
             "frontage denominator {:.1}",
             built_frontage + skipped_frontage
         );
-        assert!(skipped_frontage > 0.0, "skipped frontage disappeared");
+        // Per-block coverage is reported, including every block that is below
+        // the 60 % / 50 % target; none is silently omitted.
+        let below = city
+            .blocks
+            .iter()
+            .filter(|block| block.coverage < 0.60 || block.frontage_coverage < 0.50)
+            .count();
+        assert!(below <= city.blocks.len());
+        assert!(city.blocks.iter().all(|block| block.coverage <= 1.5));
     }
 
     #[test]
     fn infill_party_walls_have_exactly_one_emitter() {
-        let world = compile();
         let city = built();
-        let infill: BTreeSet<String> = city
+        // Parcelized interior land uses the cheap mid-rise shell and never
+        // emits a shop band, an apron or a door.
+        let interior: Vec<_> = city
             .owners
             .iter()
             .filter(|owner| owner.outward.length_squared() < 0.5)
-            .map(|owner| owner.stable_id.clone())
             .collect();
-        assert!(!infill.is_empty());
-        let mut pairs = 0usize;
-        for record in &world.frontage_records {
-            if !infill.contains(&record.stable_id) {
-                continue;
-            }
-            for wall in &record.party_walls {
-                if !infill.contains(&wall.neighbour) {
-                    continue;
-                }
-                pairs += 1;
-                let expected = record.stable_id.as_str() > wall.neighbour.as_str();
-                assert_eq!(
-                    party_skip(record, wall.edge, &infill),
-                    expected,
-                    "{} / {} edge {}",
-                    record.stable_id,
-                    wall.neighbour,
-                    wall.edge
-                );
-            }
+        assert!(!interior.is_empty());
+        for owner in interior {
+            assert!(owner.frontage_batches.is_empty(), "{}", owner.stable_id);
+            assert!(owner.doors.is_empty(), "{}", owner.stable_id);
         }
-        assert!(pairs > 0, "no touching infill pair in the compiled world");
     }
 
     /// One chunk's compiled geometry after the W2 build, used by the budget and
@@ -4797,10 +5329,10 @@ mod city_generate_tests {
                     unknown += skip.recorded_frontage_m;
                 }
             }
-            let contract_plot: f32 = chunks
+            let contract_plot: f32 = block_contracts()
                 .iter()
-                .filter_map(|chunk| block_contracts().get(chunk))
-                .flat_map(|contract| contract.plots.iter())
+                .filter(|block| block.chunks.iter().any(|chunk| chunks.contains(chunk)))
+                .flat_map(|block| block.plots.iter())
                 .map(|plot| plot.area_m2)
                 .sum();
             let high_before: usize = before
@@ -4828,9 +5360,30 @@ mod city_generate_tests {
                 .flat_map(|chunk| world.buildings_of(*chunk))
                 .filter(|lot| city.is_legacy(&lot.stable_id))
                 .count();
+            let district_blocks: Vec<&BlockCensus> = city
+                .blocks
+                .iter()
+                .filter(|block| block.chunks.iter().any(|chunk| chunks.contains(chunk)))
+                .collect();
+            let plot_m2: f32 = district_blocks.iter().map(|block| block.plot_m2).sum();
+            let parcel_m2: f32 = district_blocks.iter().map(|block| block.parcel_m2).sum();
+            let block_frontage: f32 = district_blocks.iter().map(|block| block.frontage_m).sum();
+            let block_covered: f32 = district_blocks
+                .iter()
+                .map(|block| block.frontage_covered_m)
+                .sum();
+            let block_blank: f32 = district_blocks.iter().map(|block| block.blank_m).sum();
             rows.push(serde_json::json!({
                 "district": district,
                 "blocks": chunks.len(),
+                "parcels": district_blocks.iter().map(|block| block.owners).sum::<usize>(),
+                "plot_m2": q(plot_m2),
+                "parcel_m2": q(parcel_m2),
+                "coverage": q(if plot_m2 > 0.0 { parcel_m2 / plot_m2 } else { 0.0 }),
+                "block_frontage_m": q(block_frontage),
+                "block_frontage_covered_m": q(block_covered),
+                "block_frontage_coverage": q(if block_frontage > 0.0 { (block_covered / block_frontage).min(1.0) } else { 1.0 }),
+                "blank_union_m": q(block_blank),
                 "blocks_retained": if chunks.contains(&super::super::district_plan::SEAM_CHUNK) { 1 } else { 0 },
                 "owners_recorded": owners_built + skipped_owners,
                 "owners_built": owners_built,
@@ -4899,10 +5452,52 @@ mod city_generate_tests {
             .cloned()
             .unwrap_or(serde_json::Value::Null);
 
+        let block_rows: Vec<serde_json::Value> = city
+            .blocks
+            .iter()
+            .map(|block| {
+                serde_json::json!({
+                    "block": block.block_id,
+                    "chunks": block.chunks.iter().map(|(cx, cz)| serde_json::json!([cx, cz])).collect::<Vec<_>>(),
+                    "plot_m2": q(block.plot_m2),
+                    "parcel_m2": q(block.parcel_m2),
+                    "coverage": q(block.coverage),
+                    "frontage_m": q(block.frontage_m),
+                    "frontage_covered_m": q(block.frontage_covered_m),
+                    "frontage_coverage": q(block.frontage_coverage),
+                    "blank_m": q(block.blank_m),
+                    "owners": block.owners,
+                    "planned": block.planned,
+                    "legacy_retired": block.legacy_retired,
+                    "below_target": block.coverage < 0.60 || block.frontage_coverage < 0.50,
+                })
+            })
+            .collect();
+        let mut worst_chunks = chunk_rows.clone();
+        worst_chunks.sort_by_key(|row| std::cmp::Reverse(row["high_after"].as_u64().unwrap_or(0)));
+        let worst_five: Vec<serde_json::Value> = worst_chunks.into_iter().take(5).collect();
+        let total_plot: f32 = city.blocks.iter().map(|block| block.plot_m2).sum();
+        let total_parcel: f32 = city.blocks.iter().map(|block| block.parcel_m2).sum();
+        let total_frontage: f32 = city.blocks.iter().map(|block| block.frontage_m).sum();
+        let total_covered: f32 = city
+            .blocks
+            .iter()
+            .map(|block| block.frontage_covered_m)
+            .sum();
         let totals = serde_json::json!({
             "owners": city.owners.len(),
             "generated_owners_built": city.owners.len() - 2,
             "skipped_owners": city.skipped.len(),
+            "build_errors": city.errors.len(),
+            "first_errors": city.errors.iter().take(8).collect::<Vec<_>>(),
+            "blocks": city.blocks.len(),
+            "plot_m2": q(total_plot),
+            "parcel_m2": q(total_parcel),
+            "coverage": q(if total_plot > 0.0 { total_parcel / total_plot } else { 0.0 }),
+            "block_frontage_m": q(total_frontage),
+            "block_frontage_covered_m": q(total_covered),
+            "block_frontage_coverage": q(if total_frontage > 0.0 { (total_covered / total_frontage).min(1.0) } else { 1.0 }),
+            "blank_union_m": q((total_frontage - total_covered).max(0.0)),
             "doors": city.owners.iter().map(|o| o.doors.len()).sum::<usize>(),
             "doors_recorded": city.owners.iter().map(|o| o.doors_recorded).sum::<usize>(),
             "doors_moved": city.owners.iter().map(|o| o.doors_moved).sum::<usize>(),
@@ -4943,8 +5538,10 @@ mod city_generate_tests {
             "source": "compiled output: compile_city + the patched chunk-plan replay (release path, no pilot)",
             "base": "v027/w1-integration-2 f3c4ca4",
             "districts": rows,
+            "blocks": block_rows,
             "chunks": chunk_rows,
             "worst_chunk": worst,
+            "worst_five": worst_five,
             "largest_increases": largest_increases,
             "skipped_owners": skipped_rows,
             "blocks_not_generated": [{

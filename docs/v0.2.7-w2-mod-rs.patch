@@ -14,9 +14,9 @@
 # the W2 chunk-budget test passes through the real `city_chunk_plans`, and the
 # patched two slice chunks compile. Expected integration reconciliation:
 # `slice_census_is_pinned` pins the W1 whole-chunk totals 7,643/898 (4,1) and
-# 4,665/1,044 (5,1); the re-cut removes every generated owner that has no
-# contract plot area, so re-pin them to 6,095/898 (4,1) and 2,085/860 (5,1) and
-# reduce the pinned lot counts to the built owners. The numbers match
+# 4,665/1,044 (5,1); the parcelizer also replaces the remaining legacy lots in
+# those two blocks, so re-pin them to 18,111/1,090 (4,1) and 13,112/1,052 (5,1)
+# and reduce the pinned lot counts to the built owners. The numbers match
 # `captures/v027/w2-city-generate/city_census.json` `chunks`.
 # `captures/v027/slice/slice_build.json` is owner-scoped and stays
 # byte-identical.
