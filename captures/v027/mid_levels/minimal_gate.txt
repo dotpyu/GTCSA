@@ -9,4 +9,4 @@ plan vectors OK (11 files, byte-identical)
 
 == district verify ==
 
-mid_levels: 1231 checks, 0 failed
+mid_levels: 1244 checks, 0 failed

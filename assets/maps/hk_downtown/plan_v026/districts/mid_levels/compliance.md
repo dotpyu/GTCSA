@@ -23,6 +23,8 @@ Branch `v027/w2-d5-mid-levels`, base `v027/w1-integration-2` = `f3c4ca4`. Genera
 
 Walk kinds in the table: `threshold` / `sidewalk` / `public_open_space`. A frontage whose serving walk is a named public open space is a designed public edge, not a blank one.
 
+The frozen W0 walk crosses the parcel polygon in plan on three chunks: `ml_terrace_step_west` 20 m², `ml_terrace_block_west` 792 m², `ml_terrace_block_east` 960 m². That is a W0/A1 conflict (inset the building or clip the walk), not a district-data claim.
+
 ## Metrics
 
 | metric | before | after | method |
@@ -41,6 +43,8 @@ Walk kinds in the table: `threshold` / `sidewalk` / `public_open_space`. A front
 
 ## Blockers for the generator
 
+- **A1 / walk_parcel_overlap** — The frozen W0 sidewalk/public open space crosses three parcel polygons in plan: ml_terrace_block_west 792 m2, ml_terrace_block_east 960 m2, ml_terrace_step_west 20 m2. Either the parcel is a lot with an inset building or the walk must be clipped; otherwise the building footprint erases an owned sidewalk.
+- **B1 / sidewalk_socket** — Six of the twelve public doors open onto a named public open space at 6.0 m, not onto a sidewalk or threshold: ml_service_megablock, ml_terrace_perforated_west, ml_terrace_step_west, ml_crown_east, ml_service_base_mid, ml_terrace_arm. If the generator requires a curb socket, B1 must add a sidewalk along those park/reserve edges; the district data names the walk either way.
 - **W0/A1 / surface_contract** — The frozen surfaces contract has 166 D5 surfaces, all at terrace 6.0 m and zero at ground 0.1 m. The lower level (three service lanes, three ramps, twelve docks) is district-proposed only; W0 must adopt the 18 ground surfaces or the generator will drop the lower level.
 - **W0/A1 / stacked_levels** — The 0.1 m service lanes share XZ with 6.0 m carriageway/sidewalk surfaces (5.9 m separation >= 2.5 m minimum). The XZ-only occupancy check must not suppress either level.
 - **W0/A1 / door_contract** — Twelve frozen W0 doors sit 1.4-25.8 m from their parcel wall (they were placed on the sidewalk edge). The district now publishes the wall socket and the approach length; W0 should either move the door to the wall or record the approach as a plot threshold.

@@ -861,6 +861,10 @@ check('W2 route descends on the A-lane ramp', len(pidx) >= 2 and
 par_rows = [p['frontage_edges'][0] for p in DJ['parcels']]
 elig = sum(r['length_m'] for r in par_rows)
 served = sum(r['length_m'] for r in par_rows if r['served'])
+check('W2 sidewalk-reaching door count recomputes',
+      COMP['metrics']['served_frontage']['doors_reaching_sidewalk'] ==
+      sum(1 for p in DJ['parcels'] if p['frontage_edges'][0]['support']['reaches_sidewalk']),
+      str(COMP['metrics']['served_frontage']['doors_reaching_sidewalk']))
 check('W2 served frontage recomputes', abs(COMP['metrics']['served_frontage']['after_pct'] - 100.0 * served / elig) <= 0.01,
       '%.2f vs %.2f' % (COMP['metrics']['served_frontage']['after_pct'], 100.0 * served / elig))
 blank = max([r['length_m'] for r in par_rows if not r['served']] + [0.0])
@@ -905,6 +909,10 @@ for row in FC:
               row['door_sockets'] == 2 and row['same_level_doors'] == 2 and row['wrong_level_doors'] == 0)
         check('W2 reworked chunk frontage level is terrace ' + tag,
               row['support_level'] == 'terrace' and abs(row['support_y_m'] - 6.0) <= 1e-9)
+        p = next(p for p in DJ['parcels'] if p['id'] == row['parcel'])
+        check('W2 chunk row mirrors the frontage overlap ' + tag,
+              row['walk_overlaps_parcel_m2'] == p['frontage_edges'][0]['approach']['walk_overlaps_parcel_m2'],
+              str(row['walk_overlaps_parcel_m2']))
 
 # leg B: unchanged, reserved, zero openings and zero ports
 wallb = next((s for s in DJ['structures'] if s['kind'] == 'retaining_wall' and s['alignment'] == 'L-border leg B'), None)

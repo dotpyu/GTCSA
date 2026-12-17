@@ -419,7 +419,8 @@
       "surface_id": "hk026:surface:mid_levels:-3_2:threshold:1",
       "surface_kind": "threshold",
       "owner_id": "hk026:owner:parcel:ml_two_level_west",
-      "contract": "w0_frozen"
+      "contract": "w0_frozen",
+      "reaches_sidewalk": true
      },
      "build_to_m": 22.26,
      "build_to_status": "set_back",
@@ -592,7 +593,8 @@
       "surface_id": "hk026:surface:mid_levels:-1_2:public_open_space:1",
       "surface_kind": "public_open_space",
       "owner_id": "hk026:open:mid_levels:terrace_park",
-      "contract": "w0_frozen"
+      "contract": "w0_frozen",
+      "reaches_sidewalk": false
      },
      "build_to_m": 0.0,
      "build_to_status": "on_build_to",
@@ -765,7 +767,8 @@
       "surface_id": "hk026:surface:mid_levels:1_2:seam:1",
       "surface_kind": "sidewalk",
       "owner_id": "hk026:owner:w0:mid_levels:1_2:street",
-      "contract": "w0_frozen"
+      "contract": "w0_frozen",
+      "reaches_sidewalk": true
      },
      "build_to_m": 8.9,
      "build_to_status": "set_back",
@@ -944,7 +947,8 @@
       "surface_id": "hk026:surface:mid_levels:2_2:threshold:1",
       "surface_kind": "threshold",
       "owner_id": "hk026:owner:parcel:ml_crown_podium",
-      "contract": "w0_frozen"
+      "contract": "w0_frozen",
+      "reaches_sidewalk": true
      },
      "build_to_m": 8.32,
      "build_to_status": "set_back",
@@ -1121,7 +1125,8 @@
       "surface_id": "hk026:surface:mid_levels:-3_3:public_open_space:2",
       "surface_kind": "public_open_space",
       "owner_id": "hk026:owner:w0:mid_levels:-3_3:pocket_open_space",
-      "contract": "w0_frozen"
+      "contract": "w0_frozen",
+      "reaches_sidewalk": false
      },
      "build_to_m": 2.0,
      "build_to_status": "on_build_to",
@@ -1294,7 +1299,8 @@
       "surface_id": "hk026:surface:mid_levels:-2_3:public_open_space:1",
       "surface_kind": "public_open_space",
       "owner_id": "hk026:owner:w0:mid_levels:-2_3:pocket_open_space",
-      "contract": "w0_frozen"
+      "contract": "w0_frozen",
+      "reaches_sidewalk": false
      },
      "build_to_m": 0.0,
      "build_to_status": "on_build_to",
@@ -1467,7 +1473,8 @@
       "surface_id": "hk026:surface:mid_levels:1_3:sidewalk:1",
       "surface_kind": "sidewalk",
       "owner_id": "hk026:owner:w0:mid_levels:1_3:street",
-      "contract": "w0_frozen"
+      "contract": "w0_frozen",
+      "reaches_sidewalk": true
      },
      "build_to_m": 0.0,
      "build_to_status": "on_build_to",
@@ -1640,7 +1647,8 @@
       "surface_id": "hk026:surface:mid_levels:2_3:sidewalk:1",
       "surface_kind": "sidewalk",
       "owner_id": "hk026:owner:w0:mid_levels:2_3:street",
-      "contract": "w0_frozen"
+      "contract": "w0_frozen",
+      "reaches_sidewalk": true
      },
      "build_to_m": 0.0,
      "build_to_status": "on_build_to",
@@ -1813,7 +1821,8 @@
       "surface_id": "hk026:surface:mid_levels:3_3:public_open_space:1",
       "surface_kind": "public_open_space",
       "owner_id": "hk026:owner:w0:mid_levels:3_3:pocket_open_space",
-      "contract": "w0_frozen"
+      "contract": "w0_frozen",
+      "reaches_sidewalk": false
      },
      "build_to_m": 0.0,
      "build_to_status": "on_build_to",
@@ -1986,7 +1995,8 @@
       "surface_id": "hk026:surface:mid_levels:3_3:public_open_space:1",
       "surface_kind": "public_open_space",
       "owner_id": "hk026:owner:w0:mid_levels:3_3:pocket_open_space",
-      "contract": "w0_frozen"
+      "contract": "w0_frozen",
+      "reaches_sidewalk": false
      },
      "build_to_m": 14.0,
      "build_to_status": "set_back",
@@ -2159,7 +2169,8 @@
       "surface_id": "hk026:surface:mid_levels:5_3:sidewalk:2",
       "surface_kind": "sidewalk",
       "owner_id": "hk026:owner:w0:mid_levels:5_3:street",
-      "contract": "w0_frozen"
+      "contract": "w0_frozen",
+      "reaches_sidewalk": true
      },
      "build_to_m": 4.37,
      "build_to_status": "on_build_to",
@@ -2332,7 +2343,8 @@
       "surface_id": "hk026:surface:mid_levels:6_3:public_open_space:1",
       "surface_kind": "public_open_space",
       "owner_id": "hk026:owner:w0:mid_levels:6_3:pocket_open_space",
-      "contract": "w0_frozen"
+      "contract": "w0_frozen",
+      "reaches_sidewalk": false
      },
      "build_to_m": 10.0,
      "build_to_status": "set_back",
@@ -4709,7 +4721,7 @@
  },
  "validation": {
   "script": "verify.py",
-  "checks": 1231,
+  "checks": 1244,
   "baseline_checks": 105,
   "result": "pass",
   "failed": [],
@@ -7158,6 +7170,9 @@
    "served": false,
    "served_m": 0.0,
    "blank_m": 36.0,
+   "reaches_sidewalk": true,
+   "walk_overlaps_parcel_m2": 0,
+   "landing_required": false,
    "compliant": true,
    "status": "compliant",
    "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -7192,6 +7207,9 @@
    "served": true,
    "served_m": 28.0,
    "blank_m": 0.0,
+   "reaches_sidewalk": false,
+   "walk_overlaps_parcel_m2": 0,
+   "landing_required": false,
    "compliant": true,
    "status": "compliant",
    "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -7280,6 +7298,9 @@
    "served": true,
    "served_m": 28.0,
    "blank_m": 0.0,
+   "reaches_sidewalk": true,
+   "walk_overlaps_parcel_m2": 0,
+   "landing_required": true,
    "compliant": true,
    "status": "compliant",
    "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -7314,6 +7335,9 @@
    "served": true,
    "served_m": 28.0,
    "blank_m": 0.0,
+   "reaches_sidewalk": true,
+   "walk_overlaps_parcel_m2": 0,
+   "landing_required": true,
    "compliant": true,
    "status": "compliant",
    "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -7348,6 +7372,9 @@
    "served": true,
    "served_m": 28.0,
    "blank_m": 0.0,
+   "reaches_sidewalk": false,
+   "walk_overlaps_parcel_m2": 0,
+   "landing_required": false,
    "compliant": true,
    "status": "compliant",
    "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -7382,6 +7409,9 @@
    "served": true,
    "served_m": 28.0,
    "blank_m": 0.0,
+   "reaches_sidewalk": false,
+   "walk_overlaps_parcel_m2": 20,
+   "landing_required": false,
    "compliant": true,
    "status": "compliant",
    "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -7470,6 +7500,9 @@
    "served": true,
    "served_m": 28.0,
    "blank_m": 0.0,
+   "reaches_sidewalk": true,
+   "walk_overlaps_parcel_m2": 792,
+   "landing_required": false,
    "compliant": true,
    "status": "compliant",
    "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -7504,6 +7537,9 @@
    "served": true,
    "served_m": 28.0,
    "blank_m": 0.0,
+   "reaches_sidewalk": true,
+   "walk_overlaps_parcel_m2": 960,
+   "landing_required": false,
    "compliant": true,
    "status": "compliant",
    "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -7538,6 +7574,9 @@
    "served": true,
    "served_m": 28.0,
    "blank_m": 0.0,
+   "reaches_sidewalk": false,
+   "walk_overlaps_parcel_m2": 0,
+   "landing_required": false,
    "compliant": true,
    "status": "compliant",
    "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -7572,6 +7611,9 @@
    "served": false,
    "served_m": 0.0,
    "blank_m": 48.0,
+   "reaches_sidewalk": false,
+   "walk_overlaps_parcel_m2": 0,
+   "landing_required": false,
    "compliant": true,
    "status": "compliant",
    "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -7606,6 +7648,9 @@
    "served": true,
    "served_m": 28.0,
    "blank_m": 0.0,
+   "reaches_sidewalk": true,
+   "walk_overlaps_parcel_m2": 0,
+   "landing_required": false,
    "compliant": true,
    "status": "compliant",
    "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -7640,6 +7685,9 @@
    "served": true,
    "served_m": 28.0,
    "blank_m": 0.0,
+   "reaches_sidewalk": false,
+   "walk_overlaps_parcel_m2": 0,
+   "landing_required": false,
    "compliant": true,
    "status": "compliant",
    "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -7691,6 +7739,9 @@
     "served": false,
     "served_m": 0.0,
     "blank_m": 36.0,
+    "reaches_sidewalk": true,
+    "walk_overlaps_parcel_m2": 0,
+    "landing_required": false,
     "compliant": true,
     "status": "compliant",
     "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -7725,6 +7776,9 @@
     "served": true,
     "served_m": 28.0,
     "blank_m": 0.0,
+    "reaches_sidewalk": false,
+    "walk_overlaps_parcel_m2": 0,
+    "landing_required": false,
     "compliant": true,
     "status": "compliant",
     "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -7813,6 +7867,9 @@
     "served": true,
     "served_m": 28.0,
     "blank_m": 0.0,
+    "reaches_sidewalk": true,
+    "walk_overlaps_parcel_m2": 0,
+    "landing_required": true,
     "compliant": true,
     "status": "compliant",
     "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -7847,6 +7904,9 @@
     "served": true,
     "served_m": 28.0,
     "blank_m": 0.0,
+    "reaches_sidewalk": true,
+    "walk_overlaps_parcel_m2": 0,
+    "landing_required": true,
     "compliant": true,
     "status": "compliant",
     "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -7881,6 +7941,9 @@
     "served": true,
     "served_m": 28.0,
     "blank_m": 0.0,
+    "reaches_sidewalk": false,
+    "walk_overlaps_parcel_m2": 0,
+    "landing_required": false,
     "compliant": true,
     "status": "compliant",
     "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -7915,6 +7978,9 @@
     "served": true,
     "served_m": 28.0,
     "blank_m": 0.0,
+    "reaches_sidewalk": false,
+    "walk_overlaps_parcel_m2": 20,
+    "landing_required": false,
     "compliant": true,
     "status": "compliant",
     "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -8003,6 +8069,9 @@
     "served": true,
     "served_m": 28.0,
     "blank_m": 0.0,
+    "reaches_sidewalk": true,
+    "walk_overlaps_parcel_m2": 792,
+    "landing_required": false,
     "compliant": true,
     "status": "compliant",
     "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -8037,6 +8106,9 @@
     "served": true,
     "served_m": 28.0,
     "blank_m": 0.0,
+    "reaches_sidewalk": true,
+    "walk_overlaps_parcel_m2": 960,
+    "landing_required": false,
     "compliant": true,
     "status": "compliant",
     "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -8071,6 +8143,9 @@
     "served": true,
     "served_m": 28.0,
     "blank_m": 0.0,
+    "reaches_sidewalk": false,
+    "walk_overlaps_parcel_m2": 0,
+    "landing_required": false,
     "compliant": true,
     "status": "compliant",
     "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -8105,6 +8180,9 @@
     "served": false,
     "served_m": 0.0,
     "blank_m": 48.0,
+    "reaches_sidewalk": false,
+    "walk_overlaps_parcel_m2": 0,
+    "landing_required": false,
     "compliant": true,
     "status": "compliant",
     "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -8139,6 +8217,9 @@
     "served": true,
     "served_m": 28.0,
     "blank_m": 0.0,
+    "reaches_sidewalk": true,
+    "walk_overlaps_parcel_m2": 0,
+    "landing_required": false,
     "compliant": true,
     "status": "compliant",
     "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -8173,6 +8254,9 @@
     "served": true,
     "served_m": 28.0,
     "blank_m": 0.0,
+    "reaches_sidewalk": false,
+    "walk_overlaps_parcel_m2": 0,
+    "landing_required": false,
     "compliant": true,
     "status": "compliant",
     "status_detail": "frontage on a same-level owned walk; terrace door bound to that walk; service door bound to the district 0.1 m dock"
@@ -8197,7 +8281,9 @@
      "served_pct": 89.83,
      "longest_blank_m": 48.0,
      "chunks_blank_over_25m": 1
-    }
+    },
+    "doors_reaching_sidewalk": 6,
+    "doors_reaching_open_space": 6
    },
    "blank_runs": {
     "before_longest_m": 128.0,
@@ -8266,6 +8352,16 @@
    "proven_unchanged": true
   },
   "blockers": [
+   {
+    "owner": "A1",
+    "kind": "walk_parcel_overlap",
+    "detail": "The frozen W0 sidewalk/public open space crosses three parcel polygons in plan: ml_terrace_block_west 792 m2, ml_terrace_block_east 960 m2, ml_terrace_step_west 20 m2. Either the parcel is a lot with an inset building or the walk must be clipped; otherwise the building footprint erases an owned sidewalk."
+   },
+   {
+    "owner": "B1",
+    "kind": "sidewalk_socket",
+    "detail": "Six of the twelve public doors open onto a named public open space at 6.0 m, not onto a sidewalk or threshold: ml_service_megablock, ml_terrace_perforated_west, ml_terrace_step_west, ml_crown_east, ml_service_base_mid, ml_terrace_arm. If the generator requires a curb socket, B1 must add a sidewalk along those park/reserve edges; the district data names the walk either way."
+   },
    {
     "owner": "W0/A1",
     "kind": "surface_contract",
