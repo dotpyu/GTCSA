@@ -329,13 +329,12 @@ Full output: [verify_output.txt](../../../../../../captures/v026/admiralty/verif
 
 ## 14. Bundle
 
-v0.2.7 Wave 2 handoff: thin bundle `captures/v027/w2-d3-admiralty/v027-w2-d3-admiralty.bundle`
-(37 KB) contains `82c707a` and requires the base
-`f3c4ca411d1c57b20c4eefe9045d1708f21e6ea3`. SHA-256
-`20b58c9f06a5bf9886fef4d08599fc85966ade56dfd9a07d84d03bce74359bc8`; `git bundle verify`
-reports the archive is OK, contains `HEAD` and requires the base commit. The bundle is not
-committed. The v0.2.6 W3 bundle (prerequisite `5d4e42f4...`) is superseded and retained only
-in history.
+v0.2.7 Wave 2 handoff: a thin bundle is created at the final branch HEAD with prerequisite
+`f3c4ca411d1c57b20c4eefe9045d1708f21e6ea3`. The bundle, its SHA-256 and the
+`git bundle verify` output are handoff artifacts in `captures/v027/w2-d3-admiralty/`
+(`v027-w2-d3-admiralty.bundle`, `bundle.sha256`, `bundle-verify.txt`); they are not committed
+so the bundle cannot contain a hash of itself. The v0.2.6 W3 bundle (prerequisite
+`5d4e42f4...`) is superseded and retained only in history.
 
 ## 15. Open items
 
