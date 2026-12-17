@@ -8,7 +8,7 @@
 | Working branch | `v026/w2-integration` (baseline and manifest commits) merged up into W1/W4; not merged into `main`, not tagged |
 | Date | 2026-12-17 |
 | Status | Active — re-baselined against the live suite; notation wired to section 7 of the v0.2.6 plan |
-| Companion files | `tools/gate_quick.sh`, `tools/gate_quick_tests.txt`, `tools/gate_full.sh`, `tools/gate_regen.sh`, `tools/gate_package.sh` |
+| Companion files | `tools/gate_wave.sh`, `tools/gate_quick.sh`, `tools/gate_quick_tests.txt`, `tools/gate_full.sh`, `tools/gate_regen.sh`, `tools/gate_package.sh` |
 | Full suite | 767 discovered, 766 passing, 1 `#[ignore]`d, `cargo test --workspace`, unchanged and still the release gate |
 
 ## 0. Denominators (read this before quoting a test count)
@@ -198,9 +198,10 @@ flat path's structure is intact", not "the flat path renders". Visual sign-off s
    a row is deleted from the manifest, the gate fails and the selection has to be re-curated
    deliberately.
 
-Iteration rule of thumb for the team: run `tools/gate_quick.sh` on every local change, and
-`tools/gate_full.sh` before asking for review or merging to `main`. A quick-gate pass is never
-a release sign-off.
+Iteration rule of thumb for the team: run `tools/gate_wave.sh` on every wave and every
+intermediate integration (section 8), `tools/gate_quick.sh` when the change is inside the
+curated selection, and `tools/gate_release.sh` only on the pre-release candidate and the
+final tagged tree. Neither a wave-gate pass nor a quick-gate pass is a release sign-off.
 
 ## 6. Verification
 
@@ -308,3 +309,108 @@ Recorded as skips, never as passes:
 - **Never** make a red quick gate green by ignoring, deleting, or weakening a test. If the
   expected behaviour is unclear, confirm it with the owning coder and update the test and this
   document together.
+
+---
+
+## 8. v0.2.7 standing policy: wave gate between waves, release gate pre-release
+
+From v0.2.7 onwards the gate tiers are fixed by policy, not by preference:
+
+| Tier | Command | When it is mandatory | What it costs |
+|---|---|---|---|
+| Wave gate | `tools/gate_wave.sh` | every wave and every intermediate integration, before the branch is handed on | a couple of minutes warm |
+| Quick gate | `tools/gate_quick.sh` | when the change is inside the 236-test curated selection (optional on a wave) | ~75 s warm |
+| Release gate | `tools/gate_release.sh` (= `tools/gate_full.sh`) | **only** on the pre-release candidate and on the final tagged tree | section 7 + workspace suite + double regeneration + packaged runs |
+
+The rule the tiering encodes: **a wave only has to prove it did not break the compiled
+world.** The full workspace suite, the locked release build, the double offline regeneration
+and the packaged/fresh-checkout runs are pre-release evidence; running them per wave spends
+the release gate's budget on trees that are not candidates.
+
+Two constraints hold across all tiers, unchanged:
+
+1. **No test is deleted, renamed, `#[ignore]`d or feature-gated to make a tier green.** The
+   suite in `cargo test --workspace` is the same suite it was before this policy; the wave
+   gate only *selects*, it never removes.
+2. **A red wave gate blocks the hand-off.** The pre-release gate is not run on a tree whose
+   wave gate is red, and a red pre-release gate is never made green by weakening a check.
+
+### 8.1 Wave-gate scope (`tools/gate_wave.sh`)
+
+| Step | Command | When |
+|---|---|---|
+| 1 | `cargo fmt --all -- --check` | every run |
+| 2 | `cargo check -p <crate> --all-targets` (default `GTCSA`, `--crate` for a single-lane engine crate) | every run |
+| 3 | `python3 tools/validate_plan_v026.py` | only when plan data or a plan checker changed vs `--base` |
+| 4 | `python3 tools/export_plan_v026_svg.py --check` | same trigger |
+| 5 | the 12 pinned world invariants below | every run, after the scoped compile |
+
+Plan data changed means the diff against `--base` (default `origin/main`, i.e. the newest
+integrated commit) plus the untracked files touches a path with one of these prefixes:
+
+```text
+assets/maps/hk_downtown/plan_v026/
+tools/plan_v026
+tools/validate_plan_v026.py
+tools/export_plan_v026
+```
+
+The two checker files are in the trigger set on purpose: the wave that edits a checker is the
+wave that has to run it. Every other wave skips steps 3 and 4 and the report says so, with the
+base it compared against, instead of implying the plan documents were validated.
+
+### 8.2 The pinned invariants (12 tests)
+
+Each row is one libtest filter against the GTCSA test binary (built once per gate, so the
+rows do not each pay cargo's startup cost), pinned to its exact passing count. Fewer passing
+tests, more passing tests (an unranked new test inside a pinned filter), a non-zero exit, or
+no match at all fails the gate.
+
+| Invariant | Test | Catches |
+|---|---|---|
+| district compile | `city_chunks::district_plan::tests::accepted_districts_compile_all_sixty_chunk_dispositions` | a district that no longer compiles into the sixty chunk dispositions |
+| district fixture | `city_chunks::district_plan::tests::committed_fixture_matches_the_compiler_output` | a world document that drifted from the compiler output |
+| pilot path | `city_chunks::pilot::tests::two_compiles_are_byte_identical_and_committed_fixture_matches` | non-deterministic or drifted pilot compilation |
+| kit path | `city_chunks::kit_w3::tests::kit_has_four_families_and_two_conditions` | the W3 building kit losing a family or condition |
+| metamap geometry | `metamap::schema::tests::chunks_are_floor_addressed_and_lanes_stay_inside_their_chunk` | floor addressing or a lane escaping its chunk |
+| metamap geometry | `metamap::spatial_index::tests::w2_curved_lane_uses_the_sampled_centreline` | a snapped centreline that stopped following the sampled bend |
+| lane graph | `lane_graph::tests::authored_graph_is_the_single_lane_source` | a second lane source appearing beside the authored graph |
+| lane graph | `lane_graph::tests::metamap_source_reproduces_the_authored_driving_graph` | the compiled metamap diverging from the driving graph |
+| vehicle support | `vehicles::registry::tests::w2_spawn_slot_prefers_deck_qualified_authored_support_and_records_it` | a spawn slot losing its deck qualification |
+| vehicle support | `vehicles::tests::authored_wheel_mounts_keep_static_contact_on_the_ground` | wheels lifted off the ground by a hull or mount change |
+| editor ids | `editor::world::tests::committed_documents_parse_and_index_stable_ids` | committed editor documents failing to parse or index stable lot ids |
+| minimap ids | `minimap_data::tests::compiled_ids_drive_the_minimap_and_one_switch_keeps_the_other_four` | minimap ids drifting from the compiled ids |
+
+Why these and not more: they are the cheapest assertions that fail loudly when the compiled
+world breaks — a fixture that no longer matches, a graph that lost its single source, a lane
+that left its chunk, a vehicle that floats, an id set that no longer indexes. Presentation,
+network protocol, weapons, the physics core and the remaining `city_chunks` modules stay in the
+release gate; adding any of them here would turn the wave gate into a second quick gate, which
+is exactly what this policy avoids.
+
+### 8.3 Exit status and reporting
+
+`0` every step passed or was explicitly skipped, `1` a step failed, `2` the checkout, a pinned
+row or a tool is unusable (no `cargo`, no `python3`, an unresolvable `--base`). A failed scoped
+compile stops the run before the pinned tests, because those tests cannot run on a tree that
+does not compile. The report is a ledger of every step with its wall time and verdict, the
+count of pinned tests executed, the skipped steps with their reason, and the named list of what
+this gate never covers (`cargo test --workspace`, `cargo check --workspace --all-targets`, the
+locked release build, the double regeneration, the packaged and fresh-checkout runs, the
+`tools/tests` unit suite).
+
+`tools/gate_wave.sh --list` prints the plan — steps, trigger prefixes and pinned rows — without
+building anything, so the scope can be reviewed in a second.
+
+### 8.4 Maintenance
+
+- **Re-pinning a row** is a reviewed edit: change the expected count in `WAVE_TESTS` inside
+  `tools/gate_wave.sh` and record why here, in the same commit.
+- **Adding or removing a row** is a QA decision recorded in this section, not a way to make a
+  wave green. A failing row is fixed or the covering change is reverted; it is never deleted.
+- **A pinned test was renamed** fails the row with `NO MATCH`; re-point the filter at the new
+  name. The release gate's exact workspace totals (`BASE_PASSING`/`BASE_IGNORED`/
+  `BASE_DISCOVERED`) are untouched by this policy and still fail on any suite change.
+- **The wave gate is green but the release gate is red**: the release gate was right and the
+  wave gate simply does not cover that area (network, presentation, physics, packaging). The
+  fix belongs to the release candidate, not to a weaker wave gate.

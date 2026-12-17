@@ -235,7 +235,8 @@ Run tests across the workspace:
 
 ```bash
 cargo test --workspace        # full release gate
-tools/gate_full.sh            # section 7 + double regeneration + packaged run
+tools/gate_release.sh         # pre-release only: section 7 + regen + packaged run
+tools/gate_wave.sh            # between waves: fmt, scoped compile, 12 world invariants
 tools/gate_quick.sh           # plan gates + risk-ranked iteration selection
 tools/gate_quick.sh --list    # print the quick-gate selection, no build
 ```
@@ -251,6 +252,17 @@ ignored count drifts, and never removes a test from `cargo test --workspace`
 ([selection record](docs/gate-test-selection.md)). CI runs the same gates in the
 `v0.2.6 plan gates` workflow and in the `verify` job before the four-platform
 packaging.
+
+From v0.2.7 the gate tiers are policy: **every wave and every intermediate
+integration runs only `tools/gate_wave.sh`** — formatting, one `cargo check -p
+<crate> --all-targets`, the plan validator and exporter only when plan data
+changed versus `--base` (default `origin/main`), and 12 pinned world invariants
+(district compile/fixture, pilot/kit, metamap lane geometry, lane graph, vehicle
+support, editor ids, minimap ids). **The full suite and `tools/gate_release.sh`
+run only on the pre-release candidate and on the final tagged tree.** No test is
+deleted, renamed or `#[ignore]`d to make either tier green; the workspace totals
+in `tools/gate_full.sh` are still asserted exactly
+([policy and wave-gate scope](docs/gate-test-selection.md#8-v027-standing-policy-wave-gate-between-waves-release-gate-pre-release)).
 
 **v0.2.6 release status.** The release is version **0.2.6** (`Cargo.toml` and every workspace
 member in `Cargo.lock`), tagged `v0.2.6` on `main` with a GitHub Release built from the
