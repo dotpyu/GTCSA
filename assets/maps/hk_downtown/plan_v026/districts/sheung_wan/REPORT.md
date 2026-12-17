@@ -1,11 +1,133 @@
-# Sheung Wan (D1) — v0.2.6 Wave 3 detail-gate submission
+# Sheung Wan (D1) — v0.2.6 Wave 3 detail gate + v0.2.7 Wave 2 frontage compliance
 
-- Branch `v026/w3-d1-sheung-wan`, cut from `5d4e42f47e202809594ef758c18589cfd44e5682` (prerequisite `a900c85`).
-- Directory: `assets/maps/hk_downtown/plan_v026/districts/sheung_wan/`; captures: `captures/v026/sheung_wan/`.
-- Owned footprint (half-open): x[-384,-128) × z[-256,256), 8 chunks. No shared `plan_v026/{schema,ports,spines}.json`, Rust, other district, gate script or fixture was edited.
-- Environment: no `/dev/dri`, no `vulkaninfo`, no GPU/Vulkan surface. Every engine-rendered capture is **environment-skipped**; the SVGs/PNGs here are CPU vector greybox.
+> **Current authority: §0 (v0.2.7 Wave 2).** The W3 sections below remain the historical
+> detail-gate record; where their parcel areas or socket counts disagree with §0, §0 wins.
 
-## 1. Reference protocol (re-run at kickoff and before handoff)
+## 0. v0.2.7 Wave 2 — frontage data compliance
+
+- Branch `v027/w2-d1-sheung-wan`, cut from `v027/w1-integration-2` = `f3c4ca4`; exact submitted
+  HEAD and tree are in `captures/v027/w2-d1-sheung-wan/commit.txt`.
+- Scope: `districts/sheung_wan/**` only. No street, port, spine, hero-envelope, schema, Rust,
+  other-district or gate-script edit. Units are metres; plan is X/Z, Y is up; support datum is
+  **0.10 m**.
+- Environment: no `/dev/dri`, no Vulkan/GPU surface. **All engine captures are
+  environment-skipped.** Evidence in this wave is CPU structural vector only.
+
+### 0.1 Audit method
+
+Every parcel was tested against the frozen surface ledger
+(`plan_v026/surfaces/surfaces.json`, 1 084 surfaces, 0 fallback cells):
+
+1. one parcel edge, sampled every 0.25 m, must lie within **12.0 m** of a real owned street
+   surface (`sidewalk` or `carriageway`, owner role `street`, level `ground`, y `0.10`);
+   12.0 m mirrors `FRONTAGE_LANE_TOLERANCE_M` in `district_plan.rs`;
+2. the run is clipped to the sampled interval that is actually within tolerance, so a long
+   polygon edge cannot claim frontage it does not face;
+3. 1.2 m `:seam:` sidewalk slivers were excluded as frontage runs (they are real owned cells but
+   cannot serve a shop front);
+4. the frontage edge may not be a shared party-wall edge;
+5. a recipe must be one of the four frozen families or `MidRiseInfill`;
+6. at least one socket must sit on the frontage edge and resolve to a same-level sidewalk
+   (approach ≤ 12.0 m); a named threshold is only authoritative when it touches the wall;
+7. party walls are reciprocal and measured from shared edges ≥ 1.0 m.
+
+### 0.2 Per-chunk compliance (8/8 owned chunks, 11/11 parcels)
+
+Every parcel failed before the fix: no `frontage` record, no build-to line, no support level,
+`frontage_on` naming a spine alias (`hk026:edge:R1…R4/P2`) rather than a ledger surface, no
+resolving street door, and no party-wall declaration. Three also failed the 12 m tolerance:
+`service_podium_b` **27.00 m**, `market_edge_podium` **15.00 m**, `waterfront_bay` **13.24 m**.
+
+| chunk | parcel | before | after: street surface / run / build-to | sockets | party walls |
+|---|---|---|---|---:|---:|
+| `-2,-1` | `market_bay_west` | FAIL — R2/P2 alias; 0/6 doors resolve; no build-to/support | `sidewalk:4` / 25.25 m / 2.74 m | 3 | 0 |
+| `-3,-1 / -2,-1` | `market_bay_north` | FAIL — P2 alias; 0/8 doors resolve; 6.57 m in tolerance | `sidewalk:1` / 14.25 m / 8.28 m | 2 | 0 |
+| `-3,0 / -2,0` | `service_podium_a` | FAIL — R4 alias; 0/3 doors resolve; 6.57 m | `sidewalk:2` / 22.00 m / 7.35 m | 1 | 0 |
+| `-2,0` | `service_podium_b` | FAIL — R4 alias; **27.00 m > 12 m**; 0/3 doors | `sidewalk:4` / 42.00 m / 0.00 m | 3 | 1 |
+| `-2,0` | `market_edge_podium` | FAIL — walk alias; **15.00 m > 12 m**; 0/4 doors | `sidewalk:4` / 42.00 m / 0.00 m | 6 | 1 |
+| `-3,-2` | `waterfront_row` | FAIL — R1 alias; 0/2 doors resolve; 6.39 m | `sidewalk:3` / 23.09 m / 6.39 m | 2 | 0 |
+| `-2,-2` | `waterfront_bay` | FAIL — R1 alias; **13.24 m > 12 m**; 0/2 doors | `sidewalk:6` / 9.09 m / 2.68 m | 1 | 0 |
+| `-3,-1` | `west_service_row` | FAIL — R4 alias; 0/2 doors resolve; 4.61 m | `sidewalk:4` / 38.51 m / 4.61 m | 3 | 0 |
+| `-3,0` | `west_terrace` | FAIL — R4 alias; 0/2 doors resolve; 8.21 m | `sidewalk:5` / 8.52 m / 8.21 m | 1 | 0 |
+| `-3,1` | `north_landmark_podium` | FAIL — R3 alias; 0/2 doors resolve; 8.37 m | `sidewalk:1` / 26.51 m / 8.59 m | 3 | 0 |
+| `-2,1` | `north_market_row` | FAIL — R3 alias; 0/3 doors resolve; 6.10 m | `sidewalk:3` / 26.01 m / 6.10 m | 3 | 0 |
+
+All 8 chunks therefore resolve, with no empty chunk. Surface ids are abbreviated; the full ids
+are `hk026:surface:sheung_wan:<chunk>:sidewalk:<n>`, owned by `hk026:street:sheung_wan:*`.
+Party wall: `service_podium_b` east ↔ `market_edge_podium` west, **71.00 m**, declared both ways.
+
+### 0.3 Before / after metrics (recomputed, not restated)
+
+| metric | before | after | method |
+|---|---:|---:|---|
+| eligible frontage | 0.00 m (no records) | **277.23 m** | sum `frontage.run_m` |
+| served frontage | 0.00 m / 0 % | **277.23 m / 100.0 %** | runs with ≥1 resolving socket |
+| fallback share | **100 %** | **0.0 %** | run on a non-ledger surface |
+| longest blank run | 96.0 m (v0.2.5 fixture) | **12.00 m** | max gap between sockets |
+| frontage doors | 0 resolving | **28** | sockets ≤ 12 m from a sidewalk |
+| legacy doors | 0/37 resolve | 8 street, 26 set-back, 3 internal | `entrances[].surface_status` |
+| party walls | 0 pairs | **1 pair / 71.00 m** | reciprocal shared edges |
+| build-to max | no line | **8.59 m** | sampled edge-to-sidewalk minimum |
+| playable level changes | 0 | **1** | +6.0 m gallery stair |
+| distinct silhouettes | 4 | **9** | 4 recipe ids + 5 kept lot archetypes |
+
+`verify.py` prints the same numbers as `[w2-before]` / `[w2-after]` and fails if any metric is
+restated rather than recomputed: **860 checks, 0 failed**.
+
+### 0.4 Data changes (dimensions and areas)
+
+Only three authored footprints changed; no height changed and no new parcel was added:
+
+| parcel | change | area before → after |
+|---|---|---:|
+| `service_podium_b` | south edge extended from z=56 to z=29 (27 m) onto the R4 sidewalk; existing W0 threshold:2 now touches the wall | 2 016 → **3 150 m²** (+1 134) |
+| `market_edge_podium` | south edge extended from z=44 to z=29 (15 m) and west to x=-178, closing the 10 m gap to `service_podium_b`; existing threshold:3 touches the wall | 1 792 → **2 982 m²** (+1 190) |
+| `waterfront_bay` | 7 m × 12.4 m east wing onto the R1-side sidewalk; no threshold reference needed | 2 176 → **2 264.37 m²** (+88.37) |
+
+The 10 m × 71 m gap is registered as `interior_fill` (`rear_infill_wing`, `mid_rise_infill`,
+710 m²) attached to `market_edge_podium`, creating the 71 m party wall. Total footprint increase
+**+2 412.37 m²**; parcel count stays **11** so the compiler's pinned 39-parcel district count is
+unchanged. The frontage sockets are additive; the 37 W3 entrances are preserved with a
+`surface_resolution` block.
+
+### 0.5 Evidence and gate
+
+- Plan: [`frontage_plan.svg`](../../../../../../captures/v027/w2-d1-sheung-wan/frontage_plan.svg)
+  (8 chunk panels, ledger streets, frontage runs, sockets, party walls, build-to leaders).
+- Sections: [`frontage_section.svg`](../../../../../../captures/v027/w2-d1-sheung-wan/frontage_section.svg)
+  (support 0.10 m, wall at build-to, 2.0–2.4 m door void, 6 m gallery line).
+- Verify log: [`verify.txt`](../../../../../../captures/v027/w2-d1-sheung-wan/verify.txt).
+- Minimal gate: `tools/validate_plan_v026.py` → `result: OK`; `tools/export_plan_v026_svg.py
+  --check` → `plan vectors OK (11 files, byte-identical)`; `verify.py` → `860 checks, 0 failed`.
+  No `gate_release`, tag or version bump.
+
+### 0.6 Blockers the city generator must know
+
+1. **Partial runs are intentional.** Only the `frontage.run_interval_m` is street-facing; the rest
+   of the polygon edge is rear/interior (`frontage.interior_m2`). Do not extrude public detail over
+   the full edge. Examples: `west_terrace` 8.52 m of 56 m, `waterfront_bay` 9.09 m, `north_market_row`
+   26.01 m of 66 m. The frozen ledger has no sidewalk along the remainder; W0 must extend sidewalks
+   if fuller frontage is wanted, not the generator.
+2. **Legacy W3 doors are mostly forecourt doors.** 26/37 `entrances[]` are > 12 m from a sidewalk
+   (`surface_status: set_back`). Use `frontage.sockets` as the 28 street openings; do not emit legacy
+   entrances as street doors. Their `surface_id` now points at a real ledger surface, with the
+   distance recorded.
+3. **Only 2 ledger thresholds are authoritative.** `threshold:2` (service_podium_b) and
+   `threshold:3` (market_edge) touch their walls. The other W0 thresholds are 0.6–27 m off the
+   authored walls; they were not moved (out of district scope). Trust
+   `frontage.sockets[].threshold_surface_id` only when non-null.
+4. **Residual overlays.** The three re-cut wings and the 710 m² infill wing sit over
+   `residual_terrain` owned by the residual owner. A1 allows building footprints to replace only
+   residual terrain; the generator must clip residual under these footprints before meshing.
+5. **Compiler digest canary.** `district_plan.rs:8468` pins `BASELINE_DIGEST =
+   "d7bfce570a788960"` for the compiled world fixture. Any district data change alters that digest;
+   the compiler owner must re-baseline it when this branch lands. No Rust file was edited here.
+6. **District frontage is not consumed yet.** `district_plan.rs` parses the document and ignores
+   the additive `frontage` block (serde default). The W1 consumer must read `frontage` before the
+   city-wide generator can emit these walls.
+
+## 1. Reference protocol (v0.2.6 W3, historical)
+
 
 | stage | file | sha256 | visible fact | inference | design / test | pose |
 |---|---|---|---|---|---|---|

@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="816" viewBox="0 0 1120 816">
+<rect width="100%" height="100%" fill="#0d1117"/>
+<text x="24" y="30" fill="#e6edf3" font-family="monospace" font-size="18">D1 Sheung Wan - frontage sections (support 0.10 m, build-to line, door void)</text>
+<text x="24" y="50" fill="#8b949e" font-family="monospace" font-size="11">grey = sidewalk slab; blue = building wall; yellow = 2.0-2.4 m door void; dash = 6.0 m gallery / upper floor</text>
+<text x="24" y="84" fill="#e6edf3" font-family="monospace" font-size="9">market_bay_west</text>
+<text x="24" y="94" fill="#8b949e" font-family="monospace" font-size="8">run 25.2 m / 3 sockets / bt 2.74 m</text>
+<line x1="230" y1="118" x2="954" y2="118" stroke="#30363d" stroke-width="0.7"/>
+<rect x="370.63" y="118" width="114.40" height="7" fill="#8b949e"/>
+<line x1="370.63" y1="118" x2="370.63" y2="84" stroke="#58a6ff" stroke-width="3"/>
+<line x1="370.63" y1="76" x2="370.63" y2="34" stroke="#58a6ff" stroke-width="2"/>
+<line x1="370.63" y1="34" x2="467.43" y2="34" stroke="#58a6ff" stroke-width="1" stroke-dasharray="4,3"/>
+<circle cx="370.63" cy="109" r="2.4" fill="#f2cc60"/>
+<text x="374.63" y="110" fill="#39c5cf" font-family="monospace" font-size="8">bt 2.74</text>
+<text x="232" y="131" fill="#8b949e" font-family="monospace" font-size="8">0.10 datum</text>
+<text x="24" y="150" fill="#e6edf3" font-family="monospace" font-size="9">market_bay_north</text>
+<text x="24" y="160" fill="#8b949e" font-family="monospace" font-size="8">run 14.2 m / 2 sockets / bt 8.28 m</text>
+<line x1="230" y1="184" x2="954" y2="184" stroke="#30363d" stroke-width="0.7"/>
+<rect x="614.33" y="184" width="114.40" height="7" fill="#8b949e"/>
+<line x1="614.33" y1="184" x2="614.33" y2="150" stroke="#58a6ff" stroke-width="3"/>
+<line x1="614.33" y1="142" x2="614.33" y2="100" stroke="#58a6ff" stroke-width="2"/>
+<line x1="614.33" y1="100" x2="711.13" y2="100" stroke="#58a6ff" stroke-width="1" stroke-dasharray="4,3"/>
+<circle cx="614.33" cy="175" r="2.4" fill="#f2cc60"/>
+<text x="618.33" y="176" fill="#39c5cf" font-family="monospace" font-size="8">bt 8.28</text>
+<text x="232" y="197" fill="#8b949e" font-family="monospace" font-size="8">0.10 datum</text>
+<text x="24" y="216" fill="#e6edf3" font-family="monospace" font-size="9">service_podium_a</text>
+<text x="24" y="226" fill="#8b949e" font-family="monospace" font-size="8">run 22.0 m / 1 sockets / bt 7.35 m</text>
+<line x1="230" y1="250" x2="954" y2="250" stroke="#30363d" stroke-width="0.7"/>
+<rect x="573.58" y="250" width="114.40" height="7" fill="#8b949e"/>
+<line x1="573.58" y1="250" x2="573.58" y2="216" stroke="#58a6ff" stroke-width="3"/>
+<line x1="573.58" y1="208" x2="573.58" y2="166" stroke="#58a6ff" stroke-width="2"/>
+<line x1="573.58" y1="166" x2="670.38" y2="166" stroke="#58a6ff" stroke-width="1" stroke-dasharray="4,3"/>
+<circle cx="573.58" cy="241" r="2.4" fill="#f2cc60"/>
+<text x="577.58" y="242" fill="#39c5cf" font-family="monospace" font-size="8">bt 7.35</text>
+<text x="232" y="263" fill="#8b949e" font-family="monospace" font-size="8">0.10 datum</text>
+<text x="24" y="282" fill="#e6edf3" font-family="monospace" font-size="9">service_podium_b</text>
+<text x="24" y="292" fill="#8b949e" font-family="monospace" font-size="8">run 42.0 m / 3 sockets / bt 0.00 m</text>
+<line x1="230" y1="316" x2="954" y2="316" stroke="#30363d" stroke-width="0.7"/>
+<rect x="250.00" y="316" width="114.40" height="7" fill="#8b949e"/>
+<line x1="250.00" y1="316" x2="250.00" y2="282" stroke="#58a6ff" stroke-width="3"/>
+<line x1="250.00" y1="274" x2="250.00" y2="232" stroke="#58a6ff" stroke-width="2"/>
+<line x1="250.00" y1="232" x2="346.80" y2="232" stroke="#58a6ff" stroke-width="1" stroke-dasharray="4,3"/>
+<circle cx="250.00" cy="307" r="2.4" fill="#f2cc60"/>
+<text x="254.00" y="308" fill="#39c5cf" font-family="monospace" font-size="8">bt 0.00</text>
+<text x="232" y="329" fill="#8b949e" font-family="monospace" font-size="8">0.10 datum</text>
+<text x="24" y="348" fill="#e6edf3" font-family="monospace" font-size="9">market_edge_podium</text>
+<text x="24" y="358" fill="#8b949e" font-family="monospace" font-size="8">run 42.0 m / 6 sockets / bt 0.00 m</text>
+<line x1="230" y1="382" x2="954" y2="382" stroke="#30363d" stroke-width="0.7"/>
+<rect x="250.00" y="382" width="114.40" height="7" fill="#8b949e"/>
+<line x1="250.00" y1="382" x2="250.00" y2="348" stroke="#58a6ff" stroke-width="3"/>
+<line x1="250.00" y1="340" x2="250.00" y2="298" stroke="#58a6ff" stroke-width="2"/>
+<line x1="250.00" y1="298" x2="346.80" y2="298" stroke="#58a6ff" stroke-width="1" stroke-dasharray="4,3"/>
+<circle cx="250.00" cy="373" r="2.4" fill="#f2cc60"/>
+<text x="254.00" y="374" fill="#39c5cf" font-family="monospace" font-size="8">bt 0.00</text>
+<text x="232" y="395" fill="#8b949e" font-family="monospace" font-size="8">0.10 datum</text>
+<text x="24" y="414" fill="#e6edf3" font-family="monospace" font-size="9">waterfront_row</text>
+<text x="24" y="424" fill="#8b949e" font-family="monospace" font-size="8">run 23.1 m / 2 sockets / bt 6.39 m</text>
+<line x1="230" y1="448" x2="954" y2="448" stroke="#30363d" stroke-width="0.7"/>
+<rect x="530.99" y="448" width="114.40" height="7" fill="#8b949e"/>
+<line x1="530.99" y1="448" x2="530.99" y2="414" stroke="#58a6ff" stroke-width="3"/>
+<line x1="530.99" y1="406" x2="530.99" y2="364" stroke="#58a6ff" stroke-width="2"/>
+<line x1="530.99" y1="364" x2="627.79" y2="364" stroke="#58a6ff" stroke-width="1" stroke-dasharray="4,3"/>
+<circle cx="530.99" cy="439" r="2.4" fill="#f2cc60"/>
+<text x="534.99" y="440" fill="#39c5cf" font-family="monospace" font-size="8">bt 6.39</text>
+<text x="232" y="461" fill="#8b949e" font-family="monospace" font-size="8">0.10 datum</text>
+<text x="24" y="480" fill="#e6edf3" font-family="monospace" font-size="9">waterfront_bay</text>
+<text x="24" y="490" fill="#8b949e" font-family="monospace" font-size="8">run 9.1 m / 1 sockets / bt 2.68 m</text>
+<line x1="230" y1="514" x2="954" y2="514" stroke="#30363d" stroke-width="0.7"/>
+<rect x="367.94" y="514" width="114.40" height="7" fill="#8b949e"/>
+<line x1="367.94" y1="514" x2="367.94" y2="480" stroke="#58a6ff" stroke-width="3"/>
+<line x1="367.94" y1="472" x2="367.94" y2="430" stroke="#58a6ff" stroke-width="2"/>
+<line x1="367.94" y1="430" x2="464.74" y2="430" stroke="#58a6ff" stroke-width="1" stroke-dasharray="4,3"/>
+<circle cx="367.94" cy="505" r="2.4" fill="#f2cc60"/>
+<text x="371.94" y="506" fill="#39c5cf" font-family="monospace" font-size="8">bt 2.68</text>
+<text x="232" y="527" fill="#8b949e" font-family="monospace" font-size="8">0.10 datum</text>
+<text x="24" y="546" fill="#e6edf3" font-family="monospace" font-size="9">west_service_row</text>
+<text x="24" y="556" fill="#8b949e" font-family="monospace" font-size="8">run 38.5 m / 3 sockets / bt 4.61 m</text>
+<line x1="230" y1="580" x2="954" y2="580" stroke="#30363d" stroke-width="0.7"/>
+<rect x="452.75" y="580" width="114.40" height="7" fill="#8b949e"/>
+<line x1="452.75" y1="580" x2="452.75" y2="546" stroke="#58a6ff" stroke-width="3"/>
+<line x1="452.75" y1="538" x2="452.75" y2="496" stroke="#58a6ff" stroke-width="2"/>
+<line x1="452.75" y1="496" x2="549.55" y2="496" stroke="#58a6ff" stroke-width="1" stroke-dasharray="4,3"/>
+<circle cx="452.75" cy="571" r="2.4" fill="#f2cc60"/>
+<text x="456.75" y="572" fill="#39c5cf" font-family="monospace" font-size="8">bt 4.61</text>
+<text x="232" y="593" fill="#8b949e" font-family="monospace" font-size="8">0.10 datum</text>
+<text x="24" y="612" fill="#e6edf3" font-family="monospace" font-size="9">west_terrace</text>
+<text x="24" y="622" fill="#8b949e" font-family="monospace" font-size="8">run 8.5 m / 1 sockets / bt 8.21 m</text>
+<line x1="230" y1="646" x2="954" y2="646" stroke="#30363d" stroke-width="0.7"/>
+<rect x="611.07" y="646" width="114.40" height="7" fill="#8b949e"/>
+<line x1="611.07" y1="646" x2="611.07" y2="612" stroke="#58a6ff" stroke-width="3"/>
+<line x1="611.07" y1="604" x2="611.07" y2="562" stroke="#58a6ff" stroke-width="2"/>
+<line x1="611.07" y1="562" x2="707.87" y2="562" stroke="#58a6ff" stroke-width="1" stroke-dasharray="4,3"/>
+<circle cx="611.07" cy="637" r="2.4" fill="#f2cc60"/>
+<text x="615.07" y="638" fill="#39c5cf" font-family="monospace" font-size="8">bt 8.21</text>
+<text x="232" y="659" fill="#8b949e" font-family="monospace" font-size="8">0.10 datum</text>
+<text x="24" y="678" fill="#e6edf3" font-family="monospace" font-size="9">north_landmark_podium</text>
+<text x="24" y="688" fill="#8b949e" font-family="monospace" font-size="8">run 26.5 m / 3 sockets / bt 8.59 m</text>
+<line x1="230" y1="712" x2="954" y2="712" stroke="#30363d" stroke-width="0.7"/>
+<rect x="628.16" y="712" width="114.40" height="7" fill="#8b949e"/>
+<line x1="628.16" y1="712" x2="628.16" y2="678" stroke="#58a6ff" stroke-width="3"/>
+<line x1="628.16" y1="670" x2="628.16" y2="628" stroke="#58a6ff" stroke-width="2"/>
+<line x1="628.16" y1="628" x2="724.96" y2="628" stroke="#58a6ff" stroke-width="1" stroke-dasharray="4,3"/>
+<circle cx="628.16" cy="703" r="2.4" fill="#f2cc60"/>
+<text x="632.16" y="704" fill="#39c5cf" font-family="monospace" font-size="8">bt 8.59</text>
+<text x="232" y="725" fill="#8b949e" font-family="monospace" font-size="8">0.10 datum</text>
+<text x="24" y="744" fill="#e6edf3" font-family="monospace" font-size="9">north_market_row</text>
+<text x="24" y="754" fill="#8b949e" font-family="monospace" font-size="8">run 26.0 m / 3 sockets / bt 6.10 m</text>
+<line x1="230" y1="778" x2="954" y2="778" stroke="#30363d" stroke-width="0.7"/>
+<rect x="518.33" y="778" width="114.40" height="7" fill="#8b949e"/>
+<line x1="518.33" y1="778" x2="518.33" y2="744" stroke="#58a6ff" stroke-width="3"/>
+<line x1="518.33" y1="736" x2="518.33" y2="694" stroke="#58a6ff" stroke-width="2"/>
+<line x1="518.33" y1="694" x2="615.13" y2="694" stroke="#58a6ff" stroke-width="1" stroke-dasharray="4,3"/>
+<circle cx="518.33" cy="769" r="2.4" fill="#f2cc60"/>
+<text x="522.33" y="770" fill="#39c5cf" font-family="monospace" font-size="8">bt 6.10</text>
+<text x="232" y="791" fill="#8b949e" font-family="monospace" font-size="8">0.10 datum</text>
+</svg>

@@ -1,0 +1,865 @@
+PASS  district exists in spines.json :: sheung_wan
+PASS  district label matches :: Sheung Wan
+PASS  district owner matches :: d1
+PASS  district chunk count matches spines :: 8 vs 8
+PASS  declared footprint equals frozen envelopes :: [[-384, -256, -128, 256]] vs [[-384, -256, -128, 256]]
+PASS  chunk count 8/8/8/20/16 rule :: 8 chunks
+PASS  every chunk lies inside the declared footprint
+PASS  chunk dispositions recorded :: 8 rows
+PASS  parcel area market_bay_west :: 576.0 vs 576.0
+PASS  parcel inside footprint market_bay_west :: []
+PASS  parcel clear of ground corridors market_bay_west
+PASS  parcel area market_bay_north :: 1344.0 vs 1344.0
+PASS  parcel inside footprint market_bay_north :: []
+PASS  parcel clear of ground corridors market_bay_north
+PASS  parcel area service_podium_a :: 2016.0 vs 2016.0
+PASS  parcel inside footprint service_podium_a :: []
+PASS  parcel clear of ground corridors service_podium_a
+PASS  parcel area service_podium_b :: 3150.0 vs 3150.0
+PASS  parcel inside footprint service_podium_b :: []
+PASS  parcel clear of ground corridors service_podium_b
+PASS  parcel area market_edge_podium :: 2982.0 vs 2982.0
+PASS  parcel inside footprint market_edge_podium :: []
+PASS  parcel clear of ground corridors market_edge_podium
+PASS  parcel area waterfront_row :: 2098.0 vs 2098.0
+PASS  parcel inside footprint waterfront_row :: []
+PASS  parcel clear of ground corridors waterfront_row
+PASS  parcel area waterfront_bay :: 2264.4 vs 2264.4
+PASS  parcel inside footprint waterfront_bay :: []
+PASS  parcel clear of ground corridors waterfront_bay
+PASS  parcel area west_service_row :: 1744.0 vs 1744.0
+PASS  parcel inside footprint west_service_row :: []
+PASS  parcel clear of ground corridors west_service_row
+PASS  parcel area west_terrace :: 2160.0 vs 2160.0
+PASS  parcel inside footprint west_terrace :: []
+PASS  parcel clear of ground corridors west_terrace
+PASS  parcel area north_landmark_podium :: 3248.0 vs 3248.0
+PASS  parcel inside footprint north_landmark_podium :: []
+PASS  parcel clear of ground corridors north_landmark_podium
+PASS  parcel area north_market_row :: 2636.0 vs 2636.0
+PASS  parcel inside footprint north_market_row :: []
+PASS  parcel clear of ground corridors north_market_row
+PASS  no parcel overlap market_bay_west/market_bay_north
+PASS  no parcel overlap market_bay_west/service_podium_a
+PASS  no parcel overlap market_bay_west/service_podium_b
+PASS  no parcel overlap market_bay_west/market_edge_podium
+PASS  no parcel overlap market_bay_west/waterfront_row
+PASS  no parcel overlap market_bay_west/waterfront_bay
+PASS  no parcel overlap market_bay_west/west_service_row
+PASS  no parcel overlap market_bay_west/west_terrace
+PASS  no parcel overlap market_bay_west/north_landmark_podium
+PASS  no parcel overlap market_bay_west/north_market_row
+PASS  no parcel overlap market_bay_north/service_podium_a
+PASS  no parcel overlap market_bay_north/service_podium_b
+PASS  no parcel overlap market_bay_north/market_edge_podium
+PASS  no parcel overlap market_bay_north/waterfront_row
+PASS  no parcel overlap market_bay_north/waterfront_bay
+PASS  no parcel overlap market_bay_north/west_service_row
+PASS  no parcel overlap market_bay_north/west_terrace
+PASS  no parcel overlap market_bay_north/north_landmark_podium
+PASS  no parcel overlap market_bay_north/north_market_row
+PASS  no parcel overlap service_podium_a/service_podium_b
+PASS  no parcel overlap service_podium_a/market_edge_podium
+PASS  no parcel overlap service_podium_a/waterfront_row
+PASS  no parcel overlap service_podium_a/waterfront_bay
+PASS  no parcel overlap service_podium_a/west_service_row
+PASS  no parcel overlap service_podium_a/west_terrace
+PASS  no parcel overlap service_podium_a/north_landmark_podium
+PASS  no parcel overlap service_podium_a/north_market_row
+PASS  no parcel overlap service_podium_b/market_edge_podium
+PASS  no parcel overlap service_podium_b/waterfront_row
+PASS  no parcel overlap service_podium_b/waterfront_bay
+PASS  no parcel overlap service_podium_b/west_service_row
+PASS  no parcel overlap service_podium_b/west_terrace
+PASS  no parcel overlap service_podium_b/north_landmark_podium
+PASS  no parcel overlap service_podium_b/north_market_row
+PASS  no parcel overlap market_edge_podium/waterfront_row
+PASS  no parcel overlap market_edge_podium/waterfront_bay
+PASS  no parcel overlap market_edge_podium/west_service_row
+PASS  no parcel overlap market_edge_podium/west_terrace
+PASS  no parcel overlap market_edge_podium/north_landmark_podium
+PASS  no parcel overlap market_edge_podium/north_market_row
+PASS  no parcel overlap waterfront_row/waterfront_bay
+PASS  no parcel overlap waterfront_row/west_service_row
+PASS  no parcel overlap waterfront_row/west_terrace
+PASS  no parcel overlap waterfront_row/north_landmark_podium
+PASS  no parcel overlap waterfront_row/north_market_row
+PASS  no parcel overlap waterfront_bay/west_service_row
+PASS  no parcel overlap waterfront_bay/west_terrace
+PASS  no parcel overlap waterfront_bay/north_landmark_podium
+PASS  no parcel overlap waterfront_bay/north_market_row
+PASS  no parcel overlap west_service_row/west_terrace
+PASS  no parcel overlap west_service_row/north_landmark_podium
+PASS  no parcel overlap west_service_row/north_market_row
+PASS  no parcel overlap west_terrace/north_landmark_podium
+PASS  no parcel overlap west_terrace/north_market_row
+PASS  no parcel overlap north_landmark_podium/north_market_row
+PASS  open space area market_court :: 1092.0 vs 1092.0
+PASS  open space inside footprint market_court :: []
+PASS  open space clear of ground corridors market_court
+PASS  open space does not overlap market_bay_west
+PASS  open space does not overlap market_bay_north
+PASS  open space does not overlap service_podium_a
+PASS  open space does not overlap service_podium_b
+PASS  open space does not overlap market_edge_podium
+PASS  open space does not overlap waterfront_row
+PASS  open space does not overlap waterfront_bay
+PASS  open space does not overlap west_service_row
+PASS  open space does not overlap west_terrace
+PASS  open space does not overlap north_landmark_podium
+PASS  open space does not overlap north_market_row
+PASS  every exclusion references a frozen graph id or a declared proposed surface
+PASS  profile grade within limit ground->terrace :: 23.83 <= 60
+PASS  profile width within limit ground->terrace :: 2.40 >= 1.5
+PASS  profile grade matches run and rise ground->terrace :: 23.83 vs 23.83
+PASS  profile grade within limit terrace->ground :: 36.88 <= 60
+PASS  profile width within limit terrace->ground :: 2.40 >= 1.5
+PASS  profile grade matches run and rise terrace->ground :: 36.88 vs 36.88
+PASS  port exists in ports.json road
+PASS  port touches this district road :: owner sheung_wan, affected ['central']
+PASS  port position resamples road :: 0.000000 m
+PASS  port grade resamples road :: 0.000000
+PASS  port surface resamples road
+PASS  port crossing test owner->neighbour road :: pos 0.0000 m, along 0.0000 m, rise 0.000 m
+PASS  port crossing test neighbour->owner road :: pos 0.0000 m, along 0.0000 m, rise 0.000 m
+PASS  port exists in ports.json road
+PASS  port touches this district road :: owner sheung_wan, affected ['mid_levels']
+PASS  port position resamples road :: 0.000008 m
+PASS  port grade resamples road :: 0.000000
+PASS  port surface resamples road
+PASS  port crossing test owner->neighbour road :: pos 0.0000 m, along 0.0000 m, rise 0.710 m
+PASS  port crossing test neighbour->owner road :: pos 0.0000 m, along 0.0000 m, rise -0.710 m
+PASS  route counts agree :: 11/11/11
+PASS  route starts at station 0
+PASS  route stations increase
+PASS  route stations equal measured distances :: max delta 0.060 m
+PASS  route inside footprint (declared exceptions only) :: []
+PASS  route station poses present
+PASS  frontage baseline longest blank recomputes :: 96.00 vs 96.00
+PASS  frontage baseline served percent recomputes :: 19.92 vs 19.92
+PASS  silhouette baseline recomputes :: 5 vs 5
+PASS  silhouette target recomputes :: 9 vs 9
+PASS  dead-end baseline recomputes :: 1 vs 1 (dv_wb_outer_west_0)
+PASS  level-change baseline recomputes :: 0 vs 0 []
+PASS  baseline metric present longest_blank_eligible_frontage_m
+PASS  baseline metric moves the right way longest_blank_eligible_frontage_m :: 96.0 -> 12.0
+PASS  baseline metric present pct_frontage_served_by_doors_or_active_uses
+PASS  baseline metric moves the right way pct_frontage_served_by_doors_or_active_uses :: 19.92 -> 100.0
+PASS  baseline metric present playable_level_changes
+PASS  baseline metric moves the right way playable_level_changes :: 0 -> 1
+PASS  baseline metric present distinct_silhouettes
+PASS  baseline metric moves the right way distinct_silhouettes :: 5 -> 9
+PASS  baseline metric present public_dead_ends
+PASS  baseline metric moves the right way public_dead_ends :: 1 -> 0
+PASS  every filed port copy is a signed bound port :: 2 filed of 6 touching
+PASS  port signature copy status/signed_by/signed_at road :: {'status': 'signed', 'signed_by': ['sheung_wan', 'central'], 'signed_at': '2026-12-16'} vs {'status': 'signed', 'signed_by': ['sheung_wan', 'central'], 'signed_at': '2026-12-16'}
+PASS  port geometry copy pos road :: [-128.0, 0.1, -12.0] vs [-128.0, 0.1, -12.0]
+PASS  port geometry copy tangent road :: [0.992278, 0.0, -0.124035] vs [0.992278, 0.0, -0.124035]
+PASS  port geometry copy yaw_deg road :: -7.125 vs -7.125
+PASS  port geometry copy grade_pct road :: 0.0 vs 0.0
+PASS  port geometry copy clear_width_m road :: 20.0 vs 20.0
+PASS  port signature copy status/signed_by/signed_at road :: {'status': 'signed', 'signed_by': ['sheung_wan', 'mid_levels'], 'signed_at': '2026-12-16'} vs {'status': 'signed', 'signed_by': ['sheung_wan', 'mid_levels'], 'signed_at': '2026-12-16'}
+PASS  port geometry copy pos road :: [-256.2258, 2.5673, 256.0] vs [-256.2258, 2.5673, 256.0]
+PASS  port geometry copy tangent road :: [-0.804166, 0.031837, 0.593551] vs [-0.804166, 0.031837, 0.593551]
+PASS  port geometry copy yaw_deg road :: 143.5691 vs 143.5691
+PASS  port geometry copy grade_pct road :: 3.1853 vs 3.1853
+PASS  port geometry copy clear_width_m road :: 9.0 vs 9.0
+PASS  detail covers all 8 owned chunks :: 8 rows vs 8 chunks
+PASS  detail chunk coordinates match the frozen grid
+PASS  chunk -3,-2 selects a frozen recipe :: perforated_megablock
+PASS  chunk -3,-2 frontage condition valid :: service
+PASS  chunk -3,-2 names at least one parcel :: ['hk026:parcel:sheung_wan:waterfront_row']
+PASS  chunk -2,-2 selects a frozen recipe :: stepped_terrace
+PASS  chunk -2,-2 frontage condition valid :: arcade
+PASS  chunk -2,-2 names at least one parcel :: ['hk026:parcel:sheung_wan:waterfront_bay']
+PASS  chunk -3,-1 selects a frozen recipe :: recessed_service_base
+PASS  chunk -3,-1 frontage condition valid :: service
+PASS  chunk -3,-1 names at least one parcel :: ['hk026:parcel:sheung_wan:market_bay_north', 'hk026:parcel:sheung_wan:west_service_row']
+PASS  chunk -2,-1 selects a frozen recipe :: stepped_terrace
+PASS  chunk -2,-1 frontage condition valid :: arcade
+PASS  chunk -2,-1 names at least one parcel :: ['hk026:parcel:sheung_wan:market_bay_west', 'hk026:parcel:sheung_wan:market_bay_north']
+PASS  retained chunk -2,-1 adds no massing
+PASS  chunk -3,0 selects a frozen recipe :: stepped_terrace
+PASS  chunk -3,0 frontage condition valid :: service
+PASS  chunk -3,0 names at least one parcel :: ['hk026:parcel:sheung_wan:service_podium_a', 'hk026:parcel:sheung_wan:west_terrace']
+PASS  chunk -2,0 selects a frozen recipe :: perforated_megablock
+PASS  chunk -2,0 frontage condition valid :: service
+PASS  chunk -2,0 names at least one parcel :: ['hk026:parcel:sheung_wan:service_podium_a', 'hk026:parcel:sheung_wan:service_podium_b', 'hk026:parcel:sheung_wan:market_edge_podium']
+PASS  chunk -3,1 selects a frozen recipe :: crescent_podium
+PASS  chunk -3,1 frontage condition valid :: arcade
+PASS  chunk -3,1 names at least one parcel :: ['hk026:parcel:sheung_wan:north_landmark_podium']
+PASS  chunk -2,1 selects a frozen recipe :: stepped_terrace
+PASS  chunk -2,1 frontage condition valid :: arcade
+PASS  chunk -2,1 names at least one parcel :: ['hk026:parcel:sheung_wan:north_market_row']
+PASS  parcel market_bay_west recipe assigned :: recessed_service_base
+PASS  parcel market_bay_west frontage condition assigned :: arcade
+PASS  parcel market_bay_west entrance sockets recorded :: 6 legacy / 3 frontage
+PASS  parcel market_bay_west grade recorded
+PASS  parcel market_bay_west reserved voids recorded :: 2
+PASS  parcel market_bay_west keeps the aisle width :: 6.00
+PASS  parcel market_bay_north recipe assigned :: stepped_terrace
+PASS  parcel market_bay_north frontage condition assigned :: arcade
+PASS  parcel market_bay_north entrance sockets recorded :: 8 legacy / 2 frontage
+PASS  parcel market_bay_north grade recorded
+PASS  parcel market_bay_north reserved voids recorded :: 2
+PASS  parcel market_bay_north keeps the aisle width :: 6.00
+PASS  parcel service_podium_a recipe assigned :: stepped_terrace
+PASS  parcel service_podium_a frontage condition assigned :: service
+PASS  parcel service_podium_a entrance sockets recorded :: 3 legacy / 1 frontage
+PASS  parcel service_podium_a grade recorded
+PASS  parcel service_podium_a reserved voids recorded :: 2
+PASS  parcel service_podium_b recipe assigned :: perforated_megablock
+PASS  parcel service_podium_b frontage condition assigned :: service
+PASS  parcel service_podium_b entrance sockets recorded :: 3 legacy / 3 frontage
+PASS  parcel service_podium_b grade recorded
+PASS  parcel service_podium_b reserved voids recorded :: 2
+PASS  parcel service_podium_b keeps vehicle alley clearance :: 8.00 x 4.60
+PASS  parcel market_edge_podium recipe assigned :: recessed_service_base
+PASS  parcel market_edge_podium frontage condition assigned :: arcade
+PASS  parcel market_edge_podium entrance sockets recorded :: 4 legacy / 6 frontage
+PASS  parcel market_edge_podium grade recorded
+PASS  parcel market_edge_podium reserved voids recorded :: 1
+PASS  parcel waterfront_row recipe assigned :: perforated_megablock
+PASS  parcel waterfront_row frontage condition assigned :: service
+PASS  parcel waterfront_row entrance sockets recorded :: 2 legacy / 2 frontage
+PASS  parcel waterfront_row grade recorded
+PASS  parcel waterfront_row reserved voids recorded :: 1
+PASS  parcel waterfront_bay recipe assigned :: stepped_terrace
+PASS  parcel waterfront_bay frontage condition assigned :: arcade
+PASS  parcel waterfront_bay entrance sockets recorded :: 2 legacy / 1 frontage
+PASS  parcel waterfront_bay grade recorded
+PASS  parcel waterfront_bay reserved voids recorded :: 1
+PASS  parcel waterfront_bay keeps the aisle width :: 6.00
+PASS  parcel west_service_row recipe assigned :: recessed_service_base
+PASS  parcel west_service_row frontage condition assigned :: service
+PASS  parcel west_service_row entrance sockets recorded :: 2 legacy / 3 frontage
+PASS  parcel west_service_row grade recorded
+PASS  parcel west_service_row reserved voids recorded :: 1
+PASS  parcel west_terrace recipe assigned :: stepped_terrace
+PASS  parcel west_terrace frontage condition assigned :: arcade
+PASS  parcel west_terrace entrance sockets recorded :: 2 legacy / 1 frontage
+PASS  parcel west_terrace grade recorded
+PASS  parcel west_terrace reserved voids recorded :: 1
+PASS  parcel north_landmark_podium recipe assigned :: crescent_podium
+PASS  parcel north_landmark_podium frontage condition assigned :: arcade
+PASS  parcel north_landmark_podium entrance sockets recorded :: 2 legacy / 3 frontage
+PASS  parcel north_landmark_podium grade recorded
+PASS  parcel north_landmark_podium reserved voids recorded :: 1
+PASS  parcel north_market_row recipe assigned :: stepped_terrace
+PASS  parcel north_market_row frontage condition assigned :: arcade
+PASS  parcel north_market_row entrance sockets recorded :: 3 legacy / 3 frontage
+PASS  parcel north_market_row grade recorded
+PASS  parcel north_market_row reserved voids recorded :: 1
+PASS  parcel north_market_row keeps the aisle width :: 6.00
+PASS  gallery deck and two stairs recorded
+PASS  gallery stair grade within limit gallery_up :: 23.83
+PASS  gallery stair width within limit gallery_up :: 2.40
+PASS  gallery stair grade within limit gallery_down :: 36.88
+PASS  gallery stair width within limit gallery_down :: 2.40
+PASS  gallery soffit keeps pedestrian clearance :: 5.35
+PASS  three overhead layers recorded in the aisle :: 3
+PASS  overhead layers are ordered below the gallery :: [('stall_awning', 3.0), ('lantern_string', 4.5), ('gallery_deck_soffit', 5.35)]
+PASS  aisle keeps the frozen minimum width
+PASS  market landmark ends the aisle sightline
+PASS  gallery supports stand outside the 6 m aisle
+PASS  route reaches the gallery level :: 6.0
+PASS  route starts and ends at street level
+PASS  route uses two stair legs :: [(1, 'walk'), (2, 'walk'), (3, 'walk'), (4, 'walk'), (5, 'walk'), (6, 'stair'), (7, 'walk'), (8, 'walk'), (9, 'stair'), (10, 'walk')]
+PASS  gallery stations sit on the deck
+PASS  frontage record market_bay_west
+PASS  parcel recipe in the frozen families or MidRiseInfill market_bay_west :: recessed_service_base
+PASS  frontage edge index market_bay_west :: 2
+PASS  frontage edge is not a party wall market_bay_west
+PASS  frontage surface exists in the ledger market_bay_west :: hk026:surface:sheung_wan:-2_-1:sidewalk:4
+PASS  frontage surface is a street kind market_bay_west :: sidewalk
+PASS  frontage surface is owned by a street owner market_bay_west :: hk026:owner:w0:sheung_wan:-2_-1:street
+PASS  frontage surface level is the parcel support level market_bay_west :: ground 0.100
+PASS  frontage run matches its interval market_bay_west :: 25.250 vs 25.250
+PASS  every frontage run sample is inside the build-to tolerance market_bay_west :: max 11.92 <= 12.00
+PASS  build-to recomputes from the run market_bay_west :: 2.742 vs 2.742
+PASS  build-to does not exceed the declared maximum market_bay_west :: 2.742
+PASS  support level recorded market_bay_west :: sidewalk_slab ground 0.10
+PASS  frontage sidewalk exists in the ledger market_bay_west :: hk026:surface:sheung_wan:-2_-1:sidewalk:4
+PASS  frontage sidewalk is same-level market_bay_west :: sidewalk ground 0.100
+PASS  frontage has at least one door socket market_bay_west :: 3
+PASS  socket stays on the frontage edge market_bay_west :: 0.000 m off edge
+PASS  socket is at the support level market_bay_west :: 0.100 ground
+PASS  socket width is a shop or service bay market_bay_west :: 2.40
+PASS  socket names a real same-level sidewalk market_bay_west :: hk026:surface:sheung_wan:-2_-1:sidewalk:4
+PASS  socket approach recomputes market_bay_west :: 10.391 vs 10.391
+PASS  socket approach is inside the build-to tolerance market_bay_west :: 10.39
+PASS  socket stays on the frontage edge market_bay_west :: 0.000 m off edge
+PASS  socket is at the support level market_bay_west :: 0.100 ground
+PASS  socket width is a shop or service bay market_bay_west :: 2.40
+PASS  socket names a real same-level sidewalk market_bay_west :: hk026:surface:sheung_wan:-2_-1:sidewalk:4
+PASS  socket approach recomputes market_bay_west :: 7.336 vs 7.336
+PASS  socket approach is inside the build-to tolerance market_bay_west :: 7.34
+PASS  socket stays on the frontage edge market_bay_west :: 0.000 m off edge
+PASS  socket is at the support level market_bay_west :: 0.100 ground
+PASS  socket width is a shop or service bay market_bay_west :: 2.40
+PASS  socket names a real same-level sidewalk market_bay_west :: hk026:surface:sheung_wan:-2_-1:sidewalk:4
+PASS  socket approach recomputes market_bay_west :: 4.271 vs 4.271
+PASS  socket approach is inside the build-to tolerance market_bay_west :: 4.27
+PASS  frontage door cadence leaves no >15 m blank run market_bay_west :: 6.02 m
+PASS  interior fill area recomputes market_bay_west :: 424.5
+PASS  frontage record market_bay_north
+PASS  parcel recipe in the frozen families or MidRiseInfill market_bay_north :: stepped_terrace
+PASS  frontage edge index market_bay_north :: 0
+PASS  frontage edge is not a party wall market_bay_north
+PASS  frontage surface exists in the ledger market_bay_north :: hk026:surface:sheung_wan:-2_-2:sidewalk:1
+PASS  frontage surface is a street kind market_bay_north :: sidewalk
+PASS  frontage surface is owned by a street owner market_bay_north :: hk026:owner:w0:sheung_wan:-2_-2:street
+PASS  frontage surface level is the parcel support level market_bay_north :: ground 0.100
+PASS  frontage run matches its interval market_bay_north :: 14.250 vs 14.250
+PASS  every frontage run sample is inside the build-to tolerance market_bay_north :: max 12.00 <= 12.00
+PASS  build-to recomputes from the run market_bay_north :: 8.280 vs 8.280
+PASS  build-to does not exceed the declared maximum market_bay_north :: 8.280
+PASS  support level recorded market_bay_north :: sidewalk_slab ground 0.10
+PASS  frontage sidewalk exists in the ledger market_bay_north :: hk026:surface:sheung_wan:-2_-2:sidewalk:1
+PASS  frontage sidewalk is same-level market_bay_north :: sidewalk ground 0.100
+PASS  frontage has at least one door socket market_bay_north :: 2
+PASS  socket stays on the frontage edge market_bay_north :: 0.000 m off edge
+PASS  socket is at the support level market_bay_north :: 0.100 ground
+PASS  socket width is a shop or service bay market_bay_north :: 2.40
+PASS  socket names a real same-level sidewalk market_bay_north :: hk026:surface:sheung_wan:-2_-2:sidewalk:1
+PASS  socket approach recomputes market_bay_north :: 9.734 vs 9.734
+PASS  socket approach is inside the build-to tolerance market_bay_north :: 9.73
+PASS  socket stays on the frontage edge market_bay_north :: 0.000 m off edge
+PASS  socket is at the support level market_bay_north :: 0.100 ground
+PASS  socket width is a shop or service bay market_bay_north :: 2.40
+PASS  socket names a real same-level sidewalk market_bay_north :: hk026:surface:sheung_wan:-2_-2:sidewalk:1
+PASS  socket approach recomputes market_bay_north :: 8.452 vs 8.452
+PASS  socket approach is inside the build-to tolerance market_bay_north :: 8.45
+PASS  frontage door cadence leaves no >15 m blank run market_bay_north :: 4.72 m
+PASS  interior fill area recomputes market_bay_north :: 1258.5
+PASS  frontage record service_podium_a
+PASS  parcel recipe in the frozen families or MidRiseInfill service_podium_a :: stepped_terrace
+PASS  frontage edge index service_podium_a :: 3
+PASS  frontage edge is not a party wall service_podium_a
+PASS  frontage surface exists in the ledger service_podium_a :: hk026:surface:sheung_wan:-3_0:sidewalk:2
+PASS  frontage surface is a street kind service_podium_a :: sidewalk
+PASS  frontage surface is owned by a street owner service_podium_a :: hk026:owner:w0:sheung_wan:-3_0:street
+PASS  frontage surface level is the parcel support level service_podium_a :: ground 0.100
+PASS  frontage run matches its interval service_podium_a :: 22.000 vs 22.000
+PASS  every frontage run sample is inside the build-to tolerance service_podium_a :: max 11.98 <= 12.00
+PASS  build-to recomputes from the run service_podium_a :: 7.354 vs 7.354
+PASS  build-to does not exceed the declared maximum service_podium_a :: 7.354
+PASS  support level recorded service_podium_a :: sidewalk_slab ground 0.10
+PASS  frontage sidewalk exists in the ledger service_podium_a :: hk026:surface:sheung_wan:-3_0:sidewalk:2
+PASS  frontage sidewalk is same-level service_podium_a :: sidewalk ground 0.100
+PASS  frontage has at least one door socket service_podium_a :: 1
+PASS  socket stays on the frontage edge service_podium_a :: 0.000 m off edge
+PASS  socket is at the support level service_podium_a :: 0.100 ground
+PASS  socket width is a shop or service bay service_podium_a :: 2.00
+PASS  socket names a real same-level sidewalk service_podium_a :: hk026:surface:sheung_wan:-3_0:sidewalk:2
+PASS  socket approach recomputes service_podium_a :: 7.471 vs 7.471
+PASS  socket approach is inside the build-to tolerance service_podium_a :: 7.47
+PASS  frontage door cadence leaves no >15 m blank run service_podium_a :: 10.00 m
+PASS  interior fill area recomputes service_podium_a :: 1884.0
+PASS  frontage record service_podium_b
+PASS  parcel recipe in the frozen families or MidRiseInfill service_podium_b :: perforated_megablock
+PASS  frontage edge index service_podium_b :: 0
+PASS  frontage edge is not a party wall service_podium_b
+PASS  frontage surface exists in the ledger service_podium_b :: hk026:surface:sheung_wan:-2_0:sidewalk:4
+PASS  frontage surface is a street kind service_podium_b :: sidewalk
+PASS  frontage surface is owned by a street owner service_podium_b :: hk026:owner:w0:sheung_wan:-2_0:street
+PASS  frontage surface level is the parcel support level service_podium_b :: ground 0.100
+PASS  frontage run matches its interval service_podium_b :: 42.000 vs 42.000
+PASS  every frontage run sample is inside the build-to tolerance service_podium_b :: max 0.00 <= 12.00
+PASS  build-to recomputes from the run service_podium_b :: 0.000 vs 0.000
+PASS  build-to does not exceed the declared maximum service_podium_b :: 0.000
+PASS  support level recorded service_podium_b :: sidewalk_slab ground 0.10
+PASS  frontage sidewalk exists in the ledger service_podium_b :: hk026:surface:sheung_wan:-2_0:sidewalk:4
+PASS  frontage sidewalk is same-level service_podium_b :: sidewalk ground 0.100
+PASS  frontage has at least one door socket service_podium_b :: 3
+PASS  socket stays on the frontage edge service_podium_b :: 0.000 m off edge
+PASS  socket is at the support level service_podium_b :: 0.100 ground
+PASS  socket width is a shop or service bay service_podium_b :: 2.00
+PASS  socket names a real same-level sidewalk service_podium_b :: hk026:surface:sheung_wan:-2_0:sidewalk:4
+PASS  socket approach recomputes service_podium_b :: 0.000 vs 0.000
+PASS  socket approach is inside the build-to tolerance service_podium_b :: 0.00
+PASS  socket stays on the frontage edge service_podium_b :: 0.000 m off edge
+PASS  socket is at the support level service_podium_b :: 0.100 ground
+PASS  socket width is a shop or service bay service_podium_b :: 2.00
+PASS  socket names a real same-level sidewalk service_podium_b :: hk026:surface:sheung_wan:-2_0:sidewalk:4
+PASS  socket approach recomputes service_podium_b :: 0.000 vs 0.000
+PASS  socket approach is inside the build-to tolerance service_podium_b :: 0.00
+PASS  socket threshold exists and joins the same sidewalk service_podium_b :: hk026:threshold:sheung_wan:-2_0:service_podium_b
+PASS  socket threshold is same-level service_podium_b
+PASS  socket threshold touches the frontage edge service_podium_b :: threshold is not adjacent to the wall
+PASS  socket stays on the frontage edge service_podium_b :: 0.000 m off edge
+PASS  socket is at the support level service_podium_b :: 0.100 ground
+PASS  socket width is a shop or service bay service_podium_b :: 2.00
+PASS  socket names a real same-level sidewalk service_podium_b :: hk026:surface:sheung_wan:-2_0:sidewalk:4
+PASS  socket approach recomputes service_podium_b :: 0.000 vs 0.000
+PASS  socket approach is inside the build-to tolerance service_podium_b :: 0.00
+PASS  frontage door cadence leaves no >15 m blank run service_podium_b :: 12.00 m
+PASS  interior fill area recomputes service_podium_b :: 2898.0
+PASS  frontage record market_edge_podium
+PASS  parcel recipe in the frozen families or MidRiseInfill market_edge_podium :: recessed_service_base
+PASS  frontage edge index market_edge_podium :: 0
+PASS  frontage edge is not a party wall market_edge_podium
+PASS  frontage surface exists in the ledger market_edge_podium :: hk026:surface:sheung_wan:-2_0:sidewalk:4
+PASS  frontage surface is a street kind market_edge_podium :: sidewalk
+PASS  frontage surface is owned by a street owner market_edge_podium :: hk026:owner:w0:sheung_wan:-2_0:street
+PASS  frontage surface level is the parcel support level market_edge_podium :: ground 0.100
+PASS  frontage run matches its interval market_edge_podium :: 42.000 vs 42.000
+PASS  every frontage run sample is inside the build-to tolerance market_edge_podium :: max 0.00 <= 12.00
+PASS  build-to recomputes from the run market_edge_podium :: 0.000 vs 0.000
+PASS  build-to does not exceed the declared maximum market_edge_podium :: 0.000
+PASS  support level recorded market_edge_podium :: sidewalk_slab ground 0.10
+PASS  frontage sidewalk exists in the ledger market_edge_podium :: hk026:surface:sheung_wan:-2_0:sidewalk:4
+PASS  frontage sidewalk is same-level market_edge_podium :: sidewalk ground 0.100
+PASS  frontage has at least one door socket market_edge_podium :: 6
+PASS  socket stays on the frontage edge market_edge_podium :: 0.000 m off edge
+PASS  socket is at the support level market_edge_podium :: 0.100 ground
+PASS  socket width is a shop or service bay market_edge_podium :: 2.40
+PASS  socket names a real same-level sidewalk market_edge_podium :: hk026:surface:sheung_wan:-2_0:sidewalk:4
+PASS  socket approach recomputes market_edge_podium :: 0.000 vs 0.000
+PASS  socket approach is inside the build-to tolerance market_edge_podium :: 0.00
+PASS  socket stays on the frontage edge market_edge_podium :: 0.000 m off edge
+PASS  socket is at the support level market_edge_podium :: 0.100 ground
+PASS  socket width is a shop or service bay market_edge_podium :: 2.40
+PASS  socket names a real same-level sidewalk market_edge_podium :: hk026:surface:sheung_wan:-2_0:sidewalk:4
+PASS  socket approach recomputes market_edge_podium :: 0.000 vs 0.000
+PASS  socket approach is inside the build-to tolerance market_edge_podium :: 0.00
+PASS  socket stays on the frontage edge market_edge_podium :: 0.000 m off edge
+PASS  socket is at the support level market_edge_podium :: 0.100 ground
+PASS  socket width is a shop or service bay market_edge_podium :: 2.40
+PASS  socket names a real same-level sidewalk market_edge_podium :: hk026:surface:sheung_wan:-2_0:sidewalk:4
+PASS  socket approach recomputes market_edge_podium :: 0.000 vs 0.000
+PASS  socket approach is inside the build-to tolerance market_edge_podium :: 0.00
+PASS  socket stays on the frontage edge market_edge_podium :: 0.000 m off edge
+PASS  socket is at the support level market_edge_podium :: 0.100 ground
+PASS  socket width is a shop or service bay market_edge_podium :: 2.40
+PASS  socket names a real same-level sidewalk market_edge_podium :: hk026:surface:sheung_wan:-2_0:sidewalk:4
+PASS  socket approach recomputes market_edge_podium :: 0.000 vs 0.000
+PASS  socket approach is inside the build-to tolerance market_edge_podium :: 0.00
+PASS  socket threshold exists and joins the same sidewalk market_edge_podium :: hk026:threshold:sheung_wan:-2_0:market_edge_podium
+PASS  socket threshold is same-level market_edge_podium
+PASS  socket threshold touches the frontage edge market_edge_podium :: threshold is not adjacent to the wall
+PASS  socket stays on the frontage edge market_edge_podium :: 0.000 m off edge
+PASS  socket is at the support level market_edge_podium :: 0.100 ground
+PASS  socket width is a shop or service bay market_edge_podium :: 2.40
+PASS  socket names a real same-level sidewalk market_edge_podium :: hk026:surface:sheung_wan:-2_0:sidewalk:4
+PASS  socket approach recomputes market_edge_podium :: 0.000 vs 0.000
+PASS  socket approach is inside the build-to tolerance market_edge_podium :: 0.00
+PASS  socket stays on the frontage edge market_edge_podium :: 0.000 m off edge
+PASS  socket is at the support level market_edge_podium :: 0.100 ground
+PASS  socket width is a shop or service bay market_edge_podium :: 2.40
+PASS  socket names a real same-level sidewalk market_edge_podium :: hk026:surface:sheung_wan:-2_0:sidewalk:4
+PASS  socket approach recomputes market_edge_podium :: 0.000 vs 0.000
+PASS  socket approach is inside the build-to tolerance market_edge_podium :: 0.00
+PASS  frontage door cadence leaves no >15 m blank run market_edge_podium :: 6.00 m
+PASS  interior fill area recomputes market_edge_podium :: 2730.0
+PASS  frontage record waterfront_row
+PASS  parcel recipe in the frozen families or MidRiseInfill waterfront_row :: perforated_megablock
+PASS  frontage edge index waterfront_row :: 0
+PASS  frontage edge is not a party wall waterfront_row
+PASS  frontage surface exists in the ledger waterfront_row :: hk026:surface:sheung_wan:-3_-2:sidewalk:3
+PASS  frontage surface is a street kind waterfront_row :: sidewalk
+PASS  frontage surface is owned by a street owner waterfront_row :: hk026:owner:w0:sheung_wan:-3_-2:street
+PASS  frontage surface level is the parcel support level waterfront_row :: ground 0.100
+PASS  frontage run matches its interval waterfront_row :: 23.089 vs 23.089
+PASS  every frontage run sample is inside the build-to tolerance waterfront_row :: max 11.87 <= 12.00
+PASS  build-to recomputes from the run waterfront_row :: 6.386 vs 6.386
+PASS  build-to does not exceed the declared maximum waterfront_row :: 6.386
+PASS  support level recorded waterfront_row :: sidewalk_slab ground 0.10
+PASS  frontage sidewalk exists in the ledger waterfront_row :: hk026:surface:sheung_wan:-3_-2:sidewalk:3
+PASS  frontage sidewalk is same-level waterfront_row :: sidewalk ground 0.100
+PASS  frontage has at least one door socket waterfront_row :: 2
+PASS  socket stays on the frontage edge waterfront_row :: 0.000 m off edge
+PASS  socket is at the support level waterfront_row :: 0.100 ground
+PASS  socket width is a shop or service bay waterfront_row :: 2.00
+PASS  socket names a real same-level sidewalk waterfront_row :: hk026:surface:sheung_wan:-3_-2:sidewalk:3
+PASS  socket approach recomputes waterfront_row :: 7.665 vs 7.665
+PASS  socket approach is inside the build-to tolerance waterfront_row :: 7.66
+PASS  socket stays on the frontage edge waterfront_row :: 0.000 m off edge
+PASS  socket is at the support level waterfront_row :: 0.100 ground
+PASS  socket width is a shop or service bay waterfront_row :: 2.00
+PASS  socket names a real same-level sidewalk waterfront_row :: hk026:surface:sheung_wan:-3_-2:sidewalk:3
+PASS  socket approach recomputes waterfront_row :: 8.699 vs 8.699
+PASS  socket approach is inside the build-to tolerance waterfront_row :: 8.70
+PASS  frontage door cadence leaves no >15 m blank run waterfront_row :: 9.54 m
+PASS  interior fill area recomputes waterfront_row :: 1959.5
+PASS  frontage record waterfront_bay
+PASS  parcel recipe in the frozen families or MidRiseInfill waterfront_bay :: stepped_terrace
+PASS  frontage edge index waterfront_bay :: 2
+PASS  frontage edge is not a party wall waterfront_bay
+PASS  frontage surface exists in the ledger waterfront_bay :: hk026:surface:sheung_wan:-2_-2:sidewalk:6
+PASS  frontage surface is a street kind waterfront_bay :: sidewalk
+PASS  frontage surface is owned by a street owner waterfront_bay :: hk026:owner:w0:sheung_wan:-2_-2:street
+PASS  frontage surface level is the parcel support level waterfront_bay :: ground 0.100
+PASS  frontage run matches its interval waterfront_bay :: 9.086 vs 9.086
+PASS  every frontage run sample is inside the build-to tolerance waterfront_bay :: max 11.75 <= 12.00
+PASS  build-to recomputes from the run waterfront_bay :: 2.680 vs 2.680
+PASS  build-to does not exceed the declared maximum waterfront_bay :: 2.680
+PASS  support level recorded waterfront_bay :: sidewalk_slab ground 0.10
+PASS  frontage sidewalk exists in the ledger waterfront_bay :: hk026:surface:sheung_wan:-2_-2:sidewalk:6
+PASS  frontage sidewalk is same-level waterfront_bay :: sidewalk ground 0.100
+PASS  frontage has at least one door socket waterfront_bay :: 1
+PASS  socket stays on the frontage edge waterfront_bay :: 0.000 m off edge
+PASS  socket is at the support level waterfront_bay :: 0.100 ground
+PASS  socket width is a shop or service bay waterfront_bay :: 2.40
+PASS  socket names a real same-level sidewalk waterfront_bay :: hk026:surface:sheung_wan:-2_-2:sidewalk:6
+PASS  socket approach recomputes waterfront_bay :: 7.212 vs 7.212
+PASS  socket approach is inside the build-to tolerance waterfront_bay :: 7.21
+PASS  frontage door cadence leaves no >15 m blank run waterfront_bay :: 3.34 m
+PASS  interior fill area recomputes waterfront_bay :: 2209.9
+PASS  frontage record west_service_row
+PASS  parcel recipe in the frozen families or MidRiseInfill west_service_row :: recessed_service_base
+PASS  frontage edge index west_service_row :: 1
+PASS  frontage edge is not a party wall west_service_row
+PASS  frontage surface exists in the ledger west_service_row :: hk026:surface:sheung_wan:-3_-1:sidewalk:4
+PASS  frontage surface is a street kind west_service_row :: sidewalk
+PASS  frontage surface is owned by a street owner west_service_row :: hk026:owner:w0:sheung_wan:-3_-1:street
+PASS  frontage surface level is the parcel support level west_service_row :: ground 0.100
+PASS  frontage run matches its interval west_service_row :: 38.509 vs 38.509
+PASS  every frontage run sample is inside the build-to tolerance west_service_row :: max 11.96 <= 12.00
+PASS  build-to recomputes from the run west_service_row :: 4.608 vs 4.608
+PASS  build-to does not exceed the declared maximum west_service_row :: 4.608
+PASS  support level recorded west_service_row :: sidewalk_slab ground 0.10
+PASS  frontage sidewalk exists in the ledger west_service_row :: hk026:surface:sheung_wan:-3_-1:sidewalk:4
+PASS  frontage sidewalk is same-level west_service_row :: sidewalk ground 0.100
+PASS  frontage has at least one door socket west_service_row :: 3
+PASS  socket stays on the frontage edge west_service_row :: 0.000 m off edge
+PASS  socket is at the support level west_service_row :: 0.100 ground
+PASS  socket width is a shop or service bay west_service_row :: 2.00
+PASS  socket names a real same-level sidewalk west_service_row :: hk026:surface:sheung_wan:-3_-1:sidewalk:4
+PASS  socket approach recomputes west_service_row :: 6.717 vs 6.717
+PASS  socket approach is inside the build-to tolerance west_service_row :: 6.72
+PASS  socket stays on the frontage edge west_service_row :: 0.000 m off edge
+PASS  socket is at the support level west_service_row :: 0.100 ground
+PASS  socket width is a shop or service bay west_service_row :: 2.00
+PASS  socket names a real same-level sidewalk west_service_row :: hk026:surface:sheung_wan:-3_-1:sidewalk:4
+PASS  socket approach recomputes west_service_row :: 6.264 vs 6.264
+PASS  socket approach is inside the build-to tolerance west_service_row :: 6.26
+PASS  socket stays on the frontage edge west_service_row :: 0.000 m off edge
+PASS  socket is at the support level west_service_row :: 0.100 ground
+PASS  socket width is a shop or service bay west_service_row :: 2.00
+PASS  socket names a real same-level sidewalk west_service_row :: hk026:surface:sheung_wan:-3_-1:sidewalk:4
+PASS  socket approach recomputes west_service_row :: 10.063 vs 10.063
+PASS  socket approach is inside the build-to tolerance west_service_row :: 10.06
+PASS  frontage door cadence leaves no >15 m blank run west_service_row :: 10.84 m
+PASS  interior fill area recomputes west_service_row :: 1512.9
+PASS  frontage record west_terrace
+PASS  parcel recipe in the frozen families or MidRiseInfill west_terrace :: stepped_terrace
+PASS  frontage edge index west_terrace :: 1
+PASS  frontage edge is not a party wall west_terrace
+PASS  frontage surface exists in the ledger west_terrace :: hk026:surface:sheung_wan:-3_0:sidewalk:5
+PASS  frontage surface is a street kind west_terrace :: sidewalk
+PASS  frontage surface is owned by a street owner west_terrace :: hk026:owner:w0:sheung_wan:-3_0:street
+PASS  frontage surface level is the parcel support level west_terrace :: ground 0.100
+PASS  frontage run matches its interval west_terrace :: 8.522 vs 8.522
+PASS  every frontage run sample is inside the build-to tolerance west_terrace :: max 11.91 <= 12.00
+PASS  build-to recomputes from the run west_terrace :: 8.206 vs 8.206
+PASS  build-to does not exceed the declared maximum west_terrace :: 8.206
+PASS  support level recorded west_terrace :: sidewalk_slab ground 0.10
+PASS  frontage sidewalk exists in the ledger west_terrace :: hk026:surface:sheung_wan:-3_0:sidewalk:5
+PASS  frontage sidewalk is same-level west_terrace :: sidewalk ground 0.100
+PASS  frontage has at least one door socket west_terrace :: 1
+PASS  socket stays on the frontage edge west_terrace :: 0.000 m off edge
+PASS  socket is at the support level west_terrace :: 0.100 ground
+PASS  socket width is a shop or service bay west_terrace :: 2.40
+PASS  socket names a real same-level sidewalk west_terrace :: hk026:surface:sheung_wan:-3_0:sidewalk:5
+PASS  socket approach recomputes west_terrace :: 10.056 vs 10.056
+PASS  socket approach is inside the build-to tolerance west_terrace :: 10.06
+PASS  frontage door cadence leaves no >15 m blank run west_terrace :: 3.06 m
+PASS  interior fill area recomputes west_terrace :: 2108.9
+PASS  frontage record north_landmark_podium
+PASS  parcel recipe in the frozen families or MidRiseInfill north_landmark_podium :: crescent_podium
+PASS  frontage edge index north_landmark_podium :: 0
+PASS  frontage edge is not a party wall north_landmark_podium
+PASS  frontage surface exists in the ledger north_landmark_podium :: hk026:surface:sheung_wan:-3_1:sidewalk:1
+PASS  frontage surface is a street kind north_landmark_podium :: sidewalk
+PASS  frontage surface is owned by a street owner north_landmark_podium :: hk026:owner:w0:sheung_wan:-3_1:street
+PASS  frontage surface level is the parcel support level north_landmark_podium :: ground 0.100
+PASS  frontage run matches its interval north_landmark_podium :: 26.515 vs 26.515
+PASS  every frontage run sample is inside the build-to tolerance north_landmark_podium :: max 11.96 <= 12.00
+PASS  build-to recomputes from the run north_landmark_podium :: 8.595 vs 8.595
+PASS  build-to does not exceed the declared maximum north_landmark_podium :: 8.595
+PASS  support level recorded north_landmark_podium :: sidewalk_slab ground 0.10
+PASS  frontage sidewalk exists in the ledger north_landmark_podium :: hk026:surface:sheung_wan:-3_1:sidewalk:1
+PASS  frontage sidewalk is same-level north_landmark_podium :: sidewalk ground 0.100
+PASS  frontage has at least one door socket north_landmark_podium :: 3
+PASS  socket stays on the frontage edge north_landmark_podium :: 0.000 m off edge
+PASS  socket is at the support level north_landmark_podium :: 0.100 ground
+PASS  socket width is a shop or service bay north_landmark_podium :: 2.40
+PASS  socket names a real same-level sidewalk north_landmark_podium :: hk026:surface:sheung_wan:-3_1:sidewalk:1
+PASS  socket approach recomputes north_landmark_podium :: 9.382 vs 9.382
+PASS  socket approach is inside the build-to tolerance north_landmark_podium :: 9.38
+PASS  socket stays on the frontage edge north_landmark_podium :: 0.000 m off edge
+PASS  socket is at the support level north_landmark_podium :: 0.100 ground
+PASS  socket width is a shop or service bay north_landmark_podium :: 2.40
+PASS  socket names a real same-level sidewalk north_landmark_podium :: hk026:surface:sheung_wan:-3_1:sidewalk:1
+PASS  socket approach recomputes north_landmark_podium :: 9.410 vs 9.410
+PASS  socket approach is inside the build-to tolerance north_landmark_podium :: 9.41
+PASS  socket stays on the frontage edge north_landmark_podium :: 0.000 m off edge
+PASS  socket is at the support level north_landmark_podium :: 0.100 ground
+PASS  socket width is a shop or service bay north_landmark_podium :: 2.40
+PASS  socket names a real same-level sidewalk north_landmark_podium :: hk026:surface:sheung_wan:-3_1:sidewalk:1
+PASS  socket approach recomputes north_landmark_podium :: 11.109 vs 11.109
+PASS  socket approach is inside the build-to tolerance north_landmark_podium :: 11.11
+PASS  frontage door cadence leaves no >15 m blank run north_landmark_podium :: 6.44 m
+PASS  interior fill area recomputes north_landmark_podium :: 3088.9
+PASS  frontage record north_market_row
+PASS  parcel recipe in the frozen families or MidRiseInfill north_market_row :: stepped_terrace
+PASS  frontage edge index north_market_row :: 2
+PASS  frontage edge is not a party wall north_market_row
+PASS  frontage surface exists in the ledger north_market_row :: hk026:surface:sheung_wan:-2_1:sidewalk:3
+PASS  frontage surface is a street kind north_market_row :: sidewalk
+PASS  frontage surface is owned by a street owner north_market_row :: hk026:owner:w0:sheung_wan:-2_1:street
+PASS  frontage surface level is the parcel support level north_market_row :: ground 0.100
+PASS  frontage run matches its interval north_market_row :: 26.012 vs 26.012
+PASS  every frontage run sample is inside the build-to tolerance north_market_row :: max 12.00 <= 12.00
+PASS  build-to recomputes from the run north_market_row :: 6.099 vs 6.098
+PASS  build-to does not exceed the declared maximum north_market_row :: 6.098
+PASS  support level recorded north_market_row :: sidewalk_slab ground 0.10
+PASS  frontage sidewalk exists in the ledger north_market_row :: hk026:surface:sheung_wan:-2_1:sidewalk:3
+PASS  frontage sidewalk is same-level north_market_row :: sidewalk ground 0.100
+PASS  frontage has at least one door socket north_market_row :: 3
+PASS  socket stays on the frontage edge north_market_row :: 0.000 m off edge
+PASS  socket is at the support level north_market_row :: 0.100 ground
+PASS  socket width is a shop or service bay north_market_row :: 2.40
+PASS  socket names a real same-level sidewalk north_market_row :: hk026:surface:sheung_wan:-2_1:sidewalk:3
+PASS  socket approach recomputes north_market_row :: 10.977 vs 10.977
+PASS  socket approach is inside the build-to tolerance north_market_row :: 10.98
+PASS  socket stays on the frontage edge north_market_row :: 0.000 m off edge
+PASS  socket is at the support level north_market_row :: 0.100 ground
+PASS  socket width is a shop or service bay north_market_row :: 2.40
+PASS  socket names a real same-level sidewalk north_market_row :: hk026:surface:sheung_wan:-2_1:sidewalk:3
+PASS  socket approach recomputes north_market_row :: 9.026 vs 9.026
+PASS  socket approach is inside the build-to tolerance north_market_row :: 9.03
+PASS  socket stays on the frontage edge north_market_row :: 0.000 m off edge
+PASS  socket is at the support level north_market_row :: 0.100 ground
+PASS  socket width is a shop or service bay north_market_row :: 2.40
+PASS  socket names a real same-level sidewalk north_market_row :: hk026:surface:sheung_wan:-2_1:sidewalk:3
+PASS  socket approach recomputes north_market_row :: 7.074 vs 7.074
+PASS  socket approach is inside the build-to tolerance north_market_row :: 7.07
+PASS  frontage door cadence leaves no >15 m blank run north_market_row :: 6.27 m
+PASS  interior fill area recomputes north_market_row :: 2479.9
+PASS  non-touching pair market_bay_west/market_bay_north has no party wall
+PASS  non-touching pair market_bay_west/service_podium_a has no party wall
+PASS  non-touching pair market_bay_west/service_podium_b has no party wall
+PASS  non-touching pair market_bay_west/market_edge_podium has no party wall
+PASS  non-touching pair market_bay_west/waterfront_row has no party wall
+PASS  non-touching pair market_bay_west/waterfront_bay has no party wall
+PASS  non-touching pair market_bay_west/west_service_row has no party wall
+PASS  non-touching pair market_bay_west/west_terrace has no party wall
+PASS  non-touching pair market_bay_west/north_landmark_podium has no party wall
+PASS  non-touching pair market_bay_west/north_market_row has no party wall
+PASS  non-touching pair market_bay_north/service_podium_a has no party wall
+PASS  non-touching pair market_bay_north/service_podium_b has no party wall
+PASS  non-touching pair market_bay_north/market_edge_podium has no party wall
+PASS  non-touching pair market_bay_north/waterfront_row has no party wall
+PASS  non-touching pair market_bay_north/waterfront_bay has no party wall
+PASS  non-touching pair market_bay_north/west_service_row has no party wall
+PASS  non-touching pair market_bay_north/west_terrace has no party wall
+PASS  non-touching pair market_bay_north/north_landmark_podium has no party wall
+PASS  non-touching pair market_bay_north/north_market_row has no party wall
+PASS  non-touching pair service_podium_a/service_podium_b has no party wall
+PASS  non-touching pair service_podium_a/market_edge_podium has no party wall
+PASS  non-touching pair service_podium_a/waterfront_row has no party wall
+PASS  non-touching pair service_podium_a/waterfront_bay has no party wall
+PASS  non-touching pair service_podium_a/west_service_row has no party wall
+PASS  non-touching pair service_podium_a/west_terrace has no party wall
+PASS  non-touching pair service_podium_a/north_landmark_podium has no party wall
+PASS  non-touching pair service_podium_a/north_market_row has no party wall
+PASS  party wall pair service_podium_b/market_edge_podium is declared both ways :: 1 / 1
+PASS  party wall pair service_podium_b/market_edge_podium matches the shared edges and length :: 1/3 71.00
+PASS  non-touching pair service_podium_b/waterfront_row has no party wall
+PASS  non-touching pair service_podium_b/waterfront_bay has no party wall
+PASS  non-touching pair service_podium_b/west_service_row has no party wall
+PASS  non-touching pair service_podium_b/west_terrace has no party wall
+PASS  non-touching pair service_podium_b/north_landmark_podium has no party wall
+PASS  non-touching pair service_podium_b/north_market_row has no party wall
+PASS  non-touching pair market_edge_podium/waterfront_row has no party wall
+PASS  non-touching pair market_edge_podium/waterfront_bay has no party wall
+PASS  non-touching pair market_edge_podium/west_service_row has no party wall
+PASS  non-touching pair market_edge_podium/west_terrace has no party wall
+PASS  non-touching pair market_edge_podium/north_landmark_podium has no party wall
+PASS  non-touching pair market_edge_podium/north_market_row has no party wall
+PASS  non-touching pair waterfront_row/waterfront_bay has no party wall
+PASS  non-touching pair waterfront_row/west_service_row has no party wall
+PASS  non-touching pair waterfront_row/west_terrace has no party wall
+PASS  non-touching pair waterfront_row/north_landmark_podium has no party wall
+PASS  non-touching pair waterfront_row/north_market_row has no party wall
+PASS  non-touching pair waterfront_bay/west_service_row has no party wall
+PASS  non-touching pair waterfront_bay/west_terrace has no party wall
+PASS  non-touching pair waterfront_bay/north_landmark_podium has no party wall
+PASS  non-touching pair waterfront_bay/north_market_row has no party wall
+PASS  non-touching pair west_service_row/west_terrace has no party wall
+PASS  non-touching pair west_service_row/north_landmark_podium has no party wall
+PASS  non-touching pair west_service_row/north_market_row has no party wall
+PASS  non-touching pair west_terrace/north_landmark_podium has no party wall
+PASS  non-touching pair west_terrace/north_market_row has no party wall
+PASS  non-touching pair north_landmark_podium/north_market_row has no party wall
+PASS  interior fill registered :: 1 rows
+PASS  interior fill parcel exists :: hk026:parcel:sheung_wan:market_edge_podium
+PASS  interior fill uses MidRiseInfill :: mid_rise_infill
+PASS  interior fill area recomputes
+PASS  interior fill wing lies inside its parcel
+PASS  interior fill declares its party wall :: 1
+PASS  legacy entrance w1 has a surface status market_bay_west :: set_back
+PASS  legacy entrance w1 market_bay_west names a real street surface :: hk026:surface:sheung_wan:-2_-1:sidewalk:4
+PASS  legacy entrance w1 market_bay_west setback recomputes :: 17.65 vs 17.65
+PASS  legacy entrance w1 market_bay_west status matches its setback :: 17.65
+PASS  legacy entrance w2 has a surface status market_bay_west :: street
+PASS  legacy entrance w2 market_bay_west names a real street surface :: hk026:surface:sheung_wan:-2_-1:sidewalk:4
+PASS  legacy entrance w2 market_bay_west setback recomputes :: 11.13 vs 11.13
+PASS  legacy entrance w2 market_bay_west status matches its setback :: 11.13
+PASS  legacy entrance n1 has a surface status market_bay_west :: street
+PASS  legacy entrance n1 market_bay_west names a real street surface :: hk026:surface:sheung_wan:-2_-1:sidewalk:4
+PASS  legacy entrance n1 market_bay_west setback recomputes :: 4.92 vs 4.92
+PASS  legacy entrance n1 market_bay_west status matches its setback :: 4.92
+PASS  legacy entrance n2 has a surface status market_bay_west :: street
+PASS  legacy entrance n2 market_bay_west names a real street surface :: hk026:surface:sheung_wan:-2_-1:sidewalk:4
+PASS  legacy entrance n2 market_bay_west setback recomputes :: 11.47 vs 11.47
+PASS  legacy entrance n2 market_bay_west status matches its setback :: 11.47
+PASS  legacy entrance e1 has a surface status market_bay_west :: set_back
+PASS  legacy entrance e1 market_bay_west names a real street surface :: hk026:surface:sheung_wan:-2_-1:sidewalk:4
+PASS  legacy entrance e1 market_bay_west setback recomputes :: 22.76 vs 22.76
+PASS  legacy entrance e1 market_bay_west status matches its setback :: 22.76
+PASS  legacy entrance e2 has a surface status market_bay_west :: set_back
+PASS  legacy entrance e2 market_bay_west names a real street surface :: hk026:surface:sheung_wan:-2_-1:sidewalk:4
+PASS  legacy entrance e2 market_bay_west setback recomputes :: 16.24 vs 16.24
+PASS  legacy entrance e2 market_bay_west status matches its setback :: 16.24
+PASS  legacy entrance s1 has a surface status market_bay_north :: set_back
+PASS  legacy entrance s1 market_bay_north names a real street surface :: hk026:surface:sheung_wan:-3_-1:sidewalk:3
+PASS  legacy entrance s1 market_bay_north setback recomputes :: 15.78 vs 15.78
+PASS  legacy entrance s1 market_bay_north status matches its setback :: 15.78
+PASS  legacy entrance s2 has a surface status market_bay_north :: set_back
+PASS  legacy entrance s2 market_bay_north names a real street surface :: hk026:surface:sheung_wan:-3_-1:sidewalk:3
+PASS  legacy entrance s2 market_bay_north setback recomputes :: 24.60 vs 24.60
+PASS  legacy entrance s2 market_bay_north status matches its setback :: 24.60
+PASS  legacy entrance s3 has a surface status market_bay_north :: set_back
+PASS  legacy entrance s3 market_bay_north names a real street surface :: hk026:surface:sheung_wan:-2_-1:sidewalk:2
+PASS  legacy entrance s3 market_bay_north setback recomputes :: 27.97 vs 27.97
+PASS  legacy entrance s3 market_bay_north status matches its setback :: 27.97
+PASS  legacy entrance s4 has a surface status market_bay_north :: set_back
+PASS  legacy entrance s4 market_bay_north names a real street surface :: hk026:surface:sheung_wan:-2_-1:sidewalk:4
+PASS  legacy entrance s4 market_bay_north setback recomputes :: 30.96 vs 30.96
+PASS  legacy entrance s4 market_bay_north status matches its setback :: 30.96
+PASS  legacy entrance w1 has a surface status market_bay_north :: street
+PASS  legacy entrance w1 market_bay_north names a real street surface :: hk026:surface:sheung_wan:-3_-1:sidewalk:1
+PASS  legacy entrance w1 market_bay_north setback recomputes :: 11.41 vs 11.41
+PASS  legacy entrance w1 market_bay_north status matches its setback :: 11.41
+PASS  legacy entrance w2 has a surface status market_bay_north :: set_back
+PASS  legacy entrance w2 market_bay_north names a real street surface :: hk026:surface:sheung_wan:-3_-1:sidewalk:3
+PASS  legacy entrance w2 market_bay_north setback recomputes :: 12.21 vs 12.21
+PASS  legacy entrance w2 market_bay_north status matches its setback :: 12.21
+PASS  legacy entrance e1 has a surface status market_bay_north :: set_back
+PASS  legacy entrance e1 market_bay_north names a real street surface :: hk026:surface:sheung_wan:-2_-2:sidewalk:1
+PASS  legacy entrance e1 market_bay_north setback recomputes :: 22.76 vs 22.76
+PASS  legacy entrance e1 market_bay_north status matches its setback :: 22.76
+PASS  legacy entrance e2 has a surface status market_bay_north :: set_back
+PASS  legacy entrance e2 market_bay_north names a real street surface :: hk026:surface:sheung_wan:-2_-2:sidewalk:1
+PASS  legacy entrance e2 market_bay_north setback recomputes :: 32.70 vs 32.70
+PASS  legacy entrance e2 market_bay_north status matches its setback :: 32.70
+PASS  legacy entrance w1 has a surface status service_podium_a :: street
+PASS  legacy entrance w1 service_podium_a names a real street surface :: hk026:surface:sheung_wan:-3_0:sidewalk:2
+PASS  legacy entrance w1 service_podium_a setback recomputes :: 7.47 vs 7.47
+PASS  legacy entrance w1 service_podium_a status matches its setback :: 7.47
+PASS  legacy entrance e1 has a surface status service_podium_a :: internal
+PASS  legacy internal entrance e1 service_podium_a is not a street door
+PASS  legacy entrance s1 has a surface status service_podium_a :: set_back
+PASS  legacy entrance s1 service_podium_a names a real street surface :: hk026:surface:sheung_wan:-2_0:sidewalk:4
+PASS  legacy entrance s1 service_podium_a setback recomputes :: 15.00 vs 15.00
+PASS  legacy entrance s1 service_podium_a status matches its setback :: 15.00
+PASS  legacy entrance w1 has a surface status service_podium_b :: internal
+PASS  legacy internal entrance w1 service_podium_b is not a street door
+PASS  legacy entrance n1 has a surface status service_podium_b :: set_back
+PASS  legacy entrance n1 service_podium_b names a real street surface :: hk026:surface:sheung_wan:-2_0:sidewalk:4
+PASS  legacy entrance n1 service_podium_b setback recomputes :: 27.00 vs 27.00
+PASS  legacy entrance n1 service_podium_b status matches its setback :: 27.00
+PASS  legacy entrance e1 has a surface status service_podium_b :: set_back
+PASS  legacy entrance e1 service_podium_b names a real street surface :: hk026:surface:sheung_wan:-2_0:sidewalk:4
+PASS  legacy entrance e1 service_podium_b setback recomputes :: 55.00 vs 55.00
+PASS  legacy entrance e1 service_podium_b status matches its setback :: 55.00
+PASS  legacy entrance e1 has a surface status market_edge_podium :: set_back
+PASS  legacy entrance e1 market_edge_podium names a real street surface :: hk026:surface:sheung_wan:-2_0:sidewalk:4
+PASS  legacy entrance e1 market_edge_podium setback recomputes :: 25.00 vs 25.00
+PASS  legacy entrance e1 market_edge_podium status matches its setback :: 25.00
+PASS  legacy entrance e2 has a surface status market_edge_podium :: set_back
+PASS  legacy entrance e2 market_edge_podium names a real street surface :: hk026:surface:sheung_wan:-2_0:sidewalk:4
+PASS  legacy entrance e2 market_edge_podium setback recomputes :: 39.00 vs 39.00
+PASS  legacy entrance e2 market_edge_podium status matches its setback :: 39.00
+PASS  legacy entrance e3 has a surface status market_edge_podium :: set_back
+PASS  legacy entrance e3 market_edge_podium names a real street surface :: hk026:surface:sheung_wan:-2_0:sidewalk:4
+PASS  legacy entrance e3 market_edge_podium setback recomputes :: 53.00 vs 53.00
+PASS  legacy entrance e3 market_edge_podium status matches its setback :: 53.00
+PASS  legacy entrance e4 has a surface status market_edge_podium :: set_back
+PASS  legacy entrance e4 market_edge_podium names a real street surface :: hk026:surface:sheung_wan:-2_0:sidewalk:4
+PASS  legacy entrance e4 market_edge_podium setback recomputes :: 67.00 vs 67.00
+PASS  legacy entrance e4 market_edge_podium status matches its setback :: 67.00
+PASS  legacy entrance s1 has a surface status waterfront_row :: set_back
+PASS  legacy entrance s1 waterfront_row names a real street surface :: hk026:surface:sheung_wan:-3_-1:sidewalk:5
+PASS  legacy entrance s1 waterfront_row setback recomputes :: 40.89 vs 40.89
+PASS  legacy entrance s1 waterfront_row status matches its setback :: 40.89
+PASS  legacy entrance s2 has a surface status waterfront_row :: set_back
+PASS  legacy entrance s2 waterfront_row names a real street surface :: hk026:surface:sheung_wan:-3_-1:sidewalk:5
+PASS  legacy entrance s2 waterfront_row setback recomputes :: 33.93 vs 33.93
+PASS  legacy entrance s2 waterfront_row status matches its setback :: 33.93
+PASS  legacy entrance n1 has a surface status waterfront_bay :: set_back
+PASS  legacy entrance n1 waterfront_bay names a real street surface :: hk026:surface:sheung_wan:-2_-2:sidewalk:5
+PASS  legacy entrance n1 waterfront_bay setback recomputes :: 25.15 vs 25.15
+PASS  legacy entrance n1 waterfront_bay status matches its setback :: 25.15
+PASS  legacy entrance n2 has a surface status waterfront_bay :: set_back
+PASS  legacy entrance n2 waterfront_bay names a real street surface :: hk026:surface:sheung_wan:-2_-2:sidewalk:5
+PASS  legacy entrance n2 waterfront_bay setback recomputes :: 25.89 vs 25.89
+PASS  legacy entrance n2 waterfront_bay status matches its setback :: 25.89
+PASS  legacy entrance e1 has a surface status west_service_row :: set_back
+PASS  legacy entrance e1 west_service_row names a real street surface :: hk026:surface:sheung_wan:-3_-1:sidewalk:5
+PASS  legacy entrance e1 west_service_row setback recomputes :: 18.90 vs 18.90
+PASS  legacy entrance e1 west_service_row status matches its setback :: 18.90
+PASS  legacy entrance e2 has a surface status west_service_row :: street
+PASS  legacy entrance e2 west_service_row names a real street surface :: hk026:surface:sheung_wan:-3_-1:sidewalk:4
+PASS  legacy entrance e2 west_service_row setback recomputes :: 10.73 vs 10.72
+PASS  legacy entrance e2 west_service_row status matches its setback :: 10.73
+PASS  legacy entrance e1 has a surface status west_terrace :: set_back
+PASS  legacy entrance e1 west_terrace names a real street surface :: hk026:surface:sheung_wan:-3_0:sidewalk:3
+PASS  legacy entrance e1 west_terrace setback recomputes :: 28.61 vs 28.61
+PASS  legacy entrance e1 west_terrace status matches its setback :: 28.61
+PASS  legacy entrance e2 has a surface status west_terrace :: internal
+PASS  legacy internal entrance e2 west_terrace is not a street door
+PASS  legacy entrance s1 has a surface status north_landmark_podium :: street
+PASS  legacy entrance s1 north_landmark_podium names a real street surface :: hk026:surface:sheung_wan:-3_1:sidewalk:1
+PASS  legacy entrance s1 north_landmark_podium setback recomputes :: 11.96 vs 11.96
+PASS  legacy entrance s1 north_landmark_podium status matches its setback :: 11.96
+PASS  legacy entrance w1 has a surface status north_landmark_podium :: set_back
+PASS  legacy entrance w1 north_landmark_podium names a real street surface :: hk026:surface:sheung_wan:-3_1:sidewalk:6
+PASS  legacy entrance w1 north_landmark_podium setback recomputes :: 20.33 vs 20.33
+PASS  legacy entrance w1 north_landmark_podium status matches its setback :: 20.33
+PASS  legacy entrance n1 has a surface status north_market_row :: street
+PASS  legacy entrance n1 north_market_row names a real street surface :: hk026:surface:sheung_wan:-2_1:sidewalk:3
+PASS  legacy entrance n1 north_market_row setback recomputes :: 9.25 vs 9.25
+PASS  legacy entrance n1 north_market_row status matches its setback :: 9.25
+PASS  legacy entrance n2 has a surface status north_market_row :: set_back
+PASS  legacy entrance n2 north_market_row names a real street surface :: hk026:surface:sheung_wan:-2_1:sidewalk:3
+PASS  legacy entrance n2 north_market_row setback recomputes :: 13.83 vs 13.83
+PASS  legacy entrance n2 north_market_row status matches its setback :: 13.83
+PASS  legacy entrance n3 has a surface status north_market_row :: set_back
+PASS  legacy entrance n3 north_market_row names a real street surface :: hk026:surface:sheung_wan:-2_1:sidewalk:3
+PASS  legacy entrance n3 north_market_row setback recomputes :: 19.38 vs 19.38
+PASS  legacy entrance n3 north_market_row status matches its setback :: 19.38
+PASS  eligible frontage recomputes :: 277.23
+PASS  served frontage recomputes :: 277.23
+PASS  served frontage percent recomputes :: 100.00
+PASS  blank run longest recomputes :: 12.00
+PASS  frontage fallback share recomputes :: 0.00
+PASS  frontage door count recomputes :: 28
+PASS  party wall pair count recomputes :: 1
+PASS  party wall length recomputes :: 71.00
+PASS  v0.2.6 longest blank after value follows the new cadence
+PASS  v0.2.6 served percent after value follows the frontage sockets
+PASS  before baseline has no frontage records
+PASS  before baseline parcels within the 12 m tolerance recompute :: 8 of 11
+PASS  before baseline resolving doors recompute :: 0
+PASS  before baseline silhouettes recompute :: 4
+PASS  before baseline party walls recompute :: 0
+[w2-before] parcels=11 frontage_records=0 within_build_to=8 resolving_doors=0 served_m=0 fallback_pct=100 party_pairs=0 silhouettes=4
+[w2-after] parcels=11 frontage_runs=11 eligible_m=277.23 served_m=277.23 served_pct=100.00 blank_m=12.00 fallback_pct=0.00 doors=28 party_pairs=1 party_m=71.00 max_build_to=8.59
+PASS  metric scopes are declared
+[w2-evidence] /workspace/GTCSA-arlxjfky/captures/v027/w2-d1-sheung-wan/frontage_plan.svg /workspace/GTCSA-arlxjfky/captures/v027/w2-d1-sheung-wan/frontage_section.svg
+
+sheung_wan: 860 checks, 0 failed
