@@ -2893,6 +2893,7 @@ fn paint_hlod_slice_ground(
                 mode,
                 Vec2::new((u - 0.5) * extent.x, (v - 0.5) * extent.y),
                 extent,
+                material.metres_per_repeat_uv(),
             )
         };
         out.quad(
@@ -4189,6 +4190,7 @@ mod tests {
             Vec3::new(19.4 * 0.5 + 1.1, 0.07, 17.4 * 0.5 + 1.1),
             Quat::IDENTITY,
             UvMode::Tiled,
+            FacadeMaterial::SidewalkPavingBlocks,
         );
         let before_apron = before_apron.into_cpu();
         assert!(

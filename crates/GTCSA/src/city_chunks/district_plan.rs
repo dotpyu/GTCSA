@@ -8470,20 +8470,32 @@ mod frontage_record_tests {
     /// on `dc8fe26` (the parent of the O1 commit) with the fold in
     /// [`crate::city_chunks::slice_build::city_geometry_fingerprint`].  O1 may
     /// only move chunks `(4, 1)` and `(5, 1)`.
-    const CONFINEMENT_HASH: u64 = 0xdcd2_309b_5f7e_883c;
+    ///
+    /// On the v0.2.7 integration the full-attribute value is
+    /// `0x9db7_e4ca_3237_a04f`: the metre-UV lane (7749d0c) re-authors the UV
+    /// and tangent lanes of every surface, so the full fold moves by design.
+    /// The geometric confinement proof is the position/normal/indices fold
+    /// below, which stays identical to the pre-UV lane value
+    /// (`0x3e85_483e_0774_7d31`, measured on the reconstructed lane 7 head).
+    const CONFINEMENT_HASH: u64 = 0x9db7_e4ca_3237_a04f;
+    const CONFINEMENT_POSITION_HASH: u64 = 0x3e85_483e_0774_7d31;
     const CONFINEMENT_CHUNKS: usize = 54;
 
     #[test]
     fn generated_geometry_is_confined_to_the_two_slice_chunks() {
         let world = compile();
-        let (hash, _, _, per_chunk) = crate::city_chunks::slice_build::city_geometry_fingerprint(&[
-            (4, 1),
-            (5, 1),
-        ]);
+        let (hash, _, _, per_chunk) =
+            crate::city_chunks::slice_build::city_geometry_fingerprint(&[(4, 1), (5, 1)]);
+        let (position_hash, _, _, _) =
+            crate::city_chunks::slice_build::city_geometry_position_fingerprint(&[(4, 1), (5, 1)]);
         assert_eq!(world.digest(), BASELINE_DIGEST, "world fixture digest");
         assert_eq!(
-            hash, CONFINEMENT_HASH,
+            position_hash, CONFINEMENT_POSITION_HASH,
             "a chunk outside the frozen slice moved"
+        );
+        assert_eq!(
+            hash, CONFINEMENT_HASH,
+            "a chunk outside the frozen slice changed surface axes"
         );
         assert_eq!(per_chunk.len(), CONFINEMENT_CHUNKS, "generated chunks");
         assert!(
@@ -8493,7 +8505,9 @@ mod frontage_record_tests {
             "the two slice chunks must be excluded from the confinement fold"
         );
         assert!(
-            per_chunk.iter().all(|row| !crate::city_chunks::archetypes::is_hero_chunk(row.0, row.1)),
+            per_chunk
+                .iter()
+                .all(|row| !crate::city_chunks::archetypes::is_hero_chunk(row.0, row.1)),
             "hero chunks stay authored"
         );
     }

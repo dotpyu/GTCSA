@@ -2474,6 +2474,8 @@ pub fn v027_slice_meshes() -> StreetMeshes {
                         0.0,
                         -run.stations[0].normal.y * sign,
                     ),
+                    Vec3::new(run.stations[0].dir.x, 0.0, run.stations[0].dir.y),
+                    Vec3::Y,
                 );
             }
         }
@@ -2495,6 +2497,8 @@ pub fn v027_slice_meshes() -> StreetMeshes {
             Vec2::new(apron[3].x / 6.0, apron[3].y / 6.0),
         ],
         Vec3::Y,
+        Vec3::X,
+        Vec3::Z,
     );
     // Curb returns are kerb-top strips at walk height.
     let return_y = slice.mouth.level.y_m() + CURB_HEIGHT_M + 0.001;
@@ -2519,6 +2523,8 @@ pub fn v027_slice_meshes() -> StreetMeshes {
                 Vec2::new(band[3].x / 3.0, band[3].y / 3.0),
             ],
             Vec3::Y,
+            Vec3::X,
+            Vec3::Z,
         );
     }
     StreetMeshes {
@@ -2556,6 +2562,8 @@ fn emit_section_band(
             Vec2::new(a.station_m / uv_scale, outer / uv_scale),
         ],
         Vec3::Y,
+        Vec3::new(b.pos.x - a.pos.x, 0.0, b.pos.z - a.pos.z).normalize_or_zero(),
+        Vec3::new(a.normal.x, 0.0, a.normal.y) * (outer - inner).signum(),
     );
 }
 
@@ -2579,6 +2587,8 @@ fn emit_polyline_strip(acc: &mut MeshAcc, points: &[Vec2], half: f32, y: f32, uv
                 Vec2::new(0.0, 1.0),
             ],
             Vec3::Y,
+            Vec3::new(dir.x, 0.0, dir.y),
+            Vec3::new(normal.x, 0.0, normal.y),
         );
     }
 }

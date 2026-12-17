@@ -2402,7 +2402,7 @@ mod tests {
     }
 
     #[test]
-    fn frozen_block_carriageway_is_owned_by_a_lot() {
+    fn frozen_block_carriageway_is_now_owned_by_the_road() {
         let scene = Scene::build(BLOCK_POSE.eye());
         let base = scene
             .pick(BLOCK_POSE.eye(), BLOCK_POSE.forward(), GroupMask::none())
@@ -2410,9 +2410,13 @@ mod tests {
         let after = scene
             .pick(BLOCK_POSE.eye(), BLOCK_POSE.forward(), hide(Group::Apron))
             .expect("something must remain under the apron");
-        assert_eq!(base.owner, Owner::Apron);
-        assert_eq!(after.group, Group::Building);
-        if let Some(contract) = contract() {
+        // Pre-slice baseline (v027/w1-overlay @ 8760a70): base = apron at
+        // 0.140 m, hide apron = building at 0.000 m.  The integrated slice
+        // retires the three legacy owners and clips the aprons, so the same
+        // pose now resolves to the sampled carriageway and no building box.
+        assert_eq!(base.owner, Owner::RoadAsphalt);
+        assert_eq!(after.group, Group::Road);
+        if let Some(contract) = frozen_contract() {
             let pick = make_pick(&scene, &contract, &BLOCK_POSE, base);
             println!(
                 "[test] block pick surface={:?} edge={:?} parcel={:?} owner={}",
@@ -2428,6 +2432,13 @@ mod tests {
                 "the claimed carriageway is outside every plot limit"
             );
         }
+    }
+
+    /// The delivery's own frozen slice input, independent of the plan dataset.
+    fn frozen_contract() -> Option<SliceContract> {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../captures/v027/w1-overlay/inputs/surfaces.json");
+        SliceContract::load(&path).ok()
     }
 
     #[test]

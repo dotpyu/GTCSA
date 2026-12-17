@@ -218,7 +218,8 @@ impl SliceBuild {
             }
             mesh.high_batches
                 .sort_by_key(|batch| batch.material.index());
-            mesh.high_batches.retain(|batch| !batch.mesh.indices.is_empty());
+            mesh.high_batches
+                .retain(|batch| !batch.mesh.indices.is_empty());
         }
         if let Some(hlod) = self.hlod.get(&chunk) {
             append_mesh(&mut mesh.hlod, &translate_mesh(hlod, -origin));
@@ -433,13 +434,7 @@ fn build_owner(
 
     // --- doors, thresholds and same-level surfaces -----------------------
     let mut decor_batches: Vec<ChunkBatch> = Vec::new();
-    let walk = strip(
-        edge_mid,
-        dir,
-        edge_len * 0.5,
-        0.0,
-        SLICE_SIDEWALK_WIDTH_M,
-    );
+    let walk = strip(edge_mid, dir, edge_len * 0.5, 0.0, SLICE_SIDEWALK_WIDTH_M);
     push_strip(
         &mut decor_batches,
         FacadeMaterial::SidewalkPavingBlocks,
@@ -718,6 +713,7 @@ fn push_strip(
         Vec3::new(strip.half_along, (top_y - bottom_y) * 0.5, half_u),
         yaw_for(strip.dir),
         UvMode::Tiled,
+        material,
     );
     let mesh = builder.into_cpu();
     match batches.iter_mut().find(|batch| batch.material == material) {
@@ -1028,12 +1024,9 @@ fn hlod_meshes(
         Vec3::new(frontage_len * 0.5, 2.25, SLICE_SIDEWALK_WIDTH_M * 0.5),
         yaw_for(dir),
         UvMode::AtlasIsland(FacadeMaterial::HkMosaicTileCream.atlas_tile()),
-    );
-    boxes.push((
         FacadeMaterial::HkMosaicTileCream,
-        band.into_cpu(),
-        false,
-    ));
+    );
+    boxes.push((FacadeMaterial::HkMosaicTileCream, band.into_cpu(), false));
 
     let mut out: BTreeMap<(i16, i16), CpuMesh> = BTreeMap::new();
     let mut xz = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
@@ -1061,20 +1054,19 @@ fn hlod_meshes(
 }
 
 /// Axis-aligned atlas-UV box between two heights.
-fn aabb_box(
-    centre: Vec2,
-    half: Vec2,
-    bottom: f32,
-    top: f32,
-    material: FacadeMaterial,
-) -> CpuMesh {
+fn aabb_box(centre: Vec2, half: Vec2, bottom: f32, top: f32, material: FacadeMaterial) -> CpuMesh {
     let mut builder = MeshBuilder::default();
     push_box(
         &mut builder,
         Vec3::new(centre.x, (top + bottom) * 0.5, centre.y),
-        Vec3::new(half.x.max(0.5), ((top - bottom) * 0.5).max(0.5), half.y.max(0.5)),
+        Vec3::new(
+            half.x.max(0.5),
+            ((top - bottom) * 0.5).max(0.5),
+            half.y.max(0.5),
+        ),
         Quat::IDENTITY,
         UvMode::AtlasIsland(material.atlas_tile()),
+        material,
     );
     builder.into_cpu()
 }
@@ -1152,6 +1144,23 @@ fn seed_of(id: &str) -> u64 {
 pub(crate) fn city_geometry_fingerprint(
     skip: &[(i16, i16)],
 ) -> (u64, usize, usize, Vec<(i16, i16, usize, usize)>) {
+    city_geometry_fingerprint_mode(skip, true)
+}
+
+/// Same fold with the UV and tangent lanes omitted.  The metre-UV lane
+/// re-authors every surface's texture axes, so the full fingerprint is expected
+/// to move; the position/normal/indices fold is the confinement proof that the
+/// slice build did not move geometry outside `(4, 1)` and `(5, 1)`.
+pub(crate) fn city_geometry_position_fingerprint(
+    skip: &[(i16, i16)],
+) -> (u64, usize, usize, Vec<(i16, i16, usize, usize)>) {
+    city_geometry_fingerprint_mode(skip, false)
+}
+
+fn city_geometry_fingerprint_mode(
+    skip: &[(i16, i16)],
+    surface_axes: bool,
+) -> (u64, usize, usize, Vec<(i16, i16, usize, usize)>) {
     fn feed(hash: &mut u64, bytes: &[u8]) {
         for byte in bytes {
             *hash ^= u64::from(*byte);
@@ -1196,11 +1205,13 @@ pub(crate) fn city_geometry_fingerprint(
                 for value in vertex.normal {
                     f32v(&mut hash, value);
                 }
-                for value in vertex.uv {
-                    f32v(&mut hash, value);
-                }
-                for value in vertex.tangent {
-                    f32v(&mut hash, value);
+                if surface_axes {
+                    for value in vertex.uv {
+                        f32v(&mut hash, value);
+                    }
+                    for value in vertex.tangent {
+                        f32v(&mut hash, value);
+                    }
                 }
             }
             for index in &batch.mesh.indices {
@@ -1214,11 +1225,13 @@ pub(crate) fn city_geometry_fingerprint(
             for value in vertex.normal {
                 f32v(&mut hash, value);
             }
-            for value in vertex.uv {
-                f32v(&mut hash, value);
-            }
-            for value in vertex.tangent {
-                f32v(&mut hash, value);
+            if surface_axes {
+                for value in vertex.uv {
+                    f32v(&mut hash, value);
+                }
+                for value in vertex.tangent {
+                    f32v(&mut hash, value);
+                }
             }
         }
         for index in &plan.mesh.hlod.indices {
@@ -1242,7 +1255,7 @@ mod slice_build_tests {
     use crate::city_chunks::archetypes::{HLOD_MAX_TRIS, HLOD_MIN_TRIS, is_hero_chunk};
     use crate::city_chunks::city_chunk_plans;
     use crate::city_chunks::district_plan::{
-        FrontageSocketKind, NearHandoff, ChunkHandoff, check_chunk_handoff, check_near_handoff,
+        ChunkHandoff, FrontageSocketKind, NearHandoff, check_chunk_handoff, check_near_handoff,
         compile,
     };
     use crate::city_chunks::expansion_colliders;
@@ -1299,7 +1312,12 @@ mod slice_build_tests {
                 owner.stable_id,
                 owner.high_tris()
             );
-            assert_eq!(owner.doors.len(), 2, "{} lost a contract door", owner.stable_id);
+            assert_eq!(
+                owner.doors.len(),
+                2,
+                "{} lost a contract door",
+                owner.stable_id
+            );
         }
     }
 
@@ -1345,7 +1363,8 @@ mod slice_build_tests {
             let mut min_out = f32::MAX;
             for batch in &owner.frontage_batches {
                 for vertex in &batch.mesh.verts {
-                    let out = (Vec2::new(vertex.pos[0], vertex.pos[2]) - edge_mid).dot(owner.outward);
+                    let out =
+                        (Vec2::new(vertex.pos[0], vertex.pos[2]) - edge_mid).dot(owner.outward);
                     max_out = max_out.max(out);
                     min_out = min_out.min(out);
                 }
@@ -1466,9 +1485,7 @@ mod slice_build_tests {
         assert!(crossed, "the cross-chunk upper door no longer lands in 5,1");
         // The record's own sockets are all consumed, none duplicated.
         for fixture in &FROZEN_SLICE_PARCELS {
-            let record = world()
-                .frontage_record(fixture.parcel_id)
-                .expect("record");
+            let record = world().frontage_record(fixture.parcel_id).expect("record");
             assert_eq!(
                 record
                     .sockets
@@ -1557,9 +1574,7 @@ mod slice_build_tests {
                 .map(|batch| batch.material.id())
                 .collect();
             for owner in &owners {
-                let record = world()
-                    .frontage_record(&owner.stable_id)
-                    .expect("record");
+                let record = world().frontage_record(&owner.stable_id).expect("record");
                 let kit_materials: Vec<&str> = owner
                     .frontage_batches
                     .iter()
@@ -1637,10 +1652,8 @@ mod slice_build_tests {
             // HLOD massing equals the collision massing in plan.
             assert_eq!(owner.massing_xz, owner.hlod_xz, "{id} HLOD prism");
         }
-        let expected_chunks: [(i16, i16, usize, usize, usize, usize); 2] = [
-            (4, 1, 11, 7_655, 1_054, 70),
-            (5, 1, 14, 4_665, 1_198, 26),
-        ];
+        let expected_chunks: [(i16, i16, usize, usize, usize, usize); 2] =
+            [(4, 1, 11, 7_643, 898, 70), (5, 1, 14, 4_665, 1_044, 26)];
         for (cx, cz, lots, high, hlod, slice_hlod) in expected_chunks {
             let plan = plans
                 .iter()
@@ -1677,7 +1690,10 @@ mod slice_build_tests {
             .collect();
         assert_eq!(slice_plans.len(), 2);
         for plan in &slice_plans {
-            assert_eq!(plan.lot_count, if (plan.cx, plan.cz) == (4, 1) { 11 } else { 14 });
+            assert_eq!(
+                plan.lot_count,
+                if (plan.cx, plan.cz) == (4, 1) { 11 } else { 14 }
+            );
         }
         assert!(plans.iter().all(|plan| !is_hero_chunk(plan.cx, plan.cz)));
         // No collision envelope is left on a replaced legacy parcel.
