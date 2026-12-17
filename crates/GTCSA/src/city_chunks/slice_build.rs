@@ -2140,6 +2140,9 @@ mod slice_build_tests {
             .road_lanes
             .iter()
             .enumerate()
+            // C2 retires a lane only when every 2 m sample is city-owned; keep
+            // the base list identical to the wired list on that rule.
+            .filter(|(_, lane)| !crate::city_chunks::street_net::city::retires_lane(&lane.points))
             .map(|(index, lane)| super::super::street_net::LanePath {
                 points: &lane.points,
                 width_m: lane.width_m,
@@ -2150,6 +2153,7 @@ mod slice_build_tests {
         let base = super::super::street_net::build_lane_meshes(&paths);
         let wired = crate::city_chunks::generated_road_meshes();
         let section = super::super::street_net::v027_slice_meshes();
+        let city = crate::city_chunks::street_net::city::city_section_meshes();
         assert!(section.tri_count() > 0, "the section exported no mesh");
 
         fn per_chunk(mesh: &CpuMesh) -> BTreeMap<(i16, i16), usize> {
@@ -2165,32 +2169,51 @@ mod slice_build_tests {
             out
         }
 
-        for (label, base_mesh, wired_mesh, section_mesh) in [
-            ("asphalt", &base.asphalt, &wired.asphalt, &section.asphalt),
-            ("paving", &base.paving, &wired.paving, &section.paving),
-            ("curb", &base.curb, &wired.curb, &section.curb),
+        for (label, base_mesh, wired_mesh, section_mesh, city_mesh) in [
+            (
+                "asphalt",
+                &base.asphalt,
+                &wired.asphalt,
+                &section.asphalt,
+                &city.asphalt,
+            ),
+            (
+                "paving",
+                &base.paving,
+                &wired.paving,
+                &section.paving,
+                &city.paving,
+            ),
+            ("curb", &base.curb, &wired.curb, &section.curb, &city.curb),
         ] {
             assert_eq!(
                 wired_mesh.indices.len(),
-                base_mesh.indices.len() + section_mesh.indices.len(),
+                base_mesh.indices.len() + section_mesh.indices.len() + city_mesh.indices.len(),
                 "{label}: the wiring added or dropped geometry"
             );
             let base_counts = per_chunk(base_mesh);
             let wired_counts = per_chunk(wired_mesh);
             let section_counts = per_chunk(section_mesh);
+            let city_counts = per_chunk(city_mesh);
             let chunks: BTreeSet<(i16, i16)> = base_counts
                 .keys()
                 .chain(wired_counts.keys())
                 .chain(section_counts.keys())
+                .chain(city_counts.keys())
                 .copied()
                 .collect();
             for chunk in chunks {
                 let added = wired_counts.get(&chunk).copied().unwrap_or(0) as i64
                     - base_counts.get(&chunk).copied().unwrap_or(0) as i64;
-                let expected = section_counts.get(&chunk).copied().unwrap_or(0) as i64;
+                let expected = section_counts.get(&chunk).copied().unwrap_or(0) as i64
+                    + city_counts.get(&chunk).copied().unwrap_or(0) as i64;
                 assert_eq!(added, expected, "{label} {chunk:?}");
                 if !SLICE.contains(&chunk) {
-                    assert_eq!(added, 0, "{label}: section leaked into {chunk:?}");
+                    assert_eq!(
+                        section_counts.get(&chunk).copied().unwrap_or(0),
+                        0,
+                        "{label}: the slice section leaked into {chunk:?}"
+                    );
                 }
             }
         }
