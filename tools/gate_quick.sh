@@ -45,19 +45,23 @@ MANIFEST="$ROOT_DIR/tools/gate_quick_tests.txt"
 CARGO="${CARGO:-cargo}"
 PYTHON="${PYTHON:-python3}"
 # Denominators for the coverage line, measured on this tree with
-# `cargo test --workspace` (v0.2.6 Wave 3 W1 c300e30 + W4 0602f74 + the Wave 2
-# baseline commits): 766 tests pass and 1 is `#[ignore]`d, so 767 are
-# discovered. tools/gate_full.sh asserts all three exactly, so a stale baseline
-# fails the release gate instead of skewing the percentage.
-FULL_SUITE_DISCOVERED=767
-FULL_SUITE_PASSING=766
+# `cargo test --workspace` (the v0.2.7 release tree): 851 tests pass and 1 is
+# `#[ignore]`d, so 852 are discovered. The +85 over the v0.2.6 766/1/767 come
+# from the D1-D5 district frontage/door suites, the street-section retirement
+# and far-ground tests, the parcelized generator slice census, the host-stable
+# confinement test, and the formerly ignored V repro harness. tools/gate_full.sh
+# asserts all three exactly, so a stale baseline fails the release gate instead
+# of skewing the percentage.
+FULL_SUITE_DISCOVERED=852
+FULL_SUITE_PASSING=851
 FULL_SUITE_IGNORED=1
-# Curated selection size (30.8% of the 766-test suite). tools/gate_quick_tests.txt
+# Curated selection size (27.8% of the 851-test live suite). tools/gate_quick_tests.txt
 # must add up to exactly this, so removing a row fails the gate instead of
 # silently shrinking the selection. 231 -> 235 when the four W1
 # district-compilation tests joined the city_chunks::district_plan::tests:: row,
-# then 235 -> 236 when W4's gta_persist migration test joined that row.
-SELECTION_TOTAL=236
+# then 235 -> 236 when W4's gta_persist migration test joined that row, and
+# 236 -> 237 when the formerly ignored V repro harness became a passing test.
+SELECTION_TOTAL=237
 
 LIST_ONLY=0
 if [[ "${1:-}" == "--list" ]]; then

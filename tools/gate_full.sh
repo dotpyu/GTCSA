@@ -67,16 +67,20 @@ PYTHON="${PYTHON:-python3}"
 OUT_DIR="${GTCSA_GATE_OUT:-${TMPDIR:-/tmp}/gtcsa-gate-full}"
 
 # The live suite on this tree, measured with `cargo test --workspace` on the
-# merged Wave 3/4 tree (W1 c300e30 + W4 0602f74 + the Wave 2 baseline commits):
-# 766 pass, 1 is `#[ignore]`d, 767 are discovered. Wave 2 (83a2f00) had 752/1/753,
-# W1 added four district-compilation tests (756/1/757) and W4 added ten net tests
-# (eleven new names, one renamed, 766/1/767); no test was cut. The assertion
+# v0.2.7 release tree (f26e547 plus the release-prep test fixes): 851 pass, 1 is
+# `#[ignore]`d, 852 are discovered. The v0.2.6 baseline was 766/1/767; the +85
+# come from the D1-D5 district frontage/door suites, the street-section
+# retirement and far-ground tests, the parcelized generator slice census, the
+# host-stable confinement test, and the former V repro harness
+# (`vehicles::registry::tests::v_repro_visible_vehicle_frame`), which now
+# asserts its structural invariants instead of hiding behind `#[ignore]`. The
+# census regeneration test is the only remaining ignore. The assertion
 # below is exact in both directions: a smaller suite means tests were deleted, a
 # larger one means this baseline and the denominator in tools/gate_quick_tests.txt
 # must be raised in the same commit.
-BASE_PASSING=766
+BASE_PASSING=851
 BASE_IGNORED=1
-BASE_DISCOVERED=767
+BASE_DISCOVERED=852
 
 KEEP_GOING=0
 LIST_ONLY=0
