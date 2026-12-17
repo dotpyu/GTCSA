@@ -27,6 +27,7 @@ pub mod massing_proto;
 pub mod pilot;
 pub mod street_net;
 
+use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use engine_core::Aabb;
@@ -614,6 +615,73 @@ impl HkCityStats {
 
 /// Uploaded C2 city.  Hold it beside the map for the lifetime of the renderer;
 /// [`Self::append_world_draws`] feeds the existing frame draw list.
+/// The three derived street surfaces that are not facade families.
+///
+/// They live in `assets/textures/hk_surfaces/` (built by
+/// `tools/fetch_hk_surfaces.py`, hash-verified by `--check`) and are deliberately
+/// kept out of [`FacadeMaterial`]: adding a variant there would shift the 4x4
+/// facade atlas tile order. Each declares its own physical extent, which the
+/// facade packs still do not.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SurfaceMaterial {
+    /// Cast concrete canopy/soffit underside, drip-stained (2.5 m tile).
+    StainedSoffit,
+    /// Patched, lighter asphalt for utility trenches (2.0 m tile).
+    AsphaltRepair,
+    /// Painted/enamelled sheet metal for sign housings and posts (1.0 m tile).
+    AgedEnamel,
+}
+
+impl SurfaceMaterial {
+    pub const ALL: [SurfaceMaterial; 3] =
+        [Self::StainedSoffit, Self::AsphaltRepair, Self::AgedEnamel];
+
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::StainedSoffit => "stained_soffit",
+            Self::AsphaltRepair => "asphalt_repair",
+            Self::AgedEnamel => "aged_enamel",
+        }
+    }
+
+    pub fn dir(self) -> String {
+        format!("assets/textures/hk_surfaces/{}", self.id())
+    }
+
+    /// Declared physical repeat in metres, from `surfaces_manifest.json`.
+    pub const fn metres_per_tile(self) -> f32 {
+        match self {
+            Self::StainedSoffit => 2.5,
+            Self::AsphaltRepair => 2.0,
+            Self::AgedEnamel => 1.0,
+        }
+    }
+
+    pub const fn fallback_rgb(self) -> Vec3 {
+        match self {
+            Self::StainedSoffit => Vec3::new(0.42, 0.41, 0.39),
+            Self::AsphaltRepair => Vec3::new(0.30, 0.30, 0.31),
+            Self::AgedEnamel => Vec3::new(0.55, 0.54, 0.49),
+        }
+    }
+
+    pub const fn roughness(self) -> f32 {
+        match self {
+            Self::StainedSoffit => 0.86,
+            Self::AsphaltRepair => 0.74,
+            Self::AgedEnamel => 0.44,
+        }
+    }
+
+    pub const fn metallic(self) -> f32 {
+        match self {
+            Self::StainedSoffit | Self::AsphaltRepair => 0.0,
+            Self::AgedEnamel => 0.55,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
 pub struct HkCityMap {
     pub chunks: Vec<HkChunkDraw>,
     pub facade_materials: Vec<usize>,
@@ -629,6 +697,11 @@ pub struct HkCityMap {
     pub kit_hlod: Option<(usize, usize)>,
     /// Tiling paving material the ground plate samples with continuous metre UVs.
     pub ground_material: usize,
+    /// Streaming materials for the three derived street surfaces, in
+    /// [`SurfaceMaterial::ALL`] order. Registered but not drawn: the owning
+    /// geometry (soffit, trench repair, enamel signage) lands with the W0
+    /// surface/edge contract, and this index is how that batch binds them.
+    pub surface_materials: Vec<usize>,
     pub stats: HkCityStats,
 }
 
@@ -735,6 +808,51 @@ impl HkCityMap {
 ///   [`hlod_lod_group`], so it is culled below `220 m` and is the only draw
 ///   beyond it.
 ///
+/// One resolved derived-surface pack: the material, its asset directory and
+/// whether the authored directory exists.
+#[derive(Clone, Debug)]
+pub struct SurfaceSource {
+    pub material: SurfaceMaterial,
+    pub dir: PathBuf,
+    pub bound: bool,
+}
+
+impl SurfaceSource {
+    /// QA line for an absent authored pack.  The bind path then receives
+    /// `None`, so [`PbrMaterial::from_dir_streaming`] uses the declared fallback
+    /// colour instead of silently sampling a stale or empty directory.
+    pub fn qa_line(&self) -> Option<String> {
+        (!self.bound).then(|| {
+            format!(
+                "[materials-qa] authored surface missing: {} ({})",
+                self.material.id(),
+                self.dir.display()
+            )
+        })
+    }
+
+    /// Directory handed to the streaming material, or `None` when unbound.
+    pub fn bind_dir(&self) -> Option<&std::path::Path> {
+        self.bound.then_some(self.dir.as_path())
+    }
+}
+
+/// Resolves [`SurfaceMaterial::ALL`] in its fixed registration order.
+pub fn surface_sources() -> Vec<SurfaceSource> {
+    SurfaceMaterial::ALL
+        .into_iter()
+        .map(|material| {
+            let dir = crate::runtime_paths::asset_path(&material.dir());
+            let bound = dir.is_dir();
+            SurfaceSource {
+                material,
+                dir,
+                bound,
+            }
+        })
+        .collect()
+}
+
 /// The four C1 hero chunks are not uploaded: they remain authored geometry.
 pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
     let facade_materials = {
@@ -770,6 +888,41 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
             0.18,
         );
         renderer.add_material(material)
+    };
+
+    // v0.2.7 A2: the three derived street surfaces, registered through the same
+    // streaming path as the facades so they promote on approach. They are not
+    // drawn until the owning geometry lands; `surface_materials` is the index
+    // that batch uses, and the log line keeps an unbound pack visible.
+    let surface_materials = {
+        let mut materials = Vec::with_capacity(SurfaceMaterial::ALL.len());
+        for source in surface_sources() {
+            if let Some(line) = source.qa_line() {
+                eprintln!("{line}");
+            }
+            materials.push(PbrMaterial::from_dir_streaming(
+                &renderer.ctx.device,
+                &renderer.ctx.queue,
+                &renderer.mat_layout,
+                source.bind_dir(),
+                source.material.fallback_rgb(),
+                source.material.roughness(),
+                source.material.metallic(),
+                LOW_MIP_SIZE,
+            ));
+        }
+        let ids = materials
+            .into_iter()
+            .map(|material| renderer.add_streaming_material(material))
+            .collect::<Vec<_>>();
+        println!(
+            "[materials] derived surfaces registered: {} ({:.1}/{:.1}/{:.1} m tiles), unbound until the owning mesh exists",
+            ids.len(),
+            SurfaceMaterial::StainedSoffit.metres_per_tile(),
+            SurfaceMaterial::AsphaltRepair.metres_per_tile(),
+            SurfaceMaterial::AgedEnamel.metres_per_tile()
+        );
+        ids
     };
     let empty_mesh = renderer.add_mesh(GpuMesh::empty(&renderer.ctx.device, "hk_city_empty_lod"));
     let empty_cpu = CpuMesh {
@@ -1014,6 +1167,7 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
         kit_draws,
         kit_hlod,
         ground_material,
+        surface_materials,
         stats,
     }
 }
@@ -1347,6 +1501,7 @@ mod tests {
             kit_draws: Vec::new(),
             kit_hlod: None,
             ground_material: 1,
+            surface_materials: Vec::new(),
             stats: HkCityStats::default(),
         };
         let mut draws = Vec::new();
@@ -1729,5 +1884,58 @@ mod tests {
         assert!(same(&first.paving, &second.paving));
         assert!(same(&first.curb, &second.curb));
         assert!(same(&first.bridge, &second.bridge));
+    }
+}
+
+#[cfg(test)]
+mod surface_registration_tests {
+    use super::*;
+
+    #[test]
+    fn derived_surface_registration_is_ordered_and_reports_missing_packs() {
+        assert_eq!(SurfaceMaterial::ALL.len(), 3);
+        let sources = surface_sources();
+        assert_eq!(
+            sources
+                .iter()
+                .map(|source| source.material.id())
+                .collect::<Vec<_>>(),
+            vec!["stained_soffit", "asphalt_repair", "aged_enamel"],
+            "registration order is the batch index order"
+        );
+        for source in &sources {
+            assert!(
+                source.bound,
+                "{} is missing at {}",
+                source.material.id(),
+                source.dir.display()
+            );
+            assert!(source.qa_line().is_none(), "a bound pack must not warn");
+            assert!(source.bind_dir().is_some());
+            for file in ["albedo.jpg", "normal.jpg", "rough.jpg"] {
+                assert!(
+                    source.dir.join(file).is_file(),
+                    "{} lacks {file}",
+                    source.material.id()
+                );
+            }
+            assert!(source.material.metres_per_tile() > 0.0);
+        }
+
+        // The QA branch: an absent authored pack logs instead of silently
+        // binding an empty directory, and the streamer receives `None` so the
+        // declared fallback colour is used.
+        let absent = SurfaceSource {
+            material: SurfaceMaterial::AgedEnamel,
+            dir: PathBuf::from("assets/textures/hk_surfaces/__absent__"),
+            bound: false,
+        };
+        assert!(absent.bind_dir().is_none());
+        assert_eq!(
+            absent.qa_line().as_deref(),
+            Some(
+                "[materials-qa] authored surface missing: aged_enamel (assets/textures/hk_surfaces/__absent__)"
+            )
+        );
     }
 }
