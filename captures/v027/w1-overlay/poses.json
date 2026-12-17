@@ -1,0 +1,73 @@
+{
+  "doc": "v027_w1_overlay_poses",
+  "slice_id": "hk026:slice:wan_chai:r5_service_east",
+  "note": "Frozen-camera poses for the W1 development overlay. yaw_deg follows the game convention (0 looks along -Z, positive turns west, negative turns east); the frozen W0 contract states hlod_camera.yaw_deg 60.7 as a compass bearing with the note 'looking east-south-east', so every pose here resolves that note to the east direction instead of copying the number. P0 keeps the contract position, pitch and FOV verbatim. P1/P2/P4 are owner-search results: the reticle lands on a named slab at eye height 1.8 m.",
+  "poses": [
+    {
+      "id": "P0_contract_hlod_camera",
+      "pos": [640.0, 1.8, 180.0],
+      "yaw_deg": -93.6,
+      "pitch_deg": 0.0,
+      "fov_deg": 70.0,
+      "chunk": "hk026:chunk:5,1",
+      "contract_ref": "hlod_camera",
+      "note": "Contract position, pitch and FOV kept verbatim; the compass yaw is resolved to the east-south-east direction the contract note names. The reticle returns a chunk 5,1 building face at 1.80 m, not the HLOD handoff, so P1 exists.",
+      "hide": []
+    },
+    {
+      "id": "P1_hlod_handoff",
+      "pos": [656.0, 1.8, 212.0],
+      "yaw_deg": -95.7,
+      "pitch_deg": -0.74,
+      "fov_deg": 76.0,
+      "chunk": "hk026:chunk:5,1",
+      "contract_ref": "hlod_camera",
+      "note": "Same approach as P0 at the same 1.8 m eye height. The reticle lands on the chunk 6,1 HLOD plate at 120.6 m; chunk 6,1 is 152 m from this eye (beyond the 130 m handoff, so it submits its HLOD), chunk 5,1 stays near detail. Hide hlod to reveal the road ribbon under the plate.",
+      "hide": ["hlod"]
+    },
+    {
+      "id": "P2_apron_near_lane",
+      "pos": [668.0, 1.8, 228.0],
+      "yaw_deg": -90.0,
+      "pitch_deg": -15.0,
+      "fov_deg": 76.0,
+      "chunk": "hk026:chunk:5,1",
+      "contract_ref": "hlod_camera",
+      "note": "Pedestrian at the service-street mouth looking east along the near lane. The reticle lands on a 0.14 m plot apron at 6.4 m; hide apron to reveal the 0.105 m asphalt ribbon under it.",
+      "hide": ["apron"]
+    },
+    {
+      "id": "P3_service_east_reverse",
+      "pos": [668.0, 1.8, 228.0],
+      "yaw_deg": 90.0,
+      "pitch_deg": -10.0,
+      "fov_deg": 76.0,
+      "chunk": "hk026:chunk:5,1",
+      "contract_ref": "hlod_camera",
+      "note": "Reverse view of the same slab: the x=640 seam is behind the camera in P2 and in front of it here.",
+      "hide": []
+    },
+    {
+      "id": "P4_block_carriageway_apron",
+      "pos": [598.0, 1.8, 148.0],
+      "yaw_deg": -90.0,
+      "pitch_deg": -15.46,
+      "fov_deg": 76.0,
+      "chunk": "hk026:chunk:4,1",
+      "contract_ref": "hlod_camera",
+      "note": "Inside the frozen slice block, on the contract's claimed carriageway_r5_west. The reticle lands on a 0.14 m lot apron; hide apron and a building box, not the road, is underneath. This discriminates a slab problem from an ownership problem.",
+      "hide": ["apron"]
+    },
+    {
+      "id": "P5_hlod_over_ground",
+      "pos": [660.0, 12.0, 210.0],
+      "yaw_deg": -92.05,
+      "pitch_deg": -4.8,
+      "fov_deg": 76.0,
+      "chunk": "hk026:chunk:5,1",
+      "contract_ref": "hlod_camera",
+      "note": "Twelve-metre eye over the slice block looking into chunk 6,1. The plate is in front of the ground plate here, not of a road, so the same toggle answer is 'ground plate appears, not road'. Keeps the proof honest: not every hidden plate reveals a road.",
+      "hide": ["hlod"]
+    }
+  ]
+}
