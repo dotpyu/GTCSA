@@ -71,8 +71,24 @@ PORT_GRADE_BREAK_TOL_M = 0.05  # a port this close to a control vertex straddles
 # tree is legal by contract while anything else at either level is unexpected.
 W0_WRITE_SET = ("schema.json", "spines.json", "ports.json")
 W0_WRITE_TREE = "districts"
+W0_SURFACE_TREE = "surfaces"
+SURFACE_REQUIRED_FILES = ("index.json", "surfaces.json", "exceptions.json", "material_families.json")
 DISTRICT_REQUIRED_FILE = "district.json"
 DISTRICT_FILE_SUFFIXES = (".json", ".md", ".svg", ".png", ".py")
+
+# v0.2.7 Wave 0 surface ownership (INV-035..039). The slice grid samples the
+# centre of every 1 m cell; a threshold must share at least this much edge.
+SURFACE_GRID_M = 1.0
+THRESHOLD_JOIN_MIN_M = 1.0
+SUPPORT_KINDS_BY_SURFACE = {
+    "carriageway": {"road_slab", "service_slab"},
+    "sidewalk": {"sidewalk_slab", "walk_deck"},
+    "curb_face": {"curb_face"},
+    "threshold": {"sidewalk_slab", "walk_deck"},
+    "service_yard": {"service_slab"},
+    "public_open_space": {"sidewalk_slab", "terrain"},
+    "residual_terrain": {"terrain"},
+}
 
 
 def load(path: Path):
@@ -169,6 +185,107 @@ def rects_touch(r1, r2, tol=0.001):
     return None
 
 
+def polygon_area(poly):
+    return abs(sum(poly[i][0] * poly[(i + 1) % len(poly)][1]
+                   - poly[(i + 1) % len(poly)][0] * poly[i][1]
+                   for i in range(len(poly)))) / 2.0
+
+
+def polygon_bbox(poly):
+    xs = [p[0] for p in poly]
+    zs = [p[1] for p in poly]
+    return min(xs), min(zs), max(xs), max(zs)
+
+
+def point_in_polygon(px, pz, poly, tol=1e-9):
+    on_edge = False
+    inside = False
+    for i in range(len(poly)):
+        x1, z1 = poly[i]
+        x2, z2 = poly[(i + 1) % len(poly)]
+        cross = (px - x1) * (z2 - z1) - (pz - z1) * (x2 - x1)
+        if abs(cross) <= 1e-9 and min(x1, x2) - tol <= px <= max(x1, x2) + tol \
+                and min(z1, z2) - tol <= pz <= max(z1, z2) + tol:
+            on_edge = True
+        if (z1 > pz) != (z2 > pz):
+            x_hit = (x2 - x1) * (pz - z1) / (z2 - z1) + x1
+            if px < x_hit:
+                inside = not inside
+    return inside or on_edge
+
+
+def polygon_within(inner, outer):
+    return all(point_in_polygon(x, z, outer) for x, z in inner)
+
+
+def surface_contains(surface, px, pz):
+    if not point_in_polygon(px, pz, surface.get("polygon_xz", [])):
+        return False
+    return not any(point_in_polygon(px, pz, hole) for hole in surface.get("holes_xz", []))
+
+
+def shared_edge_length(a, b, tol=1e-6):
+    best = 0.0
+    for i in range(len(a)):
+        p, q = a[i], a[(i + 1) % len(a)]
+        for j in range(len(b)):
+            r, s = b[j], b[(j + 1) % len(b)]
+            if abs(p[1] - q[1]) <= tol and abs(r[1] - s[1]) <= tol and abs(p[1] - r[1]) <= tol:
+                best = max(best, min(max(p[0], q[0]), max(r[0], s[0]))
+                           - max(min(p[0], q[0]), min(r[0], s[0])))
+            if abs(p[0] - q[0]) <= tol and abs(r[0] - s[0]) <= tol and abs(p[0] - r[0]) <= tol:
+                best = max(best, min(max(p[1], q[1]), max(r[1], s[1]))
+                           - max(min(p[1], q[1]), min(r[1], s[1])))
+    return max(0.0, best)
+
+
+def rect_intersects_polygon(rect, poly):
+    rx0, rz0, rx1, rz1 = rect
+    for x in (rx0, rx1):
+        for z in (rz0, rz1):
+            if point_in_polygon(x, z, poly):
+                return True
+    bx0, bz0, bx1, bz1 = polygon_bbox(poly)
+    return not (rx1 < bx0 or bx1 < rx0 or rz1 < bz0 or bz1 < rz0)
+
+
+def envelope_contains(envelope, px, pz):
+    if isinstance(envelope, dict):
+        if not point_in_polygon(px, pz, envelope.get("polygon_xz", [])):
+            return False
+        return not any(point_in_polygon(px, pz, hole) for hole in envelope.get("holes_xz", []))
+    return point_in_polygon(px, pz, envelope)
+
+
+def _segments_intersect(a, b, c, d, tol=1e-9):
+    def cross(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    def on(p, q, r):
+        return min(p[0], q[0]) - tol <= r[0] <= max(p[0], q[0]) + tol \
+            and min(p[1], q[1]) - tol <= r[1] <= max(p[1], q[1]) + tol
+    d1, d2 = cross(c, d, a), cross(c, d, b)
+    d3, d4 = cross(a, b, c), cross(a, b, d)
+    if ((d1 > tol and d2 < -tol) or (d1 < -tol and d2 > tol)) \
+            and ((d3 > tol and d4 < -tol) or (d3 < -tol and d4 > tol)):
+        return True
+    return (abs(d1) <= tol and on(c, d, a)) or (abs(d2) <= tol and on(c, d, b)) \
+        or (abs(d3) <= tol and on(a, b, c)) or (abs(d4) <= tol and on(a, b, d))
+
+
+def polygons_touch(a, b):
+    if any(point_in_polygon(x, z, b) for x, z in a):
+        return True
+    if any(point_in_polygon(x, z, a) for x, z in b):
+        return True
+    for i in range(len(a)):
+        p, q = a[i], a[(i + 1) % len(a)]
+        for j in range(len(b)):
+            r, s = b[j], b[(j + 1) % len(b)]
+            if _segments_intersect(p, q, r, s):
+                return True
+    return False
+
+
 class Report:
     def __init__(self):
         self.errors: list[dict] = []
@@ -200,6 +317,8 @@ def main(argv=None):
     parser.add_argument("--plan-dir", type=Path, default=DEFAULT_PLAN)
     parser.add_argument("--fixture", type=Path)
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--grid-step", type=float, default=SURFACE_GRID_M,
+                        help="coverage sample step in metres (default 1.0)")
     args = parser.parse_args(argv)
 
     report = Report()
@@ -1044,11 +1163,26 @@ def main(argv=None):
                 report.require("INV-025", path.is_file(),
                                f"W0 write set: {path.name} must be a regular file")
                 continue
-            if path.name != W0_WRITE_TREE:
+            if path.name not in (W0_WRITE_TREE, W0_SURFACE_TREE):
                 report.error("INV-025", f"unexpected file in the W0 write set: {path.name}")
                 continue
             if not report.require("INV-025", path.is_dir(),
                                   f"W0 write set: {path.name} must be a directory"):
+                continue
+            if path.name == W0_SURFACE_TREE:
+                names = set()
+                for item in sorted(path.iterdir()):
+                    names.add(item.name)
+                    where = f"{W0_SURFACE_TREE}/{item.name}"
+                    if not report.require("INV-025", item.is_file() and not item.is_symlink(),
+                                          f"unexpected entry in the W0 write set: {where} "
+                                          f"(nested directories are not allowed)"):
+                        continue
+                    report.require("INV-025", item.suffix == ".json",
+                                   f"unexpected file type in the W0 write set: {where} (only .json)")
+                report.require("INV-025", names == set(SURFACE_REQUIRED_FILES),
+                               f"{W0_SURFACE_TREE}: expected exactly {list(SURFACE_REQUIRED_FILES)}, found {sorted(names)}")
+                report.stats["surface_contract_files"] = len(names)
                 continue
             for entry in sorted(path.iterdir()):
                 if not report.require("INV-025", entry.is_dir() and not entry.is_symlink(),
@@ -1316,6 +1450,397 @@ def main(argv=None):
                     report.warn(message + f"; pedestrian {edge.get('mode')} resolves it at a landing, "
                                           f"P1/W1 must confirm the landing is authored")
         report.stats["grade_breaks_at_ports"] = breaks
+
+    # v0.2.7 Wave 0 A1 surface ownership: INV-035..INV-039
+    surface_index = surface_detail = surface_exceptions = material_doc = None
+    if not args.fixture:
+        try:
+            surface_index = load(args.plan_dir / W0_SURFACE_TREE / "index.json")
+            surface_detail = load(args.plan_dir / W0_SURFACE_TREE / "surfaces.json")
+            surface_exceptions = load(args.plan_dir / W0_SURFACE_TREE / "exceptions.json")
+            material_doc = load(args.plan_dir / W0_SURFACE_TREE / "material_families.json")
+        except (OSError, json.JSONDecodeError) as exc:
+            report.error("INV-035", f"surface ownership documents unavailable: {exc}")
+
+    if surface_index and surface_detail and surface_exceptions and material_doc:
+        grid_step = max(0.5, float(args.grid_step))
+        so_enums = schema["enums"]
+        allowed_kinds = set(so_enums["surface_ownership_kind"])
+        allowed_families = set(so_enums["material_family"])
+        allowed_support = set(so_enums["support_surface_kind"])
+        allowed_exceptions = set(so_enums["exception_kind"])
+        kind_to_family = material_doc.get("kind_to_family", {})
+        families = material_doc.get("families", {})
+        surfaces = surface_detail.get("surfaces", [])
+        blocks = surface_index.get("blocks", [])
+        junction_aprons = surface_detail.get("junction_aprons", [])
+        thresholds = surface_detail.get("thresholds", [])
+        doors = surface_detail.get("doors", [])
+        so_edges = surface_detail.get("edges", [])
+        owners = surface_index.get("owners", [])
+        supports = surface_index.get("support_surfaces", [])
+        hlod_rows = surface_detail.get("hlod_context", [])
+        street_envelopes = surface_index.get("street_envelopes", [])
+        ids_doc = surface_index.get("ids", {})
+        surface_by_id = {s.get("id"): s for s in surfaces}
+        owner_by_id = {o.get("id"): o for o in owners}
+        support_by_id = {s.get("id"): s for s in supports}
+        door_by_id = {d.get("id"): d for d in doors}
+        so_edge_by_id = {e.get("id"): e for e in so_edges}
+        block_by_id = {b.get("id"): b for b in blocks}
+
+        if inv("INV-035"):
+            report.require("INV-035", surface_index.get("doc") == "surfaces_index",
+                           "surfaces/index.json doc must be surfaces_index")
+            report.require("INV-035", surface_detail.get("doc") == "surfaces",
+                           "surfaces/surfaces.json doc must be surfaces")
+            report.require("INV-035", surface_exceptions.get("doc") == "surface_exceptions",
+                           "surfaces/exceptions.json doc must be surface_exceptions")
+            report.require("INV-035", material_doc.get("doc") == "material_families",
+                           "surfaces/material_families.json doc must be material_families")
+            for doc_name, doc in (("index", surface_index), ("surfaces", surface_detail),
+                                  ("exceptions", surface_exceptions), ("materials", material_doc)):
+                report.require("INV-035", doc.get("contract_revision") == 3,
+                               f"surfaces/{doc_name}: contract_revision must be 3")
+            report.require("INV-035", surface_index.get("ids") == surface_detail.get("ids"),
+                           "index and detail documents must publish the same ID registry")
+            report.require("INV-035", surface_index.get("slice") == surface_detail.get("slice"),
+                           "index and detail documents must publish the same slice")
+            report.require("INV-035", set(kind_to_family) == allowed_kinds,
+                           f"material kind_to_family keys {sorted(kind_to_family)} != {sorted(allowed_kinds)}")
+            report.require("INV-035", set(families) == allowed_families,
+                           f"material families {sorted(families)} != {sorted(allowed_families)}")
+
+            seen_surface_ids = set()
+            for s in surfaces:
+                where = f"surface {s.get('id')}"
+                if not fields(s, schema["required_fields"]["surface"], where, "INV-035"):
+                    continue
+                report.require("INV-035", s["id"] not in seen_surface_ids,
+                               f"{where}: duplicate surface id")
+                seen_surface_ids.add(s["id"])
+                check_enum(s.get("kind"), "surface_ownership_kind", where, "INV-035")
+                check_enum(s.get("exposure"), "surface_exposure", where, "INV-035")
+                check_enum(s.get("level"), "level", where, "INV-035")
+                report.require("INV-035", s.get("owner_id") in owner_by_id,
+                               f"{where}: owner {s.get('owner_id')!r} does not resolve")
+                report.require("INV-035", s.get("material_family") in allowed_families,
+                               f"{where}: material family {s.get('material_family')!r} is not declared")
+                report.require("INV-035", s.get("material_family") == kind_to_family.get(s.get("kind")),
+                               f"{where}: material family does not match kind {s.get('kind')!r}")
+                report.require("INV-035", s.get("support_surface") in support_by_id,
+                               f"{where}: support surface {s.get('support_surface')!r} does not resolve")
+                support = support_by_id.get(s.get("support_surface"))
+                if support:
+                    report.require("INV-035", support.get("kind") in SUPPORT_KINDS_BY_SURFACE.get(s.get("kind"), set()),
+                                   f"{where}: support kind {support.get('kind')!r} cannot carry {s.get('kind')!r}")
+                    report.require("INV-035", support.get("level") == s.get("level"),
+                                   f"{where}: support level {support.get('level')!r} != surface level {s.get('level')!r}")
+                poly = s.get("polygon_xz") or []
+                report.require("INV-035", len(poly) >= 3 and polygon_area(poly) > 0,
+                               f"{where}: polygon_xz needs 3+ points and positive area")
+                src = s.get("source_polygon") or {}
+                report.require("INV-035", isinstance(src.get("ref"), str) and src["ref"].startswith("hk026:"),
+                               f"{where}: source_polygon.ref must be a namespaced source")
+                report.require("INV-035", src.get("polygon_xz") == poly,
+                               f"{where}: source polygon must be the same polygon the surface renders")
+
+            for b in blocks:
+                where = f"block {b.get('id')}"
+                if not fields(b, schema["required_fields"]["block"], where, "INV-035"):
+                    continue
+                check_enum(b.get("district"), "district", where, "INV-035")
+                report.require("INV-035", set(b.get("required_kinds", [])) == allowed_kinds,
+                               f"{where}: every buildable block must require all seven surface kinds")
+                poly = b.get("polygon_xz") or []
+                report.require("INV-035", len(poly) >= 3 and polygon_area(poly) > 0,
+                               f"{where}: block polygon needs 3+ points and positive area")
+                block_surfs = [s for s in surfaces if s.get("block_id") == b.get("id")]
+                report.require("INV-035", bool(block_surfs) or not b.get("buildable"),
+                               f"{where}: a buildable block has no owned surfaces")
+                for s in block_surfs:
+                    report.require("INV-035", polygon_within(s.get("polygon_xz", []), poly),
+                                   f"{where}: surface {s.get('id')} escapes the block polygon")
+                for pid in b.get("parcel_ids", []):
+                    report.require("INV-035", any(p.get("parcel_id") == pid for p in b.get("plot_limits", [])),
+                                   f"{where}: parcel {pid} has no plot limit")
+                present = {s.get("kind") for s in block_surfs}
+                report.require("INV-035", not b.get("buildable") or present == allowed_kinds,
+                               f"{where}: buildable kinds {sorted(present)} do not cover {sorted(allowed_kinds)}")
+                hero = schema["frame"]["hero_envelope_m"]
+                bx0, bz0, bx1, bz1 = polygon_bbox(poly)
+                overlap = not (bx1 <= hero["min"][0] or bx0 >= hero["max"][0]
+                               or bz1 <= hero["min"][2] or bz0 >= hero["max"][2])
+                report.require("INV-035", b.get("hero_control") is False and not overlap,
+                               f"{where}: the slice must sit outside the hero control envelope")
+                report.require("INV-035", polygon_within(poly, [[city_min[0], city_min[2]], [city_max[0], city_min[2]],
+                                                                [city_max[0], city_max[2]], [city_min[0], city_max[2]]]),
+                               f"{where}: block escapes the city envelope")
+
+            hero_controls = surface_index.get("hero_controls", [])
+            hero_expected = {"hk026:chunk:-1,-1", "hk026:chunk:0,-1",
+                             "hk026:chunk:-1,0", "hk026:chunk:0,0"}
+            report.require("INV-035", len(hero_controls) == 4,
+                           f"hero controls must record exactly four chunks, found {len(hero_controls)}")
+            report.require("INV-035", {h.get("chunk_id") for h in hero_controls} == hero_expected,
+                           "hero controls must name the four central hero chunks")
+            for h in hero_controls:
+                report.require("INV-035", h.get("geometry_unchanged") is True
+                               and h.get("surfaces_emitted") is False,
+                               f"hero control {h.get('chunk_id')}: geometry and proposed surfaces must stay unchanged")
+            block_chunks = {c for b in blocks for c in b.get("chunks", [])}
+            expected_nonhero = {c.get("id") for c in chunks} - hero_expected
+            report.require("INV-035", block_chunks == expected_nonhero,
+                           f"chunk coverage is {len(block_chunks)} blocks, expected all {len(expected_nonhero)} non-hero chunks")
+            hero_env = schema["frame"]["hero_envelope_m"]
+            for s in surfaces:
+                bx0, bz0, bx1, bz1 = polygon_bbox(s.get("polygon_xz", []))
+                if not (bx1 <= hero_env["min"][0] or bx0 >= hero_env["max"][0]
+                        or bz1 <= hero_env["min"][2] or bz0 >= hero_env["max"][2]):
+                    report.error("INV-035", f"surface {s.get('id')} enters the hero control envelope")
+                    break
+
+            expected_ids = {
+                "surfaces": sorted(s.get("id") for s in surfaces),
+                "owners": sorted(o.get("id") for o in owners),
+                "parcels": sorted({p for b in blocks for p in b.get("parcel_ids", [])}),
+                "edges": sorted(e.get("id") for e in so_edges),
+                "doors": sorted(d.get("id") for d in doors),
+                "blocks": sorted(b.get("id") for b in blocks),
+                "exceptions": sorted(e.get("id") for e in surface_exceptions.get("exceptions", [])),
+            }
+            for key, expected in expected_ids.items():
+                report.require("INV-035", ids_doc.get(key) == expected,
+                               f"ids.{key} does not match the records ({len(expected)} expected)")
+
+            # A 1 m grid over each block: no uncovered cell and no anonymous
+            # residual paving inside a claimed street envelope.
+            grid_uncovered = 0
+            grid_fallback = 0
+            for b in blocks:
+                poly = b.get("polygon_xz") or []
+                if len(poly) < 3:
+                    continue
+                bx0, bz0, bx1, bz1 = polygon_bbox(poly)
+                uncovered, anonymous = [], []
+                block_surfs = [s for s in surfaces if s.get("block_id") == b.get("id")]
+                envelopes = b.get("walkable_envelopes", [])
+                x = bx0 + grid_step * 0.37
+                while x < bx1:
+                    z = bz0 + grid_step * 0.37
+                    while z < bz1:
+                        if point_in_polygon(x, z, poly):
+                            hits = [s for s in block_surfs if surface_contains(s, x, z)]
+                            if not hits:
+                                uncovered.append((round(x, 2), round(z, 2)))
+                            else:
+                                in_envelope = any(envelope_contains(e, x, z) for e in envelopes)
+                                if in_envelope and all(s.get("kind") == "residual_terrain" for s in hits):
+                                    anonymous.append((round(x, 2), round(z, 2)))
+                        z += grid_step
+                    x += grid_step
+                report.require("INV-035", not uncovered,
+                               f"{b.get('id')}: {len(uncovered)} uncovered block cells, first {uncovered[:4]}")
+                report.require("INV-035", not anonymous,
+                               f"{b.get('id')}: {len(anonymous)} walkable street cells render as residual terrain, "
+                               f"first {anonymous[:4]}")
+                grid_uncovered += len(uncovered)
+                grid_fallback += len(anonymous)
+                report.stats["surface_kinds"] = sorted({s.get("kind") for s in surfaces})
+                report.stats["surfaces"] = len(surfaces)
+                report.stats["surface_owners"] = len(owners)
+            report.stats["unowned_cells"] = grid_uncovered
+            report.stats["fallback_cells"] = grid_fallback
+
+            for row in hlod_rows:
+                where = f"hlod {row.get('id')}"
+                if not fields(row, schema["required_fields"]["hlod_context"], where, "INV-035"):
+                    continue
+                src = surface_by_id.get(row.get("source_surface_id"))
+                report.require("INV-035", src is not None,
+                               f"{where}: source surface {row.get('source_surface_id')!r} does not resolve")
+                if src:
+                    report.require("INV-035", row.get("polygon_xz") == src.get("polygon_xz"),
+                                   f"{where}: far ground must reuse the source surface polygon, not a strip")
+                    report.require("INV-035", (row.get("holes_xz") or []) == (src.get("holes_xz") or []),
+                                   f"{where}: far ground must reuse the source surface holes")
+                    report.require("INV-035", row.get("material_family") == src.get("material_family"),
+                                   f"{where}: far material must match the source surface family")
+            all_surface_ids = {s.get("id") for s in surfaces}
+            report.require("INV-035", {row.get("source_surface_id") for row in hlod_rows} == all_surface_ids,
+                           "hlod_context must contain exactly one row per owned surface")
+            report.require("INV-035", not any("strip" in str(row.get("id", "")).lower() for row in hlod_rows),
+                           "hlod_context must not author parallel context strips")
+
+        if inv("INV-036"):
+            for b in blocks:
+                poly = b.get("polygon_xz") or []
+                if len(poly) < 3:
+                    continue
+                bx0, bz0, bx1, bz1 = polygon_bbox(poly)
+                double = []
+                block_surfs = [s for s in surfaces if s.get("block_id") == b.get("id")]
+                x = bx0 + grid_step * 0.37
+                while x < bx1:
+                    z = bz0 + grid_step * 0.37
+                    while z < bz1:
+                        if point_in_polygon(x, z, poly):
+                            owners_here = {s.get("owner_id") for s in block_surfs
+                                           if s.get("exposure") == "exposed" and surface_contains(s, x, z)}
+                            if len(owners_here) > 1:
+                                double.append((round(x, 2), round(z, 2), sorted(owners_here)))
+                        z += grid_step
+                    x += grid_step
+                report.require("INV-036", not double,
+                               f"{b.get('id')}: {len(double)} cells expose two owners at the same level, "
+                               f"first {double[:3]}")
+
+        if inv("INV-037"):
+            for t in thresholds:
+                where = f"threshold {t.get('id')}"
+                if not fields(t, schema["required_fields"]["threshold"], where, "INV-037"):
+                    continue
+                surface = surface_by_id.get(t.get("surface_id"))
+                sidewalk = surface_by_id.get(t.get("joins_sidewalk"))
+                door = door_by_id.get(t.get("door_id"))
+                report.require("INV-037", surface is not None and surface.get("kind") == "threshold",
+                               f"{where}: surface does not resolve to a threshold")
+                report.require("INV-037", sidewalk is not None and sidewalk.get("kind") == "sidewalk",
+                               f"{where}: joins_sidewalk does not resolve to a sidewalk")
+                report.require("INV-037", door is not None, f"{where}: door does not resolve")
+                if surface and sidewalk:
+                    report.require("INV-037", surface.get("block_id") == sidewalk.get("block_id"),
+                                   f"{where}: threshold and sidewalk must belong to one block")
+                    report.require("INV-037", surface.get("level") == sidewalk.get("level") == t.get("level"),
+                                   f"{where}: threshold, sidewalk and record must share one level")
+                    joined = shared_edge_length(surface.get("polygon_xz", []), sidewalk.get("polygon_xz", []))
+                    touching = polygons_touch(surface.get("polygon_xz", []), sidewalk.get("polygon_xz", []))
+                    report.require("INV-037", joined >= THRESHOLD_JOIN_MIN_M or touching,
+                                   f"{where}: threshold is not joined to its sidewalk "
+                                   f"(shared edge {joined:.2f} m, minimum {THRESHOLD_JOIN_MIN_M} m)")
+                if door and surface:
+                    report.require("INV-037", door.get("approach_surface_id") == surface.get("id"),
+                                   f"{where}: door approach surface does not resolve back to this threshold")
+                    report.require("INV-037", door.get("level") == surface.get("level"),
+                                   f"{where}: door and threshold levels disagree")
+                    if door.get("cross_chunk"):
+                        from_chunk = door.get("reached_from_chunk")
+                        if from_chunk in {c.get("id") for c in chunks} and door.get("chunk") in {c.get("id") for c in chunks}:
+                            from_row = next(c for c in chunks if c.get("id") == from_chunk)
+                            to_row = next(c for c in chunks if c.get("id") == door.get("chunk"))
+                            boundary = 128.0 * max(from_row["coord"][0], to_row["coord"][0])
+                            report.require("INV-037", from_row["coord"] != to_row["coord"]
+                                           and abs(door.get("boundary_x_m", 0) - boundary) <= 0.01,
+                                           f"{where}: cross-chunk door must name the x={boundary} chunk boundary")
+                        report.require("INV-037", door.get("reached_from_chunk") != door.get("chunk"),
+                                       f"{where}: cross-chunk door cannot be reached from its own chunk")
+
+        if inv("INV-038"):
+            apron_ids = set()
+            for b in blocks:
+                block_poly = b.get("polygon_xz") or []
+                plots = {p.get("parcel_id"): p.get("polygon_xz", []) for p in b.get("plot_limits", [])}
+                for plot in b.get("plot_limits", []):
+                    report.require("INV-038", polygon_area(plot.get("polygon_xz", []) or [[0, 0]]) > 0,
+                                   f"{b.get('id')}: plot limit for {plot.get('parcel_id')} has no area")
+                    report.require("INV-038", polygon_within(plot.get("polygon_xz", []), block_poly),
+                                   f"{b.get('id')}: plot limit for {plot.get('parcel_id')} escapes the block")
+                for apron in b.get("aprons", []):
+                    where = f"apron {apron.get('id')}"
+                    report.require("INV-038", apron.get("id") not in apron_ids, f"{where}: duplicate apron id")
+                    apron_ids.add(apron.get("id"))
+                    plot = plots.get(apron.get("parcel_id"))
+                    report.require("INV-038", plot is not None,
+                                   f"{where}: parcel {apron.get('parcel_id')!r} has no plot limit")
+                    poly = apron.get("polygon_xz") or []
+                    report.require("INV-038", len(poly) >= 3 and polygon_area(poly) > 0,
+                                   f"{where}: apron polygon needs 3+ points and positive area")
+                    if plot:
+                        report.require("INV-038", polygon_within(poly, plot),
+                                       f"{where}: apron extends beyond its plot limit")
+                    report.require("INV-038", polygon_within(poly, block_poly),
+                                   f"{where}: apron escapes the slice block")
+            intersections = set()
+            for j in junction_aprons:
+                where = f"junction apron {j.get('id')}"
+                if not fields(j, schema["required_fields"]["junction_apron"], where, "INV-038"):
+                    continue
+                report.require("INV-038", j.get("built_once") is True, f"{where}: must be built once")
+                report.require("INV-038", j.get("intersection_id") not in intersections,
+                               f"{where}: a second apron is authored for {j.get('intersection_id')!r}")
+                intersections.add(j.get("intersection_id"))
+                surface = surface_by_id.get(j.get("surface_id"))
+                report.require("INV-038", surface is not None and surface.get("kind") == "carriageway",
+                               f"{where}: surface must resolve to a carriageway surface")
+                if surface:
+                    report.require("INV-038", surface.get("polygon_xz") == j.get("polygon_xz"),
+                                   f"{where}: apron polygon must equal its surface polygon")
+                report.require("INV-038", len(j.get("support_edge_ids", [])) >= 2,
+                               f"{where}: a junction apron joins at least two edges")
+                for eid in j.get("support_edge_ids", []):
+                    report.require("INV-038", eid in edge_by_id or eid in so_edge_by_id,
+                                   f"{where}: support edge {eid!r} does not resolve")
+                for b in blocks:
+                    if polygon_within(j.get("polygon_xz", []), b.get("polygon_xz", [])):
+                        break
+                else:
+                    report.error("INV-038", f"{where}: apron escapes every slice block")
+
+        if inv("INV-039"):
+            wire_names = {d["id"].split(":")[-1] for d in districts}
+            district_sites = set()
+            for d in districts:
+                root = args.plan_dir / W0_WRITE_TREE / d["id"].split(":")[-1] / "district.json"
+                if root.is_file():
+                    doc = load(root)
+                    district_sites |= {p.get("id") for p in doc.get("parcels", [])}
+                    district_sites |= {o.get("id") for o in doc.get("open_space", [])}
+            district_sites |= {c.get("id") for c in chunks}
+            district_area = {}
+            for d in districts:
+                rects = [rect_of(e) for e in d.get("envelopes", [])]
+                district_area[d["id"].split(":")[-1]] = sum(max(0.0, r[2] - r[0]) * max(0.0, r[3] - r[1])
+                                                            for r in rects)
+            for e in surface_exceptions.get("exceptions", []):
+                where = f"exception {e.get('id')}"
+                if not fields(e, schema["required_fields"]["exception"], where, "INV-039"):
+                    continue
+                check_enum(e.get("kind"), "exception_kind", where, "INV-039")
+                report.require("INV-039", isinstance(e.get("reason"), str) and len(e["reason"].strip()) >= 20,
+                               f"{where}: reason must be explicit")
+                report.require("INV-039", isinstance(e.get("reviewer"), str) and len(e["reviewer"].strip()) >= 3,
+                               f"{where}: reviewer must be named")
+                report.require("INV-039", isinstance(e.get("reviewed_at"), str) and len(e["reviewed_at"]) >= 10,
+                               f"{where}: reviewed_at must be dated")
+                report.require("INV-039", e.get("bounded") is True and e.get("blanket") is False,
+                               f"{where}: a named bounded exception is required, not a blanket waiver")
+                report.require("INV-039", e.get("status") == "active", f"{where}: status must be active")
+                report.require("INV-039", e.get("site") in district_sites,
+                               f"{where}: site {e.get('site')!r} is not a real district parcel, open space or chunk")
+                report.require("INV-039", set(e.get("districts", [])) <= wire_names and bool(e.get("districts")),
+                               f"{where}: districts must name one or more wire districts")
+                extent = e.get("extent") or {}
+                poly = extent.get("polygon_xz") or []
+                report.require("INV-039", len(poly) >= 3 and polygon_area(poly) > 0,
+                               f"{where}: extent polygon needs 3+ points and positive area")
+                measured = polygon_area(poly) if len(poly) >= 3 else 0.0
+                declared = extent.get("area_m2", -1)
+                report.require("INV-039", isinstance(declared, (int, float))
+                               and abs(measured - declared) <= max(1.0, measured * 0.01),
+                               f"{where}: declared area {declared} != measured {measured:.1f} m2")
+                report.require("INV-039", all(city_min[0] <= x <= city_max[0] and city_min[2] <= z <= city_max[2]
+                                              for x, z in poly),
+                               f"{where}: extent escapes the city envelope")
+                for name in e.get("districts", []):
+                    report.require("INV-039", measured < district_area.get(name, 0.0),
+                                   f"{where}: extent covers the whole {name} district")
+                for s in surfaces:
+                    src = s.get("source_polygon") or {}
+                    if src.get("ref") == e.get("id"):
+                        report.require("INV-039", polygon_within(s.get("polygon_xz", []), poly),
+                                       f"{where}: surface {s.get('id')} escapes the exception extent")
+            report.stats["exceptions"] = len(surface_exceptions.get("exceptions", []))
+            report.stats["hlod_context"] = len(hlod_rows)
 
     # Summary stats
     report.stats.update({
