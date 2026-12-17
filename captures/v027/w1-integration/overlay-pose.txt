@@ -20,4 +20,4 @@
 [v027-pick] pose=P5_hlod_over_ground hide=none chunk=hk026:chunk:6,1 owner=hlod_plate group=hlod mesh=hk_chunk_6_1_hlod lod=2 elev=0.240 surface=- parcel=- edge=- support=[plate=0.00 supported_at_hit=true]
 [v027-pick] pose=P5_hlod_over_ground hide=hlod chunk=hk026:chunk:6,1 owner=ground_plate group=ground mesh=hk_city_expansion_ground lod=0 elev=-0.050 surface=- parcel=- edge=- support=[plate=0.00 supported_at_hit=true]
 [v027-c1] pose=P5_hlod_over_ground hidden=hlod before=hlod_plate/hlod after=ground_plate/ground chunk=hk026:chunk:6,1 conclusion=ground plate appears, not road: owner=ground_plate
-[v027-overlay] wrote 10 captures to /tmp/v027-overlay-final2
+[v027-overlay] wrote 10 captures to /tmp/v027-overlay-final3
