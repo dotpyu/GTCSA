@@ -1,14 +1,16 @@
-# Admiralty (D3) — v0.2.6 Wave 3 detail submission
+# Admiralty (D3) — v0.2.7 Wave 2 compliance submission
 
-- Branch: `v026/w3-d3-admiralty`, cut from `5d4e42f47e202809594ef758c18589cfd44e5682`
-  (W2 integration bundle; prerequisite `a900c85` fetched from `origin/trae/v026-wave1`).
-  D4 `v026/w3-d4-wan-chai` (`7fbf05a`) is merged in so the U1 east approach exists.
+- Branch: `v027/w2-d3-admiralty`, cut from `v027/w1-integration-2` =
+  `f3c4ca411d1c57b20c4eefe9045d1708f21e6ea3`.
 - Directory: `assets/maps/hk_downtown/plan_v026/districts/admiralty/`
-- Gate: detail. All 8 owned chunks carry a role, W3 recipe ids, door counts, above-grade
-  links and a per-chunk cost row. No shared JSON, Rust, `main.rs` or gate script is edited.
-- Environment: no `/dev/dri`, no `vulkaninfo`, no Vulkan/GPU, no engine run. Every image in
-  `captures/v026/admiralty/` is a CPU vector greybox, never an engine frame and never a
-  rendered clearance pass.
+- Gate: detail. Minimal gate only: `tools/validate_plan_v026.py`,
+  `tools/export_plan_v026.py --check` and `verify.py`. No `gate_release`, no tag.
+- Writes are confined to this directory. No shared JSON, `spines.json`, `ports.json`,
+  `surfaces/`, Rust, `main.rs`, gate script or `captures/v027/walks/` edit.
+- Environment: no `/dev/dri`, no `vulkaninfo`, no Vulkan/GPU, no engine run. Evidence here is
+  structural CPU data; engine captures are skipped.
+- Sections 1-15 keep the v0.2.6 W3 detail record. Section 16 is the v0.2.7 Wave 2 compliance
+  audit and the before/after metrics the generator should consume.
 
 ## 1. Reference protocol — kickoff and handoff (plan line 24)
 
@@ -274,8 +276,23 @@ stations in section 7 (`d3_u1_drive`) at 14.1 m.
 
 ## 12. Local verification
 
-`python3 verify.py` runs **205 checks, 0 failed**: the original 100-check contract baseline
-plus 105 new checks. New checks assert:
+`python3 verify.py` runs **593 checks, 0 failed**. The original 205 v0.2.6 checks still pass;
+the v0.2.7 additions assert:
+
+- every one of the 8 chunks and 5 authored parcels has a compliance row against
+  `surfaces/surfaces.json`;
+- every frontage band names its deck, lies on the parcel face, joins a same-level A1
+  sidewalk (or the declared P1 arcade link) and has a door/contract entrance;
+- 27 door sockets (18 authored + 9 generic) are all same-level, with the only arcade door on
+  the P1 landing at +7.1 m;
+- the legacy 113 wrong-level samples recompute exactly (70 inside D3, 43 in chunk `0,1`
+  outside D3), and the deck-aware path recomputes to 0;
+- the fallback after value recomputes to 0 over the D3 walk cells using the A1 surface
+  contract, while the 48.49% / 2,448-cell baseline matches the W0 walk metric;
+- the three X1 support records and four level-changing edges are byte-identical to
+  `spines.json` by canonical SHA-256, with the 6.35 / 5.80 / 12.80 m clearances unchanged.
+
+The v0.2.6 list below is retained for history. New checks assert:
 
 - `district.json#ports[]` copy equals `ports.json` for `status`, `signed_by`, `signed_at`,
   `pos`, `tangent`, `yaw_deg`, `grade_pct` and `clear_width_m`/`width_m` (F2);
@@ -323,3 +340,145 @@ committed to the repository.
 - W3: publish the sign-emission control needed by P5 and the real-frame precision poses.
 - W1/W4: the W3 recipe heights (crescent 46 m, stepped 34 m, perforated 52 m, service 30 m)
   are detail-gate proposals; they do not move any footprint, port, level or clearance.
+
+## 16. v0.2.7 Wave 2 — D3 compliance against the A1 surface contract
+
+Base `v027/w1-integration-2` = `f3c4ca411d1c57b20c4eefe9045d1708f21e6ea3`. The v0.2.7
+`docs/v0.2.7-surface-ownership.md` contract already owns every 1 m cell: D3 has 8 blocks,
+159 surfaces, 26 owners, 7 thresholds, 7 ground doors, `unowned_cells=0`, `fallback_cells=0`.
+This wave audits D3's own data against that contract and fixes only the district inputs.
+
+### 16.1 Audit rule
+
+| field | rule applied to every parcel and chunk |
+|---|---|
+| frontage edge | the band must lie on the parcel face and join a same-level owned sidewalk or the declared P1 arcade link |
+| build-to | `build_to_offset_m = 0.0`; the measured setback is a declared threshold apron, not anonymous ground |
+| support level | every band and door names `deck` + `deck_y_m`; top decks are `ground` 0.1, `arcade` 7.1, `upper` 14.1 |
+| recipe | must be a W3 kit id (`crescent_podium`, `stepped_terrace`, `perforated_megablock`, `recessed_service_base`) |
+| door socket | on the parcel face, `same_level=true`, with a sidewalk surface plus threshold/forecourt |
+| party wall | shared edge, or an explicit detached reason with a measured gap |
+
+### 16.2 Per-chunk compliance (8 rows)
+
+`A1 buildable` is read from `surfaces.json`; `auth/generic` counts authored parcels and
+generic masses. `band m` is the chunk's declared frontage length (authored + generic);
+`served` is the same length after the fix; `doors/sockets` are chunk detail doors versus
+same-level sockets assigned to that chunk; `wrong-level` is legacy -> deck-aware samples.
+
+| chunk | disposition | A1 buildable | auth/generic | recipes | decks | band m | served m | doors/sockets | wrong-level | result |
+|---|---|---:|---:|---|---|---:|---:|---:|---:|---|
+| `1,-2` | reworked | False | 0/2 | stepped_terrace x1, recessed_service_base x1 | ground | 102.8 | 102.8 | 2/2 | 0 -> 0 | pass, A1 flag |
+| `2,-2` | excluded | False | 0/0 | - | ground | 0.0 | 0.0 | 0/0 | 0 -> 0 | excluded by contract |
+| `1,-1` | reworked | True | 2/1 | crescent_podium x1, recessed_service_base x2 | ground | 117.3 | 117.3 | 10/10 | 0 -> 0 | pass |
+| `2,-1` | reworked | True | 0/2 | perforated_megablock x1, recessed_service_base x1 | ground | 80.4 | 80.4 | 2/2 | 0 -> 0 | pass |
+| `1,0` | reworked | False | 0/2 | crescent_podium x1, recessed_service_base x1 | ground | 46.5 | 46.5 | 2/2 | 29 -> 0 | pass, A1 flag |
+| `2,0` | reworked | True | 1/0 | stepped_terrace x1 | ground | 30.0 | 30.0 | 3/3 | 0 -> 0 | pass |
+| `1,1` | reworked | True | 1/1 | stepped_terrace x1, recessed_service_base x1 | ground | 86.8 | 86.8 | 5/5 | 41 -> 0 | pass |
+| `2,1` | reworked | True | 1/1 | crescent_podium x1, recessed_service_base x1 | ground, arcade | 178.6 | 178.6 | 3/3 | 0 -> 0 | pass |
+
+Two chunks are flagged, not hidden: A1 sets `buildable=false` for `1,-2` and `1,0` while D3
+still carries 2 generic masses each. The flag is `a1_buildable_false_conflicts_with_reworked_massing`
+and blocker D3-B1 asks A1 to derive buildable from eligible land, not authored-parcel count.
+
+### 16.3 Per-parcel compliance (5 rows)
+
+| parcel | chunk | recipe | support | band m | doors/sockets | nearest gap m | result |
+|---|---|---|---:|---:|---:|---:|---|
+| `north_commercial_block` | `1,-1` | `crescent_podium` | ground 0.1 | 54.0 | 6/6 | 8.0 | pass |
+| `north_service_podium` | `1,-1` | `recessed_service_base` | ground 0.1 | 48.0 | 3/3 | 8.0 | pass |
+| `x1_east_block` | `2,0` | `stepped_terrace` | ground 0.1 | 30.0 | 3/3 | 6.0 | pass |
+| `rounded_corner_tower` | `2,1` | `crescent_podium` | ground 0.1 + arcade 7.1 | 130.0 | 2/2 | 6.0 | pass |
+| `south_commercial_block` | `1,1` | `stepped_terrace` | ground 0.1 | 38.0 | 4/4 | 102.956 | pass |
+
+**Frontage corrections.** `x1_east_block` no longer claims `hk026:edge:U1` at +14.1 m as a
+walk frontage; that is recorded as `visual_adjacency_on`. Its walk frontage is the real
+ground sidewalk `hk026:surface:admiralty:2_0:sidewalk:2`. The rounded tower keeps two ground
+sidewalk bands plus one arcade band on the P1 landing (`hk026:link:adm_p1_east_arcade`,
++7.1 m). Every band names its deck and its measured setback (0.49-31.15 m) is a declared
+threshold apron; no band is anonymous ground.
+
+**Party walls.** No authored parcel shares an edge. The measured gaps are 8 m (north
+commercial/service) and 6 m (x1 east/rounded tower); both are declared service gaps. The
+south block is 102.956 m from its nearest neighbour. Generic masses have no published
+footprint, so their party walls remain unresolved (D3-B2), not silently counted as zero.
+
+**Door sockets.** 27 doors = 18 authored + 9 generic, all `same_level=true`. 18 sockets sit
+on parcel faces with a band id; 9 generic sockets are proxy records on the chunk's owned
+sidewalk. The only above-grade door is
+`adm:door:rounded_tower:arcade` at `(306, 7.1, 132)` on the P1 arcade landing.
+
+### 16.4 X1 freeze proof
+
+Canonical JSON SHA-256 of the frozen `spines.json` records:
+
+| record | SHA-256 | level | top m | mask |
+|---|---|---|---:|---|
+| `hk026:crossing:X1` | `24666a9d437073dbecc2c950447cc0565ef8d90e87e4fb512369c07415db8d7c` | - | - | no implicit turn |
+| `hk026:edge:x1_freight` | `385d78d153aed4ab959df8281dc06f861b3fbe1d725cde841f2fc50f3062a100` | ground | 0.10 | vehicle |
+| `hk026:edge:P1` | `73b63859c01497e9e1cb315016993fb62155608aa60ccbe6e5a16746cab03146` | arcade | 7.10 | pedestrian |
+| `hk026:edge:U1` | `d66db26229cceb58856f95517ab81dccec3bb39a4d3719ccf521737eefba7c0a` | upper | 14.10 | vehicle |
+| `hk026:edge:p1_stair_west` | `a66789af77eb09730c1559af2c05293d4b5c107da90ced0b8d798a954b2009c0` | stair | 0.10 -> 7.10 | pedestrian |
+| `hk026:edge:p1_stair_east` | `7b9a4738dd608642f14c51584feb9d11325adeb05afb878b5229f1cba2bcbe55` | stair | 7.10 -> 0.10 | pedestrian |
+| `hk026:edge:u1_ramp_west` | `fcca3a4623ca3eb741805dc6188107f74587942448c5c033facd8c6234d3f827` | ramp | 0.10 -> 14.10 | vehicle |
+| `hk026:edge:u1_ramp_east` | `cd4ec6bc5b7be0da664d3babd978ecbaabc999e58948a22d91061e966c868921` | ramp | 14.10 -> 0.10 | vehicle |
+
+Whole-file `spines.json` SHA-256 is
+`acaf1c90a18690c368721fc20abe10dd90dd472719d91701a8e3e8f6ad3f2390`; no spine, port,
+surface or level value is edited. The 6.35 m (P1 over x1_freight), 5.80 m (U1 over P1) and
+12.80 m (U1 over x1_freight) clearances still recompute. The four level edges above are the
+only level changes; D3's walk and drive paths use them and nothing else.
+
+### 16.5 Before / after metrics
+
+| metric | before | after | evidence |
+|---|---:|---:|---|
+| authored frontage served (m) | 0.0 / 300.0 | 300.0 / 300.0 | `v027.frontage_bands` |
+| blank runs (authored bands) | 7 | 0 | same |
+| longest blank (m) | 54.0 | 0.0 | same |
+| walk fallback cells / pct | 2,448 / 48.49% | 1,872 cells / 0.00% | W0 walk metric -> A1 point-in-polygon recompute |
+| wrong-level samples | 113 (70 D3 + 43 outside) | 0 | legacy XZ-nearest -> deck-aware walk legs |
+| road samples in the legacy walk | 213 | 213 | resampled at 2 m |
+| distinct silhouettes | 5 | 10 | v0.2.6 recipe targets, unchanged |
+| chunks audited | 0 | 8 | `v027.chunk_compliance` |
+| same-level door sockets | 0 | 27 | 18 authored + 9 generic |
+
+The external W0 walk row remains 3,584 m eligible / 790 m covered / 22.04% served because it
+samples five chunks including `(0,1)` outside D3. The authored-band row is the D3-owned
+contract and is the one the generator should consume. The 48.49% fallback is a v024
+classification; the 0.00% after value is recomputed from the A1 surface contract, not asserted.
+
+### 16.6 Walk-path correction
+
+The W0 walk `captures/v027/walks/d3_admiralty_arcade_deck.json` starts in chunk `(0,1)`
+outside D3 and jumps from U1 +14.1 m to P1 +7.1 m at station 24-25 with no stair or ramp.
+That single jump plus the U1 samples mapped to ground lanes produces the legacy 113. D3's
+own `v027.walk_paths` keep the decks separate:
+
+| path | decks | legal level changes | note |
+|---|---|---|---|
+| `d3_x1_walk_loop` (415.73 m) | ground 0.1, arcade 7.1 | `p1_stair_east`, `p1_stair_west` | lower X1 -> arcade -> lower X1 |
+| `d3_u1_drive` (340.54 m) | upper 14.1 | none inside D3; access ramps outside | U1 stays one deck |
+
+Every walk leg names a deck and a surface; 6 ground/arcade legs have equal end levels, and
+the only level-changing legs are the two frozen stairs. The deck-aware recomputation is 0.
+
+### 16.7 Blockers for the generator
+
+| id | blocker | evidence | request |
+|---|---|---|---|
+| D3-B1 | A1 marks `1,-2` and `1,0` `buildable=false` while D3 carries 2 generic masses each | `surfaces.json` block flags; `chunk_detail.masses` | derive buildable from eligible land, not authored-parcel count; no D3 footprint change |
+| D3-B2 | generic masses have no published footprint | 9 proxy door sockets on block sidewalks | W1 publish mass footprints so D3 replaces proxy sockets with parcel faces |
+| D3-B3 | the W0 D3 walk changes level off-stair/ramp and starts outside D3 | stations 24-25; 113 legacy samples (43 outside) | regenerate from `v027.walk_paths`; U1 and P1 stay separate |
+| D3-B4 | A1 publishes one ground door per parcel-chunk and drops the authored upper-deck door | 7 contract doors, all ground; arcade door is district-only | consume `v027.door_sockets`; keep the +7.1 m arcade door |
+
+### 16.8 Verification
+
+```sh
+python3 tools/validate_plan_v026.py          # result OK, one pre-existing grade-break warning
+python3 tools/export_plan_v026.py --check    # 11 vectors byte-identical
+python3 verify.py                            # 593 checks, 0 failed
+```
+
+No `gate_release`, tag, engine run or GPU capture is produced. `verify.py` output is stored
+alongside the bundle at handoff.

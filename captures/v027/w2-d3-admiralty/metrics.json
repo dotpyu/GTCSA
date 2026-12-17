@@ -1,0 +1,470 @@
+{
+ "base_branch": "v027/w1-integration-2",
+ "base_commit": "f3c4ca411d1c57b20c4eefe9045d1708f21e6ea3",
+ "branch": "v027/w2-d3-admiralty",
+ "chunk_compliance": [
+  {
+   "chunk": "hk026:chunk:1,-2",
+   "compliance": "pass",
+   "disposition": "reworked",
+   "door_sockets": 2,
+   "doors": 2,
+   "eligible_frontage_m": 102.836,
+   "fallback_cells_after": 0,
+   "flags": [
+    "a1_buildable_false_conflicts_with_reworked_massing",
+    "generic_mass_footprint_unpublished"
+   ],
+   "frontage_bands": 1,
+   "same_level_door_sockets": 2,
+   "served_frontage_m": 102.836,
+   "surface_buildable": false,
+   "wrong_level_samples_after": 0,
+   "wrong_level_samples_before": 0
+  },
+  {
+   "chunk": "hk026:chunk:2,-2",
+   "compliance": "excluded_by_contract",
+   "disposition": "excluded",
+   "door_sockets": 0,
+   "doors": 0,
+   "eligible_frontage_m": 0,
+   "fallback_cells_after": 0,
+   "flags": [
+    "waterfront_reservation"
+   ],
+   "frontage_bands": 0,
+   "same_level_door_sockets": 0,
+   "served_frontage_m": 0,
+   "surface_buildable": false,
+   "wrong_level_samples_after": 0,
+   "wrong_level_samples_before": 0
+  },
+  {
+   "chunk": "hk026:chunk:1,-1",
+   "compliance": "pass",
+   "disposition": "reworked",
+   "door_sockets": 10,
+   "doors": 10,
+   "eligible_frontage_m": 117.301,
+   "fallback_cells_after": 0,
+   "flags": [
+    "generic_mass_footprint_unpublished"
+   ],
+   "frontage_bands": 3,
+   "same_level_door_sockets": 10,
+   "served_frontage_m": 117.301,
+   "surface_buildable": true,
+   "wrong_level_samples_after": 0,
+   "wrong_level_samples_before": 0
+  },
+  {
+   "chunk": "hk026:chunk:2,-1",
+   "compliance": "pass",
+   "disposition": "reworked",
+   "door_sockets": 2,
+   "doors": 2,
+   "eligible_frontage_m": 80.407,
+   "fallback_cells_after": 0,
+   "flags": [
+    "generic_mass_footprint_unpublished"
+   ],
+   "frontage_bands": 1,
+   "same_level_door_sockets": 2,
+   "served_frontage_m": 80.407,
+   "surface_buildable": true,
+   "wrong_level_samples_after": 0,
+   "wrong_level_samples_before": 0
+  },
+  {
+   "chunk": "hk026:chunk:1,0",
+   "compliance": "pass",
+   "disposition": "reworked",
+   "door_sockets": 2,
+   "doors": 2,
+   "eligible_frontage_m": 46.527,
+   "fallback_cells_after": 0,
+   "flags": [
+    "a1_buildable_false_conflicts_with_reworked_massing",
+    "generic_mass_footprint_unpublished"
+   ],
+   "frontage_bands": 1,
+   "same_level_door_sockets": 2,
+   "served_frontage_m": 46.527,
+   "surface_buildable": false,
+   "wrong_level_samples_after": 0,
+   "wrong_level_samples_before": 29
+  },
+  {
+   "chunk": "hk026:chunk:2,0",
+   "compliance": "pass",
+   "disposition": "reworked",
+   "door_sockets": 3,
+   "doors": 3,
+   "eligible_frontage_m": 30.0,
+   "fallback_cells_after": 0,
+   "flags": [],
+   "frontage_bands": 1,
+   "same_level_door_sockets": 3,
+   "served_frontage_m": 30.0,
+   "surface_buildable": true,
+   "wrong_level_samples_after": 0,
+   "wrong_level_samples_before": 0
+  },
+  {
+   "chunk": "hk026:chunk:1,1",
+   "compliance": "pass",
+   "disposition": "reworked",
+   "door_sockets": 5,
+   "doors": 5,
+   "eligible_frontage_m": 86.765,
+   "fallback_cells_after": 0,
+   "flags": [
+    "generic_mass_footprint_unpublished"
+   ],
+   "frontage_bands": 2,
+   "same_level_door_sockets": 5,
+   "served_frontage_m": 86.765,
+   "surface_buildable": true,
+   "wrong_level_samples_after": 0,
+   "wrong_level_samples_before": 41
+  },
+  {
+   "chunk": "hk026:chunk:2,1",
+   "compliance": "pass",
+   "disposition": "reworked",
+   "door_sockets": 3,
+   "doors": 3,
+   "eligible_frontage_m": 178.566,
+   "fallback_cells_after": 0,
+   "flags": [
+    "generic_mass_footprint_unpublished"
+   ],
+   "frontage_bands": 4,
+   "same_level_door_sockets": 3,
+   "served_frontage_m": 178.566,
+   "surface_buildable": true,
+   "wrong_level_samples_after": 0,
+   "wrong_level_samples_before": 0
+  }
+ ],
+ "district": "admiralty",
+ "generator_blockers": [
+  {
+   "blocker": "A1 marks blocks 1,-2 and 1,0 buildable=false while D3 chunk_detail keeps generic massing there.",
+   "evidence": "surfaces.json blocks hk026:block:admiralty:1_-2 and 1_0 buildable=false; chunk_detail masses 2 each.",
+   "id": "D3-B1",
+   "request": "derive A1 buildable from eligible land, not authored-parcel count; no D3 footprint change."
+  },
+  {
+   "blocker": "Generic masses have no published footprint, so their party walls and exact frontage cannot be validated.",
+   "evidence": "9 generic door sockets are proxy records on the block sidewalk.",
+   "id": "D3-B2",
+   "request": "W1 publish mass footprints so D3 can replace proxy sockets with parcel faces."
+  },
+  {
+   "blocker": "The W0 D3 walk descends from U1 +14.1 m to P1 +7.1 m with no stair/ramp and starts in chunk (0,1) outside D3.",
+   "evidence": "captures/v027/walks/d3_admiralty_arcade_deck.json stations 24-25; 113 legacy wrong-level samples (43 outside D3).",
+   "id": "D3-B3",
+   "request": "regenerate the walk from v027.walk_paths; U1 and P1 stay separate."
+  },
+  {
+   "blocker": "The A1 surface contract publishes one ground door per parcel-chunk and drops the authored upper-deck door.",
+   "evidence": "7 contract doors, all ground; the rounded tower arcade door at +7.1 m is district-only.",
+   "id": "D3-B4",
+   "request": "consume v027.door_sockets and keep the arcade door on the P1 landing."
+  }
+ ],
+ "metrics": {
+  "blank_runs": {
+   "after": 0,
+   "before": 6,
+   "longest_after_m": 0.0,
+   "longest_before_m": 54.0
+  },
+  "chunks_audited": {
+   "after": 8,
+   "before": 0
+  },
+  "distinct_silhouettes": {
+   "after": 10,
+   "before": 5
+  },
+  "door_sockets": {
+   "after": 27,
+   "before": 0,
+   "same_level": 27
+  },
+  "served_frontage_m": {
+   "after": 300.0,
+   "before": 0.0,
+   "eligible": 300.0,
+   "source": "v027.frontage_bands"
+  },
+  "walk_fallback_pct": {
+   "after": 0.0,
+   "before": 48.49
+  },
+  "wrong_level_samples": {
+   "after": 0,
+   "before": 113,
+   "in_footprint_before": 70,
+   "outside_footprint_before": 43
+  }
+ },
+ "parcel_compliance": [
+  {
+   "chunk": "hk026:chunk:1,-1",
+   "compliance": "pass",
+   "doors": 6,
+   "eligible_frontage_m": 54.0,
+   "parcel_id": "hk026:parcel:admiralty:north_commercial_block",
+   "party_walls": {
+    "nearest_gap_m": 8.0,
+    "nearest_neighbour": "hk026:parcel:admiralty:north_service_podium",
+    "reason": "No parcel edge is shared; the north pair is separated by an 8 m service gap and the x1 east pair by a 6 m gap.",
+    "shared_walls": 0,
+    "status": "detached"
+   },
+   "recipe": "crescent_podium",
+   "same_level_door_sockets": 6,
+   "support": {
+    "level": "ground",
+    "surface_id": "hk026:supported:sidewalk_slab_0p1",
+    "y_m": 0.1
+   }
+  },
+  {
+   "chunk": "hk026:chunk:1,-1",
+   "compliance": "pass",
+   "doors": 3,
+   "eligible_frontage_m": 48.0,
+   "parcel_id": "hk026:parcel:admiralty:north_service_podium",
+   "party_walls": {
+    "nearest_gap_m": 8.0,
+    "nearest_neighbour": "hk026:parcel:admiralty:north_commercial_block",
+    "reason": "No parcel edge is shared; the north pair is separated by an 8 m service gap and the x1 east pair by a 6 m gap.",
+    "shared_walls": 0,
+    "status": "detached"
+   },
+   "recipe": "recessed_service_base",
+   "same_level_door_sockets": 3,
+   "support": {
+    "level": "ground",
+    "surface_id": "hk026:supported:sidewalk_slab_0p1",
+    "y_m": 0.1
+   }
+  },
+  {
+   "chunk": "hk026:chunk:2,0",
+   "compliance": "pass",
+   "doors": 3,
+   "eligible_frontage_m": 30.0,
+   "parcel_id": "hk026:parcel:admiralty:x1_east_block",
+   "party_walls": {
+    "nearest_gap_m": 6.0,
+    "nearest_neighbour": "hk026:parcel:admiralty:rounded_corner_tower",
+    "reason": "No parcel edge is shared; the north pair is separated by an 8 m service gap and the x1 east pair by a 6 m gap.",
+    "shared_walls": 0,
+    "status": "detached"
+   },
+   "recipe": "stepped_terrace",
+   "same_level_door_sockets": 3,
+   "support": {
+    "level": "ground",
+    "surface_id": "hk026:supported:sidewalk_slab_0p1",
+    "y_m": 0.1
+   }
+  },
+  {
+   "chunk": "hk026:chunk:2,1",
+   "compliance": "pass",
+   "doors": 2,
+   "eligible_frontage_m": 130.0,
+   "parcel_id": "hk026:parcel:admiralty:rounded_corner_tower",
+   "party_walls": {
+    "nearest_gap_m": 6.0,
+    "nearest_neighbour": "hk026:parcel:admiralty:x1_east_block",
+    "reason": "No parcel edge is shared; the north pair is separated by an 8 m service gap and the x1 east pair by a 6 m gap.",
+    "shared_walls": 0,
+    "status": "detached"
+   },
+   "recipe": "crescent_podium",
+   "same_level_door_sockets": 2,
+   "support": {
+    "level": "ground",
+    "surface_id": "hk026:supported:sidewalk_slab_0p1",
+    "y_m": 0.1
+   }
+  },
+  {
+   "chunk": "hk026:chunk:1,1",
+   "compliance": "pass",
+   "doors": 4,
+   "eligible_frontage_m": 38.0,
+   "parcel_id": "hk026:parcel:admiralty:south_commercial_block",
+   "party_walls": {
+    "nearest_gap_m": 102.956,
+    "nearest_neighbour": "hk026:parcel:admiralty:rounded_corner_tower",
+    "reason": "No parcel edge is shared; the north pair is separated by an 8 m service gap and the x1 east pair by a 6 m gap.",
+    "shared_walls": 0,
+    "status": "detached"
+   },
+   "recipe": "stepped_terrace",
+   "same_level_door_sockets": 4,
+   "support": {
+    "level": "ground",
+    "surface_id": "hk026:supported:sidewalk_slab_0p1",
+    "y_m": 0.1
+   }
+  }
+ ],
+ "schema": "gtcsa/v027-w2-d3-admiralty-compliance/1",
+ "validation": {
+  "base_commit": "f3c4ca411d1c57b20c4eefe9045d1708f21e6ea3",
+  "checks": 593,
+  "command": "python3 verify.py",
+  "failed": [],
+  "result": "pass",
+  "script": "verify.py",
+  "wave": "v0.2.7 Wave 2"
+ },
+ "walk_audit": {
+  "fallback": {
+   "after_cells": 1872,
+   "after_method": "1 m coverage cells around the D3-owned walk samples, point-in-polygon against surfaces.json",
+   "after_pct": 0.0,
+   "before_cells": 2448,
+   "before_pct": 48.49,
+   "before_source": "captures/v027/walks/walk_metrics.json#admiralty.surface_coverage"
+  },
+  "frontage": {
+   "after_blank_runs": 0,
+   "after_doors_on_parcel_face": 18,
+   "after_longest_blank_m": 0.0,
+   "after_served_m": 300.0,
+   "before_blank_runs": 6,
+   "before_doors_on_parcel_face": 0,
+   "before_longest_blank_m": 54.0,
+   "before_served_m": 0.0,
+   "eligible_authored_m": 300.0,
+   "external_walk_buildable_frontage_m": 3584.0,
+   "external_walk_covered_m": 790.0,
+   "external_walk_served_pct": 22.04,
+   "note": "The external walk row samples five chunks, including (0,1) outside D3; the authored-band row is the D3-owned contract."
+  },
+  "silhouettes": {
+   "after": 10,
+   "before": 5,
+   "source": "district metrics.distinct_silhouettes"
+  },
+  "totals": {
+   "authored_parcels_compliant": 5,
+   "chunks_audited": 8,
+   "door_sockets": 27,
+   "doors": 27,
+   "fallback_pct_after": 0.0,
+   "generic_sockets_proxy": 9,
+   "same_level_door_sockets": 27,
+   "wrong_level_samples_after": 0
+  },
+  "wrong_level": {
+   "after_method": "deck-aware: every leg names deck/surface; a level change is legal only on a stair or ramp edge",
+   "after_samples": 0,
+   "before_in_footprint": 70,
+   "before_method": "legacy XZ-nearest metamap lane; |lane_y - sample_y| > 1.0 m",
+   "before_outside_footprint": 43,
+   "before_samples": 113,
+   "road_samples": 213
+  }
+ },
+ "x1_freeze": {
+  "assertions": {
+   "four_level_edges_only": true,
+   "no_implicit_turn": true,
+   "p1_over_freight_clear_m": 6.35,
+   "three_distinct_support_ids": true,
+   "u1_over_freight_clear_m": 12.8,
+   "u1_over_p1_clear_m": 5.8
+  },
+  "crossing_sha256": "24666a9d437073dbecc2c950447cc0565ef8d90e87e4fb512369c07415db8d7c",
+  "level_edges": [
+   {
+    "edge_id": "hk026:edge:p1_stair_west",
+    "from_y_m": 0.1,
+    "mode": "stair",
+    "sha256": "a66789af77eb09730c1559af2c05293d4b5c107da90ced0b8d798a954b2009c0",
+    "to_y_m": 7.1,
+    "traversal_mask": [
+     "pedestrian"
+    ]
+   },
+   {
+    "edge_id": "hk026:edge:p1_stair_east",
+    "from_y_m": 7.1,
+    "mode": "stair",
+    "sha256": "7b9a4738dd608642f14c51584feb9d11325adeb05afb878b5229f1cba2bcbe55",
+    "to_y_m": 0.1,
+    "traversal_mask": [
+     "pedestrian"
+    ]
+   },
+   {
+    "edge_id": "hk026:edge:u1_ramp_west",
+    "from_y_m": 0.1,
+    "mode": "ramp",
+    "sha256": "fcca3a4623ca3eb741805dc6188107f74587942448c5c033facd8c6234d3f827",
+    "to_y_m": 14.1,
+    "traversal_mask": [
+     "vehicle"
+    ]
+   },
+   {
+    "edge_id": "hk026:edge:u1_ramp_east",
+    "from_y_m": 14.1,
+    "mode": "ramp",
+    "sha256": "cd4ec6bc5b7be0da664d3babd978ecbaabc999e58948a22d91061e966c868921",
+    "to_y_m": 0.1,
+    "traversal_mask": [
+     "vehicle"
+    ]
+   }
+  ],
+  "spines_sha256": "acaf1c90a18690c368721fc20abe10dd90dd472719d91701a8e3e8f6ad3f2390",
+  "supports": [
+   {
+    "edge_id": "hk026:edge:x1_freight",
+    "level": "ground",
+    "sha256": "385d78d153aed4ab959df8281dc06f861b3fbe1d725cde841f2fc50f3062a100",
+    "top_y_m": 0.1,
+    "traversal_mask": [
+     "vehicle"
+    ],
+    "wall_thickness_m": 0.4,
+    "width_m": 8.0
+   },
+   {
+    "edge_id": "hk026:edge:P1",
+    "level": "arcade",
+    "sha256": "73b63859c01497e9e1cb315016993fb62155608aa60ccbe6e5a16746cab03146",
+    "top_y_m": 7.1,
+    "traversal_mask": [
+     "pedestrian"
+    ],
+    "wall_thickness_m": 0.65,
+    "width_m": 3.6
+   },
+   {
+    "edge_id": "hk026:edge:U1",
+    "level": "upper",
+    "sha256": "d66db26229cceb58856f95517ab81dccec3bb39a4d3719ccf521737eefba7c0a",
+    "top_y_m": 14.1,
+    "traversal_mask": [
+     "vehicle"
+    ],
+    "wall_thickness_m": 1.2,
+    "width_m": 12.0
+   }
+  ]
+ }
+}
