@@ -20,35 +20,40 @@
   ],
   [
    184,
-   368
+   296
+  ],
+  [
+   300,
+   291
+  ],
+  [
+   372,
+   291
+  ],
+  [
+   300,
+   291
+  ],
+  [
+   184,
+   291
   ],
   [
    184,
    296
-  ],
-  [
-   144,
-   300
-  ],
-  [
-   -190,
-   320
-  ],
-  [
-   -280,
-   320
   ]
  ],
  "stations_m": [
   0.0,
-  33.5,
-  126.3,
-  309.3,
-  367.3,
-  439.3,
-  479.5,
-  814.1,
-  904.1
+  33.526,
+  126.375,
+  309.375,
+  359.375,
+  475.483,
+  547.483,
+  619.483,
+  735.483,
+  740.483
  ],
  "levels_m": [
   0.1,
@@ -56,43 +61,93 @@
   6.0,
   6.0,
   6.0,
-  0.1,
-  0.1,
   6.0,
-  6.0
+  6.0,
+  0.1,
+  0.1,
+  0.1
  ],
  "legs": [
   {
    "index": 1,
-   "traversal": "walk:R3_approach"
+   "mode": "stair",
+   "traversal": "stair:P3",
+   "edge_id": "hk026:edge:P3",
+   "level_change_m": 1.85,
+   "note": "P3 stair lower flight 0.1 -> 1.95 m",
+   "climb_allowed": true
   },
   {
    "index": 2,
-   "traversal": "stair:P3"
+   "mode": "stair",
+   "traversal": "stair:P3",
+   "edge_id": "hk026:edge:P3",
+   "level_change_m": 4.05,
+   "note": "P3 stair 1.95 -> 6.0 m",
+   "climb_allowed": true
   },
   {
    "index": 3,
-   "traversal": "walk:terrace_walk"
+   "mode": "walk",
+   "traversal": "walk",
+   "edge_id": null,
+   "level_change_m": 0.0,
+   "note": "terrace walk at 6.0 m",
+   "climb_allowed": true
   },
   {
    "index": 4,
-   "traversal": "walk:terrace_walk"
+   "mode": "walk",
+   "traversal": "walk",
+   "edge_id": null,
+   "level_change_m": 0.0,
+   "note": "podium upper door on the 6.0 m frontage",
+   "climb_allowed": true
   },
   {
    "index": 5,
-   "traversal": "road:sunken_loading_lane"
+   "mode": "walk",
+   "traversal": "walk",
+   "edge_id": null,
+   "level_change_m": 0.0,
+   "note": "terrace walk at 6.0 m",
+   "climb_allowed": true
   },
   {
    "index": 6,
-   "traversal": "walk"
+   "mode": "walk",
+   "traversal": "walk",
+   "edge_id": null,
+   "level_change_m": 0.0,
+   "note": "terrace to the A-lane ramp head",
+   "climb_allowed": true
   },
   {
    "index": 7,
-   "traversal": "walk"
+   "mode": "ramp",
+   "traversal": "ramp:ml_service_lane_a_ramp",
+   "edge_id": "hk026:proposed_surface:ml_service_lane_a_ramp",
+   "level_change_m": -5.9,
+   "note": "A-lane ramp 6.0 -> 0.1 m at 8.19%",
+   "climb_allowed": true
   },
   {
    "index": 8,
-   "traversal": "walk"
+   "mode": "walk",
+   "traversal": "walk:ml_service_lane_a_flat",
+   "edge_id": "hk026:proposed_surface:ml_service_lane_a_flat",
+   "level_change_m": 0.0,
+   "note": "lower service lane at 0.1 m",
+   "climb_allowed": true
+  },
+  {
+   "index": 9,
+   "mode": "walk",
+   "traversal": "walk:ml_service_dock_ml_two_level_podium",
+   "edge_id": "hk026:proposed_surface:ml_service_dock_ml_two_level_podium",
+   "level_change_m": 0.0,
+   "note": "podium lower service door on the 0.1 m dock",
+   "climb_allowed": true
   }
  ],
  "bounds_exempt_indices": [
@@ -115,7 +170,7 @@
   },
   {
    "index": 1,
-   "station_m": 33.5,
+   "station_m": 33.526,
    "cam_pos": [
     22,
     3.65,
@@ -129,7 +184,7 @@
   },
   {
    "index": 2,
-   "station_m": 126.3,
+   "station_m": 126.375,
    "cam_pos": [
     -39,
     7.7,
@@ -143,90 +198,105 @@
   },
   {
    "index": 3,
-   "station_m": 309.3,
+   "station_m": 309.375,
    "cam_pos": [
     144,
     7.7,
     326
    ],
-   "cam_yaw_rad": 0.761,
+   "cam_yaw_rad": 2.2143,
    "cam_pitch_rad": 0.0,
    "fov_deg": 70.0,
    "level_m": 6.0,
-   "cli": "--cam-pos 144,7.7,326 --cam-yaw 0.7610 --cam-pitch 0"
+   "cli": "--cam-pos 144,7.7,326 --cam-yaw 2.2143 --cam-pitch 0"
   },
   {
    "index": 4,
-   "station_m": 367.3,
+   "station_m": 359.375,
    "cam_pos": [
     184,
     7.7,
-    368
+    296
    ],
-   "cam_yaw_rad": 3.1416,
+   "cam_yaw_rad": 1.6139,
    "cam_pitch_rad": 0.0,
    "fov_deg": 70.0,
    "level_m": 6.0,
-   "cli": "--cam-pos 184,7.7,368 --cam-yaw 3.1416 --cam-pitch 0"
+   "cli": "--cam-pos 184,7.7,296 --cam-yaw 1.6139 --cam-pitch 0"
   },
   {
    "index": 5,
-   "station_m": 439.3,
+   "station_m": 475.483,
+   "cam_pos": [
+    300,
+    7.7,
+    291
+   ],
+   "cam_yaw_rad": 1.5708,
+   "cam_pitch_rad": 0.0,
+   "fov_deg": 70.0,
+   "level_m": 6.0,
+   "cli": "--cam-pos 300,7.7,291 --cam-yaw 1.5708 --cam-pitch 0"
+  },
+  {
+   "index": 6,
+   "station_m": 547.483,
+   "cam_pos": [
+    372,
+    7.7,
+    291
+   ],
+   "cam_yaw_rad": -1.5708,
+   "cam_pitch_rad": 0.0,
+   "fov_deg": 70.0,
+   "level_m": 6.0,
+   "cli": "--cam-pos 372,7.7,291 --cam-yaw -1.5708 --cam-pitch 0"
+  },
+  {
+   "index": 7,
+   "station_m": 619.483,
+   "cam_pos": [
+    300,
+    1.8,
+    291
+   ],
+   "cam_yaw_rad": -1.5708,
+   "cam_pitch_rad": 0.0,
+   "fov_deg": 70.0,
+   "level_m": 0.1,
+   "cli": "--cam-pos 300,1.8,291 --cam-yaw -1.5708 --cam-pitch 0"
+  },
+  {
+   "index": 8,
+   "station_m": 735.483,
+   "cam_pos": [
+    184,
+    1.8,
+    291
+   ],
+   "cam_yaw_rad": 0.0,
+   "cam_pitch_rad": 0.0,
+   "fov_deg": 70.0,
+   "level_m": 0.1,
+   "cli": "--cam-pos 184,1.8,291 --cam-yaw 0.0 --cam-pitch 0"
+  },
+  {
+   "index": 9,
+   "station_m": 740.483,
    "cam_pos": [
     184,
     1.8,
     296
    ],
-   "cam_yaw_rad": -1.4711,
+   "cam_yaw_rad": 0.0,
    "cam_pitch_rad": 0.0,
    "fov_deg": 70.0,
    "level_m": 0.1,
-   "cli": "--cam-pos 184,1.8,296 --cam-yaw -1.4711 --cam-pitch 0"
-  },
-  {
-   "index": 6,
-   "station_m": 479.5,
-   "cam_pos": [
-    144,
-    1.8,
-    300
-   ],
-   "cam_yaw_rad": -1.511,
-   "cam_pitch_rad": 0.0,
-   "fov_deg": 70.0,
-   "level_m": 0.1,
-   "cli": "--cam-pos 144,1.8,300 --cam-yaw -1.5110 --cam-pitch 0"
-  },
-  {
-   "index": 7,
-   "station_m": 814.1,
-   "cam_pos": [
-    -190,
-    7.7,
-    320
-   ],
-   "cam_yaw_rad": -1.5708,
-   "cam_pitch_rad": 0.0,
-   "fov_deg": 70.0,
-   "level_m": 6.0,
-   "cli": "--cam-pos -190,7.7,320 --cam-yaw -1.5708 --cam-pitch 0"
-  },
-  {
-   "index": 8,
-   "station_m": 904.1,
-   "cam_pos": [
-    -280,
-    7.7,
-    320
-   ],
-   "cam_yaw_rad": -1.5708,
-   "cam_pitch_rad": 0.0,
-   "fov_deg": 70.0,
-   "level_m": 6.0,
-   "cli": "--cam-pos -280,7.7,320 --cam-yaw -1.5708 --cam-pitch 0"
+   "cli": "--cam-pos 184,1.8,296 --cam-yaw 0.0 --cam-pitch 0"
   }
  ],
- "notes": "R3 -> P3 -> terrace walk -> two-level podium upper entrance -> lower loading lane -> reverse to the two former dead-end tops. Drive R4 and R5 separately to prove the long grades.",
+ "notes": "P3 stair -> terrace walk -> podium upper door -> A-lane ramp down -> lower service lane -> podium lower door. Every level change is on a stair or a ramp; no walk leg climbs. The R4 ridge return is covered by drive_route (A-lane ramp), not by this walk.",
  "capture": "route_capture.svg",
- "capture_png": "route_capture.png"
+ "capture_png": "route_capture.png",
+ "level_rule": "A route leg may change level only when mode is stair or ramp."
 }
