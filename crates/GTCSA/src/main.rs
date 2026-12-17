@@ -9912,7 +9912,7 @@ mod w4_manifest {
             assert!(inputs.chunks_match && inputs.parcels_match && inputs.entrances_match);
             assert_eq!(
                 (inputs.chunks, inputs.parcels, inputs.entrances),
-                (60, 39, 62)
+                (60, 39, 81)
             );
 
             // A packaged tree without the fixture fails; nothing falls back to

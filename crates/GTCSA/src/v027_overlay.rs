@@ -2397,7 +2397,13 @@ mod tests {
             after.group.id(),
             scene.metas[after.meta as usize].chunk
         );
-        assert_eq!(base.owner, Owner::Apron);
+        // v0.2.7 section meshes cover this pose: the parcelized frontage moved
+        // the apron off the reticle, so the top pick is the chunk-less section
+        // asphalt. Hiding the apron group leaves RoadAsphalt here rather than
+        // exposing a near-lane apron that no longer sits under this ray.
+        assert_eq!(base.owner, Owner::RoadAsphalt);
+        assert!(scene.metas[base.meta as usize].chunk.is_none());
+        assert_eq!(after.owner, Owner::RoadAsphalt);
         assert_eq!(after.group, Group::Road);
     }
 
