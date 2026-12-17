@@ -1,0 +1,23 @@
+[v027-overlay] environment: no GPU adapter; beauty passes are environment-skipped, owner/albedo/edge passes are CPU rasters of the uploaded CPU meshes
+[v027-overlay] slice=hk026:slice:wan_chai:r5_service_east contract=captures/v027/w1-overlay/inputs/surfaces.json sha256=a7b5e6ecb18946f2190124982a9ab434709dd7ea91937778832189810642c35c
+[v027-overlay] pose=P0_contract_hlod_camera eye=[640.0, 1.8, 180.0] yaw=-93.6 pitch=0 fov=70 chunk=hk026:chunk:5,1 tris=252459
+[assets] root=/workspace/GTCSA-eixzw1f6 source=cwd/assets
+[v027-pick] pose=P0_contract_hlod_camera hide=none chunk=hk026:chunk:5,1 owner=building group=building mesh=hk_chunk_5_1_facade_corrugated_roll_shutter lod=1 elev=1.800 surface=hk026:surface:wan_chai:residual_east parcel=- edge=- support=[plate=0.00 building=20.10 supported_at_hit=false]
+[v027-overlay] pose=P1_hlod_handoff eye=[656.0, 1.8, 212.0] yaw=-95.7 pitch=-0.74 fov=76 chunk=hk026:chunk:5,1 tris=254379
+[v027-pick] pose=P1_hlod_handoff hide=none chunk=hk026:chunk:6,1 owner=hlod_plate group=hlod mesh=hk_chunk_6_1_hlod lod=2 elev=0.240 surface=- parcel=- edge=- support=[plate=0.00 supported_at_hit=true]
+[v027-pick] pose=P1_hlod_handoff hide=hlod chunk=hk026:chunk:6,1 owner=road_paving group=road mesh=hk_v025_roads_paving lod=0 elev=0.225 surface=- parcel=- edge=- support=[plate=0.00 supported_at_hit=true]
+[v027-c1] pose=P1_hlod_handoff hidden=hlod before=hlod_plate/hlod after=road_paving/road chunk=hk026:chunk:6,1 conclusion=road appears: owner=road_paving surface=-
+[v027-overlay] pose=P2_apron_near_lane eye=[668.0, 1.8, 228.0] yaw=-90 pitch=-15 fov=76 chunk=hk026:chunk:5,1 tris=254379
+[v027-pick] pose=P2_apron_near_lane hide=none chunk=hk026:chunk:5,1 owner=apron group=apron mesh=hk_chunk_5_1_facade_sidewalk_paving_blocks lod=1 elev=0.140 surface=- parcel=- edge=- support=[plate=0.00 building=27.10 supported_at_hit=true]
+[v027-pick] pose=P2_apron_near_lane hide=apron chunk=hk026:chunk:5,1 owner=road_asphalt group=road mesh=hk_v025_roads_asphalt lod=0 elev=0.105 surface=- parcel=- edge=- support=[plate=0.00 building=27.10 supported_at_hit=true]
+[v027-c1] pose=P2_apron_near_lane hidden=apron before=apron/apron after=road_asphalt/road chunk=hk026:chunk:5,1 conclusion=road appears: owner=road_asphalt surface=-
+[v027-overlay] pose=P3_service_east_reverse eye=[668.0, 1.8, 228.0] yaw=90 pitch=-10 fov=76 chunk=hk026:chunk:5,1 tris=254379
+[v027-pick] pose=P3_service_east_reverse hide=none chunk=hk026:chunk:5,1 owner=building group=building mesh=hk_chunk_5_1_facade_corrugated_roll_shutter lod=1 elev=0.962 surface=- parcel=- edge=- support=[plate=0.00 building=27.10 supported_at_hit=false]
+[v027-overlay] pose=P4_block_carriageway_apron eye=[598.0, 1.8, 148.0] yaw=-90 pitch=-15.46 fov=76 chunk=hk026:chunk:4,1 tris=253727
+[v027-pick] pose=P4_block_carriageway_apron hide=none chunk=hk026:chunk:4,1 owner=road_asphalt group=road mesh=hk_v025_roads_asphalt lod=0 elev=0.101 surface=hk026:surface:wan_chai:carriageway_r5_west parcel=- edge=hk026:edge:R5 support=[plate=0.00 supported_at_hit=true]
+[v027-pick] pose=P4_block_carriageway_apron hide=apron chunk=hk026:chunk:4,1 owner=road_asphalt group=road mesh=hk_v025_roads_asphalt lod=0 elev=0.101 surface=hk026:surface:wan_chai:carriageway_r5_west parcel=- edge=hk026:edge:R5 support=[plate=0.00 supported_at_hit=true]
+[v027-overlay] pose=P5_hlod_over_ground eye=[660.0, 12.0, 210.0] yaw=-92.05 pitch=-4.8 fov=76 chunk=hk026:chunk:5,1 tris=254379
+[v027-pick] pose=P5_hlod_over_ground hide=none chunk=hk026:chunk:6,1 owner=hlod_plate group=hlod mesh=hk_chunk_6_1_hlod lod=2 elev=0.240 surface=- parcel=- edge=- support=[plate=0.00 supported_at_hit=true]
+[v027-pick] pose=P5_hlod_over_ground hide=hlod chunk=hk026:chunk:6,1 owner=ground_plate group=ground mesh=hk_city_expansion_ground lod=0 elev=-0.050 surface=- parcel=- edge=- support=[plate=0.00 supported_at_hit=true]
+[v027-c1] pose=P5_hlod_over_ground hidden=hlod before=hlod_plate/hlod after=ground_plate/ground chunk=hk026:chunk:6,1 conclusion=ground plate appears, not road: owner=ground_plate
+[v027-overlay] wrote 10 captures to /tmp/v027-overlay-final2

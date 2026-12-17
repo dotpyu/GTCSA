@@ -1,0 +1,51 @@
+bash: warning: setlocale: LC_ALL: cannot change locale (zh_CN.UTF-8): No such file or directory
+gate_wave: GTCSA v0.2.7 wave gate
+gate_wave: base 5ab8030 (5ab8030), HEAD 8ab39bc, crate GTCSA
+gate_wave: minimal between waves; tools/gate_release.sh is the pre-release gate
+
+== format
+   PASS    1784 ms  cargo fmt --all -- --check
+
+== scoped compile
+   PASS   51689 ms  cargo check -p GTCSA --all-targets
+
+== plan documents
+   plan data changed since 5ab8030 (6 path(s)):
+     assets/maps/hk_downtown/plan_v026/schema.json
+     assets/maps/hk_downtown/plan_v026/surfaces/exceptions.json
+     assets/maps/hk_downtown/plan_v026/surfaces/index.json
+     assets/maps/hk_downtown/plan_v026/surfaces/material_families.json
+     assets/maps/hk_downtown/plan_v026/surfaces/surfaces.json
+     tools/validate_plan_v026.py
+   PASS   66539 ms  python3 tools/validate_plan_v026.py
+   PASS     969 ms  python3 tools/export_plan_v026_svg.py --check
+
+== pinned world invariants (12 rows)
+   PASS  201218 ms  cargo test -p GTCSA --bin GTCSA --no-run
+  ok       3979 ms   1/ 1  city_chunks::district_plan::tests::accepted_districts_compile_all_sixty_chunk_dispositions
+  ok       4069 ms   1/ 1  city_chunks::district_plan::tests::committed_fixture_matches_the_compiler_output
+  ok         54 ms   1/ 1  city_chunks::pilot::tests::two_compiles_are_byte_identical_and_committed_fixture_matches
+  ok         51 ms   1/ 1  city_chunks::kit_w3::tests::kit_has_four_families_and_two_conditions
+  ok         27 ms   1/ 1  metamap::schema::tests::chunks_are_floor_addressed_and_lanes_stay_inside_their_chunk
+  ok         27 ms   1/ 1  metamap::spatial_index::tests::w2_curved_lane_uses_the_sampled_centreline
+  ok       4084 ms   1/ 1  lane_graph::tests::authored_graph_is_the_single_lane_source
+  ok         40 ms   1/ 1  lane_graph::tests::metamap_source_reproduces_the_authored_driving_graph
+  ok         41 ms   1/ 1  vehicles::registry::tests::w2_spawn_slot_prefers_deck_qualified_authored_support_and_records_it
+  ok        221 ms   1/ 1  vehicles::tests::authored_wheel_mounts_keep_static_contact_on_the_ground
+  ok       4042 ms   1/ 1  editor::world::tests::committed_documents_parse_and_index_stable_ids
+  ok       4006 ms   1/ 1  minimap_data::tests::compiled_ids_drive_the_minimap_and_one_switch_keeps_the_other_four
+
+gate_wave: ledger
+  PASS   1784 ms  cargo fmt --all -- --check
+  PASS  51689 ms  cargo check -p GTCSA --all-targets
+  PASS  66539 ms  python3 tools/validate_plan_v026.py
+  PASS    969 ms  python3 tools/export_plan_v026_svg.py --check
+  PASS 201218 ms  cargo test -p GTCSA --bin GTCSA --no-run
+  INFO     12      pinned tests executed of 12 selected
+
+gate_wave: not run here by design (pre-release only):
+  cargo test --workspace, cargo check --workspace --all-targets,
+  cargo build --locked --release -p GTCSA --bin GTCSA,
+  tools/gate_regen.sh (+ --self-test), tools/gate_package.sh (+ --fresh-checkout),
+  python3 -m unittest discover -s tools/tests -- all of them in tools/gate_release.sh
+gate_wave: PASS - formatting, GTCSA compile check, 12 pinned world invariants
