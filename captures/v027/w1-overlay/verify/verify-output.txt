@@ -1,0 +1,47 @@
+# v0.2.7 W1 overlay verify (branch v027/w1-overlay, source commit b5ee421b161bd1c952643cef2825d7acbfc12052)
+# sandbox note: no libc headers/cc here, so CC/AR/linker point at a local zig shim; no repo config is changed
+# date: 2026-12-17T04:26:25Z
+
+## cargo fmt --check
+fmt: OK
+
+## cargo check -p GTCSA --all-targets
+[1m[92m    Checking[0m GTCSA v0.2.6 (/workspace/GTCSA-1bcckykv/crates/GTCSA)
+[1m[92m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 33.11s
+
+## cargo test -p GTCSA v027_overlay
+running 9 tests
+test v027_overlay::tests::frozen_block_carriageway_is_owned_by_a_lot ... ok
+test v027_overlay::tests::group_ids_parse_round_trip ... ok
+test v027_overlay::tests::hiding_apron_reveals_the_near_lane ... ok
+test v027_overlay::tests::hiding_hlod_reveals_road_at_the_reticle ... ok
+test v027_overlay::tests::hlod_pose_switches_the_adjoining_chunk_to_hlod ... ok
+test v027_overlay::tests::manifest_round_trips ... ok
+test v027_overlay::tests::owner_groups_are_draw_level ... ok
+test v027_overlay::tests::picks_report_owner_material_and_support ... ok
+test v027_overlay::tests::slice_chunks_are_in_the_generated_plans ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 631 filtered out; finished in 10.81s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.00s
+
+## capture manifest
+manifest captures/v027/w1-overlay/run/overlay_manifest.json
+sha256 40b2567191bbf707d84262531d4284f3346a0150e0ea5120f287b6a14c171e29
+doc v027_w1_overlay_capture build_sha b5ee421b161bd1c952643cef2825d7acbfc12052 size [960, 540] captures 10
+slice hk026:slice:wan_chai:r5_service_east
+slice_contract_sha256 a7b5e6ecb18946f2190124982a9ab434709dd7ea91937778832189810642c35c
+P0_contract_hlod_camera    hide=-      chunk=hk026:chunk:5,1    owner=building     group=building  lod=1 elev=1.800 surface=hk026:surface:wan_chai:residual_east edge=-
+P1_hlod_handoff            hide=-      chunk=hk026:chunk:6,1    owner=hlod_plate   group=hlod      lod=2 elev=0.240 surface=- edge=-
+P1_hlod_handoff            hide=hlod   chunk=hk026:chunk:6,1    owner=road_paving  group=road      lod=0 elev=0.225 surface=- edge=-
+P2_apron_near_lane         hide=-      chunk=hk026:chunk:5,1    owner=apron        group=apron     lod=1 elev=0.140 surface=- edge=-
+P2_apron_near_lane         hide=apron  chunk=hk026:chunk:5,1    owner=road_asphalt group=road      lod=0 elev=0.105 surface=- edge=-
+P3_service_east_reverse    hide=-      chunk=hk026:chunk:5,1    owner=building     group=building  lod=1 elev=0.962 surface=- edge=-
+P4_block_carriageway_apron hide=-      chunk=hk026:chunk:4,1    owner=apron        group=apron     lod=1 elev=0.140 surface=hk026:surface:wan_chai:carriageway_r5_west edge=hk026:edge:R5
+P4_block_carriageway_apron hide=apron  chunk=hk026:chunk:4,1    owner=building     group=building  lod=1 elev=0.000 surface=hk026:surface:wan_chai:carriageway_r5_west edge=hk026:edge:R5
+P5_hlod_over_ground        hide=-      chunk=hk026:chunk:6,1    owner=hlod_plate   group=hlod      lod=2 elev=0.240 surface=- edge=-
+P5_hlod_over_ground        hide=hlod   chunk=hk026:chunk:6,1    owner=ground_plate group=ground    lod=0 elev=-0.050 surface=- edge=-
+
+## environment skips
+{'beauty': {'environment_skipped'}, 'unlit_albedo': {'cpu_raster'}, 'surface_owner': {'cpu_raster'}, 'mesh_edge': {'cpu_raster'}}
