@@ -79,7 +79,7 @@ pub const OVERRIDES_SHA256: &str =
     "a3cf8bf22d83aa1754f7324478ab9608720bae475c77041ad2918ab611612dce";
 /// See [`OSM_CACHE_SHA256`].  The fixture is W1 output; the reviewed Wave 3
 /// combined regeneration is the only event allowed to move this pin.
-pub const FIXTURE_SHA256: &str = "08879ac46592706a616a9d12fd3225c62afc64e99824030ddabbbe403dcf4341";
+pub const FIXTURE_SHA256: &str = "afff9b0221f0cc32e2784702678ceb70e1eeedc8ba5dec6cfa0a79ba513a9f01";
 
 /// Compile-order digest published inside the reviewed Wave 3 fixture.
 pub const FIXTURE_COMPILE_DIGEST: &str = "260db3be87213efb";

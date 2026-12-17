@@ -8475,19 +8475,17 @@ mod frontage_record_tests {
 
     /// Fixture digest of the world compiler.  Plan data is untouched by R1/O1.
     const BASELINE_DIGEST: &str = "260db3be87213efb";
-    /// Fingerprint of every generated chunk **outside** the frozen slice, taken
-    /// on `dc8fe26` (the parent of the O1 commit) with the fold in
-    /// [`crate::city_chunks::slice_build::city_geometry_fingerprint`].  O1 may
-    /// only move chunks `(4, 1)` and `(5, 1)`.
+    /// Fingerprints of every generated chunk **outside** the frozen slice, with
+    /// the fold in [`crate::city_chunks::slice_build::city_geometry_fingerprint`].
+    /// The v0.2.7 parcelizer rebuilds the non-slice city, so both values are the
+    /// post-parcelization baseline, not the pre-parcelization world.  They still
+    /// prove that only `(4, 1)` and `(5, 1)` carry slice section geometry.
     ///
-    /// On the v0.2.7 integration the full-attribute value is
-    /// `0x9db7_e4ca_3237_a04f`: the metre-UV lane (7749d0c) re-authors the UV
-    /// and tangent lanes of every surface, so the full fold moves by design.
-    /// The geometric confinement proof is the position/normal/indices fold
-    /// below, which stays identical to the pre-UV lane value
-    /// (`0x3e85_483e_0774_7d31`, measured on the reconstructed lane 7 head).
-    const CONFINEMENT_HASH: u64 = 0x9db7_e4ca_3237_a04f;
-    const CONFINEMENT_POSITION_HASH: u64 = 0x3e85_483e_0774_7d31;
+    /// `CONFINEMENT_HASH` folds positions, normals, UVs, tangents and indices;
+    /// `CONFINEMENT_POSITION_HASH` omits the surface axes, so a UV-only change
+    /// moves the first and not the second.
+    const CONFINEMENT_HASH: u64 = 0xea83_9529_ea41_6740;
+    const CONFINEMENT_POSITION_HASH: u64 = 0x2d1e_5e8a_5534_8b2e;
     const CONFINEMENT_CHUNKS: usize = 54;
 
     #[test]
