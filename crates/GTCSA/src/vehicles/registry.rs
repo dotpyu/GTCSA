@@ -1910,13 +1910,10 @@ mod tests {
     ///
     /// Captures the same-frame record V step 1 asks for on the real registry
     /// path (authored anchor, streamed parked supercar, ambient taxi, responding
-    /// police hull) and then the on-foot contact matrix. Run with:
-    ///
-    /// ```sh
-    /// cargo test -p GTCSA --bin GTCSA v_repro_visible_vehicle_frame -- --ignored --nocapture
-    /// ```
+    /// police hull) and then the on-foot contact matrix. The test asserts the
+    /// structural invariants below and prints the frame for diagnostics; run
+    /// with `--nocapture` to see it.
     #[test]
-    #[ignore = "V repro harness: prints the v0.2.5 baseline; run with --ignored --nocapture"]
     fn v_repro_visible_vehicle_frame() {
         let meta = crate::city_chunks::geography::city_metamap();
         let anchors = meta.parked_vehicles.clone();
@@ -1936,6 +1933,12 @@ mod tests {
             PARKED_ACTIVE_BUDGET,
             &grounds,
         );
+        assert!(registered > 0, "the metamap must author parked vehicles");
+        assert!(
+            spawned > 0,
+            "at least one parked vehicle must activate near spawn"
+        );
+        assert!(spawned <= PARKED_ACTIVE_BUDGET && spawned <= registered);
         for _ in 0..8 {
             manager.step(&mut world, DT, VehicleInput::NEUTRAL);
             world.step();
@@ -1981,6 +1984,10 @@ mod tests {
                     .distance(focus)
                     .total_cmp(&b.spec.pos.distance(focus))
             });
+        assert!(
+            coupe.is_some(),
+            "an authored CyberCoupe must be active near spawn for the frame diagnostic"
+        );
 
         if let Some((slot, id)) = coupe {
             let actor = manager.actor(id).expect("coupe actor");
@@ -1992,6 +1999,8 @@ mod tests {
                 + kin.up() * 0.55;
             let probe = Vec3::new(door.x, kin.pos.y - half.y, door.z);
             let gap = actor.hull_distance_xz(&kin, probe);
+            assert!(kin.pos.is_finite() && door.is_finite() && passenger.is_finite());
+            assert!(gap.is_finite(), "driver-door gap must be finite");
             let prompt = manager
                 .drive_prompt(&world, probe)
                 .map(|prompt| format!("id={} gap={gap:.2}m", prompt.vehicle_id))
@@ -2056,7 +2065,7 @@ mod tests {
 
         let police_spot = focus + Vec3::new(8.0, 0.0, 0.0);
         let police_ground = fleet_ground_y(&world, police_spot.x, police_spot.z);
-        if let Some(unit) = registry.ensure_police(
+        let police = registry.ensure_police(
             &mut world,
             &mut manager,
             9_001,
@@ -2064,7 +2073,9 @@ mod tests {
             police_spot,
             0.0,
             police_ground,
-        ) {
+        );
+        assert!(police.is_some(), "police response unit must spawn");
+        if let Some(unit) = police {
             manager.step(&mut world, DT, VehicleInput::NEUTRAL);
             world.step();
             let actor = manager.actor(unit).expect("police actor");
@@ -2121,10 +2132,12 @@ mod tests {
             crate::metamap::traffic_ai::TrafficQuality::Standard,
             7,
         );
-        let lane = net
-            .nearest_lane(focus, 120.0)
-            .map(|(id, _)| id)
-            .unwrap_or(0);
+        let nearest = net.nearest_lane(focus, 120.0);
+        assert!(
+            nearest.is_some(),
+            "metamap must provide an ambient lane within 120 m of spawn"
+        );
+        let lane = nearest.map(|(id, _)| id).unwrap_or(0);
         let ambient_id = pool.insert_ambient(
             lane,
             6.0,
@@ -2136,6 +2149,7 @@ mod tests {
             .find(|vehicle| vehicle.id == ambient_id)
         {
             if let Some(pos) = pool.vehicle_position(&net, vehicle) {
+                assert!(pos.is_finite());
                 let yaw = net.lane(lane).map(|lane| lane.yaw()).unwrap_or(0.0);
                 println!(
                     "[vrepro] frame source=ambient_taxi render_owner=AmbientTrafficPool registry_id=ambient#{ambient_id} model=hk_taxi pos={} yaw={yaw:.3} collider=none surface=lane_sample support={:.2} driver_door=none passenger_door=none interact=none (traffic reservation only)",
