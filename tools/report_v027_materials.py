@@ -232,22 +232,26 @@ def arm_verification(directory: str) -> dict:
             continue
         reference = Image.open(file_path).convert("L").resize(arm.size, Image.LANCZOS)
         diff = ImageStat.Stat(ImageChops.difference(reference, channels[index]))
+        extrema = channels[index].getextrema()
         out["channels"][name] = {
             "source": source,
             "mae": round(diff.mean[0], 2),
             "max_abs": max(diff.extrema[0]),
             "source_mean": round(ImageStat.Stat(reference).mean[0], 2),
             "channel_mean": round(ImageStat.Stat(channels[index]).mean[0], 2),
+            "channel_min": extrema[0],
+            "channel_max": extrema[1],
         }
     return out
 
 
-def dominant_pitch(gray: Image.Image, axis: str) -> dict | None:
+def dominant_pitch(gray: Image.Image, axis: str, repeat_m: float) -> dict:
     """Coarse autocorrelation of the row/column mean profile.
 
-    Returns the strongest periodic pitch in texels. This is a scale *sanity*
-    probe, not a claim about the authoring tool: a printed brick course or a
-    paving module is what a reviewer would count by eye.
+    Returns the strongest periodic pitch in texels plus the module size that
+    pitch implies under the runtime repeat. A pitch is only reported as
+    *confident* when it is longer than 24 texels and correlates above 0.8;
+    everything else is marked inconclusive rather than quoted as a measurement.
     """
     width, height = gray.size
     pixels = gray.load()
@@ -261,7 +265,8 @@ def dominant_pitch(gray: Image.Image, axis: str) -> dict | None:
     profile = [value - mean for value in profile]
     energy = sum(value * value for value in profile)
     if energy <= 1e-6:
-        return None
+        return {"pitch_px": None, "features_per_repeat": None, "correlation": None,
+                "confident": False, "implied_module_m": None}
     limit = len(profile) // 2
     best_lag, best_score = 0, -1.0
     for lag in range(12, limit):
@@ -272,9 +277,17 @@ def dominant_pitch(gray: Image.Image, axis: str) -> dict | None:
         if score > best_score:
             best_score, best_lag = score, lag
     if best_lag == 0:
-        return None
-    return {"pitch_px": best_lag, "features_per_repeat": round(len(profile) / best_lag, 2),
-            "correlation": round(best_score, 3)}
+        return {"pitch_px": None, "features_per_repeat": None, "correlation": None,
+                "confident": False, "implied_module_m": None}
+    features = len(profile) / best_lag
+    confident = best_lag >= 24 and best_score >= 0.8
+    return {
+        "pitch_px": best_lag,
+        "features_per_repeat": round(features, 2),
+        "correlation": round(best_score, 3),
+        "confident": confident,
+        "implied_module_m": round(repeat_m / features, 3) if confident else None,
+    }
 
 
 def find_line(path: str, needle: str) -> int | None:
@@ -351,7 +364,8 @@ def facade_census(manifest: dict) -> list[dict]:
             "manifest_size_matches": albedo.size == (1024, 1024),
         }
         row["period_probe"] = {
-            axis: dominant_pitch(albedo.convert("L"), axis) for axis in ("x", "y")
+            axis: dominant_pitch(albedo.convert("L"), axis, repeat[0 if axis == "x" else 1])
+            for axis in ("x", "y")
         }
         rows.append(row)
     return rows
@@ -607,14 +621,14 @@ def atlas_sheet(atlas: dict, panel: int) -> Image.Image:
     sheet = Image.new("RGB", (panel, panel + header), (16, 16, 16))
     sheet.paste(image, (0, header))
     out = ImageDraw.Draw(sheet)
-    out.text((6, 4), "far HLOD atlas: albedo only, 4x4 cells of 256 px", fill=(235, 235, 235))
-    out.text((6, 20),
+    out.text((6, 4), "far HLOD atlas: albedo only, 4 x 4 cells of 256 px", fill=(235, 235, 235))
+    out.text((6, 22),
              f"island pad 3% = {atlas['island_pad_px']} px; gutters survive to mip "
              f"{atlas['gutters_survive_to_mip']} ({atlas['gutters_survive_to_cell_px']} px cell)",
              fill=(190, 190, 190))
-    out.text((6, 36), "normal = flat fallback; ARM = solid rough 0.62 / metal 0.18",
+    out.text((6, 40), "normal = flat fallback; ARM = solid rough 0.62 / metal 0.18",
              fill=(255, 150, 150))
-    out.text((6, 52), "cells 12-15 are the 0x343a40 placeholder", fill=(190, 190, 190))
+    out.text((6, 58), "cells 12-15 are the 0x343a40 placeholder", fill=(190, 190, 190))
     return sheet
 
 
