@@ -14,6 +14,16 @@ PLAN = os.path.abspath(os.path.join(HERE, '..', '..'))
 S = json.load(open(os.path.join(PLAN, 'spines.json')))
 P = json.load(open(os.path.join(PLAN, 'ports.json')))
 SCHEMA = json.load(open(os.path.join(PLAN, 'schema.json')))
+SURF = json.load(open(os.path.join(PLAN, 'surfaces', 'surfaces.json')))
+SURF_INDEX = json.load(open(os.path.join(PLAN, 'surfaces', 'index.json')))
+LEDGER = {row['id']: row for row in SURF['surfaces']}
+OWNERS = {row['id']: row for row in SURF_INDEX['owners']}
+THRESHOLDS = {row['id']: row for row in SURF['thresholds']}
+LIVE_STREETS = [row for row in SURF['surfaces']
+                if row['id'].startswith('hk026:surface:sheung_wan')
+                and row['kind'] in ('sidewalk', 'carriageway')
+                and row['level'] == 'ground'
+                and ':seam:' not in row['id']]
 DJ = json.load(open(os.path.join(HERE, 'district.json')))
 LIM = SCHEMA['limits']
 EDGES = {e['id']: e for e in S['edges']}
@@ -88,6 +98,60 @@ def pos_overlap(a, b, step=1.0):
             z += step
         x += step
     return False
+
+
+def edges_of(poly):
+    return list(zip(poly, poly[1:] + poly[:1]))
+
+
+def seg_seg_dist(a, b, c, d):
+    def orient(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    if orient(a, b, c) * orient(a, b, d) < 0 and orient(c, d, a) * orient(c, d, b) < 0:
+        return 0.0
+    return min(seg_dist(a, c, d)[0], seg_dist(b, c, d)[0],
+               seg_dist(c, a, b)[0], seg_dist(d, a, b)[0])
+
+
+def overlap_len(a, b, c, d, tol=0.08):
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    length = math.hypot(dx, dz)
+    if length == 0:
+        return 0.0
+    ux, uz = dx / length, dz / length
+
+    def proj(p):
+        return (p[0] - a[0]) * ux + (p[1] - a[1]) * uz
+
+    def perp(p):
+        return abs(-(p[0] - a[0]) * uz + (p[1] - a[1]) * ux)
+
+    if perp(c) > tol or perp(d) > tol:
+        return 0.0
+    lo = max(0.0, min(proj(c), proj(d)))
+    hi = min(length, max(proj(c), proj(d)))
+    return max(0.0, hi - lo)
+
+
+def point_poly_dist(point, poly):
+    if point_in(point, poly):
+        return 0.0
+    return min(seg_dist(point, a, b)[0] for a, b in edges_of(poly))
+
+
+def shared_edge(poly_a, poly_b):
+    best = (0.0, None, None)
+    for i, (a, b) in enumerate(edges_of(poly_a)):
+        for j, (c, d) in enumerate(edges_of(poly_b)):
+            length = overlap_len(a, b, c, d)
+            if length > best[0]:
+                best = (length, i, j)
+    return best
+
+
+def point_boundary_dist(point, poly):
+    return min(seg_dist(point, a, b)[0] for a, b in edges_of(poly))
 
 
 def sample(e, s):
@@ -420,8 +484,11 @@ for p in parcels:
     check('parcel %s recipe assigned' % tag, p.get('recipe_id') in RECIPES, str(p.get('recipe_id')))
     check('parcel %s frontage condition assigned' % tag, p.get('frontage_condition') in CONDS,
           str(p.get('frontage_condition')))
-    check('parcel %s entrance sockets recorded' % tag, len(p.get('entrances') or []) >= 1,
-          '%d' % len(p.get('entrances') or []))
+    check('parcel %s entrance sockets recorded' % tag,
+          len(p.get('entrances') or []) >= 1
+          or len((p.get('frontage') or {}).get('sockets') or []) >= 1,
+          '%d legacy / %d frontage' % (len(p.get('entrances') or []),
+                                       len((p.get('frontage') or {}).get('sockets') or [])))
     check('parcel %s grade recorded' % tag,
           isinstance(p.get('grade'), dict) and 'datum_y_m' in p['grade'] and 'levels_m' in p['grade'])
     check('parcel %s reserved voids recorded' % tag, len(p.get('reserved_voids') or []) >= 1,
@@ -471,27 +538,458 @@ check('route uses two stair legs', sorted(l['index'] for l in rt['legs'] if l['t
 check('gallery stations sit on the deck',
       all(abs(rt['levels_m'][i] - 6.0) < 1e-9 for i in (6, 7, 8)))
 
-# served-frontage after recomputes from the declared design, not from a survey
-lots_all = {}
-for c in BL['chunks']:
-    if c['district'] == name:
-        lots_all[(c['cx'], c['cz'])] = c['lots']
-served_after = 0.0
-for r in [x for x in FR if x['district'] == name]:
-    key = tuple(r['chunk'])
-    lots = lots_all.get(key, [])
-    perim = [2.0 * (l['size'][0] + l['size'][1]) for l in lots]
-    total = sum(perim) or 1.0
-    for l, q in zip(lots, perim):
-        if not any(point_in(tuple(l['center']), [tuple(v) for v in p['polygon_xz']]) for p in parcels):
-            served_after += r['covered_frontage_m'] * q / total
-served_after += sum(p.get('active_frontage_m', 0.0) for p in parcels)
-expected_pct = 100.0 * served_after / sum(x['buildable_frontage_m'] for x in FR if x['district'] == name)
-m = DJ['metrics']['pct_frontage_served_by_doors_or_active_uses']
-check('frontage served after recomputes from parcels',
-      abs(m['after_proposed'] - expected_pct) <= 0.01,
-      '%.2f vs %.2f' % (m['after_proposed'], expected_pct))
+# ------------------------------------------------ v0.2.7 W2 frontage contract
+MAX_BUILD_TO = (DJ.get('frontage_contract') or {}).get('max_build_to_m', 12.0)
+ALL_RECIPES = set(RECIPES) | {'mid_rise_infill'}
+FRONTAGE_ROWS = {}
+for p in parcels:
+    tag = p['id'].split(':')[-1]
+    poly = [tuple(q) for q in p['polygon_xz']]
+    f = p.get('frontage')
+    check('frontage record ' + tag,
+          isinstance(f, dict) and f.get('contract') == 'v027.frontage.v1')
+    check('parcel recipe in the frozen families or MidRiseInfill ' + tag,
+          p.get('recipe_id') in ALL_RECIPES, str(p.get('recipe_id')))
+    if not isinstance(f, dict):
+        continue
+    FRONTAGE_ROWS[tag] = f
+    edge = f.get('edge')
+    check('frontage edge index ' + tag, isinstance(edge, int) and 0 <= edge < len(poly),
+          str(edge))
+    if not isinstance(edge, int) or not (0 <= edge < len(poly)):
+        continue
+    a, b = poly[edge], poly[(edge + 1) % len(poly)]
+    edge_len = math.hypot(b[0] - a[0], b[1] - a[1])
+    shared = [other['id'].split(':')[-1] for other in parcels
+              if other['id'] != p['id']
+              and any(overlap_len(a, b, c, d) >= 1.0
+                      for c, d in edges_of([tuple(q) for q in other['polygon_xz']]))]
+    check('frontage edge is not a party wall ' + tag, not shared, ', '.join(shared))
+
+    surface = LEDGER.get(f.get('surface', {}).get('id'))
+    check('frontage surface exists in the ledger ' + tag, surface is not None,
+          str(f.get('surface', {}).get('id')))
+    if surface is not None:
+        check('frontage surface is a street kind ' + tag,
+              surface['kind'] in ('sidewalk', 'carriageway'), surface['kind'])
+        check('frontage surface is owned by a street owner ' + tag,
+              OWNERS.get(surface['owner_id'], {}).get('role') == 'street',
+              str(surface['owner_id']))
+        check('frontage surface level is the parcel support level ' + tag,
+              surface['level'] == 'ground' and abs(surface['level_y_m'] - 0.1) < 1e-9,
+              '%s %.3f' % (surface['level'], surface['level_y_m']))
+        half = edge_len / 2.0
+        s0 = f['run_interval_m'][0] + half
+        s1 = f['run_interval_m'][1] + half
+        check('frontage run matches its interval ' + tag,
+              abs((s1 - s0) - f['run_m']) <= 0.02,
+              '%.3f vs %.3f' % (s1 - s0, f['run_m']))
+        samples = max(2, int(edge_len / 0.25) + 1)
+        dists = []
+        for step in range(samples):
+            station = edge_len * step / (samples - 1)
+            if s0 - 0.05 <= station <= s1 + 0.05:
+                point = (a[0] + (b[0] - a[0]) * station / edge_len,
+                         a[1] + (b[1] - a[1]) * station / edge_len)
+                dists.append(point_poly_dist(point, surface['polygon_xz']))
+        check('every frontage run sample is inside the build-to tolerance ' + tag,
+              bool(dists) and max(dists) <= MAX_BUILD_TO + 0.01,
+              'max %.2f <= %.2f' % (max(dists), MAX_BUILD_TO))
+        check('build-to recomputes from the run ' + tag,
+              bool(dists) and abs(min(dists) - f['build_to_m']) <= 0.02,
+              '%.3f vs %.3f' % (min(dists), f['build_to_m']))
+        check('build-to does not exceed the declared maximum ' + tag,
+              f['build_to_m'] <= MAX_BUILD_TO + 1e-6, '%.3f' % f['build_to_m'])
+
+    support = f.get('support', {})
+    check('support level recorded ' + tag,
+          support.get('kind') == 'sidewalk_slab'
+          and support.get('level') == 'ground'
+          and abs(support.get('y_m', -1) - 0.1) < 1e-9,
+          '%s %s %.2f' % (support.get('kind'), support.get('level'), support.get('y_m', -1)))
+
+    sidewalk = LEDGER.get(f.get('sidewalk', {}).get('id'))
+    check('frontage sidewalk exists in the ledger ' + tag, sidewalk is not None,
+          str(f.get('sidewalk', {}).get('id')))
+    if sidewalk is not None:
+        check('frontage sidewalk is same-level ' + tag,
+              sidewalk['kind'] == 'sidewalk' and sidewalk['level'] == 'ground'
+              and abs(sidewalk['level_y_m'] - 0.1) < 1e-9,
+              '%s %s %.3f' % (sidewalk['kind'], sidewalk['level'], sidewalk['level_y_m']))
+
+    sockets = f.get('sockets') or []
+    check('frontage has at least one door socket ' + tag, bool(sockets), '%d' % len(sockets))
+    stations = []
+    for socket in sockets:
+        x, y, z = socket['pos']
+        check('socket stays on the frontage edge ' + tag,
+              socket.get('edge') == edge
+              and seg_dist((x, z), a, b)[0] <= 0.05,
+              '%.3f m off edge' % seg_dist((x, z), a, b)[0])
+        check('socket is at the support level ' + tag,
+              abs(y - 0.1) < 1e-9 and socket.get('level') == 'ground',
+              '%.3f %s' % (y, socket.get('level')))
+        check('socket width is a shop or service bay ' + tag,
+              2.0 - 1e-9 <= socket.get('width_m', 0) <= 2.4 + 1e-9,
+              '%.2f' % socket.get('width_m', 0))
+        row = LEDGER.get(socket.get('sidewalk_surface_id'))
+        check('socket names a real same-level sidewalk ' + tag,
+              row is not None and row['kind'] == 'sidewalk'
+              and row['level'] == 'ground' and abs(row['level_y_m'] - 0.1) < 1e-9,
+              str(socket.get('sidewalk_surface_id')))
+        if row is not None:
+            approach = point_poly_dist((x, z), row['polygon_xz'])
+            check('socket approach recomputes ' + tag,
+                  abs(approach - socket.get('approach_m', -1)) <= 0.02,
+                  '%.3f vs %.3f' % (approach, socket.get('approach_m', -1)))
+            check('socket approach is inside the build-to tolerance ' + tag,
+                  approach <= MAX_BUILD_TO + 0.01, '%.2f' % approach)
+        threshold = THRESHOLDS.get(socket.get('threshold_surface_id'))
+        if socket.get('threshold_surface_id'):
+            check('socket threshold exists and joins the same sidewalk ' + tag,
+                  threshold is not None
+                  and threshold.get('joins_sidewalk') == socket['sidewalk_surface_id'],
+                  str(socket.get('threshold_surface_id')))
+            if threshold is not None:
+                threshold_surface = LEDGER.get(threshold['surface_id'])
+                check('socket threshold is same-level ' + tag,
+                      threshold_surface is not None
+                      and threshold_surface['level'] == 'ground'
+                      and abs(threshold_surface['level_y_m'] - 0.1) < 1e-9)
+                if threshold_surface is not None:
+                    check('socket threshold touches the frontage edge ' + tag,
+                          min(seg_seg_dist(a, b, c, d)
+                              for c, d in edges_of(threshold_surface['polygon_xz'])) <= 0.36,
+                          'threshold is not adjacent to the wall')
+        stations.append(x * (b[0] - a[0]) / edge_len + z * (b[1] - a[1]) / edge_len)
+
+    # door cadence: no unexplained blank run over 15 m
+    if sockets:
+        lo = f['run_interval_m'][0] + edge_len / 2.0
+        hi = f['run_interval_m'][1] + edge_len / 2.0
+        ordered = sorted((s['along_m'] + edge_len / 2.0, s['width_m']) for s in sockets)
+        gaps = [max(0.0, ordered[0][0] - lo - ordered[0][1] / 2.0)]
+        for left, right in zip(ordered, ordered[1:]):
+            gaps.append(max(0.0, right[0] - left[0] - left[1] / 2.0 - right[1] / 2.0))
+        gaps.append(max(0.0, hi - ordered[-1][0] - ordered[-1][1] / 2.0))
+        check('frontage door cadence leaves no >15 m blank run ' + tag,
+              max(gaps) <= 15.0 + 1e-6, '%.2f m' % max(gaps))
+    check('interior fill area recomputes ' + tag,
+          abs(f.get('interior_m2', -1) - max(0.0, area(poly) - 6.0 * f['run_m'])) <= 0.5,
+          '%.1f' % f.get('interior_m2', -1))
+
+# Party walls: reciprocal, measured and limited to touching pairs.
+party_pairs = 0
+party_length = 0.0
+for i in range(len(parcels)):
+    for j in range(i + 1, len(parcels)):
+        left, right = parcels[i], parcels[j]
+        length, left_edge, right_edge = shared_edge(
+            [tuple(q) for q in left['polygon_xz']],
+            [tuple(q) for q in right['polygon_xz']])
+        left_rows = [w for w in (left.get('frontage') or {}).get('party_walls', [])
+                     if w.get('neighbour') == right['id']]
+        right_rows = [w for w in (right.get('frontage') or {}).get('party_walls', [])
+                      if w.get('neighbour') == left['id']]
+        if length >= 1.0:
+            party_pairs += 1
+            party_length += length
+            check('party wall pair %s/%s is declared both ways'
+                  % (left['id'].split(':')[-1], right['id'].split(':')[-1]),
+                  len(left_rows) == 1 and len(right_rows) == 1,
+                  '%d / %d' % (len(left_rows), len(right_rows)))
+            if left_rows and right_rows:
+                check('party wall pair %s/%s matches the shared edges and length'
+                      % (left['id'].split(':')[-1], right['id'].split(':')[-1]),
+                      left_rows[0].get('edge') == left_edge
+                      and right_rows[0].get('edge') == right_edge
+                      and abs(left_rows[0].get('length_m', 0) - length) <= 0.05
+                      and abs(right_rows[0].get('length_m', 0) - length) <= 0.05,
+                      '%s/%s %.2f' % (left_rows[0].get('edge'), right_rows[0].get('edge'), length))
+        else:
+            check('non-touching pair %s/%s has no party wall'
+                  % (left['id'].split(':')[-1], right['id'].split(':')[-1]),
+                  not left_rows and not right_rows)
+
+# Interior-fill register.
+fill = DJ.get('interior_fill') or []
+check('interior fill registered', len(fill) == 1, '%d rows' % len(fill))
+if fill:
+    row = fill[0]
+    infill = next((p for p in parcels if p['id'] == row.get('parcel_id')), None)
+    check('interior fill parcel exists', infill is not None, str(row.get('parcel_id')))
+    check('interior fill uses MidRiseInfill', row.get('recipe_id') == 'mid_rise_infill',
+          str(row.get('recipe_id')))
+    if row.get('polygon_xz'):
+        check('interior fill area recomputes',
+              abs(row.get('area_m2', -1) - area([tuple(q) for q in row['polygon_xz']])) <= 0.5)
+        if infill:
+            check('interior fill wing lies inside its parcel',
+                  all(point_in(tuple(q), [tuple(v) for v in infill['polygon_xz']])
+                      or point_poly_dist(tuple(q), [tuple(v) for v in infill['polygon_xz']]) <= 0.01
+                      for q in row['polygon_xz']))
+    check('interior fill declares its party wall',
+          row.get('party_walls') == 1
+          and len((infill or {}).get('frontage', {}).get('party_walls', [])) == 1,
+          str(row.get('party_walls')))
+
+# Legacy W3 entrances: real surface or explicitly internal, and honest setback.
+for p in parcels:
+    tag = p['id'].split(':')[-1]
+    for entrance in p.get('entrances') or []:
+        status = entrance.get('surface_status')
+        check('legacy entrance %s has a surface status %s'
+              % (entrance['id'].split(':')[-1], tag),
+              status in ('street', 'set_back', 'internal'), str(status))
+        if status in ('street', 'set_back'):
+            row = LEDGER.get(entrance.get('surface_id'))
+            check('legacy entrance %s %s names a real street surface'
+                  % (entrance['id'].split(':')[-1], tag), row is not None,
+                  str(entrance.get('surface_id')))
+            if row is not None:
+                dist = point_boundary_dist((entrance['pos'][0], entrance['pos'][2]),
+                                           row['polygon_xz'])
+                check('legacy entrance %s %s setback recomputes'
+                      % (entrance['id'].split(':')[-1], tag),
+                      abs(dist - entrance.get('surface_distance_m', -1)) <= 0.05,
+                      '%.2f vs %.2f' % (dist, entrance.get('surface_distance_m', -1)))
+                check('legacy entrance %s %s status matches its setback'
+                      % (entrance['id'].split(':')[-1], tag),
+                      (status == 'street') == (dist <= MAX_BUILD_TO + 1e-6),
+                      '%.2f' % dist)
+        else:
+            check('legacy internal entrance %s %s is not a street door'
+                  % (entrance['id'].split(':')[-1], tag),
+                  entrance.get('surface_kind') == 'internal')
+
+# Recomputed district frontage metrics.
+runs = [f['run_m'] for f in FRONTAGE_ROWS.values()]
+eligible = sum(runs)
+served = sum(f['run_m'] for f in FRONTAGE_ROWS.values() if f.get('sockets'))
+fallback = sum(f['run_m'] for f in FRONTAGE_ROWS.values()
+               if f.get('surface', {}).get('id') not in LEDGER
+               or OWNERS.get(f.get('surface', {}).get('owner_id', ''), {}).get('role') != 'street')
+doors = sum(len(f.get('sockets') or []) for f in FRONTAGE_ROWS.values())
+blanks = []
+for tag, f in FRONTAGE_ROWS.items():
+    p = next(row for row in parcels if row['id'].split(':')[-1] == tag)
+    poly = [tuple(q) for q in p['polygon_xz']]
+    a, b = poly[f['edge']], poly[(f['edge'] + 1) % len(poly)]
+    edge_len = math.hypot(b[0] - a[0], b[1] - a[1])
+    lo = f['run_interval_m'][0] + edge_len / 2.0
+    hi = f['run_interval_m'][1] + edge_len / 2.0
+    ordered = sorted((s['along_m'] + edge_len / 2.0, s['width_m']) for s in f['sockets'])
+    gaps = [max(0.0, ordered[0][0] - lo - ordered[0][1] / 2.0)]
+    for left, right in zip(ordered, ordered[1:]):
+        gaps.append(max(0.0, right[0] - left[0] - left[1] / 2.0 - right[1] / 2.0))
+    gaps.append(max(0.0, hi - ordered[-1][0] - ordered[-1][1] / 2.0))
+    blanks.append(max(gaps))
+
+m = DJ['metrics']
+check('eligible frontage recomputes', abs(m['eligible_frontage_m']['value'] - eligible) <= 0.02,
+      '%.2f' % eligible)
+check('served frontage recomputes', abs(m['served_frontage_m']['value'] - served) <= 0.02,
+      '%.2f' % served)
+check('served frontage percent recomputes',
+      abs(m['served_frontage_pct']['value'] - 100.0 * served / eligible) <= 0.02,
+      '%.2f' % (100.0 * served / eligible))
+check('blank run longest recomputes',
+      abs(m['blank_run_longest_m']['value'] - max(blanks)) <= 0.02,
+      '%.2f' % max(blanks))
+check('frontage fallback share recomputes',
+      abs(m['fallback_share_pct']['value'] - 100.0 * fallback / eligible) <= 0.02,
+      '%.2f' % (100.0 * fallback / eligible))
+check('frontage door count recomputes', m['frontage_doors']['value'] == doors, '%d' % doors)
+check('party wall pair count recomputes', m['party_wall_pairs']['value'] == party_pairs,
+      '%d' % party_pairs)
+check('party wall length recomputes',
+      abs(m['party_wall_length_m']['value'] - party_length) <= 0.05, '%.2f' % party_length)
+check('v0.2.6 longest blank after value follows the new cadence',
+      abs(m['longest_blank_eligible_frontage_m']['after_proposed'] - max(blanks)) <= 0.02)
+check('v0.2.6 served percent after value follows the frontage sockets',
+      abs(m['pct_frontage_served_by_doors_or_active_uses']['after_proposed']
+          - 100.0 * served / eligible) <= 0.02)
+
+# Before metrics: recompute from the committed Wave 1 baseline.
+ROOT = os.path.abspath(os.path.join(PLAN, '..', '..', '..', '..'))
+BEFORE_PATH = os.path.join(ROOT, 'captures', 'v027', 'w2-d1-sheung-wan', 'before', 'district.json')
+BEFORE = json.load(open(BEFORE_PATH)) if os.path.exists(BEFORE_PATH) else None
+if BEFORE:
+    before_parcels = BEFORE['parcels']
+    street_rows = [row for row in LIVE_STREETS]
+    within = 0
+    for p in before_parcels:
+        poly = [tuple(q) for q in p['polygon_xz']]
+        best = min(min(seg_seg_dist(a, b, c, d) for c, d in edges_of(row['polygon_xz']))
+                   for a, b in edges_of(poly) for row in street_rows)
+        within += 1 if best <= MAX_BUILD_TO else 0
+    before_doors = sum(1 for p in before_parcels for e in (p.get('entrances') or [])
+                       if e.get('surface_id') in LEDGER)
+    before_sil = len({p['silhouette'] for p in before_parcels})
+    before_party = 0
+    for i in range(len(before_parcels)):
+        for j in range(i + 1, len(before_parcels)):
+            length, _, _ = shared_edge([tuple(q) for q in before_parcels[i]['polygon_xz']],
+                                       [tuple(q) for q in before_parcels[j]['polygon_xz']])
+            before_party += 1 if length >= 1.0 else 0
+    check('before baseline has no frontage records',
+          all('frontage' not in p for p in before_parcels))
+    check('before baseline parcels within the 12 m tolerance recompute', within == 8,
+          '%d of %d' % (within, len(before_parcels)))
+    check('before baseline resolving doors recompute', before_doors == 0, '%d' % before_doors)
+    check('before baseline silhouettes recompute', before_sil == 4, '%d' % before_sil)
+    check('before baseline party walls recompute', before_party == 0, '%d' % before_party)
+    print('[w2-before] parcels=%d frontage_records=%d within_build_to=%d '
+          'resolving_doors=%d served_m=0 fallback_pct=100 party_pairs=%d silhouettes=%d'
+          % (len(before_parcels), 0, within, before_doors, before_party, before_sil))
+print('[w2-after] parcels=%d frontage_runs=%d eligible_m=%.2f served_m=%.2f '
+      'served_pct=%.2f blank_m=%.2f fallback_pct=%.2f doors=%d party_pairs=%d '
+      'party_m=%.2f max_build_to=%.2f'
+      % (len(parcels), len(FRONTAGE_ROWS), eligible, served, 100.0 * served / eligible,
+         max(blanks), 100.0 * fallback / eligible, doors, party_pairs, party_length,
+         max(f['build_to_m'] for f in FRONTAGE_ROWS.values())))
+
 check('metric scopes are declared', all('method' in v for v in DJ['metrics'].values()))
+
+
+def _svg_plan(path):
+    """CPU structural plan: 8 owned chunks, ledger streets, frontage runs."""
+    scale = 1.7
+    gap = 26
+    margin = 28
+    cols = 4
+    rows = 2
+    panel = 128 * scale
+    width = int(margin * 2 + cols * panel + (cols - 1) * gap)
+    height = int(margin * 2 + 70 + rows * panel + (rows - 1) * gap)
+    out = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" '
+           'viewBox="0 0 %d %d">' % (width, height, width, height),
+           '<rect width="100%" height="100%" fill="#0d1117"/>',
+           '<text x="%d" y="30" fill="#e6edf3" font-family="monospace" font-size="18">'
+           'D1 Sheung Wan - v0.2.7 W2 frontage plan (8 owned chunks)</text>' % margin,
+           '<text x="%d" y="50" fill="#8b949e" font-family="monospace" font-size="11">'
+           'green = frontage run on a real owned ledger street; yellow = door socket; '
+           'red = party wall; cyan dash = build-to line</text>' % margin]
+    chunks = sorted(DJ['footprint']['chunks'], key=lambda c: (c['coord'][1], c['coord'][0]))
+    for number, chunk in enumerate(chunks):
+        cx, cz = chunk['coord']
+        col = (cz + 2) % cols
+        row = (cx + 3) % rows
+        px = margin + col * (panel + gap)
+        py = margin + 70 + row * (panel + gap)
+        clip = 'chunk%d' % number
+        x0, z0 = cx * 128, cz * 128
+        out.append('<clipPath id="%s"><rect x="%.2f" y="%.2f" width="%.2f" height="%.2f"/></clipPath>'
+                   % (clip, px, py, panel, panel))
+        out.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="#161b22" '
+                   'stroke="#30363d"/>' % (px, py, panel, panel))
+        out.append('<g clip-path="url(#%s)">' % clip)
+
+        def xy(point):
+            return (px + (point[0] - x0) * scale,
+                    py + (z0 + 128 - point[1]) * scale)
+
+        for row_ in LIVE_STREETS:
+            if not any(x0 - 1 <= p[0] <= x0 + 129 and z0 - 1 <= p[1] <= z0 + 129
+                       for p in row_['polygon_xz']):
+                continue
+            color = '#8b949e' if row_['kind'] == 'sidewalk' else '#2d333b'
+            points = ' '.join('%.2f,%.2f' % xy(p) for p in row_['polygon_xz'])
+            out.append('<polygon points="%s" fill="%s" fill-opacity="0.55" stroke="%s" '
+                       'stroke-width="0.4"/>' % (points, color, color))
+        for parcel in parcels:
+            points = ' '.join('%.2f,%.2f' % xy(p) for p in parcel['polygon_xz'])
+            out.append('<polygon points="%s" fill="#1f6feb" fill-opacity="0.16" '
+                       'stroke="#58a6ff" stroke-width="0.8"/>' % points)
+            f = parcel['frontage']
+            poly = [tuple(q) for q in parcel['polygon_xz']]
+            a, b = poly[f['edge']], poly[(f['edge'] + 1) % len(poly)]
+            half = math.hypot(b[0] - a[0], b[1] - a[1]) / 2.0
+            p0 = (a[0] + (b[0] - a[0]) * (half + f['run_interval_m'][0]) / (2 * half),
+                  a[1] + (b[1] - a[1]) * (half + f['run_interval_m'][0]) / (2 * half))
+            p1 = (a[0] + (b[0] - a[0]) * (half + f['run_interval_m'][1]) / (2 * half),
+                  a[1] + (b[1] - a[1]) * (half + f['run_interval_m'][1]) / (2 * half))
+            out.append('<line x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f" stroke="#3fb950" '
+                       'stroke-width="4" stroke-linecap="round"/>' % (xy(p0) + xy(p1)))
+            for socket in f['sockets']:
+                sx, sy = xy((socket['pos'][0], socket['pos'][2]))
+                out.append('<circle cx="%.2f" cy="%.2f" r="2.2" fill="#f2cc60"/>'
+                           % (sx, sy))
+            mid = ((p0[0] + p1[0]) / 2.0, (p0[1] + p1[1]) / 2.0)
+            surface = LEDGER[f['surface']['id']]
+            nearest = min((p for edge in edges_of(surface['polygon_xz']) for p in edge),
+                          key=lambda q: math.hypot(q[0] - mid[0], q[1] - mid[1]))
+            out.append('<line x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f" stroke="#39c5cf" '
+                       'stroke-width="0.9" stroke-dasharray="3,3"/>' % (xy(mid) + xy(nearest)))
+            for wall in f['party_walls']:
+                wi = wall['edge']
+                wa, wb = poly[wi], poly[(wi + 1) % len(poly)]
+                out.append('<line x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f" stroke="#f85149" '
+                           'stroke-width="3"/>' % (xy(wa) + xy(wb)))
+            centroid = (sum(q[0] for q in poly) / len(poly),
+                        sum(q[1] for q in poly) / len(poly))
+            lx, ly = xy(centroid)
+            out.append('<text x="%.2f" y="%.2f" fill="#e6edf3" font-family="monospace" '
+                       'font-size="7">%s</text>' % (lx, ly,
+                                                   parcel['id'].split(':')[-1].replace('_', ' ')))
+        out.append('</g>')
+        out.append('<text x="%.2f" y="%.2f" fill="#8b949e" font-family="monospace" '
+                   'font-size="10">chunk %d,%d</text>' % (px, py - 6, cx, cz))
+    out.append('</svg>')
+    open(path, 'w').write('\n'.join(out) + '\n')
+
+
+def _svg_section(path):
+    """CPU structural sections: support 0.10, wall at build-to, door void."""
+    row_h = 66
+    width = 1120
+    height = 90 + row_h * len(parcels)
+    scale = 44.0
+    x0 = 250
+    out = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" '
+           'viewBox="0 0 %d %d">' % (width, height, width, height),
+           '<rect width="100%" height="100%" fill="#0d1117"/>',
+           '<text x="24" y="30" fill="#e6edf3" font-family="monospace" font-size="18">'
+           'D1 Sheung Wan - frontage sections (support 0.10 m, build-to line, door void)</text>',
+           '<text x="24" y="50" fill="#8b949e" font-family="monospace" font-size="11">'
+           'grey = sidewalk slab; blue = building wall; yellow = 2.0-2.4 m door void; '
+           'dash = 6.0 m gallery / upper floor</text>']
+    for number, parcel in enumerate(parcels):
+        f = parcel['frontage']
+        base = 78 + number * row_h + 40
+        out.append('<text x="24" y="%d" fill="#e6edf3" font-family="monospace" '
+                   'font-size="9">%s</text>' % (base - 34, parcel['id'].split(':')[-1]))
+        out.append('<text x="24" y="%d" fill="#8b949e" font-family="monospace" '
+                   'font-size="8">run %.1f m / %d sockets / bt %.2f m</text>'
+                   % (base - 24, f['run_m'], len(f['sockets']), f['build_to_m']))
+        out.append('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#30363d" '
+                   'stroke-width="0.7"/>' % (x0 - 20, base, x0 + 16 * scale, base))
+        bx = x0 + f['build_to_m'] * scale
+        out.append('<rect x="%.2f" y="%d" width="%.2f" height="7" fill="#8b949e"/>'
+                   % (bx, base, 2.6 * scale))
+        out.append('<line x1="%.2f" y1="%d" x2="%.2f" y2="%d" stroke="#58a6ff" '
+                   'stroke-width="3"/>' % (bx, base, bx, base - 2.4 * 14))
+        out.append('<line x1="%.2f" y1="%d" x2="%.2f" y2="%d" stroke="#58a6ff" '
+                   'stroke-width="2"/>' % (bx, base - 6.0 * 7, bx, base - 6.0 * 14))
+        out.append('<line x1="%.2f" y1="%d" x2="%.2f" y2="%d" stroke="#58a6ff" '
+                   'stroke-width="1" stroke-dasharray="4,3"/>'
+                   % (bx, base - 6.0 * 14, bx + 2.2 * scale, base - 6.0 * 14))
+        out.append('<circle cx="%.2f" cy="%d" r="2.4" fill="#f2cc60"/>'
+                   % (bx, base - 1.2 * 7))
+        out.append('<text x="%.2f" y="%d" fill="#39c5cf" font-family="monospace" '
+                   'font-size="8">bt %.2f</text>' % (bx + 4, base - 8, f['build_to_m']))
+        out.append('<text x="%d" y="%d" fill="#8b949e" font-family="monospace" '
+                   'font-size="8">0.10 datum</text>' % (x0 - 18, base + 13))
+    out.append('</svg>')
+    open(path, 'w').write('\n'.join(out) + '\n')
+
+
+if '--evidence' in sys.argv:
+    target = os.path.join(ROOT, 'captures', 'v027', 'w2-d1-sheung-wan')
+    os.makedirs(target, exist_ok=True)
+    _svg_plan(os.path.join(target, 'frontage_plan.svg'))
+    _svg_section(os.path.join(target, 'frontage_section.svg'))
+    print('[w2-evidence] %s/frontage_plan.svg %s/frontage_section.svg' % (target, target))
 
 print('')
 print('%s: %d checks, %d failed' % (DISTRICT, COUNT[0], len(FAILS)))
