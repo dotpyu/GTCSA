@@ -330,6 +330,8 @@ def slice_lots(source: dict, dem: Dem) -> tuple[dict, dict]:
             coord = slice_coord(x, z)
             if coord is None or coord not in chunks:
                 continue
+            if ((x + SHIFT_X_M - 352.8) ** 2 + (z + SHIFT_Z_M - 696.7) ** 2) ** 0.5 < 24.0:
+                continue  # 解放碑 plaza stays clear
             if lot["archetype"] not in archetypes:
                 unknown.add(lot["archetype"])
                 continue

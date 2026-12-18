@@ -68,6 +68,14 @@ const CQ_METAMAP_JSON: &str = include_str!("../../../../assets/maps/chongqing_cb
 /// Embedded slice lot document (`tools/build_cq_slice.py`).
 const CQ_LOTS_JSON: &str = include_str!("../../../../assets/maps/chongqing_cbd/building_lots.json");
 
+/// Jiefangbei monument: OSM node position in slice metres (river datum).
+pub const MONUMENT_X: f32 = 352.8;
+pub const MONUMENT_Z: f32 = 696.7;
+/// Shaft height from the plaza, matching the real 27.5 m cenotaph.
+pub const MONUMENT_HEIGHT_M: f32 = 27.5;
+/// Plaza radius kept clear of parcels.
+pub const MONUMENT_PLAZA_R_M: f32 = 22.0;
+
 /// One named navigation anchor of the slice (the brief's landmark-as-compass).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Landmark {
@@ -239,32 +247,44 @@ pub fn chunk_ground_y(x: f32, z: f32) -> Option<f32> {
 /// its measured ground so the first frame lands on the ridge grid.
 pub fn spawn_pose() -> Vec3 {
     let anchor = CQ_LANDMARKS[0].center;
-    let boxes = lot_aabbs();
-    // Nearest node to the monument that is also clear of every parcel, so the
-    // first frame is street rather than a facade.
     let mut best: Option<(f32, f32, Vec3)> = None;
     for node in &metamap().nodes {
         let dx = node.pos[0] - anchor.x;
         let dz = node.pos[2] - anchor.y;
         let anchor_d2 = dx * dx + dz * dz;
-        if anchor_d2 > 160.0 * 160.0 {
+        if anchor_d2 > 200.0 * 200.0 {
             continue;
         }
-        let clearance = boxes
-            .iter()
-            .map(|b| {
-                let cx = (b.min.x + b.max.x) * 0.5;
-                let cz = (b.min.z + b.max.z) * 0.5;
-                ((node.pos[0] - cx).powi(2) + (node.pos[2] - cz).powi(2)).sqrt()
-                    - (b.max.x - b.min.x).max(b.max.z - b.min.z) * 0.5
-            })
-            .fold(f32::INFINITY, f32::min);
-        let candidate = Vec3::new(node.pos[0], node.pos[1] + 1.7, node.pos[2]);
-        match best {
-            Some((clear, dist, _))
-                if clear > clearance || (clear == clearance && dist < anchor_d2) => {}
-            _ => best = Some((clearance, anchor_d2, candidate)),
+        // Distance to the *oriented* footprint: the CQ parcels are rotated, so an
+        // axis-aligned box would both swallow streets and mis-rank the spawn.
+        let mut clearance = f32::INFINITY;
+        for chunk in &lots().chunks {
+            for row in &chunk.lots {
+                let (sin, cos) = row.yaw_rad.sin_cos();
+                let rx = node.pos[0] - row.center[0];
+                let rz = node.pos[2] - row.center[1];
+                let local_x = rx * cos + rz * sin;
+                let local_z = -rx * sin + rz * cos;
+                let ox = (local_x.abs() - row.size[0] * 0.5).max(0.0);
+                let oz = (local_z.abs() - row.size[1] * 0.5).max(0.0);
+                clearance = clearance.min((ox * ox + oz * oz).sqrt());
+            }
         }
+        let feet = chunk_ground_y(node.pos[0], node.pos[2]).unwrap_or(node.pos[1]);
+        let candidate = Vec3::new(node.pos[0], feet + 1.7, node.pos[2]);
+        let better = match best {
+            None => true,
+            Some((clear, dist, _)) => {
+                clearance > clear + 0.05 || ((clearance - clear).abs() <= 0.05 && anchor_d2 < dist)
+            }
+        };
+        if better {
+            best = Some((clearance, anchor_d2, candidate));
+        }
+    }
+    if std::env::var("GTCSA_CQ_VIEW").as_deref() == Ok("monument") {
+        let ground = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap_or(0.0);
+        return Vec3::new(MONUMENT_X, ground + 1.7, MONUMENT_Z + 52.0);
     }
     best.map(|(_, _, pos)| pos)
         .unwrap_or(Vec3::new(384.0, 40.0, 384.0))
@@ -320,6 +340,107 @@ pub fn ground_mesh() -> CpuMesh {
             [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]],
         );
     }
+    // 解放碑: octagonal shaft with ribs, gallery, dome and vane, on a plaza disc.
+    let my = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap_or(0.0) + 0.16;
+    fn ring(verts: &mut Vec<Vertex>, indices: &mut Vec<u32>, radius: f32, y0: f32, y1: f32) {
+        let (mx, mz) = (MONUMENT_X, MONUMENT_Z);
+        let n = 8usize;
+        for i in 0..n {
+            let a0 = i as f32 / n as f32 * std::f32::consts::TAU;
+            let a1 = (i + 1) as f32 / n as f32 * std::f32::consts::TAU;
+            let (x0, z0) = (mx + a0.cos() * radius, mz + a0.sin() * radius);
+            let (x1, z1) = (mx + a1.cos() * radius, mz + a1.sin() * radius);
+            let base = verts.len() as u32;
+            for pos in [[x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y1, z0]] {
+                verts.push(Vertex {
+                    pos,
+                    normal: [0.0, 1.0, 0.0],
+                    uv: [(pos[0] / 8.0) % 1.0, (pos[2] / 8.0) % 1.0],
+                    tangent: [1.0, 0.0, 0.0, 1.0],
+                });
+            }
+            indices.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+        }
+    }
+    // plaza
+    for i in 0..8 {
+        let a0 = i as f32 / 8.0 * std::f32::consts::TAU;
+        let a1 = (i + 1) as f32 / 8.0 * std::f32::consts::TAU;
+        push_quad(
+            &mut verts,
+            &mut indices,
+            [
+                [MONUMENT_X, my, MONUMENT_Z],
+                [
+                    MONUMENT_X + a0.cos() * MONUMENT_PLAZA_R_M,
+                    my,
+                    MONUMENT_Z + a0.sin() * MONUMENT_PLAZA_R_M,
+                ],
+                [
+                    MONUMENT_X + a1.cos() * MONUMENT_PLAZA_R_M,
+                    my,
+                    MONUMENT_Z + a1.sin() * MONUMENT_PLAZA_R_M,
+                ],
+                [MONUMENT_X, my, MONUMENT_Z],
+            ],
+        );
+    }
+    ring(&mut verts, &mut indices, 3.2, my, my + 3.0); // stepped base
+    ring(
+        &mut verts,
+        &mut indices,
+        2.6,
+        my + 3.0,
+        my + MONUMENT_HEIGHT_M - 6.0,
+    ); // shaft
+    ring(
+        &mut verts,
+        &mut indices,
+        3.4,
+        my + MONUMENT_HEIGHT_M - 6.0,
+        my + MONUMENT_HEIGHT_M - 3.5,
+    ); // gallery
+    ring(
+        &mut verts,
+        &mut indices,
+        2.9,
+        my + MONUMENT_HEIGHT_M - 3.5,
+        my + MONUMENT_HEIGHT_M - 0.4,
+    ); // clock stage
+    ring(
+        &mut verts,
+        &mut indices,
+        2.2,
+        my + MONUMENT_HEIGHT_M - 0.4,
+        my + MONUMENT_HEIGHT_M + 1.2,
+    ); // dome cap
+    // vane
+    push_quad(
+        &mut verts,
+        &mut indices,
+        [
+            [
+                MONUMENT_X - 0.06,
+                my + MONUMENT_HEIGHT_M + 1.2,
+                MONUMENT_Z - 0.06,
+            ],
+            [
+                MONUMENT_X + 0.06,
+                my + MONUMENT_HEIGHT_M + 1.2,
+                MONUMENT_Z - 0.06,
+            ],
+            [
+                MONUMENT_X + 0.06,
+                my + MONUMENT_HEIGHT_M + 3.4,
+                MONUMENT_Z - 0.06,
+            ],
+            [
+                MONUMENT_X - 0.06,
+                my + MONUMENT_HEIGHT_M + 3.4,
+                MONUMENT_Z - 0.06,
+            ],
+        ],
+    );
     // Catch plate under the whole slice so a fall never leaves the world.
     push_quad(
         &mut verts,
@@ -350,7 +471,16 @@ pub fn expansion_colliders() -> Vec<ExpansionCollider> {
     }
     for chunk in &lots().chunks {
         for row in &chunk.lots {
-            let half = Vec3::new(row.size[0] * 0.5, row.height_m * 0.5, row.size[1] * 0.5);
+            let from_monument = ((row.center[0] - MONUMENT_X).powi(2)
+                + (row.center[1] - MONUMENT_Z).powi(2))
+            .sqrt();
+            if from_monument < MONUMENT_PLAZA_R_M {
+                continue;
+            }
+            // Oriented parcels get the inscribed box so the street grid stays
+            // walkable; the visual shell is the full rotated footprint.
+            let inset = row.size[0].min(row.size[1]) * 0.5;
+            let half = Vec3::new(inset, row.height_m * 0.5, inset);
             let ground = chunk_ground_y(row.center[0], row.center[1]).unwrap_or(0.0);
             out.push(ExpansionCollider {
                 center: Vec3::new(row.center[0], ground + half.y, row.center[1]),
@@ -359,6 +489,18 @@ pub fn expansion_colliders() -> Vec<ExpansionCollider> {
             });
         }
     }
+    // Monument shaft and plaza.
+    let ground = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap_or(0.0);
+    out.push(ExpansionCollider {
+        center: Vec3::new(MONUMENT_X, ground + MONUMENT_HEIGHT_M * 0.5, MONUMENT_Z),
+        half: Vec3::new(3.6, MONUMENT_HEIGHT_M * 0.5, 3.6),
+        kind: ExpansionColliderKind::Building,
+    });
+    out.push(ExpansionCollider {
+        center: Vec3::new(MONUMENT_X, ground + 0.15, MONUMENT_Z),
+        half: Vec3::new(MONUMENT_PLAZA_R_M, 0.15, MONUMENT_PLAZA_R_M),
+        kind: ExpansionColliderKind::Ground,
+    });
     out
 }
 
@@ -671,6 +813,47 @@ mod tests {
                 plan.cx,
                 plan.cz
             );
+        }
+    }
+
+    #[test]
+    fn spawn_stands_on_the_plate() {
+        let spawn = spawn_pose();
+        let ground = chunk_ground_y(spawn.x, spawn.z).expect("spawn chunk");
+        assert!(
+            spawn.y >= ground + 1.0,
+            "spawn eye {} is not above plate {}",
+            spawn.y,
+            ground
+        );
+        assert!(
+            bounds_contain(spawn),
+            "spawn {spawn:?} is outside the slice"
+        );
+    }
+
+    #[test]
+    fn monument_has_collision_and_a_clear_plaza() {
+        let colliders = expansion_colliders();
+        assert!(
+            colliders
+                .iter()
+                .any(|c| (c.center.x - MONUMENT_X).abs() < 1.0
+                    && (c.center.z - MONUMENT_Z).abs() < 1.0
+                    && c.half.y > 10.0),
+            "monument shaft has no collider"
+        );
+        for chunk in &lots().chunks {
+            for row in &chunk.lots {
+                let d = ((row.center[0] - MONUMENT_X).powi(2)
+                    + (row.center[1] - MONUMENT_Z).powi(2))
+                .sqrt();
+                assert!(
+                    d > MONUMENT_PLAZA_R_M,
+                    "lot {} at {d:.1} m swallows the monument plaza",
+                    row.id
+                );
+            }
         }
     }
 

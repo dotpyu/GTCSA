@@ -980,7 +980,31 @@ pub fn surface_sources() -> Vec<SurfaceSource> {
 
 /// The four C1 hero chunks are not uploaded: they remain authored geometry.
 pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
-    let facade_materials = {
+    let facade_materials = if geography_cq::active() {
+        let mut ids = Vec::new();
+        for family in [
+            "cq_stained_concrete",
+            "cq_old_tiles",
+            "cq_office_grid",
+            "cq_curtain_glass",
+        ] {
+            let dir =
+                crate::runtime_paths::asset_path(format!("maps/chongqing_cbd/textures/{family}"));
+            let material = PbrMaterial::from_dir_streaming(
+                &renderer.ctx.device,
+                &renderer.ctx.queue,
+                &renderer.mat_layout,
+                Some(&dir),
+                Vec3::new(0.74, 0.72, 0.66),
+                0.82,
+                0.05,
+                LOW_MIP_SIZE,
+            );
+            ids.push(renderer.add_streaming_material(material));
+        }
+        println!("[materials] chongqing facades registered: {}", ids.len());
+        ids
+    } else {
         let mut materials = Vec::with_capacity(FacadeMaterial::ALL.len());
         for material in FacadeMaterial::ALL {
             let dir = material.dir();
@@ -1084,7 +1108,7 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
             group.max_dist = CITY_HIGH_DETAIL_DIST;
             renderer.set_lod_group(lod0, group);
             high_batches.push(HkBatchDraw {
-                material_id: facade_materials[batch.material.index()],
+                material_id: facade_materials[batch.material.index() % facade_materials.len()],
                 mesh_id: lod0,
             });
         }
@@ -1237,7 +1261,10 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
             continue;
         }
         let mesh_id = renderer.add_mesh(GpuMesh::from_cpu(&renderer.ctx.device, label, mesh));
-        street_draws.push((mesh_id, facade_materials[material.index()]));
+        street_draws.push((
+            mesh_id,
+            facade_materials[material.index() % facade_materials.len()],
+        ));
     }
 
     // v0.2.6 W1 pilot block: test-build verification only.  A release binary
@@ -1265,7 +1292,10 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
                 let label = format!("hk_v026_pilot_{level}_{suffix}");
                 let mesh_id =
                     renderer.add_mesh(GpuMesh::from_cpu(&renderer.ctx.device, &label, mesh));
-                street_draws.push((mesh_id, facade_materials[material.index()]));
+                street_draws.push((
+                    mesh_id,
+                    facade_materials[material.index() % facade_materials.len()],
+                ));
             }
         }
     }
@@ -1336,7 +1366,8 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
         );
     }
 
-    let ground_material = facade_materials[FacadeMaterial::SidewalkPavingBlocks.index()];
+    let ground_material =
+        facade_materials[FacadeMaterial::SidewalkPavingBlocks.index() % facade_materials.len()];
     HkCityMap {
         chunks,
         facade_materials,

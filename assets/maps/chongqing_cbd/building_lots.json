@@ -4209,7 +4209,7 @@
    "cz": 5,
    "district": "jiefangbei",
    "authored": false,
-   "building_lots": 8,
+   "building_lots": 6,
    "buildable_m2": 16384.0,
    "target_lots": 0,
    "fill_from": 0,
@@ -4290,42 +4290,6 @@
      "id": 4,
      "archetype": "mid_rise_residential",
      "center": [
-      352.78,
-      696.1
-     ],
-     "size": [
-      23.6,
-      23.6
-     ],
-     "yaw_rad": 2.1137,
-     "floors": 9,
-     "height_m": 27.5,
-     "support_level_m": 109.3,
-     "name": "抗战胜利纪功碑暨人民解放纪念碑",
-     "osm_id": 589752618
-    },
-    {
-     "id": 5,
-     "archetype": "mid_rise_residential",
-     "center": [
-      352.78,
-      696.1
-     ],
-     "size": [
-      23.6,
-      23.6
-     ],
-     "yaw_rad": 2.1137,
-     "floors": 9,
-     "height_m": 27.5,
-     "support_level_m": 109.3,
-     "name": "抗战胜利纪功碑暨人民解放纪念碑",
-     "osm_id": 589752618
-    },
-    {
-     "id": 6,
-     "archetype": "mid_rise_residential",
-     "center": [
       372.4,
       761.67
      ],
@@ -4341,7 +4305,7 @@
      "osm_id": 923829979
     },
     {
-     "id": 7,
+     "id": 5,
      "archetype": "mid_rise_residential",
      "center": [
       372.4,
