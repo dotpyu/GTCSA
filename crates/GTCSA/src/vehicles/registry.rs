@@ -1002,9 +1002,7 @@ mod tests {
     }
 
     fn anchors() -> Vec<ParkedVehicleSpawn> {
-        crate::city_chunks::geography::city_metamap()
-            .parked_vehicles
-            .clone()
+        crate::city_chunks::active_metamap().parked_vehicles.clone()
     }
 
     #[test]
@@ -1915,7 +1913,7 @@ mod tests {
     /// with `--nocapture` to see it.
     #[test]
     fn v_repro_visible_vehicle_frame() {
-        let meta = crate::city_chunks::geography::city_metamap();
+        let meta = crate::city_chunks::active_metamap();
         let anchors = meta.parked_vehicles.clone();
         let focus = crate::map_hk_cyberpunk::gta_spawn_point().expect("GTA spawn");
         let mut world = flat_world();
@@ -3001,7 +2999,7 @@ mod tests {
     fn parked_supercar_trace_on_the_v025_map() {
         let anchors = anchors();
         let focus = crate::map_hk_cyberpunk::gta_spawn_point().expect("GTA spawn");
-        let net = LaneNetwork::from_metamap(&crate::city_chunks::geography::city_metamap());
+        let net = LaneNetwork::from_metamap(&crate::city_chunks::active_metamap());
         // The authored supercar the player actually walks to.
         let slot_id = anchors
             .iter()

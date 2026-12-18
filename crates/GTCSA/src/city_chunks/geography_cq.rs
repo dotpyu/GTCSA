@@ -14,10 +14,18 @@
 //! minus `168 m` (the Jialing/Yangtze level at the confluence), so the slice
 //! reads as a ridge 40-80 m above the water instead of a 168 m-high plane.
 //!
-//! Scope: this is the data + compile seam for the first playable CQ test. The
-//! HK streaming/render path (`build_hk_city_map`, `city_chunk_plans`) is
-//! untouched and still owns the shipped world; [`chunk_plans`] proves the slice
-//! compiles through the same C2 mesher and reports what it built.
+//! Scope: the slice is a full runtime dataset. When `--map chongqing_cbd` (or
+//! `GTCSA_MAP=chongqing_cbd`) is present this module becomes the active city:
+//! [`chunk_plans`] feeds the C2 render build, [`ground_mesh`] and
+//! [`expansion_colliders`] give it ground, and [`spawn_pose`] puts the player on
+//! the Jiefangbei ridge. Without the flag every dispatcher in
+//! [`city_chunks`](crate::city_chunks) still resolves to Hong Kong.
+//!
+//! Massing height: `LotSpec` has no `y`, so the slice uses the chunk
+//! `ground_y_m` fallback — each chunk's compiled mesh is lifted as a whole.
+//! Within-chunk grade (up to ~20 m on the Hongyadong cliff) is therefore
+//! flattened; the per-lot `support_level_m` stays in the document for the day
+//! the `LotSpec` seam lands.
 #![allow(dead_code)]
 
 use std::sync::OnceLock;
@@ -25,8 +33,11 @@ use std::sync::OnceLock;
 use glam::{Vec2, Vec3};
 
 use crate::city_chunks::archetypes::{self, Archetype, LotSpec};
-use crate::city_chunks::{BuildingLotsDocument, CityChunkPlan};
+use crate::city_chunks::{
+    BuildingLotsDocument, CityChunkPlan, ExpansionCollider, ExpansionColliderKind,
+};
 use crate::metamap::schema::{CityMetaMap, DistrictId};
+use engine_render::mesh::CpuMesh;
 
 /// Map id selected by `--map chongqing_cbd` / `GTCSA_MAP=chongqing_cbd`.
 pub const MAP_ID: &str = "chongqing_cbd";
@@ -180,6 +191,203 @@ impl CqSliceStats {
     }
 }
 
+/// True when the CQ slice is the active city for this process.
+pub fn active() -> bool {
+    static ACTIVE: OnceLock<bool> = OnceLock::new();
+    *ACTIVE.get_or_init(|| requested_map().as_deref() == Some(MAP_ID))
+}
+
+/// Marks the slice active without consulting the environment again (the CLI
+/// selector already validated the id before boot).
+pub fn activate() {
+    static ACTIVE: OnceLock<bool> = OnceLock::new();
+    let _ = ACTIVE.set(true);
+}
+
+/// Playable envelope of the active slice (`min`, `max`), river datum included.
+pub fn playable_bounds() -> (Vec3, Vec3) {
+    (CQ_BOUNDS_MIN, CQ_BOUNDS_MAX)
+}
+
+/// Ground height of the chunk that owns `(x, z)`, if any.
+///
+/// `MetaChunk` carries no elevation in the shared schema, so the slice derives
+/// the plate height from the lowest road node inside the chunk. That is the
+/// documented chunk-level fallback for the missing `LotSpec` support seam.
+pub fn chunk_ground_y(x: f32, z: f32) -> Option<f32> {
+    let cx = (x / CQ_CHUNK_SIZE_M).floor();
+    let cz = (z / CQ_CHUNK_SIZE_M).floor();
+    let ok = metamap()
+        .chunks
+        .iter()
+        .any(|chunk| f32::from(chunk.coord.cx) == cx && f32::from(chunk.coord.cz) == cz);
+    if !ok {
+        return None;
+    }
+    let mut low = f32::INFINITY;
+    for node in &metamap().nodes {
+        let nx = (node.pos[0] / CQ_CHUNK_SIZE_M).floor();
+        let nz = (node.pos[2] / CQ_CHUNK_SIZE_M).floor();
+        if nx == cx && nz == cz {
+            low = low.min(node.pos[1]);
+        }
+    }
+    low.is_finite().then_some(low)
+}
+
+/// Player start: the road node nearest the Jiefangbei monument, eye height above
+/// its measured ground so the first frame lands on the ridge grid.
+pub fn spawn_pose() -> Vec3 {
+    let anchor = CQ_LANDMARKS[0].center;
+    let boxes = lot_aabbs();
+    // Nearest node to the monument that is also clear of every parcel, so the
+    // first frame is street rather than a facade.
+    let mut best: Option<(f32, f32, Vec3)> = None;
+    for node in &metamap().nodes {
+        let dx = node.pos[0] - anchor.x;
+        let dz = node.pos[2] - anchor.y;
+        let anchor_d2 = dx * dx + dz * dz;
+        if anchor_d2 > 160.0 * 160.0 {
+            continue;
+        }
+        let clearance = boxes
+            .iter()
+            .map(|b| {
+                let cx = (b.min.x + b.max.x) * 0.5;
+                let cz = (b.min.z + b.max.z) * 0.5;
+                ((node.pos[0] - cx).powi(2) + (node.pos[2] - cz).powi(2)).sqrt()
+                    - (b.max.x - b.min.x).max(b.max.z - b.min.z) * 0.5
+            })
+            .fold(f32::INFINITY, f32::min);
+        let candidate = Vec3::new(node.pos[0], node.pos[1] + 1.7, node.pos[2]);
+        match best {
+            Some((clear, dist, _))
+                if clear > clearance || (clear == clearance && dist < anchor_d2) => {}
+            _ => best = Some((clearance, anchor_d2, candidate)),
+        }
+    }
+    best.map(|(_, _, pos)| pos)
+        .unwrap_or(Vec3::new(384.0, 40.0, 384.0))
+}
+
+/// Lifts one compiled chunk mesh so it stands on the chunk's ground.
+fn translate_mesh(mesh: &mut crate::city_chunks::archetypes::ChunkMesh, dy: f32) {
+    if dy == 0.0 {
+        return;
+    }
+    for batch in &mut mesh.high_batches {
+        for vertex in &mut batch.mesh.verts {
+            vertex.pos[1] += dy;
+        }
+    }
+    for vertex in &mut mesh.hlod.verts {
+        vertex.pos[1] += dy;
+    }
+    mesh.aabb.min.y += dy;
+    mesh.aabb.max.y += dy;
+}
+
+/// Flat ground plate per chunk at that chunk's measured `ground_y_m`.
+///
+/// One quad per chunk (river datum), plus a skirt 6 m down at the slice border so
+/// the ridge reads as a cut bank instead of a floating card.
+pub fn ground_mesh() -> CpuMesh {
+    use engine_render::mesh::Vertex;
+    let mut verts: Vec<Vertex> = Vec::new();
+    let mut indices: Vec<u32> = Vec::new();
+    let push_quad = |verts: &mut Vec<Vertex>, indices: &mut Vec<u32>, quad: [[f32; 3]; 4]| {
+        let base = verts.len() as u32;
+        for pos in quad {
+            verts.push(Vertex {
+                pos,
+                normal: [0.0, 1.0, 0.0],
+                uv: [(pos[0] / 8.0) % 1.0, (pos[2] / 8.0) % 1.0],
+                tangent: [1.0, 0.0, 0.0, 1.0],
+            });
+        }
+        indices.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+    };
+    for chunk in &metamap().chunks {
+        let x0 = f32::from(chunk.coord.cx) * CQ_CHUNK_SIZE_M;
+        let z0 = f32::from(chunk.coord.cz) * CQ_CHUNK_SIZE_M;
+        let x1 = x0 + CQ_CHUNK_SIZE_M;
+        let z1 = z0 + CQ_CHUNK_SIZE_M;
+        let y =
+            chunk_ground_y(x0 + CQ_CHUNK_SIZE_M * 0.5, z0 + CQ_CHUNK_SIZE_M * 0.5).unwrap_or(0.0);
+        push_quad(
+            &mut verts,
+            &mut indices,
+            [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]],
+        );
+    }
+    // Catch plate under the whole slice so a fall never leaves the world.
+    push_quad(
+        &mut verts,
+        &mut indices,
+        [
+            [0.0, CQ_BOUNDS_MIN.y, 0.0],
+            [CQ_SIZE_X_M, CQ_BOUNDS_MIN.y, 0.0],
+            [CQ_SIZE_X_M, CQ_BOUNDS_MIN.y, CQ_SIZE_Z_M],
+            [0.0, CQ_BOUNDS_MIN.y, CQ_SIZE_Z_M],
+        ],
+    );
+    CpuMesh { verts, indices }
+}
+
+/// Static collision for the slice: one ground box per chunk plus one envelope
+/// per lot (yaw ignored — the boxes are axis-aligned like the HK expansion set).
+pub fn expansion_colliders() -> Vec<ExpansionCollider> {
+    let mut out = Vec::new();
+    for chunk in &metamap().chunks {
+        let x = (f32::from(chunk.coord.cx) + 0.5) * CQ_CHUNK_SIZE_M;
+        let z = (f32::from(chunk.coord.cz) + 0.5) * CQ_CHUNK_SIZE_M;
+        let ground = chunk_ground_y(x, z).unwrap_or(0.0);
+        out.push(ExpansionCollider {
+            center: Vec3::new(x, ground - 0.5, z),
+            half: Vec3::new(CQ_CHUNK_SIZE_M * 0.5, 0.5, CQ_CHUNK_SIZE_M * 0.5),
+            kind: ExpansionColliderKind::Ground,
+        });
+    }
+    for chunk in &lots().chunks {
+        for row in &chunk.lots {
+            let half = Vec3::new(row.size[0] * 0.5, row.height_m * 0.5, row.size[1] * 0.5);
+            let ground = chunk_ground_y(row.center[0], row.center[1]).unwrap_or(0.0);
+            out.push(ExpansionCollider {
+                center: Vec3::new(row.center[0], ground + half.y, row.center[1]),
+                half,
+                kind: ExpansionColliderKind::Building,
+            });
+        }
+    }
+    out
+}
+
+/// Axis-aligned envelope of every slice parcel (yaw ignored), used by the
+/// minimap adapter and vehicle spawn clearance checks instead of the HK plan.
+pub fn lot_aabbs() -> Vec<engine_core::Aabb> {
+    let mut out = Vec::new();
+    for chunk in &lots().chunks {
+        for row in &chunk.lots {
+            let ground = chunk_ground_y(row.center[0], row.center[1]).unwrap_or(0.0);
+            out.push(engine_core::Aabb::from_center_half(
+                Vec3::new(row.center[0], ground + row.height_m * 0.5, row.center[1]),
+                Vec3::new(row.size[0] * 0.5, row.height_m * 0.5, row.size[1] * 0.5),
+            ));
+        }
+    }
+    out
+}
+
+/// Patrol waypoints: every fourth road node, at its measured height.
+pub fn waypoints() -> Vec<Vec3> {
+    metamap()
+        .nodes
+        .iter()
+        .step_by(4)
+        .map(|node| Vec3::new(node.pos[0], node.pos[1], node.pos[2]))
+        .collect()
+}
+
 /// Compiles every non-empty slice chunk through the C2 mesher, without a GPU.
 ///
 /// This is the same `build_chunk_mesh_with_content` the HK city build calls, so
@@ -210,13 +418,19 @@ pub fn chunk_plans() -> Vec<CityChunkPlan> {
                 return None;
             }
             let waterfront = chunk.cz == 0;
-            let mesh = archetypes::build_chunk_mesh_with_content(
+            let mut mesh = archetypes::build_chunk_mesh_with_content(
                 chunk.cx,
                 chunk.cz,
                 &specs,
                 &[],
                 waterfront,
             );
+            let ground = chunk_ground_y(
+                (f32::from(chunk.cx) + 0.5) * CQ_CHUNK_SIZE_M,
+                (f32::from(chunk.cz) + 0.5) * CQ_CHUNK_SIZE_M,
+            )
+            .unwrap_or(0.0);
+            translate_mesh(&mut mesh, ground);
             Some(CityChunkPlan {
                 cx: chunk.cx,
                 cz: chunk.cz,

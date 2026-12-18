@@ -197,12 +197,56 @@ impl BuildingLotsDocument {
 }
 
 /// Parsed and validated lot document, loaded once.
+///
+/// Returns the active city's document: the shipped HK one by default, the
+/// Chongqing slice when `--map chongqing_cbd` is set.
 pub fn building_lots() -> &'static BuildingLotsDocument {
     static LOTS: OnceLock<BuildingLotsDocument> = OnceLock::new();
     LOTS.get_or_init(|| {
         serde_json::from_str(BUILDING_LOTS_DOCUMENT)
             .expect("assets/maps/hk_downtown/building_lots.json must stay schema-valid")
     })
+}
+
+/// Lot document of the active city (the HK plan compiler keeps calling
+/// [`building_lots`] directly, so HK validation stays on HK data).
+pub fn active_lots() -> &'static BuildingLotsDocument {
+    if geography_cq::active() {
+        geography_cq::lots()
+    } else {
+        building_lots()
+    }
+}
+
+/// Parsed road graph of the active city.
+pub fn active_metamap() -> &'static crate::metamap::schema::CityMetaMap {
+    if geography_cq::active() {
+        geography_cq::metamap()
+    } else {
+        geography::city_metamap()
+    }
+}
+
+/// Player spawn of the active city.
+pub fn spawn_pose() -> glam::Vec3 {
+    if geography_cq::active() {
+        geography_cq::spawn_pose()
+    } else {
+        glam::Vec3::new(0.0, 0.1, -24.0)
+    }
+}
+
+/// XZ envelope of the active city, for the minimap and camera clamps.
+pub fn active_bounds_xz() -> (glam::Vec2, glam::Vec2) {
+    if geography_cq::active() {
+        let (lo, hi) = geography_cq::playable_bounds();
+        (glam::Vec2::new(lo.x, lo.z), glam::Vec2::new(hi.x, hi.z))
+    } else {
+        (
+            glam::Vec2::new(geography::CITY_BOUNDS_MIN.x, geography::CITY_BOUNDS_MIN.z),
+            glam::Vec2::new(geography::CITY_BOUNDS_MAX.x, geography::CITY_BOUNDS_MAX.z),
+        )
+    }
 }
 
 /// The committed document text (diagnostics / tooling round-trips).
@@ -214,6 +258,9 @@ pub fn building_lots_json() -> &'static str {
 /// has reconfigured the seam, used by the minimap adapter and by vehicle spawn
 /// clearance checks.
 pub fn building_lot_aabbs() -> Vec<Aabb> {
+    if geography_cq::active() {
+        return geography_cq::lot_aabbs();
+    }
     let world = district_plan::compile();
     let slice = slice_build::compile_city();
     let mut out = Vec::new();
@@ -280,6 +327,9 @@ pub struct ExpansionCollider {
 /// authored `map_hk_cyberpunk` set - but the ground plates overlap that block by
 /// two metres so there is no moat between Central and the expansion.
 pub fn expansion_colliders() -> Vec<ExpansionCollider> {
+    if geography_cq::active() {
+        return geography_cq::expansion_colliders();
+    }
     let world = district_plan::compile();
     let slice = slice_build::compile_city();
     let mut out = Vec::new();
@@ -502,6 +552,9 @@ fn pilot_claims(center: Vec2) -> bool {
 /// authored frontage parcels and the D2 content parcels); every other chunk
 /// falls back to the unchanged v0.2.3 base document.
 pub fn city_chunk_plans() -> Vec<CityChunkPlan> {
+    if geography_cq::active() {
+        return geography_cq::chunk_plans();
+    }
     let world = district_plan::compile();
     // v0.2.7 W2: every buildable block is built from its frontage records and
     // the replaced legacy lots are dropped by stable id (never overlaid), so a
@@ -1068,16 +1121,26 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
 
     // One paving plate over the expansion; the four hero chunks keep their
     // authored roads, so the plate stops at the hero envelope.
-    let ground_mesh_id = renderer.add_mesh(GpuMesh::from_cpu(
-        &renderer.ctx.device,
-        "hk_city_expansion_ground",
-        &archetypes::build_expansion_ground_mesh(),
-    ));
+    let ground_mesh_id = if geography_cq::active() {
+        renderer.add_mesh(GpuMesh::from_cpu(
+            &renderer.ctx.device,
+            "cq_slice_ground",
+            &geography_cq::ground_mesh(),
+        ))
+    } else {
+        renderer.add_mesh(GpuMesh::from_cpu(
+            &renderer.ctx.device,
+            "hk_city_expansion_ground",
+            &archetypes::build_expansion_ground_mesh(),
+        ))
+    };
 
     // v0.2.7 W2: one far-ground mesh triangulated from the owned surface ledger
     // polygons.  It is the only new submission (the four road groups stay four)
     // and is selected by its LOD ladder beyond the chunk HLOD switch.
-    let city_far_ground_mesh = {
+    let city_far_ground_mesh = if geography_cq::active() {
+        empty_mesh
+    } else {
         let mesh = street_net::city::far_ground_mesh();
         let id = renderer.add_mesh_with_lods(
             "hk_v027_city_far_ground",

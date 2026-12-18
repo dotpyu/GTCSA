@@ -488,13 +488,14 @@ impl GameApp {
         let timestep = FixedTimestep::new(fixed_hz);
         let mut physics = HybridPhysicsWorld::new(timestep.fixed_dt);
         let destruction = DestructionSystem::new();
-        let mut player = LocalPlayer::new(Vec3::new(0.0, 0.1, -24.0));
+        let spawn = crate::city_chunks::spawn_pose();
+        let mut player = LocalPlayer::new(spawn);
 
         let bot_spawns = [
-            ("ALPHA", Vec3::new(-28.0, 0.1, 6.0), 2),
-            ("BRAVO", Vec3::new(28.0, 0.1, 16.0), 4),
-            ("CHARLIE", Vec3::new(0.0, 0.1, 26.0), 3),
-            ("DELTA", Vec3::new(28.0, 0.1, -6.0), 6),
+            ("ALPHA", spawn + Vec3::new(-28.0, 0.1, 6.0), 2),
+            ("BRAVO", spawn + Vec3::new(28.0, 0.1, 16.0), 4),
+            ("CHARLIE", spawn + Vec3::new(0.0, 0.1, 26.0), 3),
+            ("DELTA", spawn + Vec3::new(28.0, 0.1, -6.0), 6),
         ];
         let bots = bot_spawns
             .iter()
@@ -2682,7 +2683,7 @@ impl GameApp {
             colliders.len()
         );
 
-        let meta = crate::city_chunks::geography::city_metamap();
+        let meta = crate::city_chunks::active_metamap();
         self.lane_index = Some(LaneSpatialIndex::build(meta));
         self.lane_network = Some(LaneNetwork::from_metamap(meta));
         let quality = match self.quality_preset {
@@ -2809,7 +2810,7 @@ impl GameApp {
     /// so the street supercars are enterable without building 87 hulls.
     /// Anchors inside a building footprint are registered as blocked.
     fn spawn_civilian_fleet(&mut self) {
-        let meta = crate::city_chunks::geography::city_metamap();
+        let meta = crate::city_chunks::active_metamap();
         let focus = crate::map_hk_cyberpunk::gta_spawn_point()
             .unwrap_or_else(|| self.player.controller.pos);
         self.vehicle_registry.clear();
@@ -2862,7 +2863,7 @@ impl GameApp {
             StreetPropKind::FenceRailing,
             StreetPropKind::TrafficLightPole,
         ];
-        let meta = crate::city_chunks::geography::city_metamap();
+        let meta = crate::city_chunks::active_metamap();
         let mut id = 0u32;
         for lane in &meta.lanes {
             if lane.lane_kind == crate::metamap::schema::LaneKindTag::Junction {
@@ -8856,6 +8857,26 @@ fn load_initial_map(
     destruction: &mut DestructionSystem,
     match_state: &mut MatchState,
 ) -> DeSnowMap {
+    if crate::city_chunks::geography_cq::active() {
+        // Second city: the authored HK level is not loaded at all. Ground and
+        // buildings come from `city_chunks::expansion_colliders`; the map struct
+        // only carries the shared assets and the slice spawn.
+        let spawn = crate::city_chunks::geography_cq::spawn_pose();
+        let assets = crate::map_de_snow::load_map_assets_pub(renderer);
+        return DeSnowMap {
+            assets,
+            static_boxes: Vec::new(),
+            static_aabbs: Vec::new(),
+            roof_aabbs: Vec::new(),
+            indoor_zones: Vec::new(),
+            prop_visuals: Vec::new(),
+            map_lamps: Vec::new(),
+            bomb_sites: [spawn, spawn + Vec3::new(60.0, 0.0, 0.0)],
+            spawn_ct: spawn,
+            spawn_t: spawn,
+            bot_waypoints: crate::city_chunks::geography_cq::waypoints(),
+        };
+    }
     if let Some(requested) = requested_map() {
         let id = requested.trim().to_ascii_lowercase();
         if !matches!(id.as_str(), "hk_cyberpunk" | "hk") {
@@ -8888,8 +8909,8 @@ fn fleet_ground_y_in(physics: &engine_physics::HybridPhysicsWorld, x: f32, z: f3
     {
         return hit.pos.y;
     }
-    let lo = crate::map_hk_cyberpunk::PLAYABLE_BOUNDS_MIN;
-    let hi = crate::map_hk_cyberpunk::PLAYABLE_BOUNDS_MAX;
+    let (lo, hi) = crate::city_chunks::active_bounds_xz();
+    let (lo, hi) = (Vec3::new(lo.x, -8.0, lo.y), Vec3::new(hi.x, 320.0, hi.y));
     if x >= lo.x && x <= hi.x && z >= lo.z && z <= hi.z {
         0.036
     } else {
@@ -9837,7 +9858,7 @@ mod w4_manifest {
             let selector = DistrictSelector::all_enabled();
             let (_, index) = crate::minimap_data::build_compiled_minimap(
                 &selector,
-                crate::city_chunks::geography::city_metamap(),
+                crate::city_chunks::active_metamap(),
                 &[],
             )
             .expect("compiled minimap");
@@ -13258,7 +13279,10 @@ fn main() {
         match map.as_str() {
             crate::city_chunks::geography_cq::DEFAULT_MAP_ID => {}
             crate::city_chunks::geography_cq::MAP_ID => {
-                std::process::exit(crate::city_chunks::geography_cq::smoke());
+                // Second city: activate the slice and boot the real app. The
+                // dispatchers in `city_chunks` then resolve documents, plans,
+                // colliders, bounds and spawn to Chongqing for this process.
+                crate::city_chunks::geography_cq::activate();
             }
             other => {
                 eprintln!(

@@ -243,9 +243,8 @@ fn rect(min: Vec2, max: Vec2) -> Vec<Vec2> {
 
 /// Bounds of the playable city envelope (`CITY_BOUNDS` XZ), for the fixed view.
 pub fn city_bounds() -> MinimapBounds {
-    let lo = crate::city_chunks::geography::CITY_BOUNDS_MIN;
-    let hi = crate::city_chunks::geography::CITY_BOUNDS_MAX;
-    MinimapBounds::new(Vec2::new(lo.x, lo.z), Vec2::new(hi.x, hi.z))
+    let (lo, hi) = crate::city_chunks::active_bounds_xz();
+    MinimapBounds::new(lo, hi)
 }
 
 /// Full-map projection for a HUD panel, honouring the panel aspect ratio.
