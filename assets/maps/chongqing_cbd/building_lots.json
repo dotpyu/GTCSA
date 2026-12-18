@@ -4209,7 +4209,7 @@
    "cz": 5,
    "district": "jiefangbei",
    "authored": false,
-   "building_lots": 6,
+   "building_lots": 4,
    "buildable_m2": 16384.0,
    "target_lots": 0,
    "fill_from": 0,
@@ -4254,42 +4254,6 @@
      "id": 2,
      "archetype": "mid_rise_residential",
      "center": [
-      292.22,
-      721.15
-     ],
-     "size": [
-      69.4,
-      38.7
-     ],
-     "yaw_rad": -0.9715,
-     "floors": 9,
-     "height_m": 28.0,
-     "support_level_m": 105.3,
-     "name": "重庆百货",
-     "osm_id": 412612153
-    },
-    {
-     "id": 3,
-     "archetype": "mid_rise_residential",
-     "center": [
-      292.22,
-      721.15
-     ],
-     "size": [
-      69.4,
-      38.7
-     ],
-     "yaw_rad": -0.9715,
-     "floors": 9,
-     "height_m": 28.0,
-     "support_level_m": 105.3,
-     "name": "重庆百货",
-     "osm_id": 412612153
-    },
-    {
-     "id": 4,
-     "archetype": "mid_rise_residential",
-     "center": [
       372.4,
       761.67
      ],
@@ -4305,7 +4269,7 @@
      "osm_id": 923829979
     },
     {
-     "id": 5,
+     "id": 3,
      "archetype": "mid_rise_residential",
      "center": [
       372.4,

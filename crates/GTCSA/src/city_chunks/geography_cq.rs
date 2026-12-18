@@ -247,57 +247,12 @@ pub fn chunk_ground_y(x: f32, z: f32) -> Option<f32> {
 /// Player start: the road node nearest the Jiefangbei monument, eye height above
 /// its measured ground so the first frame lands on the ridge grid.
 pub fn spawn_pose() -> Vec3 {
-    let anchor = CQ_LANDMARKS[0].center;
-    let mut best: Option<(f32, f32, Vec3)> = None;
-    for node in &metamap().nodes {
-        let dx = node.pos[0] - anchor.x;
-        let dz = node.pos[2] - anchor.y;
-        let anchor_d2 = dx * dx + dz * dz;
-        if anchor_d2 > 200.0 * 200.0 {
-            continue;
-        }
-        // Distance to the *oriented* footprint: the CQ parcels are rotated, so an
-        // axis-aligned box would both swallow streets and mis-rank the spawn.
-        let mut clearance = f32::INFINITY;
-        for chunk in &lots().chunks {
-            for row in &chunk.lots {
-                let (sin, cos) = row.yaw_rad.sin_cos();
-                let rx = node.pos[0] - row.center[0];
-                let rz = node.pos[2] - row.center[1];
-                let local_x = rx * cos + rz * sin;
-                let local_z = -rx * sin + rz * cos;
-                let ox = (local_x.abs() - row.size[0] * 0.5).max(0.0);
-                let oz = (local_z.abs() - row.size[1] * 0.5).max(0.0);
-                clearance = clearance.min((ox * ox + oz * oz).sqrt());
-            }
-        }
-        let feet = chunk_ground_y(node.pos[0], node.pos[2]).unwrap_or(node.pos[1]);
-        let candidate = Vec3::new(node.pos[0], feet + 1.7, node.pos[2]);
-        let better = match best {
-            None => true,
-            Some((clear, dist, _)) => {
-                clearance > clear + 0.05 || ((clearance - clear).abs() <= 0.05 && anchor_d2 < dist)
-            }
-        };
-        if better {
-            best = Some((clearance, anchor_d2, candidate));
-        }
+    // The slice opens on the plaza ring, looking at the monument (see main).
+    let ground = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap_or(0.0);
+    match std::env::var("GTCSA_CQ_VIEW").as_deref() {
+        Ok("monument-3q") => Vec3::new(MONUMENT_X - 12.0, ground + 1.7, MONUMENT_Z + 19.0),
+        _ => Vec3::new(MONUMENT_X, ground + 1.7, MONUMENT_Z + 22.0),
     }
-    if let Ok(view) = std::env::var("GTCSA_CQ_VIEW") {
-        // Approach lanes: stand on the clear ring around the plaza and look in.
-        let (ox, oz) = match view.as_str() {
-            "monument" => (0.0, -22.0),
-            "monument-3q" => (15.0, -16.0),
-            _ => (0.0, 0.0),
-        };
-        if ox != 0.0 || oz != 0.0 {
-            let x = MONUMENT_X + ox;
-            let z = MONUMENT_Z + oz;
-            return Vec3::new(x, chunk_ground_y(x, z).unwrap_or(0.0) + 1.7, z);
-        }
-    }
-    best.map(|(_, _, pos)| pos)
-        .unwrap_or(Vec3::new(384.0, 40.0, 384.0))
 }
 
 /// Lifts one compiled chunk mesh so it stands on the chunk's ground.
@@ -574,9 +529,9 @@ pub fn monument_meshes() -> Vec<(CpuMesh, [f32; 3], f32, f32)> {
     // Ribs: eight brown pilasters standing proud of the shaft.
     for i in 0..8 {
         let a = i as f32 / 8.0 * std::f32::consts::TAU;
-        let (x, z) = (MONUMENT_X + a.cos() * 2.72, MONUMENT_Z + a.sin() * 2.72);
-        let (dx, dz) = (a.cos() * 0.30, a.sin() * 0.30);
-        let (sx, sz) = (-a.sin() * 0.26, a.cos() * 0.26);
+        let (x, z) = (MONUMENT_X + a.cos() * 2.94, MONUMENT_Z + a.sin() * 2.94);
+        let (dx, dz) = (a.cos() * 0.16, a.sin() * 0.16);
+        let (sx, sz) = (-a.sin() * 0.34, a.cos() * 0.34);
         push(
             &mut ribs.verts,
             &mut ribs.indices,

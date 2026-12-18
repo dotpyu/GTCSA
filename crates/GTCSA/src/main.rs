@@ -490,6 +490,17 @@ impl GameApp {
         let destruction = DestructionSystem::new();
         let spawn = crate::city_chunks::spawn_pose();
         let mut player = LocalPlayer::new(spawn);
+        if crate::city_chunks::geography_cq::active() {
+            // Second city opens on the monument: aim at mid-shaft from the spawn.
+            let target = Vec3::new(
+                crate::city_chunks::geography_cq::MONUMENT_X,
+                spawn.y + 6.0,
+                crate::city_chunks::geography_cq::MONUMENT_Z,
+            );
+            let dir = (target - spawn).normalize_or_zero();
+            player.yaw = (-dir.x).atan2(-dir.z);
+            player.pitch = dir.y.clamp(-1.0, 1.0).asin();
+        }
 
         let bot_spawns = [
             ("ALPHA", spawn + Vec3::new(-28.0, 0.1, 6.0), 2),
@@ -518,6 +529,7 @@ impl GameApp {
         let mut cam_yaw_ovr: f32 = 0.0;
         let mut cam_pitch_ovr: f32 = 0.0;
         let mut has_cam_ovr = false;
+        let mut cam_look_at: Option<Vec3> = None;
         let mut no_hud = false;
         let mut screenshot_hud = false;
         let mut show_player_in_screenshot = false;
@@ -767,6 +779,17 @@ impl GameApp {
                 "--cam-yaw" if ai + 1 < args.len() => {
                     cam_yaw_ovr = args[ai + 1].parse().unwrap_or(0.0);
                     has_cam_ovr = true;
+                    ai += 2;
+                }
+                "--look-at" if ai + 1 < args.len() => {
+                    let parts: Vec<f32> = args[ai + 1]
+                        .split(',')
+                        .filter_map(|s| s.trim().parse().ok())
+                        .collect();
+                    if parts.len() == 3 {
+                        cam_look_at = Some(Vec3::new(parts[0], parts[1], parts[2]));
+                        has_cam_ovr = true;
+                    }
                     ai += 2;
                 }
                 "--cam-pitch" if ai + 1 < args.len() => {
@@ -1053,7 +1076,23 @@ impl GameApp {
             );
             std::process::exit(1);
         }
-        let cam_override = if has_cam_ovr {
+        let cam_override = if let Some(target) = cam_look_at {
+            // Capture-only aim: derive yaw/pitch from a world point so a shot can
+            // face a landmark without hand-tuning angles.  Defaults to the active
+            // city's spawn eye when no `--cam-pos` was given; HK falls back to the
+            // old capture default.
+            let position = cam_pos_ovr.unwrap_or_else(|| {
+                if crate::city_chunks::geography_cq::active() {
+                    crate::city_chunks::geography_cq::spawn_pose()
+                } else {
+                    Vec3::new(0.0, 1.7, -36.0)
+                }
+            });
+            let dir = (target - position).normalize_or_zero();
+            let yaw = (-dir.x).atan2(-dir.z);
+            let pitch = dir.y.clamp(-1.0, 1.0).asin();
+            Some((position, yaw, pitch))
+        } else if has_cam_ovr {
             Some((
                 cam_pos_ovr.unwrap_or(Vec3::new(0.0, 1.7, -36.0)),
                 cam_yaw_ovr,
