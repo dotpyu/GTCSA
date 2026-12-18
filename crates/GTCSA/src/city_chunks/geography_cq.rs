@@ -529,7 +529,7 @@ pub fn monument_meshes() -> Vec<(CpuMesh, [f32; 3], f32, f32)> {
     // Ribs: eight brown pilasters standing proud of the shaft.
     for i in 0..8 {
         let a = i as f32 / 8.0 * std::f32::consts::TAU;
-        let (x, z) = (MONUMENT_X + a.cos() * 2.94, MONUMENT_Z + a.sin() * 2.94);
+        let (x, z) = (MONUMENT_X + a.cos() * 3.95, MONUMENT_Z + a.sin() * 3.95);
         let (dx, dz) = (a.cos() * 0.16, a.sin() * 0.16);
         let (sx, sz) = (-a.sin() * 0.34, a.cos() * 0.34);
         push(
@@ -545,7 +545,7 @@ pub fn monument_meshes() -> Vec<(CpuMesh, [f32; 3], f32, f32)> {
         );
     }
     // Accents: inscription strip, clock ring, clock hands and vane (south face, +z).
-    let face = MONUMENT_Z + 2.72;
+    let face = MONUMENT_Z + 3.72;
     push(
         &mut accents.verts,
         &mut accents.indices,
@@ -649,6 +649,96 @@ pub fn chunk_plans() -> Vec<CityChunkPlan> {
             )
             .unwrap_or(0.0);
             translate_mesh(&mut mesh, ground);
+            let mut mesh = mesh;
+            // Storefront podium: a darker 4.2 m band where the massing meets
+            // grade, so towers stop reading as slabs floating on a plate.
+            let mut podium = CpuMesh {
+                verts: Vec::new(),
+                indices: Vec::new(),
+            };
+            for row in &chunk.lots {
+                if row.floors < 2 {
+                    continue;
+                }
+                let (sin, cos) = row.yaw_rad.sin_cos();
+                let half = Vec2::new(row.size[0] * 0.5 + 0.25, row.size[1] * 0.5 + 0.25);
+                let ground = chunk_ground_y(row.center[0], row.center[1]).unwrap_or(0.0);
+                let y0 = ground - 0.05;
+                let y1 = ground + 4.2;
+                let corner = |sx: f32, sz: f32, y: f32| {
+                    Vec3::new(
+                        row.center[0] + sx * cos - sz * sin,
+                        y,
+                        row.center[1] + sx * sin + sz * cos,
+                    )
+                };
+                for (a, b, n) in [
+                    (
+                        corner(-half.x, -half.y, 0.0),
+                        corner(-half.x, half.y, 0.0),
+                        Vec3::new(-cos, 0.0, -sin),
+                    ),
+                    (
+                        corner(half.x, -half.y, 0.0),
+                        corner(half.x, half.y, 0.0),
+                        Vec3::new(cos, 0.0, sin),
+                    ),
+                    (
+                        corner(-half.x, -half.y, 0.0),
+                        corner(half.x, -half.y, 0.0),
+                        Vec3::new(sin, 0.0, -cos),
+                    ),
+                    (
+                        corner(-half.x, half.y, 0.0),
+                        corner(half.x, half.y, 0.0),
+                        Vec3::new(-sin, 0.0, cos),
+                    ),
+                ] {
+                    let base = podium.verts.len() as u32;
+                    for (pos, vy) in [
+                        (Vec3::new(a.x, y0, a.z), y0),
+                        (Vec3::new(b.x, y0, b.z), y0),
+                        (Vec3::new(b.x, y1, b.z), y1),
+                        (Vec3::new(a.x, y1, a.z), y1),
+                    ] {
+                        podium.verts.push(Vertex {
+                            pos: pos.into(),
+                            normal: n.into(),
+                            uv: [(vy / 4.2) % 1.0, (pos.x / 6.0) % 1.0],
+                            tangent: [1.0, 0.0, 0.0, 1.0],
+                        });
+                    }
+                    let geo = (Vec3::new(b.x, y0, b.z) - Vec3::new(a.x, y0, a.z))
+                        .cross(Vec3::new(a.x, y1, a.z) - Vec3::new(a.x, y0, a.z));
+                    if geo.dot(n) < 0.0 {
+                        podium.indices.extend_from_slice(&[
+                            base,
+                            base + 2,
+                            base + 1,
+                            base,
+                            base + 3,
+                            base + 2,
+                        ]);
+                    } else {
+                        podium.indices.extend_from_slice(&[
+                            base,
+                            base + 1,
+                            base + 2,
+                            base,
+                            base + 2,
+                            base + 3,
+                        ]);
+                    }
+                }
+            }
+            if !podium.indices.is_empty() {
+                mesh.high_batches
+                    .push(crate::city_chunks::archetypes::ChunkBatch {
+                        material:
+                            crate::city_chunks::archetypes::FacadeMaterial::TerrazzoPodiumStone,
+                        mesh: podium.clone(),
+                    });
+            }
             Some(CityChunkPlan {
                 cx: chunk.cx,
                 cz: chunk.cz,
@@ -951,6 +1041,37 @@ mod tests {
         assert!(
             (top - (base + MONUMENT_HEIGHT_M + 0.4)).abs() < 1.5,
             "top {top} vs base {base}"
+        );
+    }
+
+    #[test]
+    fn slice_massing_has_no_inward_facing_walls() {
+        let mut bad = 0usize;
+        let mut tris = 0usize;
+        for plan in chunk_plans() {
+            for batch in &plan.mesh.high_batches {
+                tris += batch.mesh.indices.len() / 3;
+                bad += archetypes::outward_winding_errors(&batch.mesh);
+            }
+        }
+        assert!(tris > 10_000, "only {tris} triangles compiled");
+        assert_eq!(
+            bad, 0,
+            "{bad} backface-culled (inward-winding) triangles in the slice"
+        );
+    }
+
+    #[test]
+    fn slice_has_a_podium_at_grade() {
+        let plans = chunk_plans();
+        let podiums = plans
+            .iter()
+            .flat_map(|p| p.mesh.high_batches.iter())
+            .filter(|b| b.material == archetypes::FacadeMaterial::TerrazzoPodiumStone)
+            .count();
+        assert!(
+            podiums > 10,
+            "only {podiums} chunks carry a storefront band"
         );
     }
 
