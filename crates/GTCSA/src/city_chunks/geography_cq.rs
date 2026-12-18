@@ -32,12 +32,13 @@ use std::sync::OnceLock;
 
 use glam::{Vec2, Vec3};
 
+use engine_render::mesh::{CpuMesh, Vertex};
+
 use crate::city_chunks::archetypes::{self, Archetype, LotSpec};
 use crate::city_chunks::{
     BuildingLotsDocument, CityChunkPlan, ExpansionCollider, ExpansionColliderKind,
 };
 use crate::metamap::schema::{CityMetaMap, DistrictId};
-use engine_render::mesh::CpuMesh;
 
 /// Map id selected by `--map chongqing_cbd` / `GTCSA_MAP=chongqing_cbd`.
 pub const MAP_ID: &str = "chongqing_cbd";
@@ -282,9 +283,18 @@ pub fn spawn_pose() -> Vec3 {
             best = Some((clearance, anchor_d2, candidate));
         }
     }
-    if std::env::var("GTCSA_CQ_VIEW").as_deref() == Ok("monument") {
-        let ground = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap_or(0.0);
-        return Vec3::new(MONUMENT_X, ground + 1.7, MONUMENT_Z + 52.0);
+    if let Ok(view) = std::env::var("GTCSA_CQ_VIEW") {
+        // Approach lanes: stand on the clear ring around the plaza and look in.
+        let (ox, oz) = match view.as_str() {
+            "monument" => (0.0, -22.0),
+            "monument-3q" => (15.0, -16.0),
+            _ => (0.0, 0.0),
+        };
+        if ox != 0.0 || oz != 0.0 {
+            let x = MONUMENT_X + ox;
+            let z = MONUMENT_Z + oz;
+            return Vec3::new(x, chunk_ground_y(x, z).unwrap_or(0.0) + 1.7, z);
+        }
     }
     best.map(|(_, _, pos)| pos)
         .unwrap_or(Vec3::new(384.0, 40.0, 384.0))
@@ -340,107 +350,6 @@ pub fn ground_mesh() -> CpuMesh {
             [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]],
         );
     }
-    // 解放碑: octagonal shaft with ribs, gallery, dome and vane, on a plaza disc.
-    let my = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap_or(0.0) + 0.16;
-    fn ring(verts: &mut Vec<Vertex>, indices: &mut Vec<u32>, radius: f32, y0: f32, y1: f32) {
-        let (mx, mz) = (MONUMENT_X, MONUMENT_Z);
-        let n = 8usize;
-        for i in 0..n {
-            let a0 = i as f32 / n as f32 * std::f32::consts::TAU;
-            let a1 = (i + 1) as f32 / n as f32 * std::f32::consts::TAU;
-            let (x0, z0) = (mx + a0.cos() * radius, mz + a0.sin() * radius);
-            let (x1, z1) = (mx + a1.cos() * radius, mz + a1.sin() * radius);
-            let base = verts.len() as u32;
-            for pos in [[x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y1, z0]] {
-                verts.push(Vertex {
-                    pos,
-                    normal: [0.0, 1.0, 0.0],
-                    uv: [(pos[0] / 8.0) % 1.0, (pos[2] / 8.0) % 1.0],
-                    tangent: [1.0, 0.0, 0.0, 1.0],
-                });
-            }
-            indices.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
-        }
-    }
-    // plaza
-    for i in 0..8 {
-        let a0 = i as f32 / 8.0 * std::f32::consts::TAU;
-        let a1 = (i + 1) as f32 / 8.0 * std::f32::consts::TAU;
-        push_quad(
-            &mut verts,
-            &mut indices,
-            [
-                [MONUMENT_X, my, MONUMENT_Z],
-                [
-                    MONUMENT_X + a0.cos() * MONUMENT_PLAZA_R_M,
-                    my,
-                    MONUMENT_Z + a0.sin() * MONUMENT_PLAZA_R_M,
-                ],
-                [
-                    MONUMENT_X + a1.cos() * MONUMENT_PLAZA_R_M,
-                    my,
-                    MONUMENT_Z + a1.sin() * MONUMENT_PLAZA_R_M,
-                ],
-                [MONUMENT_X, my, MONUMENT_Z],
-            ],
-        );
-    }
-    ring(&mut verts, &mut indices, 3.2, my, my + 3.0); // stepped base
-    ring(
-        &mut verts,
-        &mut indices,
-        2.6,
-        my + 3.0,
-        my + MONUMENT_HEIGHT_M - 6.0,
-    ); // shaft
-    ring(
-        &mut verts,
-        &mut indices,
-        3.4,
-        my + MONUMENT_HEIGHT_M - 6.0,
-        my + MONUMENT_HEIGHT_M - 3.5,
-    ); // gallery
-    ring(
-        &mut verts,
-        &mut indices,
-        2.9,
-        my + MONUMENT_HEIGHT_M - 3.5,
-        my + MONUMENT_HEIGHT_M - 0.4,
-    ); // clock stage
-    ring(
-        &mut verts,
-        &mut indices,
-        2.2,
-        my + MONUMENT_HEIGHT_M - 0.4,
-        my + MONUMENT_HEIGHT_M + 1.2,
-    ); // dome cap
-    // vane
-    push_quad(
-        &mut verts,
-        &mut indices,
-        [
-            [
-                MONUMENT_X - 0.06,
-                my + MONUMENT_HEIGHT_M + 1.2,
-                MONUMENT_Z - 0.06,
-            ],
-            [
-                MONUMENT_X + 0.06,
-                my + MONUMENT_HEIGHT_M + 1.2,
-                MONUMENT_Z - 0.06,
-            ],
-            [
-                MONUMENT_X + 0.06,
-                my + MONUMENT_HEIGHT_M + 3.4,
-                MONUMENT_Z - 0.06,
-            ],
-            [
-                MONUMENT_X - 0.06,
-                my + MONUMENT_HEIGHT_M + 3.4,
-                MONUMENT_Z - 0.06,
-            ],
-        ],
-    );
     // Catch plate under the whole slice so a fall never leaves the world.
     push_quad(
         &mut verts,
@@ -528,6 +437,218 @@ pub fn waypoints() -> Vec<Vec3> {
         .step_by(4)
         .map(|node| Vec3::new(node.pos[0], node.pos[1], node.pos[2]))
         .collect()
+}
+
+/// 解放碑 parts, split by material: (mesh, solid colour, roughness, metallic).
+///
+/// Body is the octagonal base, shaft, gallery and cap; ribs are the eight brown
+/// pilasters; accents carry the clock ring/face, the vertical 人民解放纪念碑
+/// inscription and the weather vane. Kept low-poly (a few hundred tris).
+pub fn monument_meshes() -> Vec<(CpuMesh, [f32; 3], f32, f32)> {
+    const GOLD: [f32; 3] = [0.86, 0.67, 0.22];
+    fn push(
+        verts: &mut Vec<Vertex>,
+        indices: &mut Vec<u32>,
+        quad: [[f32; 3]; 4],
+        normal: [f32; 3],
+    ) {
+        let base = verts.len() as u32;
+        for pos in quad {
+            verts.push(Vertex {
+                pos,
+                normal,
+                uv: [(pos[0] / 6.0) % 1.0, (pos[1] / 6.0) % 1.0],
+                tangent: [1.0, 0.0, 0.0, 1.0],
+            });
+        }
+        indices.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+    }
+    fn ring(
+        verts: &mut Vec<Vertex>,
+        indices: &mut Vec<u32>,
+        radius: f32,
+        y0: f32,
+        y1: f32,
+        cx: f32,
+        cz: f32,
+    ) {
+        let n = 8usize;
+        for i in 0..n {
+            let a0 = i as f32 / n as f32 * std::f32::consts::TAU;
+            let a1 = (i + 1) as f32 / n as f32 * std::f32::consts::TAU;
+            let (x0, z0) = (cx + a0.cos() * radius, cz + a0.sin() * radius);
+            let (x1, z1) = (cx + a1.cos() * radius, cz + a1.sin() * radius);
+            let nx = (a0 + a1).cos() * 0.5;
+            let nz = (a0 + a1).sin() * 0.5;
+            push(
+                verts,
+                indices,
+                [[x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y1, z0]],
+                [nx, 0.0, nz],
+            );
+        }
+    }
+    let my = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap_or(0.0) + 0.2;
+    let mut body = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut ribs = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut accents = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    // Body: stepped base, shaft, gallery floor/roof, cap.
+    ring(
+        &mut body.verts,
+        &mut body.indices,
+        3.5,
+        my,
+        my + 2.4,
+        MONUMENT_X,
+        MONUMENT_Z,
+    );
+    ring(
+        &mut body.verts,
+        &mut body.indices,
+        2.6,
+        my + 2.4,
+        my + 20.6,
+        MONUMENT_X,
+        MONUMENT_Z,
+    );
+    ring(
+        &mut body.verts,
+        &mut body.indices,
+        3.3,
+        my + 20.6,
+        my + 21.4,
+        MONUMENT_X,
+        MONUMENT_Z,
+    );
+    for i in 0..8 {
+        let a = i as f32 / 8.0 * std::f32::consts::TAU + 0.2;
+        let (x, z) = (MONUMENT_X + a.cos() * 3.1, MONUMENT_Z + a.sin() * 3.1);
+        push(
+            &mut body.verts,
+            &mut body.indices,
+            [
+                [x - 0.18, my + 21.4, z - 0.18],
+                [x + 0.18, my + 21.4, z - 0.18],
+                [x + 0.18, my + 24.2, z - 0.18],
+                [x - 0.18, my + 24.2, z - 0.18],
+            ],
+            [0.0, 1.0, 0.0],
+        );
+    }
+    ring(
+        &mut body.verts,
+        &mut body.indices,
+        3.4,
+        my + 24.2,
+        my + 25.0,
+        MONUMENT_X,
+        MONUMENT_Z,
+    );
+    ring(
+        &mut body.verts,
+        &mut body.indices,
+        2.9,
+        my + 25.0,
+        my + 26.6,
+        MONUMENT_X,
+        MONUMENT_Z,
+    );
+    ring(
+        &mut body.verts,
+        &mut body.indices,
+        1.2,
+        my + 26.6,
+        my + MONUMENT_HEIGHT_M,
+        MONUMENT_X,
+        MONUMENT_Z,
+    );
+    // Ribs: eight brown pilasters standing proud of the shaft.
+    for i in 0..8 {
+        let a = i as f32 / 8.0 * std::f32::consts::TAU;
+        let (x, z) = (MONUMENT_X + a.cos() * 2.72, MONUMENT_Z + a.sin() * 2.72);
+        let (dx, dz) = (a.cos() * 0.30, a.sin() * 0.30);
+        let (sx, sz) = (-a.sin() * 0.26, a.cos() * 0.26);
+        push(
+            &mut ribs.verts,
+            &mut ribs.indices,
+            [
+                [x - sx - dx, my + 2.4, z - sz - dz],
+                [x + sx - dx, my + 2.4, z + sz - dz],
+                [x + sx + dx, my + 20.6, z + sz + dz],
+                [x - sx + dx, my + 20.6, z - sz + dz],
+            ],
+            [a.cos(), 0.0, a.sin()],
+        );
+    }
+    // Accents: inscription strip, clock ring, clock hands and vane (south face, +z).
+    let face = MONUMENT_Z + 2.72;
+    push(
+        &mut accents.verts,
+        &mut accents.indices,
+        [
+            [MONUMENT_X - 0.42, my + 3.4, face],
+            [MONUMENT_X + 0.42, my + 3.4, face],
+            [MONUMENT_X + 0.42, my + 16.8, face],
+            [MONUMENT_X - 0.42, my + 16.8, face],
+        ],
+        [0.0, 0.0, 1.0],
+    );
+    let cy = my + 18.6;
+    push(
+        &mut accents.verts,
+        &mut accents.indices,
+        [
+            [MONUMENT_X - 1.15, cy - 1.15, face + 0.02],
+            [MONUMENT_X + 1.15, cy - 1.15, face + 0.02],
+            [MONUMENT_X + 1.15, cy + 1.15, face + 0.02],
+            [MONUMENT_X - 1.15, cy + 1.15, face + 0.02],
+        ],
+        [0.0, 0.0, 1.0],
+    );
+    push(
+        &mut accents.verts,
+        &mut accents.indices,
+        [
+            [MONUMENT_X - 0.05, cy - 0.85, face + 0.05],
+            [MONUMENT_X + 0.05, cy - 0.85, face + 0.05],
+            [MONUMENT_X + 0.05, cy + 0.55, face + 0.05],
+            [MONUMENT_X - 0.05, cy + 0.55, face + 0.05],
+        ],
+        [0.0, 0.0, 1.0],
+    );
+    push(
+        &mut accents.verts,
+        &mut accents.indices,
+        [
+            [MONUMENT_X - 0.06, my + MONUMENT_HEIGHT_M, MONUMENT_Z - 0.06],
+            [MONUMENT_X + 0.06, my + MONUMENT_HEIGHT_M, MONUMENT_Z - 0.06],
+            [
+                MONUMENT_X + 0.06,
+                my + MONUMENT_HEIGHT_M + 2.2,
+                MONUMENT_Z - 0.06,
+            ],
+            [
+                MONUMENT_X - 0.06,
+                my + MONUMENT_HEIGHT_M + 2.2,
+                MONUMENT_Z - 0.06,
+            ],
+        ],
+        [0.0, 0.0, 1.0],
+    );
+    vec![
+        (body, [0.90, 0.88, 0.82], 0.80, 0.0),
+        (ribs, [0.42, 0.26, 0.17], 0.85, 0.0),
+        (accents, GOLD, 0.35, 0.7),
+    ]
 }
 
 /// Compiles every non-empty slice chunk through the C2 mesher, without a GPU.
@@ -855,6 +976,27 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn monument_parts_are_multi_material() {
+        let parts = monument_meshes();
+        assert_eq!(parts.len(), 3);
+        for (mesh, colour, _, _) in &parts {
+            assert!(!mesh.verts.is_empty() && !mesh.indices.is_empty());
+            assert!(colour.iter().all(|c| (0.0..=1.0).contains(c)));
+        }
+        let base = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap();
+        let top = parts[0]
+            .0
+            .verts
+            .iter()
+            .map(|v| v.pos[1])
+            .fold(f32::NEG_INFINITY, f32::max);
+        assert!(
+            (top - (base + MONUMENT_HEIGHT_M + 0.4)).abs() < 1.5,
+            "top {top} vs base {base}"
+        );
     }
 
     #[test]

@@ -804,6 +804,8 @@ pub struct HkCityMap {
     pub street_draws: Vec<(usize, usize)>,
     /// W3 pilot kit high batches (`mesh_id`, `material_id`), development only.
     pub kit_draws: Vec<(usize, usize)>,
+    /// Second-city landmarks (`mesh_id`, `material_id`), one draw per material.
+    pub landmark_draws: Vec<(usize, usize)>,
     /// One far-field pilot kit HLOD draw (`mesh_id`, atlas `material_id`).
     pub kit_hlod: Option<(usize, usize)>,
     /// Tiling paving material the ground plate samples with continuous metre UVs.
@@ -845,6 +847,16 @@ impl HkCityMap {
                 tint: Vec3::ONE,
                 snow_weight: 0.0,
                 cast_shadow: false,
+            });
+        }
+        for (mesh_id, material_id) in &self.landmark_draws {
+            out.push(DrawCmd {
+                mesh_id: *mesh_id,
+                material_id: *material_id,
+                model: Mat4::IDENTITY,
+                tint: Vec3::ONE,
+                snow_weight: 0.0,
+                cast_shadow: true,
             });
         }
         // W3 pilot kit batches cast shadows and cull through their own LOD
@@ -1368,6 +1380,31 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
 
     let ground_material =
         facade_materials[FacadeMaterial::SidewalkPavingBlocks.index() % facade_materials.len()];
+    let landmark_draws = if geography_cq::active() {
+        geography_cq::monument_meshes()
+            .into_iter()
+            .map(|(mesh, colour, rough, metallic)| {
+                let material = PbrMaterial::from_dir_or_solid(
+                    &renderer.ctx.device,
+                    &renderer.ctx.queue,
+                    &renderer.mat_layout,
+                    None,
+                    Vec3::from(colour),
+                    rough,
+                    metallic,
+                );
+                let material_id = renderer.add_material(material);
+                let mesh_id = renderer.add_mesh(GpuMesh::from_cpu(
+                    &renderer.ctx.device,
+                    "cq_jiefangbei_monument",
+                    &mesh,
+                ));
+                (mesh_id, material_id)
+            })
+            .collect::<Vec<_>>()
+    } else {
+        Vec::new()
+    };
     HkCityMap {
         chunks,
         facade_materials,
@@ -1378,6 +1415,7 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
         kit_draws,
         kit_hlod,
         ground_material,
+        landmark_draws,
         city_far_ground_mesh,
         surface_materials,
         stats,
@@ -1714,6 +1752,7 @@ mod tests {
             city_far_ground_mesh: 6,
             street_draws: Vec::new(),
             kit_draws: Vec::new(),
+            landmark_draws: Vec::new(),
             kit_hlod: None,
             ground_material: 1,
             surface_materials: Vec::new(),
