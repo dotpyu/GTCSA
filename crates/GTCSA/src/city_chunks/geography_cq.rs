@@ -634,6 +634,9 @@ pub fn monument_meshes() -> Vec<(CpuMesh, [f32; 3], f32, f32)> {
         ],
         [0.0, 0.0, 1.0],
     );
+    for part in [&mut body, &mut ribs, &mut accents] {
+        repair_winding(part);
+    }
     vec![
         (body, [0.90, 0.88, 0.82], 0.80, 0.0),
         (ribs, [0.42, 0.26, 0.17], 0.85, 0.0),
@@ -736,14 +739,132 @@ pub fn parcel_coverage() -> (f32, f32) {
     (if total > 0.0 { covered / total } else { 0.0 }, worst)
 }
 
+/// Flips any triangle whose winding disagrees with its vertex normals, so the
+/// opaque pass can never cull a wall the player stands in front of.
+fn repair_winding(mesh: &mut CpuMesh) {
+    for tri in mesh.indices.chunks_exact_mut(3) {
+        let p = [
+            Vec3::from(mesh.verts[tri[0] as usize].pos),
+            Vec3::from(mesh.verts[tri[1] as usize].pos),
+            Vec3::from(mesh.verts[tri[2] as usize].pos),
+        ];
+        let n = Vec3::from(mesh.verts[tri[0] as usize].normal)
+            + Vec3::from(mesh.verts[tri[1] as usize].normal)
+            + Vec3::from(mesh.verts[tri[2] as usize].normal);
+        let geo = (p[1] - p[0]).cross(p[2] - p[0]);
+        if geo.length_squared() > 1e-12 && geo.dot(n) < 0.0 {
+            tri.swap(1, 2);
+        }
+    }
+}
+
+/// One closed parcel box: four walls plus a roof cap, wound outward, with
+/// facade UVs scaled per floor (3.2 m) along the wall and in height.
+fn push_parcel(out: &mut CpuMesh, center: [f32; 2], half: (f32, f32), yaw: f32, y0: f32, y1: f32) {
+    const FLOOR_M: f32 = 3.2;
+    const BAY_M: f32 = 8.0;
+    let (sin, cos) = yaw.sin_cos();
+    let at = |sx: f32, sz: f32, y: f32| {
+        Vec3::new(
+            center[0] + sx * cos - sz * sin,
+            y,
+            center[1] + sx * sin + sz * cos,
+        )
+    };
+    let mut quad = |a: Vec3,
+                    b: Vec3,
+                    c: Vec3,
+                    d: Vec3,
+                    n: Vec3,
+                    u0: f32,
+                    u1: f32,
+                    out: &mut CpuMesh| {
+        let base = out.verts.len() as u32;
+        let geo = (b - a).cross(d - a);
+        for (pos, uv) in [
+            (a, [u0, (a.y - y0) / FLOOR_M]),
+            (b, [u1, (b.y - y0) / FLOOR_M]),
+            (c, [u1, (c.y - y0) / FLOOR_M]),
+            (d, [u0, (d.y - y0) / FLOOR_M]),
+        ] {
+            out.verts.push(Vertex {
+                pos: pos.into(),
+                normal: n.into(),
+                uv,
+                tangent: [1.0, 0.0, 0.0, 1.0],
+            });
+        }
+        if geo.dot(n) < 0.0 {
+            out.indices
+                .extend_from_slice(&[base, base + 2, base + 1, base, base + 3, base + 2]);
+        } else {
+            out.indices
+                .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+        }
+    };
+    let width = half.0 * 2.0;
+    let depth = half.1 * 2.0;
+    for (a, b, n, len) in [
+        (
+            at(-half.0, -half.1, 0.0),
+            at(-half.0, half.1, 0.0),
+            Vec3::new(-cos, 0.0, -sin),
+            depth,
+        ),
+        (
+            at(half.0, -half.1, 0.0),
+            at(half.0, half.1, 0.0),
+            Vec3::new(cos, 0.0, sin),
+            depth,
+        ),
+        (
+            at(-half.0, -half.1, 0.0),
+            at(half.0, -half.1, 0.0),
+            Vec3::new(sin, 0.0, -cos),
+            width,
+        ),
+        (
+            at(-half.0, half.1, 0.0),
+            at(half.0, half.1, 0.0),
+            Vec3::new(-sin, 0.0, cos),
+            width,
+        ),
+    ] {
+        quad(
+            Vec3::new(a.x, y0, a.z),
+            Vec3::new(b.x, y0, b.z),
+            Vec3::new(b.x, y1, b.z),
+            Vec3::new(a.x, y1, a.z),
+            n,
+            0.0,
+            len / BAY_M,
+            out,
+        );
+    }
+    let c0 = at(-half.0, -half.1, y1);
+    let c1 = at(half.0, -half.1, y1);
+    let c2 = at(half.0, half.1, y1);
+    let c3 = at(-half.0, half.1, y1);
+    let base = out.verts.len() as u32;
+    for pos in [c0, c1, c2, c3] {
+        out.verts.push(Vertex {
+            pos: pos.into(),
+            normal: [0.0, 1.0, 0.0],
+            uv: [(pos.x / BAY_M) % 1.0, (pos.z / BAY_M) % 1.0],
+            tangent: [1.0, 0.0, 0.0, 1.0],
+        });
+    }
+    out.indices
+        .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+}
+
 /// Compiles every non-empty slice chunk through the C2 mesher, without a GPU.
 ///
 /// This is the same `build_chunk_mesh_with_content` the HK city build calls, so
 /// a slice that compiles here is geometrically valid for the render path; it
 /// says nothing about streaming or the HK-specific hero/seam overlays.
 pub fn chunk_plans() -> Vec<CityChunkPlan> {
-    let document = lots();
-    document
+    lots()
         .chunks
         .iter()
         .filter_map(|chunk| {
@@ -765,148 +886,92 @@ pub fn chunk_plans() -> Vec<CityChunkPlan> {
             if specs.is_empty() {
                 return None;
             }
-            let waterfront = chunk.cz == 0;
-            let mut mesh = archetypes::build_chunk_mesh_with_content(
-                chunk.cx,
-                chunk.cz,
-                &specs,
-                &[],
-                waterfront,
-            );
-            let ground = chunk_ground_y(
-                (f32::from(chunk.cx) + 0.5) * CQ_CHUNK_SIZE_M,
-                (f32::from(chunk.cz) + 0.5) * CQ_CHUNK_SIZE_M,
-            )
-            .unwrap_or(0.0);
-            translate_mesh(&mut mesh, ground);
-            let mut mesh = mesh;
-            // Fill the parcel: the archetype only raises a tower inside large
-            // OSM footprints, which leaves open plot interiors behind the street
-            // edge. A closed shell over the whole footprint (up to 18 m, or the
-            // tower height when lower) keeps the street continuously built.
-            let mut fill = CpuMesh {
+            // The archetype build supplies a valid AABB; its geometry is replaced
+            // by footprint-only massing so CQ never inherits HK crowns, floor
+            // bands or ornaments.
+            let mut mesh =
+                archetypes::build_chunk_mesh_with_content(chunk.cx, chunk.cz, &specs, &[], false);
+            mesh.high_batches.clear();
+            let mut massing = CpuMesh {
                 verts: Vec::new(),
                 indices: Vec::new(),
             };
-            for row in &chunk.lots {
-                let ground = chunk_ground_y(row.center[0], row.center[1]).unwrap_or(0.0);
-                let top = ground + row.height_m.min(18.0).max(3.0);
-                push_shell(
-                    &mut fill,
-                    (row.center[0], row.center[1]),
-                    (row.size[0] * 0.5, row.size[1] * 0.5),
-                    row.yaw_rad,
-                    ground - 0.05,
-                    top,
-                );
-            }
-            if !fill.indices.is_empty() {
-                mesh.high_batches
-                    .push(crate::city_chunks::archetypes::ChunkBatch {
-                        material:
-                            crate::city_chunks::archetypes::FacadeMaterial::BrutalistBoardConcrete,
-                        mesh: fill,
-                    });
-            }
-            // Storefront podium: a darker 4.2 m band where the massing meets
-            // grade, so towers stop reading as slabs floating on a plate.
             let mut podium = CpuMesh {
                 verts: Vec::new(),
                 indices: Vec::new(),
             };
             for row in &chunk.lots {
-                if row.floors < 2 {
-                    continue;
-                }
-                let (sin, cos) = row.yaw_rad.sin_cos();
-                let half = Vec2::new(row.size[0] * 0.5 + 0.25, row.size[1] * 0.5 + 0.25);
                 let ground = chunk_ground_y(row.center[0], row.center[1]).unwrap_or(0.0);
-                let y0 = ground - 0.05;
-                let y1 = ground + 4.2;
-                let corner = |sx: f32, sz: f32, y: f32| {
-                    Vec3::new(
-                        row.center[0] + sx * cos - sz * sin,
-                        y,
-                        row.center[1] + sx * sin + sz * cos,
-                    )
-                };
-                for (a, b, n) in [
-                    (
-                        corner(-half.x, -half.y, 0.0),
-                        corner(-half.x, half.y, 0.0),
-                        Vec3::new(-cos, 0.0, -sin),
-                    ),
-                    (
-                        corner(half.x, -half.y, 0.0),
-                        corner(half.x, half.y, 0.0),
-                        Vec3::new(cos, 0.0, sin),
-                    ),
-                    (
-                        corner(-half.x, -half.y, 0.0),
-                        corner(half.x, -half.y, 0.0),
-                        Vec3::new(sin, 0.0, -cos),
-                    ),
-                    (
-                        corner(-half.x, half.y, 0.0),
-                        corner(half.x, half.y, 0.0),
-                        Vec3::new(-sin, 0.0, cos),
-                    ),
-                ] {
-                    let base = podium.verts.len() as u32;
-                    for (pos, vy) in [
-                        (Vec3::new(a.x, y0, a.z), y0),
-                        (Vec3::new(b.x, y0, b.z), y0),
-                        (Vec3::new(b.x, y1, b.z), y1),
-                        (Vec3::new(a.x, y1, a.z), y1),
-                    ] {
-                        podium.verts.push(Vertex {
-                            pos: pos.into(),
-                            normal: n.into(),
-                            uv: [(vy / 4.2) % 1.0, (pos.x / 6.0) % 1.0],
-                            tangent: [1.0, 0.0, 0.0, 1.0],
-                        });
-                    }
-                    let geo = (Vec3::new(b.x, y0, b.z) - Vec3::new(a.x, y0, a.z))
-                        .cross(Vec3::new(a.x, y1, a.z) - Vec3::new(a.x, y0, a.z));
-                    if geo.dot(n) < 0.0 {
-                        podium.indices.extend_from_slice(&[
-                            base,
-                            base + 2,
-                            base + 1,
-                            base,
-                            base + 3,
-                            base + 2,
-                        ]);
-                    } else {
-                        podium.indices.extend_from_slice(&[
-                            base,
-                            base + 1,
-                            base + 2,
-                            base,
-                            base + 2,
-                            base + 3,
-                        ]);
-                    }
-                }
+                push_parcel(
+                    &mut massing,
+                    row.center,
+                    (row.size[0] * 0.5, row.size[1] * 0.5),
+                    row.yaw_rad,
+                    ground - 0.05,
+                    ground + row.height_m.max(3.0),
+                );
+                push_parcel(
+                    &mut podium,
+                    row.center,
+                    (row.size[0] * 0.5 + 0.2, row.size[1] * 0.5 + 0.2),
+                    row.yaw_rad,
+                    ground - 0.1,
+                    ground + 4.2,
+                );
+            }
+            if !massing.indices.is_empty() {
+                mesh.high_batches.push(archetypes::ChunkBatch {
+                    material: archetypes::FacadeMaterial::BrutalistBoardConcrete,
+                    mesh: massing,
+                });
             }
             if !podium.indices.is_empty() {
-                mesh.high_batches
-                    .push(crate::city_chunks::archetypes::ChunkBatch {
-                        material:
-                            crate::city_chunks::archetypes::FacadeMaterial::TerrazzoPodiumStone,
-                        mesh: podium.clone(),
-                    });
+                mesh.high_batches.push(archetypes::ChunkBatch {
+                    material: archetypes::FacadeMaterial::TerrazzoPodiumStone,
+                    mesh: podium,
+                });
+            }
+            for batch in &mut mesh.high_batches {
+                repair_winding(&mut batch.mesh);
+            }
+            if let Some(batch) = mesh.high_batches.first() {
+                mesh.hlod = batch.mesh.clone();
             }
             Some(CityChunkPlan {
                 cx: chunk.cx,
                 cz: chunk.cz,
                 district: chunk.district.clone(),
                 lot_count: specs.len(),
-                waterfront,
+                waterfront: false,
                 mesh,
             })
         })
         .collect()
+}
+
+/// Highest massing vertex in the slice (metres, river datum).
+pub fn massing_top() -> f32 {
+    let mut top = f32::NEG_INFINITY;
+    for plan in chunk_plans() {
+        for batch in &plan.mesh.high_batches {
+            for v in &batch.mesh.verts {
+                top = top.max(v.pos[1]);
+            }
+        }
+    }
+    top
+}
+
+/// Tallest parcel roof in the slice (ground + height), the massing bound.
+pub fn highest_parcel_roof() -> f32 {
+    let mut top = f32::NEG_INFINITY;
+    for chunk in &lots().chunks {
+        for row in &chunk.lots {
+            let ground = chunk_ground_y(row.center[0], row.center[1]).unwrap_or(0.0);
+            top = top.max(ground + row.height_m.max(3.0));
+        }
+    }
+    top
 }
 
 /// Loads the slice and compiles it once.
@@ -1212,7 +1277,7 @@ mod tests {
                 bad += archetypes::outward_winding_errors(&batch.mesh);
             }
         }
-        assert!(tris > 10_000, "only {tris} triangles compiled");
+        assert!(tris > 3_000, "only {tris} triangles compiled");
         assert_eq!(
             bad, 0,
             "{bad} backface-culled (inward-winding) triangles in the slice"
@@ -1244,6 +1309,24 @@ mod tests {
             .filter(|b| b.material == archetypes::FacadeMaterial::BrutalistBoardConcrete)
             .count();
         assert!(filled > 10, "only {filled} chunks carry parcel fill");
+    }
+
+    #[test]
+    fn massing_stops_at_the_roof_cap() {
+        let top = massing_top();
+        let roof = highest_parcel_roof();
+        assert!(
+            (top - roof).abs() < 0.05,
+            "massing top {top} vs tallest roof {roof}"
+        );
+        for plan in chunk_plans() {
+            assert!(
+                plan.mesh.high_batches.len() <= 2,
+                "chunk ({},{}) has stray batches",
+                plan.cx,
+                plan.cz
+            );
+        }
     }
 
     #[test]
