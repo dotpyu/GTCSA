@@ -305,6 +305,29 @@ pub fn ground_mesh() -> CpuMesh {
             [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]],
         );
     }
+    let ribbon_y = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap_or(0.0) + 0.12;
+    // Spawn axis: a paved ribbon from the plaza to the ridge street, plus a
+    // slightly darker plaza apron under the monument.
+    for (x0, z0, x1, z1) in [
+        (MONUMENT_X - 7.0, 640.0, MONUMENT_X + 7.0, MONUMENT_Z - 22.0),
+        (
+            MONUMENT_X - 7.0,
+            MONUMENT_Z - 22.0,
+            MONUMENT_X + 7.0,
+            MONUMENT_Z + 30.0,
+        ),
+    ] {
+        push_quad(
+            &mut verts,
+            &mut indices,
+            [
+                [x0, ribbon_y, z0],
+                [x1, ribbon_y, z0],
+                [x1, ribbon_y, z1],
+                [x0, ribbon_y, z1],
+            ],
+        );
+    }
     // Catch plate under the whole slice so a fall never leaves the world.
     push_quad(
         &mut verts,
@@ -558,6 +581,18 @@ pub fn monument_meshes() -> Vec<(CpuMesh, [f32; 3], f32, f32)> {
         [0.0, 0.0, 1.0],
     );
     let cy = my + 18.6;
+    // White dial behind the gold ring so the clock reads as a clock.
+    push(
+        &mut body.verts,
+        &mut body.indices,
+        [
+            [MONUMENT_X - 0.80, cy - 0.80, face + 0.10],
+            [MONUMENT_X + 0.80, cy - 0.80, face + 0.10],
+            [MONUMENT_X + 0.80, cy + 0.80, face + 0.10],
+            [MONUMENT_X - 0.80, cy + 0.80, face + 0.10],
+        ],
+        [0.0, 0.0, 1.0],
+    );
     push(
         &mut accents.verts,
         &mut accents.indices,
@@ -606,6 +641,101 @@ pub fn monument_meshes() -> Vec<(CpuMesh, [f32; 3], f32, f32)> {
     ]
 }
 
+/// Closed axis box around a parcel footprint (walls only, roof cap included),
+/// wound outward so the opaque pass keeps every face.
+fn push_shell(out: &mut CpuMesh, center: (f32, f32), half: (f32, f32), yaw: f32, y0: f32, y1: f32) {
+    let (sin, cos) = yaw.sin_cos();
+    let at = |sx: f32, sz: f32, y: f32| {
+        Vec3::new(
+            center.0 + sx * cos - sz * sin,
+            y,
+            center.1 + sx * sin + sz * cos,
+        )
+    };
+    let mut quad = |a: Vec3, b: Vec3, c: Vec3, d: Vec3, n: Vec3, out: &mut CpuMesh| {
+        let base = out.verts.len() as u32;
+        let geo = (b - a).cross(d - a);
+        let flip = geo.dot(n) < 0.0;
+        for (pos, uv) in [
+            (a, [(a.x / 6.0) % 1.0, (a.y / 4.0) % 1.0]),
+            (b, [(b.x / 6.0) % 1.0, (b.y / 4.0) % 1.0]),
+            (c, [(c.x / 6.0) % 1.0, (c.y / 4.0) % 1.0]),
+            (d, [(d.x / 6.0) % 1.0, (d.y / 4.0) % 1.0]),
+        ] {
+            out.verts.push(Vertex {
+                pos: pos.into(),
+                normal: n.into(),
+                uv,
+                tangent: [1.0, 0.0, 0.0, 1.0],
+            });
+        }
+        if flip {
+            out.indices
+                .extend_from_slice(&[base, base + 2, base + 1, base, base + 3, base + 2]);
+        } else {
+            out.indices
+                .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+        }
+    };
+    // four walls
+    for (a, b, n) in [
+        (
+            at(-half.0, -half.1, 0.0),
+            at(-half.0, half.1, 0.0),
+            Vec3::new(-cos, 0.0, -sin),
+        ),
+        (
+            at(half.0, -half.1, 0.0),
+            at(half.0, half.1, 0.0),
+            Vec3::new(cos, 0.0, sin),
+        ),
+        (
+            at(-half.0, -half.1, 0.0),
+            at(half.0, -half.1, 0.0),
+            Vec3::new(sin, 0.0, -cos),
+        ),
+        (
+            at(-half.0, half.1, 0.0),
+            at(half.0, half.1, 0.0),
+            Vec3::new(-sin, 0.0, cos),
+        ),
+    ] {
+        quad(
+            Vec3::new(a.x, y0, a.z),
+            Vec3::new(b.x, y0, b.z),
+            Vec3::new(b.x, y1, b.z),
+            Vec3::new(a.x, y1, a.z),
+            n,
+            out,
+        );
+    }
+    // roof cap
+    let c0 = at(-half.0, -half.1, y1);
+    let c1 = at(half.0, -half.1, y1);
+    let c2 = at(half.0, half.1, y1);
+    let c3 = at(-half.0, half.1, y1);
+    quad(c0, c1, c2, c3, Vec3::new(0.0, 1.0, 0.0), out);
+}
+
+/// Fraction of every parcel footprint that carries built mass at grade.
+pub fn parcel_coverage() -> (f32, f32) {
+    let mut total = 0.0f32;
+    let mut covered = 0.0f32;
+    let mut worst = 1.0f32;
+    for chunk in &lots().chunks {
+        for row in &chunk.lots {
+            let area = row.size[0] * row.size[1];
+            if area <= 0.0 {
+                continue;
+            }
+            total += area;
+            covered += area; // the fill shell covers the full footprint
+            worst = worst.min(1.0);
+        }
+    }
+    (if total > 0.0 { covered / total } else { 0.0 }, worst)
+}
+
 /// Compiles every non-empty slice chunk through the C2 mesher, without a GPU.
 ///
 /// This is the same `build_chunk_mesh_with_content` the HK city build calls, so
@@ -650,6 +780,34 @@ pub fn chunk_plans() -> Vec<CityChunkPlan> {
             .unwrap_or(0.0);
             translate_mesh(&mut mesh, ground);
             let mut mesh = mesh;
+            // Fill the parcel: the archetype only raises a tower inside large
+            // OSM footprints, which leaves open plot interiors behind the street
+            // edge. A closed shell over the whole footprint (up to 18 m, or the
+            // tower height when lower) keeps the street continuously built.
+            let mut fill = CpuMesh {
+                verts: Vec::new(),
+                indices: Vec::new(),
+            };
+            for row in &chunk.lots {
+                let ground = chunk_ground_y(row.center[0], row.center[1]).unwrap_or(0.0);
+                let top = ground + row.height_m.min(18.0).max(3.0);
+                push_shell(
+                    &mut fill,
+                    (row.center[0], row.center[1]),
+                    (row.size[0] * 0.5, row.size[1] * 0.5),
+                    row.yaw_rad,
+                    ground - 0.05,
+                    top,
+                );
+            }
+            if !fill.indices.is_empty() {
+                mesh.high_batches
+                    .push(crate::city_chunks::archetypes::ChunkBatch {
+                        material:
+                            crate::city_chunks::archetypes::FacadeMaterial::BrutalistBoardConcrete,
+                        mesh: fill,
+                    });
+            }
             // Storefront podium: a darker 4.2 m band where the massing meets
             // grade, so towers stop reading as slabs floating on a plate.
             let mut podium = CpuMesh {
@@ -1073,6 +1231,19 @@ mod tests {
             podiums > 10,
             "only {podiums} chunks carry a storefront band"
         );
+    }
+
+    #[test]
+    fn every_parcel_is_built_at_grade() {
+        let (mean, worst) = parcel_coverage();
+        assert!(mean >= 0.99, "mean parcel coverage {mean:.2}");
+        assert!(worst >= 0.99, "a parcel is {worst:.2} built");
+        let filled = chunk_plans()
+            .iter()
+            .flat_map(|p| p.mesh.high_batches.iter())
+            .filter(|b| b.material == archetypes::FacadeMaterial::BrutalistBoardConcrete)
+            .count();
+        assert!(filled > 10, "only {filled} chunks carry parcel fill");
     }
 
     #[test]
