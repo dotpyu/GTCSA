@@ -376,11 +376,16 @@ pub fn expansion_colliders() -> Vec<ExpansionCollider> {
             });
         }
     }
-    // Monument shaft and plaza.
+    // Monument plinth (steps + base block) and shaft, plus the plaza plate.
     let ground = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap_or(0.0);
     out.push(ExpansionCollider {
+        center: Vec3::new(MONUMENT_X, ground + 1.62, MONUMENT_Z),
+        half: Vec3::new(3.30, 1.62, 3.30),
+        kind: ExpansionColliderKind::Building,
+    });
+    out.push(ExpansionCollider {
         center: Vec3::new(MONUMENT_X, ground + MONUMENT_HEIGHT_M * 0.5, MONUMENT_Z),
-        half: Vec3::new(3.6, MONUMENT_HEIGHT_M * 0.5, 3.6),
+        half: Vec3::new(2.55, MONUMENT_HEIGHT_M * 0.5, 2.55),
         kind: ExpansionColliderKind::Building,
     });
     out.push(ExpansionCollider {
@@ -417,57 +422,338 @@ pub fn waypoints() -> Vec<Vec3> {
         .collect()
 }
 
+// ---------------------------------------------------------------------------
+// 解放碑 — People's Liberation Monument
+// ---------------------------------------------------------------------------
+
+/// Warm off-white stone: shaft panels, clock stage, gallery and dome.
+const MONUMENT_STONE: [f32; 3] = [0.92, 0.89, 0.81];
+/// Dark granite: plinth, step rings and the stair cheeks.
+const MONUMENT_GRANITE: [f32; 3] = [0.32, 0.30, 0.28];
+/// Terracotta-brown corner pilasters, the colour the reference photo shows.
+const MONUMENT_RIB: [f32; 3] = [0.46, 0.27, 0.17];
+/// Gilded ring, inscription plaques, finial and vane.
+const MONUMENT_GOLD: [f32; 3] = [0.84, 0.65, 0.22];
+/// Clock dial enamel.
+const MONUMENT_DIAL: [f32; 3] = [0.96, 0.95, 0.91];
+/// Clock tick marks, hands and the entrance recess.
+const MONUMENT_INK: [f32; 3] = [0.07, 0.07, 0.08];
+
+/// Apothem (centre-to-face distance) of the eight-sided shaft.
+const SHAFT_APOTHEM: f32 = 2.12;
+/// Shaft foot and head, measured from the plaza.
+const SHAFT_Y0: f32 = 3.24;
+const SHAFT_Y1: f32 = 18.60;
+
+fn monument_vertex(pos: Vec3, normal: Vec3) -> Vertex {
+    Vertex {
+        pos: pos.to_array(),
+        normal: normal.to_array(),
+        uv: [0.0, 0.0],
+        tangent: [1.0, 0.0, 0.0, 1.0],
+    }
+}
+
+/// One quad with a caller-supplied outward normal.
+///
+/// Winding is normalised afterwards by [`repair_winding`], so callers only have
+/// to get the normal right; the dark-navy-face regression came from guessing
+/// the winding per part.
+fn monument_quad(out: &mut CpuMesh, corners: [Vec3; 4], normal: Vec3) {
+    let base = out.verts.len() as u32;
+    for pos in corners {
+        out.verts.push(monument_vertex(pos, normal));
+    }
+    out.indices
+        .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+}
+
+/// Regular octagon whose flat faces sit on the axes, so the +Z and +X elevations
+/// are panels rather than corners. `apothem` is the centre-to-face distance.
+fn oct_ring(out: &mut CpuMesh, cx: f32, cz: f32, apothem: f32, y0: f32, y1: f32) {
+    use std::f32::consts::{FRAC_PI_4, PI};
+    let radius = apothem / (PI / 8.0).cos();
+    for k in 0..8 {
+        let a0 = PI / 8.0 + k as f32 * FRAC_PI_4;
+        let a1 = a0 + FRAC_PI_4;
+        let mid = (a0 + a1) * 0.5;
+        let at = |a: f32, y: f32| Vec3::new(cx + a.cos() * radius, y, cz + a.sin() * radius);
+        monument_quad(
+            out,
+            [at(a0, y0), at(a1, y0), at(a1, y1), at(a0, y1)],
+            Vec3::new(mid.cos(), 0.0, mid.sin()),
+        );
+    }
+}
+
+/// Faceted band that tapers from `a0` to `a1` between `y0` and `y1` — the dome.
+fn oct_frustum(out: &mut CpuMesh, cx: f32, cz: f32, a0: f32, a1: f32, y0: f32, y1: f32) {
+    use std::f32::consts::{FRAC_PI_4, PI};
+    if a1 <= 0.01 {
+        return;
+    }
+    let slope = (a0 - a1) / (y1 - y0).max(1e-3);
+    for k in 0..8 {
+        let a0a = PI / 8.0 + k as f32 * FRAC_PI_4;
+        let a1a = a0a + FRAC_PI_4;
+        let mid = (a0a + a1a) * 0.5;
+        let at = |a: f32, apothem: f32, y: f32| {
+            let radius = apothem / (PI / 8.0).cos();
+            Vec3::new(cx + a.cos() * radius, y, cz + a.sin() * radius)
+        };
+        let normal = Vec3::new(mid.cos(), slope, mid.sin()).normalize();
+        monument_quad(
+            out,
+            [
+                at(a0a, a0, y0),
+                at(a1a, a0, y0),
+                at(a1a, a1, y1),
+                at(a0a, a1, y1),
+            ],
+            normal,
+        );
+    }
+}
+
+/// Flat octagonal lid (fan) closing the top of a ring.
+fn oct_lid(out: &mut CpuMesh, cx: f32, cz: f32, apothem: f32, y: f32) {
+    use std::f32::consts::{FRAC_PI_4, PI};
+    let radius = apothem / (PI / 8.0).cos();
+    let normal = Vec3::Y;
+    let centre = out.verts.len() as u32;
+    out.verts
+        .push(monument_vertex(Vec3::new(cx, y, cz), normal));
+    let first = out.verts.len() as u32;
+    for k in 0..8 {
+        let a = PI / 8.0 + k as f32 * FRAC_PI_4;
+        out.verts.push(monument_vertex(
+            Vec3::new(cx + a.cos() * radius, y, cz + a.sin() * radius),
+            normal,
+        ));
+    }
+    for k in 0..8u32 {
+        out.indices
+            .extend_from_slice(&[centre, first + k, first + (k + 1) % 8]);
+    }
+}
+
+/// Axis-aligned box without its floor face (steps, cheeks, rails).
+fn axis_box(out: &mut CpuMesh, min: Vec3, max: Vec3) {
+    let (x0, y0, z0) = (min.x, min.y, min.z);
+    let (x1, y1, z1) = (max.x, max.y, max.z);
+    for (corners, normal) in [
+        (
+            [
+                Vec3::new(x0, y0, z1),
+                Vec3::new(x1, y0, z1),
+                Vec3::new(x1, y1, z1),
+                Vec3::new(x0, y1, z1),
+            ],
+            Vec3::Z,
+        ),
+        (
+            [
+                Vec3::new(x1, y0, z0),
+                Vec3::new(x0, y0, z0),
+                Vec3::new(x0, y1, z0),
+                Vec3::new(x1, y1, z0),
+            ],
+            Vec3::NEG_Z,
+        ),
+        (
+            [
+                Vec3::new(x1, y0, z1),
+                Vec3::new(x1, y0, z0),
+                Vec3::new(x1, y1, z0),
+                Vec3::new(x1, y1, z1),
+            ],
+            Vec3::X,
+        ),
+        (
+            [
+                Vec3::new(x0, y0, z0),
+                Vec3::new(x0, y0, z1),
+                Vec3::new(x0, y1, z1),
+                Vec3::new(x0, y1, z0),
+            ],
+            Vec3::NEG_X,
+        ),
+        (
+            [
+                Vec3::new(x0, y1, z0),
+                Vec3::new(x1, y1, z0),
+                Vec3::new(x1, y1, z1),
+                Vec3::new(x0, y1, z1),
+            ],
+            Vec3::Y,
+        ),
+    ] {
+        monument_quad(out, corners, normal);
+    }
+}
+
+/// Box rotated about Y: `yaw` points its `half_d` axis outward.
+fn yaw_box(
+    out: &mut CpuMesh,
+    cx: f32,
+    cz: f32,
+    y0: f32,
+    y1: f32,
+    half_w: f32,
+    half_d: f32,
+    yaw: f32,
+) {
+    let (sin, cos) = yaw.sin_cos();
+    let at = |u: f32, d: f32, y: f32| Vec3::new(cx - sin * u + cos * d, y, cz + cos * u + sin * d);
+    let radial = Vec3::new(cos, 0.0, sin);
+    let tangent = Vec3::new(-sin, 0.0, cos);
+    let (w, d) = (half_w, half_d);
+    for (corners, normal) in [
+        (
+            [at(-w, d, y0), at(w, d, y0), at(w, d, y1), at(-w, d, y1)],
+            radial,
+        ),
+        (
+            [at(w, -d, y0), at(-w, -d, y0), at(-w, -d, y1), at(w, -d, y1)],
+            -radial,
+        ),
+        (
+            [at(w, d, y0), at(w, -d, y0), at(w, -d, y1), at(w, d, y1)],
+            tangent,
+        ),
+        (
+            [at(-w, -d, y0), at(-w, d, y0), at(-w, d, y1), at(-w, -d, y1)],
+            -tangent,
+        ),
+        (
+            [at(-w, d, y1), at(w, d, y1), at(w, -d, y1), at(-w, -d, y1)],
+            Vec3::Y,
+        ),
+    ] {
+        monument_quad(out, corners, normal);
+    }
+}
+
+/// One clock face: enamel dial, gold ring, twelve ticks, hour + minute hands.
+///
+/// The reference has four faces, one per cardinal elevation, so `ang` is 0,
+/// PI/2, PI and 3PI/2 while `apothem` is the clock-stage face distance.
+fn clock_face(
+    dial: &mut CpuMesh,
+    gold: &mut CpuMesh,
+    ink: &mut CpuMesh,
+    cx: f32,
+    cz: f32,
+    apothem: f32,
+    ang: f32,
+    centre_y: f32,
+) {
+    use std::f32::consts::TAU;
+    let normal = Vec3::new(ang.cos(), 0.0, ang.sin());
+    let right = Vec3::new(-ang.sin(), 0.0, ang.cos());
+    let origin = Vec3::new(cx, centre_y, cz) + normal * apothem;
+    let at = |u: f32, v: f32, d: f32| origin + right * u + Vec3::Y * v + normal * d;
+    // Enamel dial.
+    let radius = 0.78;
+    let segments = 20usize;
+    let centre = dial.verts.len() as u32;
+    dial.verts.push(monument_vertex(at(0.0, 0.0, 0.02), normal));
+    let first = dial.verts.len() as u32;
+    for k in 0..=segments {
+        let a = k as f32 / segments as f32 * TAU;
+        dial.verts.push(monument_vertex(
+            at(a.cos() * radius, a.sin() * radius, 0.02),
+            normal,
+        ));
+    }
+    for k in 0..segments as u32 {
+        dial.indices
+            .extend_from_slice(&[centre, first + k, first + k + 1]);
+    }
+    // Gilded bezel.
+    let ring_segments = 24usize;
+    for k in 0..ring_segments {
+        let a0 = k as f32 / ring_segments as f32 * TAU;
+        let a1 = (k + 1) as f32 / ring_segments as f32 * TAU;
+        monument_quad(
+            gold,
+            [
+                at(a0.cos() * 0.78, a0.sin() * 0.78, 0.05),
+                at(a1.cos() * 0.78, a1.sin() * 0.78, 0.05),
+                at(a1.cos() * 0.92, a1.sin() * 0.92, 0.05),
+                at(a0.cos() * 0.92, a0.sin() * 0.92, 0.05),
+            ],
+            normal,
+        );
+    }
+    // Twelve hour marks.
+    for k in 0..12 {
+        let a = k as f32 / 12.0 * TAU;
+        let (cos, sin) = a.sin_cos();
+        let (u, v) = (cos, sin);
+        let (pu, pv) = (-sin, cos);
+        let inner = 0.60;
+        let outer = if k % 3 == 0 { 0.72 } else { 0.68 };
+        monument_quad(
+            ink,
+            [
+                at(u * inner + pu * 0.035, v * inner + pv * 0.035, 0.06),
+                at(u * inner - pu * 0.035, v * inner - pv * 0.035, 0.06),
+                at(u * outer - pu * 0.035, v * outer - pv * 0.035, 0.06),
+                at(u * outer + pu * 0.035, v * outer + pv * 0.035, 0.06),
+            ],
+            normal,
+        );
+    }
+    // Hands frozen at ten past ten, like the reference photograph.
+    for (length, width, angle) in [
+        (0.44f32, 0.055f32, -60.0f32.to_radians()),
+        (0.64f32, 0.045f32, 60.0f32.to_radians()),
+    ] {
+        let (sin, cos) = angle.sin_cos();
+        let (du, dv) = (sin, cos);
+        let (pu, pv) = (cos, -sin);
+        monument_quad(
+            ink,
+            [
+                at(pu * width, pv * width, 0.08),
+                at(-pu * width, -pv * width, 0.08),
+                at(du * length - pu * width, dv * length - pv * width, 0.08),
+                at(du * length + pu * width, dv * length + pv * width, 0.08),
+            ],
+            normal,
+        );
+    }
+    // Hub.
+    let hub = 0.09;
+    monument_quad(
+        ink,
+        [
+            at(-hub, -hub, 0.10),
+            at(hub, -hub, 0.10),
+            at(hub, hub, 0.10),
+            at(-hub, hub, 0.10),
+        ],
+        normal,
+    );
+}
+
 /// 解放碑 parts, split by material: (mesh, solid colour, roughness, metallic).
 ///
-/// Body is the octagonal base, shaft, gallery and cap; ribs are the eight brown
-/// pilasters; accents carry the clock ring/face, the vertical 人民解放纪念碑
-/// inscription and the weather vane. Kept low-poly (a few hundred tris).
+/// Six contrasting materials: warm stone, dark granite, terracotta ribs, gold
+/// trim, enamel clock dials and near-black clock furniture. The massing follows
+/// the reference photograph: three granite step rings, a plinth with a recessed
+/// entrance, a slender eight-sided shaft with eight proud corner ribs, a wider
+/// clock stage with four faces, an open eight-post gallery with railings under a
+/// slab roof, a squat faceted dome, and a vane that tops out at
+/// [`MONUMENT_HEIGHT_M`].
 pub fn monument_meshes() -> Vec<(CpuMesh, [f32; 3], f32, f32)> {
-    const GOLD: [f32; 3] = [0.86, 0.67, 0.22];
-    fn push(
-        verts: &mut Vec<Vertex>,
-        indices: &mut Vec<u32>,
-        quad: [[f32; 3]; 4],
-        normal: [f32; 3],
-    ) {
-        let base = verts.len() as u32;
-        for pos in quad {
-            verts.push(Vertex {
-                pos,
-                normal,
-                uv: [(pos[0] / 6.0) % 1.0, (pos[1] / 6.0) % 1.0],
-                tangent: [1.0, 0.0, 0.0, 1.0],
-            });
-        }
-        indices.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
-    }
-    fn ring(
-        verts: &mut Vec<Vertex>,
-        indices: &mut Vec<u32>,
-        radius: f32,
-        y0: f32,
-        y1: f32,
-        cx: f32,
-        cz: f32,
-    ) {
-        let n = 8usize;
-        for i in 0..n {
-            let a0 = i as f32 / n as f32 * std::f32::consts::TAU;
-            let a1 = (i + 1) as f32 / n as f32 * std::f32::consts::TAU;
-            let (x0, z0) = (cx + a0.cos() * radius, cz + a0.sin() * radius);
-            let (x1, z1) = (cx + a1.cos() * radius, cz + a1.sin() * radius);
-            let nx = (a0 + a1).cos() * 0.5;
-            let nz = (a0 + a1).sin() * 0.5;
-            push(
-                verts,
-                indices,
-                [[x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y1, z0]],
-                [nx, 0.0, nz],
-            );
-        }
-    }
-    let my = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap_or(0.0) + 0.2;
-    let mut body = CpuMesh {
+    use std::f32::consts::{FRAC_PI_4, PI};
+    let mut stone = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut granite = CpuMesh {
         verts: Vec::new(),
         indices: Vec::new(),
     };
@@ -475,175 +761,204 @@ pub fn monument_meshes() -> Vec<(CpuMesh, [f32; 3], f32, f32)> {
         verts: Vec::new(),
         indices: Vec::new(),
     };
-    let mut accents = CpuMesh {
+    let mut gold = CpuMesh {
         verts: Vec::new(),
         indices: Vec::new(),
     };
-    // Body: stepped base, shaft, gallery floor/roof, cap.
-    ring(
-        &mut body.verts,
-        &mut body.indices,
-        3.5,
-        my,
-        my + 2.4,
-        MONUMENT_X,
-        MONUMENT_Z,
-    );
-    ring(
-        &mut body.verts,
-        &mut body.indices,
-        2.6,
-        my + 2.4,
-        my + 20.6,
-        MONUMENT_X,
-        MONUMENT_Z,
-    );
-    ring(
-        &mut body.verts,
-        &mut body.indices,
-        3.3,
-        my + 20.6,
-        my + 21.4,
-        MONUMENT_X,
-        MONUMENT_Z,
-    );
-    for i in 0..8 {
-        let a = i as f32 / 8.0 * std::f32::consts::TAU + 0.2;
-        let (x, z) = (MONUMENT_X + a.cos() * 3.1, MONUMENT_Z + a.sin() * 3.1);
-        push(
-            &mut body.verts,
-            &mut body.indices,
-            [
-                [x - 0.18, my + 21.4, z - 0.18],
-                [x + 0.18, my + 21.4, z - 0.18],
-                [x + 0.18, my + 24.2, z - 0.18],
-                [x - 0.18, my + 24.2, z - 0.18],
-            ],
-            [0.0, 1.0, 0.0],
+    let mut dial = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut ink = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let my = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap_or(0.0);
+    let (cx, cz) = (MONUMENT_X, MONUMENT_Z);
+
+    // Stepped granite base: three shallow octagonal steps, a platform, the
+    // plinth block and its cornice.
+    for (apothem, y0, y1) in [
+        (4.20, 0.00, 0.20),
+        (3.90, 0.20, 0.40),
+        (3.62, 0.40, 0.60),
+        (3.30, 0.60, 1.30),
+        (2.86, 1.30, 3.00),
+        (3.02, 3.00, 3.24),
+    ] {
+        oct_ring(&mut granite, cx, cz, apothem, my + y0, my + y1);
+    }
+    oct_lid(&mut granite, cx, cz, 3.30, my + 1.30);
+    // South stair: seven risers from the plaza to the plinth, with cheeks.
+    for i in 0..7 {
+        let top = 1.30 - 0.162 * (i + 1) as f32;
+        let z0 = cz + 3.30 + i as f32 * 0.36;
+        axis_box(
+            &mut granite,
+            Vec3::new(cx - 2.70, my, z0),
+            Vec3::new(cx + 2.70, my + top, z0 + 0.36),
         );
     }
-    ring(
-        &mut body.verts,
-        &mut body.indices,
-        3.4,
-        my + 24.2,
-        my + 25.0,
-        MONUMENT_X,
-        MONUMENT_Z,
-    );
-    ring(
-        &mut body.verts,
-        &mut body.indices,
-        2.9,
-        my + 25.0,
-        my + 26.6,
-        MONUMENT_X,
-        MONUMENT_Z,
-    );
-    ring(
-        &mut body.verts,
-        &mut body.indices,
-        1.2,
-        my + 26.6,
-        my + MONUMENT_HEIGHT_M,
-        MONUMENT_X,
-        MONUMENT_Z,
-    );
-    // Ribs: eight brown pilasters standing proud of the shaft.
-    for i in 0..8 {
-        let a = i as f32 / 8.0 * std::f32::consts::TAU;
-        let (x, z) = (MONUMENT_X + a.cos() * 3.95, MONUMENT_Z + a.sin() * 3.95);
-        let (dx, dz) = (a.cos() * 0.16, a.sin() * 0.16);
-        let (sx, sz) = (-a.sin() * 0.34, a.cos() * 0.34);
-        push(
-            &mut ribs.verts,
-            &mut ribs.indices,
-            [
-                [x - sx - dx, my + 2.4, z - sz - dz],
-                [x + sx - dx, my + 2.4, z + sz - dz],
-                [x + sx + dx, my + 20.6, z + sz + dz],
-                [x - sx + dx, my + 20.6, z - sz + dz],
-            ],
-            [a.cos(), 0.0, a.sin()],
+    for side in [-1.0f32, 1.0] {
+        let x = cx + side * 2.86;
+        axis_box(
+            &mut granite,
+            Vec3::new(x - 0.16, my, cz + 3.30),
+            Vec3::new(x + 0.16, my + 1.42, cz + 5.70),
         );
     }
-    // Accents: inscription strip, clock ring, clock hands and vane (south face, +z).
-    let face = MONUMENT_Z + 3.72;
-    push(
-        &mut accents.verts,
-        &mut accents.indices,
+    // Recessed entrance on the plinth's south face.
+    let door_z = cz + 2.87;
+    monument_quad(
+        &mut ink,
         [
-            [MONUMENT_X - 0.42, my + 3.4, face],
-            [MONUMENT_X + 0.42, my + 3.4, face],
-            [MONUMENT_X + 0.42, my + 16.8, face],
-            [MONUMENT_X - 0.42, my + 16.8, face],
+            Vec3::new(cx - 0.72, my + 1.30, door_z),
+            Vec3::new(cx + 0.72, my + 1.30, door_z),
+            Vec3::new(cx + 0.72, my + 2.86, door_z),
+            Vec3::new(cx - 0.72, my + 2.86, door_z),
         ],
-        [0.0, 0.0, 1.0],
+        Vec3::Z,
     );
-    let cy = my + 18.6;
-    // White dial behind the gold ring so the clock reads as a clock.
-    push(
-        &mut body.verts,
-        &mut body.indices,
-        [
-            [MONUMENT_X - 0.80, cy - 0.80, face + 0.10],
-            [MONUMENT_X + 0.80, cy - 0.80, face + 0.10],
-            [MONUMENT_X + 0.80, cy + 0.80, face + 0.10],
-            [MONUMENT_X - 0.80, cy + 0.80, face + 0.10],
-        ],
-        [0.0, 0.0, 1.0],
+
+    // Slender shaft: one white panel per octagon face.
+    oct_ring(
+        &mut stone,
+        cx,
+        cz,
+        SHAFT_APOTHEM,
+        my + SHAFT_Y0,
+        my + SHAFT_Y1,
     );
-    push(
-        &mut accents.verts,
-        &mut accents.indices,
-        [
-            [MONUMENT_X - 1.15, cy - 1.15, face + 0.02],
-            [MONUMENT_X + 1.15, cy - 1.15, face + 0.02],
-            [MONUMENT_X + 1.15, cy + 1.15, face + 0.02],
-            [MONUMENT_X - 1.15, cy + 1.15, face + 0.02],
-        ],
-        [0.0, 0.0, 1.0],
+    // Eight terracotta ribs on the octagon corners, standing proud of the panels.
+    let corner_radius = SHAFT_APOTHEM / (PI / 8.0).cos() - 0.05;
+    for k in 0..8 {
+        let yaw = PI / 8.0 + k as f32 * FRAC_PI_4;
+        let (sin, cos) = yaw.sin_cos();
+        yaw_box(
+            &mut ribs,
+            cx + cos * corner_radius,
+            cz + sin * corner_radius,
+            my + SHAFT_Y0,
+            my + SHAFT_Y1,
+            0.22,
+            0.30,
+            yaw,
+        );
+    }
+    // Brown cornice closing the ribbed shaft.
+    oct_ring(&mut ribs, cx, cz, 2.20, my + 18.60, my + 18.82);
+
+    // Clock stage: wider band, four faces at the cardinal elevations.
+    oct_ring(&mut stone, cx, cz, 2.48, my + 18.82, my + 21.20);
+    for k in 0..4 {
+        clock_face(
+            &mut dial,
+            &mut gold,
+            &mut ink,
+            cx,
+            cz,
+            2.48,
+            k as f32 * FRAC_PI_4 * 2.0,
+            my + 20.00,
+        );
+    }
+
+    // Open gallery: floor slab, inner drum, eight posts, three rails, slab roof.
+    oct_ring(&mut stone, cx, cz, 2.98, my + 21.20, my + 21.55);
+    oct_lid(&mut stone, cx, cz, 2.98, my + 21.55);
+    oct_ring(&mut stone, cx, cz, 1.62, my + 21.55, my + 23.40);
+    for k in 0..8 {
+        let ang = k as f32 * FRAC_PI_4;
+        let (sin, cos) = ang.sin_cos();
+        yaw_box(
+            &mut stone,
+            cx + cos * 2.62,
+            cz + sin * 2.62,
+            my + 21.55,
+            my + 23.40,
+            0.13,
+            0.13,
+            ang,
+        );
+    }
+    for (y0, y1) in [(21.72f32, 21.84f32), (22.52, 22.62), (22.98, 23.10)] {
+        oct_ring(&mut stone, cx, cz, 2.62, my + y0, my + y1);
+    }
+    oct_ring(&mut stone, cx, cz, 3.00, my + 23.40, my + 23.72);
+    oct_ring(&mut stone, cx, cz, 3.12, my + 23.72, my + 23.86);
+    oct_lid(&mut stone, cx, cz, 3.12, my + 23.86);
+    oct_ring(&mut gold, cx, cz, 3.12, my + 23.86, my + 23.92);
+
+    // Squat bell-shaped dome above the gallery roof.
+    for (a0, a1, y0, y1) in [
+        (1.86f32, 1.78f32, 23.92f32, 24.55f32),
+        (1.78, 1.55, 24.55, 25.05),
+        (1.55, 1.15, 25.05, 25.55),
+        (1.15, 0.62, 25.55, 25.95),
+        (0.62, 0.18, 25.95, 26.30),
+    ] {
+        oct_frustum(&mut stone, cx, cz, a0, a1, my + y0, my + y1);
+    }
+    oct_lid(&mut stone, cx, cz, 0.18, my + 26.30);
+    oct_ring(&mut gold, cx, cz, 0.22, my + 26.30, my + 26.52);
+
+    // Weather vane: rod, gilded arrow, ball and tip.
+    const ROD: f32 = 0.05;
+    axis_box(
+        &mut gold,
+        Vec3::new(cx - ROD, my + 26.52, cz - ROD),
+        Vec3::new(cx + ROD, my + 27.44, cz + ROD),
     );
-    push(
-        &mut accents.verts,
-        &mut accents.indices,
-        [
-            [MONUMENT_X - 0.05, cy - 0.85, face + 0.05],
-            [MONUMENT_X + 0.05, cy - 0.85, face + 0.05],
-            [MONUMENT_X + 0.05, cy + 0.55, face + 0.05],
-            [MONUMENT_X - 0.05, cy + 0.55, face + 0.05],
-        ],
-        [0.0, 0.0, 1.0],
-    );
-    push(
-        &mut accents.verts,
-        &mut accents.indices,
-        [
-            [MONUMENT_X - 0.06, my + MONUMENT_HEIGHT_M, MONUMENT_Z - 0.06],
-            [MONUMENT_X + 0.06, my + MONUMENT_HEIGHT_M, MONUMENT_Z - 0.06],
+    for (y0, y1, reach) in [(27.02f32, 27.18f32, 0.52f32), (26.98, 27.10, 0.40)] {
+        monument_quad(
+            &mut gold,
             [
-                MONUMENT_X + 0.06,
-                my + MONUMENT_HEIGHT_M + 2.2,
-                MONUMENT_Z - 0.06,
+                Vec3::new(cx - reach, my + y0, cz),
+                Vec3::new(cx, my + y0, cz + 0.03),
+                Vec3::new(cx, my + y1, cz + 0.03),
+                Vec3::new(cx - reach, my + y1, cz),
             ],
+            Vec3::NEG_X,
+        );
+    }
+    oct_frustum(&mut gold, cx, cz, 0.10, 0.06, my + 27.20, my + 27.38);
+    oct_ring(&mut gold, cx, cz, 0.04, my + 27.44, my + 27.50);
+
+    // Vertical gilded inscription: one plaque per character of 人民解放纪念碑.
+    for k in 0..7 {
+        let y0 = 9.30 + k as f32 * 0.50;
+        let z = cz + SHAFT_APOTHEM + 0.02;
+        monument_quad(
+            &mut gold,
             [
-                MONUMENT_X - 0.06,
-                my + MONUMENT_HEIGHT_M + 2.2,
-                MONUMENT_Z - 0.06,
+                Vec3::new(cx - 0.20, my + y0, z),
+                Vec3::new(cx + 0.20, my + y0, z),
+                Vec3::new(cx + 0.20, my + y0 + 0.44, z),
+                Vec3::new(cx - 0.20, my + y0 + 0.44, z),
             ],
-        ],
-        [0.0, 0.0, 1.0],
-    );
-    for part in [&mut body, &mut ribs, &mut accents] {
+            Vec3::Z,
+        );
+    }
+
+    for part in [
+        &mut stone,
+        &mut granite,
+        &mut ribs,
+        &mut gold,
+        &mut dial,
+        &mut ink,
+    ] {
         repair_winding(part);
     }
     vec![
-        (body, [0.90, 0.88, 0.82], 0.80, 0.0),
-        (ribs, [0.42, 0.26, 0.17], 0.85, 0.0),
-        (accents, GOLD, 0.35, 0.7),
+        (stone, MONUMENT_STONE, 0.78, 0.0),
+        (granite, MONUMENT_GRANITE, 0.86, 0.0),
+        (ribs, MONUMENT_RIB, 0.82, 0.0),
+        (gold, MONUMENT_GOLD, 0.32, 0.75),
+        (dial, MONUMENT_DIAL, 0.34, 0.0),
+        (ink, MONUMENT_INK, 0.46, 0.1),
     ]
 }
-
 /// Closed axis box around a parcel footprint (walls only, roof cap included),
 /// wound outward so the opaque pass keeps every face.
 fn push_shell(out: &mut CpuMesh, center: (f32, f32), half: (f32, f32), yaw: f32, y0: f32, y1: f32) {
@@ -998,6 +1313,27 @@ pub fn stats() -> CqSliceStats {
         .clone()
 }
 
+/// Persistent HUD label of the shipped Hong Kong map.
+pub const HK_MAP_LABEL: &str = "MAP · HONG KONG — DOWNTOWN";
+/// Persistent HUD label of the Chongqing slice.
+pub const CQ_MAP_LABEL: &str = "MAP · CHONGQING — JIEFANGBEI CBD";
+
+/// HUD map indicator for a selector value, `None` meaning "no flag given".
+///
+/// Pure so the per-city label can be tested without touching the process-wide
+/// [`active`] cache; [`map_label`] is the runtime form.
+pub fn map_label_for(requested: Option<&str>) -> &'static str {
+    match requested.map(str::trim) {
+        Some(MAP_ID) => CQ_MAP_LABEL,
+        _ => HK_MAP_LABEL,
+    }
+}
+
+/// HUD map indicator for the city this process actually loaded.
+pub fn map_label() -> &'static str {
+    if active() { CQ_MAP_LABEL } else { HK_MAP_LABEL }
+}
+
 /// The `--map` / `GTCSA_MAP` selector, `None` when the user did not ask.
 ///
 /// `--map <id>` and `--map=<id>` both win over the environment, so the flag can
@@ -1249,22 +1585,67 @@ mod tests {
     #[test]
     fn monument_parts_are_multi_material() {
         let parts = monument_meshes();
-        assert_eq!(parts.len(), 3);
+        assert_eq!(
+            parts.len(),
+            6,
+            "expected six contrasting monument materials"
+        );
         for (mesh, colour, _, _) in &parts {
             assert!(!mesh.verts.is_empty() && !mesh.indices.is_empty());
             assert!(colour.iter().all(|c| (0.0..=1.0).contains(c)));
         }
         let base = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap();
-        let top = parts[0]
-            .0
-            .verts
+        let top = parts
             .iter()
+            .flat_map(|(mesh, _, _, _)| mesh.verts.iter())
             .map(|v| v.pos[1])
             .fold(f32::NEG_INFINITY, f32::max);
         assert!(
-            (top - (base + MONUMENT_HEIGHT_M + 0.4)).abs() < 1.5,
-            "top {top} vs base {base}"
+            (top - (base + MONUMENT_HEIGHT_M)).abs() < 0.2,
+            "monument top {top} vs base {base} + {MONUMENT_HEIGHT_M}"
         );
+    }
+
+    #[test]
+    fn monument_faces_outward_and_its_ribs_stand_proud() {
+        let parts = monument_meshes();
+        for (mesh, colour, _, _) in &parts {
+            assert_eq!(
+                archetypes::outward_winding_errors(mesh),
+                0,
+                "a {colour:?} monument face winds inward"
+            );
+        }
+        // The ribs are a separate brown material and sit outside the shaft panels,
+        // which is what makes the eight corners readable.
+        let (ribs, rib_colour, ..) = &parts[2];
+        assert_eq!(*rib_colour, MONUMENT_RIB);
+        let reach = ribs
+            .verts
+            .iter()
+            .map(|v| ((v.pos[0] - MONUMENT_X).powi(2) + (v.pos[2] - MONUMENT_Z).powi(2)).sqrt())
+            .fold(0.0f32, f32::max);
+        assert!(
+            reach > SHAFT_APOTHEM + 0.15,
+            "ribs reach {reach:.2} m, shaft panel is at {SHAFT_APOTHEM:.2} m"
+        );
+        // Four clock faces, one per cardinal elevation.
+        assert!(parts[3].0.indices.len() > 4 * 3, "no clock bezel");
+        assert!(
+            parts[5].0.indices.len() > 4 * 24 * 3,
+            "clock hands/ticks missing"
+        );
+    }
+
+    #[test]
+    fn map_label_names_the_loaded_city() {
+        assert_eq!(map_label_for(None), HK_MAP_LABEL);
+        assert_eq!(map_label_for(Some(DEFAULT_MAP_ID)), HK_MAP_LABEL);
+        assert_eq!(map_label_for(Some(MAP_ID)), CQ_MAP_LABEL);
+        assert_eq!(map_label_for(Some(" chongqing_cbd ")), CQ_MAP_LABEL);
+        assert_eq!(map_label_for(Some("unknown_map")), HK_MAP_LABEL);
+        assert!(HK_MAP_LABEL.contains("HONG KONG"));
+        assert!(CQ_MAP_LABEL.contains("CHONGQING"));
     }
 
     #[test]

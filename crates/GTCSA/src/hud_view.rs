@@ -2138,6 +2138,25 @@ pub fn build_hud(
         }
     }
 
+    // 5a. Persistent city indicator, on the row beside the mode badge: which map
+    // the runtime actually loaded (`--map` / `GTCSA_MAP`, Hong Kong by default).
+    if vis.radar {
+        let label = crate::city_chunks::geography_cq::map_label();
+        let width = (ui.text_w(label, 1.5) + 26.0).max(264.0);
+        let badge = ui.layout.rect(UiAnchor::TopLeft, 308.0, 150.0, width, 22.0);
+        ui.fill(badge, [0.03, 0.06, 0.09, 0.86]);
+        ui.fill(
+            UiRect {
+                x: badge.x,
+                y: badge.y,
+                w: ui.layout.px(3.0),
+                h: badge.h,
+            },
+            NEON_TEAL,
+        );
+        ui.text_in(badge, 10.0, 5.0, 1.5, label, [0.82, 0.95, 1.0, 0.96]);
+    }
+
     // 5b. v0.2.3 drivable vehicle: enter prompt on foot, speed / hull while
     // driving. Mode-gated because only the open city spawns a fleet.
     if vis.gta_panels

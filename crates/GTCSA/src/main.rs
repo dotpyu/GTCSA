@@ -8912,7 +8912,15 @@ fn load_initial_map(
             map_lamps: Vec::new(),
             bomb_sites: [spawn, spawn + Vec3::new(60.0, 0.0, 0.0)],
             spawn_ct: spawn,
-            spawn_t: spawn,
+            // `spawn_t` is what the load path turns into the opening yaw
+            // (`atan2` of the CT->T direction). Pointing it at the monument makes
+            // the first frame face 解放碑; leaving it equal to `spawn_ct` yields
+            // `atan2(-0.0, -0.0)` = -PI, i.e. the old spawn faced away.
+            spawn_t: Vec3::new(
+                spawn.x,
+                spawn.y,
+                crate::city_chunks::geography_cq::MONUMENT_Z,
+            ),
             bot_waypoints: crate::city_chunks::geography_cq::waypoints(),
         };
     }
