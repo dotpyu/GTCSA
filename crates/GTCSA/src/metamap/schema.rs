@@ -126,6 +126,12 @@ pub enum DistrictId {
     Admiralty,
     WanChai,
     MidLevels,
+    /// Chongqing hero slice: Jiefangbei ridge retail core.
+    Jiefangbei,
+    /// Chongqing hero slice: Hongyadong cliff stack.
+    Hongyadong,
+    /// Chongqing hero slice: Jialing riverside (Jiabin Road) at river level.
+    JialingRiverside,
 }
 
 impl DistrictId {
@@ -136,6 +142,9 @@ impl DistrictId {
             Self::Admiralty => "Admiralty",
             Self::WanChai => "Wan Chai",
             Self::MidLevels => "Mid-Levels",
+            Self::Jiefangbei => "Jiefangbei",
+            Self::Hongyadong => "Hongyadong",
+            Self::JialingRiverside => "Jialing Riverside",
         }
     }
 
@@ -148,6 +157,9 @@ impl DistrictId {
             "admiralty" => Some(Self::Admiralty),
             "wan_chai" => Some(Self::WanChai),
             "mid_levels" => Some(Self::MidLevels),
+            "jiefangbei" => Some(Self::Jiefangbei),
+            "hongyadong" => Some(Self::Hongyadong),
+            "jialing_riverside" => Some(Self::JialingRiverside),
             _ => None,
         }
     }
@@ -161,7 +173,18 @@ impl DistrictId {
             Self::Admiralty => "admiralty",
             Self::WanChai => "wan_chai",
             Self::MidLevels => "mid_levels",
+            Self::Jiefangbei => "jiefangbei",
+            Self::Hongyadong => "hongyadong",
+            Self::JialingRiverside => "jialing_riverside",
         }
+    }
+
+    /// True for the Chongqing hero-slice districts (second city).
+    pub const fn is_chongqing(self) -> bool {
+        matches!(
+            self,
+            Self::Jiefangbei | Self::Hongyadong | Self::JialingRiverside
+        )
     }
 }
 
@@ -329,6 +352,21 @@ pub struct MetaLaneSegment {
     /// Stop label this lane delivers (matches [`MetaRoadNode::stop`]).
     #[serde(default)]
     pub stop_label: Option<String>,
+    /// Total carriageway lanes this segment belongs to, both directions
+    /// counted (OSM `lanes`). Absent in the HK document, which predates the
+    /// field; defaults to one lane so HK traffic behaviour is unchanged.
+    #[serde(default = "default_lanes_total")]
+    pub lanes_total: u8,
+    /// The segment runs on a bridge deck (elevated above the ground mesh).
+    #[serde(default)]
+    pub bridge: bool,
+    /// The segment runs inside a tunnel (enclosed, no sky access).
+    #[serde(default)]
+    pub tunnel: bool,
+}
+
+const fn default_lanes_total() -> u8 {
+    1
 }
 
 impl MetaLaneSegment {

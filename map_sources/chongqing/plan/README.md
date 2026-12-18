@@ -142,6 +142,25 @@ as one.
    `crates/GTCSA/src/city_chunks` city profile. Until then this city is
    source-only and cannot be loaded by the game.
 
+## Playable slice (Jiefangbei–Hongyadong)
+
+The first runtime dataset is generated from the merged `map_sources/chongqing/geo`
+layer, not from this plan tree, and published to a **new** asset directory:
+
+```bash
+python3 tools/build_cq_slice.py          # writes assets/maps/chongqing_cbd/
+python3 tools/build_cq_slice.py --check  # drift gate
+cargo run -p GTCSA -- --map chongqing_cbd
+```
+
+`--map chongqing_cbd` loads the 0.59 km² hero slice (6 x 6 chunks of 128 m,
+river re-based to y = 0), compiles every chunk through the C2 mesher and exits
+headless. Without the flag the shipped Hong Kong map boots unchanged. The
+embedded documents are described by
+[crates/GTCSA/src/city_chunks/geography_cq.rs](../../../crates/GTCSA/src/city_chunks/geography_cq.rs)
+and carry OSM/ODbL + Copernicus attribution in
+`assets/maps/chongqing_cbd/ATTRIBUTION.md`.
+
 ## Boundaries
 
 * Never write into `assets/`, `docs/`, `roadmaps/`, `target_look/` or

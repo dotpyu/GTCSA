@@ -639,6 +639,9 @@ mod tests {
             lane_kind: LaneKindTag::Road,
             two_way: false,
             stop_label: None,
+            lanes_total: 1,
+            bridge: false,
+            tunnel: false,
         }];
         let map = CityMetaMap {
             schema_version: crate::metamap::schema::CITY_SCHEMA_VERSION,

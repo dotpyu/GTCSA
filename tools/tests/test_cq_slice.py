@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Scoped tests for the playable Chongqing slice under `assets/maps/chongqing_cbd`.
+
+Run with:
+    python3 -m unittest tools.tests.test_cq_slice -v
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+TOOLS = ROOT / "tools"
+SLICE = ROOT / "assets" / "maps" / "chongqing_cbd"
+RUST = ROOT / "crates" / "GTCSA" / "src" / "city_chunks" / "geography_cq.rs"
+DISTRICTS = {"jiefangbei", "hongyadong", "jialing_riverside"}
+
+
+def load(path: Path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+class SliceDocumentTest(unittest.TestCase):
+    def test_documents_match_a_fresh_build(self):
+        result = subprocess.run(
+            [sys.executable, str(TOOLS / "build_cq_slice.py"), "--check"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_metamap_grid_is_complete_and_chongqing_only(self):
+        meta = load(SLICE / "metamap.json")
+        self.assertEqual(meta["schema_version"], 3)
+        self.assertEqual(meta["chunk_size_m"], 128.0)
+        coords = {(chunk["coord"]["cx"], chunk["coord"]["cz"]) for chunk in meta["chunks"]}
+        self.assertEqual(coords, {(cx, cz) for cx in range(6) for cz in range(6)})
+        districts = {chunk["district"] for chunk in meta["chunks"]}
+        self.assertTrue(districts <= DISTRICTS, districts)
+        self.assertGreater(len(meta["nodes"]), 100)
+        self.assertGreater(len(meta["lanes"]), 200)
+
+    def test_lanes_carry_bridge_tunnel_and_lane_counts(self):
+        meta = load(SLICE / "metamap.json")
+        lanes = meta["lanes"]
+        self.assertTrue(any(lane["bridge"] for lane in lanes))
+        self.assertTrue(any(lane["tunnel"] for lane in lanes))
+        for lane in lanes:
+            self.assertGreaterEqual(lane["lanes_total"], 1)
+            self.assertIn(lane["district"], DISTRICTS)
+            self.assertGreaterEqual(len(lane["control_points"]), 2)
+
+    def test_everything_is_rebased_on_the_river(self):
+        slice_meta = load(SLICE / "slice.json")
+        self.assertEqual(slice_meta["river_datum_m"], 168.0)
+        meta = load(SLICE / "metamap.json")
+        ys = [node["pos"][1] for node in meta["nodes"]]
+        self.assertGreaterEqual(min(ys), -2.0)
+        self.assertLessEqual(max(ys), meta["city_bounds"]["max"][1])
+        self.assertGreater(max(ys) - min(ys), 30.0)
+        for chunk in meta["chunks"]:
+            ground = chunk.get("ground_y_m")
+            if ground is not None:
+                self.assertGreaterEqual(ground, -2.0)
+                self.assertLessEqual(ground, meta["city_bounds"]["max"][1])
+
+    def test_lots_are_chunk_local(self):
+        lots = load(SLICE / "building_lots.json")
+        self.assertEqual(lots["chunk_size_m"], 128.0)
+        self.assertEqual(len(lots["chunks"]), 36)
+        total = 0
+        known = {row["id"] for row in lots["archetypes"]}
+        for chunk in lots["chunks"]:
+            self.assertFalse(chunk["authored"])
+            for lot in chunk["lots"]:
+                total += 1
+                self.assertIn(lot["archetype"], known)
+                self.assertEqual(
+                    (int(lot["center"][0] // 128), int(lot["center"][1] // 128)),
+                    (chunk["cx"], chunk["cz"]),
+                )
+                self.assertGreater(lot["height_m"], 0.0)
+                self.assertIn("support_level_m", lot)
+                if lot["support_level_m"] is not None:
+                    self.assertLessEqual(lot["support_level_m"], lots["city_bounds"]["max"][1])
+        self.assertGreater(total, 100)
+
+    def test_rust_geography_matches_the_slice(self):
+        source = RUST.read_text(encoding="utf-8")
+        self.assertIn('include_str!("../../../../assets/maps/chongqing_cbd/metamap.json")', source)
+        self.assertIn('include_str!("../../../../assets/maps/chongqing_cbd/building_lots.json")', source)
+        self.assertIn("pub const CQ_CHUNKS_X: i16 = 6;", source)
+        self.assertIn("pub const CQ_CHUNKS_Z: i16 = 6;", source)
+        self.assertIn("pub const CQ_RIVER_DATUM_M: f32 = 168.0;", source)
+        for landmark in load(SLICE / "slice.json")["landmarks"]:
+            self.assertIn(landmark["id"], source)
+            self.assertIn(f"{landmark['x']:.1f}", source)
+            self.assertIn(f"{landmark['z']:.1f}", source)
+
+    def test_attribution_names_both_licences(self):
+        text = (SLICE / "ATTRIBUTION.md").read_text(encoding="utf-8")
+        self.assertIn("OpenStreetMap contributors", text)
+        self.assertIn("ODbL", text)
+        self.assertIn("Copernicus", text)
+        self.assertIsNone(re.search(r"CC0", text))
+
+    def test_slice_does_not_reuse_hk_district_ids(self):
+        meta = load(SLICE / "metamap.json")
+        hk = {"sheung_wan", "central", "admiralty", "wan_chai", "mid_levels"}
+        self.assertFalse({lane["district"] for lane in meta["lanes"]} & hk)
+        self.assertFalse({chunk["district"] for chunk in meta["chunks"]} & hk)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

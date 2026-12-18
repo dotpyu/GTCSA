@@ -3021,6 +3021,9 @@ mod tests {
             lane_kind: LaneKindTag::Road,
             two_way: false,
             stop_label: None,
+            lanes_total: 1,
+            bridge: false,
+            tunnel: false,
         }
     }
 

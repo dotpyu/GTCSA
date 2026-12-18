@@ -13251,6 +13251,25 @@ mod police_contact_host_tests {
 }
 
 fn main() {
+    // Second city: `--map chongqing_cbd` (or `GTCSA_MAP=chongqing_cbd`) loads
+    // the Jiefangbei-Hongyadong hero slice headlessly and exits. Without the
+    // flag the shipped Hong Kong map boots exactly as before.
+    if let Some(map) = crate::city_chunks::geography_cq::requested_map() {
+        match map.as_str() {
+            crate::city_chunks::geography_cq::DEFAULT_MAP_ID => {}
+            crate::city_chunks::geography_cq::MAP_ID => {
+                std::process::exit(crate::city_chunks::geography_cq::smoke());
+            }
+            other => {
+                eprintln!(
+                    "[map] unknown map {other:?}; expected {} or {}",
+                    crate::city_chunks::geography_cq::DEFAULT_MAP_ID,
+                    crate::city_chunks::geography_cq::MAP_ID
+                );
+                std::process::exit(2);
+            }
+        }
+    }
     // W4 packaged check: resolve the map inputs and prove the shipped fixture is
     // the compiled one before any GPU/event-loop work, so a headless environment
     // can still record the packaged result.

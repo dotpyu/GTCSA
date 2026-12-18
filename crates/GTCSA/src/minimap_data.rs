@@ -52,6 +52,9 @@ pub const fn district_tint(district: DistrictId) -> [f32; 4] {
         DistrictId::Admiralty => [0.10, 0.20, 0.16, 0.55],
         DistrictId::WanChai => [0.22, 0.11, 0.16, 0.55],
         DistrictId::MidLevels => [0.18, 0.17, 0.10, 0.55],
+        DistrictId::Jiefangbei => [0.20, 0.16, 0.10, 0.55],
+        DistrictId::Hongyadong => [0.24, 0.14, 0.09, 0.55],
+        DistrictId::JialingRiverside => [0.09, 0.16, 0.18, 0.55],
     }
 }
 
@@ -62,6 +65,9 @@ pub const fn district_label(district: DistrictId) -> &'static str {
         DistrictId::Admiralty => "ADMIRALTY",
         DistrictId::WanChai => "WAN CHAI",
         DistrictId::MidLevels => "MID-LEVELS",
+        DistrictId::Jiefangbei => "JIEFANGBEI",
+        DistrictId::Hongyadong => "HONGYADONG",
+        DistrictId::JialingRiverside => "JIALING RIVERSIDE",
     }
 }
 

@@ -1,0 +1,4692 @@
+{
+ "schema_version": 2,
+ "generated_by": "tools/build_cq_slice.py (city profile: chongqing, slice: jiefangbei-hongyadong)",
+ "city": "chongqing_cbd",
+ "source_metamap": "assets/maps/chongqing_cbd/metamap.json",
+ "source_geography": "crates/GTCSA/src/city_chunks/geography_cq.rs",
+ "chunk_size_m": 128.0,
+ "city_bounds": {
+  "min": [
+   0.0,
+   -8.0,
+   0.0
+  ],
+  "max": [
+   768.0,
+   170.0,
+   768.0
+  ]
+ },
+ "hero_envelope": {
+  "min": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "max": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "hero_chunks": [],
+ "archetypes": [
+  {
+   "id": "alley_shophouse",
+   "label": "alley_shophouse"
+  },
+  {
+   "id": "glass_curtain_wall_tower",
+   "label": "glass_curtain_wall_tower"
+  },
+  {
+   "id": "mid_rise_residential",
+   "label": "mid_rise_residential"
+  },
+  {
+   "id": "neon_cyber_arcade",
+   "label": "neon_cyber_arcade"
+  }
+ ],
+ "density_policy": "measured OSM footprints only; no synthetic fill",
+ "chunks": [
+  {
+   "cx": 0,
+   "cz": 0,
+   "district": "jialing_riverside",
+   "authored": false,
+   "building_lots": 0,
+   "buildable_m2": 0.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [],
+   "facilities": []
+  },
+  {
+   "cx": 1,
+   "cz": 0,
+   "district": "jialing_riverside",
+   "authored": false,
+   "building_lots": 0,
+   "buildable_m2": 0.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [],
+   "facilities": []
+  },
+  {
+   "cx": 2,
+   "cz": 0,
+   "district": "hongyadong",
+   "authored": false,
+   "building_lots": 0,
+   "buildable_m2": 0.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [],
+   "facilities": []
+  },
+  {
+   "cx": 3,
+   "cz": 0,
+   "district": "hongyadong",
+   "authored": false,
+   "building_lots": 0,
+   "buildable_m2": 0.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [],
+   "facilities": []
+  },
+  {
+   "cx": 4,
+   "cz": 0,
+   "district": "hongyadong",
+   "authored": false,
+   "building_lots": 0,
+   "buildable_m2": 0.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [],
+   "facilities": []
+  },
+  {
+   "cx": 5,
+   "cz": 0,
+   "district": "hongyadong",
+   "authored": false,
+   "building_lots": 4,
+   "buildable_m2": 14787.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "glass_curtain_wall_tower",
+     "center": [
+      724.79,
+      81.85
+     ],
+     "size": [
+      42.3,
+      39.9
+     ],
+     "yaw_rad": 2.8243,
+     "floors": 35,
+     "height_m": 112.0,
+     "support_level_m": 59.7,
+     "name": "",
+     "osm_id": 748940003
+    },
+    {
+     "id": 1,
+     "archetype": "glass_curtain_wall_tower",
+     "center": [
+      724.79,
+      81.86
+     ],
+     "size": [
+      39.9,
+      42.3
+     ],
+     "yaw_rad": -1.8861,
+     "floors": 35,
+     "height_m": 112.0,
+     "support_level_m": 59.7,
+     "name": "",
+     "osm_id": 748940003
+    },
+    {
+     "id": 2,
+     "archetype": "mid_rise_residential",
+     "center": [
+      754.85,
+      109.98
+     ],
+     "size": [
+      11.5,
+      13.0
+     ],
+     "yaw_rad": -0.4039,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 81.5,
+     "name": "",
+     "osm_id": 847288631
+    },
+    {
+     "id": 3,
+     "archetype": "mid_rise_residential",
+     "center": [
+      754.85,
+      109.98
+     ],
+     "size": [
+      11.5,
+      13.0
+     ],
+     "yaw_rad": -0.4039,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 81.5,
+     "name": "",
+     "osm_id": 847288631
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 0,
+   "cz": 1,
+   "district": "jialing_riverside",
+   "authored": false,
+   "building_lots": 3,
+   "buildable_m2": 11823.9,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "neon_cyber_arcade",
+     "center": [
+      13.14,
+      252.14
+     ],
+     "size": [
+      36.6,
+      110.2
+     ],
+     "yaw_rad": -1.5927,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 66.3,
+     "name": "高盛创富展示中心",
+     "osm_id": 809713490
+    },
+    {
+     "id": 1,
+     "archetype": "neon_cyber_arcade",
+     "center": [
+      13.14,
+      252.14
+     ],
+     "size": [
+      36.6,
+      110.2
+     ],
+     "yaw_rad": -1.5927,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 66.3,
+     "name": "高盛创富展示中心",
+     "osm_id": 809713490
+    },
+    {
+     "id": 2,
+     "archetype": "mid_rise_residential",
+     "center": [
+      117.19,
+      241.52
+     ],
+     "size": [
+      60.0,
+      56.9
+     ],
+     "yaw_rad": 1.5486,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 73.4,
+     "name": "",
+     "osm_id": 11154725
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 1,
+   "cz": 1,
+   "district": "jialing_riverside",
+   "authored": false,
+   "building_lots": 0,
+   "buildable_m2": 0.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [],
+   "facilities": []
+  },
+  {
+   "cx": 2,
+   "cz": 1,
+   "district": "hongyadong",
+   "authored": false,
+   "building_lots": 6,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "mid_rise_residential",
+     "center": [
+      296.65,
+      242.17
+     ],
+     "size": [
+      66.4,
+      24.8
+     ],
+     "yaw_rad": -0.1604,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 95.2,
+     "name": "",
+     "osm_id": 11154723
+    },
+    {
+     "id": 1,
+     "archetype": "mid_rise_residential",
+     "center": [
+      296.65,
+      242.17
+     ],
+     "size": [
+      66.4,
+      24.8
+     ],
+     "yaw_rad": -0.1604,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 95.2,
+     "name": "",
+     "osm_id": 11154726
+    },
+    {
+     "id": 2,
+     "archetype": "mid_rise_residential",
+     "center": [
+      350.87,
+      235.45
+     ],
+     "size": [
+      35.8,
+      24.1
+     ],
+     "yaw_rad": -0.1675,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 97.0,
+     "name": "",
+     "osm_id": 809713537
+    },
+    {
+     "id": 3,
+     "archetype": "mid_rise_residential",
+     "center": [
+      350.87,
+      235.45
+     ],
+     "size": [
+      35.8,
+      24.1
+     ],
+     "yaw_rad": -0.1675,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 97.0,
+     "name": "",
+     "osm_id": 809713537
+    },
+    {
+     "id": 4,
+     "archetype": "mid_rise_residential",
+     "center": [
+      372.96,
+      182.09
+     ],
+     "size": [
+      69.9,
+      20.1
+     ],
+     "yaw_rad": 2.9187,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 50.4,
+     "name": "",
+     "osm_id": 809713509
+    },
+    {
+     "id": 5,
+     "archetype": "mid_rise_residential",
+     "center": [
+      372.96,
+      182.09
+     ],
+     "size": [
+      69.9,
+      20.1
+     ],
+     "yaw_rad": 2.9187,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 50.4,
+     "name": "",
+     "osm_id": 809713509
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 3,
+   "cz": 1,
+   "district": "hongyadong",
+   "authored": false,
+   "building_lots": 6,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "mid_rise_residential",
+     "center": [
+      392.71,
+      224.29
+     ],
+     "size": [
+      44.6,
+      23.1
+     ],
+     "yaw_rad": 2.941,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 97.5,
+     "name": "",
+     "osm_id": 809713538
+    },
+    {
+     "id": 1,
+     "archetype": "mid_rise_residential",
+     "center": [
+      392.71,
+      224.29
+     ],
+     "size": [
+      44.6,
+      23.1
+     ],
+     "yaw_rad": 2.941,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 97.5,
+     "name": "",
+     "osm_id": 809713538
+    },
+    {
+     "id": 2,
+     "archetype": "mid_rise_residential",
+     "center": [
+      433.95,
+      242.02
+     ],
+     "size": [
+      35.5,
+      25.7
+     ],
+     "yaw_rad": 2.3589,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 102.9,
+     "name": "",
+     "osm_id": 809713541
+    },
+    {
+     "id": 3,
+     "archetype": "mid_rise_residential",
+     "center": [
+      433.95,
+      242.02
+     ],
+     "size": [
+      35.5,
+      25.7
+     ],
+     "yaw_rad": 2.3589,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 102.9,
+     "name": "",
+     "osm_id": 809713541
+    },
+    {
+     "id": 4,
+     "archetype": "mid_rise_residential",
+     "center": [
+      451.7,
+      209.4
+     ],
+     "size": [
+      54.7,
+      16.8
+     ],
+     "yaw_rad": -0.3052,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 104.5,
+     "name": "",
+     "osm_id": 809713507
+    },
+    {
+     "id": 5,
+     "archetype": "mid_rise_residential",
+     "center": [
+      451.7,
+      209.4
+     ],
+     "size": [
+      54.7,
+      16.8
+     ],
+     "yaw_rad": -0.3052,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 104.5,
+     "name": "",
+     "osm_id": 809713507
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 4,
+   "cz": 1,
+   "district": "hongyadong",
+   "authored": false,
+   "building_lots": 14,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "mid_rise_residential",
+     "center": [
+      517.71,
+      236.88
+     ],
+     "size": [
+      32.7,
+      30.3
+     ],
+     "yaw_rad": 1.4528,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 95.4,
+     "name": "",
+     "osm_id": 809713486
+    },
+    {
+     "id": 1,
+     "archetype": "mid_rise_residential",
+     "center": [
+      517.71,
+      236.88
+     ],
+     "size": [
+      32.7,
+      30.3
+     ],
+     "yaw_rad": 1.4528,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 95.4,
+     "name": "",
+     "osm_id": 809713486
+    },
+    {
+     "id": 2,
+     "archetype": "neon_cyber_arcade",
+     "center": [
+      544.84,
+      147.37
+     ],
+     "size": [
+      200.5,
+      69.6
+     ],
+     "yaw_rad": -0.3511,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 69.8,
+     "name": "洪崖洞",
+     "osm_id": 939578294
+    },
+    {
+     "id": 3,
+     "archetype": "neon_cyber_arcade",
+     "center": [
+      544.84,
+      147.37
+     ],
+     "size": [
+      200.5,
+      69.6
+     ],
+     "yaw_rad": -0.3511,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 69.8,
+     "name": "洪崖洞",
+     "osm_id": 939578294
+    },
+    {
+     "id": 4,
+     "archetype": "mid_rise_residential",
+     "center": [
+      551.55,
+      249.48
+     ],
+     "size": [
+      22.6,
+      18.3
+     ],
+     "yaw_rad": 1.3879,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 95.7,
+     "name": "",
+     "osm_id": 809713484
+    },
+    {
+     "id": 5,
+     "archetype": "mid_rise_residential",
+     "center": [
+      551.55,
+      249.48
+     ],
+     "size": [
+      22.6,
+      18.3
+     ],
+     "yaw_rad": 1.3879,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 95.7,
+     "name": "",
+     "osm_id": 809713484
+    },
+    {
+     "id": 6,
+     "archetype": "mid_rise_residential",
+     "center": [
+      578.05,
+      220.31
+     ],
+     "size": [
+      48.6,
+      68.8
+     ],
+     "yaw_rad": 1.222,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 89.9,
+     "name": "",
+     "osm_id": 809713485
+    },
+    {
+     "id": 7,
+     "archetype": "mid_rise_residential",
+     "center": [
+      578.05,
+      220.31
+     ],
+     "size": [
+      48.6,
+      68.8
+     ],
+     "yaw_rad": 1.222,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 89.9,
+     "name": "",
+     "osm_id": 809713485
+    },
+    {
+     "id": 8,
+     "archetype": "mid_rise_residential",
+     "center": [
+      602.29,
+      253.37
+     ],
+     "size": [
+      29.4,
+      12.5
+     ],
+     "yaw_rad": 2.6833,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 95.6,
+     "name": "",
+     "osm_id": 809713477
+    },
+    {
+     "id": 9,
+     "archetype": "mid_rise_residential",
+     "center": [
+      602.29,
+      253.37
+     ],
+     "size": [
+      29.4,
+      12.5
+     ],
+     "yaw_rad": 2.6833,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 95.6,
+     "name": "",
+     "osm_id": 809713477
+    },
+    {
+     "id": 10,
+     "archetype": "mid_rise_residential",
+     "center": [
+      629.46,
+      193.97
+     ],
+     "size": [
+      18.0,
+      13.4
+     ],
+     "yaw_rad": 2.78,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 109.1,
+     "name": "",
+     "osm_id": 809713472
+    },
+    {
+     "id": 11,
+     "archetype": "mid_rise_residential",
+     "center": [
+      629.46,
+      193.97
+     ],
+     "size": [
+      18.0,
+      13.4
+     ],
+     "yaw_rad": 2.78,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 109.1,
+     "name": "",
+     "osm_id": 809713472
+    },
+    {
+     "id": 12,
+     "archetype": "mid_rise_residential",
+     "center": [
+      638.93,
+      223.8
+     ],
+     "size": [
+      23.2,
+      12.5
+     ],
+     "yaw_rad": -0.3715,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 103.1,
+     "name": "",
+     "osm_id": 809713473
+    },
+    {
+     "id": 13,
+     "archetype": "mid_rise_residential",
+     "center": [
+      638.93,
+      223.8
+     ],
+     "size": [
+      23.2,
+      12.5
+     ],
+     "yaw_rad": -0.3715,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 103.1,
+     "name": "",
+     "osm_id": 809713473
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 5,
+   "cz": 1,
+   "district": "hongyadong",
+   "authored": false,
+   "building_lots": 18,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "mid_rise_residential",
+     "center": [
+      647.27,
+      255.11
+     ],
+     "size": [
+      23.1,
+      19.3
+     ],
+     "yaw_rad": 1.0857,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 99.2,
+     "name": "",
+     "osm_id": 809713476
+    },
+    {
+     "id": 1,
+     "archetype": "mid_rise_residential",
+     "center": [
+      647.27,
+      255.11
+     ],
+     "size": [
+      23.1,
+      19.3
+     ],
+     "yaw_rad": 1.0857,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 99.2,
+     "name": "",
+     "osm_id": 809713476
+    },
+    {
+     "id": 2,
+     "archetype": "mid_rise_residential",
+     "center": [
+      651.65,
+      176.29
+     ],
+     "size": [
+      21.2,
+      16.8
+     ],
+     "yaw_rad": -0.404,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 130.6,
+     "name": "",
+     "osm_id": 809713471
+    },
+    {
+     "id": 3,
+     "archetype": "mid_rise_residential",
+     "center": [
+      651.65,
+      176.29
+     ],
+     "size": [
+      21.2,
+      16.8
+     ],
+     "yaw_rad": -0.404,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 130.6,
+     "name": "",
+     "osm_id": 809713471
+    },
+    {
+     "id": 4,
+     "archetype": "mid_rise_residential",
+     "center": [
+      658.88,
+      218.56
+     ],
+     "size": [
+      18.6,
+      14.2
+     ],
+     "yaw_rad": -1.9757,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 121.8,
+     "name": "",
+     "osm_id": 809713474
+    },
+    {
+     "id": 5,
+     "archetype": "mid_rise_residential",
+     "center": [
+      658.88,
+      218.56
+     ],
+     "size": [
+      18.6,
+      14.2
+     ],
+     "yaw_rad": -1.9757,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 121.8,
+     "name": "",
+     "osm_id": 809713474
+    },
+    {
+     "id": 6,
+     "archetype": "mid_rise_residential",
+     "center": [
+      664.53,
+      199.44
+     ],
+     "size": [
+      20.9,
+      18.2
+     ],
+     "yaw_rad": 1.1937,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 121.8,
+     "name": "",
+     "osm_id": 809713470
+    },
+    {
+     "id": 7,
+     "archetype": "mid_rise_residential",
+     "center": [
+      664.53,
+      199.44
+     ],
+     "size": [
+      20.9,
+      18.2
+     ],
+     "yaw_rad": 1.1937,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 121.8,
+     "name": "",
+     "osm_id": 809713470
+    },
+    {
+     "id": 8,
+     "archetype": "mid_rise_residential",
+     "center": [
+      672.3,
+      240.23
+     ],
+     "size": [
+      18.6,
+      15.3
+     ],
+     "yaw_rad": -1.8676,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 109.2,
+     "name": "",
+     "osm_id": 809713475
+    },
+    {
+     "id": 9,
+     "archetype": "mid_rise_residential",
+     "center": [
+      672.3,
+      240.23
+     ],
+     "size": [
+      18.6,
+      15.3
+     ],
+     "yaw_rad": -1.8676,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 109.2,
+     "name": "",
+     "osm_id": 809713475
+    },
+    {
+     "id": 10,
+     "archetype": "mid_rise_residential",
+     "center": [
+      697.03,
+      230.34
+     ],
+     "size": [
+      32.1,
+      17.3
+     ],
+     "yaw_rad": 2.8341,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 110.2,
+     "name": "",
+     "osm_id": 809713468
+    },
+    {
+     "id": 11,
+     "archetype": "mid_rise_residential",
+     "center": [
+      697.03,
+      230.34
+     ],
+     "size": [
+      32.1,
+      17.3
+     ],
+     "yaw_rad": 2.8341,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 110.2,
+     "name": "",
+     "osm_id": 809713468
+    },
+    {
+     "id": 12,
+     "archetype": "mid_rise_residential",
+     "center": [
+      717.2,
+      179.45
+     ],
+     "size": [
+      30.0,
+      29.5
+     ],
+     "yaw_rad": 2.848,
+     "floors": 28,
+     "height_m": 89.6,
+     "support_level_m": 116.7,
+     "name": "",
+     "osm_id": 809713467
+    },
+    {
+     "id": 13,
+     "archetype": "mid_rise_residential",
+     "center": [
+      717.2,
+      179.45
+     ],
+     "size": [
+      30.0,
+      29.5
+     ],
+     "yaw_rad": 2.848,
+     "floors": 28,
+     "height_m": 89.6,
+     "support_level_m": 116.7,
+     "name": "",
+     "osm_id": 809713467
+    },
+    {
+     "id": 14,
+     "archetype": "mid_rise_residential",
+     "center": [
+      730.74,
+      214.58
+     ],
+     "size": [
+      30.0,
+      29.5
+     ],
+     "yaw_rad": 2.8484,
+     "floors": 28,
+     "height_m": 89.6,
+     "support_level_m": 115.2,
+     "name": "",
+     "osm_id": 809713466
+    },
+    {
+     "id": 15,
+     "archetype": "mid_rise_residential",
+     "center": [
+      730.74,
+      214.58
+     ],
+     "size": [
+      30.0,
+      29.5
+     ],
+     "yaw_rad": 2.8484,
+     "floors": 28,
+     "height_m": 89.6,
+     "support_level_m": 115.2,
+     "name": "",
+     "osm_id": 809713466
+    },
+    {
+     "id": 16,
+     "archetype": "mid_rise_residential",
+     "center": [
+      736.13,
+      251.88
+     ],
+     "size": [
+      34.3,
+      21.8
+     ],
+     "yaw_rad": 1.2343,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 101.2,
+     "name": "",
+     "osm_id": 809713464
+    },
+    {
+     "id": 17,
+     "archetype": "mid_rise_residential",
+     "center": [
+      736.13,
+      251.88
+     ],
+     "size": [
+      34.3,
+      21.8
+     ],
+     "yaw_rad": 1.2343,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 101.2,
+     "name": "",
+     "osm_id": 809713464
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 0,
+   "cz": 2,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 4,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "mid_rise_residential",
+     "center": [
+      17.3,
+      349.19
+     ],
+     "size": [
+      111.5,
+      101.9
+     ],
+     "yaw_rad": 1.5548,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 85.1,
+     "name": "",
+     "osm_id": 1504446988
+    },
+    {
+     "id": 1,
+     "archetype": "mid_rise_residential",
+     "center": [
+      17.3,
+      349.19
+     ],
+     "size": [
+      111.5,
+      101.9
+     ],
+     "yaw_rad": 1.5548,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 85.1,
+     "name": "",
+     "osm_id": 1504446988
+    },
+    {
+     "id": 2,
+     "archetype": "mid_rise_residential",
+     "center": [
+      118.57,
+      318.34
+     ],
+     "size": [
+      37.2,
+      32.9
+     ],
+     "yaw_rad": 0.7617,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 103.9,
+     "name": "",
+     "osm_id": 809713517
+    },
+    {
+     "id": 3,
+     "archetype": "mid_rise_residential",
+     "center": [
+      118.57,
+      318.34
+     ],
+     "size": [
+      37.2,
+      32.9
+     ],
+     "yaw_rad": 0.7617,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 103.9,
+     "name": "",
+     "osm_id": 809713517
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 1,
+   "cz": 2,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 22,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "mid_rise_residential",
+     "center": [
+      138.51,
+      292.23
+     ],
+     "size": [
+      14.0,
+      12.3
+     ],
+     "yaw_rad": 1.2746,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 96.3,
+     "name": "",
+     "osm_id": 809713518
+    },
+    {
+     "id": 1,
+     "archetype": "mid_rise_residential",
+     "center": [
+      138.51,
+      292.23
+     ],
+     "size": [
+      14.0,
+      12.3
+     ],
+     "yaw_rad": 1.2746,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 96.3,
+     "name": "",
+     "osm_id": 809713518
+    },
+    {
+     "id": 2,
+     "archetype": "mid_rise_residential",
+     "center": [
+      144.07,
+      336.99
+     ],
+     "size": [
+      38.5,
+      13.3
+     ],
+     "yaw_rad": 2.2936,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 98.6,
+     "name": "",
+     "osm_id": 809713441
+    },
+    {
+     "id": 3,
+     "archetype": "mid_rise_residential",
+     "center": [
+      144.07,
+      336.99
+     ],
+     "size": [
+      38.5,
+      13.2
+     ],
+     "yaw_rad": 2.2938,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 98.6,
+     "name": "",
+     "osm_id": 809713441
+    },
+    {
+     "id": 4,
+     "archetype": "mid_rise_residential",
+     "center": [
+      145.36,
+      277.53
+     ],
+     "size": [
+      15.2,
+      10.2
+     ],
+     "yaw_rad": 2.8487,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 91.3,
+     "name": "",
+     "osm_id": 809713519
+    },
+    {
+     "id": 5,
+     "archetype": "mid_rise_residential",
+     "center": [
+      145.36,
+      277.53
+     ],
+     "size": [
+      15.2,
+      10.2
+     ],
+     "yaw_rad": 2.8487,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 91.3,
+     "name": "",
+     "osm_id": 809713519
+    },
+    {
+     "id": 6,
+     "archetype": "mid_rise_residential",
+     "center": [
+      173.55,
+      277.43
+     ],
+     "size": [
+      25.4,
+      18.4
+     ],
+     "yaw_rad": 2.7258,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 94.3,
+     "name": "",
+     "osm_id": 809713521
+    },
+    {
+     "id": 7,
+     "archetype": "mid_rise_residential",
+     "center": [
+      173.55,
+      277.43
+     ],
+     "size": [
+      25.4,
+      18.4
+     ],
+     "yaw_rad": 2.7258,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 94.3,
+     "name": "",
+     "osm_id": 809713521
+    },
+    {
+     "id": 8,
+     "archetype": "mid_rise_residential",
+     "center": [
+      177.22,
+      301.65
+     ],
+     "size": [
+      44.5,
+      19.6
+     ],
+     "yaw_rad": 2.6415,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 94.8,
+     "name": "",
+     "osm_id": 809713520
+    },
+    {
+     "id": 9,
+     "archetype": "mid_rise_residential",
+     "center": [
+      177.22,
+      301.65
+     ],
+     "size": [
+      44.5,
+      19.6
+     ],
+     "yaw_rad": 2.6415,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 94.8,
+     "name": "",
+     "osm_id": 809713520
+    },
+    {
+     "id": 10,
+     "archetype": "mid_rise_residential",
+     "center": [
+      179.32,
+      356.55
+     ],
+     "size": [
+      29.4,
+      37.6
+     ],
+     "yaw_rad": 2.7456,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 96.9,
+     "name": "",
+     "osm_id": 809713453
+    },
+    {
+     "id": 11,
+     "archetype": "mid_rise_residential",
+     "center": [
+      179.32,
+      356.55
+     ],
+     "size": [
+      29.4,
+      37.6
+     ],
+     "yaw_rad": 2.7456,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 96.9,
+     "name": "",
+     "osm_id": 809713453
+    },
+    {
+     "id": 12,
+     "archetype": "mid_rise_residential",
+     "center": [
+      206.32,
+      275.46
+     ],
+     "size": [
+      40.1,
+      19.7
+     ],
+     "yaw_rad": -1.9775,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 89.9,
+     "name": "",
+     "osm_id": 809713522
+    },
+    {
+     "id": 13,
+     "archetype": "mid_rise_residential",
+     "center": [
+      206.32,
+      275.46
+     ],
+     "size": [
+      40.1,
+      19.7
+     ],
+     "yaw_rad": -1.9775,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 89.9,
+     "name": "",
+     "osm_id": 809713522
+    },
+    {
+     "id": 14,
+     "archetype": "mid_rise_residential",
+     "center": [
+      212.78,
+      357.85
+     ],
+     "size": [
+      36.4,
+      16.0
+     ],
+     "yaw_rad": 2.7039,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 94.5,
+     "name": "",
+     "osm_id": 809713452
+    },
+    {
+     "id": 15,
+     "archetype": "mid_rise_residential",
+     "center": [
+      212.78,
+      357.85
+     ],
+     "size": [
+      36.4,
+      16.0
+     ],
+     "yaw_rad": 2.7039,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 94.5,
+     "name": "",
+     "osm_id": 809713452
+    },
+    {
+     "id": 16,
+     "archetype": "mid_rise_residential",
+     "center": [
+      219.15,
+      315.48
+     ],
+     "size": [
+      51.1,
+      15.7
+     ],
+     "yaw_rad": -0.4197,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 89.5,
+     "name": "",
+     "osm_id": 809713535
+    },
+    {
+     "id": 17,
+     "archetype": "mid_rise_residential",
+     "center": [
+      219.15,
+      315.48
+     ],
+     "size": [
+      51.1,
+      15.7
+     ],
+     "yaw_rad": -0.4197,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 89.5,
+     "name": "",
+     "osm_id": 809713535
+    },
+    {
+     "id": 18,
+     "archetype": "mid_rise_residential",
+     "center": [
+      228.27,
+      262.35
+     ],
+     "size": [
+      22.1,
+      14.8
+     ],
+     "yaw_rad": 1.3056,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 88.2,
+     "name": "",
+     "osm_id": 809713524
+    },
+    {
+     "id": 19,
+     "archetype": "mid_rise_residential",
+     "center": [
+      228.27,
+      262.35
+     ],
+     "size": [
+      22.1,
+      14.8
+     ],
+     "yaw_rad": 1.3056,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 88.2,
+     "name": "",
+     "osm_id": 809713524
+    },
+    {
+     "id": 20,
+     "archetype": "mid_rise_residential",
+     "center": [
+      234.27,
+      283.02
+     ],
+     "size": [
+      13.3,
+      11.3
+     ],
+     "yaw_rad": -0.2651,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 85.1,
+     "name": "",
+     "osm_id": 809713523
+    },
+    {
+     "id": 21,
+     "archetype": "mid_rise_residential",
+     "center": [
+      234.27,
+      283.02
+     ],
+     "size": [
+      13.3,
+      11.3
+     ],
+     "yaw_rad": -0.2651,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 85.1,
+     "name": "",
+     "osm_id": 809713523
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 2,
+   "cz": 2,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 20,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "mid_rise_residential",
+     "center": [
+      257.19,
+      344.34
+     ],
+     "size": [
+      48.4,
+      17.6
+     ],
+     "yaw_rad": 2.74,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 93.8,
+     "name": "",
+     "osm_id": 809713494
+    },
+    {
+     "id": 1,
+     "archetype": "mid_rise_residential",
+     "center": [
+      257.19,
+      344.34
+     ],
+     "size": [
+      48.4,
+      17.6
+     ],
+     "yaw_rad": 2.74,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 93.8,
+     "name": "",
+     "osm_id": 809713494
+    },
+    {
+     "id": 2,
+     "archetype": "mid_rise_residential",
+     "center": [
+      258.26,
+      296.7
+     ],
+     "size": [
+      24.7,
+      7.5
+     ],
+     "yaw_rad": 2.8923,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 84.8,
+     "name": "",
+     "osm_id": 809713534
+    },
+    {
+     "id": 3,
+     "archetype": "mid_rise_residential",
+     "center": [
+      258.26,
+      296.7
+     ],
+     "size": [
+      24.7,
+      7.5
+     ],
+     "yaw_rad": 2.8923,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 84.8,
+     "name": "",
+     "osm_id": 809713534
+    },
+    {
+     "id": 4,
+     "archetype": "mid_rise_residential",
+     "center": [
+      286.76,
+      268.09
+     ],
+     "size": [
+      19.0,
+      12.9
+     ],
+     "yaw_rad": -1.7908,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 88.1,
+     "name": "",
+     "osm_id": 809713525
+    },
+    {
+     "id": 5,
+     "archetype": "mid_rise_residential",
+     "center": [
+      286.76,
+      268.09
+     ],
+     "size": [
+      19.0,
+      12.9
+     ],
+     "yaw_rad": -1.7908,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 88.1,
+     "name": "",
+     "osm_id": 809713525
+    },
+    {
+     "id": 6,
+     "archetype": "mid_rise_residential",
+     "center": [
+      301.57,
+      300.65
+     ],
+     "size": [
+      32.2,
+      32.0
+     ],
+     "yaw_rad": 2.8361,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 86.2,
+     "name": "",
+     "osm_id": 809713531
+    },
+    {
+     "id": 7,
+     "archetype": "mid_rise_residential",
+     "center": [
+      301.57,
+      300.65
+     ],
+     "size": [
+      32.2,
+      32.0
+     ],
+     "yaw_rad": 2.8361,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 86.2,
+     "name": "",
+     "osm_id": 809713531
+    },
+    {
+     "id": 8,
+     "archetype": "mid_rise_residential",
+     "center": [
+      304.37,
+      326.26
+     ],
+     "size": [
+      20.3,
+      8.7
+     ],
+     "yaw_rad": 2.7828,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 89.0,
+     "name": "",
+     "osm_id": 809713497
+    },
+    {
+     "id": 9,
+     "archetype": "mid_rise_residential",
+     "center": [
+      304.37,
+      326.26
+     ],
+     "size": [
+      20.3,
+      8.7
+     ],
+     "yaw_rad": 2.7828,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 89.0,
+     "name": "",
+     "osm_id": 809713497
+    },
+    {
+     "id": 10,
+     "archetype": "mid_rise_residential",
+     "center": [
+      311.56,
+      267.12
+     ],
+     "size": [
+      36.2,
+      11.7
+     ],
+     "yaw_rad": 2.9199,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 88.7,
+     "name": "",
+     "osm_id": 809713526
+    },
+    {
+     "id": 11,
+     "archetype": "mid_rise_residential",
+     "center": [
+      311.56,
+      267.12
+     ],
+     "size": [
+      36.2,
+      11.7
+     ],
+     "yaw_rad": 2.9199,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 88.7,
+     "name": "",
+     "osm_id": 809713526
+    },
+    {
+     "id": 12,
+     "archetype": "mid_rise_residential",
+     "center": [
+      342.73,
+      296.68
+     ],
+     "size": [
+      20.8,
+      37.5
+     ],
+     "yaw_rad": 2.8349,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 89.5,
+     "name": "",
+     "osm_id": 809713530
+    },
+    {
+     "id": 13,
+     "archetype": "mid_rise_residential",
+     "center": [
+      342.73,
+      296.68
+     ],
+     "size": [
+      20.8,
+      37.5
+     ],
+     "yaw_rad": 2.8349,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 89.5,
+     "name": "",
+     "osm_id": 809713530
+    },
+    {
+     "id": 14,
+     "archetype": "mid_rise_residential",
+     "center": [
+      359.0,
+      264.32
+     ],
+     "size": [
+      27.1,
+      9.9
+     ],
+     "yaw_rad": -0.1779,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 96.1,
+     "name": "",
+     "osm_id": 809713527
+    },
+    {
+     "id": 15,
+     "archetype": "mid_rise_residential",
+     "center": [
+      359.0,
+      264.32
+     ],
+     "size": [
+      27.1,
+      9.9
+     ],
+     "yaw_rad": -0.1779,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 96.1,
+     "name": "",
+     "osm_id": 809713527
+    },
+    {
+     "id": 16,
+     "archetype": "mid_rise_residential",
+     "center": [
+      363.59,
+      282.66
+     ],
+     "size": [
+      21.4,
+      21.4
+     ],
+     "yaw_rad": -0.3778,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 96.1,
+     "name": "",
+     "osm_id": 809713528
+    },
+    {
+     "id": 17,
+     "archetype": "mid_rise_residential",
+     "center": [
+      363.59,
+      282.66
+     ],
+     "size": [
+      21.4,
+      21.4
+     ],
+     "yaw_rad": -0.3778,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 96.1,
+     "name": "",
+     "osm_id": 809713528
+    },
+    {
+     "id": 18,
+     "archetype": "mid_rise_residential",
+     "center": [
+      371.75,
+      298.59
+     ],
+     "size": [
+      32.5,
+      12.9
+     ],
+     "yaw_rad": 2.764,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 94.8,
+     "name": "",
+     "osm_id": 809713529
+    },
+    {
+     "id": 19,
+     "archetype": "mid_rise_residential",
+     "center": [
+      371.75,
+      298.59
+     ],
+     "size": [
+      32.5,
+      12.9
+     ],
+     "yaw_rad": 2.764,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 94.8,
+     "name": "",
+     "osm_id": 809713529
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 3,
+   "cz": 2,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 7,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "mid_rise_residential",
+     "center": [
+      397.62,
+      283.65
+     ],
+     "size": [
+      18.8,
+      19.4
+     ],
+     "yaw_rad": -0.6164,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 98.9,
+     "name": "",
+     "osm_id": 809713540
+    },
+    {
+     "id": 1,
+     "archetype": "mid_rise_residential",
+     "center": [
+      397.62,
+      283.65
+     ],
+     "size": [
+      18.8,
+      19.4
+     ],
+     "yaw_rad": -0.6164,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 98.9,
+     "name": "",
+     "osm_id": 809713540
+    },
+    {
+     "id": 2,
+     "archetype": "mid_rise_residential",
+     "center": [
+      404.39,
+      257.46
+     ],
+     "size": [
+      51.3,
+      31.3
+     ],
+     "yaw_rad": -2.7014,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 99.4,
+     "name": "",
+     "osm_id": 809713539
+    },
+    {
+     "id": 3,
+     "archetype": "mid_rise_residential",
+     "center": [
+      404.39,
+      257.46
+     ],
+     "size": [
+      51.3,
+      31.3
+     ],
+     "yaw_rad": -2.7014,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 99.4,
+     "name": "",
+     "osm_id": 809713539
+    },
+    {
+     "id": 4,
+     "archetype": "mid_rise_residential",
+     "center": [
+      475.85,
+      358.6
+     ],
+     "size": [
+      58.8,
+      39.7
+     ],
+     "yaw_rad": 2.1654,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 121.6,
+     "name": "",
+     "osm_id": 809713488
+    },
+    {
+     "id": 5,
+     "archetype": "mid_rise_residential",
+     "center": [
+      475.85,
+      358.6
+     ],
+     "size": [
+      58.8,
+      39.7
+     ],
+     "yaw_rad": 2.1654,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 121.6,
+     "name": "",
+     "osm_id": 809713488
+    },
+    {
+     "id": 6,
+     "archetype": "mid_rise_residential",
+     "center": [
+      479.74,
+      268.88
+     ],
+     "size": [
+      46.9,
+      40.3
+     ],
+     "yaw_rad": 1.4316,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 116.8,
+     "name": "",
+     "osm_id": 11154724
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 4,
+   "cz": 2,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 16,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "mid_rise_residential",
+     "center": [
+      523.99,
+      281.62
+     ],
+     "size": [
+      41.6,
+      22.2
+     ],
+     "yaw_rad": 1.4453,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 105.6,
+     "name": "",
+     "osm_id": 809713482
+    },
+    {
+     "id": 1,
+     "archetype": "mid_rise_residential",
+     "center": [
+      523.99,
+      281.62
+     ],
+     "size": [
+      41.6,
+      22.2
+     ],
+     "yaw_rad": 1.4453,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 105.6,
+     "name": "",
+     "osm_id": 809713482
+    },
+    {
+     "id": 2,
+     "archetype": "mid_rise_residential",
+     "center": [
+      558.24,
+      272.17
+     ],
+     "size": [
+      22.5,
+      15.1
+     ],
+     "yaw_rad": 3.0413,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 98.2,
+     "name": "",
+     "osm_id": 809713483
+    },
+    {
+     "id": 3,
+     "archetype": "mid_rise_residential",
+     "center": [
+      558.24,
+      272.17
+     ],
+     "size": [
+      22.5,
+      15.1
+     ],
+     "yaw_rad": 3.0413,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 98.2,
+     "name": "",
+     "osm_id": 809713483
+    },
+    {
+     "id": 4,
+     "archetype": "mid_rise_residential",
+     "center": [
+      561.89,
+      299.84
+     ],
+     "size": [
+      32.2,
+      26.5
+     ],
+     "yaw_rad": -0.1434,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 101.2,
+     "name": "",
+     "osm_id": 809713480
+    },
+    {
+     "id": 5,
+     "archetype": "mid_rise_residential",
+     "center": [
+      561.89,
+      299.84
+     ],
+     "size": [
+      32.2,
+      26.5
+     ],
+     "yaw_rad": -0.1434,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 101.2,
+     "name": "",
+     "osm_id": 809713480
+    },
+    {
+     "id": 6,
+     "archetype": "mid_rise_residential",
+     "center": [
+      575.94,
+      349.87
+     ],
+     "size": [
+      44.0,
+      27.6
+     ],
+     "yaw_rad": -2.0119,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 112.4,
+     "name": "",
+     "osm_id": 809713457
+    },
+    {
+     "id": 7,
+     "archetype": "mid_rise_residential",
+     "center": [
+      575.94,
+      349.87
+     ],
+     "size": [
+      44.0,
+      27.6
+     ],
+     "yaw_rad": -2.0119,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 112.4,
+     "name": "",
+     "osm_id": 809713457
+    },
+    {
+     "id": 8,
+     "archetype": "mid_rise_residential",
+     "center": [
+      584.37,
+      283.13
+     ],
+     "size": [
+      33.8,
+      17.8
+     ],
+     "yaw_rad": -2.0328,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 101.2,
+     "name": "",
+     "osm_id": 809713479
+    },
+    {
+     "id": 9,
+     "archetype": "mid_rise_residential",
+     "center": [
+      584.37,
+      283.13
+     ],
+     "size": [
+      33.8,
+      17.8
+     ],
+     "yaw_rad": -2.0328,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 101.2,
+     "name": "",
+     "osm_id": 809713479
+    },
+    {
+     "id": 10,
+     "archetype": "mid_rise_residential",
+     "center": [
+      608.23,
+      347.17
+     ],
+     "size": [
+      36.3,
+      26.8
+     ],
+     "yaw_rad": 2.6777,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 96.3,
+     "name": "",
+     "osm_id": 809713456
+    },
+    {
+     "id": 11,
+     "archetype": "mid_rise_residential",
+     "center": [
+      608.23,
+      347.17
+     ],
+     "size": [
+      36.3,
+      26.8
+     ],
+     "yaw_rad": 2.6777,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 96.3,
+     "name": "",
+     "osm_id": 809713456
+    },
+    {
+     "id": 12,
+     "archetype": "mid_rise_residential",
+     "center": [
+      612.92,
+      272.87
+     ],
+     "size": [
+      27.2,
+      23.7
+     ],
+     "yaw_rad": -0.4584,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 95.6,
+     "name": "",
+     "osm_id": 809713478
+    },
+    {
+     "id": 13,
+     "archetype": "mid_rise_residential",
+     "center": [
+      612.92,
+      272.87
+     ],
+     "size": [
+      27.2,
+      23.7
+     ],
+     "yaw_rad": -0.4584,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 95.6,
+     "name": "",
+     "osm_id": 809713478
+    },
+    {
+     "id": 14,
+     "archetype": "mid_rise_residential",
+     "center": [
+      630.61,
+      320.41
+     ],
+     "size": [
+      43.4,
+      39.3
+     ],
+     "yaw_rad": -2.0919,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 86.3,
+     "name": "",
+     "osm_id": 809713458
+    },
+    {
+     "id": 15,
+     "archetype": "mid_rise_residential",
+     "center": [
+      630.61,
+      320.41
+     ],
+     "size": [
+      43.4,
+      39.3
+     ],
+     "yaw_rad": -2.0919,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 86.3,
+     "name": "",
+     "osm_id": 809713458
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 5,
+   "cz": 2,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 12,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "mid_rise_residential",
+     "center": [
+      661.34,
+      279.39
+     ],
+     "size": [
+      32.9,
+      11.6
+     ],
+     "yaw_rad": 2.6586,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 99.2,
+     "name": "",
+     "osm_id": 809713462
+    },
+    {
+     "id": 1,
+     "archetype": "mid_rise_residential",
+     "center": [
+      661.34,
+      279.39
+     ],
+     "size": [
+      32.9,
+      11.6
+     ],
+     "yaw_rad": 2.6586,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 99.2,
+     "name": "",
+     "osm_id": 809713462
+    },
+    {
+     "id": 2,
+     "archetype": "mid_rise_residential",
+     "center": [
+      664.35,
+      297.77
+     ],
+     "size": [
+      22.5,
+      17.6
+     ],
+     "yaw_rad": 2.659,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 93.6,
+     "name": "",
+     "osm_id": 809713461
+    },
+    {
+     "id": 3,
+     "archetype": "mid_rise_residential",
+     "center": [
+      664.35,
+      297.77
+     ],
+     "size": [
+      22.5,
+      17.6
+     ],
+     "yaw_rad": 2.659,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 93.6,
+     "name": "",
+     "osm_id": 809713461
+    },
+    {
+     "id": 4,
+     "archetype": "mid_rise_residential",
+     "center": [
+      680.37,
+      312.35
+     ],
+     "size": [
+      36.7,
+      16.6
+     ],
+     "yaw_rad": -0.4829,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 96.6,
+     "name": "",
+     "osm_id": 809713460
+    },
+    {
+     "id": 5,
+     "archetype": "mid_rise_residential",
+     "center": [
+      680.37,
+      312.35
+     ],
+     "size": [
+      36.7,
+      16.6
+     ],
+     "yaw_rad": -0.4829,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 96.6,
+     "name": "",
+     "osm_id": 809713460
+    },
+    {
+     "id": 6,
+     "archetype": "mid_rise_residential",
+     "center": [
+      698.21,
+      270.8
+     ],
+     "size": [
+      36.1,
+      21.0
+     ],
+     "yaw_rad": -0.4618,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 98.5,
+     "name": "",
+     "osm_id": 809713463
+    },
+    {
+     "id": 7,
+     "archetype": "mid_rise_residential",
+     "center": [
+      698.21,
+      270.8
+     ],
+     "size": [
+      36.1,
+      21.0
+     ],
+     "yaw_rad": -0.4618,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 98.5,
+     "name": "",
+     "osm_id": 809713463
+    },
+    {
+     "id": 8,
+     "archetype": "mid_rise_residential",
+     "center": [
+      721.27,
+      293.72
+     ],
+     "size": [
+      34.6,
+      23.7
+     ],
+     "yaw_rad": 2.6917,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 93.9,
+     "name": "",
+     "osm_id": 809713465
+    },
+    {
+     "id": 9,
+     "archetype": "mid_rise_residential",
+     "center": [
+      721.27,
+      293.72
+     ],
+     "size": [
+      34.6,
+      23.7
+     ],
+     "yaw_rad": 2.6917,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 93.9,
+     "name": "",
+     "osm_id": 809713465
+    },
+    {
+     "id": 10,
+     "archetype": "neon_cyber_arcade",
+     "center": [
+      748.15,
+      378.91
+     ],
+     "size": [
+      161.9,
+      63.0
+     ],
+     "yaw_rad": 2.0938,
+     "floors": 67,
+     "height_m": 213.0,
+     "support_level_m": 86.7,
+     "name": "复星国际中心",
+     "osm_id": 1309512033
+    },
+    {
+     "id": 11,
+     "archetype": "neon_cyber_arcade",
+     "center": [
+      748.15,
+      378.91
+     ],
+     "size": [
+      161.9,
+      63.0
+     ],
+     "yaw_rad": 2.0938,
+     "floors": 67,
+     "height_m": 213.0,
+     "support_level_m": 86.7,
+     "name": "复星国际中心",
+     "osm_id": 1309512033
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 0,
+   "cz": 3,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 6,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "mid_rise_residential",
+     "center": [
+      17.74,
+      413.42
+     ],
+     "size": [
+      23.7,
+      5.2
+     ],
+     "yaw_rad": 3.12,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 91.4,
+     "name": "",
+     "osm_id": 1430314851
+    },
+    {
+     "id": 1,
+     "archetype": "mid_rise_residential",
+     "center": [
+      17.74,
+      413.42
+     ],
+     "size": [
+      23.7,
+      5.2
+     ],
+     "yaw_rad": 3.12,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 91.4,
+     "name": "",
+     "osm_id": 1430314851
+    },
+    {
+     "id": 2,
+     "archetype": "mid_rise_residential",
+     "center": [
+      75.5,
+      419.72
+     ],
+     "size": [
+      37.2,
+      25.2
+     ],
+     "yaw_rad": 1.0754,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 95.4,
+     "name": "",
+     "osm_id": 809713451
+    },
+    {
+     "id": 3,
+     "archetype": "mid_rise_residential",
+     "center": [
+      75.5,
+      419.72
+     ],
+     "size": [
+      37.2,
+      25.2
+     ],
+     "yaw_rad": 1.0754,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 95.4,
+     "name": "",
+     "osm_id": 809713451
+    },
+    {
+     "id": 4,
+     "archetype": "mid_rise_residential",
+     "center": [
+      106.58,
+      398.09
+     ],
+     "size": [
+      39.9,
+      24.4
+     ],
+     "yaw_rad": -2.0661,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 101.4,
+     "name": "",
+     "osm_id": 809713450
+    },
+    {
+     "id": 5,
+     "archetype": "mid_rise_residential",
+     "center": [
+      106.58,
+      398.09
+     ],
+     "size": [
+      39.9,
+      24.4
+     ],
+     "yaw_rad": -2.0661,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 101.4,
+     "name": "",
+     "osm_id": 809713450
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 1,
+   "cz": 3,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 8,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "mid_rise_residential",
+     "center": [
+      138.82,
+      400.29
+     ],
+     "size": [
+      47.2,
+      11.5
+     ],
+     "yaw_rad": -0.4913,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 106.4,
+     "name": "",
+     "osm_id": 809713449
+    },
+    {
+     "id": 1,
+     "archetype": "mid_rise_residential",
+     "center": [
+      138.82,
+      400.29
+     ],
+     "size": [
+      47.2,
+      11.5
+     ],
+     "yaw_rad": -0.4913,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 106.4,
+     "name": "",
+     "osm_id": 809713449
+    },
+    {
+     "id": 2,
+     "archetype": "mid_rise_residential",
+     "center": [
+      165.79,
+      501.21
+     ],
+     "size": [
+      92.4,
+      59.4
+     ],
+     "yaw_rad": -2.6719,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 106.2,
+     "name": "",
+     "osm_id": 1446707828
+    },
+    {
+     "id": 3,
+     "archetype": "mid_rise_residential",
+     "center": [
+      165.79,
+      501.21
+     ],
+     "size": [
+      92.4,
+      59.4
+     ],
+     "yaw_rad": -2.6719,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 106.2,
+     "name": "",
+     "osm_id": 1446707828
+    },
+    {
+     "id": 4,
+     "archetype": "neon_cyber_arcade",
+     "center": [
+      193.11,
+      457.5
+     ],
+     "size": [
+      83.4,
+      42.9
+     ],
+     "yaw_rad": -2.6696,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 116.1,
+     "name": "",
+     "osm_id": 412612154
+    },
+    {
+     "id": 5,
+     "archetype": "neon_cyber_arcade",
+     "center": [
+      193.11,
+      457.5
+     ],
+     "size": [
+      83.4,
+      42.9
+     ],
+     "yaw_rad": -2.6696,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 116.1,
+     "name": "",
+     "osm_id": 412612154
+    },
+    {
+     "id": 6,
+     "archetype": "mid_rise_residential",
+     "center": [
+      246.42,
+      402.08
+     ],
+     "size": [
+      21.3,
+      15.5
+     ],
+     "yaw_rad": -0.7659,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 98.2,
+     "name": "",
+     "osm_id": 809713444
+    },
+    {
+     "id": 7,
+     "archetype": "mid_rise_residential",
+     "center": [
+      246.42,
+      402.08
+     ],
+     "size": [
+      21.3,
+      15.5
+     ],
+     "yaw_rad": -0.7659,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 98.2,
+     "name": "",
+     "osm_id": 809713444
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 2,
+   "cz": 3,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 6,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "mid_rise_residential",
+     "center": [
+      279.56,
+      504.19
+     ],
+     "size": [
+      251.8,
+      111.0
+     ],
+     "yaw_rad": 1.981,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 99.1,
+     "name": "重庆国泰广场",
+     "osm_id": 809713447
+    },
+    {
+     "id": 1,
+     "archetype": "mid_rise_residential",
+     "center": [
+      279.56,
+      504.19
+     ],
+     "size": [
+      251.8,
+      111.0
+     ],
+     "yaw_rad": 1.981,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 99.1,
+     "name": "重庆国泰广场",
+     "osm_id": 809713447
+    },
+    {
+     "id": 2,
+     "archetype": "mid_rise_residential",
+     "center": [
+      357.59,
+      492.87
+     ],
+     "size": [
+      45.6,
+      31.3
+     ],
+     "yaw_rad": 2.0044,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 112.5,
+     "name": "",
+     "osm_id": 439938686
+    },
+    {
+     "id": 3,
+     "archetype": "mid_rise_residential",
+     "center": [
+      357.59,
+      492.87
+     ],
+     "size": [
+      45.6,
+      31.3
+     ],
+     "yaw_rad": 2.0044,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 112.5,
+     "name": "",
+     "osm_id": 439938686
+    },
+    {
+     "id": 4,
+     "archetype": "mid_rise_residential",
+     "center": [
+      365.33,
+      389.16
+     ],
+     "size": [
+      114.6,
+      97.4
+     ],
+     "yaw_rad": 1.9854,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 113.4,
+     "name": "重庆国泰艺术中心",
+     "osm_id": 412612156
+    },
+    {
+     "id": 5,
+     "archetype": "mid_rise_residential",
+     "center": [
+      365.33,
+      389.16
+     ],
+     "size": [
+      114.6,
+      97.4
+     ],
+     "yaw_rad": 1.9854,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 113.4,
+     "name": "重庆国泰艺术中心",
+     "osm_id": 412612156
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 3,
+   "cz": 3,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 6,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "neon_cyber_arcade",
+     "center": [
+      434.46,
+      495.67
+     ],
+     "size": [
+      46.8,
+      45.6
+     ],
+     "yaw_rad": -2.5055,
+     "floors": 72,
+     "height_m": 340.0,
+     "support_level_m": 118.6,
+     "name": "重庆环球金融中心",
+     "osm_id": 1314075403
+    },
+    {
+     "id": 1,
+     "archetype": "neon_cyber_arcade",
+     "center": [
+      434.46,
+      495.67
+     ],
+     "size": [
+      46.8,
+      45.6
+     ],
+     "yaw_rad": -2.5055,
+     "floors": 72,
+     "height_m": 340.0,
+     "support_level_m": 118.6,
+     "name": "重庆环球金融中心",
+     "osm_id": 1314075403
+    },
+    {
+     "id": 2,
+     "archetype": "mid_rise_residential",
+     "center": [
+      442.3,
+      506.79
+     ],
+     "size": [
+      79.6,
+      46.2
+     ],
+     "yaw_rad": 2.2264,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 121.6,
+     "name": "",
+     "osm_id": 1423606094
+    },
+    {
+     "id": 3,
+     "archetype": "mid_rise_residential",
+     "center": [
+      442.3,
+      506.79
+     ],
+     "size": [
+      79.6,
+      46.2
+     ],
+     "yaw_rad": 2.2264,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 121.6,
+     "name": "",
+     "osm_id": 1423606094
+    },
+    {
+     "id": 4,
+     "archetype": "mid_rise_residential",
+     "center": [
+      486.51,
+      395.34
+     ],
+     "size": [
+      145.8,
+      104.3
+     ],
+     "yaw_rad": -1.1789,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 116.9,
+     "name": "地王广场",
+     "osm_id": 809713487
+    },
+    {
+     "id": 5,
+     "archetype": "mid_rise_residential",
+     "center": [
+      486.51,
+      395.34
+     ],
+     "size": [
+      145.8,
+      104.3
+     ],
+     "yaw_rad": -1.1789,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 116.9,
+     "name": "地王广场",
+     "osm_id": 809713487
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 4,
+   "cz": 3,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 8,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "mid_rise_residential",
+     "center": [
+      550.48,
+      490.7
+     ],
+     "size": [
+      42.1,
+      32.6
+     ],
+     "yaw_rad": -0.9074,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 123.3,
+     "name": "",
+     "osm_id": 846586993
+    },
+    {
+     "id": 1,
+     "archetype": "mid_rise_residential",
+     "center": [
+      550.48,
+      490.7
+     ],
+     "size": [
+      42.1,
+      32.6
+     ],
+     "yaw_rad": -0.9074,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 123.3,
+     "name": "",
+     "osm_id": 846586993
+    },
+    {
+     "id": 2,
+     "archetype": "mid_rise_residential",
+     "center": [
+      565.3,
+      471.9
+     ],
+     "size": [
+      22.7,
+      5.9
+     ],
+     "yaw_rad": -2.4827,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 115.1,
+     "name": "",
+     "osm_id": 846586992
+    },
+    {
+     "id": 3,
+     "archetype": "mid_rise_residential",
+     "center": [
+      565.3,
+      471.9
+     ],
+     "size": [
+      22.7,
+      5.9
+     ],
+     "yaw_rad": -2.4827,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 115.1,
+     "name": "",
+     "osm_id": 846586992
+    },
+    {
+     "id": 4,
+     "archetype": "mid_rise_residential",
+     "center": [
+      608.36,
+      435.04
+     ],
+     "size": [
+      37.6,
+      32.7
+     ],
+     "yaw_rad": -0.4414,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 91.0,
+     "name": "",
+     "osm_id": 846586985
+    },
+    {
+     "id": 5,
+     "archetype": "mid_rise_residential",
+     "center": [
+      608.36,
+      435.04
+     ],
+     "size": [
+      37.6,
+      32.7
+     ],
+     "yaw_rad": -0.4414,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 91.0,
+     "name": "",
+     "osm_id": 846586985
+    },
+    {
+     "id": 6,
+     "archetype": "mid_rise_residential",
+     "center": [
+      637.92,
+      429.85
+     ],
+     "size": [
+      77.8,
+      58.0
+     ],
+     "yaw_rad": -0.4415,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 77.3,
+     "name": "",
+     "osm_id": 846586986
+    },
+    {
+     "id": 7,
+     "archetype": "mid_rise_residential",
+     "center": [
+      637.92,
+      429.85
+     ],
+     "size": [
+      77.8,
+      58.0
+     ],
+     "yaw_rad": -0.4415,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 77.3,
+     "name": "",
+     "osm_id": 846586986
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 5,
+   "cz": 3,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 4,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "mid_rise_residential",
+     "center": [
+      645.25,
+      497.09
+     ],
+     "size": [
+      40.7,
+      40.0
+     ],
+     "yaw_rad": -1.1639,
+     "floors": 31,
+     "height_m": 99.2,
+     "support_level_m": 105.0,
+     "name": "",
+     "osm_id": 846586989
+    },
+    {
+     "id": 1,
+     "archetype": "mid_rise_residential",
+     "center": [
+      645.25,
+      497.09
+     ],
+     "size": [
+      40.7,
+      40.0
+     ],
+     "yaw_rad": -1.1639,
+     "floors": 31,
+     "height_m": 99.2,
+     "support_level_m": 105.0,
+     "name": "",
+     "osm_id": 846586989
+    },
+    {
+     "id": 2,
+     "archetype": "mid_rise_residential",
+     "center": [
+      660.88,
+      402.27
+     ],
+     "size": [
+      34.7,
+      36.4
+     ],
+     "yaw_rad": 1.023,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 79.4,
+     "name": "",
+     "osm_id": 846586984
+    },
+    {
+     "id": 3,
+     "archetype": "mid_rise_residential",
+     "center": [
+      660.88,
+      402.27
+     ],
+     "size": [
+      34.7,
+      36.4
+     ],
+     "yaw_rad": 1.023,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 79.4,
+     "name": "",
+     "osm_id": 846586984
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 0,
+   "cz": 4,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 6,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "mid_rise_residential",
+     "center": [
+      27.93,
+      539.38
+     ],
+     "size": [
+      71.8,
+      52.6
+     ],
+     "yaw_rad": -1.6058,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 91.9,
+     "name": "",
+     "osm_id": 704006918
+    },
+    {
+     "id": 1,
+     "archetype": "mid_rise_residential",
+     "center": [
+      27.93,
+      539.38
+     ],
+     "size": [
+      71.8,
+      52.6
+     ],
+     "yaw_rad": -1.6058,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 91.9,
+     "name": "",
+     "osm_id": 704006918
+    },
+    {
+     "id": 2,
+     "archetype": "mid_rise_residential",
+     "center": [
+      108.74,
+      626.59
+     ],
+     "size": [
+      81.6,
+      84.8
+     ],
+     "yaw_rad": 0.4833,
+     "floors": 60,
+     "height_m": 262.0,
+     "support_level_m": 119.1,
+     "name": "重庆世界贸易中心",
+     "osm_id": 64902246
+    },
+    {
+     "id": 3,
+     "archetype": "mid_rise_residential",
+     "center": [
+      108.74,
+      626.59
+     ],
+     "size": [
+      81.6,
+      84.8
+     ],
+     "yaw_rad": 0.4833,
+     "floors": 60,
+     "height_m": 262.0,
+     "support_level_m": 119.1,
+     "name": "重庆世界贸易中心",
+     "osm_id": 64902246
+    },
+    {
+     "id": 4,
+     "archetype": "glass_curtain_wall_tower",
+     "center": [
+      115.13,
+      637.05
+     ],
+     "size": [
+      49.3,
+      42.9
+     ],
+     "yaw_rad": -1.5705,
+     "floors": 88,
+     "height_m": 283.0,
+     "support_level_m": 119.1,
+     "name": "",
+     "osm_id": 1430534886
+    },
+    {
+     "id": 5,
+     "archetype": "glass_curtain_wall_tower",
+     "center": [
+      115.13,
+      637.05
+     ],
+     "size": [
+      49.3,
+      42.9
+     ],
+     "yaw_rad": -1.5705,
+     "floors": 88,
+     "height_m": 283.0,
+     "support_level_m": 119.1,
+     "name": "",
+     "osm_id": 1430534886
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 1,
+   "cz": 4,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 2,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "neon_cyber_arcade",
+     "center": [
+      146.6,
+      548.48
+     ],
+     "size": [
+      83.6,
+      40.5
+     ],
+     "yaw_rad": 0.4692,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 109.3,
+     "name": "",
+     "osm_id": 412612155
+    },
+    {
+     "id": 1,
+     "archetype": "neon_cyber_arcade",
+     "center": [
+      146.6,
+      548.48
+     ],
+     "size": [
+      83.6,
+      40.5
+     ],
+     "yaw_rad": 0.4692,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 109.3,
+     "name": "",
+     "osm_id": 412612155
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 2,
+   "cz": 4,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 2,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "glass_curtain_wall_tower",
+     "center": [
+      353.31,
+      594.98
+     ],
+     "size": [
+      114.8,
+      70.9
+     ],
+     "yaw_rad": -0.988,
+     "floors": 61,
+     "height_m": 195.0,
+     "support_level_m": 91.0,
+     "name": "重庆时代广场",
+     "osm_id": 412612144
+    },
+    {
+     "id": 1,
+     "archetype": "glass_curtain_wall_tower",
+     "center": [
+      353.31,
+      594.98
+     ],
+     "size": [
+      114.8,
+      70.9
+     ],
+     "yaw_rad": -0.988,
+     "floors": 61,
+     "height_m": 195.0,
+     "support_level_m": 91.0,
+     "name": "重庆时代广场",
+     "osm_id": 412612144
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 3,
+   "cz": 4,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 4,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "glass_curtain_wall_tower",
+     "center": [
+      451.35,
+      626.11
+     ],
+     "size": [
+      63.2,
+      39.7
+     ],
+     "yaw_rad": 2.127,
+     "floors": 71,
+     "height_m": 228.0,
+     "support_level_m": 121.0,
+     "name": "金渝大厦",
+     "osm_id": 439938678
+    },
+    {
+     "id": 1,
+     "archetype": "glass_curtain_wall_tower",
+     "center": [
+      451.35,
+      626.11
+     ],
+     "size": [
+      63.2,
+      39.7
+     ],
+     "yaw_rad": 2.127,
+     "floors": 71,
+     "height_m": 228.0,
+     "support_level_m": 121.0,
+     "name": "金渝大厦",
+     "osm_id": 439938678
+    },
+    {
+     "id": 2,
+     "archetype": "mid_rise_residential",
+     "center": [
+      510.24,
+      548.84
+     ],
+     "size": [
+      37.6,
+      24.4
+     ],
+     "yaw_rad": 2.2341,
+     "floors": 28,
+     "height_m": 89.6,
+     "support_level_m": 143.1,
+     "name": "",
+     "osm_id": 846586995
+    },
+    {
+     "id": 3,
+     "archetype": "mid_rise_residential",
+     "center": [
+      510.24,
+      548.84
+     ],
+     "size": [
+      37.6,
+      24.4
+     ],
+     "yaw_rad": 2.2341,
+     "floors": 28,
+     "height_m": 89.6,
+     "support_level_m": 143.1,
+     "name": "",
+     "osm_id": 846586995
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 4,
+   "cz": 4,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 10,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "mid_rise_residential",
+     "center": [
+      529.91,
+      520.85
+     ],
+     "size": [
+      31.0,
+      27.6
+     ],
+     "yaw_rad": -0.9073,
+     "floors": 8,
+     "height_m": 25.6,
+     "support_level_m": 133.3,
+     "name": "",
+     "osm_id": 846586994
+    },
+    {
+     "id": 1,
+     "archetype": "mid_rise_residential",
+     "center": [
+      529.91,
+      520.85
+     ],
+     "size": [
+      31.0,
+      27.6
+     ],
+     "yaw_rad": -0.9073,
+     "floors": 8,
+     "height_m": 25.6,
+     "support_level_m": 133.3,
+     "name": "",
+     "osm_id": 846586994
+    },
+    {
+     "id": 2,
+     "archetype": "glass_curtain_wall_tower",
+     "center": [
+      584.95,
+      611.56
+     ],
+     "size": [
+      56.8,
+      32.1
+     ],
+     "yaw_rad": -1.1087,
+     "floors": 45,
+     "height_m": 145.0,
+     "support_level_m": 154.6,
+     "name": "",
+     "osm_id": 1479516695
+    },
+    {
+     "id": 3,
+     "archetype": "glass_curtain_wall_tower",
+     "center": [
+      584.95,
+      611.56
+     ],
+     "size": [
+      56.8,
+      32.1
+     ],
+     "yaw_rad": -1.1087,
+     "floors": 45,
+     "height_m": 145.0,
+     "support_level_m": 154.6,
+     "name": "",
+     "osm_id": 1479516695
+    },
+    {
+     "id": 4,
+     "archetype": "mid_rise_residential",
+     "center": [
+      601.81,
+      531.29
+     ],
+     "size": [
+      32.9,
+      26.8
+     ],
+     "yaw_rad": 2.2517,
+     "floors": 14,
+     "height_m": 44.8,
+     "support_level_m": 125.3,
+     "name": "",
+     "osm_id": 846586991
+    },
+    {
+     "id": 5,
+     "archetype": "mid_rise_residential",
+     "center": [
+      601.81,
+      531.29
+     ],
+     "size": [
+      32.9,
+      26.8
+     ],
+     "yaw_rad": 2.2517,
+     "floors": 14,
+     "height_m": 44.8,
+     "support_level_m": 125.3,
+     "name": "",
+     "osm_id": 846586991
+    },
+    {
+     "id": 6,
+     "archetype": "mid_rise_residential",
+     "center": [
+      626.28,
+      526.94
+     ],
+     "size": [
+      80.8,
+      59.3
+     ],
+     "yaw_rad": -0.9357,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 113.8,
+     "name": "",
+     "osm_id": 846586990
+    },
+    {
+     "id": 7,
+     "archetype": "mid_rise_residential",
+     "center": [
+      626.28,
+      526.94
+     ],
+     "size": [
+      80.8,
+      59.3
+     ],
+     "yaw_rad": -0.9357,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 113.8,
+     "name": "",
+     "osm_id": 846586990
+    },
+    {
+     "id": 8,
+     "archetype": "mid_rise_residential",
+     "center": [
+      632.37,
+      550.82
+     ],
+     "size": [
+      23.4,
+      26.1
+     ],
+     "yaw_rad": -1.2102,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 113.8,
+     "name": "",
+     "osm_id": 846586987
+    },
+    {
+     "id": 9,
+     "archetype": "mid_rise_residential",
+     "center": [
+      632.37,
+      550.82
+     ],
+     "size": [
+      23.4,
+      26.1
+     ],
+     "yaw_rad": -1.2102,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 113.8,
+     "name": "",
+     "osm_id": 846586987
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 5,
+   "cz": 4,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 2,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "neon_cyber_arcade",
+     "center": [
+      718.45,
+      552.84
+     ],
+     "size": [
+      147.0,
+      88.5
+     ],
+     "yaw_rad": 2.1473,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 101.3,
+     "name": "",
+     "osm_id": 412612152
+    },
+    {
+     "id": 1,
+     "archetype": "neon_cyber_arcade",
+     "center": [
+      718.45,
+      552.84
+     ],
+     "size": [
+      147.0,
+      88.5
+     ],
+     "yaw_rad": 2.1473,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 101.3,
+     "name": "",
+     "osm_id": 412612152
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 0,
+   "cz": 5,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 8,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "mid_rise_residential",
+     "center": [
+      2.38,
+      716.24
+     ],
+     "size": [
+      46.4,
+      23.0
+     ],
+     "yaw_rad": 0.926,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 112.3,
+     "name": "",
+     "osm_id": 704006931
+    },
+    {
+     "id": 1,
+     "archetype": "mid_rise_residential",
+     "center": [
+      2.38,
+      716.24
+     ],
+     "size": [
+      46.4,
+      23.0
+     ],
+     "yaw_rad": 0.926,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 112.3,
+     "name": "",
+     "osm_id": 704006931
+    },
+    {
+     "id": 2,
+     "archetype": "glass_curtain_wall_tower",
+     "center": [
+      37.04,
+      765.56
+     ],
+     "size": [
+      97.9,
+      67.3
+     ],
+     "yaw_rad": -0.6346,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 104.3,
+     "name": "",
+     "osm_id": 1548338130
+    },
+    {
+     "id": 3,
+     "archetype": "glass_curtain_wall_tower",
+     "center": [
+      37.04,
+      765.56
+     ],
+     "size": [
+      97.9,
+      67.3
+     ],
+     "yaw_rad": -0.6346,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 104.3,
+     "name": "",
+     "osm_id": 1548338130
+    },
+    {
+     "id": 4,
+     "archetype": "glass_curtain_wall_tower",
+     "center": [
+      76.57,
+      766.35
+     ],
+     "size": [
+      35.7,
+      34.7
+     ],
+     "yaw_rad": -0.6345,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 102.4,
+     "name": "A栋",
+     "osm_id": 704026252
+    },
+    {
+     "id": 5,
+     "archetype": "glass_curtain_wall_tower",
+     "center": [
+      76.57,
+      766.35
+     ],
+     "size": [
+      35.7,
+      34.7
+     ],
+     "yaw_rad": -0.6345,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 102.4,
+     "name": "A栋",
+     "osm_id": 704026252
+    },
+    {
+     "id": 6,
+     "archetype": "mid_rise_residential",
+     "center": [
+      114.68,
+      719.22
+     ],
+     "size": [
+      68.8,
+      27.0
+     ],
+     "yaw_rad": -2.3164,
+     "floors": 11,
+     "height_m": 35.2,
+     "support_level_m": 95.1,
+     "name": "",
+     "osm_id": 704026253
+    },
+    {
+     "id": 7,
+     "archetype": "mid_rise_residential",
+     "center": [
+      114.68,
+      719.22
+     ],
+     "size": [
+      68.8,
+      27.0
+     ],
+     "yaw_rad": -2.3164,
+     "floors": 11,
+     "height_m": 35.2,
+     "support_level_m": 95.1,
+     "name": "",
+     "osm_id": 704026253
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 1,
+   "cz": 5,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 4,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "alley_shophouse",
+     "center": [
+      153.88,
+      711.37
+     ],
+     "size": [
+      22.8,
+      19.7
+     ],
+     "yaw_rad": 1.021,
+     "floors": 3,
+     "height_m": 9.6,
+     "support_level_m": 91.1,
+     "name": "国民参政会旧址",
+     "osm_id": 1375053754
+    },
+    {
+     "id": 1,
+     "archetype": "alley_shophouse",
+     "center": [
+      153.88,
+      711.37
+     ],
+     "size": [
+      22.8,
+      19.7
+     ],
+     "yaw_rad": 1.021,
+     "floors": 3,
+     "height_m": 9.6,
+     "support_level_m": 91.1,
+     "name": "国民参政会旧址",
+     "osm_id": 1375053754
+    },
+    {
+     "id": 2,
+     "archetype": "mid_rise_residential",
+     "center": [
+      212.27,
+      651.54
+     ],
+     "size": [
+      66.6,
+      49.9
+     ],
+     "yaw_rad": -2.3741,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 97.8,
+     "name": "",
+     "osm_id": 1446707827
+    },
+    {
+     "id": 3,
+     "archetype": "mid_rise_residential",
+     "center": [
+      212.27,
+      651.54
+     ],
+     "size": [
+      66.6,
+      49.9
+     ],
+     "yaw_rad": -2.3741,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 97.8,
+     "name": "",
+     "osm_id": 1446707827
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 2,
+   "cz": 5,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 8,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "mid_rise_residential",
+     "center": [
+      262.92,
+      701.02
+     ],
+     "size": [
+      67.6,
+      27.5
+     ],
+     "yaw_rad": 2.1988,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 104.3,
+     "name": "",
+     "osm_id": 704026255
+    },
+    {
+     "id": 1,
+     "archetype": "mid_rise_residential",
+     "center": [
+      262.92,
+      701.02
+     ],
+     "size": [
+      67.6,
+      27.5
+     ],
+     "yaw_rad": 2.1988,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 104.3,
+     "name": "",
+     "osm_id": 704026255
+    },
+    {
+     "id": 2,
+     "archetype": "mid_rise_residential",
+     "center": [
+      292.22,
+      721.15
+     ],
+     "size": [
+      69.4,
+      38.7
+     ],
+     "yaw_rad": -0.9715,
+     "floors": 9,
+     "height_m": 28.0,
+     "support_level_m": 105.3,
+     "name": "重庆百货",
+     "osm_id": 412612153
+    },
+    {
+     "id": 3,
+     "archetype": "mid_rise_residential",
+     "center": [
+      292.22,
+      721.15
+     ],
+     "size": [
+      69.4,
+      38.7
+     ],
+     "yaw_rad": -0.9715,
+     "floors": 9,
+     "height_m": 28.0,
+     "support_level_m": 105.3,
+     "name": "重庆百货",
+     "osm_id": 412612153
+    },
+    {
+     "id": 4,
+     "archetype": "mid_rise_residential",
+     "center": [
+      352.78,
+      696.1
+     ],
+     "size": [
+      23.6,
+      23.6
+     ],
+     "yaw_rad": 2.1137,
+     "floors": 9,
+     "height_m": 27.5,
+     "support_level_m": 109.3,
+     "name": "抗战胜利纪功碑暨人民解放纪念碑",
+     "osm_id": 589752618
+    },
+    {
+     "id": 5,
+     "archetype": "mid_rise_residential",
+     "center": [
+      352.78,
+      696.1
+     ],
+     "size": [
+      23.6,
+      23.6
+     ],
+     "yaw_rad": 2.1137,
+     "floors": 9,
+     "height_m": 27.5,
+     "support_level_m": 109.3,
+     "name": "抗战胜利纪功碑暨人民解放纪念碑",
+     "osm_id": 589752618
+    },
+    {
+     "id": 6,
+     "archetype": "mid_rise_residential",
+     "center": [
+      372.4,
+      761.67
+     ],
+     "size": [
+      118.8,
+      67.8
+     ],
+     "yaw_rad": 3.0367,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 110.8,
+     "name": "",
+     "osm_id": 923829979
+    },
+    {
+     "id": 7,
+     "archetype": "mid_rise_residential",
+     "center": [
+      372.4,
+      761.67
+     ],
+     "size": [
+      118.8,
+      67.8
+     ],
+     "yaw_rad": 3.0367,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 110.8,
+     "name": "",
+     "osm_id": 923829979
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 3,
+   "cz": 5,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 6,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "neon_cyber_arcade",
+     "center": [
+      414.46,
+      685.46
+     ],
+     "size": [
+      83.7,
+      46.4
+     ],
+     "yaw_rad": 1.4161,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 115.8,
+     "name": "",
+     "osm_id": 412612145
+    },
+    {
+     "id": 1,
+     "archetype": "neon_cyber_arcade",
+     "center": [
+      414.46,
+      685.46
+     ],
+     "size": [
+      83.7,
+      46.4
+     ],
+     "yaw_rad": 1.4161,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 115.8,
+     "name": "",
+     "osm_id": 412612145
+    },
+    {
+     "id": 2,
+     "archetype": "glass_curtain_wall_tower",
+     "center": [
+      443.68,
+      686.74
+     ],
+     "size": [
+      37.5,
+      28.2
+     ],
+     "yaw_rad": -0.986,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 126.7,
+     "name": "扬子岛酒店",
+     "osm_id": 412612146
+    },
+    {
+     "id": 3,
+     "archetype": "glass_curtain_wall_tower",
+     "center": [
+      443.68,
+      686.74
+     ],
+     "size": [
+      37.5,
+      28.2
+     ],
+     "yaw_rad": -0.986,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 126.7,
+     "name": "扬子岛酒店",
+     "osm_id": 412612146
+    },
+    {
+     "id": 4,
+     "archetype": "glass_curtain_wall_tower",
+     "center": [
+      504.34,
+      747.29
+     ],
+     "size": [
+      57.0,
+      32.0
+     ],
+     "yaw_rad": 0.5102,
+     "floors": 43,
+     "height_m": 137.0,
+     "support_level_m": 129.6,
+     "name": "凯悦解放碑",
+     "osm_id": 230583760
+    },
+    {
+     "id": 5,
+     "archetype": "glass_curtain_wall_tower",
+     "center": [
+      504.34,
+      747.29
+     ],
+     "size": [
+      57.0,
+      32.0
+     ],
+     "yaw_rad": 0.5102,
+     "floors": 43,
+     "height_m": 137.0,
+     "support_level_m": 129.6,
+     "name": "凯悦解放碑",
+     "osm_id": 230583760
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 4,
+   "cz": 5,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 2,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "mid_rise_residential",
+     "center": [
+      541.89,
+      645.79
+     ],
+     "size": [
+      182.1,
+      87.8
+     ],
+     "yaw_rad": 2.0458,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 127.0,
+     "name": "重庆大都会广场",
+     "osm_id": 412612147
+    },
+    {
+     "id": 1,
+     "archetype": "mid_rise_residential",
+     "center": [
+      541.89,
+      645.79
+     ],
+     "size": [
+      182.1,
+      87.8
+     ],
+     "yaw_rad": 2.0458,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 127.0,
+     "name": "重庆大都会广场",
+     "osm_id": 412612147
+    }
+   ],
+   "facilities": []
+  },
+  {
+   "cx": 5,
+   "cz": 5,
+   "district": "jiefangbei",
+   "authored": false,
+   "building_lots": 8,
+   "buildable_m2": 16384.0,
+   "target_lots": 0,
+   "fill_from": 0,
+   "lots": [
+    {
+     "id": 0,
+     "archetype": "neon_cyber_arcade",
+     "center": [
+      643.85,
+      729.19
+     ],
+     "size": [
+      80.4,
+      97.4
+     ],
+     "yaw_rad": -1.0887,
+     "floors": 77,
+     "height_m": 245.0,
+     "support_level_m": 121.4,
+     "name": "解放碑威斯汀酒店",
+     "osm_id": 412612151
+    },
+    {
+     "id": 1,
+     "archetype": "neon_cyber_arcade",
+     "center": [
+      643.85,
+      729.19
+     ],
+     "size": [
+      80.4,
+      97.4
+     ],
+     "yaw_rad": -1.0887,
+     "floors": 77,
+     "height_m": 245.0,
+     "support_level_m": 121.4,
+     "name": "解放碑威斯汀酒店",
+     "osm_id": 412612151
+    },
+    {
+     "id": 2,
+     "archetype": "neon_cyber_arcade",
+     "center": [
+      670.76,
+      654.99
+     ],
+     "size": [
+      77.9,
+      44.0
+     ],
+     "yaw_rad": 0.7238,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 115.3,
+     "name": "",
+     "osm_id": 412612149
+    },
+    {
+     "id": 3,
+     "archetype": "neon_cyber_arcade",
+     "center": [
+      670.79,
+      655.03
+     ],
+     "size": [
+      77.9,
+      44.0
+     ],
+     "yaw_rad": 0.7238,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 115.3,
+     "name": "",
+     "osm_id": 412612149
+    },
+    {
+     "id": 4,
+     "archetype": "neon_cyber_arcade",
+     "center": [
+      723.76,
+      695.5
+     ],
+     "size": [
+      39.9,
+      25.5
+     ],
+     "yaw_rad": -2.5257,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 109.7,
+     "name": "",
+     "osm_id": 412612150
+    },
+    {
+     "id": 5,
+     "archetype": "neon_cyber_arcade",
+     "center": [
+      723.76,
+      695.5
+     ],
+     "size": [
+      39.9,
+      25.5
+     ],
+     "yaw_rad": -2.5257,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 109.7,
+     "name": "",
+     "osm_id": 412612150
+    },
+    {
+     "id": 6,
+     "archetype": "mid_rise_residential",
+     "center": [
+      748.46,
+      661.96
+     ],
+     "size": [
+      48.7,
+      39.3
+     ],
+     "yaw_rad": 0.8055,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 105.7,
+     "name": "",
+     "osm_id": 1446705831
+    },
+    {
+     "id": 7,
+     "archetype": "mid_rise_residential",
+     "center": [
+      748.46,
+      661.96
+     ],
+     "size": [
+      48.7,
+      39.3
+     ],
+     "yaw_rad": 0.8055,
+     "floors": 12,
+     "height_m": 38.4,
+     "support_level_m": 105.7,
+     "name": "",
+     "osm_id": 1446705831
+    }
+   ],
+   "facilities": []
+  }
+ ]
+}
