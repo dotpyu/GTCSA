@@ -49,12 +49,13 @@ pub const DEFAULT_MAP_ID: &str = "hk_downtown";
 pub const CQ_CHUNK_SIZE_M: f32 = 128.0;
 /// Chunk columns east-west (`6 x 128 m = 768 m`).
 pub const CQ_CHUNKS_X: i16 = 6;
-/// Chunk rows north-south (`6 x 128 m = 768 m`).
-pub const CQ_CHUNKS_Z: i16 = 6;
-/// Slice width (0.59 km² with the depth below).
+/// Chunk rows north-south (`7 x 128 m = 896 m`; the extra row keeps 新华国际
+/// and the whole 解放碑 square inside the window).
+pub const CQ_CHUNKS_Z: i16 = 7;
+/// Slice width (0.69 km² with the depth below).
 pub const CQ_SIZE_X_M: f32 = 768.0;
 /// Slice depth.
-pub const CQ_SIZE_Z_M: f32 = 768.0;
+pub const CQ_SIZE_Z_M: f32 = 896.0;
 /// Real-world water surface of the geo layer, subtracted from every `y`.
 pub const CQ_RIVER_DATUM_M: f32 = 168.0;
 
@@ -62,7 +63,7 @@ pub const CQ_RIVER_DATUM_M: f32 = 168.0;
 pub const CQ_BOUNDS_MIN: Vec3 = Vec3::new(0.0, -8.0, 0.0);
 /// North-east corner. `y = 480` covers the tallest measured ridge tower
 /// (WFC, 339 m above a 110 m ground) plus the monument.
-pub const CQ_BOUNDS_MAX: Vec3 = Vec3::new(768.0, 480.0, 768.0);
+pub const CQ_BOUNDS_MAX: Vec3 = Vec3::new(768.0, 480.0, 896.0);
 
 /// Embedded slice road graph (`tools/build_cq_slice.py`).
 const CQ_METAMAP_JSON: &str = include_str!("../../../../assets/maps/chongqing_cbd/metamap.json");
@@ -76,6 +77,14 @@ pub const MONUMENT_Z: f32 = 696.7;
 pub const MONUMENT_HEIGHT_M: f32 = 27.5;
 /// Plaza radius kept clear of parcels.
 pub const MONUMENT_PLAZA_R_M: f32 = 22.0;
+/// Verified 解放碑 square: 106 m east-west by 102 m north-south.
+pub const PLAZA_SIZE_X_M: f32 = 106.0;
+/// The square's north-south depth.
+pub const PLAZA_SIZE_Z_M: f32 = 102.0;
+/// Verified deck elevation, metres above sea level.
+pub const PLAZA_DECK_ASL_M: f32 = 249.0;
+/// Deck height in slice metres (river surface = 0).
+pub const PLAZA_DECK_Y: f32 = PLAZA_DECK_ASL_M - CQ_RIVER_DATUM_M;
 
 /// One named navigation anchor of the slice (the brief's landmark-as-compass).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -223,6 +232,12 @@ pub fn playable_bounds() -> (Vec3, Vec3) {
 /// `MetaChunk` carries no elevation in the shared schema, so the slice derives
 /// the plate height from the lowest road node inside the chunk. That is the
 /// documented chunk-level fallback for the missing `LotSpec` support seam.
+///
+/// The verified 解放碑 deck (249 m ASL) overrides that fallback for the chunks
+/// the 106 x 102 m square spans: the Copernicus surface model reads the deck
+/// ~16 m high and gives the eastern half of the square a further ~5 m step, so
+/// the two plaza chunks are pinned to the surveyed deck instead. Road nodes in
+/// the eastern chunk keep their DEM height; closing that seam is a data task.
 pub fn chunk_ground_y(x: f32, z: f32) -> Option<f32> {
     let cx = (x / CQ_CHUNK_SIZE_M).floor();
     let cz = (z / CQ_CHUNK_SIZE_M).floor();
@@ -232,6 +247,9 @@ pub fn chunk_ground_y(x: f32, z: f32) -> Option<f32> {
         .any(|chunk| f32::from(chunk.coord.cx) == cx && f32::from(chunk.coord.cz) == cz);
     if !ok {
         return None;
+    }
+    if chunk_overlaps_plaza(cx, cz) {
+        return Some(PLAZA_DECK_Y);
     }
     let mut low = f32::INFINITY;
     for node in &metamap().nodes {
@@ -244,24 +262,35 @@ pub fn chunk_ground_y(x: f32, z: f32) -> Option<f32> {
     low.is_finite().then_some(low)
 }
 
+/// True when the chunk rectangle intersects the verified plaza square.
+fn chunk_overlaps_plaza(cx: f32, cz: f32) -> bool {
+    let x0 = cx * CQ_CHUNK_SIZE_M;
+    let z0 = cz * CQ_CHUNK_SIZE_M;
+    let px0 = MONUMENT_X - PLAZA_SIZE_X_M * 0.5;
+    let px1 = MONUMENT_X + PLAZA_SIZE_X_M * 0.5;
+    let pz0 = MONUMENT_Z - PLAZA_SIZE_Z_M * 0.5;
+    let pz1 = MONUMENT_Z + PLAZA_SIZE_Z_M * 0.5;
+    px0 < x0 + CQ_CHUNK_SIZE_M && px1 > x0 && pz0 < z0 + CQ_CHUNK_SIZE_M && pz1 > z0
+}
+
 /// Height of the plaza pavement above the chunk plate (the ground ribbon in
 /// [`ground_mesh`]). The spawn stands exactly on it.
 pub const PLAZA_PAVEMENT_LIFT_M: f32 = 0.02;
 /// Eye height above the feet, matching the player controller.
 pub const EYE_HEIGHT_M: f32 = 1.70;
-/// Player start distance from the monument centre (the brief's 15-20 m ring).
-pub const SPAWN_DISTANCE_M: f32 = 18.0;
+/// Player start distance from the monument centre (the brief's 12-15 m ring).
+pub const SPAWN_DISTANCE_M: f32 = 14.0;
 
 /// Player start, i.e. the **feet** position the controller receives.
 ///
-/// The slice opens on the plaza pavement 18 m south of the monument, inside the
-/// clear ring and outside every building/plinth collider, looking north at the
-/// shaft (the yaw is set from the monument in `main`).
+/// The slice opens on the plaza pavement 14 m south of the monument, inside the
+/// surveyed 106 x 102 m deck and outside every building/plinth collider, looking
+/// north at the shaft (the yaw is set from the monument in `main`).
 pub fn spawn_pose() -> Vec3 {
     let ground = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap_or(0.0);
     let feet = ground + PLAZA_PAVEMENT_LIFT_M;
     match std::env::var("GTCSA_CQ_VIEW").as_deref() {
-        Ok("monument-3q") => Vec3::new(MONUMENT_X - 11.0, feet, MONUMENT_Z + 15.0),
+        Ok("monument-3q") => Vec3::new(MONUMENT_X - 9.0, feet, MONUMENT_Z + 12.0),
         _ => Vec3::new(MONUMENT_X, feet, MONUMENT_Z + SPAWN_DISTANCE_M),
     }
 }
@@ -317,9 +346,10 @@ pub struct SkylineTower {
 /// Verified in-slice towers, tallest first.
 ///
 /// `来福士广场` (Raffles City) is **not** here: its towers are 354.5 m and sit at
-/// Chaotianmen, ~1.2 km north-east of the plaza and outside this 768 m slice.
-/// The 250 m figure in circulation belongs to the T2/T3S/T4S/T5/T6 towers of
-/// that same out-of-slice complex, so no in-slice 250 m tower exists to place.
+/// Chaotianmen, ~1.25 km north-east of the plaza and outside this 768 x 896 m
+/// slice. The 250 m figure in circulation belongs to the T2/T3S/T4S/T5/T6
+/// towers of that same out-of-slice complex, so no in-slice 250 m tower exists
+/// to place; at most it can appear as a horizon silhouette.
 pub const CQ_SKYLINE: &[SkylineTower] = &[
     SkylineTower {
         osm_id: 1314075403,
@@ -346,6 +376,12 @@ pub const CQ_SKYLINE: &[SkylineTower] = &[
         tiers: 2,
     },
     SkylineTower {
+        osm_id: 486221602,
+        label: "新华国际 / Xinhua",
+        height_m: 238.6,
+        tiers: 2,
+    },
+    SkylineTower {
         osm_id: 439938678,
         label: "金渝大厦 / Jinyu",
         height_m: 228.0,
@@ -364,6 +400,12 @@ pub const CQ_SKYLINE: &[SkylineTower] = &[
         tiers: 2,
     },
     SkylineTower {
+        osm_id: 412612147,
+        label: "大都会东方广场 / Daduhui",
+        height_m: 144.7,
+        tiers: 2,
+    },
+    SkylineTower {
         osm_id: 230583760,
         label: "凯悦解放碑 / Hyatt",
         height_m: 137.0,
@@ -376,6 +418,59 @@ pub fn skyline_tower(osm_id: Option<u64>) -> Option<&'static SkylineTower> {
     let id = osm_id?;
     CQ_SKYLINE.iter().find(|tower| tower.osm_id == id)
 }
+
+/// One verified street of the 解放碑 cross, in real metres.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StreetRef {
+    pub name: &'static str,
+    /// Carriageway width in metres (kerb to kerb).
+    pub width_m: f32,
+    /// Centreline bearing in degrees clockwise from north, when the reference
+    /// records one.
+    pub bearing_deg: Option<f32>,
+}
+
+/// The 解放碑 street cross, verified against the survey brief.
+///
+/// The cross sits ~30 degrees off the north-south grid, which is why the square
+/// reads as a diamond in the city plan. Widths are the real carriageways: the
+/// two 30 m arterials (民族路 / 邹容路) frame the monument, the 22 m pair
+/// (民权路 / 八一路) and the 16-24 m streets close the ring.
+pub const CQ_STREETS: &[StreetRef] = &[
+    StreetRef {
+        name: "民族路",
+        width_m: 30.0,
+        bearing_deg: Some(22.5),
+    },
+    StreetRef {
+        name: "邹容路",
+        width_m: 30.0,
+        bearing_deg: Some(75.0),
+    },
+    StreetRef {
+        name: "民权路",
+        width_m: 22.0,
+        bearing_deg: Some(215.0),
+    },
+    StreetRef {
+        name: "八一路",
+        width_m: 22.0,
+        bearing_deg: Some(170.0),
+    },
+    StreetRef {
+        name: "民生路",
+        width_m: 16.0,
+        bearing_deg: None,
+    },
+    StreetRef {
+        name: "五一路",
+        width_m: 24.0,
+        bearing_deg: None,
+    },
+];
+
+/// Rotation of the street cross against the slice grid, degrees.
+pub const STREET_CROSS_ROTATION_DEG: f32 = 30.0;
 
 /// Distance from the monument plaza centre, metres.
 fn distance_from_monument(row: &LotRow) -> f32 {
@@ -517,6 +612,17 @@ pub fn family_of_tag(tag: FacadeMaterial) -> Option<usize> {
 /// is tiled/board-concrete retail; mid-rise parcels mix office grids, infill
 /// tiles and concrete. The hash keeps the mix stable across rebuilds.
 pub fn facade_family(row: &LotRow) -> usize {
+    // Landmark palettes: WFC #b0cbda glass, 英利 #c3d2d8, WTC #8fa3ad granite,
+    // 新华 #b9c3c6/#4a5a63, 时代 #cfc7b6, 大都会 #c9b6a6/#7a4a42.
+    if let Some(osm_id) = row.osm_id {
+        match osm_id {
+            1314075403 => return 3,                       // curtain glass
+            704026256 | 64902246 | 486221602 => return 2, // office grid / granite
+            412612144 => return 6,                        // concrete tile (warm beige)
+            412612147 => return 5,                        // rect facade tiles (sand / terracotta)
+            _ => {}
+        }
+    }
     let height = lot_height(row);
     let d = distance_from_monument(row);
     // Chunk-local ids are stable for the committed document and spread the mix
@@ -569,29 +675,36 @@ pub fn ground_mesh() -> CpuMesh {
             [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]],
         );
     }
-    let ribbon_y = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap_or(0.0) + PLAZA_PAVEMENT_LIFT_M;
-    // Spawn axis: a paved ribbon from the plaza to the ridge street, plus a
-    // slightly darker plaza apron under the monument.
-    for (x0, z0, x1, z1) in [
-        (MONUMENT_X - 7.0, 640.0, MONUMENT_X + 7.0, MONUMENT_Z - 22.0),
-        (
-            MONUMENT_X - 7.0,
-            MONUMENT_Z - 22.0,
-            MONUMENT_X + 7.0,
-            MONUMENT_Z + 30.0,
-        ),
-    ] {
-        push_quad(
-            &mut verts,
-            &mut indices,
+    // Verified 解放碑 deck: 106 m east-west by 102 m north-south at 249 m ASL,
+    // raised 2 cm over the chunk plate so the paving reads as its own surface.
+    let deck_y =
+        chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap_or(PLAZA_DECK_Y) + PLAZA_PAVEMENT_LIFT_M;
+    push_quad(
+        &mut verts,
+        &mut indices,
+        [
             [
-                [x0, ribbon_y, z0],
-                [x1, ribbon_y, z0],
-                [x1, ribbon_y, z1],
-                [x0, ribbon_y, z1],
+                MONUMENT_X - PLAZA_SIZE_X_M * 0.5,
+                deck_y,
+                MONUMENT_Z - PLAZA_SIZE_Z_M * 0.5,
             ],
-        );
-    }
+            [
+                MONUMENT_X + PLAZA_SIZE_X_M * 0.5,
+                deck_y,
+                MONUMENT_Z - PLAZA_SIZE_Z_M * 0.5,
+            ],
+            [
+                MONUMENT_X + PLAZA_SIZE_X_M * 0.5,
+                deck_y,
+                MONUMENT_Z + PLAZA_SIZE_Z_M * 0.5,
+            ],
+            [
+                MONUMENT_X - PLAZA_SIZE_X_M * 0.5,
+                deck_y,
+                MONUMENT_Z + PLAZA_SIZE_Z_M * 0.5,
+            ],
+        ],
+    );
     // Catch plate under the whole slice so a fall never leaves the world.
     push_quad(
         &mut verts,
@@ -1940,11 +2053,11 @@ mod tests {
             eye.y,
             spawn.y
         );
-        // 15-20 m from the monument, never on the plinth or a stair cheek.
+        // 12-15 m from the shaft, never on the plinth or a stair cheek.
         let to_monument = Vec2::new(MONUMENT_X - spawn.x, MONUMENT_Z - spawn.z);
         let distance = to_monument.length();
         assert!(
-            (15.0..=20.0).contains(&distance),
+            (12.0..=15.0).contains(&distance),
             "spawn is {distance:.1} m from the monument"
         );
         assert!(
@@ -2015,6 +2128,117 @@ mod tests {
             "tallest roof {} did not clear 400 m",
             highest_parcel_roof()
         );
+    }
+
+    #[test]
+    fn slice_is_one_unit_to_one_metre() {
+        // Grid and envelope: no scale factor anywhere.
+        assert_eq!(CQ_CHUNK_SIZE_M, 128.0);
+        assert_eq!(CQ_SIZE_X_M, f32::from(CQ_CHUNKS_X) * CQ_CHUNK_SIZE_M);
+        assert_eq!(CQ_SIZE_Z_M, f32::from(CQ_CHUNKS_Z) * CQ_CHUNK_SIZE_M);
+        // Verified 解放碑 square: 106 m east-west by 102 m north-south, deck at
+        // 249 m ASL (81 m above the 168 m river datum).
+        assert_eq!(PLAZA_SIZE_X_M, 106.0);
+        assert_eq!(PLAZA_SIZE_Z_M, 102.0);
+        assert!((PLAZA_DECK_Y + CQ_RIVER_DATUM_M - 249.0).abs() < 0.01);
+        let ground = chunk_ground_y(MONUMENT_X, MONUMENT_Z).expect("plaza chunk");
+        assert!(
+            (ground - PLAZA_DECK_Y).abs() < 1e-3,
+            "plaza ground {ground} is not the verified deck {PLAZA_DECK_Y}"
+        );
+        let deck_y = PLAZA_DECK_Y + PLAZA_PAVEMENT_LIFT_M;
+        let (mut min, mut max) = (Vec2::splat(f32::INFINITY), Vec2::splat(f32::NEG_INFINITY));
+        for vertex in &ground_mesh().verts {
+            if (vertex.pos[1] - deck_y).abs() < 1e-4 {
+                let xz = Vec2::new(vertex.pos[0], vertex.pos[2]);
+                min = min.min(xz);
+                max = max.max(xz);
+            }
+        }
+        assert!(
+            (max.x - min.x - 106.0).abs() < 0.01,
+            "plaza deck is {:.2} m wide",
+            max.x - min.x
+        );
+        assert!(
+            (max.y - min.y - 102.0).abs() < 0.01,
+            "plaza deck is {:.2} m deep",
+            max.y - min.y
+        );
+        // Monument: 27.5 m from the deck to the weather vane, no fudge.
+        let top = monument_meshes()
+            .iter()
+            .flat_map(|(mesh, _, _, _)| mesh.verts.iter())
+            .map(|vertex| vertex.pos[1])
+            .fold(f32::NEG_INFINITY, f32::max);
+        assert!(
+            (top - (ground + MONUMENT_HEIGHT_M)).abs() < 0.05,
+            "monument top {top} is not {:.1} m above {ground}",
+            MONUMENT_HEIGHT_M
+        );
+        // Street cross: verified carriageways, 30 degrees off the grid.
+        let width = |name: &str| {
+            CQ_STREETS
+                .iter()
+                .find(|street| street.name == name)
+                .map(|street| street.width_m)
+        };
+        assert_eq!(width("民族路"), Some(30.0));
+        assert_eq!(width("邹容路"), Some(30.0));
+        assert_eq!(width("民权路"), Some(22.0));
+        assert_eq!(width("八一路"), Some(22.0));
+        assert_eq!(width("民生路"), Some(16.0));
+        assert_eq!(width("五一路"), Some(24.0));
+        assert_eq!(STREET_CROSS_ROTATION_DEG, 30.0);
+        for street in CQ_STREETS {
+            assert!(
+                (16.0..=30.0).contains(&street.width_m),
+                "{} is {} m",
+                street.name,
+                street.width_m
+            );
+            if let Some(bearing) = street.bearing_deg {
+                assert!((0.0..360.0).contains(&bearing));
+            }
+        }
+    }
+
+    #[test]
+    fn skyline_bearings_match_the_survey() {
+        // (osm id, distance m, bearing deg) from the verified tower table.
+        let expected = [
+            (1314075403_u64, 215.0_f32, 22.0_f32), // WFC
+            (704026256, 239.0, 229.0),             // 英利
+            (64902246, 245.0, 286.0),              // WTC
+            (412612144, 104.0, 357.0),             // 时代广场
+            (412612147, 200.0, 78.0),              // 大都会
+            (486221602, 160.0, 201.0),             // 新华国际
+        ];
+        for (osm_id, distance, bearing) in expected {
+            let row = lots()
+                .chunks
+                .iter()
+                .flat_map(|chunk| chunk.lots.iter())
+                .find(|row| row.osm_id == Some(osm_id))
+                .unwrap_or_else(|| panic!("tower {osm_id} is not in the slice"));
+            let dx = row.center[0] - MONUMENT_X;
+            let dz = row.center[1] - MONUMENT_Z;
+            let d = (dx * dx + dz * dz).sqrt();
+            let b = dx.atan2(-dz).to_degrees().rem_euclid(360.0);
+            let bearing_diff = ((b - bearing + 180.0).rem_euclid(360.0) - 180.0).abs();
+            assert!(
+                (d - distance).abs() < 30.0,
+                "tower {osm_id} is {d:.0} m from the monument, expected {distance}"
+            );
+            assert!(
+                bearing_diff < 10.0,
+                "tower {osm_id} bears {b:.1} deg, expected {bearing}"
+            );
+            assert!(
+                skyline_tower(Some(osm_id)).is_some(),
+                "tower {osm_id} is not in the skyline table"
+            );
+        }
     }
 
     #[test]

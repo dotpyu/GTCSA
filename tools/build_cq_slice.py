@@ -13,7 +13,8 @@ Output (new files only, never an existing asset):
     assets/maps/chongqing_cbd/ATTRIBUTION.md     ODbL + Copernicus notices
 
 The slice is the brief's `0.55-0.7 km²` hero window over Jiefangbei and
-Hongyadong: 768 x 768 m = 0.59 km², aligned to the 128 m chunk grid (6 x 6).
+Hongyadong: 768 x 896 m = 0.69 km², aligned to the 128 m chunk grid (6 x 7).
+The extra southern row keeps 新华国际 and the whole 解放碑 square playable.
 
 Vertical datum: **river surface = 0 m**, i.e. every published `y` is the
 real-world elevation minus 168 m (the Yangtze/Jialing level at the confluence,
@@ -39,16 +40,67 @@ sys.path.insert(0, str(ROOT / "tools"))
 import city_pipeline  # noqa: E402
 
 #: Slice window in the geo layer's local ENU metres (aligned to 128 m chunks).
-WINDOW = {"x0": -512.0, "x1": 256.0, "z0": 512.0, "z1": 1280.0}
+#: `6 x 7` = 768 x 896 m: the extra southern row keeps 新华国际 (160 m S of the
+#: monument) and the whole 解放碑 square inside the playable window.
+WINDOW = {"x0": -512.0, "x1": 256.0, "z0": 512.0, "z1": 1408.0}
 #: Shift applied to every x/z so the slice starts at (0, 0): `x + 512`,
 #: `z - 512` for the window above.
 SHIFT_X_M = 512.0
 SHIFT_Z_M = -512.0
 #: Water-surface datum of the geo layer (metres above sea level).
 RIVER_DATUM_M = 168.0
+#: Copernicus GLO-30 is a surface model: the surrounding towers bias the plaza
+#: up to ~265 m ASL while the verified 解放碑 deck is 249 m ASL. Subtract a
+#: calibration that reaches this maximum above the dense CBD and fades out at
+#: the river, so the water/quay stays on the 168 m datum and the deck lands at
+#: `249 - 168 = 81 m` above the river. The metre scale is untouched.
+DSM_BIAS_M = 16.0
+#: Height above the river where the full surface-model bias is applied.
+DSM_BIAS_FULL_ABOVE_RIVER_M = 60.0
+
+
+def calibrated_y(elevation_asl_m: float) -> float:
+    """Slice metres above the river, corrected for the CBD surface-model bias."""
+    above = max(0.0, elevation_asl_m - RIVER_DATUM_M)
+    bias = DSM_BIAS_M * min(1.0, above / DSM_BIAS_FULL_ABOVE_RIVER_M)
+    return elevation_asl_m - RIVER_DATUM_M - bias
+
+
 CHUNK_M = 128.0
 CHUNKS_X = 6
-CHUNKS_Z = 6
+CHUNKS_Z = 7
+#: Verified 解放碑 square: 106 m E-W x 102 m N-S, centred on the monument.
+PLAZA_HALF_X_M = 53.0
+PLAZA_HALF_Z_M = 51.0
+#: Landmark footprints that physically frame the square (for example 时代广场
+#: on the north side) stay even when their podium edge touches the deck.
+SKYLINE_OSM_IDS = {
+    1314075403,  # WFC
+    704026256,   # 英利
+    64902246,    # WTC
+    412612151,   # Westin
+    486221602,   # 新华国际
+    439938678,   # 金渝
+    1309512033,  # 复星
+    412612144,   # 时代广场
+    412612147,   # 大都会
+    230583760,   # 凯悦
+}
+
+
+def obb_hits_plaza(cx: float, cz: float, hx: float, hz: float, yaw: float) -> bool:
+    """SAT test between a rotated footprint and the axis-aligned plaza square."""
+    ux = (math.cos(yaw), math.sin(yaw))
+    uz = (-math.sin(yaw), math.cos(yaw))
+    for ax in ((1.0, 0.0), (0.0, 1.0), ux, uz):
+        lot_r = hx * abs(ux[0] * ax[0] + ux[1] * ax[1]) + hz * abs(
+            uz[0] * ax[0] + uz[1] * ax[1]
+        )
+        lot_c = cx * ax[0] + cz * ax[1]
+        rect_r = PLAZA_HALF_X_M * abs(ax[0]) + PLAZA_HALF_Z_M * abs(ax[1])
+        if abs(lot_c) > lot_r + rect_r:
+            return False
+    return True
 
 DISTRICTS = {
     "hongyadong": {
@@ -147,7 +199,7 @@ def slice_metamap(source: dict, dem: Dem) -> tuple[dict, dict]:
             {
                 "id": new_id,
                 "name": node["name"],
-                "pos": [round(sx, 2), round(y - RIVER_DATUM_M, 2), round(sz, 2)],
+                "pos": [round(sx, 2), round(calibrated_y(y), 2), round(sz, 2)],
                 "junction_id": None,
                 "width_m": node.get("width_m", 4.0),
                 "lane_kind": node.get("lane_kind", "road"),
@@ -184,7 +236,7 @@ def slice_metamap(source: dict, dem: Dem) -> tuple[dict, dict]:
                 "speed_limit_mps": lane["speed_limit_mps"],
                 "is_tram_track": lane.get("is_tram_track", False),
                 "control_points": [
-                    [round(point[0] + SHIFT_X_M, 2), round(point[1] - RIVER_DATUM_M, 2), round(point[2] + SHIFT_Z_M, 2)]
+                    [round(point[0] + SHIFT_X_M, 2), round(calibrated_y(point[1]), 2), round(point[2] + SHIFT_Z_M, 2)]
                     for point in points
                 ],
                 "lane_kind": lane.get("lane_kind", "road"),
@@ -220,7 +272,7 @@ def slice_metamap(source: dict, dem: Dem) -> tuple[dict, dict]:
             {
                 "id": len(intersections),
                 "name": junction["name"],
-                "center": [round(sx, 2), round(y - RIVER_DATUM_M, 2), round(sz, 2)],
+                "center": [round(sx, 2), round(calibrated_y(y), 2), round(sz, 2)],
                 "radius_m": junction["radius_m"],
                 "incoming_lanes": incoming,
                 "outgoing_lanes": outgoing,
@@ -239,7 +291,7 @@ def slice_metamap(source: dict, dem: Dem) -> tuple[dict, dict]:
         parked.append(
             {
                 **spawn,
-                "pos": [round(sx, 2), round(y - RIVER_DATUM_M, 2), round(sz, 2)],
+                "pos": [round(sx, 2), round(calibrated_y(y), 2), round(sz, 2)],
             }
         )
 
@@ -261,7 +313,7 @@ def slice_metamap(source: dict, dem: Dem) -> tuple[dict, dict]:
                     "district": district_of((cx + 0.5) * CHUNK_M, (cz + 0.5) * CHUNK_M),
                     "lane_count": lanes_by_chunk.get((cx, cz), 0),
                     "building_lots": 0,
-                    "ground_y_m": None if ground is None else round(ground - RIVER_DATUM_M, 2),
+                    "ground_y_m": None if ground is None else round(calibrated_y(ground), 2),
                 }
             )
 
@@ -285,9 +337,11 @@ def slice_metamap(source: dict, dem: Dem) -> tuple[dict, dict]:
         "projection": {
             "crs": "EPSG:4326 -> slice-local metres, river = 0",
             "river_datum_m": RIVER_DATUM_M,
+            "dem_bias_m": DSM_BIAS_M,
+            "dem_bias_full_above_river_m": DSM_BIAS_FULL_ABOVE_RIVER_M,
             "x": "x_m = (lon - 106.575) * 96898.57 + 512",
             "z": "z_m = (29.571 - lat) * 110845.24 - 512",
-            "y": "y_m = elevation_m - 168.0",
+            "y": "y_m = elevation_m - 168 - bias(elevation_m), bias 0 at the river to 16 m above 60 m",
         },
     }
     census = {
@@ -356,15 +410,13 @@ def slice_lots(source: dict, dem: Dem) -> tuple[dict, dict]:
                     continue
                 seen_osm.add(osm_id)
             seen_footprints.add(footprint)
-            # 解放碑 plaza: drop any parcel whose *footprint* reaches the ring,
-            # not just parcels whose centre sits inside it.
+            # 解放碑 square: the verified 106 x 102 m deck stays clear. Landmarks
+            # that physically frame the square are kept; all other footprints are
+            # tested as rotated rectangles, not as oversized AABBs.
             sx, sz = x + SHIFT_X_M - 352.8, z + SHIFT_Z_M - 696.7
-            yaw = lot["yaw_rad"]
-            lx = sx * math.cos(yaw) + sz * math.sin(yaw)
-            lz = -sx * math.sin(yaw) + sz * math.cos(yaw)
-            ox = max(abs(lx) - lot["size"][0] * 0.5, 0.0)
-            oz = max(abs(lz) - lot["size"][1] * 0.5, 0.0)
-            if (ox * ox + oz * oz) ** 0.5 < 26.0:
+            if osm_id not in SKYLINE_OSM_IDS and obb_hits_plaza(
+                sx, sz, lot["size"][0] * 0.5, lot["size"][1] * 0.5, lot["yaw_rad"]
+            ):
                 continue
             if lot["archetype"] not in archetypes:
                 unknown.add(lot["archetype"])
@@ -384,7 +436,7 @@ def slice_lots(source: dict, dem: Dem) -> tuple[dict, dict]:
                     # median estimate is the only one the slice is allowed to
                     # re-profile into a real skyline (see `CQ_SKYLINE`).
                     "height_source": lot.get("height_source", "unknown"),
-                    "support_level_m": None if ground is None else round(ground - RIVER_DATUM_M, 1),
+                    "support_level_m": None if ground is None else round(calibrated_y(ground), 1),
                     "name": lot.get("name", ""),
                     "osm_id": osm_id,
                 }
@@ -530,6 +582,13 @@ def main(argv: list[str] | None = None) -> int:
         "chunks_x": CHUNKS_X,
         "chunks_z": CHUNKS_Z,
         "river_datum_m": RIVER_DATUM_M,
+        "dem_bias_m": DSM_BIAS_M,
+        "plaza": {
+            "width_m": PLAZA_HALF_X_M * 2.0,
+            "depth_m": PLAZA_HALF_Z_M * 2.0,
+            "deck_asl_m": 249.0,
+            "center": [352.8, 696.7],
+        },
         "districts": DISTRICTS,
         "landmarks": landmarks,
         "census": {**metro, **lcensus},

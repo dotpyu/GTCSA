@@ -40,7 +40,7 @@ class SliceDocumentTest(unittest.TestCase):
         self.assertEqual(meta["schema_version"], 3)
         self.assertEqual(meta["chunk_size_m"], 128.0)
         coords = {(chunk["coord"]["cx"], chunk["coord"]["cz"]) for chunk in meta["chunks"]}
-        self.assertEqual(coords, {(cx, cz) for cx in range(6) for cz in range(6)})
+        self.assertEqual(coords, {(cx, cz) for cx in range(6) for cz in range(7)})
         districts = {chunk["district"] for chunk in meta["chunks"]}
         self.assertTrue(districts <= DISTRICTS, districts)
         self.assertGreater(len(meta["nodes"]), 100)
@@ -73,7 +73,7 @@ class SliceDocumentTest(unittest.TestCase):
     def test_lots_are_chunk_local(self):
         lots = load(SLICE / "building_lots.json")
         self.assertEqual(lots["chunk_size_m"], 128.0)
-        self.assertEqual(len(lots["chunks"]), 36)
+        self.assertEqual(len(lots["chunks"]), 42)
         total = 0
         known = {row["id"] for row in lots["archetypes"]}
         for chunk in lots["chunks"]:
@@ -96,7 +96,7 @@ class SliceDocumentTest(unittest.TestCase):
         self.assertIn('include_str!("../../../../assets/maps/chongqing_cbd/metamap.json")', source)
         self.assertIn('include_str!("../../../../assets/maps/chongqing_cbd/building_lots.json")', source)
         self.assertIn("pub const CQ_CHUNKS_X: i16 = 6;", source)
-        self.assertIn("pub const CQ_CHUNKS_Z: i16 = 6;", source)
+        self.assertIn("pub const CQ_CHUNKS_Z: i16 = 7;", source)
         self.assertIn("pub const CQ_RIVER_DATUM_M: f32 = 168.0;", source)
         for landmark in load(SLICE / "slice.json")["landmarks"]:
             self.assertIn(landmark["id"], source)

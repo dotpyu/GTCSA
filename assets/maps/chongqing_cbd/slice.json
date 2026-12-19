@@ -7,17 +7,27 @@
   "x0": -512.0,
   "x1": 256.0,
   "z0": 512.0,
-  "z1": 1280.0
+  "z1": 1408.0
  },
  "shift_m": {
   "x": 512.0,
   "z": -512.0
  },
- "area_km2": 0.59,
+ "area_km2": 0.688,
  "chunk_size_m": 128.0,
  "chunks_x": 6,
- "chunks_z": 6,
+ "chunks_z": 7,
  "river_datum_m": 168.0,
+ "dem_bias_m": 16.0,
+ "plaza": {
+  "width_m": 106.0,
+  "depth_m": 102.0,
+  "deck_asl_m": 249.0,
+  "center": [
+   352.8,
+   696.7
+  ]
+ },
  "districts": {
   "hongyadong": {
    "label": "Hongyadong",
@@ -69,23 +79,24 @@
   }
  ],
  "census": {
-  "nodes": 292,
-  "lanes": 565,
+  "nodes": 315,
+  "lanes": 610,
   "bridge_lanes": 43,
-  "tunnel_lanes": 72,
-  "intersections": 58,
+  "tunnel_lanes": 93,
+  "intersections": 68,
   "parked_vehicles": 2,
-  "lane_length_m": 27717.0,
-  "lots": 115,
-  "chunks_with_lots": 30,
+  "lane_length_m": 30897.6,
+  "lots": 139,
+  "chunks_with_lots": 36,
   "archetypes": [
    "alley_shophouse",
+   "elevated_flyover_pylon",
    "glass_curtain_wall_tower",
    "mid_rise_residential",
    "neon_cyber_arcade"
   ],
-  "support_min_m": 50.4,
-  "support_max_m": 154.6
+  "support_min_m": 37.0,
+  "support_max_m": 138.6
  },
  "licences": {
   "osm": "ODbL-1.0, © OpenStreetMap contributors",
