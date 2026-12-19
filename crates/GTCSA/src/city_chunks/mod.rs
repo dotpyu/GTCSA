@@ -92,6 +92,15 @@ pub struct LotRow {
     pub yaw_rad: f32,
     pub floors: u16,
     pub height_m: f32,
+    /// Source OSM way id. Only the Chongqing slice carries it (the HK document
+    /// has no such field), and it is how the skyline table keys real towers.
+    #[serde(default)]
+    pub osm_id: Option<u64>,
+    /// How the slice derived `height_m`: `osm_height`, `osm_levels` or
+    /// `district_median_estimate`. Only the estimate may be re-profiled by the
+    /// Chongqing skyline (HK rows leave it absent).
+    #[serde(default)]
+    pub height_source: Option<String>,
 }
 
 impl LotRow {
@@ -829,12 +838,17 @@ impl HkCityMap {
     /// beyond it, so the far field is exactly one draw call per chunk.
     pub fn append_world_draws(&self, out: &mut Vec<DrawCmd>) {
         // One draw for the street-level paving, visible out to the building
-        // horizon so the expansion never reads as buildings over void.
+        // horizon so the expansion never reads as buildings over void. The slice
+        // tints its paving down so the plaza does not blow out at golden hour.
         out.push(DrawCmd {
             mesh_id: self.ground_mesh_id,
             material_id: self.ground_material,
             model: Mat4::IDENTITY,
-            tint: Vec3::ONE,
+            tint: if geography_cq::active() {
+                Vec3::new(0.58, 0.56, 0.53)
+            } else {
+                Vec3::ONE
+            },
             snow_weight: 0.0,
             cast_shadow: false,
         });
@@ -894,11 +908,19 @@ impl HkCityMap {
             cast_shadow: false,
         });
         for chunk in &self.chunks {
-            let model = Mat4::from_translation(Vec3::new(
-                chunk.cx as f32 * CITY_CHUNK_SIZE_M,
-                0.0,
-                chunk.cz as f32 * CITY_CHUNK_SIZE_M,
-            ));
+            // HK chunk meshes are chunk-local, so the draw is translated to the
+            // chunk origin. The slice builds its massing directly in world
+            // coordinates, so translating again would move every tower off its
+            // parcel (and off the map).
+            let model = if geography_cq::active() {
+                Mat4::IDENTITY
+            } else {
+                Mat4::from_translation(Vec3::new(
+                    chunk.cx as f32 * CITY_CHUNK_SIZE_M,
+                    0.0,
+                    chunk.cz as f32 * CITY_CHUNK_SIZE_M,
+                ))
+            };
             for batch in &chunk.high_batches {
                 out.push(DrawCmd {
                     mesh_id: batch.mesh_id,
@@ -993,13 +1015,13 @@ pub fn surface_sources() -> Vec<SurfaceSource> {
 /// The four C1 hero chunks are not uploaded: they remain authored geometry.
 pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
     let facade_materials = if geography_cq::active() {
-        let mut ids = Vec::new();
-        for family in [
-            "cq_stained_concrete",
-            "cq_old_tiles",
-            "cq_office_grid",
-            "cq_curtain_glass",
-        ] {
+        // Families in `geography_cq::FACADE_FAMILIES` order, then the paving
+        // family as the last slot (the ground plate and the HLOD both index it).
+        let mut ids = Vec::with_capacity(geography_cq::FACADE_FAMILIES.len() + 1);
+        for (family, (fallback, rough, metallic)) in geography_cq::FACADE_FAMILIES
+            .iter()
+            .zip(geography_cq::FACADE_FALLBACKS)
+        {
             let dir =
                 crate::runtime_paths::asset_path(format!("maps/chongqing_cbd/textures/{family}"));
             let material = PbrMaterial::from_dir_streaming(
@@ -1007,14 +1029,35 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
                 &renderer.ctx.queue,
                 &renderer.mat_layout,
                 Some(&dir),
-                Vec3::new(0.74, 0.72, 0.66),
-                0.82,
-                0.05,
+                fallback,
+                rough,
+                metallic,
                 LOW_MIP_SIZE,
             );
             ids.push(renderer.add_streaming_material(material));
         }
-        println!("[materials] chongqing facades registered: {}", ids.len());
+        let (fallback, rough, metallic) = geography_cq::GROUND_FALLBACK;
+        let dir = crate::runtime_paths::asset_path(format!(
+            "maps/chongqing_cbd/textures/{}",
+            geography_cq::CQ_GROUND_FAMILY
+        ));
+        ids.push(
+            renderer.add_streaming_material(PbrMaterial::from_dir_streaming(
+                &renderer.ctx.device,
+                &renderer.ctx.queue,
+                &renderer.mat_layout,
+                Some(&dir),
+                fallback,
+                rough,
+                metallic,
+                LOW_MIP_SIZE,
+            )),
+        );
+        println!(
+            "[materials] chongqing facades registered: {} ({} facades + paving)",
+            ids.len(),
+            geography_cq::FACADE_FAMILIES.len()
+        );
         ids
     } else {
         let mut materials = Vec::with_capacity(FacadeMaterial::ALL.len());
@@ -1038,7 +1081,12 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
             .collect::<Vec<_>>()
     };
 
-    let atlas_material = {
+    let atlas_material = if geography_cq::active() {
+        // The slice HLOD samples its per-facade UVs with one medium office-grid
+        // family instead of the 4x4 Hong Kong atlas, whose cells are authored
+        // for HK and turned the far skyline into pale noise.
+        facade_materials[2]
+    } else {
         let material = PbrMaterial::from_dir_or_solid(
             &renderer.ctx.device,
             &renderer.ctx.queue,
@@ -1115,12 +1163,27 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
                 .expect("add_mesh_with_lods registers the batch ladder");
             group.lod2 = group.lod1;
             group.lod2_is_hlod = false;
-            group.d1 = CITY_BATCH_LOD1_DIST;
-            group.d2 = CITY_HIGH_DETAIL_DIST;
-            group.max_dist = CITY_HIGH_DETAIL_DIST;
+            // The slice keeps its real facade families out to its own detail
+            // radius (landmarks are 100-260 m from the plaza); HK keeps 130 m.
+            let detail_dist = if geography_cq::active() {
+                geography_cq::CQ_HIGH_DETAIL_DIST
+            } else {
+                CITY_HIGH_DETAIL_DIST
+            };
+            group.d1 = if geography_cq::active() {
+                (CITY_BATCH_LOD1_DIST / CITY_HIGH_DETAIL_DIST * detail_dist).max(48.0)
+            } else {
+                CITY_BATCH_LOD1_DIST
+            };
+            group.d2 = detail_dist;
+            group.max_dist = detail_dist;
             renderer.set_lod_group(lod0, group);
             high_batches.push(HkBatchDraw {
-                material_id: facade_materials[batch.material.index() % facade_materials.len()],
+                material_id: if geography_cq::active() {
+                    geography_cq::material_index_for_tag(batch.material, &facade_materials)
+                } else {
+                    facade_materials[batch.material.index() % facade_materials.len()]
+                },
                 mesh_id: lod0,
             });
         }
@@ -1133,10 +1196,13 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
             Some(&plan.mesh.hlod),
             true,
         );
-        renderer.set_lod_group(
-            hlod_mesh_id,
-            hlod_lod_group(empty_mesh, hlod_mesh_id, plan.mesh.aabb),
-        );
+        let mut hlod_group = hlod_lod_group(empty_mesh, hlod_mesh_id, plan.mesh.aabb);
+        if geography_cq::active() {
+            // The far HLOD takes over exactly where the slice's high batches end.
+            hlod_group.d1 = geography_cq::CQ_HIGH_DETAIL_DIST;
+            hlod_group.d2 = geography_cq::CQ_HIGH_DETAIL_DIST;
+        }
+        renderer.set_lod_group(hlod_mesh_id, hlod_group);
 
         stats.chunks += 1;
         stats.lots += plan.lot_count;
@@ -1218,66 +1284,84 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
         id
     };
 
-    // v0.2.4 corridor ribbons: asphalt, paving, curb and bridge, each with its
-    // own committed facade/road material.
-    let street_meshes = district_plan::compile().street.build_meshes();
-    // v0.2.5: every minimap-only lane (including the Rumsey flyover) merges
-    // into the same four categories, so the generated network adds at most
-    // four submissions to the street list.
-    let generated_meshes = generated_road_meshes();
-    stats.road_tris = generated_meshes.tri_count();
-    let mut street_draws = Vec::new();
-    for (label, mesh, material) in [
-        (
-            "hk_v024_street_asphalt",
-            &street_meshes.asphalt,
-            FacadeMaterial::WetHkAsphalt,
-        ),
-        (
-            "hk_v024_street_paving",
-            &street_meshes.paving,
-            FacadeMaterial::SidewalkPavingBlocks,
-        ),
-        (
-            "hk_v024_street_curb",
-            &street_meshes.curb,
-            FacadeMaterial::GraniteRetainingWall,
-        ),
-        (
-            "hk_v024_street_bridge",
-            &street_meshes.bridge,
-            FacadeMaterial::CorrugatedRollShutter,
-        ),
-        (
-            "hk_v025_roads_asphalt",
-            &generated_meshes.asphalt,
-            FacadeMaterial::WetHkAsphalt,
-        ),
-        (
-            "hk_v025_roads_paving",
-            &generated_meshes.paving,
-            FacadeMaterial::SidewalkPavingBlocks,
-        ),
-        (
-            "hk_v025_roads_curb",
-            &generated_meshes.curb,
-            FacadeMaterial::GraniteRetainingWall,
-        ),
-        (
-            "hk_v025_roads_bridge",
-            &generated_meshes.bridge,
-            FacadeMaterial::CorrugatedRollShutter,
-        ),
-    ] {
-        if mesh.indices.is_empty() {
-            continue;
-        }
-        let mesh_id = renderer.add_mesh(GpuMesh::from_cpu(&renderer.ctx.device, label, mesh));
-        street_draws.push((
-            mesh_id,
-            facade_materials[material.index() % facade_materials.len()],
-        ));
+    // Second city scene: same pre-sunset hour as the HK map, no snow haze, and
+    // the slice's longer mist bands so the 200-340 m towers are not washed into
+    // the sky. Gated on the active map; `--tod` still overrides the hour.
+    if geography_cq::active() {
+        renderer.weather.time_of_day = geography_cq::SCENE_TIME_OF_DAY;
+        renderer.weather.snow_intensity = 0.0;
+        renderer.set_atmosphere(geography_cq::scene_atmosphere());
     }
+
+    // v0.2.4 corridor ribbons: asphalt, paving, curb and bridge, each with its
+    // own committed facade/road material. The slice builds none of them: the HK
+    // plan and road graph live in HK coordinates and used to draw a pale
+    // sidewalk grid across the Jiefangbei plaza, so the slice keeps only its own
+    // ground plate until a CQ road mesher lands.
+    #[cfg_attr(not(test), allow(unused_mut))]
+    let mut street_draws = if geography_cq::active() {
+        Vec::new()
+    } else {
+        let street_meshes = district_plan::compile().street.build_meshes();
+        // v0.2.5: every minimap-only lane (including the Rumsey flyover) merges
+        // into the same four categories, so the generated network adds at most
+        // four submissions to the street list.
+        let generated_meshes = generated_road_meshes();
+        stats.road_tris = generated_meshes.tri_count();
+        let mut draws = Vec::new();
+        for (label, mesh, material) in [
+            (
+                "hk_v024_street_asphalt",
+                &street_meshes.asphalt,
+                FacadeMaterial::WetHkAsphalt,
+            ),
+            (
+                "hk_v024_street_paving",
+                &street_meshes.paving,
+                FacadeMaterial::SidewalkPavingBlocks,
+            ),
+            (
+                "hk_v024_street_curb",
+                &street_meshes.curb,
+                FacadeMaterial::GraniteRetainingWall,
+            ),
+            (
+                "hk_v024_street_bridge",
+                &street_meshes.bridge,
+                FacadeMaterial::CorrugatedRollShutter,
+            ),
+            (
+                "hk_v025_roads_asphalt",
+                &generated_meshes.asphalt,
+                FacadeMaterial::WetHkAsphalt,
+            ),
+            (
+                "hk_v025_roads_paving",
+                &generated_meshes.paving,
+                FacadeMaterial::SidewalkPavingBlocks,
+            ),
+            (
+                "hk_v025_roads_curb",
+                &generated_meshes.curb,
+                FacadeMaterial::GraniteRetainingWall,
+            ),
+            (
+                "hk_v025_roads_bridge",
+                &generated_meshes.bridge,
+                FacadeMaterial::CorrugatedRollShutter,
+            ),
+        ] {
+            if mesh.indices.is_empty() {
+                continue;
+            }
+            let mesh_id = renderer.add_mesh(GpuMesh::from_cpu(&renderer.ctx.device, label, mesh));
+            draws.push((
+                mesh_id,
+                facade_materials[material.index() % facade_materials.len()],
+            ));
+        }
+        draws
+    };
 
     // v0.2.6 W1 pilot block: test-build verification only.  A release binary
     // keeps exactly the four shipped street submissions and never uploads it.
@@ -1378,8 +1462,11 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
         );
     }
 
-    let ground_material =
-        facade_materials[FacadeMaterial::SidewalkPavingBlocks.index() % facade_materials.len()];
+    let ground_material = if geography_cq::active() {
+        geography_cq::ground_material_index(&facade_materials)
+    } else {
+        facade_materials[FacadeMaterial::SidewalkPavingBlocks.index() % facade_materials.len()]
+    };
     let landmark_draws = if geography_cq::active() {
         geography_cq::monument_meshes()
             .into_iter()

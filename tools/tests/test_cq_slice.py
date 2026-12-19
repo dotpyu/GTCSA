@@ -116,6 +116,50 @@ class SliceDocumentTest(unittest.TestCase):
         self.assertFalse({lane["district"] for lane in meta["lanes"]} & hk)
         self.assertFalse({chunk["district"] for chunk in meta["chunks"]} & hk)
 
+    def test_every_parcel_is_a_single_footprint(self):
+        """The merged geo layer lists each building twice; the slice must not.
+
+        Duplicate rows compiled into two coplanar shells per parcel, which is
+        what made the block read as pale double-lit slabs.
+        """
+        document = load(SLICE / "building_lots.json")
+        seen: set[tuple] = set()
+        seen_osm: set[int] = set()
+        for chunk in document["chunks"]:
+            for lot in chunk["lots"]:
+                key = (
+                    lot["osm_id"],
+                    round(lot["center"][0], 1),
+                    round(lot["center"][1], 1),
+                )
+                if lot["osm_id"] is None:
+                    key = (
+                        None,
+                        round(lot["center"][0], 2),
+                        round(lot["center"][1], 2),
+                        round(lot["yaw_rad"], 4),
+                    )
+                else:
+                    # One OSM feature is one parcel, even when the merged layer
+                    # repeats it with a swapped size pair or 1 cm of jitter.
+                    self.assertNotIn(lot["osm_id"], seen_osm, f"duplicate osm_id {lot['osm_id']}")
+                    seen_osm.add(lot["osm_id"])
+                self.assertNotIn(key, seen, f"duplicate parcel {key}")
+                seen.add(key)
+
+    def test_heights_keep_their_provenance(self):
+        """Only estimated heights may be re-profiled into a skyline in Rust."""
+        document = load(SLICE / "building_lots.json")
+        allowed = {"osm_height", "osm_levels", "district_median_estimate"}
+        counts: dict[str, int] = {}
+        for chunk in document["chunks"]:
+            for lot in chunk["lots"]:
+                source = lot.get("height_source")
+                self.assertIn(source, allowed, f"lot {lot['id']} has {source!r}")
+                counts[source] = counts.get(source, 0) + 1
+        self.assertGreater(counts.get("district_median_estimate", 0), 0)
+        self.assertGreater(counts.get("osm_height", 0), 0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

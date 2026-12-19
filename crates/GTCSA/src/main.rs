@@ -1083,7 +1083,7 @@ impl GameApp {
             // old capture default.
             let position = cam_pos_ovr.unwrap_or_else(|| {
                 if crate::city_chunks::geography_cq::active() {
-                    crate::city_chunks::geography_cq::spawn_pose()
+                    crate::city_chunks::geography_cq::spawn_eye()
                 } else {
                     Vec3::new(0.0, 1.7, -36.0)
                 }
@@ -6868,8 +6868,17 @@ impl GameApp {
             return false;
         };
 
-        let third_person =
-            self.player.camera_mode != CameraMode::FirstPerson || self.show_player_in_screenshot;
+        // Slice captures hide the player body unless `--show-player` asks for
+        // it: the CQ spawn camera sits at the player's eye and the third-person
+        // body would otherwise fill the frame from the inside. Hong Kong capture
+        // behaviour is unchanged.
+        let cq_capture =
+            self.screenshot_path.is_some() && crate::city_chunks::geography_cq::active();
+        let third_person = if cq_capture {
+            self.show_player_in_screenshot
+        } else {
+            self.player.camera_mode != CameraMode::FirstPerson || self.show_player_in_screenshot
+        };
         // v0.2.3 chase camera while driving: spring-damped, aligns behind the
         // velocity vector after 1.1 s and widens the FOV with speed.
         let mut chase_fov: Option<f32> = None;

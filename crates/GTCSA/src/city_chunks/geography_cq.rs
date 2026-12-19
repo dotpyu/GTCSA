@@ -34,9 +34,9 @@ use glam::{Vec2, Vec3};
 
 use engine_render::mesh::{CpuMesh, Vertex};
 
-use crate::city_chunks::archetypes::{self, Archetype, LotSpec};
+use crate::city_chunks::archetypes::{self, Archetype, FacadeMaterial, LotSpec};
 use crate::city_chunks::{
-    BuildingLotsDocument, CityChunkPlan, ExpansionCollider, ExpansionColliderKind,
+    BuildingLotsDocument, CityChunkPlan, ExpansionCollider, ExpansionColliderKind, LotRow,
 };
 use crate::metamap::schema::{CityMetaMap, DistrictId};
 
@@ -60,9 +60,9 @@ pub const CQ_RIVER_DATUM_M: f32 = 168.0;
 
 /// South-west corner; `y = -8` keeps quay geometry under the river plane.
 pub const CQ_BOUNDS_MIN: Vec3 = Vec3::new(0.0, -8.0, 0.0);
-/// North-east corner; `y = 170` covers the tallest ridge towers and the
-/// DSM ridge line (338 m real).
-pub const CQ_BOUNDS_MAX: Vec3 = Vec3::new(768.0, 170.0, 768.0);
+/// North-east corner. `y = 480` covers the tallest measured ridge tower
+/// (WFC, 339 m above a 110 m ground) plus the monument.
+pub const CQ_BOUNDS_MAX: Vec3 = Vec3::new(768.0, 480.0, 768.0);
 
 /// Embedded slice road graph (`tools/build_cq_slice.py`).
 const CQ_METAMAP_JSON: &str = include_str!("../../../../assets/maps/chongqing_cbd/metamap.json");
@@ -244,32 +244,293 @@ pub fn chunk_ground_y(x: f32, z: f32) -> Option<f32> {
     low.is_finite().then_some(low)
 }
 
-/// Player start: the road node nearest the Jiefangbei monument, eye height above
-/// its measured ground so the first frame lands on the ridge grid.
+/// Height of the plaza pavement above the chunk plate (the ground ribbon in
+/// [`ground_mesh`]). The spawn stands exactly on it.
+pub const PLAZA_PAVEMENT_LIFT_M: f32 = 0.02;
+/// Eye height above the feet, matching the player controller.
+pub const EYE_HEIGHT_M: f32 = 1.70;
+/// Player start distance from the monument centre (the brief's 15-20 m ring).
+pub const SPAWN_DISTANCE_M: f32 = 18.0;
+
+/// Player start, i.e. the **feet** position the controller receives.
+///
+/// The slice opens on the plaza pavement 18 m south of the monument, inside the
+/// clear ring and outside every building/plinth collider, looking north at the
+/// shaft (the yaw is set from the monument in `main`).
 pub fn spawn_pose() -> Vec3 {
-    // The slice opens on the plaza ring, looking at the monument (see main).
     let ground = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap_or(0.0);
+    let feet = ground + PLAZA_PAVEMENT_LIFT_M;
     match std::env::var("GTCSA_CQ_VIEW").as_deref() {
-        Ok("monument-3q") => Vec3::new(MONUMENT_X - 12.0, ground + 1.7, MONUMENT_Z + 19.0),
-        _ => Vec3::new(MONUMENT_X, ground + 1.7, MONUMENT_Z + 22.0),
+        Ok("monument-3q") => Vec3::new(MONUMENT_X - 11.0, feet, MONUMENT_Z + 15.0),
+        _ => Vec3::new(MONUMENT_X, feet, MONUMENT_Z + SPAWN_DISTANCE_M),
     }
 }
 
-/// Lifts one compiled chunk mesh so it stands on the chunk's ground.
-fn translate_mesh(mesh: &mut crate::city_chunks::archetypes::ChunkMesh, dy: f32) {
-    if dy == 0.0 {
-        return;
+/// Eye position of [`spawn_pose`], used by the default capture camera.
+pub fn spawn_eye() -> Vec3 {
+    spawn_pose() + Vec3::Y * EYE_HEIGHT_M
+}
+
+/// Slice scene hour, matching the HK map's pre-sunset 17.8 so the towers are
+/// lit with long warm light instead of a washed-out noon sky. `--tod` overrides.
+pub const SCENE_TIME_OF_DAY: f32 = 17.9;
+
+/// Distance the slice keeps its real facade families before switching a chunk
+/// to the single far HLOD material. HK switches at 130 m, which is inside the
+/// Jiefangbei block; the slice's landmarks sit 100-260 m from the plaza.
+pub const CQ_HIGH_DETAIL_DIST: f32 = 260.0;
+
+/// Mist bands for the slice.
+///
+/// The HK default saturates by 97 m, which flattened the 200-340 m towers into
+/// the sky. The slice keeps the near field clear to 40 m, reaches 45 % at the
+/// 220 m band edge and full haze at 700 m, so the skyline silhouette survives
+/// the 200-500 m distance the plaza looks across.
+pub fn scene_atmosphere() -> engine_render::AtmosphereSettings {
+    engine_render::AtmosphereSettings {
+        band_edges_m: [40.0, 220.0, 700.0],
+        max_mix: 0.45,
     }
-    for batch in &mut mesh.high_batches {
-        for vertex in &mut batch.mesh.verts {
-            vertex.pos[1] += dy;
-        }
+}
+
+// ---------------------------------------------------------------------------
+// Skyline: measured landmark heights, the podium ring and facade families
+// ---------------------------------------------------------------------------
+
+/// One measured tower of the Jiefangbei skyline.
+///
+/// Heights are the roof-above-grade figures from the OSM `height` tag, checked
+/// against published building heights. They replace the uniform
+/// `district_median_estimate` parcel heights around the plaza; a separate
+/// research pass is still verifying the full tower table, so only towers whose
+/// footprint is inside this slice and whose height is confirmed appear here.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SkylineTower {
+    pub osm_id: u64,
+    pub label: &'static str,
+    /// Roof height above the parcel's grade, in metres.
+    pub height_m: f32,
+    /// Stacked setback tiers over the same footprint (1 = plain slab).
+    pub tiers: u8,
+}
+
+/// Verified in-slice towers, tallest first.
+///
+/// `来福士广场` (Raffles City) is **not** here: its towers are 354.5 m and sit at
+/// Chaotianmen, ~1.2 km north-east of the plaza and outside this 768 m slice.
+/// The 250 m figure in circulation belongs to the T2/T3S/T4S/T5/T6 towers of
+/// that same out-of-slice complex, so no in-slice 250 m tower exists to place.
+pub const CQ_SKYLINE: &[SkylineTower] = &[
+    SkylineTower {
+        osm_id: 1314075403,
+        label: "重庆环球金融中心 / WFC",
+        height_m: 339.0,
+        tiers: 3,
+    },
+    SkylineTower {
+        osm_id: 704026256,
+        label: "英利国际购物中心 / Yingli",
+        height_m: 288.0,
+        tiers: 3,
+    },
+    SkylineTower {
+        osm_id: 64902246,
+        label: "重庆世界贸易中心 / WTC",
+        height_m: 262.0,
+        tiers: 3,
+    },
+    SkylineTower {
+        osm_id: 412612151,
+        label: "解放碑威斯汀酒店 / Westin",
+        height_m: 245.0,
+        tiers: 2,
+    },
+    SkylineTower {
+        osm_id: 439938678,
+        label: "金渝大厦 / Jinyu",
+        height_m: 228.0,
+        tiers: 2,
+    },
+    SkylineTower {
+        osm_id: 1309512033,
+        label: "复星国际中心 / Fosun",
+        height_m: 213.0,
+        tiers: 3,
+    },
+    SkylineTower {
+        osm_id: 412612144,
+        label: "重庆时代广场 / Times Square",
+        height_m: 195.0,
+        tiers: 2,
+    },
+    SkylineTower {
+        osm_id: 230583760,
+        label: "凯悦解放碑 / Hyatt",
+        height_m: 137.0,
+        tiers: 2,
+    },
+];
+
+/// Measured tower for a parcel's OSM feature, if the skyline table knows it.
+pub fn skyline_tower(osm_id: Option<u64>) -> Option<&'static SkylineTower> {
+    let id = osm_id?;
+    CQ_SKYLINE.iter().find(|tower| tower.osm_id == id)
+}
+
+/// Distance from the monument plaza centre, metres.
+fn distance_from_monument(row: &LotRow) -> f32 {
+    ((row.center[0] - MONUMENT_X).powi(2) + (row.center[1] - MONUMENT_Z).powi(2)).sqrt()
+}
+
+/// Stable per-parcel hash so a regenerated document keeps the same massing.
+fn lot_hash(row: &LotRow) -> u32 {
+    let mut x = row
+        .osm_id
+        .unwrap_or(u64::from(row.id))
+        .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+        ^ (u64::from(row.id) << 32)
+        ^ (row.center[0].to_bits() as u64);
+    x ^= x >> 30;
+    x = x.wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    x ^= x >> 27;
+    (x >> 32) as u32
+}
+
+/// Skyline profile for a parcel whose OSM row carries no measured height.
+///
+/// The plaza ring stays low (retail podiums 16-36 m), the next band steps up to
+/// offices (42-84 m), and the outer ridges reach 48-148 m, so the massing
+/// around 解放碑 stops reading as one uniform cap.
+fn estimated_height(row: &LotRow) -> f32 {
+    let d = distance_from_monument(row);
+    let h = lot_hash(row);
+    if d <= 95.0 {
+        // Podium malls ring the square: two to eight storeys, so the plaza stays
+        // open and the landmark towers rise behind them.
+        12.0 + (h % 5) as f32 * 4.0
+    } else if d <= 170.0 {
+        42.0 + (h % 7) as f32 * 7.0
+    } else if d <= 280.0 {
+        68.0 + (h % 9) as f32 * 10.0
+    } else {
+        48.0 + (h % 8) as f32 * 11.0
     }
-    for vertex in &mut mesh.hlod.verts {
-        vertex.pos[1] += dy;
+}
+
+/// Effective roof height of a parcel above its grade.
+///
+/// Measured heights (`osm_height` / `osm_levels`) and the verified skyline table
+/// win; only `district_median_estimate` parcels are re-profiled into bands.
+pub fn lot_height(row: &LotRow) -> f32 {
+    if let Some(tower) = skyline_tower(row.osm_id) {
+        return tower.height_m;
     }
-    mesh.aabb.min.y += dy;
-    mesh.aabb.max.y += dy;
+    let measured = matches!(
+        row.height_source.as_deref(),
+        Some("osm_height") | Some("osm_levels")
+    );
+    if measured {
+        row.height_m.max(3.0)
+    } else {
+        estimated_height(row).max(3.0)
+    }
+}
+
+/// Number of stacked setback tiers used for a parcel's massing.
+pub fn lot_tiers(row: &LotRow) -> u8 {
+    if let Some(tower) = skyline_tower(row.osm_id) {
+        return tower.tiers.clamp(1, 3);
+    }
+    let height = lot_height(row);
+    if height >= 150.0 {
+        3
+    } else if height >= 90.0 {
+        2
+    } else {
+        1
+    }
+}
+
+/// CC0 facade families registered for the slice, in material-registration order.
+///
+/// `build_hk_city_map` registers exactly these directories as the first seven
+/// Chongqing materials, so the batch tag → family contract (see [`facade_tag`])
+/// stays explicit. `cq_stained_concrete` is deliberately absent: the manifest
+/// scopes it to roof decks and soffits, not elevations.
+pub const FACADE_FAMILIES: [&str; 7] = [
+    "cq_board_concrete",
+    "cq_old_tiles",
+    "cq_office_grid",
+    "cq_curtain_glass",
+    "cq_glass_warm_night",
+    "ph_rect_facade_tiles",
+    "ph_concrete_tile_facade",
+];
+
+/// Paving family used by the plaza plate and the slice ground.
+pub const CQ_GROUND_FAMILY: &str = "cq_paving_hex";
+
+/// Declared fallback albedo, roughness and metallic of each facade family,
+/// copied from `map_sources/chongqing/textures/textures_manifest.json` so an
+/// absent pack still shades as the family it stands for.
+pub const FACADE_FALLBACKS: [(Vec3, f32, f32); 7] = [
+    (Vec3::new(0.55, 0.54, 0.51), 0.72, 0.0),
+    (Vec3::new(0.30, 0.30, 0.29), 0.55, 0.05),
+    (Vec3::new(0.34, 0.36, 0.37), 0.28, 0.35),
+    (Vec3::new(0.30, 0.38, 0.40), 0.18, 0.55),
+    (Vec3::new(0.30, 0.29, 0.26), 0.22, 0.30),
+    (Vec3::new(0.40, 0.38, 0.34), 0.58, 0.03),
+    (Vec3::new(0.45, 0.44, 0.41), 0.62, 0.02),
+];
+
+/// Ground paving fallback (hex paving stones).
+pub const GROUND_FALLBACK: (Vec3, f32, f32) = (Vec3::new(0.42, 0.41, 0.39), 0.66, 0.0);
+
+/// Batch tag used for each facade family.
+///
+/// `TerrazzoPodiumStone` is deliberately **not** one of these: it is the podium
+/// sentinel, so family 6 must borrow `CorrugatedRollShutter` instead of
+/// colliding with the podium tag.
+const FAMILY_TAGS: [FacadeMaterial; 7] = [
+    FacadeMaterial::CurtainGlassModern,
+    FacadeMaterial::CurtainGlassWarm,
+    FacadeMaterial::OfficeConcreteGrid,
+    FacadeMaterial::BrutalistBoardConcrete,
+    FacadeMaterial::HkMosaicTileTeal,
+    FacadeMaterial::HkMosaicTileCream,
+    FacadeMaterial::CorrugatedRollShutter,
+];
+
+/// Batch tag whose material slot selects facade family `family`.
+pub const fn facade_tag(family: usize) -> FacadeMaterial {
+    FAMILY_TAGS[family % FAMILY_TAGS.len()]
+}
+
+/// Facade family a batch tag stands for, or `None` for the podium tag.
+pub fn family_of_tag(tag: FacadeMaterial) -> Option<usize> {
+    FAMILY_TAGS.iter().position(|candidate| *candidate == tag)
+}
+
+/// Facade family used by one parcel.
+///
+/// Towers >= 150 m are glass (curtain wall or warm lit offices); the plaza ring
+/// is tiled/board-concrete retail; mid-rise parcels mix office grids, infill
+/// tiles and concrete. The hash keeps the mix stable across rebuilds.
+pub fn facade_family(row: &LotRow) -> usize {
+    let height = lot_height(row);
+    let d = distance_from_monument(row);
+    // Chunk-local ids are stable for the committed document and spread the mix
+    // evenly; the hash only breaks ties on the glass families.
+    let pick = row.id as usize;
+    if height >= 150.0 {
+        [3, 4][(pick + (lot_hash(row) as usize & 1)) % 2]
+    } else if d <= 95.0 {
+        [0, 6, 1, 0][pick % 4]
+    } else if height >= 90.0 {
+        [2, 5, 3][pick % 3]
+    } else {
+        [0, 5, 6, 2, 1][pick % 5]
+    }
 }
 
 /// Flat ground plate per chunk at that chunk's measured `ground_y_m`.
@@ -286,11 +547,14 @@ pub fn ground_mesh() -> CpuMesh {
             verts.push(Vertex {
                 pos,
                 normal: [0.0, 1.0, 0.0],
-                uv: [(pos[0] / 8.0) % 1.0, (pos[2] / 8.0) % 1.0],
+                uv: [pos[0] / 8.0, pos[2] / 8.0],
                 tangent: [1.0, 0.0, 0.0, 1.0],
             });
         }
-        indices.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+        // Counter-clockwise seen from above so the plate faces +Y (the renderer
+        // culls back faces; the naive XZ order faces down and left the slice
+        // floor invisible).
+        indices.extend_from_slice(&[base, base + 2, base + 1, base, base + 3, base + 2]);
     };
     for chunk in &metamap().chunks {
         let x0 = f32::from(chunk.coord.cx) * CQ_CHUNK_SIZE_M;
@@ -305,7 +569,7 @@ pub fn ground_mesh() -> CpuMesh {
             [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]],
         );
     }
-    let ribbon_y = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap_or(0.0) + 0.12;
+    let ribbon_y = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap_or(0.0) + PLAZA_PAVEMENT_LIFT_M;
     // Spawn axis: a paved ribbon from the plaza to the ridge street, plus a
     // slightly darker plaza apron under the monument.
     for (x0, z0, x1, z1) in [
@@ -366,8 +630,9 @@ pub fn expansion_colliders() -> Vec<ExpansionCollider> {
             }
             // Oriented parcels get the inscribed box so the street grid stays
             // walkable; the visual shell is the full rotated footprint.
+            let height = lot_height(row).max(3.0);
             let inset = row.size[0].min(row.size[1]) * 0.5;
-            let half = Vec3::new(inset, row.height_m * 0.5, inset);
+            let half = Vec3::new(inset, height * 0.5, inset);
             let ground = chunk_ground_y(row.center[0], row.center[1]).unwrap_or(0.0);
             out.push(ExpansionCollider {
                 center: Vec3::new(row.center[0], ground + half.y, row.center[1]),
@@ -376,7 +641,8 @@ pub fn expansion_colliders() -> Vec<ExpansionCollider> {
             });
         }
     }
-    // Monument plinth (steps + base block) and shaft, plus the plaza plate.
+    // Monument plinth (steps + base block) and shaft. The plaza pavement itself
+    // is the chunk ground collider, so there is no raised plate to spawn inside.
     let ground = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap_or(0.0);
     out.push(ExpansionCollider {
         center: Vec3::new(MONUMENT_X, ground + 1.62, MONUMENT_Z),
@@ -388,11 +654,6 @@ pub fn expansion_colliders() -> Vec<ExpansionCollider> {
         half: Vec3::new(2.55, MONUMENT_HEIGHT_M * 0.5, 2.55),
         kind: ExpansionColliderKind::Building,
     });
-    out.push(ExpansionCollider {
-        center: Vec3::new(MONUMENT_X, ground + 0.15, MONUMENT_Z),
-        half: Vec3::new(MONUMENT_PLAZA_R_M, 0.15, MONUMENT_PLAZA_R_M),
-        kind: ExpansionColliderKind::Ground,
-    });
     out
 }
 
@@ -402,10 +663,11 @@ pub fn lot_aabbs() -> Vec<engine_core::Aabb> {
     let mut out = Vec::new();
     for chunk in &lots().chunks {
         for row in &chunk.lots {
+            let height = lot_height(row).max(3.0);
             let ground = chunk_ground_y(row.center[0], row.center[1]).unwrap_or(0.0);
             out.push(engine_core::Aabb::from_center_half(
-                Vec3::new(row.center[0], ground + row.height_m * 0.5, row.center[1]),
-                Vec3::new(row.size[0] * 0.5, row.height_m * 0.5, row.size[1] * 0.5),
+                Vec3::new(row.center[0], ground + height * 0.5, row.center[1]),
+                Vec3::new(row.size[0] * 0.5, height * 0.5, row.size[1] * 0.5),
             ));
         }
     }
@@ -1074,10 +1336,18 @@ fn repair_winding(mesh: &mut CpuMesh) {
 }
 
 /// One closed parcel box: four walls plus a roof cap, wound outward, with
-/// facade UVs scaled per floor (3.2 m) along the wall and in height.
-fn push_parcel(out: &mut CpuMesh, center: [f32; 2], half: (f32, f32), yaw: f32, y0: f32, y1: f32) {
+/// per-floor facade UVs (3.2 m) vertically and `tile_m`-wide bays horizontally.
+fn push_parcel(
+    out: &mut CpuMesh,
+    center: [f32; 2],
+    half: (f32, f32),
+    yaw: f32,
+    y0: f32,
+    y1: f32,
+    tile_m: f32,
+) {
     const FLOOR_M: f32 = 3.2;
-    const BAY_M: f32 = 8.0;
+    let bay = tile_m.max(1.0);
     let (sin, cos) = yaw.sin_cos();
     let at = |sx: f32, sz: f32, y: f32| {
         Vec3::new(
@@ -1152,7 +1422,7 @@ fn push_parcel(out: &mut CpuMesh, center: [f32; 2], half: (f32, f32), yaw: f32, 
             Vec3::new(a.x, y1, a.z),
             n,
             0.0,
-            len / BAY_M,
+            len / bay,
             out,
         );
     }
@@ -1165,19 +1435,102 @@ fn push_parcel(out: &mut CpuMesh, center: [f32; 2], half: (f32, f32), yaw: f32, 
         out.verts.push(Vertex {
             pos: pos.into(),
             normal: [0.0, 1.0, 0.0],
-            uv: [(pos.x / BAY_M) % 1.0, (pos.z / BAY_M) % 1.0],
+            uv: [pos.x / bay, pos.z / bay],
             tangent: [1.0, 0.0, 0.0, 1.0],
         });
     }
+    // Roof cap, wound +Y like the ground plate so it survives back-face culling.
     out.indices
-        .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+        .extend_from_slice(&[base, base + 2, base + 1, base, base + 3, base + 2]);
 }
+
+/// Footprint scale and height share of each setback tier (1-3 tiers).
+const TIER_SCALES: [[f32; 3]; 3] = [[1.0, 0.78, 0.58], [1.0, 0.78, 0.58], [1.0, 0.68, 0.52]];
+const TIER_SHARES: [[f32; 3]; 3] = [[1.0, 0.0, 0.0], [0.68, 0.32, 0.0], [0.55, 0.30, 0.15]];
+
+/// One parcel as a stack of setback tiers: each tier keeps the parcel's yaw but
+/// steps its footprint in, so landmark towers get a real crown instead of one
+/// extruded cap. The top of the last tier is exactly `y0 + height`.
+fn push_tower(
+    out: &mut CpuMesh,
+    center: [f32; 2],
+    half: (f32, f32),
+    yaw: f32,
+    y0: f32,
+    height: f32,
+    tiers: u8,
+    tile_m: f32,
+) {
+    let tiers = tiers.clamp(1, 3) as usize;
+    let scales = TIER_SCALES[tiers - 1];
+    let shares = TIER_SHARES[tiers - 1];
+    let mut base_y = y0;
+    for tier in 0..tiers {
+        let top_y = if tier + 1 == tiers {
+            y0 + height
+        } else {
+            base_y + height * shares[tier]
+        };
+        if top_y > base_y + 0.05 {
+            push_parcel(
+                out,
+                center,
+                (half.0 * scales[tier], half.1 * scales[tier]),
+                yaw,
+                base_y,
+                top_y,
+                tile_m,
+            );
+        }
+        base_y = top_y;
+    }
+}
+
+/// Appends `src` to `dst`, rebasing indices. Used for the far HLOD, which must
+/// carry every facade family instead of only the first batch.
+fn merge_meshes(dst: &mut CpuMesh, src: &CpuMesh) {
+    let base = dst.verts.len() as u32;
+    dst.verts.extend(src.verts.iter().copied());
+    dst.indices
+        .extend(src.indices.iter().map(|index| index + base));
+}
+
+/// Paving material index for the CQ material table (registered last).
+pub fn ground_material_index(facade_materials: &[usize]) -> usize {
+    *facade_materials
+        .last()
+        .expect("chongqing facade materials must include the paving family")
+}
+
+/// Material slot a batch tag resolves to in the CQ material table.
+///
+/// The slice tags massing batches with [`facade_tag`] (family 0-7) and keeps the
+/// podium tag (`TerrazzoPodiumStone`); this maps both onto the nine registered
+/// CQ materials instead of the HK `% len` contract.
+pub fn material_index_for_tag(tag: FacadeMaterial, facade_materials: &[usize]) -> usize {
+    let slot = if tag == FacadeMaterial::TerrazzoPodiumStone {
+        PODIUM_FAMILY
+    } else {
+        family_of_tag(tag).unwrap_or(0)
+    };
+    facade_materials[slot.min(facade_materials.len() - 1)]
+}
+
+/// Facade family used by the 4.2 m podium band (dark stone cladding).
+pub const PODIUM_FAMILY: usize = 1;
+
+/// Physical metre width of one texture tile, per facade family.
+pub const FACADE_TILE_M: [f32; 7] = [3.0, 2.0, 4.0, 4.0, 4.0, 3.0, 3.0];
 
 /// Compiles every non-empty slice chunk through the C2 mesher, without a GPU.
 ///
 /// This is the same `build_chunk_mesh_with_content` the HK city build calls, so
 /// a slice that compiles here is geometrically valid for the render path; it
 /// says nothing about streaming or the HK-specific hero/seam overlays.
+///
+/// Unlike HK, the slice emits up to one batch per CC0 facade family (plus the
+/// podium band), and the far HLOD is the union of all of them so distant chunks
+/// keep the full silhouette instead of only the first batch.
 pub fn chunk_plans() -> Vec<CityChunkPlan> {
     lots()
         .chunks
@@ -1194,36 +1547,44 @@ pub fn chunk_plans() -> Vec<CityChunkPlan> {
                         size: Vec2::from(row.size),
                         yaw_rad: row.yaw_rad,
                         floors: row.floors,
-                        height_m: row.height_m,
+                        height_m: lot_height(row),
                     })
                 })
                 .collect();
             if specs.is_empty() {
                 return None;
             }
-            // The archetype build supplies a valid AABB; its geometry is replaced
-            // by footprint-only massing so CQ never inherits HK crowns, floor
-            // bands or ornaments.
+            // The archetype build supplies a validated chunk mesh; its geometry
+            // is replaced by footprint-only massing so CQ never inherits HK
+            // crowns, floor bands or ornaments.
             let mut mesh =
                 archetypes::build_chunk_mesh_with_content(chunk.cx, chunk.cz, &specs, &[], false);
             mesh.high_batches.clear();
-            let mut massing = CpuMesh {
-                verts: Vec::new(),
-                indices: Vec::new(),
-            };
+            let mut families: Vec<CpuMesh> = (0..FACADE_FAMILIES.len())
+                .map(|_| CpuMesh {
+                    verts: Vec::new(),
+                    indices: Vec::new(),
+                })
+                .collect();
             let mut podium = CpuMesh {
                 verts: Vec::new(),
                 indices: Vec::new(),
             };
             for row in &chunk.lots {
                 let ground = chunk_ground_y(row.center[0], row.center[1]).unwrap_or(0.0);
-                push_parcel(
-                    &mut massing,
+                let height = lot_height(row).max(3.0);
+                let family = facade_family(row);
+                push_tower(
+                    &mut families[family],
                     row.center,
                     (row.size[0] * 0.5, row.size[1] * 0.5),
                     row.yaw_rad,
                     ground - 0.05,
-                    ground + row.height_m.max(3.0),
+                    // The 5 cm sink is added back so the roof lands exactly on
+                    // `ground + lot_height`, which the massing tests compare.
+                    height + 0.05,
+                    lot_tiers(row),
+                    FACADE_TILE_M[family],
                 );
                 push_parcel(
                     &mut podium,
@@ -1232,26 +1593,46 @@ pub fn chunk_plans() -> Vec<CityChunkPlan> {
                     row.yaw_rad,
                     ground - 0.1,
                     ground + 4.2,
+                    FACADE_TILE_M[PODIUM_FAMILY],
                 );
             }
-            if !massing.indices.is_empty() {
+            let mut hlod = CpuMesh {
+                verts: Vec::new(),
+                indices: Vec::new(),
+            };
+            for (family, mut family_mesh) in families.into_iter().enumerate() {
+                if family_mesh.indices.is_empty() {
+                    continue;
+                }
+                repair_winding(&mut family_mesh);
+                merge_meshes(&mut hlod, &family_mesh);
                 mesh.high_batches.push(archetypes::ChunkBatch {
-                    material: archetypes::FacadeMaterial::BrutalistBoardConcrete,
-                    mesh: massing,
+                    material: facade_tag(family),
+                    mesh: family_mesh,
                 });
             }
             if !podium.indices.is_empty() {
+                repair_winding(&mut podium);
+                merge_meshes(&mut hlod, &podium);
                 mesh.high_batches.push(archetypes::ChunkBatch {
-                    material: archetypes::FacadeMaterial::TerrazzoPodiumStone,
+                    material: FacadeMaterial::TerrazzoPodiumStone,
                     mesh: podium,
                 });
             }
-            for batch in &mut mesh.high_batches {
-                repair_winding(&mut batch.mesh);
+            if hlod.verts.is_empty() {
+                return None;
             }
-            if let Some(batch) = mesh.high_batches.first() {
-                mesh.hlod = batch.mesh.clone();
+            // The archetype AABB describes the HK archetypes, not this massing, so
+            // recompute it from the geometry the HLOD actually draws.
+            let mut min = Vec3::splat(f32::INFINITY);
+            let mut max = Vec3::splat(f32::NEG_INFINITY);
+            for vertex in &hlod.verts {
+                let pos = Vec3::from(vertex.pos);
+                min = min.min(pos);
+                max = max.max(pos);
             }
+            mesh.aabb = engine_core::Aabb { min, max };
+            mesh.hlod = hlod;
             Some(CityChunkPlan {
                 cx: chunk.cx,
                 cz: chunk.cz,
@@ -1277,13 +1658,13 @@ pub fn massing_top() -> f32 {
     top
 }
 
-/// Tallest parcel roof in the slice (ground + height), the massing bound.
+/// Tallest parcel roof in the slice (ground + effective height), the massing bound.
 pub fn highest_parcel_roof() -> f32 {
     let mut top = f32::NEG_INFINITY;
     for chunk in &lots().chunks {
         for row in &chunk.lots {
             let ground = chunk_ground_y(row.center[0], row.center[1]).unwrap_or(0.0);
-            top = top.max(ground + row.height_m.max(3.0));
+            top = top.max(ground + lot_height(row).max(3.0));
         }
     }
     top
@@ -1542,19 +1923,213 @@ mod tests {
     }
 
     #[test]
-    fn spawn_stands_on_the_plate() {
+    fn spawn_stands_on_the_plaza_and_faces_the_monument() {
         let spawn = spawn_pose();
+        let eye = spawn_eye();
         let ground = chunk_ground_y(spawn.x, spawn.z).expect("spawn chunk");
+        // Feet on the pavement, eye exactly 1.7 m above them.
         assert!(
-            spawn.y >= ground + 1.0,
-            "spawn eye {} is not above plate {}",
+            (spawn.y - (ground + PLAZA_PAVEMENT_LIFT_M)).abs() < 1e-3,
+            "spawn feet {} are not on the pavement {}",
             spawn.y,
-            ground
+            ground + PLAZA_PAVEMENT_LIFT_M
         );
+        assert!(
+            (eye.y - spawn.y - EYE_HEIGHT_M).abs() < 1e-4,
+            "eye {} is not 1.7 m above feet {}",
+            eye.y,
+            spawn.y
+        );
+        // 15-20 m from the monument, never on the plinth or a stair cheek.
+        let to_monument = Vec2::new(MONUMENT_X - spawn.x, MONUMENT_Z - spawn.z);
+        let distance = to_monument.length();
+        assert!(
+            (15.0..=20.0).contains(&distance),
+            "spawn is {distance:.1} m from the monument"
+        );
+        assert!(
+            distance > 3.30 + 0.8 + 0.45,
+            "spawn {distance:.2} m is inside the plinth/stair envelope"
+        );
+        // Facing: the controller yaw 0 looks down -Z, so the monument's bearing
+        // must be (0, -1) within a hundredth of a unit.
+        let forward = Vec2::new(0.0, -1.0);
+        let aim = to_monument.normalize();
+        assert!(
+            forward.dot(aim) > 0.999,
+            "spawn does not face the monument: forward {forward:?} aim {aim:?}"
+        );
+        // Clear of every building collider expanded by a 0.45 m player radius.
+        for collider in expansion_colliders() {
+            if collider.kind != ExpansionColliderKind::Building {
+                continue;
+            }
+            let dx = (spawn.x - collider.center.x).abs() - collider.half.x - 0.45;
+            let dz = (spawn.z - collider.center.z).abs() - collider.half.z - 0.45;
+            let dy = spawn.y - (collider.center.y + collider.half.y);
+            assert!(
+                dx > 0.0 || dz > 0.0 || dy > 0.45,
+                "spawn is inside a collider at {:?}",
+                collider.center
+            );
+        }
         assert!(
             bounds_contain(spawn),
             "spawn {spawn:?} is outside the slice"
         );
+    }
+
+    #[test]
+    fn skyline_uses_the_verified_landmark_heights() {
+        let mut tallest: Option<(f32, u64)> = None;
+        for chunk in lots().chunks.iter() {
+            for row in chunk.lots.iter() {
+                if let Some(osm_id) = row.osm_id {
+                    if let Some(tower) = skyline_tower(Some(osm_id)) {
+                        assert!(
+                            (lot_height(row) - tower.height_m).abs() < 0.01,
+                            "{} is {:.1} m, skyline says {:.1}",
+                            tower.label,
+                            lot_height(row),
+                            tower.height_m
+                        );
+                        if tallest.map(|(h, _)| tower.height_m > h).unwrap_or(true) {
+                            tallest = Some((tower.height_m, osm_id));
+                        }
+                    }
+                }
+            }
+        }
+        let (height, osm_id) = tallest.expect("no skyline tower has a footprint");
+        assert_eq!(
+            osm_id, 1314075403,
+            "WFC should be the tallest in-slice tower"
+        );
+        assert!(
+            (height - 339.0).abs() < 0.01,
+            "WFC height {height} is not the verified 339 m"
+        );
+        // Landmark roof tops must dominate the old uniform 38.4 m cap.
+        assert!(
+            highest_parcel_roof() > 400.0,
+            "tallest roof {} did not clear 400 m",
+            highest_parcel_roof()
+        );
+    }
+
+    #[test]
+    fn estimated_parcels_are_no_longer_one_uniform_cap() {
+        let mut heights = std::collections::BTreeMap::new();
+        for chunk in lots().chunks.iter() {
+            for row in chunk.lots.iter() {
+                if row.height_source.as_deref() == Some("district_median_estimate") {
+                    let h = (lot_height(row) * 10.0).round() as i32;
+                    *heights.entry(h).or_insert(0usize) += 1;
+                }
+            }
+        }
+        assert!(
+            heights.len() >= 12,
+            "only {} distinct estimated heights",
+            heights.len()
+        );
+        // The 38.4 m default must no longer dominate the estimated parcels.
+        let uniform = heights
+            .iter()
+            .filter(|(h, _)| (**h - 384).abs() <= 1)
+            .map(|(_, count)| *count)
+            .sum::<usize>();
+        assert!(
+            uniform < 20,
+            "{uniform} estimated parcels still sit on the 38.4 m default"
+        );
+    }
+
+    #[test]
+    fn plaza_ring_stays_a_low_podium_band() {
+        for chunk in lots().chunks.iter() {
+            for row in chunk.lots.iter() {
+                let d = ((row.center[0] - MONUMENT_X).powi(2)
+                    + (row.center[1] - MONUMENT_Z).powi(2))
+                .sqrt();
+                if d <= 95.0 {
+                    assert!(
+                        lot_height(row) <= 32.0,
+                        "lot {} at {d:.0} m is {:.0} m, not a podium",
+                        row.id,
+                        lot_height(row)
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn landmark_towers_step_their_setbacks_inward() {
+        // A three-tier 339 m tower on a 40 x 40 m footprint must step in twice:
+        // the roof band is much narrower than the base band.
+        let mut mesh = CpuMesh {
+            verts: Vec::new(),
+            indices: Vec::new(),
+        };
+        push_tower(&mut mesh, [0.0, 0.0], (20.0, 20.0), 0.0, 0.0, 339.0, 3, 4.0);
+        let mut width_at: std::collections::BTreeMap<i32, f32> = std::collections::BTreeMap::new();
+        let mut top = f32::NEG_INFINITY;
+        for vertex in &mesh.verts {
+            let level = (vertex.pos[1] * 100.0).round() as i32;
+            let width = vertex.pos[0].abs();
+            let entry = width_at.entry(level).or_insert(0.0);
+            *entry = entry.max(width);
+            top = top.max(vertex.pos[1]);
+        }
+        assert!((top - 339.0).abs() < 0.01, "tower top {top}");
+        let base = *width_at.values().next().expect("base level");
+        let crown = *width_at.values().last().expect("crown level");
+        assert!(
+            (base - 20.0).abs() < 0.01,
+            "base half width {base} is not the parcel"
+        );
+        assert!(
+            crown < base * 0.65,
+            "crown half width {crown} does not step in from {base}"
+        );
+        let distinct = width_at
+            .values()
+            .map(|w| (w * 10.0).round() as i32)
+            .collect::<std::collections::BTreeSet<_>>();
+        assert!(
+            distinct.len() >= 3,
+            "only {} distinct tier widths",
+            distinct.len()
+        );
+    }
+
+    #[test]
+    fn every_facade_family_carries_geometry() {
+        let mut seen = std::collections::BTreeSet::new();
+        for plan in chunk_plans() {
+            for batch in &plan.mesh.high_batches {
+                if batch.material == FacadeMaterial::TerrazzoPodiumStone {
+                    continue;
+                }
+                let family = family_of_tag(batch.material).unwrap_or_else(|| {
+                    panic!("massing tag {} is not a facade family", batch.material.id())
+                });
+                seen.insert(family);
+            }
+        }
+        assert_eq!(
+            seen.len(),
+            FACADE_FAMILIES.len(),
+            "only {} of {} CC0 facade families are used: {seen:?}",
+            seen.len(),
+            FACADE_FAMILIES.len()
+        );
+        for (family, (rgb, rough, metallic)) in FACADE_FALLBACKS.iter().enumerate() {
+            assert!(rgb.is_finite() && (0.0..=1.0).contains(rough));
+            assert!((0.0..=1.0).contains(metallic));
+            assert_eq!(family_of_tag(facade_tag(family)), Some(family));
+        }
     }
 
     #[test]
@@ -1658,7 +2233,7 @@ mod tests {
                 bad += archetypes::outward_winding_errors(&batch.mesh);
             }
         }
-        assert!(tris > 3_000, "only {tris} triangles compiled");
+        assert!(tris > 2_500, "only {tris} triangles compiled");
         assert_eq!(
             bad, 0,
             "{bad} backface-culled (inward-winding) triangles in the slice"
@@ -1687,9 +2262,14 @@ mod tests {
         let filled = chunk_plans()
             .iter()
             .flat_map(|p| p.mesh.high_batches.iter())
-            .filter(|b| b.material == archetypes::FacadeMaterial::BrutalistBoardConcrete)
+            .filter(|b| b.material != archetypes::FacadeMaterial::TerrazzoPodiumStone)
+            .map(|b| (b.material.index(), b.mesh.verts.len()))
+            .filter(|(_, verts)| *verts > 0)
             .count();
-        assert!(filled > 10, "only {filled} chunks carry parcel fill");
+        assert!(
+            filled > 20,
+            "only {filled} facade batches carry parcel fill"
+        );
     }
 
     #[test]
@@ -1700,9 +2280,14 @@ mod tests {
             (top - roof).abs() < 0.05,
             "massing top {top} vs tallest roof {roof}"
         );
+        assert!(
+            top <= CQ_BOUNDS_MAX.y,
+            "massing top {top} escapes the slice envelope {}",
+            CQ_BOUNDS_MAX.y
+        );
         for plan in chunk_plans() {
             assert!(
-                plan.mesh.high_batches.len() <= 2,
+                plan.mesh.high_batches.len() <= 1 + FACADE_FAMILIES.len(),
                 "chunk ({},{}) has stray batches",
                 plan.cx,
                 plan.cz

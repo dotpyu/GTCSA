@@ -11,7 +11,7 @@
   ],
   "max": [
    768.0,
-   170.0,
+   480.0,
    768.0
   ],
   "chunk_size_m": 128.0,
@@ -24853,7 +24853,7 @@
    },
    "district": "hongyadong",
    "lane_count": 15,
-   "building_lots": 4,
+   "building_lots": 2,
    "ground_y_m": 36.5
   },
   {
@@ -24863,7 +24863,7 @@
    },
    "district": "jialing_riverside",
    "lane_count": 27,
-   "building_lots": 3,
+   "building_lots": 2,
    "ground_y_m": 48.4
   },
   {
@@ -24883,7 +24883,7 @@
    },
    "district": "hongyadong",
    "lane_count": 94,
-   "building_lots": 6,
+   "building_lots": 3,
    "ground_y_m": 53.3
   },
   {
@@ -24893,7 +24893,7 @@
    },
    "district": "hongyadong",
    "lane_count": 39,
-   "building_lots": 6,
+   "building_lots": 3,
    "ground_y_m": 81.5
   },
   {
@@ -24903,7 +24903,7 @@
    },
    "district": "hongyadong",
    "lane_count": 17,
-   "building_lots": 14,
+   "building_lots": 7,
    "ground_y_m": 82.6
   },
   {
@@ -24913,7 +24913,7 @@
    },
    "district": "hongyadong",
    "lane_count": 26,
-   "building_lots": 18,
+   "building_lots": 9,
    "ground_y_m": 129.3
   },
   {
@@ -24923,7 +24923,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 16,
-   "building_lots": 4,
+   "building_lots": 2,
    "ground_y_m": 93.0
   },
   {
@@ -24933,7 +24933,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 15,
-   "building_lots": 22,
+   "building_lots": 11,
    "ground_y_m": 93.9
   },
   {
@@ -24943,7 +24943,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 15,
-   "building_lots": 20,
+   "building_lots": 10,
    "ground_y_m": 94.3
   },
   {
@@ -24953,7 +24953,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 10,
-   "building_lots": 7,
+   "building_lots": 4,
    "ground_y_m": 113.6
   },
   {
@@ -24963,7 +24963,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 15,
-   "building_lots": 16,
+   "building_lots": 8,
    "ground_y_m": 107.8
   },
   {
@@ -24973,7 +24973,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 14,
-   "building_lots": 12,
+   "building_lots": 6,
    "ground_y_m": 91.8
   },
   {
@@ -24983,7 +24983,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 23,
-   "building_lots": 6,
+   "building_lots": 3,
    "ground_y_m": 98.1
   },
   {
@@ -24993,7 +24993,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 10,
-   "building_lots": 8,
+   "building_lots": 4,
    "ground_y_m": 116.1
   },
   {
@@ -25003,7 +25003,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 7,
-   "building_lots": 6,
+   "building_lots": 3,
    "ground_y_m": 109.9
   },
   {
@@ -25013,7 +25013,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 2,
-   "building_lots": 6,
+   "building_lots": 3,
    "ground_y_m": 115.6
   },
   {
@@ -25023,7 +25023,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 5,
-   "building_lots": 8,
+   "building_lots": 4,
    "ground_y_m": 103.6
   },
   {
@@ -25033,7 +25033,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 9,
-   "building_lots": 4,
+   "building_lots": 2,
    "ground_y_m": 80.8
   },
   {
@@ -25043,7 +25043,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 15,
-   "building_lots": 6,
+   "building_lots": 3,
    "ground_y_m": 105.6
   },
   {
@@ -25053,7 +25053,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 15,
-   "building_lots": 2,
+   "building_lots": 1,
    "ground_y_m": 104.4
   },
   {
@@ -25063,7 +25063,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 3,
-   "building_lots": 2,
+   "building_lots": 1,
    "ground_y_m": 92.6
   },
   {
@@ -25073,7 +25073,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 10,
-   "building_lots": 4,
+   "building_lots": 2,
    "ground_y_m": 116.7
   },
   {
@@ -25083,7 +25083,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 8,
-   "building_lots": 10,
+   "building_lots": 5,
    "ground_y_m": 148.8
   },
   {
@@ -25093,7 +25093,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 9,
-   "building_lots": 2,
+   "building_lots": 1,
    "ground_y_m": 103.5
   },
   {
@@ -25103,7 +25103,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 6,
-   "building_lots": 8,
+   "building_lots": 4,
    "ground_y_m": 104.5
   },
   {
@@ -25113,7 +25113,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 0,
-   "building_lots": 4,
+   "building_lots": 2,
    "ground_y_m": 92.6
   },
   {
@@ -25123,7 +25123,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 6,
-   "building_lots": 4,
+   "building_lots": 2,
    "ground_y_m": 108.2
   },
   {
@@ -25133,7 +25133,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 12,
-   "building_lots": 6,
+   "building_lots": 3,
    "ground_y_m": 121.9
   },
   {
@@ -25143,7 +25143,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 3,
-   "building_lots": 2,
+   "building_lots": 1,
    "ground_y_m": 126.5
   },
   {
@@ -25153,7 +25153,7 @@
    },
    "district": "jiefangbei",
    "lane_count": 5,
-   "building_lots": 8,
+   "building_lots": 4,
    "ground_y_m": 123.6
   }
  ],

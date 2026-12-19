@@ -272,7 +272,7 @@ def slice_metamap(source: dict, dem: Dem) -> tuple[dict, dict]:
         "chunk_size_m": CHUNK_M,
         "city_bounds": {
             "min": [0.0, -8.0, 0.0],
-            "max": [CHUNKS_X * CHUNK_M, 170.0, CHUNKS_Z * CHUNK_M],
+            "max": [CHUNKS_X * CHUNK_M, 480.0, CHUNKS_Z * CHUNK_M],
             "chunk_size_m": CHUNK_M,
             "chunks_x": CHUNKS_X,
             "chunks_z": CHUNKS_Z,
@@ -325,12 +325,37 @@ def slice_lots(source: dict, dem: Dem) -> tuple[dict, dict]:
     }
 
     unknown: set[str] = set()
+    # The merged geo layer lists every footprint twice (one row per OSM ring),
+    # which compiled into two coplanar shells per parcel: depth fighting and a
+    # double-lit, pale block. Keep the first row per OSM feature; the same way
+    # can reappear with a swapped size pair or 1 cm of centre rounding, so the
+    # id alone is the only stable key.
+    seen_footprints: set[tuple] = set()
+    seen_osm: set[int] = set()
     for chunk in source["chunks"]:
         for lot in chunk["lots"]:
             x, z = lot["center"]
             coord = slice_coord(x, z)
             if coord is None or coord not in chunks:
                 continue
+            footprint = (
+                round(x, 2),
+                round(z, 2),
+                round(lot["size"][0], 1),
+                round(lot["size"][1], 1),
+                round(lot["yaw_rad"], 4),
+            )
+            # A building way and its multipolygon relation share a centre but not
+            # an id; the same id can also reappear with a swapped size pair or
+            # 0.01 m of centre rounding noise.
+            osm_id = lot.get("osm_id")
+            if footprint in seen_footprints:
+                continue
+            if osm_id is not None:
+                if osm_id in seen_osm:
+                    continue
+                seen_osm.add(osm_id)
+            seen_footprints.add(footprint)
             # 解放碑 plaza: drop any parcel whose *footprint* reaches the ring,
             # not just parcels whose centre sits inside it.
             sx, sz = x + SHIFT_X_M - 352.8, z + SHIFT_Z_M - 696.7
@@ -355,9 +380,13 @@ def slice_lots(source: dict, dem: Dem) -> tuple[dict, dict]:
                     "yaw_rad": round(lot["yaw_rad"], 4),
                     "floors": int(lot["floors"]),
                     "height_m": round(lot["height_m"], 1),
+                    # `osm_height` / `osm_levels` are measured; the district
+                    # median estimate is the only one the slice is allowed to
+                    # re-profile into a real skyline (see `CQ_SKYLINE`).
+                    "height_source": lot.get("height_source", "unknown"),
                     "support_level_m": None if ground is None else round(ground - RIVER_DATUM_M, 1),
                     "name": lot.get("name", ""),
-                    "osm_id": lot.get("osm_id"),
+                    "osm_id": osm_id,
                 }
             )
     if unknown:
@@ -393,7 +422,7 @@ def slice_lots(source: dict, dem: Dem) -> tuple[dict, dict]:
         "source_metamap": "assets/maps/chongqing_cbd/metamap.json",
         "source_geography": "crates/GTCSA/src/city_chunks/geography_cq.rs",
         "chunk_size_m": CHUNK_M,
-        "city_bounds": {"min": [0.0, -8.0, 0.0], "max": [CHUNKS_X * CHUNK_M, 170.0, CHUNKS_Z * CHUNK_M]},
+        "city_bounds": {"min": [0.0, -8.0, 0.0], "max": [CHUNKS_X * CHUNK_M, 480.0, CHUNKS_Z * CHUNK_M]},
         "hero_envelope": {"min": [0.0, 0.0, 0.0], "max": [0.0, 0.0, 0.0]},
         "hero_chunks": [],
         "archetypes": [{"id": archetype, "label": archetype} for archetype in used],
