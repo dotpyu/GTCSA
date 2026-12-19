@@ -857,7 +857,7 @@ impl HkCityMap {
                 // The real granite albedo is darker than the old solid fallback,
                 // so the paving needs a brighter tint to land at the HK exposure
                 // (mean luminance ~0.22) instead of a charcoal plaza.
-                Vec3::new(1.02, 1.00, 0.96)
+                Vec3::new(1.32, 1.29, 1.24)
             } else {
                 Vec3::ONE
             },
@@ -1301,7 +1301,11 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
     // the slice's longer mist bands so the 200-340 m towers are not washed into
     // the sky. Gated on the active map; `--tod` still overrides the hour.
     if geography_cq::active() {
-        renderer.weather.time_of_day = geography_cq::SCENE_TIME_OF_DAY;
+        // `--tod` is the documented debug override; only fall back to the
+        // slice's pre-sunset hour when the capture did not force one.
+        if !std::env::args().any(|arg| arg == "--tod") {
+            renderer.weather.time_of_day = geography_cq::SCENE_TIME_OF_DAY;
+        }
         renderer.weather.snow_intensity = 0.0;
         renderer.set_atmosphere(geography_cq::scene_atmosphere());
     }

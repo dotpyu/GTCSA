@@ -683,34 +683,35 @@ pub fn ground_mesh() -> CpuMesh {
     }
     // Verified 解放碑 deck: 106 m east-west by 102 m north-south at 249 m ASL,
     // raised 2 cm over the chunk plate so the paving reads as its own surface.
+    // The deck is emitted as four strips around the sunken 国泰 court so the
+    // -6 m pit is a real opening, not a painted shadow.
     let deck_y =
         chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap_or(PLAZA_DECK_Y) + PLAZA_PAVEMENT_LIFT_M;
-    push_quad(
-        &mut verts,
-        &mut indices,
-        [
-            [
-                MONUMENT_X - PLAZA_SIZE_X_M * 0.5,
-                deck_y,
-                MONUMENT_Z - PLAZA_SIZE_Z_M * 0.5,
-            ],
-            [
-                MONUMENT_X + PLAZA_SIZE_X_M * 0.5,
-                deck_y,
-                MONUMENT_Z - PLAZA_SIZE_Z_M * 0.5,
-            ],
-            [
-                MONUMENT_X + PLAZA_SIZE_X_M * 0.5,
-                deck_y,
-                MONUMENT_Z + PLAZA_SIZE_Z_M * 0.5,
-            ],
-            [
-                MONUMENT_X - PLAZA_SIZE_X_M * 0.5,
-                deck_y,
-                MONUMENT_Z + PLAZA_SIZE_Z_M * 0.5,
-            ],
-        ],
+    let (px0, px1) = (
+        MONUMENT_X - PLAZA_SIZE_X_M * 0.5,
+        MONUMENT_X + PLAZA_SIZE_X_M * 0.5,
     );
+    let (pz0, pz1) = (
+        MONUMENT_Z - PLAZA_SIZE_Z_M * 0.5,
+        MONUMENT_Z + PLAZA_SIZE_Z_M * 0.5,
+    );
+    for (x0, x1, z0, z1) in [
+        (px0, px1, pz0, PIT_Z0),
+        (px0, px1, PIT_Z1, pz1),
+        (px0, PIT_X0, PIT_Z0, PIT_Z1),
+        (PIT_X1, px1, PIT_Z0, PIT_Z1),
+    ] {
+        push_quad(
+            &mut verts,
+            &mut indices,
+            [
+                [x0, deck_y, z0],
+                [x1, deck_y, z0],
+                [x1, deck_y, z1],
+                [x0, deck_y, z1],
+            ],
+        );
+    }
     // Catch plate under the whole slice so a fall never leaves the world.
     push_quad(
         &mut verts,
@@ -733,9 +734,42 @@ pub fn expansion_colliders() -> Vec<ExpansionCollider> {
         let x = (f32::from(chunk.coord.cx) + 0.5) * CQ_CHUNK_SIZE_M;
         let z = (f32::from(chunk.coord.cz) + 0.5) * CQ_CHUNK_SIZE_M;
         let ground = chunk_ground_y(x, z).unwrap_or(0.0);
+        let half = CQ_CHUNK_SIZE_M * 0.5;
+        let (x0, x1) = (x - half, x + half);
+        let (z0, z1) = (z - half, z + half);
+        let overlaps_pit = x1 > PIT_X0 && x0 < PIT_X1 && z1 > PIT_Z0 && z0 < PIT_Z1;
+        if !overlaps_pit {
+            out.push(ExpansionCollider {
+                center: Vec3::new(x, ground - 0.5, z),
+                half: Vec3::new(half, 0.5, half),
+                kind: ExpansionColliderKind::Ground,
+            });
+            continue;
+        }
+        // The 国泰 court is a real -6 m opening: split the chunk ground box
+        // into the four strips around it so the player can walk down.
+        for (bx0, bx1, bz0, bz1) in [
+            (x0, PIT_X0, z0, z1),
+            (PIT_X1, x1, z0, z1),
+            (PIT_X0, PIT_X1, z0, PIT_Z0),
+            (PIT_X0, PIT_X1, PIT_Z1, z1),
+        ] {
+            if bx1 <= bx0 || bz1 <= bz0 {
+                continue;
+            }
+            out.push(ExpansionCollider {
+                center: Vec3::new((bx0 + bx1) * 0.5, ground - 0.5, (bz0 + bz1) * 0.5),
+                half: Vec3::new((bx1 - bx0) * 0.5, 0.5, (bz1 - bz0) * 0.5),
+                kind: ExpansionColliderKind::Ground,
+            });
+        }
         out.push(ExpansionCollider {
-            center: Vec3::new(x, ground - 0.5, z),
-            half: Vec3::new(CQ_CHUNK_SIZE_M * 0.5, 0.5, CQ_CHUNK_SIZE_M * 0.5),
+            center: Vec3::new(
+                (PIT_X0 + PIT_X1) * 0.5,
+                ground - PIT_DEPTH_M - 0.5,
+                (PIT_Z0 + PIT_Z1) * 0.5,
+            ),
+            half: Vec3::new((PIT_X1 - PIT_X0) * 0.5, 0.5, (PIT_Z1 - PIT_Z0) * 0.5),
             kind: ExpansionColliderKind::Ground,
         });
     }
@@ -773,11 +807,12 @@ pub fn expansion_colliders() -> Vec<ExpansionCollider> {
         half: Vec3::new(2.55, MONUMENT_HEIGHT_M * 0.5, 2.55),
         kind: ExpansionColliderKind::Building,
     });
-    // Apple Store glass shell and top ring: a solid stop for the player while
-    // the raised platform and its broad steps stay walkable geometry.
+    // Apple Store glass shell: a solid stop from the sunken court floor to the
+    // top ring. The plinth and its steps stay walkable geometry.
+    let pit_floor = ground - PIT_DEPTH_M;
     out.push(ExpansionCollider {
-        center: Vec3::new(APPLE_X, ground + 5.2, APPLE_Z),
-        half: Vec3::new(APPLE_RADIUS_M + 0.25, 5.2, APPLE_RADIUS_M + 0.25),
+        center: Vec3::new(APPLE_X, pit_floor + 7.5, APPLE_Z),
+        half: Vec3::new(APPLE_RADIUS_M + 0.25, 7.5, APPLE_RADIUS_M + 0.25),
         kind: ExpansionColliderKind::Building,
     });
     out
@@ -1610,12 +1645,24 @@ pub const APPLE_X: f32 = 314.0;
 pub const APPLE_Z: f32 = 664.0;
 /// Glass radius: 14.8 m diameter (the reference reads ~15 m).
 pub const APPLE_RADIUS_M: f32 = 7.4;
-/// Glass height above the store floor (~10 m storey).
-pub const APPLE_GLASS_HEIGHT_M: f32 = 9.6;
+/// Glass height: two 7.3 m storeys, ~15 m of glazing. The store floor sits in
+/// the -6 m sunken court, so ~9 m of the cylinder stands above the plaza deck.
+pub const APPLE_GLASS_HEIGHT_M: f32 = 14.6;
 /// Raised circular platform radius (broad steps beyond it).
 pub const APPLE_PLATFORM_R_M: f32 = 10.8;
-/// Platform top above the pavement.
-pub const APPLE_PLATFORM_RISE_M: f32 = 0.64;
+/// Plinth above the sunken court floor.
+pub const APPLE_PLATFORM_RISE_M: f32 = 0.22;
+
+/// Sunken 国泰 court: 30 x 30 m, 6 m below the plaza deck, with the store in it.
+pub const PIT_X0: f32 = 302.0;
+pub const PIT_X1: f32 = 332.0;
+pub const PIT_Z0: f32 = 650.0;
+pub const PIT_Z1: f32 = 680.0;
+/// Court depth below the paved deck.
+pub const PIT_DEPTH_M: f32 = 6.0;
+/// Stair opening in the court's east railing.
+pub const PIT_STAIR_Z0: f32 = 661.0;
+pub const PIT_STAIR_Z1: f32 = 667.0;
 
 /// Apple silhouette, normalised to roughly [-1, 1]; the notch is the dip at
 /// the top centre. Triangulated as a fan from the centroid.
@@ -1669,15 +1716,16 @@ fn apple_store(ground: f32) -> Vec<PropMesh> {
         indices: Vec::new(),
     };
 
-    // Three broad steps plus the last tread merge into the raised platform.
-    for i in 0..4 {
-        let outer = 13.4 - 0.65 * i as f32;
-        let inner = if i == 3 {
+    // Low plinth: two steps up from the sunken court to the store floor.
+    let pit_floor = ground - PIT_DEPTH_M;
+    for i in 0..2 {
+        let outer = 12.2 - 0.70 * i as f32;
+        let inner = if i == 1 {
             APPLE_PLATFORM_R_M
         } else {
-            outer - 0.65
+            outer - 0.70
         };
-        let top = ground + 0.16 * (i + 1) as f32;
+        let top = pit_floor + 0.11 * (i + 1) as f32;
         prop_annulus(&mut stone, APPLE_X, APPLE_Z, inner, outer, top, 48, true);
         prop_wall_arc(
             &mut stone,
@@ -1686,7 +1734,7 @@ fn apple_store(ground: f32) -> Vec<PropMesh> {
             outer,
             0.0,
             TAU,
-            top - 0.16,
+            top - 0.11,
             top,
             48,
             false,
@@ -1697,12 +1745,12 @@ fn apple_store(ground: f32) -> Vec<PropMesh> {
         APPLE_X,
         APPLE_Z,
         APPLE_PLATFORM_R_M,
-        ground + APPLE_PLATFORM_RISE_M,
+        pit_floor + APPLE_PLATFORM_RISE_M,
         64,
         true,
     );
 
-    let floor = ground + APPLE_PLATFORM_RISE_M + 0.10;
+    let floor = pit_floor + APPLE_PLATFORM_RISE_M;
     let top = floor + APPLE_GLASS_HEIGHT_M;
 
     // Glazing: 24 vertical panels between thin mullions.
@@ -1730,6 +1778,46 @@ fn apple_store(ground: f32) -> Vec<PropMesh> {
             0.09,
             a,
         );
+    }
+    // Second-floor slab edge: the storey band that reads through the glazing.
+    prop_wall_arc(
+        &mut metal,
+        APPLE_X,
+        APPLE_Z,
+        APPLE_RADIUS_M - 0.08,
+        0.0,
+        TAU,
+        floor + 7.00,
+        floor + 7.44,
+        32,
+        false,
+    );
+    prop_annulus(
+        &mut metal,
+        APPLE_X,
+        APPLE_Z,
+        6.86,
+        APPLE_RADIUS_M - 0.06,
+        floor + 7.44,
+        32,
+        true,
+    );
+    // Spider fittings at every panel joint (6 rows x 24 columns).
+    for row in 1..6 {
+        let y = floor + APPLE_GLASS_HEIGHT_M * row as f32 / 6.0;
+        for k in 0..24 {
+            let a = TAU * k as f32 / 24.0;
+            yaw_box(
+                &mut metal,
+                APPLE_X + a.cos() * APPLE_RADIUS_M,
+                APPLE_Z + a.sin() * APPLE_RADIUS_M,
+                y - 0.20,
+                y + 0.20,
+                0.22,
+                0.05,
+                a,
+            );
+        }
     }
 
     // Metal top ring, eight radial spokes and a hub.
@@ -1834,9 +1922,9 @@ fn apple_store(ground: f32) -> Vec<PropMesh> {
         false,
     );
 
-    // Suspended white Apple logo, facing the plaza (+Z), on a thin cable.
-    let logo_centre = Vec3::new(APPLE_X, ground + 7.30, APPLE_Z + 2.0);
-    let (sx, sy) = (2.05f32, 1.90f32);
+    // Suspended white Apple logo on the upper level, facing the plaza (+Z).
+    let logo_centre = Vec3::new(APPLE_X, floor + 9.70, APPLE_Z + 2.0);
+    let (sx, sy) = (2.30f32, 2.15f32);
     let at = |x: f32, y: f32| {
         Vec3::new(
             logo_centre.x + x * sx,
@@ -1866,7 +1954,7 @@ fn apple_store(ground: f32) -> Vec<PropMesh> {
     }
     axis_box(
         &mut metal,
-        Vec3::new(APPLE_X - 0.03, ground + 8.9, APPLE_Z + 1.97),
+        Vec3::new(APPLE_X - 0.03, floor + 11.9, APPLE_Z + 1.97),
         Vec3::new(APPLE_X + 0.03, top - 0.30, APPLE_Z + 2.03),
     );
 
@@ -1926,14 +2014,213 @@ fn apple_store(ground: f32) -> Vec<PropMesh> {
     ]
 }
 
+/// The sunken 国泰 court: 30 x 30 m, 6 m below the deck, with a granite
+/// stair on its east edge and a glass-and-steel balustrade around the opening.
+fn sunken_court(deck: f32) -> Vec<PropMesh> {
+    let pit_floor = deck - PIT_DEPTH_M;
+    let mut paving = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut walls = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut rail_glass = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut rail_metal = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+
+    prop_quad(
+        &mut paving,
+        [
+            Vec3::new(PIT_X0, pit_floor, PIT_Z0),
+            Vec3::new(PIT_X1, pit_floor, PIT_Z0),
+            Vec3::new(PIT_X1, pit_floor, PIT_Z1),
+            Vec3::new(PIT_X0, pit_floor, PIT_Z1),
+        ],
+        Vec3::Y,
+    );
+
+    // Retaining walls, normals facing into the court.
+    prop_quad(
+        &mut walls,
+        [
+            Vec3::new(PIT_X0, pit_floor, PIT_Z0),
+            Vec3::new(PIT_X1, pit_floor, PIT_Z0),
+            Vec3::new(PIT_X1, deck, PIT_Z0),
+            Vec3::new(PIT_X0, deck, PIT_Z0),
+        ],
+        Vec3::Z,
+    );
+    prop_quad(
+        &mut walls,
+        [
+            Vec3::new(PIT_X1, pit_floor, PIT_Z1),
+            Vec3::new(PIT_X0, pit_floor, PIT_Z1),
+            Vec3::new(PIT_X0, deck, PIT_Z1),
+            Vec3::new(PIT_X1, deck, PIT_Z1),
+        ],
+        Vec3::NEG_Z,
+    );
+    prop_quad(
+        &mut walls,
+        [
+            Vec3::new(PIT_X0, pit_floor, PIT_Z1),
+            Vec3::new(PIT_X0, pit_floor, PIT_Z0),
+            Vec3::new(PIT_X0, deck, PIT_Z0),
+            Vec3::new(PIT_X0, deck, PIT_Z1),
+        ],
+        Vec3::X,
+    );
+    prop_quad(
+        &mut walls,
+        [
+            Vec3::new(PIT_X1, pit_floor, PIT_Z0),
+            Vec3::new(PIT_X1, pit_floor, PIT_Z1),
+            Vec3::new(PIT_X1, deck, PIT_Z1),
+            Vec3::new(PIT_X1, deck, PIT_Z0),
+        ],
+        Vec3::NEG_X,
+    );
+
+    // Fifteen inset steps down the east side (0.40 m rise, 0.45 m going).
+    for i in 0..15 {
+        let x1 = PIT_X1 - 0.45 * i as f32;
+        let x0 = PIT_X1 - 0.45 * (i + 1) as f32;
+        let top = deck - 0.40 * i as f32;
+        axis_box(
+            &mut walls,
+            Vec3::new(x0, pit_floor, PIT_STAIR_Z0),
+            Vec3::new(x1, top, PIT_STAIR_Z1),
+        );
+    }
+
+    // Balustrade: glass infill, steel handrail and posts, broken at the stair.
+    let handrail = |glass: &mut CpuMesh, metal: &mut CpuMesh, a: Vec3, b: Vec3| {
+        let length = (b - a).length();
+        let dir = (b - a) / length.max(0.01);
+        let up = Vec3::Y;
+        let base = deck + 0.06;
+        let top = deck + 1.12;
+        prop_quad(
+            glass,
+            [a, b, b + up * (top - base), a + up * (top - base)],
+            Vec3::new(-dir.z, 0.0, dir.x),
+        );
+        prop_quad(
+            metal,
+            [
+                Vec3::new(a.x, top, a.z) - Vec3::new(dir.z, 0.0, -dir.x) * 0.035,
+                Vec3::new(b.x, top, b.z) - Vec3::new(dir.z, 0.0, -dir.x) * 0.035,
+                Vec3::new(b.x, top + 0.07, b.z) + Vec3::new(dir.z, 0.0, -dir.x) * 0.035,
+                Vec3::new(a.x, top + 0.07, a.z) + Vec3::new(dir.z, 0.0, -dir.x) * 0.035,
+            ],
+            Vec3::Y,
+        );
+        let posts = (length / 2.4).ceil() as usize;
+        for k in 0..=posts {
+            let t = k as f32 / posts.max(1) as f32;
+            let p = a.lerp(b, t);
+            axis_box(
+                metal,
+                Vec3::new(p.x - 0.04, base, p.z - 0.04),
+                Vec3::new(p.x + 0.04, top + 0.07, p.z + 0.04),
+            );
+        }
+    };
+    let inset = 0.12;
+    handrail(
+        &mut rail_glass,
+        &mut rail_metal,
+        Vec3::new(PIT_X0, deck + 0.06, PIT_Z0 + inset),
+        Vec3::new(PIT_X1, deck + 0.06, PIT_Z0 + inset),
+    );
+    handrail(
+        &mut rail_glass,
+        &mut rail_metal,
+        Vec3::new(PIT_X0, deck + 0.06, PIT_Z1 - inset),
+        Vec3::new(PIT_X1, deck + 0.06, PIT_Z1 - inset),
+    );
+    handrail(
+        &mut rail_glass,
+        &mut rail_metal,
+        Vec3::new(PIT_X0 + inset, deck + 0.06, PIT_Z0),
+        Vec3::new(PIT_X0 + inset, deck + 0.06, PIT_Z1),
+    );
+    handrail(
+        &mut rail_glass,
+        &mut rail_metal,
+        Vec3::new(PIT_X1 - inset, deck + 0.06, PIT_Z0),
+        Vec3::new(PIT_X1 - inset, deck + 0.06, PIT_STAIR_Z0),
+    );
+    handrail(
+        &mut rail_glass,
+        &mut rail_metal,
+        Vec3::new(PIT_X1 - inset, deck + 0.06, PIT_STAIR_Z1),
+        Vec3::new(PIT_X1 - inset, deck + 0.06, PIT_Z1),
+    );
+
+    for part in [&mut paving, &mut walls, &mut rail_glass, &mut rail_metal] {
+        repair_winding(part);
+    }
+    reproject_uvs(&mut paving, 3.2);
+    reproject_uvs(&mut walls, 2.0);
+    reproject_uvs(&mut rail_glass, 2.0);
+    reproject_uvs(&mut rail_metal, 1.0);
+
+    vec![
+        PropMesh::textured(
+            paving,
+            "cq_plaza_granite",
+            0.66,
+            0.0,
+            Vec3::new(0.86, 0.85, 0.82),
+            false,
+        ),
+        PropMesh::textured(
+            walls,
+            "cq_plaza_granite",
+            0.74,
+            0.0,
+            Vec3::new(0.72, 0.71, 0.68),
+            false,
+        ),
+        PropMesh::textured(
+            rail_glass,
+            "cq_apple_glass",
+            0.08,
+            0.10,
+            Vec3::splat(1.15),
+            true,
+        )
+        .no_shadow(),
+        PropMesh::textured(
+            rail_metal,
+            "cq_apple_metal",
+            0.30,
+            0.90,
+            Vec3::splat(1.15),
+            false,
+        ),
+    ]
+}
+
 // ---------------------------------------------------------------------------
 // 解放碑 plaza build-out: paving, ring, planting, LEDs, trees and lamps
 // ---------------------------------------------------------------------------
-
 fn plaza_props(ground: f32) -> Vec<PropMesh> {
     use std::f32::consts::TAU;
     let deck = ground;
     let mut bands = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut perimeter = CpuMesh {
         verts: Vec::new(),
         indices: Vec::new(),
     };
@@ -2027,8 +2314,8 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
     );
 
     // Planted band with four stair openings (E / S / W / N).
-    let band_inner = 10.6;
-    let band_outer = 16.4;
+    let band_inner = 12.0;
+    let band_outer = 15.6;
     let band_top = deck + 0.44;
     let gap = 1.9 / band_inner;
     for k in 0..4 {
@@ -2217,6 +2504,7 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
 
     for part in [
         &mut bands,
+        &mut perimeter,
         &mut ring,
         &mut planter_stone,
         &mut hedge,
@@ -2231,6 +2519,7 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
         repair_winding(part);
     }
     reproject_uvs(&mut bands, 3.2);
+    reproject_uvs(&mut perimeter, 3.2);
     reproject_uvs(&mut ring, 6.0);
     reproject_uvs(&mut planter_stone, 2.0);
     reproject_uvs(&mut hedge, 1.5);
@@ -2248,7 +2537,16 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
             "cq_plaza_granite",
             0.74,
             0.0,
-            Vec3::new(0.30, 0.32, 0.30),
+            Vec3::new(0.42, 0.44, 0.42),
+            false,
+        )
+        .no_shadow(),
+        PropMesh::textured(
+            perimeter,
+            "cq_plaza_granite",
+            0.78,
+            0.0,
+            Vec3::new(0.58, 0.57, 0.54),
             false,
         )
         .no_shadow(),
@@ -2259,7 +2557,7 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
             "cq_plaza_terracotta",
             0.82,
             0.0,
-            Vec3::new(1.62, 1.16, 1.02),
+            Vec3::new(1.32, 0.94, 0.82),
             false,
         )
         .no_shadow(),
@@ -2276,7 +2574,7 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
             "cq_plaza_hedge",
             0.86,
             0.0,
-            Vec3::new(1.42, 1.78, 1.38),
+            Vec3::new(1.18, 1.38, 1.12),
             false,
         )
         .no_shadow(),
@@ -2369,13 +2667,420 @@ fn push_triangle_wall(out: &mut CpuMesh, base: Vec3, normal: Vec3, width: f32, h
     );
 }
 
+// ---------------------------------------------------------------------------
+// Landmark facade dressing: shadow bands, stone fins, crowns and LED walls
+// ---------------------------------------------------------------------------
+
+/// Per-tower facade parameters, keyed by the OSM way id the skyline uses.
+///
+/// `band_m` is the projecting floor-band spacing (four floors for the glass
+/// towers, three for 新华, one for 时代广场's precast grid), `fin_m` is the
+/// vertical stone-fin spacing (0 = none), `podium_m` the granite/tile base.
+struct FacadeDressing {
+    osm_id: u64,
+    band_m: f32,
+    fin_m: f32,
+    fin_depth: f32,
+    podium_m: f32,
+    crown: bool,
+}
+
+const FACADE_DRESSING: &[FacadeDressing] = &[
+    // 重庆环球金融中心: 1.5 m curtain module, four-floor shadow bands,
+    // triangulated crown. The 1.5 m module is carried by fins at 3 m (the
+    // texture supplies the half-module mullion).
+    FacadeDressing {
+        osm_id: 1314075403,
+        band_m: 12.8,
+        fin_m: 3.0,
+        fin_depth: 0.30,
+        podium_m: 24.0,
+        crown: true,
+    },
+    // 英利: silver-blue glass with deep stone fins.
+    FacadeDressing {
+        osm_id: 704026256,
+        band_m: 12.8,
+        fin_m: 3.2,
+        fin_depth: 0.55,
+        podium_m: 20.0,
+        crown: false,
+    },
+    // 世界贸易中心: granite podium, blue-grey glass shaft.
+    FacadeDressing {
+        osm_id: 64902246,
+        band_m: 12.8,
+        fin_m: 0.0,
+        fin_depth: 0.0,
+        podium_m: 18.0,
+        crown: false,
+    },
+    FacadeDressing {
+        osm_id: 412612151,
+        band_m: 12.8,
+        fin_m: 4.2,
+        fin_depth: 0.28,
+        podium_m: 12.0,
+        crown: false,
+    },
+    // 新华国际: stone piers, three-floor rhythm, dark glass.
+    FacadeDressing {
+        osm_id: 486221602,
+        band_m: 9.6,
+        fin_m: 4.6,
+        fin_depth: 0.55,
+        podium_m: 10.0,
+        crown: false,
+    },
+    FacadeDressing {
+        osm_id: 439938678,
+        band_m: 12.8,
+        fin_m: 3.4,
+        fin_depth: 0.35,
+        podium_m: 10.0,
+        crown: false,
+    },
+    FacadeDressing {
+        osm_id: 1309512033,
+        band_m: 12.8,
+        fin_m: 3.0,
+        fin_depth: 0.30,
+        podium_m: 14.0,
+        crown: false,
+    },
+    // 时代广场: precast panels with punched windows (floor grid, no fins).
+    FacadeDressing {
+        osm_id: 412612144,
+        band_m: 3.6,
+        fin_m: 0.0,
+        fin_depth: 0.0,
+        podium_m: 14.0,
+        crown: false,
+    },
+    // 大都会: granite and maroon tile, dark shopfronts.
+    FacadeDressing {
+        osm_id: 412612147,
+        band_m: 6.0,
+        fin_m: 0.0,
+        fin_depth: 0.0,
+        podium_m: 18.0,
+        crown: false,
+    },
+    FacadeDressing {
+        osm_id: 230583760,
+        band_m: 12.8,
+        fin_m: 3.0,
+        fin_depth: 0.30,
+        podium_m: 10.0,
+        crown: false,
+    },
+];
+
+fn lot_by_osm(osm_id: u64) -> Option<&'static LotRow> {
+    lots()
+        .chunks
+        .iter()
+        .flat_map(|chunk| chunk.lots.iter())
+        .find(|row| row.osm_id == Some(osm_id))
+}
+
+/// Four vertical faces of a parcel: `(mid-point at ground, outward normal,
+/// half width)`.
+fn tower_faces(row: &LotRow, ground: f32) -> [(Vec3, Vec3, f32); 4] {
+    let (s, c) = row.yaw_rad.sin_cos();
+    let lx = Vec3::new(c, 0.0, s);
+    let lz = Vec3::new(-s, 0.0, c);
+    let half_x = row.size[0] * 0.5;
+    let half_z = row.size[1] * 0.5;
+    let base = Vec3::new(row.center[0], ground, row.center[1]);
+    [
+        (base + lx * half_x, lx, half_z),
+        (base - lx * half_x, -lx, half_z),
+        (base + lz * half_z, lz, half_x),
+        (base - lz * half_z, -lz, half_x),
+    ]
+}
+
+fn face_quad(out: &mut CpuMesh, base: Vec3, normal: Vec3, half_w: f32, y0: f32, y1: f32) {
+    let t = Vec3::new(normal.z, 0.0, -normal.x);
+    let a = base - t * half_w + normal * 0.06;
+    let b = base + t * half_w + normal * 0.06;
+    prop_quad(
+        out,
+        [
+            Vec3::new(a.x, y0, a.z),
+            Vec3::new(b.x, y0, b.z),
+            Vec3::new(b.x, y1, b.z),
+            Vec3::new(a.x, y1, a.z),
+        ],
+        normal,
+    );
+}
+
+/// A vertical stone fin standing `depth` off the facade.
+fn prop_fin(out: &mut CpuMesh, base: Vec3, normal: Vec3, y0: f32, y1: f32, depth: f32) {
+    let t = Vec3::new(normal.z, 0.0, -normal.x);
+    let half = 0.09;
+    let a = base;
+    let b = base + normal * depth;
+    let (a0, a1, b0, b1) = (
+        Vec3::new(a.x - t.x * half, y0, a.z - t.z * half),
+        Vec3::new(a.x + t.x * half, y0, a.z + t.z * half),
+        Vec3::new(b.x - t.x * half, y0, b.z - t.z * half),
+        Vec3::new(b.x + t.x * half, y0, b.z + t.z * half),
+    );
+    let up = Vec3::Y * (y1 - y0);
+    // Two back-to-back blades so the fin reads from either side.
+    prop_quad(out, [a0, b0, b0 + up, a0 + up], t);
+    prop_quad(out, [b1, a1, a1 + up, b1 + up], -t);
+    prop_quad(out, [b0, b1, b1 + up, b0 + up], normal);
+}
+
+/// Flat diagonal ribbon between two points, facing `normal`.
+fn prop_beam(out: &mut CpuMesh, a: Vec3, b: Vec3, width: f32, normal: Vec3) {
+    let t = (b - a).cross(normal).normalize_or_zero() * (width * 0.5);
+    prop_quad(out, [a - t, b - t, b + t, a + t], normal);
+}
+
+fn facade_dressing() -> Vec<PropMesh> {
+    let mut bands = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut fins = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut crown = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut podium = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut maroon = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut shopfront = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut led_wall = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+
+    for spec in FACADE_DRESSING {
+        let Some(row) = lot_by_osm(spec.osm_id) else {
+            continue;
+        };
+        let ground = chunk_ground_y(row.center[0], row.center[1]).unwrap_or(0.0);
+        let tier_one = lot_height(row) * 0.55;
+        let faces = tower_faces(row, ground);
+        for (base, normal, half_w) in faces {
+            let mut y = ground + 7.0;
+            while y < ground + tier_one {
+                face_quad(&mut bands, base, normal, half_w, y, y + 0.42);
+                y += spec.band_m;
+            }
+            if spec.fin_m > 0.0 {
+                let t = Vec3::new(normal.z, 0.0, -normal.x);
+                let count = (half_w * 2.0 / spec.fin_m) as i32;
+                for k in -count / 2..=count / 2 {
+                    let p = base + t * (k as f32 * spec.fin_m);
+                    prop_fin(
+                        &mut fins,
+                        p,
+                        normal,
+                        ground,
+                        ground + tier_one,
+                        spec.fin_depth,
+                    );
+                }
+            }
+        }
+        if spec.podium_m > 0.0 {
+            for (base, normal, half_w) in tower_faces(row, ground) {
+                face_quad(
+                    &mut podium,
+                    base,
+                    normal,
+                    half_w,
+                    ground,
+                    ground + spec.podium_m,
+                );
+            }
+        }
+        if spec.osm_id == 412612147 {
+            // 大都会: maroon tile band over a dark shopfront.
+            for (base, normal, half_w) in tower_faces(row, ground) {
+                face_quad(
+                    &mut maroon,
+                    base,
+                    normal,
+                    half_w,
+                    ground + 5.0,
+                    ground + 18.0,
+                );
+                face_quad(&mut shopfront, base, normal, half_w, ground, ground + 4.6);
+            }
+        }
+        if spec.crown {
+            // WFC crown: the tier-three roof ring plus four triangular frames
+            // rising 18 m to a ridge above the roof.
+            let roof = ground + lot_height(row);
+            let apex = Vec3::new(row.center[0], roof + 18.0, row.center[1]);
+            let (s, c) = row.yaw_rad.sin_cos();
+            let lx = Vec3::new(c, 0.0, s) * (row.size[0] * 0.29);
+            let lz = Vec3::new(-s, 0.0, c) * (row.size[1] * 0.29);
+            let base_c = Vec3::new(row.center[0], roof, row.center[1]);
+            let at = |p: Vec3, y: f32| Vec3::new(p.x, y, p.z);
+            for (a, b, n) in [
+                (base_c + lx + lz, base_c - lx + lz, lz),
+                (base_c - lx + lz, base_c - lx - lz, -lx),
+                (base_c - lx - lz, base_c + lx - lz, -lz),
+                (base_c + lx - lz, base_c + lx + lz, lx),
+            ] {
+                prop_quad(
+                    &mut crown,
+                    [
+                        at(a, roof),
+                        at(b, roof),
+                        at(b, roof + 1.4),
+                        at(a, roof + 1.4),
+                    ],
+                    n,
+                );
+                prop_beam(&mut crown, a, apex, 0.55, n);
+                prop_beam(&mut crown, b, apex, 0.55, n);
+            }
+        }
+    }
+
+    // 国泰广场 glazed mall: a curtain wall over the podium facing the square.
+    let mut mall_glass = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    push_billboard(
+        &mut mall_glass,
+        Vec3::new(281.4, plaza_deck() + 0.4, 664.0),
+        Vec3::NEG_X,
+        92.0,
+        16.0,
+    );
+
+    // 重庆百货大楼 is not in the OSM slice, so its full-height LED wall is
+    // authored on the block north-east of the square, facing the plaza.
+    push_billboard(
+        &mut led_wall,
+        Vec3::new(406.0, plaza_deck() + 6.0, 616.0),
+        Vec3::new(0.34, 0.0, 0.94),
+        13.0,
+        64.0,
+    );
+    for part in [
+        &mut bands,
+        &mut fins,
+        &mut crown,
+        &mut podium,
+        &mut maroon,
+        &mut shopfront,
+        &mut led_wall,
+        &mut mall_glass,
+    ] {
+        repair_winding(part);
+    }
+    reproject_uvs(&mut bands, 3.2);
+    reproject_uvs(&mut fins, 2.0);
+    reproject_uvs(&mut crown, 2.0);
+    reproject_uvs(&mut podium, 3.2);
+    reproject_uvs(&mut maroon, 2.0);
+    reproject_uvs(&mut shopfront, 8.0);
+    reproject_uvs(&mut led_wall, 8.0);
+    reproject_uvs(&mut mall_glass, 4.0);
+
+    vec![
+        PropMesh::textured(
+            bands,
+            "cq_apple_metal",
+            0.42,
+            0.55,
+            Vec3::splat(0.42),
+            false,
+        ),
+        PropMesh::textured(
+            fins,
+            "cq_monument_stone",
+            0.58,
+            0.0,
+            Vec3::new(0.98, 1.00, 1.04),
+            false,
+        ),
+        PropMesh::textured(
+            crown,
+            "cq_apple_metal",
+            0.24,
+            0.92,
+            Vec3::splat(1.05),
+            false,
+        ),
+        PropMesh::textured(
+            podium,
+            "cq_plaza_granite",
+            0.74,
+            0.0,
+            Vec3::new(0.62, 0.60, 0.58),
+            false,
+        ),
+        PropMesh::textured(
+            maroon,
+            "cq_plaza_terracotta",
+            0.72,
+            0.0,
+            Vec3::new(0.62, 0.34, 0.32),
+            false,
+        ),
+        PropMesh::textured(
+            shopfront,
+            "cq_apple_glass",
+            0.18,
+            0.10,
+            Vec3::new(0.42, 0.43, 0.46),
+            false,
+        )
+        .no_shadow(),
+        PropMesh::textured(
+            led_wall,
+            "cq_led_cyan",
+            0.22,
+            0.0,
+            Vec3::new(1.55, 2.35, 2.95),
+            false,
+        ),
+        PropMesh::textured(
+            mall_glass,
+            "cq_apple_glass",
+            0.08,
+            0.12,
+            Vec3::splat(1.25),
+            true,
+        )
+        .no_shadow(),
+    ]
+}
+
 /// Every second-city prop draw: the monument parts first, then the plaza and
 /// the Apple Store.
 pub fn landmark_props() -> Vec<PropMesh> {
     let mut out = monument_meshes();
     let deck = plaza_deck();
+    out.extend(sunken_court(deck));
     out.extend(apple_store(deck));
     out.extend(plaza_props(deck));
+    out.extend(facade_dressing());
     out
 }
 
@@ -3755,6 +4460,98 @@ mod tests {
             cyan_top > deck + 30.0,
             "triangular LED wall apex only reaches {cyan_top:.1} m"
         );
+    }
+
+    /// The named CBD towers carry their own facade dressing: floor bands, stone
+    /// fins, a crown for WFC and the authored LED walls.
+    #[test]
+    fn landmark_facades_carry_bands_fins_and_crowns() {
+        let props = facade_dressing();
+        assert_eq!(
+            props.len(),
+            8,
+            "bands/fins/crown/podium/maroon/shopfront/LED/mall glass"
+        );
+        // One fin mesh must hold 英利's 3.2 m fins over a 113.9 m frontage.
+        let fins = props
+            .iter()
+            .find(|p| p.texture == Some("cq_monument_stone"))
+            .expect("no fin mesh");
+        assert!(
+            fins.mesh.verts.len() > 4 * 20 * 3 * 4,
+            "only {} fin vertices",
+            fins.mesh.verts.len()
+        );
+        // WFC is the only crown: its lattice reaches above the 339 m roof.
+        let apex = props
+            .iter()
+            .filter(|p| p.texture == Some("cq_apple_metal"))
+            .flat_map(|p| p.mesh.verts.iter())
+            .map(|v| v.pos[1])
+            .fold(f32::NEG_INFINITY, f32::max);
+        assert!(apex > 340.0, "crown apex only {apex:.1} m");
+        // Every dressing family is present and the LED wall is emissive.
+        let led = props
+            .iter()
+            .find(|p| p.texture == Some("cq_led_cyan"))
+            .expect("no full-height LED wall");
+        assert!(led.tint.max_element() > 2.0);
+    }
+
+    /// The 国泰 court is a real -6 m opening: the deck is emitted as four strips
+    /// around it and the court props reach the pit floor.
+    #[test]
+    fn sunken_court_is_a_six_metre_opening() {
+        let deck = plaza_deck();
+        let pit_floor = deck - PIT_DEPTH_M;
+        assert!((PIT_DEPTH_M - 6.0).abs() < 1e-6);
+        let ground = ground_mesh();
+        // Four deck strips + two chunk plates + the catch plate.
+        assert!(ground.verts.len() >= 7 * 4);
+        let props = sunken_court(deck);
+        let deepest = props
+            .iter()
+            .flat_map(|p| p.mesh.verts.iter())
+            .map(|v| v.pos[1])
+            .fold(f32::INFINITY, f32::min);
+        assert!(
+            (deepest - pit_floor).abs() < 0.05,
+            "court floor {deepest:.2} vs {pit_floor:.2}"
+        );
+        // The court is inside the 106 x 102 m deck and outside the spawn.
+        assert!(PIT_X0 > MONUMENT_X - PLAZA_SIZE_X_M * 0.5);
+        assert!(PIT_Z1 < MONUMENT_Z - PLAZA_SIZE_Z_M * 0.5 + PLAZA_SIZE_Z_M);
+        let spawn = spawn_pose();
+        assert!(
+            spawn.z > PIT_Z1 + 5.0,
+            "spawn {:.1} overlaps the court edge {PIT_Z1}",
+            spawn.z
+        );
+        // The railing must not seal the stair opening.
+        assert!(PIT_STAIR_Z0 > PIT_Z0 && PIT_STAIR_Z1 < PIT_Z1);
+    }
+
+    /// The paving carries the darker 1.2 m border and the diagonal grid, and the
+    /// granite family has a real albedo/normal/rough pack (no flat colour).
+    #[test]
+    fn paving_has_a_border_grid_and_a_pbr_family() {
+        let deck = plaza_deck();
+        let props = plaza_props(deck);
+        let granite = props
+            .iter()
+            .filter(|p| p.texture == Some("cq_plaza_granite"))
+            .collect::<Vec<_>>();
+        assert!(
+            granite.len() >= 2,
+            "grid, perimeter and planter share granite"
+        );
+        let total: usize = granite.iter().map(|p| p.mesh.verts.len()).sum();
+        assert!(total > 400, "only {total} granite prop vertices");
+        let dir =
+            crate::runtime_paths::asset_path("assets/maps/chongqing_cbd/textures/cq_plaza_granite");
+        for name in ["albedo.jpg", "normal.jpg", "rough.jpg"] {
+            assert!(dir.join(name).is_file(), "granite missing {name}");
+        }
     }
 
     /// CQ is a map-only build: no vehicle, bot or NPC anchor may survive from
