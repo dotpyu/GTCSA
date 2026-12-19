@@ -21,11 +21,18 @@
 //! the Jiefangbei ridge. Without the flag every dispatcher in
 //! [`city_chunks`](crate::city_chunks) still resolves to Hong Kong.
 //!
-//! Massing height: `LotSpec` has no `y`, so the slice uses the chunk
-//! `ground_y_m` fallback — each chunk's compiled mesh is lifted as a whole.
-//! Within-chunk grade (up to ~20 m on the Hongyadong cliff) is therefore
-//! flattened; the per-lot `support_level_m` stays in the document for the day
-//! the `LotSpec` seam lands.
+//! Massing: every parcel is grounded on a shared 8 m height field
+//! ([`terrain_y`]) built from the measured `support_level_m` grades and the
+//! road-node profile. A parcel's slab sits on the highest terrain under its
+//! footprint and a foundation skirt reaches below the lowest corner, so no
+//! building hovers over or sinks into the slope. The old flat chunk plates (and
+//! their 0-133 m steps) are gone; [`ground_mesh`] is the continuous field plus
+//! the surveyed plaza deck and a cut-bank skirt.
+//!
+//! Layout: the OSM street graph is authoritative, but a small
+//! [`CQ_LAYOUT_MOVES`] pass re-anchors the landmarks the 2026-12-19 reference
+//! map places elsewhere (see also [`CQ_LAYOUT_RETAINED`]). Carriageways are
+//! drawn from [`street_mesh`] at the documented [`CQ_STREETS`] widths.
 #![allow(dead_code)]
 
 use std::sync::OnceLock;
@@ -140,11 +147,17 @@ pub fn metamap() -> &'static CityMetaMap {
 }
 
 /// Parsed slice lot document, validated once at first use.
+///
+/// The committed document is the OSM extraction; [`apply_reference_layout`]
+/// then moves the handful of landmark rows the reference map anchors elsewhere
+/// and re-files them into their new chunks.
 pub fn lots() -> &'static BuildingLotsDocument {
     static LOTS: OnceLock<BuildingLotsDocument> = OnceLock::new();
     LOTS.get_or_init(|| {
-        serde_json::from_str(CQ_LOTS_JSON)
-            .expect("assets/maps/chongqing_cbd/building_lots.json must stay schema-valid")
+        let mut document: BuildingLotsDocument = serde_json::from_str(CQ_LOTS_JSON)
+            .expect("assets/maps/chongqing_cbd/building_lots.json must stay schema-valid");
+        apply_reference_layout(&mut document);
+        document
     })
 }
 
@@ -232,17 +245,12 @@ pub fn playable_bounds() -> (Vec3, Vec3) {
     (CQ_BOUNDS_MIN, CQ_BOUNDS_MAX)
 }
 
-/// Ground height of the chunk that owns `(x, z)`, if any.
+/// Chunk-level ground height (metres, river datum), `None` outside the slice.
 ///
-/// `MetaChunk` carries no elevation in the shared schema, so the slice derives
-/// the plate height from the lowest road node inside the chunk. That is the
-/// documented chunk-level fallback for the missing `LotSpec` support seam.
-///
-/// The verified 解放碑 deck (249 m ASL) overrides that fallback for the chunks
-/// the 106 x 102 m square spans: the Copernicus surface model reads the deck
-/// ~16 m high and gives the eastern half of the square a further ~5 m step, so
-/// the two plaza chunks are pinned to the surveyed deck instead. Road nodes in
-/// the eastern chunk keep their DEM height; closing that seam is a data task.
+/// This is now only the plaza/metadata fallback used by the spawn and the
+/// monument; building placement is grounded on [`terrain_y`] instead. The
+/// verified 解放碑 deck (249 m ASL) overrides the road-node minimum for the
+/// chunks the 106 x 102 m square spans.
 pub fn chunk_ground_y(x: f32, z: f32) -> Option<f32> {
     let cx = (x / CQ_CHUNK_SIZE_M).floor();
     let cz = (z / CQ_CHUNK_SIZE_M).floor();
@@ -265,6 +273,433 @@ pub fn chunk_ground_y(x: f32, z: f32) -> Option<f32> {
         }
     }
     low.is_finite().then_some(low)
+}
+
+// ---------------------------------------------------------------------------
+// Reference layout pass (Jiefangbei block + street plan)
+// ---------------------------------------------------------------------------
+
+/// One landmark relocation mandated by the reference plan.
+///
+/// The committed lot document is an OSM extraction: a handful of landmark
+/// polygons are anchored to a POI node instead of the block the reference map
+/// draws, which put 新华国际 100 m west and 凯悦 80 m south of their blocks.
+/// The pass below moves only those rows; every other measured footprint stays
+/// where OSM measured it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LayoutMove {
+    pub osm_id: u64,
+    pub label: &'static str,
+    /// Position in the committed document (for the delta report).
+    pub from: [f32; 2],
+    /// Reference-anchored position in slice metres.
+    pub to: [f32; 2],
+    /// Why the reference overrides the OSM node anchor.
+    pub reason: &'static str,
+}
+
+/// Landmark moves from the 2026-12-19 reference map, at the slice's 1:1 metre
+/// scale and `+x` east / `+z` south frame (monument = 352.8, 696.7).
+///
+/// Only 新华国际 has a clear block at its reference position: the reference
+/// draws it south-south-east of the monument, while the OSM node anchor sat
+/// south-south-west. Every other landmark is either already inside a 30 m
+/// tolerance or hemmed in by a measured neighbour that cannot be deleted —
+/// see [`CQ_LAYOUT_RETAINED`] for the measured deltas and the reasons.
+pub const CQ_LAYOUT_MOVES: &[LayoutMove] = &[LayoutMove {
+    osm_id: 486221602,
+    label: "新华国际 / Xinhua International",
+    from: [295.5, 845.1],
+    to: [400.0, 845.0],
+    reason: "reference draws it SSE of the monument; OSM node anchor is SSW",
+}];
+
+/// Reference deltas the pass deliberately keeps, with the blocking reason.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RetainedDelta {
+    pub label: &'static str,
+    /// Current committed position in slice metres.
+    pub current: [f32; 2],
+    /// Reference-plan position derived from the map at 0.5 m/px.
+    pub reference: [f32; 2],
+    pub reason: &'static str,
+}
+
+/// Deltas measured against the reference plan and retained as-is.
+pub const CQ_LAYOUT_RETAINED: &[RetainedDelta] = &[
+    RetainedDelta {
+        label: "重庆时代广场 / Chongqing Times Plaza",
+        current: [353.3, 595.0],
+        reference: [338.3, 592.7],
+        reason: "15 m: inside the plan tolerance, no move",
+    },
+    RetainedDelta {
+        label: "重庆大都会广场 / Metropolis Oriental Plaza",
+        current: [541.9, 645.8],
+        reference: [544.8, 580.2],
+        reason: "66 m: 182 x 88 m measured mall; its north edge already sits on the reference anchor",
+    },
+    RetainedDelta {
+        label: "凯悦解放碑 / Hyatt Regency",
+        current: [504.3, 747.3],
+        reference: [537.3, 675.2],
+        reason: "82 m: the reference block is inside 大都会 / 威斯汀 measured footprints",
+    },
+    RetainedDelta {
+        label: "重庆环球金融中心 / WFC",
+        current: [434.5, 495.7],
+        reference: [259.8, 485.2],
+        reason: "175 m: reference label is clipped at the frame edge; the survey bearing (22 deg, 215 m) is the verified WFC position",
+    },
+    RetainedDelta {
+        label: "Apple Jiefangbei / Apple 解放碑",
+        current: [314.0, 664.0],
+        reference: [194.8, 625.2],
+        reason: "120 m: the store is the sunken 国泰 court feature inside the plaza, not a block parcel",
+    },
+    RetainedDelta {
+        label: "重庆世界贸易中心 / WTC",
+        current: [108.7, 626.6],
+        reference: [109.8, 902.7],
+        reason: "276 m: reference label is clipped at the SW frame edge; the real tower is ~570 m SSW (outside this 896 m slice) and its 82 x 85 m footprint cannot be fitted over the named SW block",
+    },
+];
+
+/// Building the reference draws immediately south-west of the plaza that the
+/// OSM rows leave unnamed: 重百大楼 / Cbest Building. The department-store row
+/// at `[262.9, 701.0]` matches the reference footprint and block, so the pass
+/// only names it instead of adding geometry that would collide with the
+/// existing fabric.
+pub const CQ_CBEST_ROW: [f32; 2] = [262.9, 701.0];
+/// Name written onto that row.
+pub const CQ_CBEST_NAME: &str = "重百大楼 / Cbest Building";
+
+/// Applies [`CQ_LAYOUT_MOVES`] and the Cbest naming to a parsed document.
+///
+/// Grades are resampled from the *pre-move* survey so a relocated row takes the
+/// measured ground of its new block; moved rows are then re-filed into the
+/// chunk that owns their new centre (chunk membership is an invariant the
+/// renderer and the tests both rely on).
+fn apply_reference_layout(doc: &mut BuildingLotsDocument) {
+    let original: Vec<LotRow> = doc
+        .chunks
+        .iter()
+        .flat_map(|chunk| chunk.lots.iter().cloned())
+        .collect();
+    let samples = terrain_samples(original.iter());
+    let grade_at = |point: [f32; 2]| {
+        shape_terrain(
+            raw_terrain(&samples, point[0], point[1]),
+            point[0],
+            point[1],
+        )
+    };
+
+    for mv in CQ_LAYOUT_MOVES {
+        for chunk in &mut doc.chunks {
+            for row in &mut chunk.lots {
+                if row.osm_id == Some(mv.osm_id) {
+                    row.center = mv.to;
+                    row.support_level_m = Some(grade_at(mv.to));
+                }
+            }
+        }
+    }
+
+    // Name the department-store row instead of inserting a footprint that would
+    // collide with the existing block.
+    let mut best: Option<(f32, usize, usize)> = None;
+    for (ci, chunk) in doc.chunks.iter().enumerate() {
+        for (li, row) in chunk.lots.iter().enumerate() {
+            if !row.name.is_empty() {
+                continue;
+            }
+            let d = ((row.center[0] - CQ_CBEST_ROW[0]).powi(2)
+                + (row.center[1] - CQ_CBEST_ROW[1]).powi(2))
+            .sqrt();
+            if d < 6.0 && best.map(|(bd, _, _)| d < bd).unwrap_or(true) {
+                best = Some((d, ci, li));
+            }
+        }
+    }
+    if let Some((_, ci, li)) = best {
+        doc.chunks[ci].lots[li].name = CQ_CBEST_NAME.to_string();
+    }
+
+    // Evict only unnamed infill the moved landmark overlaps; measured and named
+    // neighbours keep their parcels.
+    let mut rows: Vec<LotRow> = doc
+        .chunks
+        .iter()
+        .flat_map(|chunk| chunk.lots.iter().cloned())
+        .collect();
+    let moved: Vec<(f32, f32, f32)> = CQ_LAYOUT_MOVES
+        .iter()
+        .filter_map(|mv| {
+            rows.iter()
+                .find(|row| row.osm_id == Some(mv.osm_id))
+                .map(|row| (mv.to[0], mv.to[1], row.size[0].max(row.size[1]) * 0.5 + 1.0))
+        })
+        .collect();
+    rows.retain(|row| {
+        if !row.name.is_empty()
+            || CQ_LAYOUT_MOVES
+                .iter()
+                .any(|mv| row.osm_id == Some(mv.osm_id))
+        {
+            return true;
+        }
+        let radius = row.size[0].max(row.size[1]) * 0.5;
+        !moved.iter().any(|(x, z, r)| {
+            ((row.center[0] - x).powi(2) + (row.center[1] - z).powi(2)).sqrt() < r + radius - 2.0
+        })
+    });
+
+    let mut by_coord = std::collections::BTreeMap::new();
+    for (index, chunk) in doc.chunks.iter().enumerate() {
+        by_coord.insert((chunk.cx, chunk.cz), index);
+    }
+    for chunk in &mut doc.chunks {
+        chunk.lots.clear();
+    }
+    for row in rows {
+        let cx = (row.center[0] / CQ_CHUNK_SIZE_M).floor() as i16;
+        let cz = (row.center[1] / CQ_CHUNK_SIZE_M).floor() as i16;
+        if let Some(&index) = by_coord.get(&(cx, cz)) {
+            doc.chunks[index].lots.push(row);
+        }
+    }
+    for chunk in &mut doc.chunks {
+        chunk.building_lots = chunk.lots.len() as u32;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Slice height field: every footprint is grounded on measured grades
+// ---------------------------------------------------------------------------
+
+/// Sample spacing of the slice height field, metres.
+pub const TERRAIN_GRID_M: f32 = 8.0;
+/// Columns over [`CQ_SIZE_X_M`] (`768 / 8 + 1`).
+const TERRAIN_NX: usize = 97;
+/// Rows over [`CQ_SIZE_Z_M`] (`896 / 8 + 1`).
+const TERRAIN_NZ: usize = 113;
+/// Rim blend of the plaza deck into the surrounding grade, metres.
+pub const PLAZA_RIM_BLEND_M: f32 = 18.0;
+/// Rim blend of the sunken court, metres.
+pub const PIT_RIM_BLEND_M: f32 = 7.0;
+
+#[derive(Clone, Copy)]
+struct TerrainSample {
+    x: f32,
+    z: f32,
+    y: f32,
+    strength: f32,
+    soft: f32,
+}
+
+/// Measured grade of a parcel: the document's `support_level_m`, or the old
+/// chunk-plate fallback when a row predates the field.
+pub fn lot_grade(row: &LotRow) -> f32 {
+    row.support_level_m
+        .filter(|value| value.is_finite() && *value > 0.0)
+        .unwrap_or_else(|| chunk_ground_y(row.center[0], row.center[1]).unwrap_or(0.0))
+}
+
+/// Inverse-distance samples: measured parcel grades plus every road node.
+///
+/// Road nodes carry a stronger, tighter kernel so a carriageway stays on its
+/// surveyed profile while the space between two parcels blends between their
+/// grades instead of stepping down a chunk plate.
+fn terrain_samples<'a>(rows: impl Iterator<Item = &'a LotRow>) -> Vec<TerrainSample> {
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(TerrainSample {
+            x: row.center[0],
+            z: row.center[1],
+            y: lot_grade(row),
+            strength: 1.0,
+            soft: 144.0,
+        });
+    }
+    for node in &metamap().nodes {
+        out.push(TerrainSample {
+            x: node.pos[0],
+            z: node.pos[2],
+            y: node.pos[1],
+            // Wide and strong: the carriageway profile is authoritative, so the
+            // terrain cannot bulge over a road and bury its ribbon.
+            strength: 6.0,
+            soft: 900.0,
+        });
+    }
+    out
+}
+
+fn raw_terrain(samples: &[TerrainSample], x: f32, z: f32) -> f32 {
+    let mut sum = 0.0;
+    let mut weight = 0.0;
+    for sample in samples {
+        let d2 = (x - sample.x).powi(2) + (z - sample.z).powi(2);
+        let w = sample.strength / (d2 + sample.soft);
+        sum += sample.y * w;
+        weight += w;
+    }
+    if weight > 0.0 { sum / weight } else { 0.0 }
+}
+
+/// Signed distance to an axis-aligned rectangle: negative inside.
+fn rect_distance(x: f32, z: f32, x0: f32, x1: f32, z0: f32, z1: f32) -> f32 {
+    let dx = (x - (x0 + x1) * 0.5).abs() - (x1 - x0) * 0.5;
+    let dz = (z - (z0 + z1) * 0.5).abs() - (z1 - z0) * 0.5;
+    let outside = (dx.max(0.0).powi(2) + dz.max(0.0).powi(2)).sqrt();
+    outside + dx.max(dz).min(0.0)
+}
+
+/// Plaza rectangle in slice metres.
+fn plaza_rect() -> (f32, f32, f32, f32) {
+    (
+        MONUMENT_X - PLAZA_SIZE_X_M * 0.5,
+        MONUMENT_X + PLAZA_SIZE_X_M * 0.5,
+        MONUMENT_Z - PLAZA_SIZE_Z_M * 0.5,
+        MONUMENT_Z + PLAZA_SIZE_Z_M * 0.5,
+    )
+}
+
+fn smoothstep(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Shapes a raw grade into the built surfaces: the surveyed plaza deck and the
+/// sunken 国泰 court, each with a short rim blend so a walking body never meets
+/// a vertical 18 m face.
+fn shape_terrain(y: f32, x: f32, z: f32) -> f32 {
+    let deck = PLAZA_DECK_Y - 0.06;
+    let (px0, px1, pz0, pz1) = plaza_rect();
+    let plaza_d = rect_distance(x, z, px0, px1, pz0, pz1);
+    let mut out = y;
+    if plaza_d < PLAZA_RIM_BLEND_M {
+        let t = if plaza_d <= 0.0 {
+            1.0
+        } else {
+            smoothstep(1.0 - plaza_d / PLAZA_RIM_BLEND_M)
+        };
+        out += (deck - out) * t;
+    }
+    let pit_d = rect_distance(x, z, PIT_X0, PIT_X1, PIT_Z0, PIT_Z1);
+    if pit_d < PIT_RIM_BLEND_M {
+        let floor = deck - PIT_DEPTH_M;
+        let t = if pit_d <= 0.0 {
+            1.0
+        } else {
+            smoothstep(1.0 - pit_d / PIT_RIM_BLEND_M)
+        };
+        out += (floor - out) * t;
+    }
+    out
+}
+
+/// Cached `97 x 113` height field over the whole slice.
+fn terrain_grid() -> &'static Vec<f32> {
+    static GRID: OnceLock<Vec<f32>> = OnceLock::new();
+    GRID.get_or_init(|| {
+        let rows = lots().chunks.iter().flat_map(|chunk| chunk.lots.iter());
+        let samples = terrain_samples(rows);
+        let mut grid = Vec::with_capacity(TERRAIN_NX * TERRAIN_NZ);
+        for iz in 0..TERRAIN_NZ {
+            let z = iz as f32 * TERRAIN_GRID_M;
+            for ix in 0..TERRAIN_NX {
+                let x = ix as f32 * TERRAIN_GRID_M;
+                grid.push(shape_terrain(raw_terrain(&samples, x, z), x, z));
+            }
+        }
+        // Three 3x3 relaxation passes: the inverse-distance field is continuous
+        // but can still kink ~10 m between neighbouring samples where a cliff
+        // building sits beside a river-grade parcel. Grounding is derived from
+        // this field, so smoothing only reduces the skirt a base needs.
+        let mut scratch = grid.clone();
+        for _ in 0..3 {
+            for iz in 0..TERRAIN_NZ {
+                for ix in 0..TERRAIN_NX {
+                    let mut sum = 0.0;
+                    let mut count = 0.0;
+                    for dz in -1..=1 {
+                        for dx in -1..=1 {
+                            let gx =
+                                (ix as isize + dx).clamp(0, (TERRAIN_NX - 1) as isize) as usize;
+                            let gz =
+                                (iz as isize + dz).clamp(0, (TERRAIN_NZ - 1) as isize) as usize;
+                            sum += grid[gz * TERRAIN_NX + gx];
+                            count += 1.0;
+                        }
+                    }
+                    scratch[iz * TERRAIN_NX + ix] = sum / count;
+                }
+            }
+            std::mem::swap(&mut grid, &mut scratch);
+        }
+        // Restore the surveyed deck and the sunken court after relaxation.
+        for iz in 0..TERRAIN_NZ {
+            let z = iz as f32 * TERRAIN_GRID_M;
+            for ix in 0..TERRAIN_NX {
+                let x = ix as f32 * TERRAIN_GRID_M;
+                let index = iz * TERRAIN_NX + ix;
+                grid[index] = shape_terrain(grid[index], x, z);
+            }
+        }
+        grid
+    })
+}
+
+/// Bilinear ground height at any slice-frame point (metres, river datum).
+pub fn terrain_y(x: f32, z: f32) -> f32 {
+    let grid = terrain_grid();
+    let fx = (x / TERRAIN_GRID_M).clamp(0.0, (TERRAIN_NX - 1) as f32);
+    let fz = (z / TERRAIN_GRID_M).clamp(0.0, (TERRAIN_NZ - 1) as f32);
+    let ix = (fx.floor() as usize).min(TERRAIN_NX - 2);
+    let iz = (fz.floor() as usize).min(TERRAIN_NZ - 2);
+    let tx = fx - ix as f32;
+    let tz = fz - iz as f32;
+    let h = |gx: usize, gz: usize| grid[gz * TERRAIN_NX + gx];
+    let h00 = h(ix, iz);
+    let h10 = h(ix + 1, iz);
+    let h01 = h(ix, iz + 1);
+    let h11 = h(ix + 1, iz + 1);
+    (h00 * (1.0 - tx) + h10 * tx) * (1.0 - tz) + (h01 * (1.0 - tx) + h11 * tx) * tz
+}
+
+/// Footprint corners in world XZ (yaw applied).
+pub fn footprint_corners(row: &LotRow) -> [Vec2; 4] {
+    let (sin, cos) = row.yaw_rad.sin_cos();
+    let hx = row.size[0].abs() * 0.5;
+    let hz = row.size[1].abs() * 0.5;
+    let (cx, cz) = (row.center[0], row.center[1]);
+    [(-hx, -hz), (hx, -hz), (hx, hz), (-hx, hz)]
+        .map(|(dx, dz)| Vec2::new(cx + dx * cos - dz * sin, cz + dx * sin + dz * cos))
+}
+
+/// Building base: the highest terrain under the footprint.
+///
+/// Taking the maximum means no corner of the slab can sink into the slope; the
+/// foundation underneath closes the remaining gap down to the lowest corner, so
+/// every parcel meets the ground by construction instead of by a tuned offset.
+pub fn lot_base_y(row: &LotRow) -> f32 {
+    footprint_corners(row)
+        .iter()
+        .map(|corner| terrain_y(corner.x, corner.y))
+        .fold(f32::NEG_INFINITY, f32::max)
+        + 0.02
+}
+
+/// Lowest point of the foundation skirt: the lowest terrain under the
+/// footprint, 35 cm below grade so the skirt is buried at the downhill corner.
+pub fn lot_foot_bottom(row: &LotRow) -> f32 {
+    footprint_corners(row)
+        .iter()
+        .map(|corner| terrain_y(corner.x, corner.y))
+        .fold(f32::INFINITY, f32::min)
+        - 0.35
 }
 
 /// True when the chunk rectangle intersects the verified plaza square.
@@ -472,6 +907,16 @@ pub const CQ_STREETS: &[StreetRef] = &[
         width_m: 24.0,
         bearing_deg: None,
     },
+    StreetRef {
+        name: "中华路",
+        width_m: 24.0,
+        bearing_deg: None,
+    },
+    StreetRef {
+        name: "五四路",
+        width_m: 18.0,
+        bearing_deg: None,
+    },
 ];
 
 /// Rotation of the street cross against the slice grid, degrees.
@@ -571,6 +1016,14 @@ pub const FACADE_FAMILIES: [&str; 7] = [
 /// (`tools/make_cq_proc_textures.py`): the verified square is light grey granite.
 pub const CQ_GROUND_FAMILY: &str = "cq_plaza_granite";
 
+/// Carriageway family. No CQ asphalt pack exists, so the dark `cq_old_tiles`
+/// family is reused as wet asphalt (its albedo is the only dark road-scale
+/// surface in the slice); no facade texture is authored by this workstream.
+pub const CQ_ROAD_FAMILY: &str = "cq_old_tiles";
+
+/// Asphalt fallback albedo / roughness / metallic.
+pub const ROAD_FALLBACK: (Vec3, f32, f32) = (Vec3::new(0.22, 0.22, 0.21), 0.84, 0.0);
+
 /// Declared fallback albedo, roughness and metallic of each facade family,
 /// copied from `map_sources/chongqing/textures/textures_manifest.json` so an
 /// absent pack still shades as the family it stands for.
@@ -645,14 +1098,151 @@ pub fn facade_family(row: &LotRow) -> usize {
     }
 }
 
-/// Flat ground plate per chunk at that chunk's measured `ground_y_m`.
+/// Smooth ground mesh over the whole slice, sampled from [`terrain_y`].
 ///
-/// One quad per chunk (river datum), plus a skirt 6 m down at the slice border so
-/// the ridge reads as a cut bank instead of a floating card.
-pub fn ground_mesh() -> CpuMesh {
-    use engine_render::mesh::Vertex;
+/// One vertex per 8 m grid node with a slope normal; this replaces the old flat
+/// chunk plates, whose 0-133 m steps were what made buildings read as floating
+/// or buried at every chunk boundary.
+pub fn terrain_mesh() -> CpuMesh {
+    let grid = terrain_grid();
+    let mut verts: Vec<Vertex> = Vec::with_capacity(TERRAIN_NX * TERRAIN_NZ);
+    for iz in 0..TERRAIN_NZ {
+        for ix in 0..TERRAIN_NX {
+            let x = ix as f32 * TERRAIN_GRID_M;
+            let z = iz as f32 * TERRAIN_GRID_M;
+            let h = grid[iz * TERRAIN_NX + ix];
+            let hl = grid[iz * TERRAIN_NX + ix.saturating_sub(1)];
+            let hr = grid[iz * TERRAIN_NX + (ix + 1).min(TERRAIN_NX - 1)];
+            let hu = grid[iz.saturating_sub(1) * TERRAIN_NX + ix];
+            let hd = grid[(iz + 1).min(TERRAIN_NZ - 1) * TERRAIN_NX + ix];
+            let normal = Vec3::new(
+                -(hr - hl) / (2.0 * TERRAIN_GRID_M),
+                1.0,
+                -(hd - hu) / (2.0 * TERRAIN_GRID_M),
+            )
+            .normalize();
+            verts.push(Vertex {
+                pos: [x, h, z],
+                normal: normal.to_array(),
+                uv: [x / 8.0, z / 8.0],
+                tangent: [1.0, 0.0, 0.0, 1.0],
+            });
+        }
+    }
+    let mut indices: Vec<u32> = Vec::with_capacity((TERRAIN_NX - 1) * (TERRAIN_NZ - 1) * 6);
+    for iz in 0..TERRAIN_NZ - 1 {
+        for ix in 0..TERRAIN_NX - 1 {
+            let a = (iz * TERRAIN_NX + ix) as u32;
+            let b = a + 1;
+            let c = a + TERRAIN_NX as u32;
+            let d = c + 1;
+            // Counter-clockwise seen from above so the surface faces +Y.
+            indices.extend_from_slice(&[a, c, b, b, c, d]);
+        }
+    }
+    CpuMesh { verts, indices }
+}
+
+/// Carriageway ribbons sampled from the slice road graph.
+///
+/// Each non-bridge, non-tunnel lane becomes a quad strip at
+/// `max(width_m, 3.2 x lanes_total)` following the terrain, so the five named
+/// streets of the reference plan (民族 / 八一 / 五一 / 中华 / 五四) read as
+/// streets instead of untextured gaps between parcels. The strip is lifted 6 cm
+/// over the terrain to win the depth test without floating.
+pub fn street_mesh() -> CpuMesh {
     let mut verts: Vec<Vertex> = Vec::new();
     let mut indices: Vec<u32> = Vec::new();
+    let (px0, px1, pz0, pz1) = plaza_rect();
+    for lane in &metamap().lanes {
+        if lane.bridge || lane.tunnel || lane.control_points.len() < 2 {
+            continue;
+        }
+        let width = CQ_STREETS
+            .iter()
+            .find(|street| street.name == lane.street_name)
+            .map(|street| street.width_m)
+            .unwrap_or_else(|| lane.width_m.max(3.2 * f32::from(lane.lanes_total)))
+            .clamp(2.5, 34.0)
+            * 0.5;
+        let points: Vec<Vec3> = lane
+            .control_points
+            .iter()
+            .map(|point| Vec3::from_array(*point))
+            .collect();
+        for pair in points.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            let dir = Vec2::new(b.x - a.x, b.z - a.z);
+            if dir.length_squared() < 0.25 {
+                continue;
+            }
+            let dir = dir.normalize();
+            let side = Vec2::new(-dir.y, dir.x) * width;
+            // Subdivide long segments: a 60-100 m control-point span would be a
+            // flat quad that dips under an undulating terrain in its middle, so
+            // the ribbon is resampled every 4 m and follows the field.
+            let length = Vec2::new(b.x - a.x, b.z - a.z).length();
+            let steps = (length / 4.0).ceil().max(1.0) as usize;
+            for step in 0..steps {
+                let t0 = step as f32 / steps as f32;
+                let t1 = (step + 1) as f32 / steps as f32;
+                let p0 = a.lerp(b, t0);
+                let p1 = a.lerp(b, t1);
+                // Keep the plaza pavement clear.
+                let mid = (p0 + p1) * 0.5;
+                if mid.x > px0 && mid.x < px1 && mid.z > pz0 && mid.z < pz1 {
+                    continue;
+                }
+                let lift = 0.10;
+                let corners = [
+                    Vec3::new(
+                        p0.x + side.x,
+                        terrain_y(p0.x + side.x, p0.z + side.y) + lift,
+                        p0.z + side.y,
+                    ),
+                    Vec3::new(
+                        p0.x - side.x,
+                        terrain_y(p0.x - side.x, p0.z - side.y) + lift,
+                        p0.z - side.y,
+                    ),
+                    Vec3::new(
+                        p1.x - side.x,
+                        terrain_y(p1.x - side.x, p1.z - side.y) + lift,
+                        p1.z - side.y,
+                    ),
+                    Vec3::new(
+                        p1.x + side.x,
+                        terrain_y(p1.x + side.x, p1.z + side.y) + lift,
+                        p1.z + side.y,
+                    ),
+                ];
+                let base = verts.len() as u32;
+                for (corner, uv) in corners.into_iter().zip([
+                    [0.0, 0.0],
+                    [width / 3.0, 0.0],
+                    [width / 3.0, 1.0],
+                    [0.0, 1.0],
+                ]) {
+                    verts.push(Vertex {
+                        pos: corner.to_array(),
+                        normal: [0.0, 1.0, 0.0],
+                        uv,
+                        tangent: [1.0, 0.0, 0.0, 1.0],
+                    });
+                }
+                indices.extend_from_slice(&[base, base + 2, base + 1, base, base + 3, base + 2]);
+            }
+        }
+    }
+    CpuMesh { verts, indices }
+}
+
+/// Ground surface: the smooth terrain field plus the surveyed 解放碑 deck and
+/// the fall-back catch plate.
+pub fn ground_mesh() -> CpuMesh {
+    let mut mesh = terrain_mesh();
+    let verts = &mut mesh.verts;
+    let indices = &mut mesh.indices;
     let push_quad = |verts: &mut Vec<Vertex>, indices: &mut Vec<u32>, quad: [[f32; 3]; 4]| {
         let base = verts.len() as u32;
         for pos in quad {
@@ -668,21 +1258,8 @@ pub fn ground_mesh() -> CpuMesh {
         // floor invisible).
         indices.extend_from_slice(&[base, base + 2, base + 1, base, base + 3, base + 2]);
     };
-    for chunk in &metamap().chunks {
-        let x0 = f32::from(chunk.coord.cx) * CQ_CHUNK_SIZE_M;
-        let z0 = f32::from(chunk.coord.cz) * CQ_CHUNK_SIZE_M;
-        let x1 = x0 + CQ_CHUNK_SIZE_M;
-        let z1 = z0 + CQ_CHUNK_SIZE_M;
-        let y =
-            chunk_ground_y(x0 + CQ_CHUNK_SIZE_M * 0.5, z0 + CQ_CHUNK_SIZE_M * 0.5).unwrap_or(0.0);
-        push_quad(
-            &mut verts,
-            &mut indices,
-            [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]],
-        );
-    }
     // Verified 解放碑 deck: 106 m east-west by 102 m north-south at 249 m ASL,
-    // raised 2 cm over the chunk plate so the paving reads as its own surface.
+    // raised 2 cm over the terrain so the paving reads as its own surface.
     // The deck is emitted as four strips around the sunken 国泰 court so the
     // -6 m pit is a real opening, not a painted shadow.
     let deck_y =
@@ -702,8 +1279,8 @@ pub fn ground_mesh() -> CpuMesh {
         (PIT_X1, px1, PIT_Z0, PIT_Z1),
     ] {
         push_quad(
-            &mut verts,
-            &mut indices,
+            &mut *verts,
+            &mut *indices,
             [
                 [x0, deck_y, z0],
                 [x1, deck_y, z0],
@@ -714,8 +1291,8 @@ pub fn ground_mesh() -> CpuMesh {
     }
     // Catch plate under the whole slice so a fall never leaves the world.
     push_quad(
-        &mut verts,
-        &mut indices,
+        &mut *verts,
+        &mut *indices,
         [
             [0.0, CQ_BOUNDS_MIN.y, 0.0],
             [CQ_SIZE_X_M, CQ_BOUNDS_MIN.y, 0.0],
@@ -723,56 +1300,103 @@ pub fn ground_mesh() -> CpuMesh {
             [0.0, CQ_BOUNDS_MIN.y, CQ_SIZE_Z_M],
         ],
     );
-    CpuMesh { verts, indices }
+    // Cut bank: close the vertical gap between the terrain rim and the catch
+    // plate so the slice reads as a solid city block instead of a card over
+    // the sky.
+    let bottom = CQ_BOUNDS_MIN.y;
+    let push_wall =
+        |verts: &mut Vec<Vertex>, indices: &mut Vec<u32>, a: Vec3, b: Vec3, normal: Vec3| {
+            let a_low = Vec3::new(a.x, bottom, a.z);
+            let b_low = Vec3::new(b.x, bottom, b.z);
+            let base = verts.len() as u32;
+            for (pos, uv) in [
+                (a, [0.0, 0.0]),
+                (b, [1.0, 0.0]),
+                (b_low, [1.0, 1.0]),
+                (a_low, [0.0, 1.0]),
+            ] {
+                verts.push(Vertex {
+                    pos: pos.to_array(),
+                    normal: normal.to_array(),
+                    uv,
+                    tangent: [1.0, 0.0, 0.0, 1.0],
+                });
+            }
+            indices.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+        };
+    for i in 0..TERRAIN_NX - 1 {
+        // South edge, walked east-to-west so the outward normal is +Z.
+        let x0 = CQ_SIZE_X_M - i as f32 * TERRAIN_GRID_M;
+        let x1 = x0 - TERRAIN_GRID_M;
+        let z = CQ_SIZE_Z_M;
+        push_wall(
+            &mut *verts,
+            &mut *indices,
+            Vec3::new(x0, terrain_y(x0, z), z),
+            Vec3::new(x1, terrain_y(x1, z), z),
+            Vec3::Z,
+        );
+        // North edge, west-to-east, outward -Z.
+        let x0 = i as f32 * TERRAIN_GRID_M;
+        let x1 = x0 + TERRAIN_GRID_M;
+        push_wall(
+            &mut *verts,
+            &mut *indices,
+            Vec3::new(x0, terrain_y(x0, 0.0), 0.0),
+            Vec3::new(x1, terrain_y(x1, 0.0), 0.0),
+            Vec3::NEG_Z,
+        );
+    }
+    for i in 0..TERRAIN_NZ - 1 {
+        // East edge, north-to-south, outward +X.
+        let z0 = i as f32 * TERRAIN_GRID_M;
+        let z1 = z0 + TERRAIN_GRID_M;
+        let x = CQ_SIZE_X_M;
+        push_wall(
+            &mut *verts,
+            &mut *indices,
+            Vec3::new(x, terrain_y(x, z0), z0),
+            Vec3::new(x, terrain_y(x, z1), z1),
+            Vec3::X,
+        );
+        // West edge, south-to-north, outward -X.
+        let z0 = CQ_SIZE_Z_M - i as f32 * TERRAIN_GRID_M;
+        let z1 = z0 - TERRAIN_GRID_M;
+        push_wall(
+            &mut *verts,
+            &mut *indices,
+            Vec3::new(0.0, terrain_y(0.0, z0), z0),
+            Vec3::new(0.0, terrain_y(0.0, z1), z1),
+            Vec3::NEG_X,
+        );
+    }
+    mesh
 }
 
-/// Static collision for the slice: one ground box per chunk plus one envelope
-/// per lot (yaw ignored — the boxes are axis-aligned like the HK expansion set).
+/// Triangle soup for the terrain collider (`ground_mesh` minus the deck strips
+/// and catch plate are all part of the walkable surface, so the whole mesh is
+/// handed to rapier).
+pub fn terrain_trimesh() -> (Vec<Vec3>, Vec<[u32; 3]>) {
+    let mesh = ground_mesh();
+    let vertices = mesh
+        .verts
+        .iter()
+        .map(|vertex| Vec3::from_array(vertex.pos))
+        .collect();
+    let triangles = mesh
+        .indices
+        .chunks_exact(3)
+        .map(|tri| [tri[0], tri[1], tri[2]])
+        .collect();
+    (vertices, triangles)
+}
+
+/// Static collision for the slice: the terrain trimesh is installed separately
+/// by `main` (one smooth surface, so a walking body never steps over a chunk
+/// seam); this list carries one envelope per parcel plus the monument and the
+/// Apple Store shell.
 pub fn expansion_colliders() -> Vec<ExpansionCollider> {
     let mut out = Vec::new();
-    for chunk in &metamap().chunks {
-        let x = (f32::from(chunk.coord.cx) + 0.5) * CQ_CHUNK_SIZE_M;
-        let z = (f32::from(chunk.coord.cz) + 0.5) * CQ_CHUNK_SIZE_M;
-        let ground = chunk_ground_y(x, z).unwrap_or(0.0);
-        let half = CQ_CHUNK_SIZE_M * 0.5;
-        let (x0, x1) = (x - half, x + half);
-        let (z0, z1) = (z - half, z + half);
-        let overlaps_pit = x1 > PIT_X0 && x0 < PIT_X1 && z1 > PIT_Z0 && z0 < PIT_Z1;
-        if !overlaps_pit {
-            out.push(ExpansionCollider {
-                center: Vec3::new(x, ground - 0.5, z),
-                half: Vec3::new(half, 0.5, half),
-                kind: ExpansionColliderKind::Ground,
-            });
-            continue;
-        }
-        // The 国泰 court is a real -6 m opening: split the chunk ground box
-        // into the four strips around it so the player can walk down.
-        for (bx0, bx1, bz0, bz1) in [
-            (x0, PIT_X0, z0, z1),
-            (PIT_X1, x1, z0, z1),
-            (PIT_X0, PIT_X1, z0, PIT_Z0),
-            (PIT_X0, PIT_X1, PIT_Z1, z1),
-        ] {
-            if bx1 <= bx0 || bz1 <= bz0 {
-                continue;
-            }
-            out.push(ExpansionCollider {
-                center: Vec3::new((bx0 + bx1) * 0.5, ground - 0.5, (bz0 + bz1) * 0.5),
-                half: Vec3::new((bx1 - bx0) * 0.5, 0.5, (bz1 - bz0) * 0.5),
-                kind: ExpansionColliderKind::Ground,
-            });
-        }
-        out.push(ExpansionCollider {
-            center: Vec3::new(
-                (PIT_X0 + PIT_X1) * 0.5,
-                ground - PIT_DEPTH_M - 0.5,
-                (PIT_Z0 + PIT_Z1) * 0.5,
-            ),
-            half: Vec3::new((PIT_X1 - PIT_X0) * 0.5, 0.5, (PIT_Z1 - PIT_Z0) * 0.5),
-            kind: ExpansionColliderKind::Ground,
-        });
-    }
     for chunk in &lots().chunks {
         for row in &chunk.lots {
             let from_monument = ((row.center[0] - MONUMENT_X).powi(2)
@@ -786,16 +1410,16 @@ pub fn expansion_colliders() -> Vec<ExpansionCollider> {
             let height = lot_height(row).max(3.0);
             let inset = row.size[0].min(row.size[1]) * 0.5;
             let half = Vec3::new(inset, height * 0.5, inset);
-            let ground = chunk_ground_y(row.center[0], row.center[1]).unwrap_or(0.0);
+            let base = lot_base_y(row);
             out.push(ExpansionCollider {
-                center: Vec3::new(row.center[0], ground + half.y, row.center[1]),
+                center: Vec3::new(row.center[0], base + half.y, row.center[1]),
                 half,
                 kind: ExpansionColliderKind::Building,
             });
         }
     }
     // Monument plinth (steps + base block) and shaft. The plaza pavement itself
-    // is the chunk ground collider, so there is no raised plate to spawn inside.
+    // is the terrain collider, so there is no raised plate to spawn inside.
     let ground = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap_or(0.0);
     out.push(ExpansionCollider {
         center: Vec3::new(MONUMENT_X, ground + 1.62, MONUMENT_Z),
@@ -815,6 +1439,12 @@ pub fn expansion_colliders() -> Vec<ExpansionCollider> {
         half: Vec3::new(APPLE_RADIUS_M + 0.25, 7.5, APPLE_RADIUS_M + 0.25),
         kind: ExpansionColliderKind::Building,
     });
+    // Last-resort floor under the terrain trimesh.
+    out.push(ExpansionCollider {
+        center: Vec3::new(CQ_SIZE_X_M * 0.5, CQ_BOUNDS_MIN.y - 2.4, CQ_SIZE_Z_M * 0.5),
+        half: Vec3::new(CQ_SIZE_X_M * 0.5, 2.4, CQ_SIZE_Z_M * 0.5),
+        kind: ExpansionColliderKind::Backstop,
+    });
     out
 }
 
@@ -825,9 +1455,9 @@ pub fn lot_aabbs() -> Vec<engine_core::Aabb> {
     for chunk in &lots().chunks {
         for row in &chunk.lots {
             let height = lot_height(row).max(3.0);
-            let ground = chunk_ground_y(row.center[0], row.center[1]).unwrap_or(0.0);
+            let base = lot_base_y(row);
             out.push(engine_core::Aabb::from_center_half(
-                Vec3::new(row.center[0], ground + height * 0.5, row.center[1]),
+                Vec3::new(row.center[0], base + height * 0.5, row.center[1]),
                 Vec3::new(row.size[0] * 0.5, height * 0.5, row.size[1] * 0.5),
             ));
         }
@@ -3365,6 +3995,16 @@ pub fn ground_material_index(facade_materials: &[usize]) -> usize {
         .expect("chongqing facade materials must include the paving family")
 }
 
+/// Carriageway material index (registered just before the paving slot).
+pub fn road_material_index(facade_materials: &[usize]) -> usize {
+    let len = facade_materials.len();
+    assert!(
+        len >= 2,
+        "chongqing material table must carry the carriageway and paving slots"
+    );
+    facade_materials[len - 2]
+}
+
 /// Material slot a batch tag resolves to in the CQ material table.
 ///
 /// The slice tags massing batches with [`facade_tag`] (family 0-7) and keeps the
@@ -3434,17 +4074,33 @@ pub fn chunk_plans() -> Vec<CityChunkPlan> {
                 indices: Vec::new(),
             };
             for row in &chunk.lots {
-                let ground = chunk_ground_y(row.center[0], row.center[1]).unwrap_or(0.0);
+                // Per-lot base on the shared height field, not the chunk plate:
+                // this is what removes both the hover and the buried façade.
+                let base = lot_base_y(row);
+                let bottom = lot_foot_bottom(row);
                 let height = lot_height(row).max(3.0);
                 let family = facade_family(row);
+                // The foundation skirt runs from the downhill corner up to the
+                // slab, so the base meets the slope with no visible gap.
+                if base - bottom > 0.02 {
+                    push_parcel(
+                        &mut families[family],
+                        row.center,
+                        (row.size[0] * 0.5 + 0.06, row.size[1] * 0.5 + 0.06),
+                        row.yaw_rad,
+                        bottom,
+                        base + 0.02,
+                        FACADE_TILE_M[family],
+                    );
+                }
                 push_tower(
                     &mut families[family],
                     row.center,
                     (row.size[0] * 0.5, row.size[1] * 0.5),
                     row.yaw_rad,
-                    ground - 0.05,
+                    base - 0.05,
                     // The 5 cm sink is added back so the roof lands exactly on
-                    // `ground + lot_height`, which the massing tests compare.
+                    // `base + lot_height`, which the massing tests compare.
                     height + 0.05,
                     lot_tiers(row),
                     FACADE_TILE_M[family],
@@ -3454,8 +4110,8 @@ pub fn chunk_plans() -> Vec<CityChunkPlan> {
                     row.center,
                     (row.size[0] * 0.5 + 0.2, row.size[1] * 0.5 + 0.2),
                     row.yaw_rad,
-                    ground - 0.1,
-                    ground + 4.2,
+                    base - 0.1,
+                    base + 4.2,
                     FACADE_TILE_M[PODIUM_FAMILY],
                 );
             }
@@ -3521,13 +4177,12 @@ pub fn massing_top() -> f32 {
     top
 }
 
-/// Tallest parcel roof in the slice (ground + effective height), the massing bound.
+/// Tallest parcel roof in the slice (base + effective height), the massing bound.
 pub fn highest_parcel_roof() -> f32 {
     let mut top = f32::NEG_INFINITY;
     for chunk in &lots().chunks {
         for row in &chunk.lots {
-            let ground = chunk_ground_y(row.center[0], row.center[1]).unwrap_or(0.0);
-            top = top.max(ground + lot_height(row).max(3.0));
+            top = top.max(lot_base_y(row) + lot_height(row).max(3.0));
         }
     }
     top
@@ -3954,15 +4609,17 @@ mod tests {
     }
 
     #[test]
-    fn skyline_bearings_match_the_survey() {
-        // (osm id, distance m, bearing deg) from the verified tower table.
+    fn skyline_bearings_match_the_reference_plan() {
+        // (osm id, distance m, bearing deg) after the reference layout pass.
+        // 新华国际 is the one row `CQ_LAYOUT_MOVES` relocates (SSE, matching the
+        // reference map); every other tower keeps its measured OSM anchor.
         let expected = [
             (1314075403_u64, 215.0_f32, 22.0_f32), // WFC
             (704026256, 239.0, 229.0),             // 英利
             (64902246, 245.0, 286.0),              // WTC
             (412612144, 104.0, 357.0),             // 时代广场
             (412612147, 200.0, 78.0),              // 大都会
-            (486221602, 160.0, 201.0),             // 新华国际
+            (486221602, 156.0, 162.0),             // 新华国际 (reference SSE anchor)
         ];
         for (osm_id, distance, bearing) in expected {
             let row = lots()
@@ -4277,6 +4934,142 @@ mod tests {
                 plan.cz
             );
         }
+    }
+
+    /// Grounding invariant: the slab is at or above the highest terrain under
+    /// the footprint, and the foundation skirt reaches below the lowest corner.
+    #[test]
+    fn every_building_base_meets_the_terrain() {
+        for chunk in &lots().chunks {
+            for row in &chunk.lots {
+                let base = lot_base_y(row);
+                let bottom = lot_foot_bottom(row);
+                for corner in footprint_corners(row) {
+                    let terrain = terrain_y(corner.x, corner.y);
+                    assert!(
+                        base >= terrain - 1e-3,
+                        "lot {:?} base {base:.2} is below terrain {terrain:.2} at {corner:?}",
+                        row.name
+                    );
+                    assert!(
+                        bottom < terrain,
+                        "lot {:?} skirt bottom {bottom:.2} does not reach terrain {terrain:.2}",
+                        row.name
+                    );
+                }
+                assert!(
+                    base - bottom < 45.0,
+                    "lot {:?} needs a {:.1} m skirt",
+                    row.name,
+                    base - bottom
+                );
+            }
+        }
+    }
+
+    /// The height field replaced the flat chunk plates: adjacent 8 m samples
+    /// must never step like the old 0-133 m plates did.
+    #[test]
+    fn terrain_field_has_no_chunk_cliffs() {
+        let grid = terrain_grid();
+        let mut worst = 0.0f32;
+        for iz in 0..TERRAIN_NZ {
+            for ix in 0..TERRAIN_NX {
+                let h = grid[iz * TERRAIN_NX + ix];
+                if ix + 1 < TERRAIN_NX {
+                    worst = worst.max((h - grid[iz * TERRAIN_NX + ix + 1]).abs());
+                }
+                if iz + 1 < TERRAIN_NZ {
+                    worst = worst.max((h - grid[(iz + 1) * TERRAIN_NX + ix]).abs());
+                }
+            }
+        }
+        // The designed 国泰 court is a 6 m opening over a 7 m rim, so ~6.6 m
+        // between samples there is expected; the old chunk plates stepped by up
+        // to 133 m at the same spacing.
+        assert!(
+            worst < 8.0,
+            "terrain steps {worst:.1} m between 8 m samples"
+        );
+    }
+
+    /// The moved landmarks land on a carriageway-free block.
+    #[test]
+    fn moved_landmarks_stand_clear_of_the_carriageway() {
+        for mv in CQ_LAYOUT_MOVES {
+            let row = lots()
+                .chunks
+                .iter()
+                .flat_map(|chunk| chunk.lots.iter())
+                .find(|row| row.osm_id == Some(mv.osm_id))
+                .unwrap_or_else(|| panic!("{} is not in the slice", mv.label));
+            for corner in footprint_corners(row) {
+                for lane in &metamap().lanes {
+                    if lane.bridge || lane.tunnel || lane.control_points.len() < 2 {
+                        continue;
+                    }
+                    let half_width = (lane.width_m.max(3.2 * f32::from(lane.lanes_total)))
+                        .clamp(2.5, 34.0)
+                        * 0.5;
+                    for pair in lane.control_points.windows(2) {
+                        let a = Vec2::new(pair[0][0], pair[0][2]);
+                        let b = Vec2::new(pair[1][0], pair[1][2]);
+                        let ab = b - a;
+                        let t = if ab.length_squared() < 1e-6 {
+                            0.0
+                        } else {
+                            ((corner - a).dot(ab) / ab.length_squared()).clamp(0.0, 1.0)
+                        };
+                        let distance = (corner - (a + ab * t)).length();
+                        assert!(
+                            distance >= half_width - 0.05,
+                            "{} corner {corner:?} is {distance:.2} m from {} (half width {half_width:.1})",
+                            mv.label,
+                            lane.street_name
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// The layout pass actually applied: moved rows sit on their anchors and the
+    /// Cbest / 重百 row is named.
+    #[test]
+    fn reference_layout_is_applied_to_the_document() {
+        for mv in CQ_LAYOUT_MOVES {
+            let row = lots()
+                .chunks
+                .iter()
+                .flat_map(|chunk| chunk.lots.iter())
+                .find(|row| row.osm_id == Some(mv.osm_id))
+                .expect("moved row");
+            assert_eq!(row.center, mv.to, "{} was not moved", mv.label);
+        }
+        assert!(
+            lots()
+                .chunks
+                .iter()
+                .flat_map(|chunk| chunk.lots.iter())
+                .any(|row| row.name == CQ_CBEST_NAME),
+            "Cbest / 重百大楼 is not named"
+        );
+        // Every reference-road name is present in the committed graph, so the
+        // plan's five named streets all exist as drivable corridors.
+        for street in ["民族路", "八一路", "五一路", "中华路", "五四路"] {
+            assert!(
+                metamap()
+                    .lanes
+                    .iter()
+                    .any(|lane| lane.street_name == street && !lane.bridge && !lane.tunnel),
+                "reference street {street} is missing"
+            );
+        }
+        assert!(
+            street_mesh().indices.len() > 3_000,
+            "street ribbons carry only {} indices",
+            street_mesh().indices.len()
+        );
     }
 
     #[test]
