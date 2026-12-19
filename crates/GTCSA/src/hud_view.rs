@@ -1197,6 +1197,8 @@ pub fn build_hud(
     time_of_day: f32,
     snow_intensity: f32,
     fxaa_on: bool,
+    // 90s arcade pixel path active (`--retro` / F7).
+    retro: bool,
     cursor_locked: bool,
     mode: &ModeHudState<'_>,
     lobby: &LobbyHudState<'_>,
@@ -2172,6 +2174,32 @@ pub fn build_hud(
             NEON_TEAL,
         );
         ui.text_in(badge, 10.0, 5.0, 1.5, label, [0.82, 0.95, 1.0, 0.96]);
+        if retro {
+            // Persistent RETRO flag beside the map badge, so a capture or a live
+            // session can never be mistaken for the normal render path.
+            let retro_label = "RETRO 480x270 / 256";
+            let mut retro_badge = ui.layout.rect(UiAnchor::TopLeft, 308.0, 150.0, 0.0, 22.0);
+            retro_badge.x = badge.x + badge.w + ui.layout.px(6.0);
+            retro_badge.w = ui.text_w(retro_label, 1.5) + ui.layout.px(20.0);
+            ui.fill(retro_badge, [0.10, 0.04, 0.12, 0.90]);
+            ui.fill(
+                UiRect {
+                    x: retro_badge.x,
+                    y: retro_badge.y,
+                    w: ui.layout.px(3.0),
+                    h: retro_badge.h,
+                },
+                NEON_MAGENTA,
+            );
+            ui.text_in(
+                retro_badge,
+                10.0,
+                5.0,
+                1.5,
+                retro_label,
+                [1.0, 0.72, 0.92, 0.98],
+            );
+        }
     }
 
     // 5b. v0.2.3 drivable vehicle: enter prompt on foot, speed / hull while

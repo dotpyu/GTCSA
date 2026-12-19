@@ -137,6 +137,7 @@ struct VisibleDraw {
     mesh_id: usize,
     material_id: usize,
     double_sided: bool,
+    alpha: bool,
 }
 
 /// Maximal run of visible draws sharing `(mesh, material)`; drawn with one
@@ -146,6 +147,8 @@ struct DrawBatch {
     mesh_id: usize,
     material_id: usize,
     double_sided: bool,
+    /// Alpha-blended batch: drawn after every opaque batch, depth writes off.
+    alpha: bool,
     first_instance: u32,
     instance_count: u32,
 }
@@ -233,6 +236,9 @@ pub struct Renderer {
     pub steam_vent_count: u32,
     pub pbr_pipeline: wgpu::RenderPipeline,
     pub pbr_pipeline_double_sided: wgpu::RenderPipeline,
+    /// Alpha-blended glass: double sided, depth-tested, no depth writes, drawn
+    /// after the opaque batches.
+    pub pbr_pipeline_alpha: wgpu::RenderPipeline,
     pub laser_beam_pipeline: wgpu::RenderPipeline,
     pub laser_impact_pipeline: wgpu::RenderPipeline,
     pub fx_bg: wgpu::BindGroup,
@@ -484,6 +490,46 @@ impl Renderer {
                         targets: &[Some(wgpu::ColorTargetState {
                             format: wgpu::TextureFormat::Rgba16Float,
                             blend: None,
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                        compilation_options: Default::default(),
+                    }),
+                    multiview_mask: None,
+                    cache: None,
+                });
+
+        let pbr_pipeline_alpha =
+            ctx.device
+                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("pbr_pipeline_alpha"),
+                    layout: Some(&pbr_pl),
+                    vertex: wgpu::VertexState {
+                        module: &pbr_shader,
+                        entry_point: Some("vs_main"),
+                        buffers: &[Some(Vertex::layout())],
+                        compilation_options: Default::default(),
+                    },
+                    // Glass is seen from both sides; culling would drop the far wall
+                    // of the cylinder when the camera stands inside it.
+                    primitive: wgpu::PrimitiveState {
+                        cull_mode: None,
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(wgpu::DepthStencilState {
+                        format: wgpu::TextureFormat::Depth32Float,
+                        // Tested against the opaque interior, never occluding it.
+                        depth_write_enabled: Some(false),
+                        depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                        stencil: Default::default(),
+                        bias: Default::default(),
+                    }),
+                    multisample: Default::default(),
+                    fragment: Some(wgpu::FragmentState {
+                        module: &pbr_shader,
+                        entry_point: Some("fs_main"),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: wgpu::TextureFormat::Rgba16Float,
+                            blend: Some(wgpu::BlendState::ALPHA_BLENDING),
                             write_mask: wgpu::ColorWrites::ALL,
                         })],
                         compilation_options: Default::default(),
@@ -787,6 +833,7 @@ impl Renderer {
             steam_vent_count: 0,
             pbr_pipeline,
             pbr_pipeline_double_sided,
+            pbr_pipeline_alpha,
             laser_beam_pipeline,
             laser_impact_pipeline,
             fx_bg,
@@ -1008,6 +1055,17 @@ impl Renderer {
 
     pub fn exposure_lock(&self) -> Option<f32> {
         self.post.exposure_lock
+    }
+
+    /// Toggles the 90s arcade pixel path (`--retro` / F7). The scene keeps its
+    /// full PBR/texture set; only the display chain becomes a point-sampled
+    /// 480x270 frame with 256 colours, Bayer dither and nearest upscale.
+    pub fn set_retro(&mut self, enabled: bool) {
+        self.post.set_retro(enabled);
+    }
+
+    pub fn retro_enabled(&self) -> bool {
+        self.post.retro_enabled()
     }
 
     /// Exposure the composite pass will apply on the next frame.
@@ -1475,6 +1533,7 @@ impl Renderer {
                 mesh_id: cull.mesh_id,
                 material_id: cmd.material_id,
                 double_sided: resolved.double_sided,
+                alpha: self.materials[cmd.material_id].alpha_blend,
             });
             if cmd.cast_shadow && wr >= 0.16 {
                 for (ci, cf) in csm_frustums.iter().enumerate().take(active_cascades) {
@@ -1489,10 +1548,11 @@ impl Renderer {
             }
         }
 
-        // Largest `(double_sided, material, mesh)` runs first so an instanced
-        // batch is submitted with a single `draw_indexed` call.
+        // Largest `(alpha, double_sided, material, mesh)` runs first so an
+        // instanced batch is submitted with a single `draw_indexed` call; the
+        // alpha key keeps glass batches after the opaque pass.
         self.visible_draws
-            .sort_unstable_by_key(|v| (v.double_sided, v.material_id, v.mesh_id));
+            .sort_unstable_by_key(|v| (v.alpha, v.double_sided, v.material_id, v.mesh_id));
         for cvec in &mut self.cascade_draw_indices {
             cvec.sort_unstable_by_key(|&(_, mesh_id)| mesh_id);
         }
@@ -1669,7 +1729,8 @@ impl Renderer {
                 Some(batch)
                     if batch.mesh_id == v.mesh_id
                         && batch.material_id == v.material_id
-                        && batch.double_sided == v.double_sided =>
+                        && batch.double_sided == v.double_sided
+                        && batch.alpha == v.alpha =>
                 {
                     batch.instance_count += 1;
                 }
@@ -1677,6 +1738,7 @@ impl Renderer {
                     mesh_id: v.mesh_id,
                     material_id: v.material_id,
                     double_sided: v.double_sided,
+                    alpha: v.alpha,
                     first_instance,
                     instance_count: 1,
                 }),
@@ -1905,16 +1967,20 @@ impl Renderer {
             rpass.set_bind_group(0, &self.global_bg, &[]);
             rpass.set_bind_group(2, &self.instance_bg, &[]);
             let mut last_ds = false;
+            let mut last_alpha = false;
             let mut last_mat = usize::MAX;
             let mut last_mesh = usize::MAX;
             for batch in &self.draw_batches {
                 let mesh = &self.meshes[batch.mesh_id];
-                if batch.double_sided != last_ds {
-                    rpass.set_pipeline(if batch.double_sided {
+                if batch.alpha != last_alpha || batch.double_sided != last_ds {
+                    rpass.set_pipeline(if batch.alpha {
+                        &self.pbr_pipeline_alpha
+                    } else if batch.double_sided {
                         &self.pbr_pipeline_double_sided
                     } else {
                         &self.pbr_pipeline
                     });
+                    last_alpha = batch.alpha;
                     last_ds = batch.double_sided;
                 }
                 if batch.material_id != last_mat {
@@ -2037,13 +2103,22 @@ impl Renderer {
         // 6a. HDR scene -> tonemapped display-referred LDR buffer
         self.post.render_composite(&mut encoder);
 
-        // 6b. LDR grade (FXAA + RCAS + colour grade + grain) -> swapchain, HUD on top
+        // 6b. LDR grade (FXAA + RCAS + colour grade + grain) -> swapchain, HUD on top.
+        // While RETRO is on the grade chain is replaced by the 480x270 point-sampled
+        // 256-colour pass and its nearest upscale; the HUD still draws at full
+        // resolution over the result.
         {
             // Glyphs rasterised while the HUD was built go to the atlas before
             // the pass samples it.
             self.hud.flush_text(&self.ctx.queue);
-            let mut rpass = self.post.begin_grade_pass(&mut encoder, &swap_view);
-            self.hud.render(&self.ctx.queue, &mut rpass, self.ctx.size);
+            if self.post.retro_enabled() {
+                self.post.render_retro(&mut encoder, &swap_view);
+                let mut rpass = self.post.begin_overlay_pass(&mut encoder, &swap_view);
+                self.hud.render(&self.ctx.queue, &mut rpass, self.ctx.size);
+            } else {
+                let mut rpass = self.post.begin_grade_pass(&mut encoder, &swap_view);
+                self.hud.render(&self.ctx.queue, &mut rpass, self.ctx.size);
+            }
         }
 
         if let (Some(ctex), Some(out_path)) = (capture_tex, capture_path) {

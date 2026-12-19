@@ -801,6 +801,15 @@ impl SurfaceMaterial {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct LandmarkDraw {
+    pub mesh_id: usize,
+    pub material_id: usize,
+    /// Multiplies the material albedo; values above 1.4 emit (LED walls, lamps).
+    pub tint: Vec3,
+    pub cast_shadow: bool,
+}
+
 #[derive(Clone, Debug)]
 pub struct HkCityMap {
     pub chunks: Vec<HkChunkDraw>,
@@ -813,8 +822,8 @@ pub struct HkCityMap {
     pub street_draws: Vec<(usize, usize)>,
     /// W3 pilot kit high batches (`mesh_id`, `material_id`), development only.
     pub kit_draws: Vec<(usize, usize)>,
-    /// Second-city landmarks (`mesh_id`, `material_id`), one draw per material.
-    pub landmark_draws: Vec<(usize, usize)>,
+    /// Second-city landmark/prop draws (monument, Apple Store, plaza detail).
+    pub landmark_draws: Vec<LandmarkDraw>,
     /// One far-field pilot kit HLOD draw (`mesh_id`, atlas `material_id`).
     pub kit_hlod: Option<(usize, usize)>,
     /// Tiling paving material the ground plate samples with continuous metre UVs.
@@ -845,7 +854,10 @@ impl HkCityMap {
             material_id: self.ground_material,
             model: Mat4::IDENTITY,
             tint: if geography_cq::active() {
-                Vec3::new(0.58, 0.56, 0.53)
+                // The real granite albedo is darker than the old solid fallback,
+                // so the paving needs a brighter tint to land at the HK exposure
+                // (mean luminance ~0.22) instead of a charcoal plaza.
+                Vec3::new(1.02, 1.00, 0.96)
             } else {
                 Vec3::ONE
             },
@@ -863,14 +875,14 @@ impl HkCityMap {
                 cast_shadow: false,
             });
         }
-        for (mesh_id, material_id) in &self.landmark_draws {
+        for draw in &self.landmark_draws {
             out.push(DrawCmd {
-                mesh_id: *mesh_id,
-                material_id: *material_id,
+                mesh_id: draw.mesh_id,
+                material_id: draw.material_id,
                 model: Mat4::IDENTITY,
-                tint: Vec3::ONE,
+                tint: draw.tint,
                 snow_weight: 0.0,
-                cast_shadow: true,
+                cast_shadow: draw.cast_shadow,
             });
         }
         // W3 pilot kit batches cast shadows and cull through their own LOD
@@ -1022,8 +1034,9 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
             .iter()
             .zip(geography_cq::FACADE_FALLBACKS)
         {
-            let dir =
-                crate::runtime_paths::asset_path(format!("maps/chongqing_cbd/textures/{family}"));
+            let dir = crate::runtime_paths::asset_path(format!(
+                "assets/maps/chongqing_cbd/textures/{family}"
+            ));
             let material = PbrMaterial::from_dir_streaming(
                 &renderer.ctx.device,
                 &renderer.ctx.queue,
@@ -1038,7 +1051,7 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
         }
         let (fallback, rough, metallic) = geography_cq::GROUND_FALLBACK;
         let dir = crate::runtime_paths::asset_path(format!(
-            "maps/chongqing_cbd/textures/{}",
+            "assets/maps/chongqing_cbd/textures/{}",
             geography_cq::CQ_GROUND_FAMILY
         ));
         ids.push(
@@ -1468,25 +1481,39 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
         facade_materials[FacadeMaterial::SidewalkPavingBlocks.index() % facade_materials.len()]
     };
     let landmark_draws = if geography_cq::active() {
-        geography_cq::monument_meshes()
+        geography_cq::landmark_props()
             .into_iter()
-            .map(|(mesh, colour, rough, metallic)| {
-                let material = PbrMaterial::from_dir_or_solid(
+            .map(|prop| {
+                let dir = prop.texture.map(|family| {
+                    crate::runtime_paths::asset_path(format!(
+                        "assets/maps/chongqing_cbd/textures/{family}"
+                    ))
+                });
+                let mut material = PbrMaterial::from_dir_or_solid(
                     &renderer.ctx.device,
                     &renderer.ctx.queue,
                     &renderer.mat_layout,
-                    None,
-                    Vec3::from(colour),
-                    rough,
-                    metallic,
+                    dir.as_deref(),
+                    Vec3::from(prop.colour),
+                    prop.rough,
+                    prop.metallic,
                 );
+                if prop.alpha_blend {
+                    material = material.with_alpha_blend();
+                }
                 let material_id = renderer.add_material(material);
                 let mesh_id = renderer.add_mesh(GpuMesh::from_cpu(
                     &renderer.ctx.device,
-                    "cq_jiefangbei_monument",
-                    &mesh,
+                    "cq_jiefangbei_prop",
+                    &prop.mesh,
                 ));
-                (mesh_id, material_id)
+                LandmarkDraw {
+                    mesh_id,
+                    material_id,
+                    tint: prop.tint,
+                    // Glass and flat decals must not occlude the plaza shadow map.
+                    cast_shadow: prop.cast_shadow,
+                }
             })
             .collect::<Vec<_>>()
     } else {

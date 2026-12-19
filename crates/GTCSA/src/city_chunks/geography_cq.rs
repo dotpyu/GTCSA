@@ -129,8 +129,13 @@ pub const CQ_LANDMARKS: &[Landmark] = &[
 pub fn metamap() -> &'static CityMetaMap {
     static MAP: OnceLock<CityMetaMap> = OnceLock::new();
     MAP.get_or_init(|| {
-        CityMetaMap::from_json_str(CQ_METAMAP_JSON)
-            .expect("assets/maps/chongqing_cbd/metamap.json must stay schema-valid")
+        let mut map = CityMetaMap::from_json_str(CQ_METAMAP_JSON)
+            .expect("assets/maps/chongqing_cbd/metamap.json must stay schema-valid");
+        // chongqing_cbd is a map-only build. The slice keeps its road graph
+        // (ground plates, minimap, road nodes) but drops the two OSM parking
+        // bays so no vehicle anchor can ever be registered from this document.
+        map.parked_vehicles.clear();
+        map
     })
 }
 
@@ -768,6 +773,13 @@ pub fn expansion_colliders() -> Vec<ExpansionCollider> {
         half: Vec3::new(2.55, MONUMENT_HEIGHT_M * 0.5, 2.55),
         kind: ExpansionColliderKind::Building,
     });
+    // Apple Store glass shell and top ring: a solid stop for the player while
+    // the raised platform and its broad steps stay walkable geometry.
+    out.push(ExpansionCollider {
+        center: Vec3::new(APPLE_X, ground + 5.2, APPLE_Z),
+        half: Vec3::new(APPLE_RADIUS_M + 0.25, 5.2, APPLE_RADIUS_M + 0.25),
+        kind: ExpansionColliderKind::Building,
+    });
     out
 }
 
@@ -801,19 +813,6 @@ pub fn waypoints() -> Vec<Vec3> {
 // ---------------------------------------------------------------------------
 // 解放碑 — People's Liberation Monument
 // ---------------------------------------------------------------------------
-
-/// Warm off-white stone: shaft panels, clock stage, gallery and dome.
-const MONUMENT_STONE: [f32; 3] = [0.92, 0.89, 0.81];
-/// Dark granite: plinth, step rings and the stair cheeks.
-const MONUMENT_GRANITE: [f32; 3] = [0.32, 0.30, 0.28];
-/// Terracotta-brown corner pilasters, the colour the reference photo shows.
-const MONUMENT_RIB: [f32; 3] = [0.46, 0.27, 0.17];
-/// Gilded ring, inscription plaques, finial and vane.
-const MONUMENT_GOLD: [f32; 3] = [0.84, 0.65, 0.22];
-/// Clock dial enamel.
-const MONUMENT_DIAL: [f32; 3] = [0.96, 0.95, 0.91];
-/// Clock tick marks, hands and the entrance recess.
-const MONUMENT_INK: [f32; 3] = [0.07, 0.07, 0.08];
 
 /// Apothem (centre-to-face distance) of the eight-sided shaft.
 const SHAFT_APOTHEM: f32 = 2.12;
@@ -1123,7 +1122,7 @@ fn clock_face(
 /// clock stage with four faces, an open eight-post gallery with railings under a
 /// slab roof, a squat faceted dome, and a vane that tops out at
 /// [`MONUMENT_HEIGHT_M`].
-pub fn monument_meshes() -> Vec<(CpuMesh, [f32; 3], f32, f32)> {
+pub fn monument_meshes() -> Vec<PropMesh> {
     use std::f32::consts::{FRAC_PI_4, PI};
     let mut stone = CpuMesh {
         verts: Vec::new(),
@@ -1325,16 +1324,1061 @@ pub fn monument_meshes() -> Vec<(CpuMesh, [f32; 3], f32, f32)> {
         &mut ink,
     ] {
         repair_winding(part);
+        reproject_uvs(part, 2.0);
     }
     vec![
-        (stone, MONUMENT_STONE, 0.78, 0.0),
-        (granite, MONUMENT_GRANITE, 0.86, 0.0),
-        (ribs, MONUMENT_RIB, 0.82, 0.0),
-        (gold, MONUMENT_GOLD, 0.32, 0.75),
-        (dial, MONUMENT_DIAL, 0.34, 0.0),
-        (ink, MONUMENT_INK, 0.46, 0.1),
+        PropMesh::textured(stone, "cq_monument_stone", 0.66, 0.0, Vec3::ONE, false),
+        PropMesh::textured(
+            granite,
+            "cq_plaza_granite",
+            0.86,
+            0.0,
+            Vec3::new(0.36, 0.35, 0.33),
+            false,
+        ),
+        PropMesh::textured(
+            ribs,
+            "cq_plaza_terracotta",
+            0.82,
+            0.0,
+            Vec3::new(0.95, 0.90, 0.88),
+            false,
+        ),
+        PropMesh::textured(
+            gold,
+            "cq_apple_metal",
+            0.30,
+            0.88,
+            Vec3::new(1.55, 1.18, 0.42),
+            false,
+        ),
+        PropMesh::textured(
+            dial,
+            "cq_lamp_enamel",
+            0.34,
+            0.0,
+            Vec3::new(1.45, 1.45, 1.40),
+            false,
+        ),
+        PropMesh::textured(ink, "cq_apple_metal", 0.46, 0.30, Vec3::splat(0.12), false),
     ]
 }
+/// One textured prop draw of the second city.
+///
+/// `texture` is a family directory under `assets/maps/chongqing_cbd/textures`
+/// (albedo + normal + packed ARM). `tint` multiplies the albedo and doubles as
+/// the emissive gain: values above 1.4 emit in `pbr.wgsl`, which is how the LED
+/// walls and lamp globes read at night without a second shader.
+pub struct PropMesh {
+    pub mesh: CpuMesh,
+    pub texture: Option<&'static str>,
+    pub colour: [f32; 3],
+    pub rough: f32,
+    pub metallic: f32,
+    pub tint: Vec3,
+    pub alpha_blend: bool,
+    /// Flat decals (paving grid, terracotta ring) must not cast 1 cm shadows
+    /// across the plaza at the low evening sun.
+    pub cast_shadow: bool,
+}
+
+impl PropMesh {
+    fn textured(
+        mesh: CpuMesh,
+        family: &'static str,
+        rough: f32,
+        metallic: f32,
+        tint: Vec3,
+        alpha_blend: bool,
+    ) -> Self {
+        Self {
+            mesh,
+            texture: Some(family),
+            colour: [1.0, 1.0, 1.0],
+            rough,
+            metallic,
+            tint,
+            alpha_blend,
+            cast_shadow: !alpha_blend,
+        }
+    }
+
+    fn no_shadow(mut self) -> Self {
+        self.cast_shadow = false;
+        self
+    }
+}
+
+/// World-space metres of one texture tile, per prop. Shared by the reproject
+/// pass so every face of a prop samples the same continuous tile grid.
+const PROP_UV_TILE_M: f32 = 2.0;
+
+/// Rewrites zero UVs into a continuous world-space projection.
+///
+/// The monument builders carry no UVs (they predate the textured materials), so
+/// this projects each vertex through its normal's dominant plane instead of
+/// rebuilding every quad call.
+fn reproject_uvs(mesh: &mut CpuMesh, tile_m: f32) {
+    let tile = tile_m.max(0.25);
+    for vertex in &mut mesh.verts {
+        let n = Vec3::from(vertex.normal);
+        let p = Vec3::from(vertex.pos);
+        let (u, v) = if n.y.abs() > 0.7 {
+            (p.x, p.z)
+        } else {
+            let t = Vec3::new(n.z, 0.0, -n.x).normalize_or_zero();
+            (t.x * p.x + t.z * p.z, p.y)
+        };
+        vertex.uv = [u / tile, v / tile];
+    }
+}
+
+fn prop_quad(out: &mut CpuMesh, corners: [Vec3; 4], normal: Vec3) {
+    let base = out.verts.len() as u32;
+    for pos in corners {
+        out.verts.push(monument_vertex(pos, normal));
+    }
+    out.indices
+        .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+}
+
+fn prop_tri(out: &mut CpuMesh, corners: [Vec3; 3], normal: Vec3) {
+    let base = out.verts.len() as u32;
+    for pos in corners {
+        out.verts.push(monument_vertex(pos, normal));
+    }
+    out.indices.extend_from_slice(&[base, base + 1, base + 2]);
+}
+
+/// Flat ring between `r0` and `r1` at height `y`, facing up or down.
+fn prop_annulus(
+    out: &mut CpuMesh,
+    cx: f32,
+    cz: f32,
+    r0: f32,
+    r1: f32,
+    y: f32,
+    segments: usize,
+    up: bool,
+) {
+    use std::f32::consts::TAU;
+    let normal = if up { Vec3::Y } else { Vec3::NEG_Y };
+    let segments = segments.max(3);
+    for k in 0..segments {
+        let a0 = TAU * k as f32 / segments as f32;
+        let a1 = TAU * (k + 1) as f32 / segments as f32;
+        let at = |a: f32, r: f32| Vec3::new(cx + a.cos() * r, y, cz + a.sin() * r);
+        prop_quad(
+            out,
+            [at(a0, r0), at(a0, r1), at(a1, r1), at(a1, r0)],
+            normal,
+        );
+    }
+}
+
+fn prop_disc(out: &mut CpuMesh, cx: f32, cz: f32, r: f32, y: f32, segments: usize, up: bool) {
+    use std::f32::consts::TAU;
+    let normal = if up { Vec3::Y } else { Vec3::NEG_Y };
+    let segments = segments.max(3);
+    let centre = out.verts.len() as u32;
+    out.verts
+        .push(monument_vertex(Vec3::new(cx, y, cz), normal));
+    for k in 0..segments {
+        let a = TAU * k as f32 / segments as f32;
+        out.verts.push(monument_vertex(
+            Vec3::new(cx + a.cos() * r, y, cz + a.sin() * r),
+            normal,
+        ));
+    }
+    for k in 0..segments {
+        let a = centre + 1 + k as u32;
+        let b = centre + 1 + ((k + 1) % segments) as u32;
+        out.indices.extend_from_slice(&[centre, a, b]);
+    }
+}
+
+/// Vertical wall arc between `a0` and `a1` about `(cx, cz)`. Outward normals;
+/// `repair_winding` normalises the triangle order, so the inner and outer faces
+/// of a planter can both be built with the same helper.
+fn prop_wall_arc(
+    out: &mut CpuMesh,
+    cx: f32,
+    cz: f32,
+    r: f32,
+    a0: f32,
+    a1: f32,
+    y0: f32,
+    y1: f32,
+    segments: usize,
+    inward: bool,
+) {
+    // Outward normal: the caller passes the mesh to `repair_winding`, which
+    // fixes winding; the normal is what matters.
+    let segments = segments.max(2);
+    for k in 0..segments {
+        let b0 = a0 + (a1 - a0) * k as f32 / segments as f32;
+        let b1 = a0 + (a1 - a0) * (k + 1) as f32 / segments as f32;
+        let mid = (b0 + b1) * 0.5;
+        let at = |a: f32, y: f32| Vec3::new(cx + a.cos() * r, y, cz + a.sin() * r);
+        let sign = if inward { -1.0 } else { 1.0 };
+        prop_quad(
+            out,
+            [at(b0, y0), at(b1, y0), at(b1, y1), at(b0, y1)],
+            Vec3::new(mid.cos() * sign, 0.0, mid.sin() * sign),
+        );
+    }
+}
+
+/// Low-poly sphere, enough for the tree canopies and the lamp globes.
+fn prop_sphere(out: &mut CpuMesh, centre: Vec3, r: f32, segments: usize, rings: usize) {
+    use std::f32::consts::{PI, TAU};
+    let segments = segments.max(4);
+    let rings = rings.max(3);
+    for ring in 0..rings {
+        let v0 = ring as f32 / rings as f32;
+        let v1 = (ring + 1) as f32 / rings as f32;
+        let t0 = v0 * PI;
+        let t1 = v1 * PI;
+        for k in 0..segments {
+            let a0 = TAU * k as f32 / segments as f32;
+            let a1 = TAU * (k + 1) as f32 / segments as f32;
+            let p = |theta: f32, phi: f32| {
+                let n = Vec3::new(
+                    theta.sin() * phi.cos(),
+                    theta.cos(),
+                    theta.sin() * phi.sin(),
+                );
+                (centre + n * r, n)
+            };
+            let (p00, n00) = p(t0, a0);
+            let (p01, n01) = p(t0, a1);
+            let (p10, n10) = p(t1, a0);
+            let (p11, _n11) = p(t1, a1);
+            let normal = (n00 + n01 + n10).normalize_or_zero();
+            prop_quad(out, [p00, p01, p11, p10], normal);
+        }
+    }
+}
+
+/// Liang-Barsky segment clip against the plaza rectangle, in XZ.
+fn clip_xz(p0: Vec2, p1: Vec2, x0: f32, x1: f32, z0: f32, z1: f32) -> Option<(Vec2, Vec2)> {
+    let d = p1 - p0;
+    let mut t0 = 0.0f32;
+    let mut t1 = 1.0f32;
+    for (p, q) in [
+        (-d.x, p0.x - x0),
+        (d.x, x1 - p0.x),
+        (-d.y, p0.y - z0),
+        (d.y, z1 - p0.y),
+    ] {
+        if p.abs() < 1e-6 {
+            if q < 0.0 {
+                return None;
+            }
+        } else {
+            let r = q / p;
+            if p < 0.0 {
+                if r > t1 {
+                    return None;
+                }
+                t0 = t0.max(r);
+            } else {
+                if r < t0 {
+                    return None;
+                }
+                t1 = t1.min(r);
+            }
+        }
+    }
+    (t0 < t1).then(|| (p0 + d * t0, p0 + d * t1))
+}
+
+/// The deck the plaza props stand on (the 2 cm pavement lift included).
+fn plaza_deck() -> f32 {
+    chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap_or(PLAZA_DECK_Y) + PLAZA_PAVEMENT_LIFT_M
+}
+
+// ---------------------------------------------------------------------------
+// Apple Store: glass cylinder at 国泰广场
+// ---------------------------------------------------------------------------
+
+/// Store centre, verified against the 国泰广场 (OSM 809713447) south-east
+/// corner and the 邹容路 108 号 address. It sits inside the plaza's north-west
+/// quadrant, ~20 m from the 国泰广场 facade, and 54 m from the spawn.
+pub const APPLE_X: f32 = 314.0;
+/// Store centre Z.
+pub const APPLE_Z: f32 = 664.0;
+/// Glass radius: 14.8 m diameter (the reference reads ~15 m).
+pub const APPLE_RADIUS_M: f32 = 7.4;
+/// Glass height above the store floor (~10 m storey).
+pub const APPLE_GLASS_HEIGHT_M: f32 = 9.6;
+/// Raised circular platform radius (broad steps beyond it).
+pub const APPLE_PLATFORM_R_M: f32 = 10.8;
+/// Platform top above the pavement.
+pub const APPLE_PLATFORM_RISE_M: f32 = 0.64;
+
+/// Apple silhouette, normalised to roughly [-1, 1]; the notch is the dip at
+/// the top centre. Triangulated as a fan from the centroid.
+const APPLE_LOGO_OUTLINE: [(f32, f32); 20] = [
+    (0.00, -1.00),
+    (-0.45, -0.95),
+    (-0.80, -0.70),
+    (-0.97, -0.30),
+    (-0.99, 0.12),
+    (-0.90, 0.46),
+    (-0.66, 0.66),
+    (-0.40, 0.70),
+    (-0.22, 0.62),
+    (-0.10, 0.44),
+    (0.00, 0.40),
+    (0.10, 0.44),
+    (0.22, 0.62),
+    (0.40, 0.70),
+    (0.66, 0.66),
+    (0.90, 0.46),
+    (0.99, 0.12),
+    (0.97, -0.30),
+    (0.80, -0.70),
+    (0.45, -0.95),
+];
+
+fn apple_store(ground: f32) -> Vec<PropMesh> {
+    use std::f32::consts::TAU;
+    let mut stone = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut glass = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut metal = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut interior = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut ceiling = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut logo = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+
+    // Three broad steps plus the last tread merge into the raised platform.
+    for i in 0..4 {
+        let outer = 13.4 - 0.65 * i as f32;
+        let inner = if i == 3 {
+            APPLE_PLATFORM_R_M
+        } else {
+            outer - 0.65
+        };
+        let top = ground + 0.16 * (i + 1) as f32;
+        prop_annulus(&mut stone, APPLE_X, APPLE_Z, inner, outer, top, 48, true);
+        prop_wall_arc(
+            &mut stone,
+            APPLE_X,
+            APPLE_Z,
+            outer,
+            0.0,
+            TAU,
+            top - 0.16,
+            top,
+            48,
+            false,
+        );
+    }
+    prop_disc(
+        &mut stone,
+        APPLE_X,
+        APPLE_Z,
+        APPLE_PLATFORM_R_M,
+        ground + APPLE_PLATFORM_RISE_M,
+        64,
+        true,
+    );
+
+    let floor = ground + APPLE_PLATFORM_RISE_M + 0.10;
+    let top = floor + APPLE_GLASS_HEIGHT_M;
+
+    // Glazing: 24 vertical panels between thin mullions.
+    prop_wall_arc(
+        &mut glass,
+        APPLE_X,
+        APPLE_Z,
+        APPLE_RADIUS_M,
+        0.0,
+        TAU,
+        floor,
+        top,
+        24,
+        false,
+    );
+    for k in 0..24 {
+        let a = TAU * k as f32 / 24.0;
+        yaw_box(
+            &mut metal,
+            APPLE_X + a.cos() * APPLE_RADIUS_M,
+            APPLE_Z + a.sin() * APPLE_RADIUS_M,
+            floor - 0.02,
+            top + 0.02,
+            0.07,
+            0.09,
+            a,
+        );
+    }
+
+    // Metal top ring, eight radial spokes and a hub.
+    prop_wall_arc(
+        &mut metal,
+        APPLE_X,
+        APPLE_Z,
+        APPLE_RADIUS_M + 0.10,
+        0.0,
+        TAU,
+        top - 0.42,
+        top,
+        24,
+        false,
+    );
+    prop_annulus(
+        &mut metal,
+        APPLE_X,
+        APPLE_Z,
+        APPLE_RADIUS_M - 0.18,
+        APPLE_RADIUS_M + 0.16,
+        top,
+        24,
+        true,
+    );
+    prop_annulus(
+        &mut metal,
+        APPLE_X,
+        APPLE_Z,
+        APPLE_RADIUS_M - 0.18,
+        APPLE_RADIUS_M + 0.16,
+        top - 0.42,
+        24,
+        false,
+    );
+    for k in 0..8 {
+        let a = TAU * k as f32 / 8.0 + 0.12;
+        let r_mid = (APPLE_RADIUS_M + 0.30) * 0.5;
+        yaw_box(
+            &mut metal,
+            APPLE_X + a.cos() * r_mid,
+            APPLE_Z + a.sin() * r_mid,
+            top - 0.32,
+            top - 0.22,
+            0.05,
+            APPLE_RADIUS_M - 0.30,
+            a,
+        );
+    }
+    prop_wall_arc(
+        &mut metal,
+        APPLE_X,
+        APPLE_Z,
+        0.34,
+        0.0,
+        TAU,
+        top - 0.34,
+        top,
+        12,
+        false,
+    );
+    prop_disc(&mut metal, APPLE_X, APPLE_Z, 0.34, top, 12, true);
+
+    // Interior: floor, curved back-of-house wall, two display tables, ceiling.
+    prop_disc(
+        &mut interior,
+        APPLE_X,
+        APPLE_Z,
+        7.15,
+        floor + 0.02,
+        48,
+        true,
+    );
+    prop_wall_arc(
+        &mut interior,
+        APPLE_X,
+        APPLE_Z,
+        6.9,
+        3.665,
+        5.760,
+        floor,
+        floor + 3.2,
+        12,
+        true,
+    );
+    for dx in [-2.2f32, 2.2] {
+        axis_box(
+            &mut interior,
+            Vec3::new(APPLE_X + dx - 1.6, floor, APPLE_Z + 1.6),
+            Vec3::new(APPLE_X + dx + 1.6, floor + 0.92, APPLE_Z + 3.1),
+        );
+    }
+    prop_disc(&mut ceiling, APPLE_X, APPLE_Z, 7.2, top - 0.95, 48, false);
+    prop_annulus(
+        &mut ceiling,
+        APPLE_X,
+        APPLE_Z,
+        4.7,
+        5.5,
+        top - 0.97,
+        40,
+        false,
+    );
+
+    // Suspended white Apple logo, facing the plaza (+Z), on a thin cable.
+    let logo_centre = Vec3::new(APPLE_X, ground + 7.30, APPLE_Z + 2.0);
+    let (sx, sy) = (2.05f32, 1.90f32);
+    let at = |x: f32, y: f32| {
+        Vec3::new(
+            logo_centre.x + x * sx,
+            logo_centre.y + y * sy,
+            logo_centre.z,
+        )
+    };
+    let centroid = at(0.0, 0.0);
+    for k in 0..APPLE_LOGO_OUTLINE.len() {
+        let a = APPLE_LOGO_OUTLINE[k];
+        let b = APPLE_LOGO_OUTLINE[(k + 1) % APPLE_LOGO_OUTLINE.len()];
+        prop_tri(&mut logo, [centroid, at(a.0, a.1), at(b.0, b.1)], Vec3::Z);
+    }
+    // Leaf: a rotated ellipse above the notch.
+    let leaf_centre = (0.28f32, 0.92f32);
+    let (lr_x, lr_y, tilt) = (0.38f32, 0.16f32, 0.62f32);
+    let leaf: [Vec3; 8] = std::array::from_fn(|k| {
+        let a = TAU * k as f32 / 8.0;
+        let (s, c) = a.sin_cos();
+        let x = leaf_centre.0 + c * lr_x * tilt.cos() - s * lr_y * tilt.sin();
+        let y = leaf_centre.1 + c * lr_x * tilt.sin() + s * lr_y * tilt.cos();
+        at(x, y)
+    });
+    let leaf_mid = at(leaf_centre.0, leaf_centre.1);
+    for k in 0..8 {
+        prop_tri(&mut logo, [leaf_mid, leaf[k], leaf[(k + 1) % 8]], Vec3::Z);
+    }
+    axis_box(
+        &mut metal,
+        Vec3::new(APPLE_X - 0.03, ground + 8.9, APPLE_Z + 1.97),
+        Vec3::new(APPLE_X + 0.03, top - 0.30, APPLE_Z + 2.03),
+    );
+
+    for part in [
+        &mut stone,
+        &mut glass,
+        &mut metal,
+        &mut interior,
+        &mut ceiling,
+        &mut logo,
+    ] {
+        repair_winding(part);
+    }
+    reproject_uvs(&mut stone, 3.2);
+    reproject_uvs(&mut glass, 3.0);
+    reproject_uvs(&mut metal, 1.0);
+    reproject_uvs(&mut interior, 2.0);
+    reproject_uvs(&mut ceiling, 2.0);
+    reproject_uvs(&mut logo, 2.0);
+
+    vec![
+        PropMesh::textured(
+            stone,
+            "cq_plaza_granite",
+            0.62,
+            0.0,
+            Vec3::new(1.45, 1.42, 1.36),
+            false,
+        ),
+        PropMesh::textured(glass, "cq_apple_glass", 0.10, 0.15, Vec3::splat(1.30), true),
+        PropMesh::textured(
+            metal,
+            "cq_apple_metal",
+            0.26,
+            0.92,
+            Vec3::splat(1.20),
+            false,
+        ),
+        PropMesh::textured(
+            interior,
+            "cq_monument_stone",
+            0.55,
+            0.0,
+            Vec3::new(1.55, 1.42, 1.24),
+            false,
+        ),
+        // Ceiling + light ring read as a lit white plane at night.
+        PropMesh::textured(
+            ceiling,
+            "cq_lamp_enamel",
+            0.40,
+            0.0,
+            Vec3::new(1.95, 1.92, 1.82),
+            false,
+        ),
+        PropMesh::textured(logo, "cq_lamp_enamel", 0.35, 0.0, Vec3::splat(1.75), false),
+    ]
+}
+
+// ---------------------------------------------------------------------------
+// 解放碑 plaza build-out: paving, ring, planting, LEDs, trees and lamps
+// ---------------------------------------------------------------------------
+
+fn plaza_props(ground: f32) -> Vec<PropMesh> {
+    use std::f32::consts::TAU;
+    let deck = ground;
+    let mut bands = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut ring = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut planter_stone = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut hedge = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut bark = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut foliage = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut lamp_metal = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut globes = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut led_cyan = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut led_amber = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut led_red = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+
+    let (px0, px1) = (
+        MONUMENT_X - PLAZA_SIZE_X_M * 0.5,
+        MONUMENT_X + PLAZA_SIZE_X_M * 0.5,
+    );
+    let (pz0, pz1) = (
+        MONUMENT_Z - PLAZA_SIZE_Z_M * 0.5,
+        MONUMENT_Z + PLAZA_SIZE_Z_M * 0.5,
+    );
+
+    // Diagonal paving grid, 30 degrees off the slice axes like the street cross.
+    for angle in [
+        STREET_CROSS_ROTATION_DEG.to_radians(),
+        (90.0 + STREET_CROSS_ROTATION_DEG).to_radians(),
+    ] {
+        let dir = Vec2::new(angle.cos(), angle.sin());
+        let nrm = Vec2::new(-angle.sin(), angle.cos());
+        let centre = Vec2::new(MONUMENT_X, MONUMENT_Z);
+        for i in -9..=9 {
+            let base = centre + nrm * (i as f32 * 8.5);
+            let p0 = base - dir * 90.0;
+            let p1 = base + dir * 90.0;
+            let Some((a, b)) = clip_xz(p0, p1, px0 + 1.0, px1 - 1.0, pz0 + 1.0, pz1 - 1.0) else {
+                continue;
+            };
+            let h = 0.22;
+            let y = deck + 0.006;
+            let corners = [
+                Vec3::new(a.x - nrm.x * h, y, a.y - nrm.y * h),
+                Vec3::new(b.x - nrm.x * h, y, b.y - nrm.y * h),
+                Vec3::new(b.x + nrm.x * h, y, b.y + nrm.y * h),
+                Vec3::new(a.x + nrm.x * h, y, a.y + nrm.y * h),
+            ];
+            prop_quad(&mut bands, corners, Vec3::Y);
+        }
+    }
+
+    // Terracotta ring around the monument, outside the planted band.
+    prop_annulus(
+        &mut ring,
+        MONUMENT_X,
+        MONUMENT_Z,
+        17.2,
+        23.6,
+        deck + 0.012,
+        72,
+        true,
+    );
+
+    // Planted band with four stair openings (E / S / W / N).
+    let band_inner = 10.6;
+    let band_outer = 16.4;
+    let band_top = deck + 0.44;
+    let gap = 1.9 / band_inner;
+    for k in 0..4 {
+        let centre_angle = k as f32 * TAU / 4.0;
+        let a0 = centre_angle + gap;
+        let a1 = centre_angle + TAU / 4.0 - gap;
+        // Top face of the hedge arc.
+        let segments = 10;
+        for s in 0..segments {
+            let b0 = a0 + (a1 - a0) * s as f32 / segments as f32;
+            let b1 = a0 + (a1 - a0) * (s + 1) as f32 / segments as f32;
+            let at = |a: f32, r: f32| {
+                Vec3::new(MONUMENT_X + a.cos() * r, band_top, MONUMENT_Z + a.sin() * r)
+            };
+            prop_quad(
+                &mut hedge,
+                [
+                    at(b0, band_inner),
+                    at(b0, band_outer),
+                    at(b1, band_outer),
+                    at(b1, band_inner),
+                ],
+                Vec3::Y,
+            );
+        }
+        // Planter walls: outer face and inner face.
+        prop_wall_arc(
+            &mut planter_stone,
+            MONUMENT_X,
+            MONUMENT_Z,
+            band_outer,
+            a0,
+            a1,
+            deck + 0.06,
+            band_top,
+            10,
+            false,
+        );
+        prop_wall_arc(
+            &mut planter_stone,
+            MONUMENT_X,
+            MONUMENT_Z,
+            band_inner,
+            a0,
+            a1,
+            deck + 0.06,
+            band_top,
+            10,
+            true,
+        );
+        // Three granite treads across the opening.
+        for step in 0..3 {
+            let r0 = band_inner + (band_outer - band_inner) * step as f32 / 3.0;
+            let r1 = band_inner + (band_outer - band_inner) * (step + 1) as f32 / 3.0;
+            let y = deck + 0.44 * (step + 1) as f32 / 3.0;
+            let a_start = centre_angle - gap;
+            let a_end = centre_angle + gap;
+            let at =
+                |a: f32, r: f32| Vec3::new(MONUMENT_X + a.cos() * r, y, MONUMENT_Z + a.sin() * r);
+            prop_quad(
+                &mut planter_stone,
+                [
+                    at(a_start, r0),
+                    at(a_start, r1),
+                    at(a_end, r1),
+                    at(a_end, r0),
+                ],
+                Vec3::Y,
+            );
+        }
+    }
+
+    // Trees: two rows along the long edges plus a short row on the east side.
+    let mut spots: Vec<(f32, f32)> = Vec::new();
+    for k in 0..8 {
+        spots.push((MONUMENT_X - 47.0 + k as f32 * 13.4, MONUMENT_Z - 45.4));
+        spots.push((MONUMENT_X - 47.0 + k as f32 * 13.4, MONUMENT_Z + 44.8));
+    }
+    for k in 0..5 {
+        spots.push((MONUMENT_X + 47.4, MONUMENT_Z - 36.0 + k as f32 * 15.0));
+    }
+    for (x, z) in spots {
+        let to_apple = ((x - APPLE_X).powi(2) + (z - APPLE_Z).powi(2)).sqrt();
+        let to_monument = ((x - MONUMENT_X).powi(2) + (z - MONUMENT_Z).powi(2)).sqrt();
+        if to_apple < 15.5 || to_monument < 27.0 {
+            continue;
+        }
+        prop_wall_arc(&mut bark, x, z, 0.30, 0.0, TAU, deck, deck + 3.4, 8, false);
+        prop_sphere(&mut foliage, Vec3::new(x, deck + 4.0, z), 2.25, 10, 6);
+        prop_sphere(&mut foliage, Vec3::new(x, deck + 5.1, z), 1.75, 10, 5);
+        prop_sphere(&mut foliage, Vec3::new(x, deck + 6.0, z), 1.25, 8, 5);
+    }
+
+    // White lamp clusters: eight poles on the 27 m ring, five globes each.
+    for k in 0..8 {
+        let a = TAU * k as f32 / 8.0 + TAU / 16.0;
+        let x = MONUMENT_X + a.cos() * 27.0;
+        let z = MONUMENT_Z + a.sin() * 27.0;
+        prop_wall_arc(
+            &mut lamp_metal,
+            x,
+            z,
+            0.11,
+            0.0,
+            TAU,
+            deck,
+            deck + 4.6,
+            8,
+            false,
+        );
+        prop_sphere(&mut globes, Vec3::new(x, deck + 5.0, z), 0.42, 8, 5);
+        for arm in 0..4 {
+            let b = TAU * arm as f32 / 4.0;
+            let gx = x + b.cos() * 0.85;
+            let gz = z + b.sin() * 0.85;
+            // Radial arm from the pole to the globe ring.
+            yaw_box(
+                &mut lamp_metal,
+                x + b.cos() * 0.45,
+                z + b.sin() * 0.45,
+                deck + 4.17,
+                deck + 4.25,
+                0.04,
+                0.42,
+                b,
+            );
+            // Curved hanger from the arm down to the globe.
+            prop_wall_arc(
+                &mut lamp_metal,
+                gx,
+                gz,
+                0.035,
+                0.0,
+                TAU,
+                deck + 4.25,
+                deck + 4.46,
+                6,
+                false,
+            );
+            prop_sphere(&mut globes, Vec3::new(gx, deck + 4.34, gz), 0.31, 8, 5);
+        }
+    }
+
+    // LED media walls on the podium faces that front the square, plus the
+    // triangular 金鹰财富中心 wall to the north-east.
+    // 重庆时代广场 south face (north edge of the square).
+    push_billboard(
+        &mut led_cyan,
+        Vec3::new(321.7, deck + 10.0, 642.9),
+        Vec3::new(-0.551, 0.0, 0.835),
+        26.0,
+        11.0,
+    );
+    // 大都会东方广场 podium, south-east across 邹容路.
+    push_billboard(
+        &mut led_amber,
+        Vec3::new(500.0, deck + 14.0, 726.6),
+        Vec3::new(-0.460, 0.0, 0.888),
+        24.0,
+        12.0,
+    );
+    // 新华国际 north face, closing the south end of the square.
+    push_billboard(
+        &mut led_red,
+        Vec3::new(309.4, deck + 12.0, 820.0),
+        Vec3::new(0.484, 0.0, -0.876),
+        18.0,
+        10.0,
+    );
+    // 国泰广场 east facade: warm gold shopfront band behind the Apple Store.
+    push_billboard(
+        &mut led_amber,
+        Vec3::new(281.2, deck + 1.8, 664.0),
+        Vec3::NEG_X,
+        92.0,
+        8.4,
+    );
+    // 金鹰财富中心: the triangular LED wall on the north-east block.
+    push_triangle_wall(
+        &mut led_cyan,
+        Vec3::new(434.7, deck + 11.0, 652.9),
+        Vec3::new(-0.527, 0.0, 0.850),
+        30.0,
+        26.0,
+    );
+
+    for part in [
+        &mut bands,
+        &mut ring,
+        &mut planter_stone,
+        &mut hedge,
+        &mut bark,
+        &mut foliage,
+        &mut lamp_metal,
+        &mut globes,
+        &mut led_cyan,
+        &mut led_amber,
+        &mut led_red,
+    ] {
+        repair_winding(part);
+    }
+    reproject_uvs(&mut bands, 3.2);
+    reproject_uvs(&mut ring, 6.0);
+    reproject_uvs(&mut planter_stone, 2.0);
+    reproject_uvs(&mut hedge, 1.5);
+    reproject_uvs(&mut bark, 1.2);
+    reproject_uvs(&mut foliage, 1.8);
+    reproject_uvs(&mut lamp_metal, 1.0);
+    reproject_uvs(&mut globes, 1.0);
+    reproject_uvs(&mut led_cyan, 8.0);
+    reproject_uvs(&mut led_amber, 8.0);
+    reproject_uvs(&mut led_red, 8.0);
+
+    vec![
+        PropMesh::textured(
+            bands,
+            "cq_plaza_granite",
+            0.74,
+            0.0,
+            Vec3::new(0.30, 0.32, 0.30),
+            false,
+        )
+        .no_shadow(),
+        // The ring and the planted band are uplit in the night reference, so
+        // both carry a light emissive tint (> 1.4) instead of pure albedo.
+        PropMesh::textured(
+            ring,
+            "cq_plaza_terracotta",
+            0.82,
+            0.0,
+            Vec3::new(1.62, 1.16, 1.02),
+            false,
+        )
+        .no_shadow(),
+        PropMesh::textured(
+            planter_stone,
+            "cq_plaza_granite",
+            0.78,
+            0.0,
+            Vec3::new(0.56, 0.55, 0.53),
+            false,
+        ),
+        PropMesh::textured(
+            hedge,
+            "cq_plaza_hedge",
+            0.86,
+            0.0,
+            Vec3::new(1.42, 1.78, 1.38),
+            false,
+        )
+        .no_shadow(),
+        PropMesh::textured(bark, "cq_tree_bark", 0.88, 0.0, Vec3::ONE, false),
+        PropMesh::textured(
+            foliage,
+            "cq_tree_foliage",
+            0.84,
+            0.0,
+            Vec3::splat(0.95),
+            false,
+        ),
+        PropMesh::textured(
+            lamp_metal,
+            "cq_apple_metal",
+            0.34,
+            0.85,
+            Vec3::splat(0.95),
+            false,
+        ),
+        // Night reference: the globe clusters are the brightest small source.
+        PropMesh::textured(
+            globes,
+            "cq_lamp_enamel",
+            0.34,
+            0.0,
+            Vec3::splat(2.35),
+            false,
+        ),
+        PropMesh::textured(
+            led_cyan,
+            "cq_led_cyan",
+            0.24,
+            0.0,
+            Vec3::new(1.95, 2.65, 3.05),
+            false,
+        ),
+        PropMesh::textured(
+            led_amber,
+            "cq_led_amber",
+            0.24,
+            0.0,
+            Vec3::new(3.05, 2.35, 1.55),
+            false,
+        ),
+        PropMesh::textured(
+            led_red,
+            "cq_led_red",
+            0.24,
+            0.0,
+            Vec3::new(3.05, 1.65, 1.55),
+            false,
+        ),
+    ]
+}
+
+/// LED billboard mounted on a podium wall, facing `normal`.
+fn push_billboard(out: &mut CpuMesh, base: Vec3, normal: Vec3, width: f32, height: f32) {
+    let n = Vec3::new(normal.x, 0.0, normal.z).normalize_or_zero();
+    let right = Vec3::new(n.z, 0.0, -n.x);
+    let centre = base + n * 0.42;
+    let hw = width * 0.5;
+    let at = |s: f32, y: f32| centre + right * (s * hw) + Vec3::Y * (y - base.y);
+    prop_quad(
+        out,
+        [
+            at(-1.0, base.y),
+            at(1.0, base.y),
+            at(1.0, base.y + height),
+            at(-1.0, base.y + height),
+        ],
+        n,
+    );
+}
+
+/// Triangular LED wall (金鹰财富中心), apex up, on a podium face.
+fn push_triangle_wall(out: &mut CpuMesh, base: Vec3, normal: Vec3, width: f32, height: f32) {
+    let n = Vec3::new(normal.x, 0.0, normal.z).normalize_or_zero();
+    let right = Vec3::new(n.z, 0.0, -n.x);
+    let centre = base + n * 0.55;
+    let hw = width * 0.5;
+    prop_tri(
+        out,
+        [
+            centre - right * hw,
+            centre + right * hw,
+            centre + Vec3::Y * height,
+        ],
+        n,
+    );
+}
+
+/// Every second-city prop draw: the monument parts first, then the plaza and
+/// the Apple Store.
+pub fn landmark_props() -> Vec<PropMesh> {
+    let mut out = monument_meshes();
+    let deck = plaza_deck();
+    out.extend(apple_store(deck));
+    out.extend(plaza_props(deck));
+    out
+}
+
 /// Closed axis box around a parcel footprint (walls only, roof cap included),
 /// wound outward so the opaque pass keeps every face.
 fn push_shell(out: &mut CpuMesh, center: (f32, f32), half: (f32, f32), yaw: f32, y0: f32, y1: f32) {
@@ -2169,7 +3213,7 @@ mod tests {
         // Monument: 27.5 m from the deck to the weather vane, no fudge.
         let top = monument_meshes()
             .iter()
-            .flat_map(|(mesh, _, _, _)| mesh.verts.iter())
+            .flat_map(|prop| prop.mesh.verts.iter())
             .map(|vertex| vertex.pos[1])
             .fold(f32::NEG_INFINITY, f32::max);
         assert!(
@@ -2390,14 +3434,14 @@ mod tests {
             6,
             "expected six contrasting monument materials"
         );
-        for (mesh, colour, _, _) in &parts {
-            assert!(!mesh.verts.is_empty() && !mesh.indices.is_empty());
-            assert!(colour.iter().all(|c| (0.0..=1.0).contains(c)));
+        for prop in &parts {
+            assert!(!prop.mesh.verts.is_empty() && !prop.mesh.indices.is_empty());
+            assert!(prop.tint.min_element() > 0.0);
         }
         let base = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap();
         let top = parts
             .iter()
-            .flat_map(|(mesh, _, _, _)| mesh.verts.iter())
+            .flat_map(|prop| prop.mesh.verts.iter())
             .map(|v| v.pos[1])
             .fold(f32::NEG_INFINITY, f32::max);
         assert!(
@@ -2409,17 +3453,18 @@ mod tests {
     #[test]
     fn monument_faces_outward_and_its_ribs_stand_proud() {
         let parts = monument_meshes();
-        for (mesh, colour, _, _) in &parts {
+        for prop in &parts {
             assert_eq!(
-                archetypes::outward_winding_errors(mesh),
+                archetypes::outward_winding_errors(&prop.mesh),
                 0,
-                "a {colour:?} monument face winds inward"
+                "a {:?} monument face winds inward",
+                prop.texture
             );
         }
-        // The ribs are a separate brown material and sit outside the shaft panels,
-        // which is what makes the eight corners readable.
-        let (ribs, rib_colour, ..) = &parts[2];
-        assert_eq!(*rib_colour, MONUMENT_RIB);
+        // The ribs are a separate terracotta material and sit outside the shaft
+        // panels, which is what makes the eight corners readable.
+        let ribs = &parts[2].mesh;
+        assert_eq!(parts[2].texture, Some("cq_plaza_terracotta"));
         let reach = ribs
             .verts
             .iter()
@@ -2430,9 +3475,9 @@ mod tests {
             "ribs reach {reach:.2} m, shaft panel is at {SHAFT_APOTHEM:.2} m"
         );
         // Four clock faces, one per cardinal elevation.
-        assert!(parts[3].0.indices.len() > 4 * 3, "no clock bezel");
+        assert!(parts[3].mesh.indices.len() > 4 * 3, "no clock bezel");
         assert!(
-            parts[5].0.indices.len() > 4 * 24 * 3,
+            parts[5].mesh.indices.len() > 4 * 24 * 3,
             "clock hands/ticks missing"
         );
     }
@@ -2542,5 +3587,187 @@ mod tests {
         }
         assert_eq!(DistrictId::Central.is_chongqing(), false);
         assert_eq!(DistrictId::Hongyadong.is_chongqing(), true);
+    }
+
+    /// Design numbers from the Apple Store reference: ~15 m diameter, two
+    /// levels in ~10 m, on a raised platform beside 国泰广场.
+    #[test]
+    fn apple_store_cylinder_matches_the_reference_and_clears_the_spawn() {
+        let deck = plaza_deck();
+        let parts = apple_store(deck);
+        let glass = parts
+            .iter()
+            .find(|p| p.texture == Some("cq_apple_glass"))
+            .expect("no glass family");
+        assert!(
+            glass.alpha_blend,
+            "the glazing must blend over the interior"
+        );
+
+        let (mut min, mut max) = (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY));
+        for vertex in &glass.mesh.verts {
+            let p = Vec3::from(vertex.pos);
+            min = min.min(p);
+            max = max.max(p);
+        }
+        let diameter = (max.x - min.x).max(max.z - min.z);
+        assert!(
+            (diameter - APPLE_RADIUS_M * 2.0).abs() < 0.6,
+            "glass diameter {diameter:.2} m is not ~15 m"
+        );
+        assert!(
+            (max.y - min.y - APPLE_GLASS_HEIGHT_M).abs() < 0.2,
+            "glass is {:.2} m tall, expected {APPLE_GLASS_HEIGHT_M}",
+            max.y - min.y
+        );
+
+        // Platform and steps stay inside the 106 x 102 m deck.
+        let (px0, px1) = (
+            MONUMENT_X - PLAZA_SIZE_X_M * 0.5,
+            MONUMENT_X + PLAZA_SIZE_X_M * 0.5,
+        );
+        let (pz0, pz1) = (
+            MONUMENT_Z - PLAZA_SIZE_Z_M * 0.5,
+            MONUMENT_Z + PLAZA_SIZE_Z_M * 0.5,
+        );
+        assert!(APPLE_X - 13.4 > px0 && APPLE_X + 13.4 < px1);
+        assert!(APPLE_Z - 13.4 > pz0 && APPLE_Z + 13.4 < pz1);
+
+        // Spawn stays in the open: 40+ m from the store, 14 m from the monument.
+        let spawn = spawn_pose();
+        let to_store = ((spawn.x - APPLE_X).powi(2) + (spawn.z - APPLE_Z).powi(2)).sqrt();
+        assert!(
+            to_store > APPLE_PLATFORM_R_M + 5.0,
+            "spawn is {to_store:.1} m from the Apple Store platform"
+        );
+        assert!(
+            expansion_colliders().iter().any(|c| {
+                (c.center.x - APPLE_X).abs() < 0.5
+                    && (c.center.z - APPLE_Z).abs() < 0.5
+                    && c.half.x > 7.0
+            }),
+            "the glass shell has no collision"
+        );
+    }
+
+    /// Every prop must resolve to a real PBR family: albedo + normal + ARM.
+    #[test]
+    fn every_plaza_prop_carries_a_pbr_family() {
+        let props = landmark_props();
+        assert!(props.len() >= 20, "only {} prop draws", props.len());
+        let mut emissive = 0;
+        let mut textured = 0;
+        for prop in &props {
+            let Some(family) = prop.texture else {
+                panic!("a landmark prop has no texture family");
+            };
+            let dir = crate::runtime_paths::asset_path(format!(
+                "assets/maps/chongqing_cbd/textures/{family}"
+            ));
+            for (kind, names) in [
+                ("albedo", &["albedo.jpg", "albedo.png"][..]),
+                ("normal", &["normal.jpg", "normal.png"][..]),
+                ("rough", &["rough.jpg", "rough.png"][..]),
+            ] {
+                assert!(
+                    names.iter().any(|name| dir.join(name).is_file()),
+                    "{family} has no {kind} map"
+                );
+            }
+            textured += 1;
+            if prop.tint.max_element() > 1.4 {
+                emissive += 1;
+            }
+        }
+        assert_eq!(textured, props.len());
+        assert!(
+            emissive >= 8,
+            "only {emissive} emissive props: LED walls and lamp globes must glow"
+        );
+    }
+
+    /// Paving bands, terracotta ring, planted band, four stair openings, trees,
+    /// lamp clusters and LED walls — the aerial references in one assertion set.
+    #[test]
+    fn plaza_detail_covers_the_aerial_reference() {
+        let deck = plaza_deck();
+        let props = plaza_props(deck);
+        let by_texture = |family: &str| {
+            props
+                .iter()
+                .find(|p| p.texture == Some(family))
+                .unwrap_or_else(|| panic!("no {family} prop"))
+        };
+
+        // Dark paving grid: two diagonal directions, 19 lines each.
+        let bands = &by_texture("cq_plaza_granite").mesh;
+        assert!(
+            bands.verts.len() >= 2 * 2 * 4 * 8,
+            "paving grid has only {} vertices",
+            bands.verts.len()
+        );
+
+        // Terracotta ring around the monument.
+        let ring = &by_texture("cq_plaza_terracotta").mesh;
+        let ring_radius = ring
+            .verts
+            .iter()
+            .map(|v| ((v.pos[0] - MONUMENT_X).powi(2) + (v.pos[2] - MONUMENT_Z).powi(2)).sqrt())
+            .fold(0.0f32, f32::max);
+        assert!(
+            (17.0..=24.0).contains(&ring_radius),
+            "terracotta ring reaches {ring_radius:.1} m"
+        );
+
+        // Planted band sits inside the ring and stands 0.44 m proud.
+        let hedge = &by_texture("cq_plaza_hedge").mesh;
+        let top = hedge
+            .verts
+            .iter()
+            .map(|v| v.pos[1])
+            .fold(f32::NEG_INFINITY, f32::max);
+        assert!((top - (deck + 0.44)).abs() < 0.02);
+
+        // Trees and lamp globes exist and are emissive at night.
+        let bark = &by_texture("cq_tree_bark").mesh;
+        assert!(bark.verts.len() > 16 * 8 * 4, "too few trees");
+        let globes = props
+            .iter()
+            .find(|p| p.texture == Some("cq_lamp_enamel"))
+            .expect("no lamp globes");
+        assert!(globes.tint.max_element() > 2.0, "lamp globes do not glow");
+
+        // Four LED media families plus the gold shopfront band.
+        let led_tints = ["cq_led_cyan", "cq_led_amber", "cq_led_red"]
+            .iter()
+            .map(|family| by_texture(family).tint.max_element())
+            .collect::<Vec<_>>();
+        assert!(led_tints.iter().all(|t| *t > 2.0));
+        // The triangular 金鹰 wall is part of the cyan mesh: its apex is well
+        // above the rectangular boards' top edge.
+        let cyan_top = by_texture("cq_led_cyan")
+            .mesh
+            .verts
+            .iter()
+            .map(|v| v.pos[1])
+            .fold(f32::NEG_INFINITY, f32::max);
+        assert!(
+            cyan_top > deck + 30.0,
+            "triangular LED wall apex only reaches {cyan_top:.1} m"
+        );
+    }
+
+    /// CQ is a map-only build: no vehicle, bot or NPC anchor may survive from
+    /// the slice document into the runtime.
+    #[test]
+    fn chongqing_is_entity_free() {
+        assert!(
+            metamap().parked_vehicles.is_empty(),
+            "the slice still carries parked-vehicle anchors"
+        );
+        // The road graph stays (ground plates, minimap and terrain height read
+        // it) but nothing authors an entity spawn.
+        assert!(!metamap().nodes.is_empty());
+        assert!(!waypoints().is_empty());
     }
 }

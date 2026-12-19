@@ -226,6 +226,10 @@ mod tests {
                 include_str!("../../../assets/shaders/post_grade.wgsl"),
             ),
             (
+                "post_retro.wgsl",
+                include_str!("../../../assets/shaders/post_retro.wgsl"),
+            ),
+            (
                 "laser_beam.wgsl",
                 include_str!("../../../assets/shaders/laser_beam.wgsl"),
             ),

@@ -262,6 +262,8 @@ struct GameApp {
     render_options: ContextOptions,
     fps_cap: Option<f32>,
     no_postfx: bool,
+    /// `--retro` / F7: 90s arcade pixel path (480x270, 256 colours, no AA).
+    retro: bool,
     print_stats: bool,
     /// `--perf` (or `--stats`) enables the bounded W0 frame profiler.
     diagnostics_enabled: bool,
@@ -503,12 +505,19 @@ impl GameApp {
             player.pitch = dir.y.clamp(-1.0, 1.0).asin();
         }
 
-        let bot_spawns = [
-            ("ALPHA", spawn + Vec3::new(-28.0, 0.1, 6.0), 2),
-            ("BRAVO", spawn + Vec3::new(28.0, 0.1, 16.0), 4),
-            ("CHARLIE", spawn + Vec3::new(0.0, 0.1, 26.0), 3),
-            ("DELTA", spawn + Vec3::new(28.0, 0.1, -6.0), 6),
-        ];
+        // The Chongqing slice ships as a pure map: no bot, NPC, parked-car or
+        // traffic spawn is wired for it. Hong Kong keeps its four-bot roster.
+        let bot_spawns = if crate::city_chunks::geography_cq::active() {
+            Vec::new()
+        } else {
+            let spawns = [
+                ("ALPHA", spawn + Vec3::new(-28.0, 0.1, 6.0), 2),
+                ("BRAVO", spawn + Vec3::new(28.0, 0.1, 16.0), 4),
+                ("CHARLIE", spawn + Vec3::new(0.0, 0.1, 26.0), 3),
+                ("DELTA", spawn + Vec3::new(28.0, 0.1, -6.0), 6),
+            ];
+            spawns.to_vec()
+        };
         let bots = bot_spawns
             .iter()
             .enumerate()
@@ -542,6 +551,7 @@ impl GameApp {
         let mut render_options = ContextOptions::default();
         let mut fps_cap = None;
         let mut no_postfx = false;
+        let mut retro = false;
         let mut print_stats = false;
         let mut diagnostics_enabled = false;
         let mut tod_override = None;
@@ -860,6 +870,12 @@ impl GameApp {
                 }
                 "--no-postfx" => {
                     no_postfx = true;
+                    ai += 1;
+                }
+                // 90s arcade pixel path: 480x270, nearest upscale,
+                // 256-colour Bayer dither, no AA. Toggle in game with F7.
+                "--retro" => {
+                    retro = true;
                     ai += 1;
                 }
                 "--stats" => {
@@ -1225,6 +1241,7 @@ impl GameApp {
             render_options,
             fps_cap,
             no_postfx,
+            retro,
             print_stats,
             diagnostics_enabled: diagnostics_enabled || print_stats,
             perf: PerfDiagnostics::new(diagnostics_enabled || print_stats),
@@ -1566,6 +1583,28 @@ impl GameApp {
     }
 
     fn setup_mode_world(&mut self) {
+        // chongqing_cbd is a map-only build: no bots, NPCs, traffic or parked
+        // vehicles exist, so no game-mode world is staged on it. The player gets
+        // a free-roam sandbox over the authored plaza instead.
+        if crate::city_chunks::geography_cq::active() {
+            for bot in &mut self.bots {
+                bot.alive = false;
+                bot.sync_colliders(&mut self.physics);
+            }
+            self.match_state.phase = RoundPhase::Live;
+            self.match_state.timer = 0.0;
+            self.match_state.killfeed.clear();
+            self.match_state.status_banner = String::from("CHONGQING - JIEFANGBEI CBD - FREE ROAM");
+            self.player.slots = [
+                Some(WeaponInstance::new(WeaponKind::Ak47)),
+                Some(WeaponInstance::new(WeaponKind::Deagle)),
+                Some(WeaponInstance::new(WeaponKind::Knife)),
+                Some(WeaponInstance::new(WeaponKind::HeGrenade)),
+            ];
+            self.player.active_slot = 0;
+            self.player.scoped = false;
+            return;
+        }
         // v0.2.4 C2: the mode owns the HP/armour ceilings, so switching into or
         // out of GTA can never leak 420 maxima into another mode.
         let mode = self.mode();
@@ -2790,21 +2829,27 @@ impl GameApp {
         );
 
         let meta = crate::city_chunks::active_metamap();
-        self.lane_index = Some(LaneSpatialIndex::build(meta));
-        self.lane_network = Some(LaneNetwork::from_metamap(meta));
-        let quality = match self.quality_preset {
-            QualityPreset::Performance => TrafficQuality::Performance,
-            QualityPreset::Standard => TrafficQuality::Standard,
-            QualityPreset::Ultra => TrafficQuality::Ultra,
-        };
-        self.ambient_traffic = Some(AmbientTrafficPool::new(quality, 0x5EED_2023));
-        println!(
-            "[traffic] lanes={} junctions={} pool={} quality={}",
-            meta.lanes.len(),
-            meta.intersections.len(),
-            quality.pool_size(),
-            quality.label()
-        );
+        // chongqing_cbd is entity-free: no lane graph, no ambient traffic pool,
+        // no parked fleet and no breakable street furniture is built for it.
+        if !crate::city_chunks::geography_cq::active() {
+            self.lane_index = Some(LaneSpatialIndex::build(meta));
+            self.lane_network = Some(LaneNetwork::from_metamap(meta));
+            let quality = match self.quality_preset {
+                QualityPreset::Performance => TrafficQuality::Performance,
+                QualityPreset::Standard => TrafficQuality::Standard,
+                QualityPreset::Ultra => TrafficQuality::Ultra,
+            };
+            self.ambient_traffic = Some(AmbientTrafficPool::new(quality, 0x5EED_2023));
+            println!(
+                "[traffic] lanes={} junctions={} pool={} quality={}",
+                meta.lanes.len(),
+                meta.intersections.len(),
+                quality.pool_size(),
+                quality.label()
+            );
+        } else {
+            println!("[city] chongqing_cbd entity-free: no traffic, fleet, bots or NPCs");
+        }
 
         // Minimap document: W1's compiled district rows and ledger ids, filtered
         // by the manifest owner selector. No marker position is read from a raw
@@ -2862,22 +2907,25 @@ impl GameApp {
         );
 
         // Civilian GLBs (the police fleet keeps its own v0.2.2 upload path).
-        for kind in VehicleKind::CIVILIAN {
-            let dir = crate::runtime_paths::asset_path(format!("assets/vehicles/{}", kind.asset()));
-            let path = dir.join(format!("{}.glb", kind.asset()));
-            if let Some(graph) = crate::vehicle_glb::VehicleGraph::parse(&path) {
-                let set = crate::vehicle_glb::VehicleRenderSet::upload(renderer, graph, &dir);
-                self.vehicle_sets.insert(kind, set);
-            } else {
-                println!("[vehicle] WARN missing {}", path.display());
+        if !crate::city_chunks::geography_cq::active() {
+            for kind in VehicleKind::CIVILIAN {
+                let dir =
+                    crate::runtime_paths::asset_path(format!("assets/vehicles/{}", kind.asset()));
+                let path = dir.join(format!("{}.glb", kind.asset()));
+                if let Some(graph) = crate::vehicle_glb::VehicleGraph::parse(&path) {
+                    let set = crate::vehicle_glb::VehicleRenderSet::upload(renderer, graph, &dir);
+                    self.vehicle_sets.insert(kind, set);
+                } else {
+                    println!("[vehicle] WARN missing {}", path.display());
+                }
             }
-        }
-        self.spawn_civilian_fleet();
+            self.spawn_civilian_fleet();
 
-        // Breakable street furniture along the hero-block carriageways so the
-        // driven car has something to plow through.
-        let focus = self.player.controller.pos;
-        self.build_street_props(focus);
+            // Breakable street furniture along the hero-block carriageways so the
+            // driven car has something to plow through.
+            let focus = self.player.controller.pos;
+            self.build_street_props(focus);
+        }
 
         // 8 headwear / back-gear GLBs share one palette material.
         let dir = crate::character_custom::attachments::attachment_root();
@@ -5517,6 +5565,16 @@ impl GameApp {
             if self.input.was_key_pressed(KeyCode::F3) {
                 r.post.fxaa_enabled = !r.post.fxaa_enabled;
             }
+            // F7 toggles the 90s arcade pixel path on either map.
+            if self.input.was_key_pressed(KeyCode::F7) {
+                self.retro = !self.retro;
+                r.set_retro(self.retro);
+                self.match_state.status_banner = if self.retro {
+                    String::from("RETRO MODE ON - 480x270 256 COLOURS")
+                } else {
+                    String::from("RETRO MODE OFF")
+                };
+            }
             // L cycles the tactical laser (off -> visible -> IR), F toggles the
             // flashlight, N cycles the night-ops overlay (normal -> NVG -> thermal).
             if self.input.was_key_pressed(KeyCode::KeyL) {
@@ -6815,112 +6873,118 @@ impl GameApp {
 
         // Round Progression
         self.match_state.step_timers(dt);
-        // Match / Deathmatch Rules
-        if self.mode_state.mode() == GameMode::Hunt {
-            // HUNT rules advance at the end of this function.
-        } else if is_multiplayer {
-            self.match_state.phase = RoundPhase::Live;
-            if self.player.hp <= 0.0 {
-                if self.mp_respawn_timer <= 0.0 {
-                    self.mp_respawn_timer = 5.0;
-                } else {
-                    self.mp_respawn_timer -= dt;
-                }
-                self.match_state.status_banner =
-                    format!("RESPAWNING IN {:.1}s...", self.mp_respawn_timer.max(0.0));
-                if self.mp_respawn_timer <= 0.0 {
-                    self.mp_respawn_timer = 0.0;
-                    self.match_state.status_banner.clear();
-                    let cur = self.player.controller.pos;
-                    let mut rng = rand::rng();
-                    let mut spawn = map.spawn_ct;
-                    if !map.bot_waypoints.is_empty() {
-                        for _ in 0..8 {
-                            let cand =
-                                map.bot_waypoints[rng.random_range(0..map.bot_waypoints.len())];
-                            if cand.distance(cur) > 8.0 {
+        // chongqing_cbd runs no round/deathmatch/GTA rules: there are no bots,
+        // NPCs or vehicles to score against, so the map stays in free roam.
+        if !crate::city_chunks::geography_cq::active() {
+            // Match / Deathmatch Rules
+            if self.mode_state.mode() == GameMode::Hunt {
+                // HUNT rules advance at the end of this function.
+            } else if is_multiplayer {
+                self.match_state.phase = RoundPhase::Live;
+                if self.player.hp <= 0.0 {
+                    if self.mp_respawn_timer <= 0.0 {
+                        self.mp_respawn_timer = 5.0;
+                    } else {
+                        self.mp_respawn_timer -= dt;
+                    }
+                    self.match_state.status_banner =
+                        format!("RESPAWNING IN {:.1}s...", self.mp_respawn_timer.max(0.0));
+                    if self.mp_respawn_timer <= 0.0 {
+                        self.mp_respawn_timer = 0.0;
+                        self.match_state.status_banner.clear();
+                        let cur = self.player.controller.pos;
+                        let mut rng = rand::rng();
+                        let mut spawn = map.spawn_ct;
+                        if !map.bot_waypoints.is_empty() {
+                            for _ in 0..8 {
+                                let cand =
+                                    map.bot_waypoints[rng.random_range(0..map.bot_waypoints.len())];
+                                if cand.distance(cur) > 8.0 {
+                                    spawn = cand;
+                                    break;
+                                }
                                 spawn = cand;
-                                break;
                             }
-                            spawn = cand;
+                        }
+                        self.player.respawn(spawn);
+                        if let Some(nc) = &self.net {
+                            if nc.connected {
+                                nc.send_respawn();
+                            }
                         }
                     }
-                    self.player.respawn(spawn);
+                } else {
+                    self.mp_respawn_timer = 0.0;
+                    self.match_state.status_banner.clear();
+                }
+
+                if self.match_state.timer <= 0.0 {
+                    // Next 10-minute Deathmatch segment
+                    self.match_state.timer = 600.0;
+                    self.player.kills = 0;
+                    self.player.deaths = 0;
+                    self.player.respawn(map.spawn_ct);
                     if let Some(nc) = &self.net {
                         if nc.connected {
                             nc.send_respawn();
                         }
                     }
                 }
-            } else {
-                self.mp_respawn_timer = 0.0;
-                self.match_state.status_banner.clear();
-            }
-
-            if self.match_state.timer <= 0.0 {
-                // Next 10-minute Deathmatch segment
-                self.match_state.timer = 600.0;
-                self.player.kills = 0;
-                self.player.deaths = 0;
+            } else if self.mode_state.mode() == GameMode::BombDefusal
+                && self.match_state.phase == RoundPhase::Live
+            {
+                let bots_alive = self.bots.iter().filter(|b| b.alive).count();
+                if c4_boom {
+                    self.match_state.t_score += 1;
+                    self.match_state.phase = RoundPhase::RoundEnd;
+                    self.match_state.timer = 4.0;
+                    self.match_state.status_banner = String::from("C4 DETONATED - TERRORISTS WIN");
+                } else if bots_alive == 0 {
+                    self.match_state.ct_score += 1;
+                    self.player.money = (self.player.money + 3250).min(16000);
+                    self.match_state.phase = RoundPhase::RoundEnd;
+                    self.match_state.timer = 4.0;
+                    self.match_state.status_banner = String::from("COUNTER-TERRORISTS WIN!");
+                } else if self.player.hp <= 0.0 || self.match_state.timer <= 0.0 {
+                    self.match_state.t_score += 1;
+                    self.player.deaths += 1;
+                    self.match_state.phase = RoundPhase::RoundEnd;
+                    self.match_state.timer = 4.0;
+                    self.match_state.status_banner = String::from("ROUND OVER - RESPAWNING...");
+                }
+            } else if self.mode_state.mode() == GameMode::BombDefusal
+                && self.match_state.timer <= 0.0
+            {
+                self.match_state.round += 1;
+                self.match_state.phase = RoundPhase::Live;
+                self.match_state.timer = 115.0;
                 self.player.respawn(map.spawn_ct);
                 if let Some(nc) = &self.net {
                     if nc.connected {
                         nc.send_respawn();
                     }
                 }
-            }
-        } else if self.mode_state.mode() == GameMode::BombDefusal
-            && self.match_state.phase == RoundPhase::Live
-        {
-            let bots_alive = self.bots.iter().filter(|b| b.alive).count();
-            if c4_boom {
-                self.match_state.t_score += 1;
-                self.match_state.phase = RoundPhase::RoundEnd;
-                self.match_state.timer = 4.0;
-                self.match_state.status_banner = String::from("C4 DETONATED - TERRORISTS WIN");
-            } else if bots_alive == 0 {
-                self.match_state.ct_score += 1;
-                self.player.money = (self.player.money + 3250).min(16000);
-                self.match_state.phase = RoundPhase::RoundEnd;
-                self.match_state.timer = 4.0;
-                self.match_state.status_banner = String::from("COUNTER-TERRORISTS WIN!");
-            } else if self.player.hp <= 0.0 || self.match_state.timer <= 0.0 {
-                self.match_state.t_score += 1;
-                self.player.deaths += 1;
-                self.match_state.phase = RoundPhase::RoundEnd;
-                self.match_state.timer = 4.0;
-                self.match_state.status_banner = String::from("ROUND OVER - RESPAWNING...");
-            }
-        } else if self.mode_state.mode() == GameMode::BombDefusal && self.match_state.timer <= 0.0 {
-            self.match_state.round += 1;
-            self.match_state.phase = RoundPhase::Live;
-            self.match_state.timer = 115.0;
-            self.player.respawn(map.spawn_ct);
-            if let Some(nc) = &self.net {
-                if nc.connected {
-                    nc.send_respawn();
+                let dir_to_t = map.spawn_t - map.spawn_ct;
+                self.player.yaw = (-dir_to_t.x).atan2(-dir_to_t.z);
+                self.player.body_yaw = dir_to_t.x.atan2(dir_to_t.z);
+                self.player.pitch = -0.06;
+                for (i, bot) in self.bots.iter_mut().enumerate() {
+                    let wp = map.bot_waypoints[i % map.bot_waypoints.len()];
+                    bot.respawn(&mut self.physics, wp);
                 }
             }
-            let dir_to_t = map.spawn_t - map.spawn_ct;
-            self.player.yaw = (-dir_to_t.x).atan2(-dir_to_t.z);
-            self.player.body_yaw = dir_to_t.x.atan2(dir_to_t.z);
-            self.player.pitch = -0.06;
-            for (i, bot) in self.bots.iter_mut().enumerate() {
-                let wp = map.bot_waypoints[i % map.bot_waypoints.len()];
-                bot.respawn(&mut self.physics, wp);
-            }
-        }
 
-        if self.mode_state.mode() == GameMode::Hunt {
-            self.step_hunt_rules(dt, &bots_alive_before);
-        }
-        // Open-city rules run once per fixed step, after the map/renderer
-        // borrows above are released. This is the only GTA tick; the generic
-        // `ModeState::tick` skips GTA so heat, events and the response force
-        // never advance twice per frame.
-        if self.mode_state.mode() == GameMode::Gta {
-            self.step_gta_gang_casualties(&bots_alive_before);
-            self.step_gta_rules(dt);
+            if self.mode_state.mode() == GameMode::Hunt {
+                self.step_hunt_rules(dt, &bots_alive_before);
+            }
+            // Open-city rules run once per fixed step, after the map/renderer
+            // borrows above are released. This is the only GTA tick; the generic
+            // `ModeState::tick` skips GTA so heat, events and the response force
+            // never advance twice per frame.
+            if self.mode_state.mode() == GameMode::Gta {
+                self.step_gta_gang_casualties(&bots_alive_before);
+                self.step_gta_rules(dt);
+            }
         }
     }
 
@@ -7794,6 +7858,7 @@ impl GameApp {
                 renderer.weather.time_of_day,
                 renderer.weather.snow_intensity,
                 renderer.post.fxaa_enabled,
+                renderer.post.retro_enabled(),
                 self.input.cursor_locked || self.screenshot_path.is_some(),
                 &mode_hud,
                 &hud_view::LobbyHudState {
@@ -8430,6 +8495,10 @@ impl ApplicationHandler for GameApp {
             ctx.dpi_scale = dpi;
         }
         let mut renderer = Renderer::new_with_quality(ctx, self.quality_preset);
+        if self.retro {
+            renderer.set_retro(true);
+            println!("[retro] 480x270 point-sampled 256-colour path enabled (--retro)");
+        }
         println!("[font] {}", renderer.hud.font_report());
         if self.no_postfx {
             renderer.post.grade_enabled = false;
@@ -8556,27 +8625,34 @@ impl ApplicationHandler for GameApp {
         self.char_templates = Some(templates);
         // v0.2.2 Fixer NPCs: `<id>/<id>.glb` under assets/characters, ordered
         // like FixerId::ALL. Same 17-bone / 1.80 m / single-primitive contract.
+        // chongqing_cbd has no NPCs, so its entity rigs are never loaded.
         let mut fixer_templates: [Option<RiggedCharacter>; 4] = [None, None, None, None];
-        for (index, fixer) in crate::modes::FixerId::ALL.iter().enumerate() {
-            let path = crate::runtime_paths::asset_path(format!(
-                "assets/characters/{0}/{0}.glb",
-                fixer.as_wire()
-            ));
-            fixer_templates[index] = RiggedCharacter::load(&mut renderer, &path);
-            if fixer_templates[index].is_some() {
-                println!(
-                    "[gta] fixer rig {} <- {}",
-                    fixer.display_name(),
-                    path.display()
-                );
-            } else {
-                println!("[gta] WARN missing fixer rig {}", path.display());
+        if !crate::city_chunks::geography_cq::active() {
+            for (index, fixer) in crate::modes::FixerId::ALL.iter().enumerate() {
+                let path = crate::runtime_paths::asset_path(format!(
+                    "assets/characters/{0}/{0}.glb",
+                    fixer.as_wire()
+                ));
+                fixer_templates[index] = RiggedCharacter::load(&mut renderer, &path);
+                if fixer_templates[index].is_some() {
+                    println!(
+                        "[gta] fixer rig {} <- {}",
+                        fixer.display_name(),
+                        path.display()
+                    );
+                } else {
+                    println!("[gta] WARN missing fixer rig {}", path.display());
+                }
             }
         }
         self.fixer_templates = Some(fixer_templates);
         // v0.2.2 GTA character variants: Silver Fox 1.80 m, Triads Guard 2.00 m,
         // Cyber Runner 1.80 m. NPC-only; never added to CharacterChoice.
-        self.gta_character_templates = Some(GtaCharacterTemplates::load(&mut renderer));
+        self.gta_character_templates = if crate::city_chunks::geography_cq::active() {
+            None
+        } else {
+            Some(GtaCharacterTemplates::load(&mut renderer))
+        };
         // v0.2.2 Phase 5 police vehicles + crew rigs. The GLBs keep their node
         // tree (wheel pivots, LOD0/LOD1, collision scene), so they go through the
         // node-aware loader instead of `GpuMesh::load_gltf_cpu`.
@@ -8596,9 +8672,11 @@ impl ApplicationHandler for GameApp {
         self.player.yaw = (-dir_to_t.x).atan2(-dir_to_t.z);
         self.player.body_yaw = dir_to_t.x.atan2(dir_to_t.z);
         self.player.pitch = -0.06;
-        for (i, bot) in self.bots.iter_mut().enumerate() {
-            let wp = map.bot_waypoints[i % map.bot_waypoints.len()];
-            bot.respawn(&mut self.physics, wp);
+        if !map.bot_waypoints.is_empty() {
+            for (i, bot) in self.bots.iter_mut().enumerate() {
+                let wp = map.bot_waypoints[i % map.bot_waypoints.len()];
+                bot.respawn(&mut self.physics, wp);
+            }
         }
         self.window = Some(win);
         self.renderer = Some(renderer);

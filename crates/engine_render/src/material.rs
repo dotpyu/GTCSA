@@ -105,6 +105,10 @@ pub struct PbrMaterial {
     pub mask: Option<wgpu::Texture>,
     /// Source texture directory, used by proximity texture streaming.
     pub source_dir: Option<PathBuf>,
+    /// Alpha-blended draw (glass). The albedo texture's alpha channel supplies
+    /// the opacity, the batch renders after the opaque pass with depth writes
+    /// off. `false` for every opaque material.
+    pub alpha_blend: bool,
 }
 
 impl PbrMaterial {
@@ -297,7 +301,15 @@ impl PbrMaterial {
             textures: Some(textures),
             mask,
             source_dir: dir.map(Path::to_path_buf),
+            alpha_blend: false,
         }
+    }
+
+    /// Marks the material as alpha-blended glass. Chainable so a caller can opt
+    /// in without a second constructor.
+    pub fn with_alpha_blend(mut self) -> Self {
+        self.alpha_blend = true;
+        self
     }
 
     /// Generates a Matrix-lobby-inspired dark emerald-teal veined marble/ceramic slab PBR material.
@@ -395,6 +407,7 @@ impl PbrMaterial {
             textures: None,
             mask: None,
             source_dir: None,
+            alpha_blend: false,
         }
     }
 
@@ -661,6 +674,7 @@ impl PbrMaterial {
             textures: None,
             mask: None,
             source_dir: None,
+            alpha_blend: false,
         }
     }
 
@@ -777,6 +791,7 @@ impl PbrMaterial {
             textures: None,
             mask: mask_tex,
             source_dir: None,
+            alpha_blend: false,
         }
     }
 

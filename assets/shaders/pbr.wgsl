@@ -585,5 +585,5 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
         return vec4<f32>(dbg, 1.0);
     }
 
-    return vec4<f32>(final_col, 1.0);
+    return vec4<f32>(final_col, alb_s.a);
 }

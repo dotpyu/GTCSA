@@ -73,6 +73,19 @@ pub struct PostSystem {
     pub streak_strength: f32,
     /// Internal scene resolution (may be below the swapchain size).
     pub render_size: (u32, u32),
+    /// 90s arcade pixel path: when true the FXAA/RCAS grade is replaced by a
+    /// point-sampled 480x270 pass, a 256-colour Bayer dither and a
+    /// nearest-neighbour upscale. Default off.
+    pub retro_enabled: bool,
+    pub retro_tex: wgpu::Texture,
+    pub retro_view: wgpu::TextureView,
+    pub retro_bgl: wgpu::BindGroupLayout,
+    pub retro_down_pipeline: wgpu::RenderPipeline,
+    pub retro_up_pipeline: wgpu::RenderPipeline,
+    pub retro_down_bg: Option<wgpu::BindGroup>,
+    pub retro_up_bg: Option<wgpu::BindGroup>,
+    pub retro_sampler: wgpu::Sampler,
+    pub retro_size: (u32, u32),
 }
 
 impl PostSystem {
@@ -284,6 +297,57 @@ impl PostSystem {
             None,
         );
 
+        // 90s arcade path (RETRO): 480x270 point-sampled buffer, Bayer dither,
+        // 256 colours, nearest-neighbour upscale. Kept beside the grade chain so
+        // toggling never recreates a pipeline.
+        let retro_size = RETRO_RESOLUTION;
+        let (retro_tex, retro_view) = create_retro_target(&ctx.device, retro_size);
+        let retro_bgl = ctx
+            .device
+            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("post_retro_bgl"),
+                entries: &[tex2d_entry(0), nearest_sampler_entry(1)],
+            });
+        let retro_pl = ctx
+            .device
+            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("post_retro_pl"),
+                bind_group_layouts: &[Some(&retro_bgl)],
+                immediate_size: 0,
+            });
+        let retro_shader = ctx.load_shader_with_common(
+            "post_retro",
+            include_str!("../../../assets/shaders/post_retro.wgsl"),
+        );
+        let retro_down_pipeline = make_fs_pipeline(
+            &ctx.device,
+            "post_retro_down",
+            &retro_pl,
+            &retro_shader,
+            "fs_down",
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+            None,
+        );
+        let retro_up_pipeline = make_fs_pipeline(
+            &ctx.device,
+            "post_retro_up",
+            &retro_pl,
+            &retro_shader,
+            "fs_up",
+            ctx.config.format,
+            None,
+        );
+        let retro_sampler = ctx.device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("post_retro_point"),
+            address_mode_u: wgpu::AddressMode::ClampToEdge,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            address_mode_w: wgpu::AddressMode::ClampToEdge,
+            mag_filter: wgpu::FilterMode::Nearest,
+            min_filter: wgpu::FilterMode::Nearest,
+            mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+            ..Default::default()
+        });
+
         let mut post = Self {
             hdr_tex,
             hdr_view,
@@ -328,8 +392,19 @@ impl PostSystem {
             grain_strength: 0.012,
             streak_strength: 0.12,
             render_size: (rw.max(1), rh.max(1)),
+            retro_enabled: false,
+            retro_tex,
+            retro_view,
+            retro_bgl,
+            retro_down_pipeline,
+            retro_up_pipeline,
+            retro_down_bg: None,
+            retro_up_bg: None,
+            retro_sampler,
+            retro_size,
         };
         post.rebuild_bind_group(&ctx.device, frame_buf, vol_view, linear_sampler);
+        post.rebuild_retro_bind_group(&ctx.device);
         post
     }
 
@@ -362,6 +437,7 @@ impl PostSystem {
         self.streak_view = sv;
         self.render_size = (w.max(1), h.max(1));
         self.rebuild_bind_group(device, frame_buf, vol_view, linear_sampler);
+        self.rebuild_retro_bind_group(device);
     }
 
     /// Applies a quality preset in place. Only the targets that change shape or
@@ -405,6 +481,9 @@ impl PostSystem {
             self.bloom_mips = create_bloom_mips(device, w, h, mip_count);
         }
         self.rebuild_bind_group(device, frame_buf, vol_view, linear_sampler);
+        if size_changed {
+            self.rebuild_retro_bind_group(device);
+        }
     }
 
     pub fn rebuild_bind_group(
@@ -646,6 +725,101 @@ impl PostSystem {
         }
     }
 
+    /// Enables or disables the 90s arcade pixel path for the next frame.
+    ///
+    /// The 3D scene keeps its full textures/PBR either way: only the display
+    /// chain changes (no FXAA/RCAS, point-sampled 480x270, 256 colours, nearest
+    /// upscale). Safe to call every frame.
+    pub fn set_retro(&mut self, enabled: bool) {
+        self.retro_enabled = enabled;
+    }
+
+    pub fn retro_enabled(&self) -> bool {
+        self.retro_enabled
+    }
+
+    fn rebuild_retro_bind_group(&mut self, device: &wgpu::Device) {
+        self.retro_down_bg = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("post_retro_down_bg"),
+            layout: &self.retro_bgl,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&self.ldr_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&self.retro_sampler),
+                },
+            ],
+        }));
+        self.retro_up_bg = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("post_retro_up_bg"),
+            layout: &self.retro_bgl,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&self.retro_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&self.retro_sampler),
+                },
+            ],
+        }));
+    }
+
+    /// LDR scene -> 480x270 dithered 256-colour buffer -> nearest upscale onto
+    /// `target`. Replaces the grade pass while retro mode is on.
+    pub fn render_retro(&self, encoder: &mut wgpu::CommandEncoder, target: &wgpu::TextureView) {
+        let Some(down) = &self.retro_down_bg else {
+            return;
+        };
+        run_fs_pass(
+            encoder,
+            "post_retro_down",
+            &self.retro_view,
+            &self.retro_down_pipeline,
+            down,
+            wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+        );
+        if let Some(up) = &self.retro_up_bg {
+            run_fs_pass(
+                encoder,
+                "post_retro_up",
+                target,
+                &self.retro_up_pipeline,
+                up,
+                wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+            );
+        }
+    }
+
+    /// Opens a pass over an already-rendered target (retro path) so the HUD can
+    /// be appended at full resolution without covering the pixel-art frame.
+    pub fn begin_overlay_pass<'a>(
+        &'a self,
+        encoder: &'a mut wgpu::CommandEncoder,
+        target: &'a wgpu::TextureView,
+    ) -> wgpu::RenderPass<'a> {
+        encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("post_overlay_pass"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: target,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        })
+    }
+
     /// Opens the grade pass; the caller may append the 2D HUD to the returned pass.
     pub fn begin_grade_pass<'a>(
         &'a self,
@@ -836,6 +1010,43 @@ fn tex2d_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
         },
         count: None,
     }
+}
+
+/// Sampler layout slot for the retro chain. The bound sampler is `Nearest`, but
+/// the layout stays `Filtering` so a single layout serves both passes.
+fn nearest_sampler_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+        count: None,
+    }
+}
+
+/// Fixed 480x270 low-resolution target of the retro path (16:9).
+pub const RETRO_RESOLUTION: (u32, u32) = (480, 270);
+
+fn create_retro_target(
+    device: &wgpu::Device,
+    size: (u32, u32),
+) -> (wgpu::Texture, wgpu::TextureView) {
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("post_retro_target"),
+        size: wgpu::Extent3d {
+            width: size.0,
+            height: size.1,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    (texture, view)
 }
 
 fn depth_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
