@@ -2828,6 +2828,26 @@ impl GameApp {
             colliders.len()
         );
 
+        // The Chongqing slice walks on a continuous height field instead of the
+        // per-chunk plates, so its walking surface is one terrain trimesh (the
+        // box list above only carries the building envelopes).
+        if crate::city_chunks::geography_cq::active() {
+            let (vertices, triangles) = crate::city_chunks::geography_cq::terrain_trimesh();
+            let collider = self.physics.add_static_trimesh(
+                vertices,
+                triangles,
+                engine_physics::ColliderTag {
+                    kind: engine_physics::ColliderKind::StaticWorld,
+                    id: 0,
+                    material: engine_core::MaterialKind::Concrete,
+                },
+            );
+            println!(
+                "[city] cq terrain trimesh collider installed={}",
+                collider.is_some()
+            );
+        }
+
         let meta = crate::city_chunks::active_metamap();
         // chongqing_cbd is entity-free: no lane graph, no ambient traffic pool,
         // no parked fleet and no breakable street furniture is built for it.

@@ -86,6 +86,15 @@ pub struct LotRow {
     /// `lot:<cx>:<cz>:<id>` form instead.
     #[serde(default)]
     pub lot_id: Option<String>,
+    /// Human-readable building name (OSM `name`). Only the Chongqing slice
+    /// carries it; the reference-layout pass matches landmarks through it.
+    #[serde(default)]
+    pub name: String,
+    /// Measured ground level at the footprint, metres above the river datum.
+    /// The slice writes it for every parcel; HK rows leave it absent and keep
+    /// the chunk-plate fallback.
+    #[serde(default)]
+    pub support_level_m: Option<f32>,
     pub archetype: String,
     pub center: [f32; 2],
     pub size: [f32; 2],
@@ -870,7 +879,13 @@ impl HkCityMap {
                 mesh_id: *mesh_id,
                 material_id: *material_id,
                 model: Mat4::IDENTITY,
-                tint: Vec3::ONE,
+                // The slice's reused tile family reads darker than asphalt at
+                // the dusk exposure; a mild lift keeps the carriageway legible.
+                tint: if geography_cq::active() {
+                    Vec3::new(1.22, 1.22, 1.25)
+                } else {
+                    Vec3::ONE
+                },
                 snow_weight: 0.0,
                 cast_shadow: false,
             });
@@ -1049,6 +1064,27 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
             );
             ids.push(renderer.add_streaming_material(material));
         }
+        // Carriageway family: no CQ asphalt pack exists, so the dark
+        // `cq_old_tiles` family is reused as wet asphalt. It registers before
+        // the paving slot so the paving family stays last
+        // (`ground_material_index`).
+        let (fallback, rough, metallic) = geography_cq::ROAD_FALLBACK;
+        let dir = crate::runtime_paths::asset_path(format!(
+            "assets/maps/chongqing_cbd/textures/{}",
+            geography_cq::CQ_ROAD_FAMILY
+        ));
+        ids.push(
+            renderer.add_streaming_material(PbrMaterial::from_dir_streaming(
+                &renderer.ctx.device,
+                &renderer.ctx.queue,
+                &renderer.mat_layout,
+                Some(&dir),
+                fallback,
+                rough,
+                metallic,
+                LOW_MIP_SIZE,
+            )),
+        );
         let (fallback, rough, metallic) = geography_cq::GROUND_FALLBACK;
         let dir = crate::runtime_paths::asset_path(format!(
             "assets/maps/chongqing_cbd/textures/{}",
@@ -1311,13 +1347,32 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
     }
 
     // v0.2.4 corridor ribbons: asphalt, paving, curb and bridge, each with its
-    // own committed facade/road material. The slice builds none of them: the HK
-    // plan and road graph live in HK coordinates and used to draw a pale
-    // sidewalk grid across the Jiefangbei plaza, so the slice keeps only its own
-    // ground plate until a CQ road mesher lands.
+    // own committed facade/road material. The slice draws its own carriageways
+    // from `geography_cq::street_mesh` so 民族 / 八一 / 五一 / 中华 / 五四 read as
+    // streets; the HK plan is in HK coordinates and must never be drawn here.
     #[cfg_attr(not(test), allow(unused_mut))]
     let mut street_draws = if geography_cq::active() {
-        Vec::new()
+        let mesh = geography_cq::street_mesh();
+        stats.road_tris = mesh.indices.len() / 3;
+        if mesh.indices.is_empty() {
+            Vec::new()
+        } else {
+            let mesh_id = renderer.add_mesh(GpuMesh::from_cpu(
+                &renderer.ctx.device,
+                "cq_slice_streets",
+                &mesh,
+            ));
+            println!(
+                "[city] cq streets verts={} tris={} material={}",
+                mesh.verts.len(),
+                mesh.indices.len() / 3,
+                geography_cq::road_material_index(&facade_materials)
+            );
+            vec![(
+                mesh_id,
+                geography_cq::road_material_index(&facade_materials),
+            )]
+        }
     } else {
         let street_meshes = district_plan::compile().street.build_meshes();
         // v0.2.5: every minimap-only lane (including the Rumsey flyover) merges
