@@ -64,7 +64,8 @@ use crate::explosives::{ExplosivesSystem, GrenadeKind};
 use crate::gta_persist::FileGtaStash;
 use crate::map_de_snow::{DeSnowMap, MapAssets};
 use crate::menu::{
-    MenuAction, MenuNav, PauseAction, PauseMenu, SettingsValues, SplashMenu, SplashScreen,
+    MapChoice, MenuAction, MenuNav, PauseAction, PauseMenu, SettingsValues, SplashMenu,
+    SplashScreen,
 };
 use crate::metamap::spatial_index::{LaneObstacle, LaneSpatialIndex};
 use crate::metamap::traffic_ai::{
@@ -1134,6 +1135,15 @@ impl GameApp {
         // Automated screenshot runs bypass the splash so existing capture
         // tooling keeps producing in-game frames.
         let mut menu = SplashMenu::new();
+        // The launch selector opens on the map this process booted with, so
+        // `--map` / `GTCSA_MAP` still act as overrides.
+        menu.set_map_choice(MapChoice::from_id(
+            if crate::city_chunks::geography_cq::active() {
+                crate::city_chunks::geography_cq::MAP_ID
+            } else {
+                crate::city_chunks::geography_cq::DEFAULT_MAP_ID
+            },
+        ));
         if screenshot_path.is_some() {
             menu.close();
         }
@@ -1417,7 +1427,64 @@ impl GameApp {
         self.match_state.auto_daylight = self.settings.auto_daylight;
     }
 
+    /// Re-execs the game when the launch selector chose a different city.
+    ///
+    /// The city documents, chunk meshes, colliders and spawn are built once at
+    /// boot, so the selector hands its choice to the exact `--map` path the CLI
+    /// uses and the new process boots that city. Returns true when a relaunch
+    /// was started, and the caller must stop.
+    fn relaunch_for_selected_map(&self) -> bool {
+        let desired = self.menu.selected_map();
+        let active = if crate::city_chunks::geography_cq::active() {
+            MapChoice::Chongqing
+        } else {
+            MapChoice::HongKong
+        };
+        if desired == active {
+            return false;
+        }
+        let exe = match std::env::current_exe() {
+            Ok(exe) => exe,
+            Err(err) => {
+                eprintln!("[map] cannot resolve the executable for a map relaunch: {err}");
+                return false;
+            }
+        };
+        // Drop any old selector flags so the child has exactly one map choice.
+        let mut filtered = Vec::new();
+        let mut args = std::env::args().skip(1);
+        while let Some(arg) = args.next() {
+            if arg == "--map" || arg == "--menu-screen" {
+                let _ = args.next();
+                continue;
+            }
+            if arg.starts_with("--map=") || arg.starts_with("--menu-screen=") {
+                continue;
+            }
+            filtered.push(arg);
+        }
+        filtered.push("--map".to_string());
+        filtered.push(desired.id().to_string());
+        match std::process::Command::new(&exe).args(&filtered).spawn() {
+            Ok(_) => {
+                println!("[map] relaunching into {}", desired.id());
+                std::process::exit(0);
+            }
+            Err(err) => {
+                eprintln!("[map] could not relaunch into {}: {err}", desired.id());
+                false
+            }
+        }
+    }
+
     fn start_single_player(&mut self, mode: GameMode) {
+        // The launch selector reuses the `--map` path: when the chosen city is
+        // not the one this process booted, relaunch into it before touching the
+        // match state. Selecting HK (the default) never relaunches, so the HK
+        // launch path is unchanged.
+        if self.relaunch_for_selected_map() {
+            return;
+        }
         self.menu.close();
         self.lobby_open = false;
         self.match_state.buy_menu_open = false;

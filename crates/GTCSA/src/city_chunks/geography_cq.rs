@@ -562,8 +562,9 @@ pub const FACADE_FAMILIES: [&str; 7] = [
     "ph_concrete_tile_facade",
 ];
 
-/// Paving family used by the plaza plate and the slice ground.
-pub const CQ_GROUND_FAMILY: &str = "cq_paving_hex";
+/// Paving family used by the plaza plate and the slice ground. Procedural
+/// (`tools/make_cq_proc_textures.py`): the verified square is light grey granite.
+pub const CQ_GROUND_FAMILY: &str = "cq_plaza_granite";
 
 /// Declared fallback albedo, roughness and metallic of each facade family,
 /// copied from `map_sources/chongqing/textures/textures_manifest.json` so an
@@ -578,8 +579,8 @@ pub const FACADE_FALLBACKS: [(Vec3, f32, f32); 7] = [
     (Vec3::new(0.45, 0.44, 0.41), 0.62, 0.02),
 ];
 
-/// Ground paving fallback (hex paving stones).
-pub const GROUND_FALLBACK: (Vec3, f32, f32) = (Vec3::new(0.42, 0.41, 0.39), 0.66, 0.0);
+/// Ground paving fallback (light grey granite).
+pub const GROUND_FALLBACK: (Vec3, f32, f32) = (Vec3::new(0.55, 0.55, 0.53), 0.62, 0.0);
 
 /// Batch tag used for each facade family.
 ///
@@ -2445,6 +2446,15 @@ mod tests {
         assert_eq!(map_label_for(Some("unknown_map")), HK_MAP_LABEL);
         assert!(HK_MAP_LABEL.contains("HONG KONG"));
         assert!(CQ_MAP_LABEL.contains("CHONGQING"));
+        // The launch selector and the HUD badge share one label grammar.
+        assert_eq!(
+            format!("MAP · {}", crate::menu::MapChoice::HongKong.label()),
+            HK_MAP_LABEL
+        );
+        assert_eq!(
+            format!("MAP · {}", crate::menu::MapChoice::Chongqing.label()),
+            CQ_MAP_LABEL
+        );
     }
 
     #[test]

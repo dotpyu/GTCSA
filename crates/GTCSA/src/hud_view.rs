@@ -449,7 +449,7 @@ pub fn build_splash_menu(
     ui.hud
         .push_rect(0.0, h - footer_h, w, footer_h, [0.03, 0.05, 0.08, 0.92]);
     let footer = match menu.screen() {
-        SplashScreen::Main => "UP/DOWN SELECT   ENTER CONFIRM   ESC QUIT",
+        SplashScreen::Main => "UP/DOWN SELECT   LEFT/RIGHT MAP   ENTER CONFIRM   ESC QUIT",
         SplashScreen::ModeSelect => "UP/DOWN SELECT MODE   ENTER START   ESC BACK",
         SplashScreen::Settings => "UP/DOWN SELECT   LEFT/RIGHT ADJUST   [R] RESET   ENTER/ESC BACK",
     };
@@ -638,18 +638,31 @@ fn draw_splash_main(ui: &mut Ui<'_>, menu: &SplashMenu, x: f32) {
             [0.80, 0.86, 0.94, 1.0]
         };
         ui.text_in(row, 26.0, 16.0, 3.0, item.label(), label_col);
-        let num = format!("[{}]", idx + 1);
-        ui.text_right_in(
-            row,
-            20.0,
-            22.0,
-            1.9,
-            &num,
-            if selected { NEON_AMBER } else { MUTED_TEXT },
-        );
+        if *item == SplashItem::Map {
+            // The map row shows the currently chosen city instead of a hotkey,
+            // so the selector reads at a glance without entering a submenu.
+            ui.text_right_in(
+                row,
+                20.0,
+                20.0,
+                1.9,
+                menu.selected_map().label(),
+                if selected { NEON_AMBER } else { MUTED_TEXT },
+            );
+        } else {
+            let num = format!("[{}]", idx + 1);
+            ui.text_right_in(
+                row,
+                20.0,
+                22.0,
+                1.9,
+                &num,
+                if selected { NEON_AMBER } else { MUTED_TEXT },
+            );
+        }
     }
 
-    let desc_y = list_y + 3.0 * (row_h + gap) + 6.0;
+    let desc_y = list_y + SplashItem::ALL.len() as f32 * (row_h + gap) + 6.0;
     if desc_y + 44.0 < dh - 46.0 {
         let desc = menu.selected_item().description();
         let row = ui.layout.rect(UiAnchor::TopLeft, x, desc_y, row_w, 34.0);
@@ -676,9 +689,13 @@ fn draw_splash_main(ui: &mut Ui<'_>, menu: &SplashMenu, x: f32) {
         );
         ui.fill(panel, [0.03, 0.05, 0.08, 0.80]);
         ui.text_in(panel, 20.0, 18.0, 2.0, "SESSION", NEON_MAGENTA);
+        let map_line = format!(
+            "MAP   {}",
+            crate::city_chunks::geography_cq::map_label().trim_start_matches("MAP · ")
+        );
         let lines = [
             "MODE  OFFLINE OR ONLINE",
-            "MAP   HK CYBERPUNK",
+            map_line.as_str(),
             "TICK  128 HZ SIMULATION",
             "INPUT 3RD PERSON TACTICAL",
         ];

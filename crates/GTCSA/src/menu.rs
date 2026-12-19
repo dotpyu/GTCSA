@@ -6,20 +6,68 @@
 use engine_core::GameMode;
 use engine_render::QualityPreset;
 
+/// City chosen on the launch screen. The id is the same string `--map` and
+/// `GTCSA_MAP` accept, so the selector feeds the existing map-selection path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MapChoice {
+    HongKong,
+    Chongqing,
+}
+
+impl MapChoice {
+    pub const ALL: [MapChoice; 2] = [Self::HongKong, Self::Chongqing];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::HongKong => "hk_downtown",
+            Self::Chongqing => "chongqing_cbd",
+        }
+    }
+
+    /// Launch-screen label (the HUD badge prefixes it with `MAP · `).
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::HongKong => "HONG KONG — DOWNTOWN",
+            Self::Chongqing => "CHONGQING — JIEFANGBEI CBD",
+        }
+    }
+
+    pub fn cycle(self, direction: i32) -> Self {
+        let index = Self::ALL.iter().position(|c| *c == self).unwrap_or(0) as i32;
+        let next = (index + direction.signum()).rem_euclid(Self::ALL.len() as i32) as usize;
+        Self::ALL[next]
+    }
+
+    pub fn from_id(id: &str) -> Self {
+        if id.trim() == Self::Chongqing.id() {
+            Self::Chongqing
+        } else {
+            Self::HongKong
+        }
+    }
+}
+
 /// Top-level entries offered by the splash menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SplashItem {
     SinglePlayer,
+    Map,
     Multiplayer,
     Settings,
 }
 
 impl SplashItem {
-    pub const ALL: [SplashItem; 3] = [Self::SinglePlayer, Self::Multiplayer, Self::Settings];
+    pub const ALL: [SplashItem; 4] = [
+        Self::SinglePlayer,
+        Self::Map,
+        Self::Multiplayer,
+        Self::Settings,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
             Self::SinglePlayer => "SINGLE PLAYER",
+            Self::Map => "MAP",
             Self::Multiplayer => "MULTIPLAYER",
             Self::Settings => "SETTINGS",
         }
@@ -28,6 +76,7 @@ impl SplashItem {
     pub fn description(self) -> &'static str {
         match self {
             Self::SinglePlayer => "OFFLINE MATCH VS TACTICAL BOTS",
+            Self::Map => "CHOOSE THE CITY - LEFT/RIGHT - START LOADS IT",
             Self::Multiplayer => "JOIN A 4-DIGIT SFU LOBBY",
             Self::Settings => "WEATHER, SNOW AND POST-PROCESSING",
         }
@@ -251,6 +300,7 @@ pub struct SplashMenu {
     splash_index: usize,
     mode_index: usize,
     settings_index: usize,
+    map_choice: MapChoice,
 }
 
 impl Default for SplashMenu {
@@ -261,6 +311,7 @@ impl Default for SplashMenu {
             splash_index: 0,
             mode_index: 0,
             settings_index: 0,
+            map_choice: MapChoice::HongKong,
         }
     }
 }
@@ -309,6 +360,16 @@ impl SplashMenu {
         SINGLE_PLAYER_MODES[self.mode_index]
     }
 
+    pub fn selected_map(&self) -> MapChoice {
+        self.map_choice
+    }
+
+    /// Seeds the selector from the map the process actually booted (`--map` /
+    /// `GTCSA_MAP`), so the launch screen shows the override.
+    pub fn set_map_choice(&mut self, choice: MapChoice) {
+        self.map_choice = choice;
+    }
+
     pub fn selected_item(&self) -> SplashItem {
         SplashItem::ALL[self.splash_index]
     }
@@ -343,6 +404,11 @@ impl SplashMenu {
                 self.splash_index = n as usize - 1;
                 self.activate()
             }
+            MenuNav::Left | MenuNav::Right if self.selected_item() == SplashItem::Map => {
+                let direction = if nav == MenuNav::Left { -1 } else { 1 };
+                self.map_choice = self.map_choice.cycle(direction);
+                MenuAction::None
+            }
             MenuNav::Confirm => self.activate(),
             MenuNav::Back => MenuAction::Quit,
             _ => MenuAction::None,
@@ -356,6 +422,7 @@ impl SplashMenu {
                 self.mode_index = 0;
                 MenuAction::None
             }
+            SplashItem::Map => MenuAction::None,
             SplashItem::Multiplayer => MenuAction::OpenMultiplayer,
             SplashItem::Settings => {
                 self.screen = SplashScreen::Settings;
@@ -527,7 +594,31 @@ mod tests {
         menu.handle(MenuNav::Down, &mut settings);
         assert_eq!(menu.selected_item(), SplashItem::SinglePlayer);
         menu.handle(MenuNav::Down, &mut settings);
+        assert_eq!(menu.selected_item(), SplashItem::Map);
+        menu.handle(MenuNav::Down, &mut settings);
         assert_eq!(menu.selected_item(), SplashItem::Multiplayer);
+    }
+
+    #[test]
+    fn launch_map_selector_defaults_to_hk_and_cycles() {
+        let mut menu = SplashMenu::new();
+        let mut settings = SettingsValues::default();
+        assert_eq!(menu.selected_map(), MapChoice::HongKong);
+        assert_eq!(menu.selected_map().label(), "HONG KONG — DOWNTOWN");
+        assert_eq!(menu.selected_map().id(), "hk_downtown");
+        // The MAP row is the second entry; left/right only act on it.
+        menu.handle(MenuNav::Down, &mut settings);
+        assert_eq!(menu.selected_item(), SplashItem::Map);
+        menu.handle(MenuNav::Right, &mut settings);
+        assert_eq!(menu.selected_map(), MapChoice::Chongqing);
+        assert_eq!(menu.selected_map().label(), "CHONGQING — JIEFANGBEI CBD");
+        assert_eq!(menu.selected_map().id(), "chongqing_cbd");
+        menu.handle(MenuNav::Left, &mut settings);
+        assert_eq!(menu.selected_map(), MapChoice::HongKong);
+        // Overrides seed the selector to the map the process booted.
+        menu.set_map_choice(MapChoice::from_id(" chongqing_cbd "));
+        assert_eq!(menu.selected_map(), MapChoice::Chongqing);
+        assert_eq!(MapChoice::from_id("hk_downtown"), MapChoice::HongKong);
     }
 
     #[test]
@@ -587,6 +678,7 @@ mod tests {
         let mut settings = SettingsValues::default();
 
         menu.handle(MenuNav::Down, &mut settings);
+        menu.handle(MenuNav::Down, &mut settings);
         let action = menu.handle(MenuNav::Confirm, &mut settings);
         assert_eq!(action, MenuAction::OpenMultiplayer);
     }
@@ -598,12 +690,18 @@ mod tests {
 
         assert_eq!(
             menu.handle(MenuNav::Digit(2), &mut settings),
+            MenuAction::None
+        );
+        assert_eq!(menu.selected_item(), SplashItem::Map);
+
+        assert_eq!(
+            menu.handle(MenuNav::Digit(3), &mut settings),
             MenuAction::OpenMultiplayer
         );
         assert_eq!(menu.selected_item(), SplashItem::Multiplayer);
 
         assert_eq!(
-            menu.handle(MenuNav::Digit(3), &mut settings),
+            menu.handle(MenuNav::Digit(4), &mut settings),
             MenuAction::OpenSettings
         );
         assert_eq!(menu.screen(), SplashScreen::Settings);
@@ -619,6 +717,7 @@ mod tests {
         let mut menu = SplashMenu::new();
         let mut settings = SettingsValues::default();
 
+        menu.handle(MenuNav::Down, &mut settings);
         menu.handle(MenuNav::Down, &mut settings);
         menu.handle(MenuNav::Down, &mut settings);
         assert_eq!(
@@ -641,6 +740,7 @@ mod tests {
         let mut menu = SplashMenu::new();
         let mut settings = SettingsValues::default();
 
+        menu.handle(MenuNav::Down, &mut settings);
         menu.handle(MenuNav::Down, &mut settings);
         menu.handle(MenuNav::Down, &mut settings);
         menu.handle(MenuNav::Confirm, &mut settings);
