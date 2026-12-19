@@ -1095,10 +1095,11 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
     };
 
     let atlas_material = if geography_cq::active() {
-        // The slice HLOD samples its per-facade UVs with one medium office-grid
+        // The slice HLOD samples its per-facade UVs with one medium ribbon-window
         // family instead of the 4x4 Hong Kong atlas, whose cells are authored
-        // for HK and turned the far skyline into pale noise.
-        facade_materials[2]
+        // for HK and turned the far skyline into pale noise. Slot 1 carries the
+        // light spandrel/green-glass mix that averages the near towers best.
+        facade_materials[1]
     } else {
         let material = PbrMaterial::from_dir_or_solid(
             &renderer.ctx.device,

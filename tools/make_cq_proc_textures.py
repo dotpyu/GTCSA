@@ -16,12 +16,20 @@ pack layout as the committed CC0 families:
 `cq_apple_glass` is the one exception: its albedo is `albedo.png`, because the
 glass opacity lives in the albedo alpha channel (the PBR shader cuts out
 anything below 0.45 and blends by the alpha of the survivor).
+
+The script also writes `procedural_manifest.json` next to the families: unlike
+the CC0 photo packs in `map_sources/chongqing/textures/textures_manifest.json`,
+these have no upstream URL, so the manifest records the generator, the licence
+dedication and a SHA-256 per shipped file.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 import random
+import sys
 from pathlib import Path
 
 from PIL import Image
@@ -31,6 +39,21 @@ TEX_ROOT = ROOT / "assets" / "maps" / "chongqing_cbd" / "textures"
 SEED = 20261219
 SIZE = 512
 PROP_SIZE = 256
+
+PROC_FAMILIES = [
+    "cq_plaza_granite",
+    "cq_plaza_terracotta",
+    "cq_monument_stone",
+    "cq_apple_glass",
+    "cq_apple_metal",
+    "cq_led_cyan",
+    "cq_led_amber",
+    "cq_led_red",
+    "cq_tree_bark",
+    "cq_tree_foliage",
+    "cq_plaza_hedge",
+    "cq_lamp_enamel",
+]
 
 
 def clamp8(value: float) -> int:
@@ -381,7 +404,56 @@ def lamp_enamel() -> None:
     )
 
 
+def write_manifest() -> int:
+    """Record generator, licence and per-file SHA-256 for the 12 generated packs."""
+    families = []
+    missing = []
+    for family in PROC_FAMILIES:
+        out = TEX_ROOT / family
+        if not out.is_dir():
+            missing.append(family)
+            continue
+        files = {}
+        for path in sorted(out.iterdir()):
+            if path.is_file():
+                files[path.name] = {
+                    "bytes": path.stat().st_size,
+                    "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                }
+        families.append(
+            {
+                "id": family,
+                "source": "procedural",
+                "generator": "tools/make_cq_proc_textures.py",
+                "license": "CC0-1.0",
+                "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+                "note": "generated from fixed seeds; no external imagery",
+                "files": files,
+            }
+        )
+    manifest = {
+        "schema_version": 1,
+        "namespace": "assets/maps/chongqing_cbd/textures",
+        "generated_by": "tools/make_cq_proc_textures.py",
+        "note": (
+            "Procedural families that have no CC0 upstream pack. The photo-based "
+            "facades and stone live in "
+            "map_sources/chongqing/textures/textures_manifest.json instead."
+        ),
+        "families": families,
+    }
+    (TEX_ROOT / "procedural_manifest.json").write_text(
+        json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+    )
+    print(f"[cq] recorded {len(families)} procedural families")
+    if missing:
+        print(f"[cq] missing procedural families: {', '.join(missing)}", file=sys.stderr)
+    return 1 if missing else 0
+
+
 def main() -> int:
+    if "--manifest-only" in sys.argv[1:]:
+        return write_manifest()
     granite()
     terracotta()
     hedge()
@@ -394,8 +466,8 @@ def main() -> int:
     bark()
     foliage()
     lamp_enamel()
-    print(f"[cq] wrote 12 procedural texture families to {TEX_ROOT}")
-    return 0
+    print(f"[cq] wrote {len(PROC_FAMILIES)} procedural texture families to {TEX_ROOT}")
+    return write_manifest()
 
 
 if __name__ == "__main__":
