@@ -23,7 +23,8 @@ the set can be rebuilt and audited without trusting a download.
 Usage
 -----
     python3 map_sources/chongqing/tools/fetch_textures.py
-    python3 map_sources/chongqing/tools/fetch_textures.py --only cq_curtain_glass
+    python3 map_sources/chongqing/tools/fetch_textures.py --only cq_glass_tower_blue
+    python3 map_sources/chongqing/tools/fetch_textures.py --install-runtime
     python3 map_sources/chongqing/tools/fetch_textures.py --check
     python3 map_sources/chongqing/tools/fetch_textures.py --cache /tmp/cq_tex_cache
 """
@@ -35,6 +36,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import urllib.request
 import zipfile
 
@@ -60,51 +62,75 @@ LOW_EDGE = 128
 
 #: One entry per runtime material family. `metres_per_tile` is baked into the
 #: massing UVs, so it is a gameplay/level-design number, not a texture property.
+#: Building-type facade library (facades 0-6 + podium frontage), then the
+#: props/monument surfaces, then the source-only surfaces used by the wider
+#: import plan.  `metres_per_tile` is the horizontal (U) repeat in metres;
+#: `metres_per_tile_v` is the vertical (V) repeat, which is what makes a storey
+#: land on a storey instead of compressing eight storeys into one 3.2 m band.
 FAMILIES = [
+    # --- curtain-wall towers -------------------------------------------------
     {
-        "id": "cq_curtain_glass",
+        "id": "cq_glass_tower_blue",
         "source": "ambientcg",
-        "upstream_id": "Facade005",
-        "family": "modern reflective blue-green glass curtain wall",
-        "use": "CBD towers >= 120 m, full curtain-wall massing",
-        "metres_per_tile": 4.0,
-        "fallback_rgb": [0.30, 0.38, 0.40],
-        "fallback_rough": 0.18,
+        "upstream_id": "Facade001",
+        "family": "blue-grey reflective glass curtain wall, mullion grid",
+        "use": "curtain-wall towers: WFC / 英利 / 时代广场 class",
+        "metres_per_tile": 24.0,
+        "metres_per_tile_v": 39.0,
+        "fallback_rgb": [0.22, 0.27, 0.31],
+        "fallback_rough": 0.14,
         "fallback_metal": 0.55,
     },
     {
-        "id": "cq_office_grid",
+        "id": "cq_glass_tower_ribbon",
         "source": "ambientcg",
         "upstream_id": "Facade006",
-        "family": "office window grid with mullions",
-        "use": "60-120 m office/commercial slabs",
-        "metres_per_tile": 4.0,
-        "fallback_rgb": [0.34, 0.36, 0.37],
-        "fallback_rough": 0.28,
-        "fallback_metal": 0.35,
-    },
-    {
-        "id": "cq_glass_warm_night",
-        "source": "ambientcg",
-        "upstream_id": "Facade011",
-        "family": "warm-lit office windows (night albedo)",
-        "use": "hotel/apartment towers, night hero facades",
-        "metres_per_tile": 4.0,
-        "fallback_rgb": [0.30, 0.29, 0.26],
-        "fallback_rough": 0.22,
+        "family": "white spandrel ribbon over green-grey glazing",
+        "use": "ribbon-window office towers and hotel slabs",
+        "metres_per_tile": 18.0,
+        "metres_per_tile_v": 28.8,
+        "fallback_rgb": [0.34, 0.40, 0.39],
+        "fallback_rough": 0.26,
         "fallback_metal": 0.30,
     },
+    # --- stone-clad towers and department stores -----------------------------
     {
-        "id": "cq_old_tiles",
+        "id": "cq_stone_tower_dark",
         "source": "ambientcg",
-        "upstream_id": "Tiles093",
-        "family": "old dark mosaic/cladding tiles",
-        "use": "1990s residential towers and podium skins",
-        "metres_per_tile": 2.0,
-        "fallback_rgb": [0.30, 0.30, 0.29],
-        "fallback_rough": 0.55,
-        "fallback_metal": 0.05,
+        "upstream_id": "Facade019A",
+        "family": "dark granite piers with horizontal glass bands",
+        "use": "granite-clad towers: WTC / 新华国际 class",
+        "metres_per_tile": 24.0,
+        "metres_per_tile_v": 31.2,
+        "fallback_rgb": [0.30, 0.31, 0.32],
+        "fallback_rough": 0.40,
+        "fallback_metal": 0.18,
     },
+    {
+        "id": "cq_stone_department",
+        "source": "ambientcg",
+        "upstream_id": "Facade018A",
+        "family": "tan stone panel with punched white-framed windows",
+        "use": "department stores and 1990s stone CBD blocks",
+        "metres_per_tile": 32.0,
+        "metres_per_tile_v": 33.6,
+        "fallback_rgb": [0.52, 0.44, 0.38],
+        "fallback_rough": 0.58,
+        "fallback_metal": 0.04,
+    },
+    {
+        "id": "cq_fin_tower",
+        "source": "ambientcg",
+        "upstream_id": "Facade022A",
+        "family": "stone vertical fins over dark glazing",
+        "use": "fin-front towers: 金渝 / 复星 class",
+        "metres_per_tile": 14.4,
+        "metres_per_tile_v": 43.2,
+        "fallback_rgb": [0.42, 0.40, 0.37],
+        "fallback_rough": 0.42,
+        "fallback_metal": 0.20,
+    },
+    # --- concrete / panel mid-rise ------------------------------------------
     {
         "id": "cq_board_concrete",
         "source": "ambientcg",
@@ -117,8 +143,80 @@ FAMILIES = [
         "fallback_metal": 0.0,
     },
     {
+        "id": "cq_panel_midrise",
+        "source": "ambientcg",
+        "upstream_id": "Facade024A",
+        "family": "grey concrete panel grid with punched windows",
+        "use": "mid-rise offices, back-of-block service frontage",
+        "metres_per_tile": 24.0,
+        "metres_per_tile_v": 43.2,
+        "fallback_rgb": [0.36, 0.37, 0.38],
+        "fallback_rough": 0.50,
+        "fallback_metal": 0.06,
+    },
+    # --- retail podium frontage ---------------------------------------------
+    {
+        "id": "cq_podium_frontage",
+        "source": "ambientcg",
+        "upstream_id": "Facade017",
+        "family": "stone piers with warm-lit shop windows (evening)",
+        "use": "retail podiums and department-store street frontage",
+        "metres_per_tile": 32.0,
+        "metres_per_tile_v": 42.0,
+        "fallback_rgb": [0.42, 0.35, 0.28],
+        "fallback_rough": 0.36,
+        "fallback_metal": 0.10,
+    },
+    # --- monument and metal props -------------------------------------------
+    {
+        "id": "cq_monument_granite",
+        "source": "ambientcg",
+        "upstream_id": "Granite002A",
+        "family": "light grey polished granite",
+        "use": "解放碑 shaft panels, plinth, tower granite cladding",
+        "metres_per_tile": 1.2,
+        "fallback_rgb": [0.58, 0.57, 0.55],
+        "fallback_rough": 0.34,
+        "fallback_metal": 0.0,
+    },
+    {
+        "id": "cq_monument_marble",
+        "source": "ambientcg",
+        "upstream_id": "Marble019",
+        "family": "white stone with fine grey veining",
+        "use": "解放碑 shaft and clock-stage facing",
+        "metres_per_tile": 1.5,
+        "fallback_rgb": [0.82, 0.82, 0.81],
+        "fallback_rough": 0.22,
+        "fallback_metal": 0.0,
+    },
+    {
+        "id": "cq_red_band",
+        "source": "ambientcg",
+        "upstream_id": "PaintedMetal004",
+        "family": "painted red enamel sheet metal",
+        "use": "解放碑 red bands and ribs, sign housings",
+        "metres_per_tile": 0.9,
+        "fallback_rgb": [0.55, 0.14, 0.12],
+        "fallback_rough": 0.38,
+        "fallback_metal": 0.12,
+    },
+    {
+        "id": "cq_painted_metal",
+        "source": "ambientcg",
+        "upstream_id": "Metal032",
+        "family": "smooth painted grey metal",
+        "use": "mullions, frames, service doors, roof plant",
+        "metres_per_tile": 1.0,
+        "fallback_rgb": [0.32, 0.36, 0.40],
+        "fallback_rough": 0.34,
+        "fallback_metal": 0.65,
+    },
+    # --- source-only surfaces for the wider import plan ----------------------
+    {
         "id": "cq_stained_concrete",
         "source": "ambientcg",
+        "source_only": True,
         "upstream_id": "Concrete036",
         "family": "dark stained concrete",
         "use": "roof decks, soffits, service cores",
@@ -130,6 +228,7 @@ FAMILIES = [
     {
         "id": "cq_wet_asphalt",
         "source": "ambientcg",
+        "source_only": True,
         "upstream_id": "Asphalt012",
         "family": "cracked asphalt",
         "use": "roadway and ramp surfaces",
@@ -141,6 +240,7 @@ FAMILIES = [
     {
         "id": "cq_paving_hex",
         "source": "ambientcg",
+        "source_only": True,
         "upstream_id": "PavingStones130",
         "family": "hexagonal paving stones",
         "use": "sidewalks, plazas, raised pedestrian decks",
@@ -152,6 +252,7 @@ FAMILIES = [
     {
         "id": "cq_shutter_steel",
         "source": "ambientcg",
+        "source_only": True,
         "upstream_id": "CorrugatedSteel005",
         "family": "corrugated painted steel",
         "use": "podium roll shutters, market stalls, hoardings",
@@ -163,6 +264,7 @@ FAMILIES = [
     {
         "id": "cq_enamel_sign",
         "source": "ambientcg",
+        "source_only": True,
         "upstream_id": "PaintedMetal004",
         "family": "painted enamel sheet metal",
         "use": "sign housings, brackets, meter cabinets",
@@ -171,28 +273,6 @@ FAMILIES = [
         "fallback_rough": 0.42,
         "fallback_metal": 0.12,
         "sign_mask": True,
-    },
-    {
-        "id": "ph_rect_facade_tiles",
-        "source": "polyhaven",
-        "upstream_id": "rectangular_facade_tiles",
-        "family": "rectangular facade tiles, weathered",
-        "use": "residential infill towers, secondary facades",
-        "metres_per_tile": 3.0,
-        "fallback_rgb": [0.40, 0.38, 0.34],
-        "fallback_rough": 0.58,
-        "fallback_metal": 0.03,
-    },
-    {
-        "id": "ph_concrete_tile_facade",
-        "source": "polyhaven",
-        "upstream_id": "concrete_tile_facade",
-        "family": "concrete tile facade",
-        "use": "podium and mid-rise cladding",
-        "metres_per_tile": 3.0,
-        "fallback_rgb": [0.45, 0.44, 0.41],
-        "fallback_rough": 0.62,
-        "fallback_metal": 0.02,
     },
 ]
 
@@ -434,6 +514,7 @@ def build(only: set[str] | None, cache_dir: str | None) -> int:
             "license_url": LICENCE_URL,
             "fetched": FETCHED,
             "metres_per_tile": entry["metres_per_tile"],
+            "metres_per_tile_v": entry.get("metres_per_tile_v", entry["metres_per_tile"]),
             "normal_convention": "OpenGL +Y (green up), tangent space, linear data",
             "arm_packing": "R=ambient occlusion, G=roughness, B=metallic (all linear)",
             "engine_dir": f"map_sources/chongqing/textures/{entry['id']}",
@@ -455,6 +536,14 @@ def build(only: set[str] | None, cache_dir: str | None) -> int:
         previous = {}
     for family in produced:
         previous[family["id"]] = family
+    # A family whose directory was retired must not linger in the manifest: the
+    # manifest is the licence/hash record of the shipped library, not an archive
+    # of every download this checkout ever made.
+    previous = {
+        key: family
+        for key, family in previous.items()
+        if os.path.isdir(os.path.join(OUT_ROOT, key))
+    }
 
     manifest = {
         "schema_version": 1,
@@ -463,7 +552,9 @@ def build(only: set[str] | None, cache_dir: str | None) -> int:
         "note": (
             "Second city map (Chongqing CBD) source pass. Textures are 1K JPG so "
             "the engine's 1024 px streamed mip and 128 px resident mip decode "
-            "without upscaling. Only CC0 upstream assets are listed."
+            "without upscaling. Only CC0 upstream assets are listed. "
+            "`metres_per_tile` is the horizontal (U) repeat; `metres_per_tile_v` "
+            "is the vertical (V) repeat baked into the massing UVs."
         ),
         "families": [previous[key] for key in sorted(previous)],
     }
@@ -472,6 +563,37 @@ def build(only: set[str] | None, cache_dir: str | None) -> int:
 
     for family in produced:
         print(f"  {family['id']}: {family['total_bytes'] / 1024:.0f} KiB")
+    return 0
+
+
+def install_runtime(only: set[str] | None) -> int:
+    """Copy the derived families the game loads into `assets/maps/chongqing_cbd`.
+
+    `assets/` is the runtime tree and `map_sources/` is the provenance tree; the
+    two stayed in sync by hand before this flag existed.  Copying every file
+    keeps the per-file SHA-256 in `textures_manifest.json` valid for the runtime
+    copy as well.
+    """
+    wanted = [
+        entry["id"]
+        for entry in FAMILIES
+        if not entry.get("source_only") and (not only or entry["id"] in only)
+    ]
+    installed = 0
+    for family in wanted:
+        source = os.path.join(OUT_ROOT, family)
+        if not os.path.isdir(source):
+            print(f"  skip {family}: not fetched")
+            continue
+        target = os.path.join(ROOT, "assets/maps/chongqing_cbd/textures", family)
+        os.makedirs(target, exist_ok=True)
+        for name in sorted(os.listdir(source)):
+            path = os.path.join(source, name)
+            if os.path.isfile(path):
+                shutil.copyfile(path, os.path.join(target, name))
+        installed += 1
+        print(f"  installed {family} -> {target}")
+    print(f"installed {installed} families into assets/maps/chongqing_cbd/textures")
     return 0
 
 
@@ -501,9 +623,13 @@ def main() -> int:
     parser.add_argument("--only", action="append", default=None,
                         help="fetch only this family id (repeatable)")
     parser.add_argument("--cache", default=None, help="keep upstream downloads here")
+    parser.add_argument("--install-runtime", action="store_true",
+                        help="copy the fetched families into assets/maps/chongqing_cbd/textures")
     args = parser.parse_args()
     if args.check:
         return check()
+    if args.install_runtime:
+        return install_runtime(set(args.only) if args.only else None)
     return build(set(args.only) if args.only else None, args.cache)
 
 

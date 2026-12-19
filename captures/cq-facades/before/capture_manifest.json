@@ -1,0 +1,12 @@
+{
+  "tag": "before",
+  "map": "chongqing_cbd",
+  "quality": "standard",
+  "tod": 17.9,
+  "captures": [
+    {"name": "plaza", "pose": "spawn eye, 14 m south of the monument", "file": "plaza.png", "sha256": "3ade52d5ae8157670f3a92973b44c4d1694882874b0e72df14d9e44ca9fc0557"},
+    {"name": "skyline", "pose": "plaza south edge looking north across the towers", "file": "skyline.png", "sha256": "3d1bb83404a25fdf68db6e095f3bea4ac861f6fb34353f094a042a6d63c423d1"},
+    {"name": "monument", "pose": "9 m south-east of the cenotaph, stone and red bands", "file": "monument.png", "sha256": "b3478374fb19641fa45b6ed1643010765eac098421e2deaa13290573d1c67037"},
+    {"name": "tower", "pose": "street level under the 时代广场 curtain wall", "file": "tower.png", "sha256": "60118a842e7f205c28772208013d717ab642c468dd875fb43ad8755f77eaa824"}
+  ]
+}

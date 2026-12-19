@@ -8,6 +8,7 @@ Run with:
 from __future__ import annotations
 
 import json
+import hashlib
 import re
 import subprocess
 import sys
@@ -159,6 +160,87 @@ class SliceDocumentTest(unittest.TestCase):
                 counts[source] = counts.get(source, 0) + 1
         self.assertGreater(counts.get("district_median_estimate", 0), 0)
         self.assertGreater(counts.get("osm_height", 0), 0)
+
+
+class FacadeLibraryTest(unittest.TestCase):
+    """The Rust facade slots, the licence manifest and assets/ must agree.
+
+    The layout is rebuilt in parallel, so the facade library is the stable
+    contract: every slot in `FACADE_FAMILIES` has a manifest entry with the same
+    horizontal/vertical repeat, and both trees ship the derived PBR files.
+    """
+
+    MANIFEST = ROOT / "map_sources" / "chongqing" / "textures" / "textures_manifest.json"
+
+    def _rust_block(self, name: str) -> str:
+        text = RUST.read_text(encoding="utf-8")
+        match = re.search(rf"pub const {name}: \[[^\]]+\] = \[(.*?)\n\];", text, re.S)
+        self.assertIsNotNone(match, f"{name} not found in {RUST}")
+        return match.group(1)
+
+    def test_facade_slots_match_the_manifest(self):
+        manifest = {family["id"]: family for family in load(self.MANIFEST)["families"]}
+        families = re.findall(r'"([^"]+)"', self._rust_block("FACADE_FAMILIES"))
+        self.assertEqual(len(families), 8, "expected seven facades plus the podium")
+        uvs = [
+            (float(u), float(v))
+            for u, v in re.findall(r"\(([\d.]+),\s*([\d.]+)\)", self._rust_block("FACADE_TILE_UV_M"))
+        ]
+        self.assertEqual(len(uvs), len(families))
+        for family, (u, v) in zip(families, uvs, strict=True):
+            self.assertIn(family, manifest, f"{family} has no licence manifest entry")
+            entry = manifest[family]
+            self.assertEqual(entry["license"], "CC0-1.0", family)
+            self.assertTrue(entry.get("upstream_url"), f"{family} has no source URL")
+            self.assertAlmostEqual(entry["metres_per_tile"], u, places=2)
+            self.assertAlmostEqual(entry["metres_per_tile_v"], v, places=2)
+            if family != "cq_board_concrete":  # blank concrete has no storey grid
+                self.assertGreater(
+                    v, 10.0, f"{family} still squeezes storeys into one floor"
+                )
+
+    def test_retired_facades_are_not_shipped(self):
+        retired = {
+            "cq_curtain_glass",
+            "cq_office_grid",
+            "cq_glass_warm_night",
+            "cq_old_tiles",
+            "ph_rect_facade_tiles",
+            "ph_concrete_tile_facade",
+        }
+        runtime = SLICE / "textures"
+        for family in retired:
+            self.assertFalse(
+                (runtime / family).exists(),
+                f"{family} is no longer in the library but still ships",
+            )
+
+    def test_every_facade_has_full_pbr_files(self):
+        families = re.findall(r'"([^"]+)"', self._rust_block("FACADE_FAMILIES"))
+        for family in families:
+            for name in ("albedo", "normal", "rough", "albedo_low", "normal_low", "rough_low"):
+                self.assertTrue(
+                    any((SLICE / "textures" / family / f"{name}.{ext}").exists() for ext in ("jpg", "png")),
+                    f"{family} is missing {name}",
+                )
+
+    def test_procedural_manifest_matches_the_shipped_files(self):
+        manifest = load(SLICE / "textures" / "procedural_manifest.json")
+        families = {entry["id"]: entry for entry in manifest["families"]}
+        for family in ("cq_led_cyan", "cq_led_amber", "cq_led_red", "cq_apple_glass", "cq_monument_stone"):
+            self.assertIn(family, families)
+        for family, entry in families.items():
+            self.assertEqual(entry["license"], "CC0-1.0", family)
+            self.assertEqual(entry["source"], "procedural", family)
+            self.assertTrue(entry["files"], f"{family} records no files")
+            for name, meta in entry["files"].items():
+                path = SLICE / "textures" / family / name
+                self.assertTrue(path.exists(), f"{family}/{name} is recorded but missing")
+                self.assertEqual(
+                    hashlib.sha256(path.read_bytes()).hexdigest(),
+                    meta["sha256"],
+                    f"{family}/{name} hash drifted from the manifest",
+                )
 
 
 if __name__ == "__main__":

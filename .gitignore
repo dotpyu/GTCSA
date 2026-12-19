@@ -46,3 +46,6 @@ v0.2.5-baseline/
 
 # v0.2.6 W0 tooling evidence: CPU renders of the derived plan vectors, never release assets
 captures/v026/w2-w0-tools/
+
+# CQ facade capture engine logs are per-host noise; the frames + manifest are the evidence
+captures/cq-facades/**/*.log

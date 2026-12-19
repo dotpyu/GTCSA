@@ -996,20 +996,26 @@ pub fn lot_tiers(row: &LotRow) -> u8 {
     }
 }
 
-/// CC0 facade families registered for the slice, in material-registration order.
+/// Facade families registered for the slice, in material-registration order.
 ///
-/// `build_hk_city_map` registers exactly these directories as the first seven
-/// Chongqing materials, so the batch tag → family contract (see [`facade_tag`])
-/// stays explicit. `cq_stained_concrete` is deliberately absent: the manifest
-/// scopes it to roof decks and soffits, not elevations.
-pub const FACADE_FAMILIES: [&str; 7] = [
+/// Slots 0-6 are the tower/mid-rise library and slot 7 is the retail podium
+/// frontage. `build_hk_city_map` registers exactly these directories as the
+/// first Chongqing materials, so the batch tag → family contract (see
+/// [`facade_tag`]) stays explicit. `cq_stained_concrete` is deliberately absent:
+/// the manifest scopes it to roof decks and soffits, not elevations.
+///
+/// The library is keyed by building type, not by parcel: every directory is a
+/// separate material slot, so glass, stone and concrete batches keep their own
+/// material IDs for the shoot-to-break fracture selector.
+pub const FACADE_FAMILIES: [&str; 8] = [
+    "cq_glass_tower_blue",
+    "cq_glass_tower_ribbon",
+    "cq_stone_tower_dark",
+    "cq_stone_department",
+    "cq_fin_tower",
     "cq_board_concrete",
-    "cq_old_tiles",
-    "cq_office_grid",
-    "cq_curtain_glass",
-    "cq_glass_warm_night",
-    "ph_rect_facade_tiles",
-    "ph_concrete_tile_facade",
+    "cq_panel_midrise",
+    "cq_podium_frontage",
 ];
 
 /// Paving family used by the plaza plate and the slice ground. Procedural
@@ -1027,14 +1033,15 @@ pub const ROAD_FALLBACK: (Vec3, f32, f32) = (Vec3::new(0.22, 0.22, 0.21), 0.84, 
 /// Declared fallback albedo, roughness and metallic of each facade family,
 /// copied from `map_sources/chongqing/textures/textures_manifest.json` so an
 /// absent pack still shades as the family it stands for.
-pub const FACADE_FALLBACKS: [(Vec3, f32, f32); 7] = [
-    (Vec3::new(0.55, 0.54, 0.51), 0.72, 0.0),
-    (Vec3::new(0.30, 0.30, 0.29), 0.55, 0.05),
-    (Vec3::new(0.34, 0.36, 0.37), 0.28, 0.35),
-    (Vec3::new(0.30, 0.38, 0.40), 0.18, 0.55),
-    (Vec3::new(0.30, 0.29, 0.26), 0.22, 0.30),
-    (Vec3::new(0.40, 0.38, 0.34), 0.58, 0.03),
-    (Vec3::new(0.45, 0.44, 0.41), 0.62, 0.02),
+pub const FACADE_FALLBACKS: [(Vec3, f32, f32); 8] = [
+    (Vec3::new(0.22, 0.27, 0.31), 0.14, 0.55), // blue glass curtain wall
+    (Vec3::new(0.34, 0.40, 0.39), 0.26, 0.30), // ribbon spandrel offices
+    (Vec3::new(0.30, 0.31, 0.32), 0.40, 0.18), // dark granite piers
+    (Vec3::new(0.52, 0.44, 0.38), 0.58, 0.04), // tan stone department store
+    (Vec3::new(0.42, 0.40, 0.37), 0.42, 0.20), // stone fin tower
+    (Vec3::new(0.55, 0.54, 0.51), 0.72, 0.0),  // board-formed concrete
+    (Vec3::new(0.36, 0.37, 0.38), 0.50, 0.06), // grey panel mid-rise
+    (Vec3::new(0.42, 0.35, 0.28), 0.36, 0.10), // warm retail podium
 ];
 
 /// Ground paving fallback (light grey granite).
@@ -1043,9 +1050,9 @@ pub const GROUND_FALLBACK: (Vec3, f32, f32) = (Vec3::new(0.55, 0.55, 0.53), 0.62
 /// Batch tag used for each facade family.
 ///
 /// `TerrazzoPodiumStone` is deliberately **not** one of these: it is the podium
-/// sentinel, so family 6 must borrow `CorrugatedRollShutter` instead of
-/// colliding with the podium tag.
-const FAMILY_TAGS: [FacadeMaterial; 7] = [
+/// sentinel, so family 7 must borrow `WeatheredRedBrick` instead of colliding
+/// with the podium tag.
+const FAMILY_TAGS: [FacadeMaterial; 8] = [
     FacadeMaterial::CurtainGlassModern,
     FacadeMaterial::CurtainGlassWarm,
     FacadeMaterial::OfficeConcreteGrid,
@@ -1053,6 +1060,7 @@ const FAMILY_TAGS: [FacadeMaterial; 7] = [
     FacadeMaterial::HkMosaicTileTeal,
     FacadeMaterial::HkMosaicTileCream,
     FacadeMaterial::CorrugatedRollShutter,
+    FacadeMaterial::WeatheredRedBrick,
 ];
 
 /// Batch tag whose material slot selects facade family `family`.
@@ -1065,38 +1073,132 @@ pub fn family_of_tag(tag: FacadeMaterial) -> Option<usize> {
     FAMILY_TAGS.iter().position(|candidate| *candidate == tag)
 }
 
-/// Facade family used by one parcel.
+/// Surface class of a facade family, used to keep break behaviour legible.
 ///
-/// Towers >= 150 m are glass (curtain wall or warm lit offices); the plaza ring
-/// is tiled/board-concrete retail; mid-rise parcels mix office grids, infill
-/// tiles and concrete. The hash keeps the mix stable across rebuilds.
-pub fn facade_family(row: &LotRow) -> usize {
-    // Landmark palettes: WFC #b0cbda glass, 英利 #c3d2d8, WTC #8fa3ad granite,
-    // 新华 #b9c3c6/#4a5a63, 时代 #cfc7b6, 大都会 #c9b6a6/#7a4a42.
-    if let Some(osm_id) = row.osm_id {
-        match osm_id {
-            1314075403 => return 3,                       // curtain glass
-            704026256 | 64902246 | 486221602 => return 2, // office grid / granite
-            412612144 => return 6,                        // concrete tile (warm beige)
-            412612147 => return 5,                        // rect facade tiles (sand / terracotta)
-            _ => {}
+/// Every class owns at least one material slot: glass (0, 1, 7), stone (2, 3,
+/// 4) and concrete (5, 6). LED/signage props are registered as their own
+/// materials (`cq_led_*`) and never share a slot with a building facade.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FacadeSurface {
+    Glass,
+    Stone,
+    Concrete,
+}
+
+/// Surface class per [`FACADE_FAMILIES`] slot.
+pub const FACADE_SURFACES: [FacadeSurface; 8] = [
+    FacadeSurface::Glass,
+    FacadeSurface::Glass,
+    FacadeSurface::Stone,
+    FacadeSurface::Stone,
+    FacadeSurface::Stone,
+    FacadeSurface::Concrete,
+    FacadeSurface::Concrete,
+    FacadeSurface::Glass,
+];
+
+/// Building type the facade library is keyed on.
+///
+/// Types come from the parcel's effective height and its distance from the
+/// monument, never from an OSM way id, so a regenerated layout keeps the same
+/// material language without per-instance edits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BuildingType {
+    /// Reflective blue-glass curtain wall (WFC / 英利 class).
+    CurtainTower,
+    /// Ribbon-window office or hotel slab.
+    RibbonTower,
+    /// Granite-pier tower with horizontal glazing (WTC / 新华 class).
+    StoneTower,
+    /// Stone-clad department store / 1990s CBD block.
+    DepartmentStore,
+    /// Stone-fin tower (金渝 / 复星 class).
+    FinTower,
+    /// Board-formed concrete service block or shear core.
+    ConcreteMidRise,
+    /// Grey panel mid-rise with punched windows.
+    PanelMidRise,
+}
+
+impl BuildingType {
+    /// Facade family slot of this type.
+    pub const fn family(self) -> usize {
+        match self {
+            Self::CurtainTower => 0,
+            Self::RibbonTower => 1,
+            Self::StoneTower => 2,
+            Self::DepartmentStore => 3,
+            Self::FinTower => 4,
+            Self::ConcreteMidRise => 5,
+            Self::PanelMidRise => 6,
         }
     }
+}
+
+/// Building type of one parcel, from its effective height and plaza distance.
+///
+/// The bands follow the Jiefangbei profile: 300 m+ supertalls are reflective
+/// blue curtain walls, 240-300 m towers are stone-fin towers, 150-240 m mixes
+/// glass, fins and ribbon windows, 90-150 m are granite offices, and the plaza
+/// ring is department-store and panel frontage. The per-parcel hash only breaks
+/// ties inside a band, so neighbouring towers of the same class alternate
+/// instead of repeating.
+pub fn building_type(row: &LotRow) -> BuildingType {
     let height = lot_height(row);
     let d = distance_from_monument(row);
-    // Chunk-local ids are stable for the committed document and spread the mix
-    // evenly; the hash only breaks ties on the glass families.
-    let pick = row.id as usize;
-    if height >= 150.0 {
-        [3, 4][(pick + (lot_hash(row) as usize & 1)) % 2]
-    } else if d <= 95.0 {
-        [0, 6, 1, 0][pick % 4]
+    let pick = lot_hash(row) as usize;
+    if height >= 300.0 {
+        // Only the 300 m+ supertalls: reflective blue curtain wall.
+        BuildingType::CurtainTower
+    } else if height >= 240.0 {
+        BuildingType::FinTower
+    } else if height >= 150.0 {
+        match pick % 3 {
+            0 => BuildingType::CurtainTower,
+            1 => BuildingType::FinTower,
+            _ => BuildingType::RibbonTower,
+        }
     } else if height >= 90.0 {
-        [2, 5, 3][pick % 3]
+        match pick % 3 {
+            0 => BuildingType::StoneTower,
+            1 => BuildingType::RibbonTower,
+            _ => BuildingType::PanelMidRise,
+        }
+    } else if d <= 130.0 || height < 40.0 {
+        match pick % 3 {
+            0 => BuildingType::PanelMidRise,
+            _ => BuildingType::DepartmentStore,
+        }
     } else {
-        [0, 5, 6, 2, 1][pick % 5]
+        match pick % 3 {
+            0 => BuildingType::ConcreteMidRise,
+            1 => BuildingType::PanelMidRise,
+            _ => BuildingType::DepartmentStore,
+        }
     }
 }
+
+/// Facade family used by one parcel.
+pub fn facade_family(row: &LotRow) -> usize {
+    building_type(row).family()
+}
+
+/// Horizontal and vertical texture repeat of each facade family, in metres.
+///
+/// V is the storey repeat: the 1024 px sources show eight to twelve storeys, so
+/// the repeat is 28.8-43.2 m and one storey lands on one storey. The old fixed
+/// 3.2 m V squeezed eight storeys into one floor and turned every tower into
+/// moiré.
+pub const FACADE_TILE_UV_M: [(f32, f32); 8] = [
+    (24.0, 39.0),
+    (18.0, 28.8),
+    (24.0, 31.2),
+    (32.0, 33.6),
+    (14.4, 43.2),
+    (3.0, 3.0),
+    (24.0, 43.2),
+    (32.0, 42.0),
+];
 
 /// Smooth ground mesh over the whole slice, sampled from [`terrain_y`].
 ///
@@ -1980,19 +2082,32 @@ pub fn monument_meshes() -> Vec<PropMesh> {
         );
     }
 
-    for part in [
-        &mut stone,
-        &mut granite,
-        &mut ribs,
-        &mut gold,
-        &mut dial,
-        &mut ink,
+    // Per-part UV repeat: the shaft is polished granite panels (roughly a 1.2 m
+    // module), the red bands a 0.9 m painted-metal sheet, the gilded trim and
+    // enamel dials keep their tighter repeats. One shared 2 m tile washed the
+    // stone joints out at eye level.
+    for (part, tile) in [
+        (&mut stone, 1.5f32),
+        (&mut granite, 1.5),
+        (&mut ribs, 0.9),
+        (&mut gold, 0.8),
+        (&mut dial, 1.0),
+        (&mut ink, 1.0),
     ] {
         repair_winding(part);
-        reproject_uvs(part, 2.0);
+        reproject_uvs(part, tile);
     }
     vec![
-        PropMesh::textured(stone, "cq_monument_stone", 0.66, 0.0, Vec3::ONE, false),
+        PropMesh::textured(
+            stone,
+            "cq_monument_marble",
+            0.30,
+            0.0,
+            // The shaft reads near white in the reference; Marble019 is already
+            // bright, so a neutral tint keeps the grey veining subtle.
+            Vec3::new(1.04, 1.03, 1.01),
+            false,
+        ),
         PropMesh::textured(
             granite,
             "cq_plaza_granite",
@@ -2003,10 +2118,10 @@ pub fn monument_meshes() -> Vec<PropMesh> {
         ),
         PropMesh::textured(
             ribs,
-            "cq_plaza_terracotta",
-            0.82,
-            0.0,
-            Vec3::new(0.95, 0.90, 0.88),
+            "cq_red_band",
+            0.44,
+            0.06,
+            Vec3::new(0.78, 0.26, 0.24),
             false,
         ),
         PropMesh::textured(
@@ -3623,8 +3738,8 @@ fn facade_dressing() -> Vec<PropMesh> {
     ] {
         repair_winding(part);
     }
-    reproject_uvs(&mut bands, 3.2);
-    reproject_uvs(&mut fins, 2.0);
+    reproject_uvs(&mut bands, 1.0);
+    reproject_uvs(&mut fins, 1.2);
     reproject_uvs(&mut crown, 2.0);
     reproject_uvs(&mut podium, 3.2);
     reproject_uvs(&mut maroon, 2.0);
@@ -3635,7 +3750,7 @@ fn facade_dressing() -> Vec<PropMesh> {
     vec![
         PropMesh::textured(
             bands,
-            "cq_apple_metal",
+            "cq_painted_metal",
             0.42,
             0.55,
             Vec3::splat(0.42),
@@ -3643,8 +3758,8 @@ fn facade_dressing() -> Vec<PropMesh> {
         ),
         PropMesh::textured(
             fins,
-            "cq_monument_stone",
-            0.58,
+            "cq_monument_granite",
+            0.52,
             0.0,
             Vec3::new(0.98, 1.00, 1.04),
             false,
@@ -3667,9 +3782,9 @@ fn facade_dressing() -> Vec<PropMesh> {
         ),
         PropMesh::textured(
             maroon,
-            "cq_plaza_terracotta",
-            0.72,
-            0.0,
+            "cq_red_band",
+            0.52,
+            0.06,
             Vec3::new(0.62, 0.34, 0.32),
             false,
         ),
@@ -3829,7 +3944,7 @@ fn repair_winding(mesh: &mut CpuMesh) {
 }
 
 /// One closed parcel box: four walls plus a roof cap, wound outward, with
-/// per-floor facade UVs (3.2 m) vertically and `tile_m`-wide bays horizontally.
+/// facade UVs in real metres (`tile` is the family's U/V repeat).
 fn push_parcel(
     out: &mut CpuMesh,
     center: [f32; 2],
@@ -3837,10 +3952,10 @@ fn push_parcel(
     yaw: f32,
     y0: f32,
     y1: f32,
-    tile_m: f32,
+    tile: (f32, f32),
 ) {
-    const FLOOR_M: f32 = 3.2;
-    let bay = tile_m.max(1.0);
+    let bay = tile.0.max(1.0);
+    let storey = tile.1.max(1.0);
     let (sin, cos) = yaw.sin_cos();
     let at = |sx: f32, sz: f32, y: f32| {
         Vec3::new(
@@ -3860,10 +3975,10 @@ fn push_parcel(
         let base = out.verts.len() as u32;
         let geo = (b - a).cross(d - a);
         for (pos, uv) in [
-            (a, [u0, (a.y - y0) / FLOOR_M]),
-            (b, [u1, (b.y - y0) / FLOOR_M]),
-            (c, [u1, (c.y - y0) / FLOOR_M]),
-            (d, [u0, (d.y - y0) / FLOOR_M]),
+            (a, [u0, (a.y - y0) / storey]),
+            (b, [u1, (b.y - y0) / storey]),
+            (c, [u1, (c.y - y0) / storey]),
+            (d, [u0, (d.y - y0) / storey]),
         ] {
             out.verts.push(Vertex {
                 pos: pos.into(),
@@ -3952,7 +4067,7 @@ fn push_tower(
     y0: f32,
     height: f32,
     tiers: u8,
-    tile_m: f32,
+    tile: (f32, f32),
 ) {
     let tiers = tiers.clamp(1, 3) as usize;
     let scales = TIER_SCALES[tiers - 1];
@@ -3972,7 +4087,7 @@ fn push_tower(
                 yaw,
                 base_y,
                 top_y,
-                tile_m,
+                tile,
             );
         }
         base_y = top_y;
@@ -4009,7 +4124,7 @@ pub fn road_material_index(facade_materials: &[usize]) -> usize {
 ///
 /// The slice tags massing batches with [`facade_tag`] (family 0-7) and keeps the
 /// podium tag (`TerrazzoPodiumStone`); this maps both onto the nine registered
-/// CQ materials instead of the HK `% len` contract.
+/// CQ materials (eight facades + paving) instead of the HK `% len` contract.
 pub fn material_index_for_tag(tag: FacadeMaterial, facade_materials: &[usize]) -> usize {
     let slot = if tag == FacadeMaterial::TerrazzoPodiumStone {
         PODIUM_FAMILY
@@ -4019,11 +4134,24 @@ pub fn material_index_for_tag(tag: FacadeMaterial, facade_materials: &[usize]) -
     facade_materials[slot.min(facade_materials.len() - 1)]
 }
 
-/// Facade family used by the 4.2 m podium band (dark stone cladding).
-pub const PODIUM_FAMILY: usize = 1;
+/// Facade family used by the 4.2 m podium band (retail shopfront frontage).
+pub const PODIUM_FAMILY: usize = 7;
 
 /// Physical metre width of one texture tile, per facade family.
-pub const FACADE_TILE_M: [f32; 7] = [3.0, 2.0, 4.0, 4.0, 4.0, 3.0, 3.0];
+///
+/// Superseded by [`FACADE_TILE_UV_M`], which carries the storey repeat on V as
+/// well; kept as the U column so out-of-tree tooling that reads one metre value
+/// still gets the horizontal repeat.
+pub const FACADE_TILE_M: [f32; 8] = [
+    FACADE_TILE_UV_M[0].0,
+    FACADE_TILE_UV_M[1].0,
+    FACADE_TILE_UV_M[2].0,
+    FACADE_TILE_UV_M[3].0,
+    FACADE_TILE_UV_M[4].0,
+    FACADE_TILE_UV_M[5].0,
+    FACADE_TILE_UV_M[6].0,
+    FACADE_TILE_UV_M[7].0,
+];
 
 /// Compiles every non-empty slice chunk through the C2 mesher, without a GPU.
 ///
@@ -4090,7 +4218,7 @@ pub fn chunk_plans() -> Vec<CityChunkPlan> {
                         row.yaw_rad,
                         bottom,
                         base + 0.02,
-                        FACADE_TILE_M[family],
+                        FACADE_TILE_UV_M[family],
                     );
                 }
                 push_tower(
@@ -4103,7 +4231,7 @@ pub fn chunk_plans() -> Vec<CityChunkPlan> {
                     // `base + lot_height`, which the massing tests compare.
                     height + 0.05,
                     lot_tiers(row),
-                    FACADE_TILE_M[family],
+                    FACADE_TILE_UV_M[family],
                 );
                 push_parcel(
                     &mut podium,
@@ -4112,7 +4240,7 @@ pub fn chunk_plans() -> Vec<CityChunkPlan> {
                     row.yaw_rad,
                     base - 0.1,
                     base + 4.2,
-                    FACADE_TILE_M[PODIUM_FAMILY],
+                    FACADE_TILE_UV_M[PODIUM_FAMILY],
                 );
             }
             let mut hlod = CpuMesh {
@@ -4703,7 +4831,16 @@ mod tests {
             verts: Vec::new(),
             indices: Vec::new(),
         };
-        push_tower(&mut mesh, [0.0, 0.0], (20.0, 20.0), 0.0, 0.0, 339.0, 3, 4.0);
+        push_tower(
+            &mut mesh,
+            [0.0, 0.0],
+            (20.0, 20.0),
+            0.0,
+            0.0,
+            339.0,
+            3,
+            (12.8, 31.2),
+        );
         let mut width_at: std::collections::BTreeMap<i32, f32> = std::collections::BTreeMap::new();
         let mut top = f32::NEG_INFINITY;
         for vertex in &mesh.verts {
@@ -4738,9 +4875,11 @@ mod tests {
     #[test]
     fn every_facade_family_carries_geometry() {
         let mut seen = std::collections::BTreeSet::new();
+        let mut podium_batches = 0;
         for plan in chunk_plans() {
             for batch in &plan.mesh.high_batches {
                 if batch.material == FacadeMaterial::TerrazzoPodiumStone {
+                    podium_batches += 1;
                     continue;
                 }
                 let family = family_of_tag(batch.material).unwrap_or_else(|| {
@@ -4749,17 +4888,78 @@ mod tests {
                 seen.insert(family);
             }
         }
+        assert!(podium_batches > 0, "no retail podium batch");
+        // Slot 7 is the podium frontage, tagged with the sentinel rather than a
+        // family tag, so the tagged set is every slot except that one.
+        let tagged: std::collections::BTreeSet<usize> = (0..FACADE_FAMILIES.len())
+            .filter(|slot| *slot != PODIUM_FAMILY)
+            .collect();
         assert_eq!(
-            seen.len(),
-            FACADE_FAMILIES.len(),
-            "only {} of {} CC0 facade families are used: {seen:?}",
-            seen.len(),
-            FACADE_FAMILIES.len()
+            seen,
+            tagged,
+            "facade library slots without geometry: {:?}",
+            tagged.difference(&seen).collect::<Vec<_>>()
         );
         for (family, (rgb, rough, metallic)) in FACADE_FALLBACKS.iter().enumerate() {
             assert!(rgb.is_finite() && (0.0..=1.0).contains(rough));
             assert!((0.0..=1.0).contains(metallic));
             assert_eq!(family_of_tag(facade_tag(family)), Some(family));
+            let (u, v) = FACADE_TILE_UV_M[family];
+            assert!(
+                u >= 0.9 && v >= 0.9,
+                "facade {family} has a {u} x {v} m tile"
+            );
+        }
+    }
+
+    #[test]
+    fn facade_library_is_keyed_by_building_type_not_instance() {
+        // Same height band, different OSM ids: the classifier must not special
+        // case a landmark id, so a rebuilt layout keeps the same material
+        // language.
+        let row = |id: u32, height_m: f32, center: [f32; 2], osm: Option<u64>| LotRow {
+            id,
+            lot_id: None,
+            archetype: "glass_curtain_wall_tower".to_string(),
+            center,
+            size: [30.0, 30.0],
+            yaw_rad: 0.0,
+            floors: 20,
+            height_m,
+            osm_id: osm,
+            height_source: Some("osm_height".to_string()),
+        };
+        let landmark = row(1, 340.0, [434.46, 495.67], Some(1314075403));
+        let anonymous = row(2, 340.0, [450.0, 470.0], None);
+        assert!(matches!(
+            building_type(&landmark),
+            BuildingType::CurtainTower | BuildingType::FinTower
+        ));
+        assert!(matches!(
+            building_type(&anonymous),
+            BuildingType::CurtainTower | BuildingType::FinTower
+        ));
+        // Low plaza ring parcels read as department store or panel frontage.
+        let low = row(3, 22.0, [352.8, 660.0], None);
+        assert!(matches!(
+            building_type(&low),
+            BuildingType::DepartmentStore | BuildingType::PanelMidRise
+        ));
+        // Every family slot is distinct, and each surface class owns a slot so
+        // the fracture selector can tell glass from stone and concrete.
+        let mut families = std::collections::HashSet::new();
+        for slot in 0..FACADE_FAMILIES.len() {
+            assert!(families.insert(facade_tag(slot)), "duplicate batch tag");
+        }
+        for surface in [
+            FacadeSurface::Glass,
+            FacadeSurface::Stone,
+            FacadeSurface::Concrete,
+        ] {
+            assert!(
+                FACADE_SURFACES.contains(&surface),
+                "no facade slot for {surface:?}"
+            );
         }
     }
 
@@ -4823,10 +5023,10 @@ mod tests {
                 prop.texture
             );
         }
-        // The ribs are a separate terracotta material and sit outside the shaft
-        // panels, which is what makes the eight corners readable.
+        // The ribs are a separate painted red-band material and sit outside the
+        // shaft panels, which is what makes the eight corners readable.
         let ribs = &parts[2].mesh;
-        assert_eq!(parts[2].texture, Some("cq_plaza_terracotta"));
+        assert_eq!(parts[2].texture, Some("cq_red_band"));
         let reach = ribs
             .verts
             .iter()
@@ -5268,7 +5468,7 @@ mod tests {
         // One fin mesh must hold 英利's 3.2 m fins over a 113.9 m frontage.
         let fins = props
             .iter()
-            .find(|p| p.texture == Some("cq_monument_stone"))
+            .find(|p| p.texture == Some("cq_monument_granite"))
             .expect("no fin mesh");
         assert!(
             fins.mesh.verts.len() > 4 * 20 * 3 * 4,
