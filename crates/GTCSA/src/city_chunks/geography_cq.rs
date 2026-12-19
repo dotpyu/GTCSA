@@ -4934,6 +4934,8 @@ mod tests {
         let row = |id: u32, height_m: f32, center: [f32; 2], osm: Option<u64>| LotRow {
             id,
             lot_id: None,
+            name: String::new(),
+            support_level_m: None,
             archetype: "glass_curtain_wall_tower".to_string(),
             center,
             size: [30.0, 30.0],

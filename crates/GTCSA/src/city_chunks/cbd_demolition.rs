@@ -11,10 +11,9 @@
 //!
 //! | family | material | behaviour |
 //! | --- | --- | --- |
-//! | `cq_curtain_glass`, `cq_glass_warm_night` | glass curtain wall | a pane pops on the first burst and falls as slabs |
-//! | `cq_old_tiles`, `ph_rect_facade_tiles`, podium band | stone cladding | panels spall, then the wall opens |
-//! | `cq_board_concrete`, `ph_concrete_tile_facade` | board/tile concrete | craters and rubble, breaches under sustained fire |
-//! | `cq_office_grid` | metal mullion grid | dents and sparks, tears only under sustained fire |
+//! | `cq_glass_tower_blue`, `cq_glass_tower_ribbon` | glass curtain wall | a pane pops on the first burst and falls as slabs |
+//! | `cq_stone_tower_dark`, `cq_stone_department`, `cq_fin_tower`, podium band | stone cladding | panels spall, then the wall opens |
+//! | `cq_board_concrete`, `cq_panel_midrise` | board/tile concrete | craters and rubble, breaches under sustained fire |
 //! | `cq_led_*` | LED media wall | bursts on the first round into lit shards |
 //!
 //! Every massing shell is a single surface, so each policy declares
@@ -82,29 +81,41 @@ fn curtain_glass(label: &'static str, strength: f32, threshold: f32) -> CbdDemol
 
 /// Policy for a facade family directory (`geography_cq::FACADE_FAMILIES`).
 ///
-/// Unknown families fall back to the concrete baseline; `every_cbd_family_is_
+/// The library is keyed by building type (see `geography_cq::BuildingType`), so
+/// each arm below is one facade type, not one parcel or one building. Unknown
+/// families fall back to the concrete baseline; `every_cbd_family_is_
 /// registered` keeps that fallback from silently swallowing a new family.
 pub fn for_facade_family(family: &str) -> CbdDemolition {
     match family {
-        // Glass curtain wall: modern blue-grey and warm lit towers.
-        "cq_curtain_glass" => curtain_glass("glass_curtain", 0.16, 6.0),
-        "cq_glass_warm_night" => curtain_glass("glass_curtain_warm", 0.20, 9.0),
-        // Stone and cladding: infill tiles and the plaza-ring retail band.
-        "cq_old_tiles" => tuned(
+        // Reflective blue-glass curtain wall (WFC / 英利 class).
+        "cq_glass_tower_blue" => curtain_glass("glass_curtain", 0.16, 6.0),
+        // Ribbon-window office or hotel slab: more mullion over the glazing.
+        "cq_glass_tower_ribbon" => curtain_glass("glass_ribbon", 0.20, 9.0),
+        // Granite-pier tower with horizontal glazing (WTC / 新华 class).
+        "cq_stone_tower_dark" => tuned(
             "stone_cladding",
             MaterialKind::Stone,
             SurfaceDamageStyle::ChipAndBreach,
             0.78,
             88.0,
         ),
-        "ph_rect_facade_tiles" => tuned(
-            "stone_cladding_rect",
+        // Stone-clad department store / 1990s CBD block.
+        "cq_stone_department" => tuned(
+            "stone_cladding_dept",
             MaterialKind::Stone,
             SurfaceDamageStyle::ChipAndBreach,
             0.70,
             96.0,
         ),
-        // Board-marked and tile concrete.
+        // Stone-fin tower (金渝 / 复星 class).
+        "cq_fin_tower" => tuned(
+            "stone_cladding_fin",
+            MaterialKind::Stone,
+            SurfaceDamageStyle::ChipAndBreach,
+            0.85,
+            110.0,
+        ),
+        // Board-formed concrete service block or shear core.
         "cq_board_concrete" => tuned(
             "concrete_board",
             MaterialKind::Concrete,
@@ -112,21 +123,16 @@ pub fn for_facade_family(family: &str) -> CbdDemolition {
             0.90,
             95.0,
         ),
-        "ph_concrete_tile_facade" => tuned(
-            "concrete_tile",
+        // Grey panel mid-rise with punched windows.
+        "cq_panel_midrise" => tuned(
+            "concrete_panel",
             MaterialKind::Concrete,
             SurfaceDamageStyle::Crumble,
             0.95,
             105.0,
         ),
-        // Metal-framed office grid: dents and sparks before it tears.
-        "cq_office_grid" => tuned(
-            "metal_mullion_grid",
-            MaterialKind::Metal,
-            SurfaceDamageStyle::DentAndSpark,
-            1.20,
-            190.0,
-        ),
+        // Slot 7 is the same 4.2 m retail band the podium batches carry.
+        "cq_podium_frontage" => for_podium(),
         _ => tuned(
             "concrete_default",
             MaterialKind::Concrete,
@@ -188,7 +194,7 @@ mod tests {
 
     #[test]
     fn glass_and_led_open_on_the_first_burst() {
-        for family in ["cq_curtain_glass", "cq_glass_warm_night"] {
+        for family in ["cq_glass_tower_blue", "cq_glass_tower_ribbon"] {
             let policy = for_facade_family(family);
             assert_eq!(policy.profile.props.style, SurfaceDamageStyle::Shatter);
             // One AK round accumulates 12.5 + penetration bonus in one spot.
@@ -204,12 +210,13 @@ mod tests {
     }
 
     #[test]
-    fn concrete_stone_and_metal_need_sustained_fire() {
+    fn concrete_and_stone_need_sustained_fire() {
         for family in [
             "cq_board_concrete",
-            "ph_concrete_tile_facade",
-            "cq_old_tiles",
-            "ph_rect_facade_tiles",
+            "cq_panel_midrise",
+            "cq_stone_tower_dark",
+            "cq_stone_department",
+            "cq_fin_tower",
         ] {
             let policy = for_facade_family(family);
             assert!(
@@ -221,12 +228,13 @@ mod tests {
                 "{family} must open inside one magazine"
             );
         }
-        let metal = for_facade_family("cq_office_grid");
-        assert_eq!(metal.profile.props.kind, MaterialKind::Metal);
-        assert_eq!(metal.profile.props.style, SurfaceDamageStyle::DentAndSpark);
-        assert!(metal.profile.props.destructible);
         let podium = for_podium();
         assert_eq!(podium.profile.props.kind, MaterialKind::Stone);
+        assert_eq!(
+            for_facade_family("cq_podium_frontage").label,
+            podium.label,
+            "slot 7 must resolve to the podium band, not the concrete fallback"
+        );
     }
 
     #[test]
@@ -246,15 +254,15 @@ mod tests {
     }
 
     #[test]
-    fn concrete_stone_and_metal_spall_at_rifle_scale() {
+    fn concrete_and_stone_spall_at_rifle_scale() {
         // These families have no authored detail under the decal, so their
         // policy must demand a crater radius the mesh path actually deforms at.
         for family in [
             "cq_board_concrete",
-            "ph_concrete_tile_facade",
-            "cq_old_tiles",
-            "ph_rect_facade_tiles",
-            "cq_office_grid",
+            "cq_panel_midrise",
+            "cq_stone_tower_dark",
+            "cq_stone_department",
+            "cq_fin_tower",
         ] {
             let policy = for_facade_family(family);
             assert!(
@@ -265,7 +273,7 @@ mod tests {
         assert!(for_podium().profile.min_effect_radius >= 0.11);
         // Glass and LED already pop through the Shatter style's radius gain.
         assert_eq!(
-            for_facade_family("cq_curtain_glass")
+            for_facade_family("cq_glass_tower_blue")
                 .profile
                 .min_effect_radius,
             0.0
