@@ -634,7 +634,11 @@ impl BallisticsSystem {
                     }
                     ColliderKind::DestructibleWorldBatch => {
                         let mat = hit.tag.material;
-                        let props = mat.props();
+                        // A registered facade may carry its own surface policy;
+                        // fall back to the collider tag's material.
+                        let props = destruction
+                            .mesh_batch_props(hit.tag.id)
+                            .unwrap_or_else(|| mat.props());
                         if let Some(res) = destruction.damage_mesh_batch(
                             physics,
                             hit.tag.id,
@@ -652,7 +656,9 @@ impl BallisticsSystem {
                                 // Metal panels tear with a dry transient; the
                                 // old `BulletWhiz` mapping read as a whistle.
                                 let event = match res.material {
-                                    MaterialKind::Glass => ImpactAudioEvent::GlassBreak,
+                                    MaterialKind::Glass | MaterialKind::LedScreen => {
+                                        ImpactAudioEvent::GlassBreak
+                                    }
                                     MaterialKind::Metal => ImpactAudioEvent::MetalSurface,
                                     _ => ImpactAudioEvent::WoodBreak,
                                 };
@@ -672,7 +678,7 @@ impl BallisticsSystem {
                                         11
                                     }
                                 }
-                                MaterialKind::Glass => 12,
+                                MaterialKind::Glass | MaterialKind::LedScreen => 12,
                                 _ => 8,
                             };
                             push_sparks(
@@ -681,7 +687,12 @@ impl BallisticsSystem {
                                 material_particle_color(res.material),
                                 p_count,
                             );
-                            if !res.breached && res.material != MaterialKind::Glass {
+                            if !res.breached
+                                && !matches!(
+                                    res.material,
+                                    MaterialKind::Glass | MaterialKind::LedScreen
+                                )
+                            {
                                 let h_sz = (b.carve_radius * 0.34).clamp(0.08, 0.14);
                                 b_hole_queue.push((hit.pos, hit.normal, res.material, h_sz));
                             }
@@ -911,6 +922,7 @@ fn material_particle_color(m: MaterialKind) -> Vec3 {
         MaterialKind::Snow => Vec3::new(0.95, 0.98, 1.0),
         MaterialKind::Wood => Vec3::new(0.75, 0.52, 0.3),
         MaterialKind::Glass => Vec3::new(0.75, 0.95, 1.0),
+        MaterialKind::LedScreen => Vec3::new(0.55, 0.95, 1.45),
         MaterialKind::Metal => Vec3::new(1.8, 1.4, 0.5),
         MaterialKind::Sand => Vec3::new(0.82, 0.72, 0.52),
         MaterialKind::Stone => Vec3::new(0.68, 0.64, 0.56),

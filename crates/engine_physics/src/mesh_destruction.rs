@@ -1,6 +1,6 @@
 use crate::raycast::cast_ray;
 use crate::world::{ColliderKind, ColliderTag, HybridPhysicsWorld};
-use engine_core::{MaterialKind, SurfaceDamageStyle};
+use engine_core::{MaterialKind, SurfaceDamageStyle, SurfaceProps};
 use glam::Vec3;
 use rapier3d::prelude::ColliderHandle;
 use std::collections::{HashMap, HashSet};
@@ -24,6 +24,75 @@ pub struct BatchImpactResult {
     pub debris_shards: Vec<(Vec3, f32)>,
 }
 
+/// How one live-destructible batch fails.
+///
+/// `MaterialKind::props()` is the default for every batch. A facade registry can
+/// override it by material ID: the surface ballistics report (`props`), the
+/// accumulated damage in one 18 cm spot that opens the surface
+/// (`breach_threshold`), and whether the mesh is one-sided massing geometry
+/// (`thin_shell`) that the thickness probe can never measure a back face for.
+#[derive(Clone, Copy, Debug)]
+pub struct DemolitionProfile {
+    pub props: SurfaceProps,
+    pub breach_threshold: f32,
+    pub thin_shell: bool,
+    /// Smallest impact radius this surface deforms under. Massing facades set it
+    /// so a rifle round leaves a readable crater instead of a decal-only hole:
+    /// the engine's own `0.11 m` deform gate is tuned for ported wall meshes.
+    pub min_effect_radius: f32,
+    /// Sustained fire in one spot keeps widening the opening. Glass shatters
+    /// this way by default; a facade policy opts masonry into it so a long burst
+    /// on a cladding band reads as a breach rather than a single puncture.
+    pub widen_with_sustain: bool,
+}
+
+impl DemolitionProfile {
+    /// The material's own surface policy and failure threshold.
+    pub fn from_material(material: MaterialKind) -> Self {
+        let props = material.props();
+        Self {
+            props,
+            breach_threshold: breach_threshold(props.style, props.strength),
+            thin_shell: false,
+            min_effect_radius: 0.0,
+            widen_with_sustain: matches!(props.style, SurfaceDamageStyle::Shatter),
+        }
+    }
+
+    /// Replaces the surface policy (kind, style, strength, penetration).
+    pub fn with_props(mut self, props: SurfaceProps) -> Self {
+        self.props = props;
+        self.breach_threshold = breach_threshold(props.style, props.strength);
+        self
+    }
+
+    /// Overrides the accumulated damage that opens the surface.
+    pub fn with_threshold(mut self, threshold: f32) -> Self {
+        self.breach_threshold = threshold.max(1.0);
+        self
+    }
+
+    /// Declares the mesh a single-surface shell: no back face exists to probe,
+    /// so a strong enough hit opens it like a thin wall.
+    pub fn thin_shell(mut self) -> Self {
+        self.thin_shell = true;
+        self
+    }
+
+    /// Raises the impact radius the surface deforms at (`0.0` keeps the engine
+    /// default, which skips mesh work for small-arms rounds).
+    pub fn with_effect_radius(mut self, radius: f32) -> Self {
+        self.min_effect_radius = radius.max(0.0);
+        self
+    }
+
+    /// Lets sustained fire widen this surface's opening.
+    pub fn with_sustain_widening(mut self) -> Self {
+        self.widen_with_sustain = true;
+        self
+    }
+}
+
 /// Live-destructible world geometry batch supporting procedural radial shattering,
 /// conforming adaptive subdivision, surface craters/dents, and thin/thick wall breaches.
 pub struct DestructibleBatch {
@@ -33,6 +102,7 @@ pub struct DestructibleBatch {
     pub mesh_id: usize,
     pub tint: Vec3,
     pub snow_weight: f32,
+    pub profile: DemolitionProfile,
     pub bmin: Vec3,
     pub bmax: Vec3,
     pub verts: Vec<BatchVert>,
@@ -42,6 +112,10 @@ pub struct DestructibleBatch {
     pub dirty_collider: bool,
     pub has_hole: bool,
     pub use_compound_collider: bool,
+    /// The owning map already submits this mesh through its own LOD ladder
+    /// (`map_id`-generated city batches), so the destruction draw pass must not
+    /// submit it a second time. Carving still rewrites the shared `mesh_id`.
+    pub drawn_by_map: bool,
     hit_seq: usize,
     damage_spots: Vec<(Vec3, f32)>,
 }
@@ -59,9 +133,11 @@ const PEN_ENERGY_BONUS: f32 = 1.5;
 /// Thick solid exteriors only open a structural pocket for blast-scale craters
 /// (grenades, C4, vehicle impacts); small-arms chips never qualify.
 const OPEN_POCKET_MIN_RADIUS: f32 = 0.22;
+/// How much wider sustained fire can tear an opening than the first breach.
+const MAX_SUSTAIN_GROWTH: f32 = 2.6;
 
 /// Sustained-damage threshold before a surface opens up (breach or pocket).
-fn breach_threshold(style: SurfaceDamageStyle, strength: f32) -> f32 {
+pub fn breach_threshold(style: SurfaceDamageStyle, strength: f32) -> f32 {
     match style {
         SurfaceDamageStyle::Shatter => 8.0, // glass still pops on one pistol round
         SurfaceDamageStyle::Splinter => 42.0, // thin wood boards need 3-4 rifle rounds
@@ -85,6 +161,34 @@ impl DestructibleBatch {
         verts: Vec<BatchVert>,
         indices: Vec<u32>,
     ) -> Self {
+        Self::new_with_profile(
+            world,
+            id,
+            DemolitionProfile::from_material(material),
+            material_id,
+            mesh_id,
+            tint,
+            snow_weight,
+            verts,
+            indices,
+        )
+    }
+
+    /// Registers a batch under an explicit demolition profile, which is how the
+    /// facade registries tune a material without adding engine enum cases.
+    #[allow(clippy::too_many_arguments)]
+    pub fn new_with_profile(
+        world: &mut HybridPhysicsWorld,
+        id: u32,
+        profile: DemolitionProfile,
+        material_id: usize,
+        mesh_id: usize,
+        tint: Vec3,
+        snow_weight: f32,
+        verts: Vec<BatchVert>,
+        indices: Vec<u32>,
+    ) -> Self {
+        let material = profile.props.kind;
         let mut bmin = Vec3::splat(f32::MAX);
         let mut bmax = Vec3::splat(f32::MIN);
         for v in &verts {
@@ -104,6 +208,7 @@ impl DestructibleBatch {
             mesh_id,
             tint,
             snow_weight,
+            profile,
             bmin,
             bmax,
             verts,
@@ -113,6 +218,7 @@ impl DestructibleBatch {
             dirty_collider: false,
             has_hole: false,
             use_compound_collider: use_compound,
+            drawn_by_map: false,
             hit_seq: 0,
             damage_spots: Vec::new(),
         };
@@ -223,20 +329,26 @@ impl DestructibleBatch {
         } else {
             raw_hit_pos
         };
-        let props = self.material.props();
+        // A registered facade may demand a readable spall radius even when the
+        // round that landed is a small-arms round.
+        let radius = radius.max(self.profile.min_effect_radius);
+        let props = self.profile.props;
         let accum = self.accumulate_damage(hit_pos, struct_damage);
 
         // Measure wall thickness & check whether the hit strikes a true double-sided thin slab (<= 0.75m)
-        // vs a hollow outer shell or thick solid block.
+        // vs a hollow outer shell or thick solid block. A registered shell cannot
+        // have a back face probed (it is one surface by construction), so its
+        // profile declares that up front.
         let is_floor_or_roof = hit_normal.y.abs() > 0.72;
         let wall_thickness = if is_floor_or_roof {
             None
         } else {
             probe_wall_thickness(world, hit_pos, hit_dir, 0.75)
         };
-        let is_clean_thin_wall = wall_thickness.is_some();
+        let is_clean_thin_wall =
+            wall_thickness.is_some() || (self.profile.thin_shell && !is_floor_or_roof);
 
-        let breach_thresh = breach_threshold(props.style, props.strength);
+        let breach_thresh = self.profile.breach_threshold;
 
         let strong_enough = (accum + pen_energy * PEN_ENERGY_BONUS) >= breach_thresh;
         let shatter_open = matches!(props.style, SurfaceDamageStyle::Shatter) && strong_enough;
@@ -297,6 +409,19 @@ impl DestructibleBatch {
         if can_breach || open_pocket {
             let shot_dir = hit_dir.normalize_or_zero();
             let carve_depth = if can_breach { 1.1 } else { 0.42 };
+            // Sustained fire in one spot keeps widening a shattered surface. The
+            // first round that opens it uses the policy radius; every extra
+            // magazine torn through the same hole opens it wider, so a long
+            // burst on a glass curtain wall or media panel reads as a breach
+            // instead of a single 27 cm puncture. Solid masonry keeps its
+            // calibrated one-shot pocket size.
+            let sustain = if can_breach && self.profile.widen_with_sustain {
+                (accum / breach_thresh.max(1.0))
+                    .sqrt()
+                    .clamp(1.0, MAX_SUSTAIN_GROWTH)
+            } else {
+                1.0
+            };
             let mut kept = Vec::with_capacity(self.indices.len());
             let mut removed_tris: Vec<[u32; 3]> = Vec::new();
             for tri in self.indices.chunks_exact(3) {
@@ -320,7 +445,11 @@ impl DestructibleBatch {
                 let c_perp = (c_rel - shot_dir * c_rel.dot(shot_dir)).length();
                 let (lobe_scale, _) =
                     radial_shatter_pattern(hit_pos, hit_normal, center, eff_r, seed, props.style);
-                let hole_r = if can_breach { eff_r } else { eff_r * 0.88 };
+                let hole_r = if can_breach {
+                    eff_r * sustain
+                } else {
+                    eff_r * 0.88
+                };
                 let hit_core = along >= -0.28
                     && along <= carve_depth
                     && (c_perp < hole_r * 0.40 || perp < hole_r * (0.62 + lobe_scale * 0.58));
@@ -354,7 +483,7 @@ impl DestructibleBatch {
                     depth,
                     !can_breach,
                 );
-                self.deform_shatter_rim(hit_pos, -hit_normal, eff_r, seed, props.style);
+                self.deform_shatter_rim(hit_pos, -hit_normal, eff_r * sustain, seed, props.style);
             }
         } else {
             // Procedural surface crater / crumpled metal dent / spall

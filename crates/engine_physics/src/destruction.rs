@@ -97,7 +97,11 @@ impl DestructionSystem {
 
     fn pick_shard_variant(&mut self, mat: MaterialKind, is_tile_or_thin: bool) -> usize {
         let r = (self.next_f32() * 1000.0) as usize;
-        if is_tile_or_thin || mat == MaterialKind::Glass || mat == MaterialKind::Metal {
+        if is_tile_or_thin
+            || mat == MaterialKind::Glass
+            || mat == MaterialKind::Metal
+            || mat == MaterialKind::LedScreen
+        {
             r % 6 // FlatSlab variants 0..6
         } else if mat == MaterialKind::Wood {
             6 + (r % 5) // WoodSplinter variants 6..11
@@ -358,6 +362,14 @@ impl DestructionSystem {
         }
     }
 
+    /// Surface policy a registered batch fails under, so the impact path reads
+    /// the facade's own ballistics instead of the coarse collider tag.
+    pub fn mesh_batch_props(&self, batch_id: u32) -> Option<engine_core::SurfaceProps> {
+        self.mesh_batches
+            .get(batch_id as usize)
+            .map(|batch| batch.profile.props)
+    }
+
     /// Applies bullet or blast damage to a ported world mesh batch (surface crater vs thin-wall breach).
     #[allow(clippy::too_many_arguments)]
     pub fn damage_mesh_batch(
@@ -399,12 +411,14 @@ impl DestructionSystem {
         }
         let power_scale = (damage / 34.0).clamp(0.45, 1.85);
         if !res.debris_shards.is_empty() {
-            let is_thin_or_plate =
-                res.material == MaterialKind::Glass || res.material == MaterialKind::Metal;
+            let is_thin_or_plate = matches!(
+                res.material,
+                MaterialKind::Glass | MaterialKind::Metal | MaterialKind::LedScreen
+            );
             let vel_boost = if res.breached { 1.35 } else { 0.85 } * power_scale.clamp(0.6, 1.6);
             let max_shards = match res.material {
                 MaterialKind::Metal if !res.breached => 2,
-                MaterialKind::Glass => 8,
+                MaterialKind::Glass | MaterialKind::LedScreen => 8,
                 _ => 6,
             };
             for &(shard_pos, shard_ext) in res.debris_shards.iter().take(max_shards) {
@@ -469,7 +483,7 @@ impl DestructionSystem {
         } else {
             let chip_count = match res.material {
                 MaterialKind::Metal => 1,
-                MaterialKind::Glass => {
+                MaterialKind::Glass | MaterialKind::LedScreen => {
                     if res.breached {
                         8
                     } else {
@@ -913,7 +927,128 @@ impl DestructionSystem {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mesh_destruction::{BatchVert, DemolitionProfile};
     use crate::raycast::cast_ray;
+
+    /// A 6 x 4 m single-surface facade shell registered under an explicit
+    /// policy, the way the CBD registers a massing wall.
+    fn facade_shell(
+        material: MaterialKind,
+        threshold: f32,
+        effect_radius: f32,
+    ) -> (HybridPhysicsWorld, DestructionSystem, u32) {
+        let mut world = HybridPhysicsWorld::new(1.0 / 128.0);
+        let mut dest = DestructionSystem::new();
+        let quad = |x: f32, y: f32, u: f32, v: f32| BatchVert {
+            pos: [x, y, 0.0],
+            normal: [0.0, 0.0, -1.0],
+            uv: [u, v],
+            tangent: [1.0, 0.0, 0.0, 1.0],
+        };
+        let verts = vec![
+            quad(-3.0, 0.0, 0.0, 0.0),
+            quad(3.0, 0.0, 1.0, 0.0),
+            quad(3.0, 4.0, 1.0, 1.0),
+            quad(-3.0, 4.0, 0.0, 1.0),
+        ];
+        let indices = vec![0, 2, 1, 0, 3, 2];
+        let profile = DemolitionProfile::from_material(material)
+            .with_threshold(threshold)
+            .with_effect_radius(effect_radius)
+            .thin_shell();
+        let id = dest.mesh_batches.len() as u32;
+        dest.mesh_batches.push(DestructibleBatch::new_with_profile(
+            &mut world,
+            id,
+            profile,
+            7,
+            42,
+            Vec3::ONE,
+            0.0,
+            verts,
+            indices,
+        ));
+        world.step();
+        (world, dest, id)
+    }
+
+    fn burst(
+        dest: &mut DestructionSystem,
+        world: &mut HybridPhysicsWorld,
+        id: u32,
+        rounds: usize,
+    ) -> BatchImpactResult {
+        let mut last = None;
+        for _ in 0..rounds {
+            last = dest.damage_mesh_batch(
+                world,
+                id,
+                Vec3::new(0.0, 2.0, 0.0),
+                Vec3::new(0.0, 0.0, -1.0),
+                0.065,
+                12.5,
+                2.6,
+                Vec3::Z,
+            );
+        }
+        last.expect("registered batch")
+    }
+
+    #[test]
+    fn glass_facade_shell_opens_on_the_first_round() {
+        let (mut world, mut dest, id) = facade_shell(MaterialKind::Glass, 6.0, 0.0);
+        let hit = cast_ray(&world, Vec3::new(0.0, 2.0, -4.0), Vec3::Z, 20.0, true)
+            .expect("shell collider was registered");
+        assert_eq!(hit.tag.kind, ColliderKind::DestructibleWorldBatch);
+        assert_eq!(hit.tag.id, id);
+        let res = dest
+            .damage_mesh_batch(
+                &mut world,
+                id,
+                hit.pos,
+                hit.normal,
+                0.065,
+                12.5,
+                2.6,
+                Vec3::Z,
+            )
+            .expect("batch");
+        assert!(res.breached, "a glass curtain wall pops on one round");
+        assert!(dest.mesh_batches[id as usize].has_hole);
+        assert!(
+            !dest.debris.is_empty(),
+            "breaking the facade must spawn shards"
+        );
+        world.step();
+        assert!(
+            cast_ray(&world, Vec3::new(0.0, 2.0, -4.0), Vec3::Z, 20.0, true).is_none(),
+            "the breached pane must stop blocking the lane"
+        );
+    }
+
+    #[test]
+    fn concrete_facade_shell_spalls_then_opens() {
+        let (mut world, mut dest, id) = facade_shell(MaterialKind::Concrete, 95.0, 0.13);
+        let first = burst(&mut dest, &mut world, id, 1);
+        assert!(!first.breached, "one rifle round cannot open concrete");
+        let five = burst(&mut dest, &mut world, id, 4);
+        assert!(!five.breached, "concrete opens only after sustained fire");
+        assert!(five.smashed, "the surface must spall before it opens");
+        let twelve = burst(&mut dest, &mut world, id, 8);
+        assert!(
+            twelve.breached,
+            "sustained fire must open the concrete shell"
+        );
+    }
+
+    #[test]
+    fn facade_policy_overrides_the_collider_tag_ballistics() {
+        let (_world, dest, id) = facade_shell(MaterialKind::Glass, 6.0, 0.0);
+        let props = dest.mesh_batch_props(id).expect("registered batch");
+        assert_eq!(props.kind, MaterialKind::Glass);
+        assert_eq!(props.style, engine_core::SurfaceDamageStyle::Shatter);
+        assert!(props.destructible);
+    }
 
     #[test]
     fn wall_breach_removes_collider_and_marks_gi_dirty() {
