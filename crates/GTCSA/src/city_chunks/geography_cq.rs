@@ -726,8 +726,22 @@ pub fn ground_mesh() -> CpuMesh {
     CpuMesh { verts, indices }
 }
 
+/// A parcel whose massing shell is registered as a live-destructible batch.
+///
+/// The registration carries its own exact trimesh collider (the shell the player
+/// sees), so the envelope box is dropped: on a yawed parcel that box protruded
+/// past the rotated facade at the corners, which is why rounds used to hit an
+/// invisible surface and leave only a decal.
+pub fn demolition_lot(row: &LotRow) -> bool {
+    distance_from_monument(row) >= MONUMENT_PLAZA_R_M
+}
+
 /// Static collision for the slice: one ground box per chunk plus one envelope
 /// per lot (yaw ignored — the boxes are axis-aligned like the HK expansion set).
+///
+/// Parcels whose shell is registered as a live-destructible batch are skipped
+/// (see [`demolition_lot`]): their own shell collider is exact and is what the
+/// bullet path has to hit for a facade to break.
 pub fn expansion_colliders() -> Vec<ExpansionCollider> {
     let mut out = Vec::new();
     for chunk in &metamap().chunks {
@@ -775,10 +789,10 @@ pub fn expansion_colliders() -> Vec<ExpansionCollider> {
     }
     for chunk in &lots().chunks {
         for row in &chunk.lots {
-            let from_monument = ((row.center[0] - MONUMENT_X).powi(2)
-                + (row.center[1] - MONUMENT_Z).powi(2))
-            .sqrt();
-            if from_monument < MONUMENT_PLAZA_R_M {
+            if demolition_lot(row) {
+                // The shell collider registered by `build_hk_city_map` owns this
+                // parcel; keeping the envelope box would put an invisible
+                // collider in front of the visible facade.
                 continue;
             }
             // Oriented parcels get the inscribed box so the street grid stays

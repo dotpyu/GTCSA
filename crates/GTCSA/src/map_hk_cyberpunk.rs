@@ -92,6 +92,7 @@ fn mat_kind_code(k: MaterialKind) -> u8 {
         MaterialKind::Stone => 5,
         MaterialKind::Flesh => 6,
         MaterialKind::Sand => 7,
+        MaterialKind::LedScreen => 8,
     }
 }
 

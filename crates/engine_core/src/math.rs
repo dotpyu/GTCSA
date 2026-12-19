@@ -10,6 +10,9 @@ pub enum MaterialKind {
     Stone,
     Flesh,
     Sand,
+    /// Emissive LED media panel (Chongqing CBD media walls). Shatters like
+    /// glass into lit shards; it is surface dressing, not structure.
+    LedScreen,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -94,6 +97,16 @@ impl MaterialKind {
                 strength: 1.0,
                 style: SurfaceDamageStyle::Organic,
             },
+            Self::LedScreen => SurfaceProps {
+                kind: self,
+                // A media panel is a thin diode sheet: a round punches it and
+                // loses little, and it pops on the first burst.
+                penetration_cost_per_m: 0.35,
+                ricochet_cos: 0.03,
+                destructible: true,
+                strength: 0.14,
+                style: SurfaceDamageStyle::Shatter,
+            },
         }
     }
 }
@@ -148,5 +161,17 @@ mod tests {
         assert!(glass.penetration_cost_per_m < wood.penetration_cost_per_m);
         assert!(wood.penetration_cost_per_m < metal.penetration_cost_per_m);
         assert!(wood.destructible && !metal.destructible);
+    }
+
+    /// An LED media panel is dressing: it fails on the first burst and shatters
+    /// instead of denting, so the CBD media walls read differently from glass.
+    #[test]
+    fn led_screen_is_a_shattering_surface() {
+        let led = MaterialKind::LedScreen.props();
+        assert!(led.destructible);
+        assert_eq!(led.style, SurfaceDamageStyle::Shatter);
+        assert_eq!(led.kind, MaterialKind::LedScreen);
+        assert!(led.strength < MaterialKind::Glass.props().strength);
+        assert!(led.penetration_cost_per_m < MaterialKind::Concrete.props().penetration_cost_per_m);
     }
 }

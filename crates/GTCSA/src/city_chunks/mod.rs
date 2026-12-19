@@ -17,6 +17,7 @@
 #![allow(dead_code)] // map-build API for phase G
 
 pub mod archetypes;
+pub mod cbd_demolition;
 pub mod district_plan;
 pub mod frontage;
 pub mod geography;
@@ -33,6 +34,7 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use engine_core::Aabb;
+use engine_physics::mesh_destruction::{BatchVert, DemolitionProfile};
 use engine_render::{
     BUILDING_MAX_DIST, CpuMesh, DrawCmd, GpuMesh, LOD1_DIVISIONS, LOW_MIP_SIZE, LodGroup,
     PbrMaterial, Renderer, simplify_cpu_mesh,
@@ -810,6 +812,27 @@ pub struct LandmarkDraw {
     pub cast_shadow: bool,
 }
 
+/// One world mesh the map wants registered as a live-destructible batch.
+///
+/// The build keeps geometry and physics apart: `build_hk_city_map` owns the GPU
+/// meshes and the demolition profile each material resolves to, and the caller
+/// (`GameApp::init_v023_city`) owns the `DestructionSystem` that registers it.
+#[derive(Clone, Debug)]
+pub struct CbdBatchSpec {
+    /// Material ID label for the registration log (`glass_curtain`, ...).
+    pub label: &'static str,
+    /// GPU mesh the destruction system rewrites when this batch is carved.
+    pub mesh_id: usize,
+    pub material_id: usize,
+    pub tint: Vec3,
+    pub profile: DemolitionProfile,
+    pub verts: Vec<BatchVert>,
+    pub indices: Vec<u32>,
+    /// The chunk LOD ladder already submits `mesh_id`; only map-owned batches
+    /// are skipped by the destruction draw pass.
+    pub drawn_by_map: bool,
+}
+
 #[derive(Clone, Debug)]
 pub struct HkCityMap {
     pub chunks: Vec<HkChunkDraw>,
@@ -824,6 +847,10 @@ pub struct HkCityMap {
     pub kit_draws: Vec<(usize, usize)>,
     /// Second-city landmark/prop draws (monument, Apple Store, plaza detail).
     pub landmark_draws: Vec<LandmarkDraw>,
+    /// Chongqing facade batches that register as live destructibles once the
+    /// caller has a physics world, resolved by material ID (see
+    /// [`cbd_demolition`]). Empty for the Hong Kong city.
+    pub demolition_batches: Vec<CbdBatchSpec>,
     /// One far-field pilot kit HLOD draw (`mesh_id`, atlas `material_id`).
     pub kit_hlod: Option<(usize, usize)>,
     /// Tiling paving material the ground plate samples with continuous metre UVs.
@@ -1153,6 +1180,7 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
     };
 
     let mut chunks = Vec::new();
+    let mut demolition_batches: Vec<CbdBatchSpec> = Vec::new();
     let mut stats = HkCityStats::default();
     for plan in city_chunk_plans() {
         let mut high_batches = Vec::with_capacity(plan.mesh.high_batches.len());
@@ -1184,21 +1212,56 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
                 CITY_HIGH_DETAIL_DIST
             };
             group.d1 = if geography_cq::active() {
-                (CITY_BATCH_LOD1_DIST / CITY_HIGH_DETAIL_DIST * detail_dist).max(48.0)
+                // A carved facade must stay carved all the way to the HLOD
+                // switch; the 48 m LOD1 would put an intact copy of the wall
+                // back a few metres from the hole.
+                detail_dist
             } else {
                 CITY_BATCH_LOD1_DIST
             };
             group.d2 = detail_dist;
             group.max_dist = detail_dist;
             renderer.set_lod_group(lod0, group);
+            let material_id = if geography_cq::active() {
+                geography_cq::material_index_for_tag(batch.material, &facade_materials)
+            } else {
+                facade_materials[batch.material.index() % facade_materials.len()]
+            };
             high_batches.push(HkBatchDraw {
-                material_id: if geography_cq::active() {
-                    geography_cq::material_index_for_tag(batch.material, &facade_materials)
-                } else {
-                    facade_materials[batch.material.index() % facade_materials.len()]
-                },
+                material_id,
                 mesh_id: lod0,
             });
+            if geography_cq::active() {
+                // One live-destructible batch per facade family per chunk: the
+                // policy comes from the family the tag names, never from the
+                // parcel, so a rebuilt slice inherits it unchanged.
+                let policy = match geography_cq::family_of_tag(batch.material) {
+                    Some(family) => {
+                        cbd_demolition::for_facade_family(geography_cq::FACADE_FAMILIES[family])
+                    }
+                    None => cbd_demolition::for_podium(),
+                };
+                demolition_batches.push(CbdBatchSpec {
+                    label: policy.label,
+                    mesh_id: lod0,
+                    material_id,
+                    tint: Vec3::ONE,
+                    profile: policy.profile,
+                    verts: batch
+                        .mesh
+                        .verts
+                        .iter()
+                        .map(|v| BatchVert {
+                            pos: v.pos,
+                            normal: v.normal,
+                            uv: v.uv,
+                            tangent: v.tangent,
+                        })
+                        .collect(),
+                    indices: batch.mesh.indices.clone(),
+                    drawn_by_map: true,
+                });
+            }
         }
 
         let hlod_label = format!("hk_chunk_{}_{}_hlod", plan.cx, plan.cz);
@@ -1485,41 +1548,70 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
         facade_materials[FacadeMaterial::SidewalkPavingBlocks.index() % facade_materials.len()]
     };
     let landmark_draws = if geography_cq::active() {
-        geography_cq::landmark_props()
-            .into_iter()
-            .map(|prop| {
-                let dir = prop.texture.map(|family| {
-                    crate::runtime_paths::asset_path(format!(
-                        "assets/maps/chongqing_cbd/textures/{family}"
-                    ))
-                });
-                let mut material = PbrMaterial::from_dir_or_solid(
-                    &renderer.ctx.device,
-                    &renderer.ctx.queue,
-                    &renderer.mat_layout,
-                    dir.as_deref(),
-                    Vec3::from(prop.colour),
-                    prop.rough,
-                    prop.metallic,
-                );
-                if prop.alpha_blend {
-                    material = material.with_alpha_blend();
-                }
-                let material_id = renderer.add_material(material);
-                let mesh_id = renderer.add_mesh(GpuMesh::from_cpu(
-                    &renderer.ctx.device,
-                    "cq_jiefangbei_prop",
-                    &prop.mesh,
-                ));
-                LandmarkDraw {
+        let mut draws = Vec::new();
+        for prop in geography_cq::landmark_props() {
+            let dir = prop.texture.map(|family| {
+                crate::runtime_paths::asset_path(format!(
+                    "assets/maps/chongqing_cbd/textures/{family}"
+                ))
+            });
+            let mut material = PbrMaterial::from_dir_or_solid(
+                &renderer.ctx.device,
+                &renderer.ctx.queue,
+                &renderer.mat_layout,
+                dir.as_deref(),
+                Vec3::from(prop.colour),
+                prop.rough,
+                prop.metallic,
+            );
+            if prop.alpha_blend {
+                material = material.with_alpha_blend();
+            }
+            let material_id = renderer.add_material(material);
+            let mesh_id = renderer.add_mesh(GpuMesh::from_cpu(
+                &renderer.ctx.device,
+                "cq_jiefangbei_prop",
+                &prop.mesh,
+            ));
+            // A media wall is dressing the player can shoot off the podium: it
+            // registers as a live batch and is submitted by the destruction
+            // pass instead of the static landmark list (one visual only).
+            let demolition = prop
+                .texture
+                .filter(|_| prop.mesh.indices.len() >= 3)
+                .and_then(cbd_demolition::for_prop_texture);
+            if let Some(policy) = demolition {
+                demolition_batches.push(CbdBatchSpec {
+                    label: policy.label,
                     mesh_id,
                     material_id,
                     tint: prop.tint,
-                    // Glass and flat decals must not occlude the plaza shadow map.
-                    cast_shadow: prop.cast_shadow,
-                }
-            })
-            .collect::<Vec<_>>()
+                    profile: policy.profile,
+                    verts: prop
+                        .mesh
+                        .verts
+                        .iter()
+                        .map(|v| BatchVert {
+                            pos: v.pos,
+                            normal: v.normal,
+                            uv: v.uv,
+                            tangent: v.tangent,
+                        })
+                        .collect(),
+                    indices: prop.mesh.indices.clone(),
+                    drawn_by_map: false,
+                });
+                continue;
+            }
+            draws.push(LandmarkDraw {
+                mesh_id,
+                material_id,
+                tint: prop.tint,
+                // Glass and flat decals must not occlude the plaza shadow map.
+                cast_shadow: prop.cast_shadow,
+            });
+        }
+        draws
     } else {
         Vec::new()
     };
@@ -1534,6 +1626,7 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
         kit_hlod,
         ground_material,
         landmark_draws,
+        demolition_batches,
         city_far_ground_mesh,
         surface_materials,
         stats,
@@ -1871,6 +1964,7 @@ mod tests {
             street_draws: Vec::new(),
             kit_draws: Vec::new(),
             landmark_draws: Vec::new(),
+            demolition_batches: Vec::new(),
             kit_hlod: None,
             ground_material: 1,
             surface_materials: Vec::new(),

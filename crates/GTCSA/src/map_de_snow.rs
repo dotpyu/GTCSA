@@ -872,6 +872,11 @@ impl DeSnowMap {
         }
         // Live-destructible ported map batches
         for mb in &destruction.mesh_batches {
+            // City batches are submitted by their own chunk LOD ladder; only
+            // batches the map does not own are drawn from here.
+            if mb.drawn_by_map {
+                continue;
+            }
             if mb.indices.len() >= 3 {
                 out.push(DrawCmd {
                     mesh_id: mb.mesh_id,

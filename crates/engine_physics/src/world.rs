@@ -52,6 +52,7 @@ impl ColliderTag {
             4 => MaterialKind::Glass,
             5 => MaterialKind::Stone,
             7 => MaterialKind::Sand,
+            8 => MaterialKind::LedScreen,
             _ => MaterialKind::Flesh,
         };
         Self { kind, id, material }

@@ -2797,6 +2797,9 @@ impl GameApp {
     fn init_v023_city(&mut self, renderer: &mut Renderer) {
         let city = crate::city_chunks::build_hk_city_map(renderer);
         println!("[city] {}", city.stats.summary());
+        // The facade batches register against the physics world below; take them
+        // out before the map is stored so `city` stays a plain draw bundle here.
+        let demolition_batches = city.demolition_batches.clone();
         self.city_map = Some(city);
 
         // Expansion collision (G2): the C2 chunks are visual-only, so without
@@ -2827,6 +2830,47 @@ impl GameApp {
             "[city] ground colliders ground={ground_colliders} backstop={backstop_colliders} buildings={building_colliders} total={}",
             colliders.len()
         );
+
+        // CQ: the slab facade batches join destruction by material ID. The map
+        // built the geometry and the profile each family resolves to; the physics
+        // world registers the batch so rounds that hit the shell carve it.
+        if !demolition_batches.is_empty() {
+            let mut by_material: std::collections::BTreeMap<&'static str, usize> =
+                std::collections::BTreeMap::new();
+            let mut shells = 0usize;
+            for spec in &demolition_batches {
+                let id = self.destruction.mesh_batches.len() as u32;
+                let mut batch = engine_physics::DestructibleBatch::new_with_profile(
+                    &mut self.physics,
+                    id,
+                    spec.profile,
+                    spec.material_id,
+                    spec.mesh_id,
+                    spec.tint,
+                    0.0,
+                    spec.verts.clone(),
+                    spec.indices.clone(),
+                );
+                // Chunk batches are already submitted by their LOD ladder.
+                batch.drawn_by_map = spec.drawn_by_map;
+                if spec.drawn_by_map {
+                    shells += 1;
+                }
+                self.destruction.mesh_batches.push(batch);
+                *by_material.entry(spec.label).or_insert(0) += 1;
+            }
+            println!(
+                "[cq-destruction] live facade batches={} shells={} dressing={} by material: {}",
+                demolition_batches.len(),
+                shells,
+                demolition_batches.len() - shells,
+                by_material
+                    .iter()
+                    .map(|(label, count)| format!("{label}={count}"))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            );
+        }
 
         let meta = crate::city_chunks::active_metamap();
         // chongqing_cbd is entity-free: no lane graph, no ambient traffic pool,
@@ -7968,6 +8012,20 @@ impl GameApp {
                     map_de_snow::sync_dirty_voxel_meshes(renderer, &mut self.destruction);
                 }
             }
+            if self.test_shatter
+                && self.warmup_frames == 2
+                && crate::city_chunks::geography_cq::active()
+            {
+                // Second city: the CBD has no authored target coordinates, so the
+                // burst follows whatever facade the capture camera framed.
+                cq_capture_burst(
+                    &mut self.physics,
+                    &mut self.destruction,
+                    renderer,
+                    cam_pos,
+                    cam_fwd,
+                );
+            }
             if self.test_shatter && self.warmup_frames == 14 {
                 // Spawn light pistol/rifle hits for fake-3D parallax bullet holes + active glow-dot sparks
                 for &(pos, nrm, mat) in &[
@@ -9089,6 +9147,98 @@ fn load_initial_map(
     match_state.map_name = "HK CYBERPUNK".to_string();
     match_state.auto_daylight = false;
     map_hk_cyberpunk::build_hk_cyberpunk_map(renderer, physics, destruction)
+}
+
+/// Capture harness for the CBD: fires an AK burst into the facade the capture
+/// camera framed and reports what the destruction system did with it.
+///
+/// No parcel or building id is named here. The probe ray resolves whatever live
+/// facade batch is in front of the camera, then the burst concentrates on one
+/// 18 cm accumulation spot (the engine stacks nothing wider) so a concrete or
+/// stone family actually opens, plus a ring of short bursts to leave spall
+/// craters around the hole.
+fn cq_capture_burst(
+    physics: &mut HybridPhysicsWorld,
+    destruction: &mut DestructionSystem,
+    renderer: &mut Renderer,
+    cam_pos: Vec3,
+    cam_fwd: Vec3,
+) {
+    let dir = cam_fwd.normalize_or_zero();
+    let spec = crate::weapons::WeaponKind::Ak47.spec();
+    let Some(hit) = engine_physics::cast_ray(physics, cam_pos, dir, 260.0, true) else {
+        println!("[cq-capture] capture ray found no world geometry");
+        return;
+    };
+    if hit.tag.kind != engine_physics::world::ColliderKind::DestructibleWorldBatch {
+        println!(
+            "[cq-capture] capture ray hit {:?} at {:?}, not a facade batch",
+            hit.tag.kind, hit.pos
+        );
+        return;
+    }
+    let right = {
+        let r = dir.cross(Vec3::Y).normalize_or_zero();
+        if r.length_squared() < 0.5 { Vec3::X } else { r }
+    };
+    let up = right.cross(dir).normalize_or_zero();
+    let mut spots: Vec<(Vec3, usize)> = vec![(hit.pos, 18)];
+    for (dx, dy) in [(0.9f32, 0.0f32), (-0.9, 0.25), (0.0, 0.9), (0.0, -0.9)] {
+        spots.push((hit.pos + right * dx + up * dy, 2));
+    }
+    let before_tris = destruction
+        .mesh_batches
+        .get(hit.tag.id as usize)
+        .map_or(0, |b| b.indices.len() / 3);
+    let mut rounds = 0usize;
+    let mut breached = 0usize;
+    let mut smashed = 0usize;
+    for (at, count) in spots {
+        for _ in 0..count {
+            let Some(res) = destruction.damage_mesh_batch(
+                physics,
+                hit.tag.id,
+                at,
+                hit.normal,
+                spec.carve_radius,
+                spec.struct_damage,
+                spec.penetration_power,
+                dir,
+            ) else {
+                break;
+            };
+            rounds += 1;
+            breached += usize::from(res.breached);
+            smashed += usize::from(res.smashed);
+        }
+    }
+    while destruction.mesh_batches.iter().any(|b| b.dirty_mesh) {
+        map_de_snow::sync_dirty_voxel_meshes(renderer, destruction);
+    }
+    println!(
+        "[cq-capture] burst batch={} pos={:?} rounds={rounds} breached={breached} smashed={smashed} debris={}",
+        hit.tag.id,
+        hit.pos,
+        destruction.debris.len()
+    );
+    if let Some(batch) = destruction.mesh_batches.get(hit.tag.id as usize) {
+        let far = batch
+            .verts
+            .iter()
+            .map(|v| Vec3::from(v.pos).distance(hit.pos))
+            .fold(0.0f32, f32::max);
+        println!(
+            "[cq-capture] batch={} material={:?} style={:?} tris={before_tris}->{} hole={} bbox={:?}..{:?} drawn_by_map={} far_vert={far:.2}",
+            batch.id,
+            batch.material,
+            batch.profile.props.style,
+            batch.indices.len() / 3,
+            batch.has_hole,
+            batch.bmin,
+            batch.bmax,
+            batch.drawn_by_map
+        );
+    }
 }
 
 /// Slot of a police vehicle kind in [`GameApp::police_vehicle_assets`]
