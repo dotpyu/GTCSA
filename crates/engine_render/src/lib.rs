@@ -51,10 +51,11 @@ pub use mesh::{
     irregular_shard_cpu, procedural_debris_cpu, rounded_box_normal,
 };
 pub use minimap::{
-    MINIMAP_VERTEX_BUDGET, MinimapBounds, MinimapBuilding, MinimapData, MinimapDistrict,
-    MinimapIcon, MinimapIconKind, MinimapLane, MinimapMarker, MinimapMarkerKind, MinimapPose,
-    MinimapProjection, MinimapRenderer, MinimapRoad, MinimapRoadClass, MinimapStats, MinimapStyle,
-    MinimapView,
+    MAX_MINIMAP_VERTEX_BUDGET, MINIMAP_VERTEX_BUDGET, MinimapBlock, MinimapBounds, MinimapBuilding,
+    MinimapData, MinimapDistrict, MinimapGate, MinimapIcon, MinimapIconKind, MinimapLane,
+    MinimapLod, MinimapMarker, MinimapMarkerKind, MinimapPose, MinimapProjection, MinimapRenderer,
+    MinimapRoad, MinimapRoadClass, MinimapStats, MinimapStyle, MinimapView, MinimapWall,
+    MinimapWater,
 };
 pub use pass_timer::{PASS_NAMES, PassTimers};
 pub use post::{

@@ -4287,8 +4287,12 @@ fn assert_reserved_structures_clear(world: &CompiledWorld) {
         }
         let map = city_metamap();
         for lane in &map.lanes {
-            let from = map.nodes[lane.from_node as usize].position();
-            let to = map.nodes[lane.to_node as usize].position();
+            let from = map
+                .node_position(lane.from_node)
+                .expect("lane from_node resolves by id");
+            let to = map
+                .node_position(lane.to_node)
+                .expect("lane to_node resolves by id");
             let mut points: Vec<Vec2> = Vec::new();
             points.push(Vec2::new(from.x, from.z));
             points.extend(

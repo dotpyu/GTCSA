@@ -227,6 +227,7 @@ fn central_fixture() -> MinimapData {
                 kind: MinimapMarkerKind::Poi,
             },
         ],
+        ..MinimapData::default()
     }
 }
 

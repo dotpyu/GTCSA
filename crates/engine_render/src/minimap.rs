@@ -19,14 +19,35 @@
 //! are rebuilt each frame. The cache is invalidated by a data revision bump, a
 //! panel/layout change, a zoom change, a fixed-bounds change, or when the player
 //! walks out of the cached margin.
+//!
+//! v0.2.9 layers, bottom to top: water, district tint, block fill, roads,
+//! lanes, wall ribbon, buildings, markers, gates. Empty layers cost nothing, so
+//! a document without them (the shipped slice) renders exactly as before.
+//!
+//! LOD is selected from the projected scale ([`MinimapLod`]): the follow view
+//! keeps every class, the district view trades side streets for block fill, and
+//! the overview keeps arterials, the wall and the gates only. The per-frame
+//! vertex budget floors at [`MINIMAP_VERTEX_BUDGET`] and grows with the visible
+//! document up to [`MAX_MINIMAP_VERTEX_BUDGET`], so a 2.3 km city degrades by
+//! detail level instead of silently clipping.
 
 use crate::hud::{Hud2d, HudVertex, UiLayout, UiRect};
 use crate::text::{ATLAS_HEIGHT, ATLAS_WIDTH};
 use glam::Vec2;
 
-/// Default per-frame vertex budget for the minimap layer. The HUD pool is
-/// 65,536 vertices; 4,096 leaves headroom for the rest of the in-game HUD.
+/// Minimum per-frame vertex budget for the minimap layer. The HUD pool is
+/// 65,536 vertices; 4,096 leaves headroom for the rest of the in-game HUD and
+/// is the budget the shipped slice has always rendered with.
 pub const MINIMAP_VERTEX_BUDGET: usize = 4096;
+
+/// Ceiling the budget may grow to when the visible document is larger than the
+/// shipped slice. 24,576 vertices is 37% of the 65,536-vertex HUD pool, so the
+/// walled-city views still leave room for the rest of the HUD while the 42-chunk
+/// slice keeps its original 4,096 floor.
+pub const MAX_MINIMAP_VERTEX_BUDGET: usize = 24_576;
+
+/// Background plus up to four border rects: 5 fans x 6 vertices.
+const CHROME_VERTEX_RESERVE: usize = 30;
 
 /// Placeholder used when the atlas is unavailable during CPU previews. It is
 /// the same 2x2 white texel sampled by every untextured HUD quad.
@@ -99,6 +120,37 @@ pub struct MinimapBuilding {
     pub height_m: f32,
 }
 
+/// A street block: the face enclosed by the street arrangement inside the city
+/// wall. Blocks replace building footprints at the district LOD.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MinimapBlock {
+    pub polygon: Vec<Vec2>,
+}
+
+/// A river polygon. Water is context, not extent, so it never widens
+/// [`MinimapData::bounds`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct MinimapWater {
+    pub polygon: Vec<Vec2>,
+}
+
+/// The city wall as a closed ribbon. `width_m` is the authored world width; the
+/// renderer clamps the drawn ribbon to a legible screen width.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MinimapWall {
+    pub points: Vec<Vec2>,
+    pub width_m: f32,
+}
+
+/// A gate point of interest. `name` and `open` are authored data (never
+/// inferred at draw time) so a closed gate reads differently from an open one.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MinimapGate {
+    pub name: String,
+    pub pos: Vec2,
+    pub open: bool,
+}
+
 /// A district boundary and its tint. Concave polygons are supported.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MinimapDistrict {
@@ -144,10 +196,20 @@ pub struct MinimapData {
     pub buildings: Vec<MinimapBuilding>,
     pub districts: Vec<MinimapDistrict>,
     pub markers: Vec<MinimapMarker>,
+    /// River fill, drawn under every other layer.
+    pub water: Vec<MinimapWater>,
+    /// Derived street blocks, drawn between the district tint and the roads.
+    pub blocks: Vec<MinimapBlock>,
+    /// City wall ribbon, drawn above the roads.
+    pub wall: Vec<MinimapWall>,
+    /// Gate points of interest with their authored name and open/closed state.
+    pub gates: Vec<MinimapGate>,
 }
 
 impl MinimapData {
-    /// Union of every finite road/lane/building/district/marker position.
+    /// Union of every finite road/lane/building/district/block/wall/gate/marker
+    /// position. Water is deliberately excluded: a river polygon is closed
+    /// against the view frame and would swamp the playable extent.
     pub fn bounds(&self) -> Option<MinimapBounds> {
         let mut bounds: Option<MinimapBounds> = None;
         let mut include = |candidate: Option<MinimapBounds>| {
@@ -164,12 +226,23 @@ impl MinimapData {
         for building in &self.buildings {
             include(MinimapBounds::from_points(&building.footprint));
         }
+        for block in &self.blocks {
+            include(MinimapBounds::from_points(&block.polygon));
+        }
+        for wall in &self.wall {
+            include(MinimapBounds::from_points(&wall.points));
+        }
         for district in &self.districts {
             include(MinimapBounds::from_points(&district.polygon));
         }
         for marker in &self.markers {
             if marker.pos.is_finite() {
                 include(Some(MinimapBounds::new(marker.pos, marker.pos)));
+            }
+        }
+        for gate in &self.gates {
+            if gate.pos.is_finite() {
+                include(Some(MinimapBounds::new(gate.pos, gate.pos)));
             }
         }
         bounds
@@ -185,10 +258,14 @@ pub enum MinimapIconKind {
     Extraction,
     Fixer,
     Vehicle,
+    /// City gate that is open: a hollow ring in the gate palette.
+    GateOpen,
+    /// City gate that is closed: a solid block in the gate palette.
+    GateClosed,
 }
 
 impl MinimapIconKind {
-    pub const COUNT: usize = 6;
+    pub const COUNT: usize = 8;
 
     pub const fn index(self) -> usize {
         match self {
@@ -198,17 +275,109 @@ impl MinimapIconKind {
             Self::Extraction => 3,
             Self::Fixer => 4,
             Self::Vehicle => 5,
+            Self::GateOpen => 6,
+            Self::GateClosed => 7,
         }
     }
 
-    /// Objectives and extraction/fixer markers clamp to the panel edge when
-    /// they are outside the visible window. Police/vehicles are culled instead
-    /// so the map never implies a hostile is at the border.
+    /// Objectives, extraction/fixer markers and gates clamp to the panel edge
+    /// when they are outside the visible window: they are navigation targets,
+    /// not hostiles. Police/vehicles are culled instead so the map never implies
+    /// a hostile is at the border.
     pub const fn clamps_to_edge(self) -> bool {
         matches!(
             self,
-            Self::Player | Self::Objective | Self::Extraction | Self::Fixer
+            Self::Player
+                | Self::Objective
+                | Self::Extraction
+                | Self::Fixer
+                | Self::GateOpen
+                | Self::GateClosed
         )
+    }
+}
+
+/// Detail level of the static map layers.
+///
+/// The thresholds are projected pixels per world metre: a 136 px panel at the
+/// follow zoom (0.55 px/m) keeps every class, a ~1.2 km fixed window lands in
+/// the district band, and the whole 2.3 km walled city falls through to the
+/// overview.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum MinimapLod {
+    /// Street level: every road class, building footprints, gates.
+    Follow,
+    /// 1:1500-1:5000: side streets and alleys make way for block fill.
+    District,
+    /// Whole-city: arterials, wall ribbon, gates.
+    Overview,
+}
+
+impl MinimapLod {
+    /// Scale at or above which every layer is kept (px per world metre).
+    pub const FOLLOW_SCALE: f32 = 0.35;
+    /// Scale at or above which the district layer is used.
+    pub const DISTRICT_SCALE: f32 = 0.075;
+
+    pub fn for_scale(scale: f32) -> Self {
+        if !scale.is_finite() || scale <= 0.0 {
+            return Self::Overview;
+        }
+        if scale >= Self::FOLLOW_SCALE {
+            Self::Follow
+        } else if scale >= Self::DISTRICT_SCALE {
+            Self::District
+        } else {
+            Self::Overview
+        }
+    }
+
+    /// Road classes this level draws.
+    pub const fn keeps_road_class(self, class: MinimapRoadClass) -> bool {
+        match self {
+            Self::Follow => true,
+            Self::District => !matches!(
+                class,
+                MinimapRoadClass::SideStreet | MinimapRoadClass::Alley
+            ),
+            Self::Overview => matches!(
+                class,
+                MinimapRoadClass::Highway | MinimapRoadClass::Arterial
+            ),
+        }
+    }
+
+    /// Building footprints only survive at street level; the district and
+    /// overview levels draw blocks or nothing.
+    pub const fn draws_buildings(self) -> bool {
+        matches!(self, Self::Follow)
+    }
+
+    /// Block fill is a district-scale cue, not a street-level one.
+    pub const fn draws_blocks(self) -> bool {
+        matches!(self, Self::District)
+    }
+
+    /// Gate icon size multiplier: overview icons shrink so 17 pins cannot
+    /// swallow the panel.
+    pub const fn gate_icon_scale(self) -> f32 {
+        match self {
+            Self::Follow => 1.0,
+            Self::District => 0.9,
+            Self::Overview => 0.75,
+        }
+    }
+
+    /// Closed gates are decluttered at overview scale where 17 pins would sit
+    /// ~8 px apart; open gates are always drawn.
+    pub const fn merges_closed_gates(self) -> bool {
+        matches!(self, Self::Overview)
+    }
+}
+
+impl Default for MinimapLod {
+    fn default() -> Self {
+        Self::Follow
     }
 }
 
@@ -249,6 +418,13 @@ pub struct MinimapStyle {
     pub border_width: f32,
     pub district_outline: [f32; 4],
     pub district_outline_width: f32,
+    pub water_fill: [f32; 4],
+    pub block_fill: [f32; 4],
+    pub wall_fill: [f32; 4],
+    pub wall_outline: [f32; 4],
+    pub wall_outline_width: f32,
+    /// Minimum drawn wall ribbon width in reference units, never below 2 px.
+    pub wall_min_width: f32,
     pub building_fill: [f32; 4],
     pub building_outline: [f32; 4],
     pub building_outline_width: f32,
@@ -276,6 +452,15 @@ impl Default for MinimapStyle {
             border_width: 1.0,
             district_outline: [0.30, 0.55, 0.65, 0.30],
             district_outline_width: 0.8,
+            // Cool flat river tint: clearly bluer than the panel background
+            // without competing with the warm road palette.
+            water_fill: [0.12, 0.28, 0.40, 1.0],
+            block_fill: [0.22, 0.23, 0.25, 0.95],
+            // Desaturated stone with a dark edge, above the warm road palette.
+            wall_fill: [0.58, 0.52, 0.42, 1.0],
+            wall_outline: [0.03, 0.03, 0.04, 0.95],
+            wall_outline_width: 1.0,
+            wall_min_width: 2.0,
             building_fill: [0.10, 0.14, 0.20, 0.95],
             building_outline: [0.24, 0.32, 0.40, 0.85],
             building_outline_width: 0.6,
@@ -302,6 +487,10 @@ impl Default for MinimapStyle {
                 [0.20, 0.85, 1.00, 1.0],
                 [0.85, 0.35, 1.00, 1.0],
                 [0.95, 0.95, 0.75, 1.0],
+                // Open gates: navigation teal.
+                [0.30, 0.95, 0.85, 1.0],
+                // Closed gates: warm rust, the "no exit here" beat.
+                [0.95, 0.42, 0.24, 1.0],
             ],
             edge_inset: 5.0,
         }
@@ -507,6 +696,14 @@ pub struct MinimapStats {
     pub culled_icons: usize,
     pub total_vertices: usize,
     pub budget_hit: bool,
+    /// Per-frame vertex budget this draw was capped to.
+    pub budget: usize,
+    /// Detail level the static layers were built at.
+    pub lod: MinimapLod,
+    /// Gate icons actually drawn (after overview declutter).
+    pub gates_drawn: usize,
+    /// Closed gates merged into a neighbouring pin at overview scale.
+    pub gates_merged: usize,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -522,6 +719,7 @@ struct StaticKey {
     unit: f32,
     zoom: f32,
     view: MinimapView,
+    lod: MinimapLod,
 }
 
 struct StaticCache {
@@ -556,6 +754,10 @@ impl Default for StaticCache {
 pub struct MinimapRenderer {
     style: MinimapStyle,
     budget: usize,
+    /// Hard cap set by [`Self::with_budget`] / [`Self::draw_into_hud`]. When it
+    /// is `None` the budget grows with the visible document, up to
+    /// [`MAX_MINIMAP_VERTEX_BUDGET`].
+    hard_cap: Option<usize>,
     cache: StaticCache,
     static_builds: usize,
 }
@@ -571,13 +773,17 @@ impl MinimapRenderer {
         Self {
             style,
             budget: MINIMAP_VERTEX_BUDGET,
+            hard_cap: None,
             cache: StaticCache::default(),
             static_builds: 0,
         }
     }
 
+    /// Pins an absolute per-frame budget instead of letting it scale.
     pub fn with_budget(mut self, budget: usize) -> Self {
-        self.budget = budget.max(3);
+        let budget = budget.max(3);
+        self.budget = budget;
+        self.hard_cap = Some(budget);
         self
     }
 
@@ -592,11 +798,13 @@ impl MinimapRenderer {
     }
 
     pub fn budget(&self) -> usize {
-        self.budget
+        self.hard_cap.unwrap_or(self.budget)
     }
 
     pub fn set_budget(&mut self, budget: usize) {
-        self.budget = budget.max(3);
+        let budget = budget.max(3);
+        self.budget = budget;
+        self.hard_cap = Some(budget);
     }
 
     /// Number of times static geometry has been tessellated in this renderer's
@@ -625,7 +833,6 @@ impl MinimapRenderer {
         panel: UiRect,
         out: &mut Vec<HudVertex>,
     ) -> MinimapStats {
-        let unit = layout.unit;
         let pose = MinimapPose {
             position: if pose.position.is_finite() {
                 pose.position
@@ -634,33 +841,76 @@ impl MinimapRenderer {
             },
             yaw: if pose.yaw.is_finite() { pose.yaw } else { 0.0 },
         };
+        self.draw_with_cap(data, pose, view, icons, layout, panel, out, None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn draw_with_cap(
+        &mut self,
+        data: &MinimapData,
+        pose: MinimapPose,
+        view: MinimapView,
+        icons: &[MinimapIcon],
+        layout: &UiLayout,
+        panel: UiRect,
+        out: &mut Vec<HudVertex>,
+        cap: Option<usize>,
+    ) -> MinimapStats {
+        let unit = layout.unit;
         let visible = Self::visible_bounds(&self.style, pose, view, unit, panel);
         let projection = Self::projection_for(&self.style, pose, view, unit, panel, visible);
+        let lod = MinimapLod::for_scale(projection.scale);
         let key = StaticKey {
             revision: data.revision,
             panel,
             unit,
             zoom: self.style.zoom,
             view,
+            lod,
         };
         let cache_valid = self.cache.key == Some(key) && self.cache.bounds.contains_bounds(visible);
         let static_rebuilt = !cache_valid;
         if static_rebuilt {
-            self.rebuild_static(data, key, view, visible, panel, unit);
+            self.rebuild_static(data, key, view, visible, panel, unit, lod);
         }
 
+        // Scale the budget with the visible document. The floor is the shipped
+        // slice budget, so nothing about the 42-chunk slice changes; the
+        // ceiling keeps the walled-city views from starving the rest of the HUD.
+        // A clipped triangle expands to a quad fan (6 vertices instead of 3),
+        // so the demand carries 25% slack; without it the last wall segment
+        // would be dropped even though the total would have fit.
+        let static_demand = self
+            .cache
+            .triangles
+            .len()
+            .saturating_mul(3)
+            .saturating_add(self.cache.triangles.len() / 4);
+        let icon_demand = (data.markers.len() + data.gates.len() + icons.len() + 1) * 24;
+        // Chrome is background + up to four border rects, 6 vertices each.
+        let demand = static_demand
+            .saturating_add(icon_demand)
+            .saturating_add(CHROME_VERTEX_RESERVE);
+        let ceiling = cap
+            .or(self.hard_cap)
+            .unwrap_or(MAX_MINIMAP_VERTEX_BUDGET)
+            .max(3);
+        let budget = demand.min(ceiling).max(self.budget.min(ceiling)).max(3);
+
         let start = out.len();
-        let limit = start.saturating_add(self.budget);
+        let limit = start.saturating_add(budget);
         let mut sink = VertexSink::new(out, limit);
         let mut stats = MinimapStats {
             static_rebuilt,
+            budget,
+            lod,
             ..MinimapStats::default()
         };
 
         self.draw_chrome(&mut sink, panel, unit, &mut stats);
 
         // Keep room for the icons so a dense road cache cannot hide objectives.
-        let icon_reserve = (icons.len() + data.markers.len() + 1) * 24;
+        let icon_reserve = (icons.len() + data.markers.len() + data.gates.len() + 1) * 24;
         let full_limit = sink.limit;
         sink.limit = full_limit.saturating_sub(icon_reserve);
         let static_start = sink.out.len();
@@ -702,6 +952,7 @@ impl MinimapRenderer {
                 &mut sink, projection, unit, radius, icon.kind, icon.pos, icon.yaw, &mut stats,
             );
         }
+        self.draw_gates(&mut sink, projection, unit, radius, data, lod, &mut stats);
         self.draw_one_icon(
             &mut sink,
             projection,
@@ -721,8 +972,9 @@ impl MinimapRenderer {
     }
 
     /// Convenience wrapper for the live HUD. Caps the layer to the remaining
-    /// space in the shared [`Hud2d`] vertex pool, so the minimap can never
-    /// truncate HUD text or weapon panels that were queued earlier.
+    /// space in the shared [`Hud2d`] vertex pool (the rest of the HUD is queued
+    /// before the minimap), so the map can grow with the city without ever
+    /// truncating text or weapon panels.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_into_hud(
         &mut self,
@@ -734,10 +986,11 @@ impl MinimapRenderer {
         layout: &UiLayout,
         panel: UiRect,
     ) -> MinimapStats {
+        let ceiling = self.hard_cap.unwrap_or(MAX_MINIMAP_VERTEX_BUDGET);
         let remaining = hud
             .max_verts()
             .saturating_sub(hud.vertex_count())
-            .min(self.budget);
+            .min(ceiling);
         if remaining < 3 {
             return MinimapStats {
                 budget_hit: true,
@@ -745,11 +998,24 @@ impl MinimapRenderer {
                 ..MinimapStats::default()
             };
         }
-        let saved = self.budget;
-        self.budget = remaining;
-        let stats = self.draw(data, pose, view, icons, layout, panel, &mut hud.vertices);
-        self.budget = saved;
-        stats
+        let pose = MinimapPose {
+            position: if pose.position.is_finite() {
+                pose.position
+            } else {
+                Vec2::ZERO
+            },
+            yaw: if pose.yaw.is_finite() { pose.yaw } else { 0.0 },
+        };
+        self.draw_with_cap(
+            data,
+            pose,
+            view,
+            icons,
+            layout,
+            panel,
+            &mut hud.vertices,
+            Some(remaining),
+        )
     }
 
     fn visible_bounds(
@@ -794,6 +1060,7 @@ impl MinimapRenderer {
         visible: MinimapBounds,
         panel: UiRect,
         unit: f32,
+        lod: MinimapLod,
     ) {
         let (bounds, projection) = match view {
             MinimapView::Fixed(bounds) => (bounds, MinimapProjection::fit(panel, bounds)),
@@ -805,6 +1072,38 @@ impl MinimapRenderer {
         };
         let mut triangles = Vec::new();
         let style = &self.style;
+        // A map without arterials (the shipped Chongqing slice is alley-heavy)
+        // would lose its whole road network at the overview level. Step down one
+        // level for roads only, so the LOD never turns a city into a blank panel.
+        let road_lod = if data
+            .roads
+            .iter()
+            .any(|road| lod.keeps_road_class(road.class))
+        {
+            lod
+        } else if data
+            .roads
+            .iter()
+            .any(|road| MinimapLod::District.keeps_road_class(road.class))
+        {
+            MinimapLod::District
+        } else {
+            MinimapLod::Follow
+        };
+
+        // Water sits under everything: rivers frame the city silhouette.
+        for water in &data.water {
+            if water.polygon.len() < 3 {
+                continue;
+            }
+            let Some(bbox) = MinimapBounds::from_points(&water.polygon) else {
+                continue;
+            };
+            if !bbox.intersects(bounds) {
+                continue;
+            }
+            add_polygon_fill(&mut triangles, &water.polygon, projection, style.water_fill);
+        }
 
         for district in &data.districts {
             if district.polygon.len() < 3 {
@@ -817,54 +1116,88 @@ impl MinimapRenderer {
                 continue;
             }
             add_polygon_fill(&mut triangles, &district.polygon, projection, district.tint);
-            add_polygon_outline(
-                &mut triangles,
-                &district.polygon,
-                projection,
-                style.district_outline_width * unit,
-                style.district_outline,
-            );
+            // A chunk outline is a useful block boundary at street level, but at
+            // full-city zoom 183 outlines read as a 128 m grid over the whole
+            // map, so the overview drops them.
+            if lod != MinimapLod::Overview {
+                add_polygon_outline(
+                    &mut triangles,
+                    &district.polygon,
+                    projection,
+                    style.district_outline_width * unit,
+                    style.district_outline,
+                );
+            }
         }
 
-        for building in &data.buildings {
-            if building.footprint.len() < 3 {
-                continue;
+        // Block fill replaces building footprints at the district LOD and is
+        // dropped entirely at overview scale, where it would read as noise.
+        // One axis-aligned quad per block is the district-scale silhouette: a
+        // fully triangulated face with an outline costs ~40% of the budget for
+        // detail that is sub-pixel at 1:5000.
+        if lod.draws_blocks() {
+            for block in &data.blocks {
+                if block.polygon.len() < 3 {
+                    continue;
+                }
+                let Some(bbox) = MinimapBounds::from_points(&block.polygon) else {
+                    continue;
+                };
+                if !bbox.intersects(bounds) {
+                    continue;
+                }
+                add_bbox_fill(&mut triangles, bbox, projection, style.block_fill);
             }
-            let Some(bbox) = MinimapBounds::from_points(&building.footprint) else {
-                continue;
-            };
-            if !bbox.intersects(bounds) {
-                continue;
-            }
-            add_polygon_fill(
-                &mut triangles,
-                &building.footprint,
-                projection,
-                style.building_fill,
-            );
         }
-        for building in &data.buildings {
-            if building.footprint.len() < 3 {
-                continue;
+
+        if lod.draws_buildings() {
+            for building in &data.buildings {
+                if building.footprint.len() < 3 {
+                    continue;
+                }
+                let Some(bbox) = MinimapBounds::from_points(&building.footprint) else {
+                    continue;
+                };
+                if !bbox.intersects(bounds) {
+                    continue;
+                }
+                add_polygon_fill(
+                    &mut triangles,
+                    &building.footprint,
+                    projection,
+                    style.building_fill,
+                );
             }
-            let Some(bbox) = MinimapBounds::from_points(&building.footprint) else {
-                continue;
-            };
-            if !bbox.intersects(bounds) {
-                continue;
+            for building in &data.buildings {
+                if building.footprint.len() < 3 {
+                    continue;
+                }
+                let Some(bbox) = MinimapBounds::from_points(&building.footprint) else {
+                    continue;
+                };
+                if !bbox.intersects(bounds) {
+                    continue;
+                }
+                add_polygon_outline(
+                    &mut triangles,
+                    &building.footprint,
+                    projection,
+                    style.building_outline_width * unit,
+                    style.building_outline,
+                );
             }
-            add_polygon_outline(
-                &mut triangles,
-                &building.footprint,
-                projection,
-                style.building_outline_width * unit,
-                style.building_outline,
-            );
         }
 
         // Casings first, then fills, so a wide road never paints over the fill
-        // of the road it overlaps at a junction.
+        // of the road it overlaps at a junction. Below street level a casing is
+        // sub-pixel, so the district and overview LODs drop it.
         for road in &data.roads {
+            if road_lod != MinimapLod::Follow {
+                break;
+            }
+            if !road_lod.keeps_road_class(road.class) {
+                continue;
+            }
             let Some(bbox) = MinimapBounds::from_points(&road.points) else {
                 continue;
             };
@@ -881,6 +1214,9 @@ impl MinimapRenderer {
             );
         }
         for road in &data.roads {
+            if !road_lod.keeps_road_class(road.class) {
+                continue;
+            }
             let Some(bbox) = MinimapBounds::from_points(&road.points) else {
                 continue;
             };
@@ -889,7 +1225,14 @@ impl MinimapRenderer {
             }
             let width = road_width_px(road, projection.scale, style, unit);
             let color = style.road_class_colors[road.class.index()];
-            add_polyline(&mut triangles, &road.points, projection, width, color);
+            add_polyline_lod(
+                &mut triangles,
+                &road.points,
+                projection,
+                width,
+                color,
+                road_lod != MinimapLod::Overview,
+            );
         }
         for lane in &data.lanes {
             let Some(bbox) = MinimapBounds::from_points(&lane.points) else {
@@ -904,6 +1247,47 @@ impl MinimapRenderer {
                 projection,
                 style.lane_width * unit,
                 style.lane_color,
+            );
+        }
+
+        // The wall ribbon goes above the streets: at full-city zoom it is the
+        // silhouette of the whole map, so its casing is drawn first.
+        for wall in &data.wall {
+            if wall.points.len() < 2 {
+                continue;
+            }
+            let Some(bbox) = MinimapBounds::from_points(&wall.points) else {
+                continue;
+            };
+            if !bbox.intersects(bounds) {
+                continue;
+            }
+            let width = wall_width_px(wall, projection.scale, style, unit);
+            add_polyline(
+                &mut triangles,
+                &wall.points,
+                projection,
+                width + style.wall_outline_width * unit * 2.0,
+                style.wall_outline,
+            );
+        }
+        for wall in &data.wall {
+            if wall.points.len() < 2 {
+                continue;
+            }
+            let Some(bbox) = MinimapBounds::from_points(&wall.points) else {
+                continue;
+            };
+            if !bbox.intersects(bounds) {
+                continue;
+            }
+            let width = wall_width_px(wall, projection.scale, style, unit);
+            add_polyline(
+                &mut triangles,
+                &wall.points,
+                projection,
+                width,
+                style.wall_fill,
             );
         }
 
@@ -986,16 +1370,16 @@ impl MinimapRenderer {
         world: Vec2,
         yaw: f32,
         stats: &mut MinimapStats,
-    ) {
+    ) -> bool {
         if !world.is_finite() {
             stats.culled_icons += 1;
-            return;
+            return false;
         }
         let inset = radius + self.style.edge_inset * unit;
         let (center, clamped) = projection.clamp_to_panel(world, inset);
         if clamped && !kind.clamps_to_edge() {
             stats.culled_icons += 1;
-            return;
+            return false;
         }
         if clamped {
             stats.clamped_icons += 1;
@@ -1030,6 +1414,70 @@ impl MinimapRenderer {
                 push_square(sink, center, outer_r, border);
                 push_diamond(sink, center, inner_r * 0.85, color);
             }
+            // Hollow ring: the gate is passable.
+            MinimapIconKind::GateOpen => {
+                push_diamond(sink, center, outer_r, border);
+                push_diamond(sink, center, inner_r, color);
+                push_diamond(sink, center, inner_r * 0.45, border);
+            }
+            // Solid block: the gate is sealed.
+            MinimapIconKind::GateClosed => {
+                push_square(sink, center, outer_r, border);
+                push_square(sink, center, inner_r, color);
+            }
+        }
+        true
+    }
+
+    /// Gate POIs. Open gates are always pinned; at overview scale closed gates
+    /// that would collide with an already-drawn pin are merged into it, because
+    /// 17 icons in a 136 px panel sit ~8 px apart.
+    fn draw_gates(
+        &self,
+        sink: &mut VertexSink<'_>,
+        projection: MinimapProjection,
+        unit: f32,
+        radius: f32,
+        data: &MinimapData,
+        lod: MinimapLod,
+        stats: &mut MinimapStats,
+    ) {
+        let gate_radius = (radius * lod.gate_icon_scale()).max(2.0);
+        let merge_distance = gate_radius * 2.2;
+        let mut closed_pins: Vec<Vec2> = Vec::new();
+        for gate in &data.gates {
+            if !gate.pos.is_finite() {
+                stats.culled_icons += 1;
+                continue;
+            }
+            let screen = projection.project(gate.pos);
+            if !gate.open && lod.merges_closed_gates() {
+                if closed_pins
+                    .iter()
+                    .any(|pin| pin.distance(screen) < merge_distance)
+                {
+                    stats.gates_merged += 1;
+                    continue;
+                }
+                closed_pins.push(screen);
+            }
+            let kind = if gate.open {
+                MinimapIconKind::GateOpen
+            } else {
+                MinimapIconKind::GateClosed
+            };
+            if self.draw_one_icon(
+                sink,
+                projection,
+                unit,
+                gate_radius,
+                kind,
+                gate.pos,
+                0.0,
+                stats,
+            ) {
+                stats.gates_drawn += 1;
+            }
         }
     }
 }
@@ -1041,6 +1489,17 @@ fn road_width_px(road: &MinimapRoad, scale: f32, style: &MinimapStyle, unit: f32
         road.class.default_width_m()
     };
     (authored * scale).max(style.road_min_width * unit)
+}
+
+/// Wall ribbon width: the authored world width, clamped up to the legible
+/// minimum so the wall never disappears at full-city zoom.
+fn wall_width_px(wall: &MinimapWall, scale: f32, style: &MinimapStyle, unit: f32) -> f32 {
+    let authored = if wall.width_m.is_finite() && wall.width_m > 0.0 {
+        wall.width_m
+    } else {
+        3.0
+    };
+    (authored * scale).max(style.wall_min_width.max(2.0) * unit)
 }
 
 // ---------------------------------------------------------------------------
@@ -1195,6 +1654,20 @@ fn add_polyline(
     width: f32,
     color: [f32; 4],
 ) {
+    add_polyline_lod(out, points, projection, width, color, true);
+}
+
+/// Polyline with optional joints. At overview scale every segment is shorter
+/// than a pixel, so the joint squares are invisible and only cost vertices;
+/// dropping them lets a 2.3 km wall and its streets fit the budget.
+fn add_polyline_lod(
+    out: &mut Vec<CachedTriangle>,
+    points: &[Vec2],
+    projection: MinimapProjection,
+    width: f32,
+    color: [f32; 4],
+    joints: bool,
+) {
     if points.len() < 2 || width <= 0.0 || color[3] <= 0.0 {
         return;
     }
@@ -1205,9 +1678,11 @@ fn add_polyline(
     for window in screen.windows(2) {
         add_segment(out, window[0], window[1], width, color);
     }
-    // Square joints hide the wedge gaps between consecutive segments.
-    for point in screen.iter().skip(1).take(screen.len().saturating_sub(2)) {
-        add_square(out, *point, width * 0.5, color);
+    if joints {
+        // Square joints hide the wedge gaps between consecutive segments.
+        for point in screen.iter().skip(1).take(screen.len().saturating_sub(2)) {
+            add_square(out, *point, width * 0.5, color);
+        }
     }
 }
 
@@ -1235,6 +1710,26 @@ fn add_polygon_outline(
         );
         add_square(out, screen[index], width * 0.5, color);
     }
+}
+
+/// One axis-aligned quad covering a world-space envelope. Used for the
+/// district-scale block silhouette.
+fn add_bbox_fill(
+    out: &mut Vec<CachedTriangle>,
+    bounds: MinimapBounds,
+    projection: MinimapProjection,
+    color: [f32; 4],
+) {
+    if color[3] <= 0.0 {
+        return;
+    }
+    let min = projection.project(bounds.min);
+    let max = projection.project(bounds.max);
+    add_quad(
+        out,
+        [min, Vec2::new(max.x, min.y), max, Vec2::new(min.x, max.y)],
+        color,
+    );
 }
 
 fn add_polygon_fill(
@@ -1506,6 +2001,7 @@ mod tests {
                 pos: Vec2::new(0.0, 0.0),
                 kind: MinimapMarkerKind::Extraction,
             }],
+            ..MinimapData::default()
         }
     }
 
@@ -1914,5 +2410,473 @@ mod tests {
             })
             .sum();
         assert!((area - 70.0).abs() < 0.01, "area {area} does not match 70");
+    }
+
+    fn road(points: &[(f32, f32)], class: MinimapRoadClass, width_m: f32) -> MinimapRoad {
+        MinimapRoad {
+            points: points.iter().map(|(x, z)| Vec2::new(*x, *z)).collect(),
+            class,
+            width_m,
+        }
+    }
+
+    fn expanded_data() -> MinimapData {
+        MinimapData {
+            revision: 9,
+            roads: vec![
+                road(
+                    &[(-900.0, 0.0), (900.0, 0.0)],
+                    MinimapRoadClass::Arterial,
+                    18.0,
+                ),
+                road(
+                    &[(-900.0, 400.0), (900.0, 400.0)],
+                    MinimapRoadClass::SideStreet,
+                    11.0,
+                ),
+            ],
+            buildings: vec![MinimapBuilding {
+                footprint: vec![
+                    Vec2::new(-50.0, -50.0),
+                    Vec2::new(50.0, -50.0),
+                    Vec2::new(50.0, 50.0),
+                    Vec2::new(-50.0, 50.0),
+                ],
+                height_m: 80.0,
+            }],
+            blocks: vec![MinimapBlock {
+                polygon: vec![
+                    Vec2::new(-200.0, -200.0),
+                    Vec2::new(200.0, -200.0),
+                    Vec2::new(200.0, 200.0),
+                    Vec2::new(-200.0, 200.0),
+                ],
+            }],
+            water: vec![MinimapWater {
+                polygon: vec![
+                    Vec2::new(-1200.0, -600.0),
+                    Vec2::new(1200.0, -600.0),
+                    Vec2::new(1200.0, -200.0),
+                    Vec2::new(-1200.0, -200.0),
+                ],
+            }],
+            wall: vec![MinimapWall {
+                points: vec![
+                    Vec2::new(-300.0, -300.0),
+                    Vec2::new(300.0, -300.0),
+                    Vec2::new(300.0, 300.0),
+                    Vec2::new(-300.0, 300.0),
+                    Vec2::new(-300.0, -300.0),
+                ],
+                width_m: 3.0,
+            }],
+            gates: vec![
+                MinimapGate {
+                    name: "CHAOTIANMEN".into(),
+                    pos: Vec2::new(760.0, -600.0),
+                    open: true,
+                },
+                MinimapGate {
+                    name: "DONGSHUIMEN".into(),
+                    pos: Vec2::new(800.0, 0.0),
+                    open: true,
+                },
+                MinimapGate {
+                    name: "TAIPINGMEN".into(),
+                    pos: Vec2::new(800.0, 200.0),
+                    open: true,
+                },
+                MinimapGate {
+                    name: "CUIWEIMEN".into(),
+                    pos: Vec2::new(795.0, 10.0),
+                    open: false,
+                },
+                MinimapGate {
+                    name: "RENHEMEN".into(),
+                    pos: Vec2::new(792.0, 20.0),
+                    open: false,
+                },
+                MinimapGate {
+                    name: "JINTANGMEN".into(),
+                    pos: Vec2::new(-800.0, 590.0),
+                    open: false,
+                },
+                MinimapGate {
+                    name: "TONGYUANMEN".into(),
+                    pos: Vec2::new(-800.0, -590.0),
+                    open: true,
+                },
+            ],
+            ..MinimapData::default()
+        }
+    }
+
+    #[test]
+    fn every_icon_kind_has_a_distinct_index_and_gates_clamp() {
+        let kinds = [
+            MinimapIconKind::Player,
+            MinimapIconKind::Police,
+            MinimapIconKind::Objective,
+            MinimapIconKind::Extraction,
+            MinimapIconKind::Fixer,
+            MinimapIconKind::Vehicle,
+            MinimapIconKind::GateOpen,
+            MinimapIconKind::GateClosed,
+        ];
+        assert_eq!(kinds.len(), MinimapIconKind::COUNT);
+        let mut seen = std::collections::BTreeSet::new();
+        for kind in kinds {
+            assert!(kind.index() < MinimapIconKind::COUNT);
+            assert!(seen.insert(kind.index()), "{kind:?} shares an index");
+        }
+        assert!(MinimapIconKind::GateOpen.clamps_to_edge());
+        assert!(MinimapIconKind::GateClosed.clamps_to_edge());
+    }
+
+    #[test]
+    fn wall_ribbon_never_draws_thinner_than_two_pixels() {
+        let style = MinimapStyle::default();
+        let wall = MinimapWall {
+            points: vec![Vec2::new(0.0, 0.0), Vec2::new(100.0, 0.0)],
+            width_m: 3.0,
+        };
+        // Follow scale: 3 m is 1.65 px, so the minimum takes over.
+        let follow = wall_width_px(&wall, 0.55, &style, 1.0);
+        assert!(follow >= 2.0, "follow wall width {follow}");
+        // Full-city overview scale: 3 m is 0.18 px.
+        let overview = wall_width_px(&wall, 0.059, &style, 1.0);
+        assert!(overview >= 2.0, "overview wall width {overview}");
+        // A 4K layout scales the pixel floor with the UI unit.
+        let uhd = wall_width_px(&wall, 0.059, &style, 2.0);
+        assert!(uhd >= 4.0, "4K wall width {uhd}");
+        // A wide authored wall keeps its world width at follow scale.
+        let wide = MinimapWall {
+            points: wall.points.clone(),
+            width_m: 30.0,
+        };
+        assert!((wall_width_px(&wide, 1.0, &style, 1.0) - 30.0).abs() < 1.0e-4);
+    }
+
+    #[test]
+    fn lod_selection_follows_the_projected_scale() {
+        assert_eq!(MinimapLod::for_scale(0.55), MinimapLod::Follow);
+        assert_eq!(MinimapLod::for_scale(0.12), MinimapLod::District);
+        assert_eq!(MinimapLod::for_scale(0.059), MinimapLod::Overview);
+        assert_eq!(MinimapLod::for_scale(f32::NAN), MinimapLod::Overview);
+        assert!(MinimapLod::Follow.keeps_road_class(MinimapRoadClass::Alley));
+        assert!(!MinimapLod::District.keeps_road_class(MinimapRoadClass::Alley));
+        assert!(MinimapLod::District.keeps_road_class(MinimapRoadClass::UrbanMain));
+        assert!(!MinimapLod::Overview.keeps_road_class(MinimapRoadClass::UrbanMain));
+        assert!(MinimapLod::Follow.draws_buildings());
+        assert!(!MinimapLod::District.draws_buildings());
+        assert!(MinimapLod::District.draws_blocks());
+        assert!(!MinimapLod::Overview.draws_blocks());
+    }
+
+    #[test]
+    fn district_lod_drops_side_streets_and_footprints_for_blocks() {
+        let mut renderer = MinimapRenderer::default();
+        let layout = layout();
+        let panel = panel();
+        let mut out = Vec::new();
+
+        // A 1 km window on a 136 px panel is the district band. With an
+        // arterial present, adding a side street must not add a triangle: the
+        // side street is what the district LOD drops.
+        let data = MinimapData {
+            revision: 9,
+            roads: expanded_data().roads,
+            ..MinimapData::default()
+        };
+        let stats = renderer.draw(
+            &data,
+            MinimapPose::default(),
+            MinimapView::Fixed(MinimapBounds::new(Vec2::splat(-500.0), Vec2::splat(500.0))),
+            &[],
+            &layout,
+            panel,
+            &mut out,
+        );
+        assert_eq!(stats.lod, MinimapLod::District);
+        let with_side_street = stats.cached_triangles;
+
+        let mut arterial_only = MinimapData {
+            revision: 10,
+            roads: expanded_data().roads,
+            ..MinimapData::default()
+        };
+        arterial_only
+            .roads
+            .retain(|road| road.class == MinimapRoadClass::Arterial);
+        out.clear();
+        let stats = renderer.draw(
+            &arterial_only,
+            MinimapPose::default(),
+            MinimapView::Fixed(MinimapBounds::new(Vec2::splat(-500.0), Vec2::splat(500.0))),
+            &[],
+            &layout,
+            panel,
+            &mut out,
+        );
+        assert!(stats.cached_triangles > 0);
+        assert_eq!(stats.lod, MinimapLod::District);
+        assert_eq!(
+            stats.cached_triangles, with_side_street,
+            "the district LOD kept a side street"
+        );
+
+        // Full-city window: only arterials, the wall and the gates survive.
+        let mut city = MinimapData {
+            revision: 11,
+            roads: expanded_data().roads,
+            ..MinimapData::default()
+        };
+        city.roads
+            .retain(|road| road.class == MinimapRoadClass::Arterial);
+        out.clear();
+        let stats = renderer.draw(
+            &city,
+            MinimapPose::default(),
+            MinimapView::Fixed(MinimapBounds::new(
+                Vec2::splat(-1500.0),
+                Vec2::splat(1500.0),
+            )),
+            &[],
+            &layout,
+            panel,
+            &mut out,
+        );
+        assert_eq!(stats.lod, MinimapLod::Overview);
+        assert!(stats.cached_triangles > 0, "wall and arterial must draw");
+    }
+
+    #[test]
+    fn water_and_wall_layers_render_and_follow_the_lod() {
+        let mut renderer = MinimapRenderer::default();
+        let layout = layout();
+        let panel = panel();
+        let mut out = Vec::new();
+        let bounds = MinimapBounds::new(Vec2::splat(-500.0), Vec2::splat(500.0));
+
+        let water_only = MinimapData {
+            revision: 11,
+            water: expanded_data().water,
+            ..MinimapData::default()
+        };
+        let stats = renderer.draw(
+            &water_only,
+            MinimapPose::default(),
+            MinimapView::Fixed(bounds),
+            &[],
+            &layout,
+            panel,
+            &mut out,
+        );
+        assert!(stats.cached_triangles > 0, "water layer drew nothing");
+
+        let wall_only = MinimapData {
+            revision: 12,
+            wall: expanded_data().wall,
+            ..MinimapData::default()
+        };
+        out.clear();
+        let stats = renderer.draw(
+            &wall_only,
+            MinimapPose::default(),
+            MinimapView::Fixed(bounds),
+            &[],
+            &layout,
+            panel,
+            &mut out,
+        );
+        assert!(stats.cached_triangles > 0, "wall layer drew nothing");
+    }
+
+    #[test]
+    fn overview_declutters_closed_gates_and_keeps_every_open_gate() {
+        let decode = |name: &str| format!("cqoc:gate:{name}");
+        let data = MinimapData {
+            revision: 13,
+            districts: vec![MinimapDistrict {
+                name: "CITY".into(),
+                polygon: vec![
+                    Vec2::splat(-1000.0),
+                    Vec2::new(1000.0, -1000.0),
+                    Vec2::splat(1000.0),
+                    Vec2::new(-1000.0, 1000.0),
+                ],
+                tint: [0.1, 0.1, 0.1, 0.3],
+            }],
+            gates: vec![
+                ("chaotianmen", 1500.0, -600.0, true),
+                ("dongshuimen", 1500.0, 0.0, true),
+                ("taipingmen", 1500.0, 600.0, true),
+                ("tongyuanmen", -1500.0, -600.0, true),
+                ("cuiweimen", 1490.0, 10.0, false),
+                ("renhemen", 1485.0, 20.0, false),
+                ("jinzimen", 1495.0, 30.0, false),
+                ("fenghuangmen", 1500.0, 40.0, false),
+                ("jintangmen", -1490.0, 590.0, false),
+                ("dingyuanmen", -1495.0, 600.0, false),
+                ("xishuimen", -1500.0, 610.0, false),
+            ]
+            .into_iter()
+            .map(|(name, x, z, open)| MinimapGate {
+                name: decode(name),
+                pos: Vec2::new(x, z),
+                open,
+            })
+            .collect(),
+            ..MinimapData::default()
+        };
+        let open = data.gates.iter().filter(|gate| gate.open).count();
+        let closed = data.gates.len() - open;
+        assert!(closed > 1);
+
+        let mut renderer = MinimapRenderer::default();
+        let mut out = Vec::new();
+        let stats = renderer.draw(
+            &data,
+            MinimapPose::default(),
+            MinimapView::Fixed(MinimapBounds::new(
+                Vec2::splat(-1600.0),
+                Vec2::splat(1600.0),
+            )),
+            &[],
+            &layout(),
+            panel(),
+            &mut out,
+        );
+        assert_eq!(stats.lod, MinimapLod::Overview);
+        assert_eq!(
+            stats.gates_drawn + stats.gates_merged,
+            data.gates.len(),
+            "every gate is either drawn or merged"
+        );
+        assert!(stats.gates_merged > 0, "closed gates were not decluttered");
+        assert!(
+            stats.gates_drawn >= open,
+            "an open gate was merged away: {} < {open}",
+            stats.gates_drawn
+        );
+        // Every open gate is clamped (they sit outside the 1600 m window) and
+        // must not be culled.
+        assert_eq!(stats.culled_icons, 0);
+    }
+
+    #[test]
+    fn overview_never_drops_the_whole_road_network() {
+        // No arterial anywhere (the shipped Chongqing slice is alley-heavy):
+        // the overview must step down instead of drawing a blank panel.
+        let data = MinimapData {
+            revision: 31,
+            roads: vec![
+                road(&[(-900.0, 0.0), (900.0, 0.0)], MinimapRoadClass::Alley, 5.0),
+                road(
+                    &[(-900.0, 100.0), (900.0, 100.0)],
+                    MinimapRoadClass::SideStreet,
+                    11.0,
+                ),
+            ],
+            ..MinimapData::default()
+        };
+        let mut renderer = MinimapRenderer::default();
+        let mut out = Vec::new();
+        let stats = renderer.draw(
+            &data,
+            MinimapPose::default(),
+            MinimapView::Fixed(MinimapBounds::new(
+                Vec2::splat(-1500.0),
+                Vec2::splat(1500.0),
+            )),
+            &[],
+            &layout(),
+            panel(),
+            &mut out,
+        );
+        assert_eq!(stats.lod, MinimapLod::Overview);
+        assert!(
+            stats.cached_triangles > 0,
+            "the overview dropped the only road network"
+        );
+    }
+
+    #[test]
+    fn vertex_budget_grows_with_the_document_up_to_the_ceiling() {
+        // A small document keeps the shipped 4,096 floor.
+        let small = road_data();
+        let mut renderer = MinimapRenderer::default();
+        let mut out = Vec::new();
+        let stats = renderer.draw(
+            &small,
+            MinimapPose::default(),
+            MinimapView::Follow,
+            &[],
+            &layout(),
+            panel(),
+            &mut out,
+        );
+        assert_eq!(stats.budget, MINIMAP_VERTEX_BUDGET);
+        assert!(!stats.budget_hit);
+
+        // A full-city document gets more room, bounded by the ceiling.
+        let mut city = MinimapData {
+            revision: 21,
+            ..MinimapData::default()
+        };
+        for index in 0..120 {
+            let offset = index as f32 * 20.0 - 1200.0;
+            let points = (0..24)
+                .map(|step| {
+                    Vec2::new(
+                        -1500.0 + step as f32 * 130.0,
+                        offset + if step % 2 == 0 { 0.0 } else { 8.0 },
+                    )
+                })
+                .collect();
+            city.roads.push(MinimapRoad {
+                points,
+                class: MinimapRoadClass::Arterial,
+                width_m: 18.0,
+            });
+        }
+        out.clear();
+        let stats = renderer.draw(
+            &city,
+            MinimapPose::default(),
+            MinimapView::Fixed(MinimapBounds::new(
+                Vec2::splat(-1600.0),
+                Vec2::splat(1600.0),
+            )),
+            &[],
+            &layout(),
+            panel(),
+            &mut out,
+        );
+        assert!(
+            stats.budget > MINIMAP_VERTEX_BUDGET,
+            "full-city budget did not scale: {}",
+            stats.budget
+        );
+        assert!(stats.budget <= MAX_MINIMAP_VERTEX_BUDGET);
+        assert!(stats.total_vertices <= stats.budget);
+
+        // An explicitly capped renderer still clips (the HUD pool contract).
+        let mut capped = MinimapRenderer::default().with_budget(600);
+        out.clear();
+        let stats = capped.draw(
+            &city,
+            MinimapPose::default(),
+            MinimapView::Fixed(MinimapBounds::new(
+                Vec2::splat(-1600.0),
+                Vec2::splat(1600.0),
+            )),
+            &[],
+            &layout(),
+            panel(),
+            &mut out,
+        );
+        assert!(stats.total_vertices <= 600);
+        assert!(stats.budget_hit);
     }
 }
