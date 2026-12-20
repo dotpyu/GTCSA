@@ -149,6 +149,47 @@ pub(super) fn frontages() -> Vec<PropMesh> {
                 bar(&mut trim, 0., y, 0.24, span * 2., 0.22, 0.54);
                 y += 4.2;
             }
+            // Projecting stone piers and a recessed service floor separate
+            // the office shaft from the Times Square retail podium.
+            if row.osm_id == Some(412612144) && top > roof + 6. {
+                let height = top - roof;
+                for k in 0..=count {
+                    let x = -span + k as f32 * pitch;
+                    let width = if k % 3 == 0 { 0.62 } else { 0.26 };
+                    bar(
+                        &mut piers,
+                        x,
+                        roof + height * 0.5,
+                        0.22,
+                        width,
+                        height,
+                        0.64,
+                    );
+                    bar(
+                        &mut trim,
+                        x,
+                        roof + height * 0.5,
+                        0.57,
+                        width * 0.5,
+                        height,
+                        0.12,
+                    );
+                }
+                for y in [roof, roof + 3.6, top - 0.6] {
+                    bar(&mut piers, 0., y, 0.32, span * 2., 0.52, 0.90);
+                }
+                for louvre in 1..8 {
+                    bar(
+                        &mut trim,
+                        0.,
+                        roof + 0.45 * louvre as f32,
+                        0.34,
+                        span * 2.,
+                        0.19,
+                        0.62,
+                    );
+                }
+            }
             let h = (roof - lintel - 1.6).min(span * 1.24).min(17.);
             if h < 4.0 {
                 continue;
@@ -169,6 +210,51 @@ pub(super) fn frontages() -> Vec<PropMesh> {
                     0.9,
                 );
                 bar(&mut piers, x, y + s * (h * 0.5 + 0.23), 0.6, w, 0.42, 0.9);
+            }
+        }
+    }
+    // The western block sits beyond the shop radius. Break its blank
+    // upper wall into inset window strips with cast-stone hoods and jambs.
+    if let Some(row) = lot_by_osm(1179975775) {
+        let grade = lot_base_y(row);
+        let top = grade + lot_height(row) * TIER_SHARES[lot_tiers(row) as usize - 1][0];
+        for (base, n, half) in tower_faces(row, grade) {
+            if n.dot(square - base) <= 0. {
+                continue;
+            }
+            let t = Vec3::Y.cross(n);
+            let span = half - 4.;
+            let bays = (span * 2. / 8.).round() as usize;
+            let pitch = span * 2. / bays as f32;
+            let yaw = n.z.atan2(n.x);
+            let mut sill = grade + 6.;
+            while sill + 3.6 < top {
+                let left = (base - t * span + n * 0.14).with_y(sill);
+                let right = left + t * (span * 2.);
+                let first = glazing.verts.len();
+                let up = Vec3::Y * 3.6;
+                prop_quad(&mut glazing, [left, right, right + up, left + up], n);
+                for vertex in &mut glazing.verts[first..] {
+                    let delta = Vec3::from(vertex.pos) - left;
+                    vertex.uv = [delta.dot(t) / (2. * pitch), (3.6 - delta.y) / 16.8];
+                    vertex.tangent = t.extend(-1.).to_array();
+                }
+                let hood = base + n * 0.36;
+                yaw_box(
+                    &mut piers,
+                    hood.x,
+                    hood.z,
+                    sill + 3.6,
+                    sill + 4.16,
+                    span + 0.3,
+                    0.5,
+                    yaw,
+                );
+                sill += 4.2;
+            }
+            for k in 0..=bays {
+                let p = base + n * 0.26 + t * (k as f32 * pitch - span);
+                yaw_box(&mut piers, p.x, p.z, grade + 5.6, sill, 0.30, 0.42, yaw);
             }
         }
     }

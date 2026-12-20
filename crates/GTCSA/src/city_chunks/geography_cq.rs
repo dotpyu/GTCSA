@@ -1873,8 +1873,8 @@ fn yaw_box(
 
 /// One clock face: enamel dial, gold ring, minute track, hour + minute hands.
 ///
-/// The reference has four faces, one per cardinal elevation, so `ang` is 0,
-/// PI/2, PI and 3PI/2 while `apothem` is the clock-stage face distance.
+/// The four faces are spaced a quarter turn apart, starting above the
+/// inscription. The apothem is the clock-stage face distance.
 /// `dial_r` is the enamel dial radius; the bezel, ticks and hands are laid out
 /// proportionally, so the face scales with the band height instead of
 /// overflowing a slimmer clock stage.
@@ -2040,8 +2040,10 @@ fn oct_ribbed_ring(
         let n = Vec3::new(mid.cos(), 0.0, mid.sin());
         let t = Vec3::new(-mid.sin(), 0.0, mid.cos());
         let centre = Vec3::new(cx, 0.0, cz) + n * apothem;
-        // `d` pushes a point into the wall, away from the outward normal.
-        let at = |u: f32, y: f32, d: f32| centre + t * u + Vec3::Y * y - n * d;
+        // Splay the jambs so their faces stay visible head-on. This avoids
+        // subpixel slivers of dark stone along the slot at street level.
+        let at =
+            |u: f32, y: f32, d: f32| centre + t * (u - u.signum() * d * 0.35) + Vec3::Y * y - n * d;
         for (u0, u1) in [(-half, -SHAFT_RIB_HALF_W), (SHAFT_RIB_HALF_W, half)] {
             monument_quad(
                 face,
@@ -2074,7 +2076,7 @@ fn oct_ribbed_ring(
                 at(-SHAFT_RIB_HALF_W, y1, 0.0),
                 at(-SHAFT_RIB_HALF_W, y1, SHAFT_RIB_DEPTH),
             ],
-            t,
+            (t + n * 0.35).normalize(),
         );
         monument_quad(
             shadow,
@@ -2084,7 +2086,7 @@ fn oct_ribbed_ring(
                 at(SHAFT_RIB_HALF_W, y1, SHAFT_RIB_DEPTH),
                 at(SHAFT_RIB_HALF_W, y1, 0.0),
             ],
-            -t,
+            (-t + n * 0.35).normalize(),
         );
         // Soffit and sill closing the slot at both ends.
         monument_quad(
@@ -2112,7 +2114,7 @@ fn oct_ribbed_ring(
 
 /// 解放碑 parts, split by material: (mesh, solid colour, roughness, metallic).
 ///
-/// Seven materials, all non-emissive: cream limestone, dark granite base, a
+/// Non-emissive finishes include cream limestone, dark granite base, a
 /// darker limestone for the rib shadows, the dark enamel clock band, gold trim,
 /// enamel clock dials and near-black clock furniture. The massing follows the
 /// reference photograph: three granite step rings, a plinth with a recessed
@@ -2272,7 +2274,7 @@ pub fn monument_meshes() -> Vec<PropMesh> {
         my + SHAFT_CORNICE_Y1,
     );
 
-    // Clock stage: the dark enamel band, four faces at the cardinal elevations.
+    // Clock stage: the dark enamel band, four faces aligned to the plaza approaches.
     oct_ring(
         &mut band,
         cx,
@@ -2289,7 +2291,7 @@ pub fn monument_meshes() -> Vec<PropMesh> {
             cx,
             cz,
             CLOCK_BAND_APOTHEM,
-            k as f32 * FRAC_PI_4 * 2.0,
+            (2 * k + 1) as f32 * FRAC_PI_4,
             my + CLOCK_CENTRE_Y,
             CLOCK_DIAL_R_M,
         );
@@ -2381,21 +2383,43 @@ pub fn monument_meshes() -> Vec<PropMesh> {
     }
     oct_frustum(&mut spike, cx, cz, 0.045, 0.012, my + 27.38, my + 27.50);
 
-    // Vertical gilded inscription: one plaque per character of 人民解放纪念碑.
-    for k in 0..7 {
-        let y0 = 9.30 + k as f32 * 0.50;
-        let z = cz + SHAFT_APOTHEM + 0.02;
-        monument_quad(
-            &mut gold,
-            [
-                Vec3::new(cx - 0.20, my + y0, z),
-                Vec3::new(cx + 0.20, my + y0, z),
-                Vec3::new(cx + 0.20, my + y0 + 0.44, z),
-                Vec3::new(cx - 0.20, my + y0 + 0.44, z),
-            ],
-            Vec3::Z,
+    // The main approach runs diagonally across the octagon. Bridge the
+    // rib with a dressed stone tablet and keep one continuous top-down UV.
+    let mut inscription = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let n = (Vec3::X + Vec3::Z).normalize();
+    let t = Vec3::Y.cross(n);
+    let origin = Vec3::new(cx, my + 11.55, cz) + n * SHAFT_APOTHEM;
+    let at = |x: f32, y: f32, d: f32| origin + t * x + Vec3::Y * y + n * d;
+    let frame = |out: &mut CpuMesh, x, y, d, w: f32, h: f32, depth: f32| {
+        let p = at(x, y, d);
+        yaw_box(
+            out,
+            p.x,
+            p.z,
+            p.y - h * 0.5,
+            p.y + h * 0.5,
+            w * 0.5,
+            depth * 0.5,
+            FRAC_PI_4,
         );
+    };
+    frame(&mut rib_shadow, 0., 0., -0.065, 0.59, 9.6, 0.15);
+    for side in [-1., 1.] {
+        frame(&mut stone, side * 0.60, 0., 0.055, 0.075, 9.32, 0.15);
+        frame(&mut stone, 0., side * 4.71, 0.065, 1.29, 0.10, 0.17);
     }
+    for (u, v) in [(0., 1.), (1., 1.), (1., 0.), (0., 0.)] {
+        inscription.verts.push(Vertex {
+            pos: at((u - 0.5) * 1.16, (0.5 - v) * 9.32, 0.035).to_array(),
+            normal: n.to_array(),
+            tangent: t.extend(-1.).to_array(),
+            uv: [u, v],
+        });
+    }
+    inscription.indices.extend_from_slice(&[0, 1, 2, 0, 2, 3]);
 
     // Per-part UV repeat: the limestone shaft is a 1.5 m ashlar module, the rib
     // slots a tighter 0.9 m sheet so the jambs keep their own grain, and the
@@ -2458,7 +2482,7 @@ pub fn monument_meshes() -> Vec<PropMesh> {
             "cq_lamp_enamel",
             0.34,
             0.0,
-            Vec3::new(1.36, 1.35, 1.28),
+            Vec3::new(0.91, 0.89, 0.82),
             false,
         ),
         PropMesh::textured(ink, "cq_apple_metal", 0.46, 0.30, Vec3::splat(0.12), false),
@@ -2471,6 +2495,7 @@ pub fn monument_meshes() -> Vec<PropMesh> {
             Vec3::new(1.10, 1.14, 1.08),
             false,
         ),
+        PropMesh::textured(inscription, "cq_inscription", 0.70, 0., Vec3::ONE, false),
         // Slim spike and finial.
         PropMesh::textured(
             spike,
@@ -5914,12 +5939,41 @@ mod tests {
     }
 
     #[test]
+    fn inscription_faces_the_plaza_and_reads_top_down() {
+        let parts = monument_meshes();
+        let panel = parts
+            .iter()
+            .find(|p| p.texture == Some("cq_inscription"))
+            .unwrap();
+        let v = &panel.mesh.verts;
+        assert_eq!(v.len(), 4);
+        let normal = Vec3::from(v[0].normal);
+        assert!(normal.dot((Vec3::X + Vec3::Z).normalize()) > 0.99);
+        let dial = parts
+            .iter()
+            .find(|p| p.texture == Some("cq_lamp_enamel"))
+            .unwrap();
+        assert!(
+            dial.mesh
+                .verts
+                .iter()
+                .any(|v| Vec3::from(v.normal).dot(normal) > 0.999)
+        );
+        let right = Vec3::from(v[1].pos) - Vec3::from(v[0].pos);
+        let up = Vec3::from(v[3].pos) - Vec3::from(v[0].pos);
+        assert!(right.dot(Vec3::Y.cross(normal)) > 1.0 && up.y > 9.0);
+        assert_eq!(v[3].uv, [0., 0.]);
+        assert_eq!(v[1].uv, [1., 1.]);
+        assert!((up.length() / right.length() - 8.).abs() < 0.1);
+    }
+
+    #[test]
     fn monument_parts_are_multi_material() {
         let parts = monument_meshes();
         assert_eq!(
             parts.len(),
-            9,
-            "cream stone, granite, rib shadow, clock band, gold, dial, ink, dome, spike"
+            10,
+            "inscription, cream stone, granite, rib shadow, clock band, gold, dial, ink, dome, spike"
         );
         for prop in &parts {
             assert!(!prop.mesh.verts.is_empty() && !prop.mesh.indices.is_empty());
@@ -6047,7 +6101,7 @@ mod tests {
             proud > SHAFT_APOTHEM + 0.15,
             "the corner pilasters reach {proud:.2} m, shaft panel is at {SHAFT_APOTHEM:.2} m"
         );
-        // Four clock faces, one per cardinal elevation.
+        // Four clock faces, a quarter turn apart.
         let gold = parts
             .iter()
             .find(|prop| prop.texture == Some("cq_apple_metal") && prop.metallic > 0.8)

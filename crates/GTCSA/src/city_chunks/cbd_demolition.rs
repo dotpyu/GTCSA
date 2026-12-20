@@ -261,7 +261,7 @@ pub fn for_prop_texture(family: &str) -> Option<CbdDemolition> {
             0.58,
             30.0,
         )),
-        "cq_monument_stone" => Some(tuned(
+        "cq_monument_stone" | "cq_inscription" => Some(tuned(
             "monument_stone",
             MaterialKind::Stone,
             SurfaceDamageStyle::ChipAndBreach,
