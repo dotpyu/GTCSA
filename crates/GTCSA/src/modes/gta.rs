@@ -3028,10 +3028,17 @@ impl GtaState {
 
     /// One fixed step of the van: waypoint follow, paused beats, proximity
     /// ambush, heat-clear escape and escort pruning.
+    ///
+    /// `player_move` is the world-space direction the player is steering with
+    /// input this step (zero when idle). The proximity ambush only trips when
+    /// the player deliberately walks at the van, so a van driving its own route
+    /// past a player who is standing still — or being shoved around — never
+    /// raises their wanted heat.
     pub fn tick_transport(
         &mut self,
         dt: f32,
         player_pos: [f32; 3],
+        player_move: [f32; 3],
         obstacle: Option<f32>,
     ) -> Vec<GtaEvent> {
         let mut events = Vec::new();
@@ -3048,15 +3055,24 @@ impl GtaState {
         };
         if transport.phase == TransportPhase::EnRoute && !transport.demo_hold {
             let player = Vec3::from(player_pos);
-            let distance = player.distance(Vec3::from(transport.pos));
-            if distance > GTA_TRANSPORT_AMBUSH_RADIUS + 1.0 {
-                if let Some(transport) = self.transport.as_mut() {
-                    transport.ambush_armed = true;
-                }
+            let van = Vec3::from(transport.pos);
+            let distance = player.distance(van);
+            // The ambush is a player crime, so it only trips when the player
+            // *deliberately* walks at the van. We gate on the movement the player
+            // is actually driving with input (`player_move`), never on raw
+            // position change: a player standing still jitters a few millimetres
+            // per step and gets shoved by crowds and the van itself, and the van
+            // driving its own route past them must hand out no wanted level.
+            let move_dir = Vec3::from(player_move);
+            let to_van = van - player;
+            let approaching = move_dir.length_squared() > 1e-6
+                && to_van.length_squared() > 1e-6
+                && move_dir.normalize().dot(to_van.normalize()) > 0.25;
+            let armed = distance > GTA_TRANSPORT_AMBUSH_RADIUS + 1.0 || transport.ambush_armed;
+            if let Some(transport) = self.transport.as_mut() {
+                transport.ambush_armed = armed;
             }
-            if distance <= GTA_TRANSPORT_AMBUSH_RADIUS
-                && self.transport.as_ref().is_some_and(|t| t.ambush_armed)
-            {
+            if armed && distance <= GTA_TRANSPORT_AMBUSH_RADIUS && approaching {
                 events.extend(self.ambush_transport());
             }
         }
@@ -4925,7 +4941,7 @@ mod tests {
         let mut last_beat = 0;
         let mut saw_drop_off = false;
         for _ in 0..2_000 {
-            city.tick_transport(0.05, far, None);
+            city.tick_transport(0.05, far, [0.0, 0.0, 0.0], None);
             let transport = city.transport().expect("transport");
             assert!(transport.beat >= last_beat, "beat order is monotonic");
             last_beat = transport.beat;
@@ -4969,15 +4985,17 @@ mod tests {
         let pos = city.transport().expect("transport").pos;
         // Standing inside the radius at spawn does not trip the ambush; the
         // player has to leave the radius first (spawn is 6 m from the depot).
-        let inside = city.tick_transport(0.016, [pos[0] + 2.0, pos[1], pos[2]], None);
+        let inside = city.tick_transport(0.016, [pos[0] + 2.0, pos[1], pos[2]], [0.0, 0.0, 0.0], None);
         assert!(
             !inside
                 .iter()
                 .any(|event| matches!(event, GtaEvent::TransportAmbushed { .. })),
             "spawning inside the route radius must not insta-trip the ambush"
         );
-        city.tick_transport(0.016, [pos[0] + 40.0, pos[1], pos[2]], None);
-        let events = city.tick_transport(0.016, [pos[0] + 2.0, pos[1], pos[2]], None);
+        city.tick_transport(0.016, [pos[0] + 40.0, pos[1], pos[2]], [1.0, 0.0, 0.0], None);
+        // Walking back in *deliberately* (input toward the van) trips it.
+        let events =
+            city.tick_transport(0.016, [pos[0] + 2.0, pos[1], pos[2]], [-1.0, 0.0, 0.0], None);
         assert!(events.iter().any(|event| matches!(
             event,
             GtaEvent::TransportAmbushed {
@@ -5000,6 +5018,39 @@ mod tests {
             city.transport_escorts_alive(),
             u32::from(GTA_TRANSPORT_ESCORT_SIZE)
         );
+    }
+
+    #[test]
+    fn van_driving_past_an_idle_player_does_not_raise_wanted_heat() {
+        // Regression: the van's ambient route crosses the player's spawn, so a
+        // stationary player used to be handed a wanted level the moment the van
+        // rolled into range. The ambush is a player crime and must only trip
+        // when the player steers into the van.
+        let mut city = GtaState::new();
+        assert!(city.spawn_transport());
+        let start = city.transport().expect("transport").pos;
+        // Player parks well outside the radius, so the ambush arms.
+        let far = [start[0] + 40.0, start[1], start[2]];
+        city.tick_transport(0.016, far, [0.0, 0.0, 0.0], None);
+        assert!(city.transport().expect("transport").ambush_armed);
+        // The van (not the player) closes the gap: park it 10 m from a player
+        // who is standing still, then shove that player toward the van. Without
+        // steering input the ambush must never trip.
+        let van_x = start[0] + 12.0;
+        let mut player = [van_x + 10.0, start[1], start[2]];
+        city.transport_mut().expect("transport").pos = [van_x, start[1], start[2]];
+        for _ in 0..8 {
+            player[0] -= 0.4; // shoved toward the van, but the player is not steering
+            let events = city.tick_transport(0.016, player, [0.0, 0.0, 0.0], None);
+            assert!(
+                !events
+                    .iter()
+                    .any(|event| matches!(event, GtaEvent::TransportAmbushed { .. })),
+                "the van driving to an idle player must not trip the ambush"
+            );
+        }
+        assert_eq!(city.transport().expect("transport").phase, TransportPhase::EnRoute);
+        assert_eq!(city.wanted.stars(), 0, "no wanted level without player action");
     }
 
     #[test]
@@ -5097,7 +5148,7 @@ mod tests {
             .expect("escort");
         assert!(city.cohort(escort).is_some());
         city.wanted.set_stars(0);
-        let events = city.tick_transport(2.0, [400.0, 0.0, 400.0], None);
+        let events = city.tick_transport(2.0, [400.0, 0.0, 400.0], [0.0, 0.0, 0.0], None);
         assert!(events.contains(&GtaEvent::TransportEscaped));
         let transport = city.transport().expect("transport");
         assert_eq!(transport.phase, TransportPhase::Escaped);

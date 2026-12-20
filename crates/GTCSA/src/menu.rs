@@ -422,7 +422,7 @@ impl SplashMenu {
                 self.mode_index = 0;
                 MenuAction::None
             }
-            SplashItem::Map => MenuAction::None,
+            SplashItem::Map => MenuAction::StartSinglePlayer(self.selected_single_mode()),
             SplashItem::Multiplayer => MenuAction::OpenMultiplayer,
             SplashItem::Settings => {
                 self.screen = SplashScreen::Settings;

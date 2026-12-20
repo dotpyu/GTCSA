@@ -237,6 +237,10 @@ struct GameApp {
     prev_fire_down: bool,
     queued_fire_click: bool,
     window_focused: bool,
+    /// World-space direction the player is steering with movement input this
+    /// step (zero when idle). Read by the GTA rules so a van driving past a
+    /// player who is standing still never trips the transport ambush.
+    player_move_dir: Vec3,
     ambient_neon_timer: f32,
     ambient_skytrain_timer: f32,
     screenshot_path: Option<String>,
@@ -1221,6 +1225,7 @@ impl GameApp {
             prev_fire_down: false,
             queued_fire_click: false,
             window_focused: true,
+            player_move_dir: Vec3::ZERO,
             ambient_neon_timer: 8.0,
             ambient_skytrain_timer: 18.0,
             screenshot_path,
@@ -4570,10 +4575,11 @@ impl GameApp {
         // Phase 4b: drive the armoured van along its lane route with pure
         // pursuit, arming the ambush on proximity and spawning escorts.
         let obstacle = self.gta_transport_obstacle();
+        let move_dir = self.player_move_dir.to_array();
         let transport_events = self
             .mode_state
             .gta_mut()
-            .map(|gta| gta.tick_transport(dt, [pos.x, pos.y, pos.z], obstacle))
+            .map(|gta| gta.tick_transport(dt, [pos.x, pos.y, pos.z], move_dir, obstacle))
             .unwrap_or_default();
         self.apply_gta_events(transport_events);
         self.sync_gta_transport_escorts();
@@ -6244,6 +6250,10 @@ impl GameApp {
         // exception in the move_shape filter and the hull pass.
         self.player.controller.occupied_vehicle = self.vehicles.driven;
         let stepped = self.player.controller.step(&self.physics, move_in, sim_dt);
+        // Record the direction the player is steering with input for the GTA
+        // transport ambush: the van driving past a player who is standing still
+        // (or being shoved) must not raise their wanted heat.
+        self.player_move_dir = wish;
         if self.player.controller.pos.y < -15.0 {
             self.player.controller.pos = map.spawn_ct;
             self.player.controller.vel = Vec3::ZERO;

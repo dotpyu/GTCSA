@@ -102,7 +102,7 @@ fn fs_grade(in: VsOut) -> @location(0) vec4<f32> {
             smoothstep(0.10, 0.85, l)
         );
         rgb *= mix(vec3<f32>(1.0), tint, 0.60);
-        rgb = mix(vec3<f32>(luma(rgb)), rgb, 1.03);
+        rgb = mix(vec3<f32>(luma(rgb)), rgb, 0.90);
         rgb = mix(rgb, smoothstep(vec3<f32>(0.0), vec3<f32>(1.0), rgb), 0.04);
         let d_center = length(in.uv - vec2<f32>(0.5));
         rgb *= 1.0 - smoothstep(0.45, 0.95, d_center) * 0.14;

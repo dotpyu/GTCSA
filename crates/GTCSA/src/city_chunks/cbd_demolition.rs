@@ -61,9 +61,9 @@ fn tuned(
     // policy demands a crater it can actually show.
     let effect_radius = match style {
         SurfaceDamageStyle::Shatter => 0.0,
-        SurfaceDamageStyle::Crumble => 0.24,
-        SurfaceDamageStyle::ChipAndBreach => 0.28,
-        SurfaceDamageStyle::DentAndSpark => 0.20,
+        SurfaceDamageStyle::Crumble => 0.40,
+        SurfaceDamageStyle::ChipAndBreach => 0.44,
+        SurfaceDamageStyle::DentAndSpark => 0.30,
         SurfaceDamageStyle::Splinter | SurfaceDamageStyle::Organic => 0.0,
     };
     CbdDemolition {
@@ -106,7 +106,7 @@ pub fn for_facade_family(family: &str) -> CbdDemolition {
             MaterialKind::Stone,
             SurfaceDamageStyle::ChipAndBreach,
             0.78,
-            88.0,
+            48.0,
         ),
         // Stone-clad department store / 1990s CBD block.
         "cq_stone_department" => tuned(
@@ -114,7 +114,7 @@ pub fn for_facade_family(family: &str) -> CbdDemolition {
             MaterialKind::Stone,
             SurfaceDamageStyle::ChipAndBreach,
             0.70,
-            96.0,
+            52.0,
         ),
         // Stone-fin tower (金渝 / 复星 class).
         "cq_fin_tower" => tuned(
@@ -122,7 +122,7 @@ pub fn for_facade_family(family: &str) -> CbdDemolition {
             MaterialKind::Stone,
             SurfaceDamageStyle::ChipAndBreach,
             0.85,
-            110.0,
+            60.0,
         ),
         // Board-formed concrete service block or shear core.
         "cq_board_concrete" => tuned(
@@ -130,7 +130,7 @@ pub fn for_facade_family(family: &str) -> CbdDemolition {
             MaterialKind::Concrete,
             SurfaceDamageStyle::Crumble,
             0.90,
-            95.0,
+            50.0,
         ),
         // Grey panel mid-rise with punched windows.
         "cq_panel_midrise" => tuned(
@@ -138,7 +138,7 @@ pub fn for_facade_family(family: &str) -> CbdDemolition {
             MaterialKind::Concrete,
             SurfaceDamageStyle::Crumble,
             0.95,
-            105.0,
+            55.0,
         ),
         // Slot 7 is the same 4.2 m retail band the podium batches carry.
         "cq_podium_frontage" => for_podium(),
@@ -156,7 +156,7 @@ pub fn for_facade_family(family: &str) -> CbdDemolition {
             MaterialKind::Concrete,
             SurfaceDamageStyle::Crumble,
             0.95,
-            105.0,
+            55.0,
         ),
     }
 }
@@ -169,7 +169,7 @@ pub fn for_podium() -> CbdDemolition {
         MaterialKind::Stone,
         SurfaceDamageStyle::ChipAndBreach,
         0.62,
-        80.0,
+        44.0,
     )
 }
 
@@ -199,7 +199,7 @@ pub fn for_prop_texture(family: &str) -> Option<CbdDemolition> {
             MaterialKind::Metal,
             SurfaceDamageStyle::DentAndSpark,
             0.55,
-            42.0,
+            24.0,
         )),
         // Weathered copper dome: a sheet-metal shell over the gallery, so it
         // takes sustained fire to open.
@@ -208,7 +208,7 @@ pub fn for_prop_texture(family: &str) -> Option<CbdDemolition> {
             MaterialKind::Metal,
             SurfaceDamageStyle::ChipAndBreach,
             0.72,
-            68.0,
+            40.0,
         )),
         // Slim spike: a thin finial, so a few rounds snap it off.
         "cq_monument_spike" => Some(tuned(
