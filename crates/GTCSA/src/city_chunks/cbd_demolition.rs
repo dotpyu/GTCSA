@@ -238,7 +238,9 @@ pub fn for_prop_texture(family: &str) -> Option<CbdDemolition> {
     }
     match family {
         // Curtain glass, shopfront panels and the mall shell shatter together.
-        "cq_apple_glass" => Some(curtain_glass("glass_storefront", 0.20, 8.0)),
+        "cq_apple_glass" | "cq_retail" | "cq_retail_glass" => {
+            Some(curtain_glass("glass_storefront", 0.20, 8.0))
+        }
         // Stone, granite and terracotta dressing chip and breach under a short
         // sustained burst; these are surface meshes, not structural cores. The
         // lamp plinths and planter walls are plaza granite, so a shot into the
@@ -338,7 +340,7 @@ pub fn for_prop_texture(family: &str) -> Option<CbdDemolition> {
         "cq_lamp_enamel" => Some(curtain_glass("lamp_shade_glass", 0.20, 8.0)),
         // Landscaping takes localized organic/splinter damage without treating
         // the plaza ground itself as destructible geometry.
-        "cq_plaza_hedge" => Some(tuned(
+        "cq_plaza_hedge" | "cq_petals" => Some(tuned(
             "hedge",
             MaterialKind::Wood,
             SurfaceDamageStyle::Organic,
@@ -352,7 +354,7 @@ pub fn for_prop_texture(family: &str) -> Option<CbdDemolition> {
             0.52,
             28.0,
         )),
-        "cq_tree_foliage" => Some(tuned(
+        "cq_tree_foliage" | "cq_leaf_spray" => Some(tuned(
             "tree_foliage",
             MaterialKind::Wood,
             SurfaceDamageStyle::Organic,
@@ -911,8 +913,7 @@ mod tests {
             );
             registered += 1;
         }
-        assert!(props.iter().any(|prop| prop.mesh.indices.is_empty()));
-        assert!(registered > 0);
+        assert_eq!(registered as usize, props.len(), "empty landmark draw");
     }
 
     #[test]

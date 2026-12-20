@@ -3277,7 +3277,7 @@ pub const PAVING_SLAB_U_M: f32 = 2.20;
 pub const PAVING_SLAB_V_M: f32 = 1.40;
 /// Joint gap between slabs. The plaza deck plate is the joint bed, so the lines
 /// read as recessed shadows instead of a painted grid.
-pub const PAVING_JOINT_M: f32 = 0.045;
+pub const PAVING_JOINT_M: f32 = 0.012;
 /// Slab top above the plaza deck. The player still walks on the deck plate, so
 /// this is the lip of real stone rather than a second floor.
 const PAVING_LIFT_M: f32 = 0.018;
@@ -3602,6 +3602,53 @@ pub fn street_parts(ground: f32) -> Vec<PropMesh> {
             ground,
         );
     }
+    // Paired slatted benches beside the lamps, outside the main crossing.
+    for k in 0..LAMP_COUNT {
+        let a = TAU * k as f32 / LAMP_COUNT as f32 + TAU / 16.0;
+        let n = Vec2::new(a.cos(), a.sin());
+        let t = Vec2::new(-n.y, n.x);
+        for side in [-1., 1.] {
+            let centre = Vec2::new(MONUMENT_X, MONUMENT_Z) + n * LAMP_RING_R_M + t * side * 2.4;
+            if (PIT_X0 - 2.0..PIT_X1 + 2.0).contains(&centre.x)
+                && (PIT_Z0 - 2.0..PIT_Z1 + 2.0).contains(&centre.y)
+            {
+                continue;
+            }
+            for x in [-0.84, 0.84] {
+                let p = centre + t * x;
+                yaw_box(&mut stone, p.x, p.y, ground, ground + 0.41, 0.12, 0.29, a);
+                let p = p + n * 0.28;
+                yaw_box(
+                    &mut iron,
+                    p.x,
+                    p.y,
+                    ground + 0.35,
+                    ground + 0.92,
+                    0.045,
+                    0.045,
+                    a,
+                );
+            }
+            for i in 0..5 {
+                let p = centre + n * (i as f32 * 0.11 - 0.22);
+                yaw_box(
+                    &mut iron,
+                    p.x,
+                    p.y,
+                    ground + 0.41,
+                    ground + 0.47,
+                    1.10,
+                    0.048,
+                    a,
+                );
+            }
+            for i in 0..3 {
+                let p = centre + n * 0.22;
+                let y = ground + 0.59 + i as f32 * 0.12;
+                yaw_box(&mut iron, p.x, p.y, y, y + 0.10, 1.10, 0.024, a);
+            }
+        }
+    }
     let mut out = Vec::new();
     for (mut mesh, tile, rough, metallic, tint, family) in [
         (
@@ -3688,11 +3735,25 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
         MONUMENT_X,
         MONUMENT_Z,
         17.2,
-        23.6,
+        18.5,
         deck + PAVING_LIFT_M + 0.008,
         72,
         true,
     );
+
+    // Twin charcoal granite inlays frame the narrow brick course.
+    for (inner, outer) in [(16.92, 17.2), (18.5, 18.78)] {
+        prop_annulus(
+            &mut perimeter,
+            MONUMENT_X,
+            MONUMENT_Z,
+            inner,
+            outer,
+            deck + PAVING_LIFT_M + 0.008,
+            72,
+            true,
+        );
+    }
 
     // Planted band with four stair openings (E / S / W / N).
     let band_inner = 12.0;
@@ -3769,6 +3830,7 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
         }
     }
 
+    let beds = crate::city_chunks::foliage_cq::flower_beds(band_top, band_inner, band_outer, gap);
     // Trees, shrubs and planters live in `foliage_cq` (v0.2.8 foliage pass).
     // Street furniture and paving are built by their own functions: the
     // chandelier lamps replaced the old five-globe clusters, and the slab
@@ -3842,6 +3904,7 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
     let mut props = Vec::new();
     props.append(&mut paving);
     props.append(&mut street);
+    props.extend(beds);
     props.extend([
         PropMesh::textured(
             perimeter,
@@ -3852,14 +3915,13 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
             false,
         )
         .no_shadow(),
-        // The ring and the planted band are uplit in the night reference, so
-        // both carry a light emissive tint (> 1.4) instead of pure albedo.
+        // Muted brick inlay between the two granite courses.
         PropMesh::textured(
             ring,
             "cq_plaza_terracotta",
             0.82,
             0.0,
-            Vec3::new(1.32, 0.94, 0.82),
+            Vec3::new(0.78, 0.92, 1.0),
             false,
         )
         .no_shadow(),
@@ -3876,7 +3938,7 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
             "cq_plaza_hedge",
             0.86,
             0.0,
-            Vec3::new(1.18, 1.38, 1.12),
+            Vec3::new(0.60, 0.64, 0.52),
             false,
         )
         .no_shadow(),
@@ -4417,6 +4479,8 @@ fn facade_dressing() -> Vec<PropMesh> {
     ]
 }
 
+mod retail;
+
 /// Every second-city prop draw: the monument parts first, then the plaza and
 /// the Apple Store.
 pub fn landmark_props() -> Vec<PropMesh> {
@@ -4426,6 +4490,7 @@ pub fn landmark_props() -> Vec<PropMesh> {
     out.extend(apple_store(deck));
     out.extend(plaza_props(deck));
     out.extend(facade_dressing());
+    out.extend(retail::frontages());
     out
 }
 
