@@ -2,6 +2,91 @@
 
 All notable changes to GTCSA. Dates are the integration dates recorded in the repository.
 
+## v0.2.8 — Atmosphere, streetscape and cream massing
+
+Prepared as version **0.2.8**: `Cargo.toml` and all five workspace members in `Cargo.lock` read
+`0.2.8`. Six workstreams integrate on `ac4c75f`: atmosphere `1ed2b73`, street props `5d6794c`,
+foliage `7c1a48b`, cream buildings `8dd6cea` and the menu test fix `d58f9e9`. The annotated tag
+`v0.2.8` and its GitHub Release are cut on the final commit; the full gate (`tools/gate_full.sh`)
+runs on that commit and the live suite is pinned at **923 passing, 1 ignored, 924 discovered**.
+
+### Atmosphere
+
+- **Time-of-day fog.** The sunset look is no longer a set of hardcoded constants. `weather` owns
+  a `FogLook` table with `fog_look(hour)` and `post` owns `GradeLook` with `grade_look(hour)`;
+  both blend day / sunset / night presets through the same time-of-day weights, so fog and grade
+  can never disagree about the hour. New frame uniforms carry extinction, height falloff, the HG
+  phase, sun gain and warm/cool in-scatter tints. The froxel pass marches up to a quality-scaled
+  distance (24 steps x 7.5 m at standard instead of a 64 m stub), keeps near-field clarity and
+  stops veiling the sky dome twice. `pbr.wgsl` aerial perspective takes its tint from the same
+  table, shifting from cool shadow-side in-scatter to warm sunlit haze with distance.
+- **Sunset godrays.** A new quarter-res `sun_shafts` pass walks the depth buffer toward the sun's
+  screen position, so a tower crossing the path cuts the streak behind it; the CSM cascades only
+  reach 95 m and never could. 16 taps at standard, disabled on the performance preset. The sky
+  gains an HDR sun disc with a tight halo (grade-preset gated, off at night) plus two analytic
+  flare ghosts, picked up by the existing bloom/streak chain with no extra pass.
+- **Grade presets.** Day, sunset and night differ only in contrast, split toning, black lift,
+  bloom gain and sun-disk gain. The v0.2.x desaturation hotfix stays fixed: every preset pins
+  `GRADE_SATURATION = 0.90` and a test asserts it, and haze tints stay muted so warmth comes from
+  hue rather than chroma.
+- `--pass-costs` requests `TIMESTAMP_QUERY` when the adapter offers it and prints per-pass GPU
+  milliseconds from the capture path; it stays off by default, so gameplay pays nothing.
+
+### Chongqing CBD streetscape
+
+- **Chandelier lamps.** The old five-globe clusters on the 27 m ring are replaced by
+  `街灯` chandelier lamps: a granite plinth, a dark cast-iron post, four curved wrought-iron arms
+  and five bell-shaped lantern shades (four on the arms, one at the crown), up to 4.55 m of
+  finial. Iron, bell glass and plinth are separate surface families, so a burst resolves through
+  the same material-keyed demolition policies as the rest of the square.
+- **Slab paving.** The flat diagonal band grid gives way to large 2.2 x 1.4 m granite slabs laid
+  in their own builder across light, course and border tones, 8 mm below the terracotta ring so
+  the inlay stays visible, with the planted band and its four stair openings unchanged.
+- **Monument reproportion.** 解放碑 is pulled back to the reference silhouette: the 3.1 m open
+  eight-post gallery roof is gone, the clock band sits directly under a two-step crown moulding,
+  the dome is a squat bell (about 1.15x its radius) growing out of that moulding, and the plinth
+  and stepped base follow the slimmer shaft. The spike still tops out at
+  `MONUMENT_HEIGHT_M`, and the clock faces keep their cardinal placement.
+- **Foliage rebuild.** Trees, shrubs and planters move into `city_chunks::foliage_cq`: three tree
+  species (narrow and broad canopies), shrub beds and planters, with new `cq_planter_stone` and
+  `cq_tree_foliage_broad` texture sets and a regenerated procedural manifest. `geography_cq`
+  keeps a single hook in `plaza_props`, so the planting and the prop pass no longer edit the same
+  block.
+
+### Cream massing
+
+- **Rounded ring extrusion.** `push_parcel` is now a ring extrusion instead of four walls and a
+  roof quad. The parcel rectangle runs through `massing_proto`'s existing
+  `round_convex_corners` solver (no second rounding implementation), with a radius of
+  0.09 x the short side clamped to 0.45-2.6 m, 2-4 segments per corner and re-rounding on every
+  setback tier. UVs follow a cumulative perimeter station so the chamfer shares one continuous
+  facade band. Footprints, heights, lot ids and colliders are untouched; the ring stays inside
+  the parcel rectangle and the highest vertex stays at the roof cap.
+- **Cream facade family.** The 11 facade slots keep their 1:1 `BuildingType::family()` mapping and
+  now fall back to warm off-white / cream / sand at roughness 0.80-0.90 and metallic 0.
+  `HkBatchDraw` carries the family tone and `HkCityMap::draw` submits it with `snow_weight = 2.0`
+  as the cream look flag; Hong Kong keeps tint `ONE`, snow `0.0`, so its shading is unchanged.
+- **`pbr.wgsl`.** The flag softens normals 35 % toward the geometric normal, remaps the facade
+  pack's luminance into the family tone, floors roughness at 0.82, forces metallic to 0, adds
+  wrap-lit diffuse with dimmed specular, a warm silhouette rim and skips procedural grime on
+  cream surfaces.
+- Destruction is structurally unchanged: the rounded shells are the same live `high_batches`
+  registered as demolition batches, with only the geometry generator replaced.
+
+### Fixes
+
+- **Menu shortcut test.** `menu::tests::digit_shortcuts_select_and_activate_entries` now asserts
+  that the MAP digit launches the selected mode instead of passing on a no-op. It was the one
+  pre-existing failure on `ac4c75f` and is the reason the suite is fully green here.
+
+### Gates
+
+- `cargo test --workspace`: **923 passed, 0 failed, 1 ignored, 924 discovered** (the ignore is the
+  census regeneration test). `BASE_PASSING` / `BASE_DISCOVERED` in `tools/gate_full.sh` and the
+  denominators in `tools/gate_quick.sh` / `tools/gate_quick_tests.txt` are re-pinned to those
+  totals in this commit.
+- `cargo fmt --all` is clean, including the pre-existing drift in `modes/gta.rs`.
+
 ## v0.2.7 — Five detailed districts and a parcelized city
 
 Prepared as version **0.2.7**: `Cargo.toml` and every workspace member in `Cargo.lock` read

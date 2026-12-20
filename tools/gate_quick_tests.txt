@@ -16,20 +16,21 @@
 #
 # Nothing here deletes, renames or ignores a test. `cargo test --workspace`
 # stays the release gate; this file only picks a subset for the iteration loop.
-# Live suite after the v0.2.7 release tree: 852 tests discovered, 851 passing,
+# Live suite after the v0.2.8 release tree: 924 tests discovered, 923 passing,
 # 1 ignored (the census regeneration test
-# `city_chunks::slice_build::tests::regenerate_city_census`). The +85 over the
-# v0.2.6 baseline of 766/1/767 come from the D1-D5 district frontage/door
-# suites, the street-section retirement and far-ground tests, the parcelized
-# generator slice census, the host-stable confinement test, and the former V
-# repro harness `vehicles::registry::tests::v_repro_visible_vehicle_frame`,
-# which now asserts its structural invariants. The district/gta_persist tests
-# stay absorbed by existing rows, so the selection needs no new row.
+# `city_chunks::slice_build::tests::regenerate_city_census`). The +72 over the
+# v0.2.7 baseline of 851/1/852 come from the v0.2.8 workstreams: the atmosphere
+# fog/grade preset tables and their pinned-saturation assertion, the foliage
+# module rebuild, the street-prop pass (chandelier lamps, slab paving, the
+# reproportioned monument) and the cream rounded-footprint massing; the menu
+# digit-shortcut fix repairs an existing test instead of adding one. The
+# district/gta_persist tests stay absorbed by existing rows, so the selection
+# needs no new row.
 # tools/gate_full.sh asserts those totals exactly, so this header cannot drift
 # away from the suite again. Rationale and the deferred list live in
 # docs/gate-test-selection.md.
 #
-# Curation budget: the rows below select 237 tests, 27.8% of the 851-test live
+# Curation budget: the rows below select 237 tests, 25.7% of the 923-test live
 # suite. The `city_chunks::district_plan::tests::` row carries the four W1
 # district-compilation tests (28 + 4 = 32), so it was lifted from 28 to 32, and
 # `gta_persist::tests::` carries W4's migration test (2 + 1 = 3); SELECTION_TOTAL

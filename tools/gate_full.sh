@@ -67,20 +67,19 @@ PYTHON="${PYTHON:-python3}"
 OUT_DIR="${GTCSA_GATE_OUT:-${TMPDIR:-/tmp}/gtcsa-gate-full}"
 
 # The live suite on this tree, measured with `cargo test --workspace` on the
-# v0.2.7 release tree (f26e547 plus the release-prep test fixes): 851 pass, 1 is
-# `#[ignore]`d, 852 are discovered. The v0.2.6 baseline was 766/1/767; the +85
-# come from the D1-D5 district frontage/door suites, the street-section
-# retirement and far-ground tests, the parcelized generator slice census, the
-# host-stable confinement test, and the former V repro harness
-# (`vehicles::registry::tests::v_repro_visible_vehicle_frame`), which now
-# asserts its structural invariants instead of hiding behind `#[ignore]`. The
+# v0.2.8 release tree: 923 pass, 1 is `#[ignore]`d, 924 are discovered. The
+# v0.2.7 baseline was 851/1/852; the +72 come from the v0.2.8 workstreams:
+# the atmosphere pass (fog/grade preset tables and the pinned saturation
+# assertion), the foliage module rebuild, the street-prop pass (chandelier
+# lamps, slab paving, monument) and the cream rounded-footprint massing. The
+# menu digit-shortcut fix repairs an existing test instead of adding one. The
 # census regeneration test is the only remaining ignore. The assertion
 # below is exact in both directions: a smaller suite means tests were deleted, a
 # larger one means this baseline and the denominator in tools/gate_quick_tests.txt
 # must be raised in the same commit.
-BASE_PASSING=851
+BASE_PASSING=923
 BASE_IGNORED=1
-BASE_DISCOVERED=852
+BASE_DISCOVERED=924
 
 KEEP_GOING=0
 LIST_ONLY=0

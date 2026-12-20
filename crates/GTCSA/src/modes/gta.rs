@@ -4985,17 +4985,27 @@ mod tests {
         let pos = city.transport().expect("transport").pos;
         // Standing inside the radius at spawn does not trip the ambush; the
         // player has to leave the radius first (spawn is 6 m from the depot).
-        let inside = city.tick_transport(0.016, [pos[0] + 2.0, pos[1], pos[2]], [0.0, 0.0, 0.0], None);
+        let inside =
+            city.tick_transport(0.016, [pos[0] + 2.0, pos[1], pos[2]], [0.0, 0.0, 0.0], None);
         assert!(
             !inside
                 .iter()
                 .any(|event| matches!(event, GtaEvent::TransportAmbushed { .. })),
             "spawning inside the route radius must not insta-trip the ambush"
         );
-        city.tick_transport(0.016, [pos[0] + 40.0, pos[1], pos[2]], [1.0, 0.0, 0.0], None);
+        city.tick_transport(
+            0.016,
+            [pos[0] + 40.0, pos[1], pos[2]],
+            [1.0, 0.0, 0.0],
+            None,
+        );
         // Walking back in *deliberately* (input toward the van) trips it.
-        let events =
-            city.tick_transport(0.016, [pos[0] + 2.0, pos[1], pos[2]], [-1.0, 0.0, 0.0], None);
+        let events = city.tick_transport(
+            0.016,
+            [pos[0] + 2.0, pos[1], pos[2]],
+            [-1.0, 0.0, 0.0],
+            None,
+        );
         assert!(events.iter().any(|event| matches!(
             event,
             GtaEvent::TransportAmbushed {
@@ -5049,8 +5059,15 @@ mod tests {
                 "the van driving to an idle player must not trip the ambush"
             );
         }
-        assert_eq!(city.transport().expect("transport").phase, TransportPhase::EnRoute);
-        assert_eq!(city.wanted.stars(), 0, "no wanted level without player action");
+        assert_eq!(
+            city.transport().expect("transport").phase,
+            TransportPhase::EnRoute
+        );
+        assert_eq!(
+            city.wanted.stars(),
+            0,
+            "no wanted level without player action"
+        );
     }
 
     #[test]
