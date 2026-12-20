@@ -53,6 +53,13 @@ PROC_FAMILIES = [
     "cq_tree_foliage",
     "cq_plaza_hedge",
     "cq_lamp_enamel",
+    "cq_glass_tower_teal",
+    "cq_glass_tower_bronze",
+    "cq_podium_facets",
+    "cq_metal_column",
+    "cq_monument_band",
+    "cq_monument_dome",
+    "cq_monument_spike",
 ]
 
 
@@ -404,6 +411,224 @@ def lamp_enamel() -> None:
     )
 
 
+def glass_curtain(
+    name: str,
+    panel: tuple[int, int, int],
+    reflection: tuple[int, int, int],
+    spandrel: tuple[int, int, int],
+    rough: float,
+    metal: float,
+    seed: int,
+    columns: int = 8,
+    rows: int = 8,
+) -> None:
+    """Reflective curtain wall: glass panels, dark mullions, spandrel bands.
+
+    The slice shades its facades as opaque glazing, so the sky reflection is
+    painted into the albedo instead of relying on an alpha channel; the ARM map
+    carries the low roughness and high metalness that make the tower read as
+    glass rather than painted concrete.
+    """
+    size = SIZE
+    rng = random.Random(seed)
+    image = Image.new("RGB", (size, size), (30, 34, 36))
+    pixels = image.load()
+    height = [0.5] * (size * size)
+    cw = size // columns
+    ch = size // rows
+    for y in range(size):
+        for x in range(size):
+            cx = x % cw
+            cy = y % ch
+            if cx < 3 or cy < 4:
+                pixels[x, y] = (26, 30, 32)
+                height[y * size + x] = 0.15
+                continue
+            if cy > ch - 12:
+                shade = rng.randint(-6, 6)
+                pixels[x, y] = (
+                    clamp8(spandrel[0] + shade),
+                    clamp8(spandrel[1] + shade),
+                    clamp8(spandrel[2] + shade),
+                )
+                height[y * size + x] = 0.35
+                continue
+            row = (y // ch) / rows
+            band = math.sin((cx / cw) * math.pi) * 0.35 + row * 0.55
+            jitter = rng.randint(-5, 5)
+            pixels[x, y] = (
+                clamp8(panel[0] * (1.0 - band) + reflection[0] * band + jitter),
+                clamp8(panel[1] * (1.0 - band) + reflection[1] * band + jitter),
+                clamp8(panel[2] * (1.0 - band) + reflection[2] * band + jitter),
+            )
+            height[y * size + x] = 0.5 + band * 0.05 + jitter / 120.0
+    save_family(
+        name,
+        image,
+        write_normal(height, size, 0.9),
+        write_arm(size, rough, metal, 0.03, seed + 1),
+    )
+
+
+def podium_facets() -> None:
+    """Colourful faceted retail podium: diamond glazing in a dark metal frame.
+
+    One tile is a harlequin field of triangular facets in the 时代广场 podium
+    palette (amber, green, blue, orange, magenta, cream). Every facet is split
+    along its diagonal into two shades, so a flat band still reads as folded
+    glass.
+    """
+    size = SIZE
+    seed = SEED + 111
+    rng = random.Random(seed)
+    palette = [
+        (206, 172, 62),
+        (92, 158, 84),
+        (58, 120, 186),
+        (198, 96, 52),
+        (150, 74, 132),
+        (214, 208, 190),
+    ]
+    cols, rows = 4, 6
+    cw = size // cols
+    ch = size // rows
+    image = Image.new("RGB", (size, size), (22, 24, 26))
+    pixels = image.load()
+    height = [0.5] * (size * size)
+    for y in range(size):
+        for x in range(size):
+            offset = (y // ch % 2) * (cw // 2)
+            xx = (x + offset) % size
+            if xx % cw < 3 or y % ch < 3:
+                pixels[x, y] = (20, 22, 24)
+                height[y * size + x] = 0.1
+                continue
+            tri = 0 if (xx % cw) * ch > (y % ch) * cw else 1
+            idx = ((xx // cw) * 2 + (y // ch) * 5 + tri) % len(palette)
+            base = palette[idx]
+            grad = 0.78 + 0.30 * (xx % cw) / cw
+            jitter = rng.randint(-6, 6)
+            pixels[x, y] = (
+                clamp8(base[0] * grad + jitter),
+                clamp8(base[1] * grad + jitter),
+                clamp8(base[2] * grad + jitter),
+            )
+            height[y * size + x] = 0.55 + tri * 0.08 + jitter / 160.0
+    save_family(
+        "cq_podium_facets",
+        image,
+        write_normal(height, size, 1.6),
+        write_arm(size, 0.26, 0.32, 0.04, seed + 1),
+    )
+
+
+def metal_column() -> None:
+    """Anodized blue-grey metal column: vertical flutes, no emission.
+
+    The plaza's decorative columns are anodized aluminium, not light props: the
+    albedo stays below 1.0 so the PBR tint never reaches the shader's emissive
+    threshold, and the flutes give the shaft a column read from any angle.
+    """
+    size = PROP_SIZE
+    seed = SEED + 121
+    rng = random.Random(seed)
+    image = Image.new("RGB", (size, size), (116, 130, 146))
+    pixels = image.load()
+    height = [0.5] * (size * size)
+    for y in range(size):
+        for x in range(size):
+            flute = math.sin(x * 0.18) * 0.5 + 0.5
+            brush = rng.randint(-6, 6)
+            shade = 142.0 + flute * 30.0 + brush
+            pixels[x, y] = (
+                clamp8(shade * 0.86),
+                clamp8(shade * 0.96),
+                clamp8(shade * 1.10),
+            )
+            height[y * size + x] = 0.35 + flute * 0.4 + brush / 120.0
+    save_family(
+        "cq_metal_column",
+        image,
+        write_normal(height, size, 1.5),
+        write_arm(size, 0.38, 0.85, 0.05, seed + 1),
+    )
+
+
+def monument_band() -> None:
+    """Dark enamel clock band: near-black green panels with fine joints."""
+    size = PROP_SIZE
+    seed = SEED + 131
+    rng = random.Random(seed)
+    image = Image.new("RGB", (size, size), (28, 34, 32))
+    pixels = image.load()
+    height = [0.5] * (size * size)
+    for y in range(size):
+        for x in range(size):
+            joint = x % 64 < 2 or y % 64 < 2
+            shade = 26 + rng.randint(-3, 3)
+            if joint:
+                pixels[x, y] = (16, 20, 19)
+                height[y * size + x] = 0.1
+                continue
+            pixels[x, y] = (clamp8(shade), clamp8(shade + 7), clamp8(shade + 4))
+            height[y * size + x] = 0.5 + rng.uniform(-0.03, 0.03)
+    save_family(
+        "cq_monument_band",
+        image,
+        write_normal(height, size, 0.8),
+        write_arm(size, 0.36, 0.35, 0.03, seed + 1),
+    )
+
+
+def monument_dome() -> None:
+    """Weathered grey-green copper dome: patina panels with vertical seams."""
+    size = PROP_SIZE
+    seed = SEED + 141
+    rng = random.Random(seed)
+    image = Image.new("RGB", (size, size), (104, 122, 110))
+    pixels = image.load()
+    height = [0.5] * (size * size)
+    for y in range(size):
+        for x in range(size):
+            seam = x % 32 < 2
+            patina = math.sin(y * 0.05 + x * 0.02) * 0.5 + 0.5
+            shade = 96 + patina * 18 + rng.randint(-5, 5)
+            if seam:
+                pixels[x, y] = (62, 76, 68)
+                height[y * size + x] = 0.15
+                continue
+            pixels[x, y] = (clamp8(shade * 0.94), clamp8(shade), clamp8(shade * 0.86))
+            height[y * size + x] = 0.45 + patina * 0.12
+    save_family(
+        "cq_monument_dome",
+        image,
+        write_normal(height, size, 1.2),
+        write_arm(size, 0.46, 0.72, 0.05, seed + 1),
+    )
+
+
+def monument_spike() -> None:
+    """Slim grey metal finial/spike: brushed, slightly darker than the dome."""
+    size = PROP_SIZE
+    seed = SEED + 151
+    rng = random.Random(seed)
+    image = Image.new("RGB", (size, size), (104, 108, 110))
+    pixels = image.load()
+    height = [0.5] * (size * size)
+    for y in range(size):
+        for x in range(size):
+            brush = rng.randint(-5, 5)
+            shade = 102.0 + brush + math.sin(x * 0.4) * 3.0
+            pixels[x, y] = (clamp8(shade), clamp8(shade + 4), clamp8(shade + 6))
+            height[y * size + x] = 0.5 + brush / 90.0
+    save_family(
+        "cq_monument_spike",
+        image,
+        write_normal(height, size, 0.7),
+        write_arm(size, 0.32, 0.88, 0.04, seed + 1),
+    )
+
+
 def write_manifest() -> int:
     """Record generator, licence and per-file SHA-256 for the 12 generated packs."""
     families = []
@@ -466,6 +691,32 @@ def main() -> int:
     bark()
     foliage()
     lamp_enamel()
+    # 解放碑 CBD facade library additions: the blue-green and gold/bronze glass
+    # towers that frame the monument, their faceted retail podium, and the
+    # non-emissive metal the plaza columns and the monument crown are made of.
+    glass_curtain(
+        "cq_glass_tower_teal",
+        panel=(38, 82, 84),
+        reflection=(126, 172, 164),
+        spandrel=(30, 58, 58),
+        rough=0.13,
+        metal=0.55,
+        seed=SEED + 101,
+    )
+    glass_curtain(
+        "cq_glass_tower_bronze",
+        panel=(78, 58, 32),
+        reflection=(190, 150, 92),
+        spandrel=(52, 40, 24),
+        rough=0.16,
+        metal=0.62,
+        seed=SEED + 102,
+    )
+    podium_facets()
+    metal_column()
+    monument_band()
+    monument_dome()
+    monument_spike()
     print(f"[cq] wrote {len(PROC_FAMILIES)} procedural texture families to {TEX_ROOT}")
     return write_manifest()
 

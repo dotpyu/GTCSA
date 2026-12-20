@@ -415,6 +415,244 @@
           "sha256": "161b918eff925bac79ade5801e6658ed2c0a1e7fa824b40a255b027d337d32bc"
         }
       }
+    },
+    {
+      "id": "cq_glass_tower_teal",
+      "source": "procedural",
+      "generator": "tools/make_cq_proc_textures.py",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "note": "generated from fixed seeds; no external imagery",
+      "files": {
+        "albedo.jpg": {
+          "bytes": 70019,
+          "sha256": "649b665b4bd0c1f08c1f1709dba7178689f96944433cb26b1c60e5f4a96090e8"
+        },
+        "albedo_low.jpg": {
+          "bytes": 6695,
+          "sha256": "46bcd6292059458531ce2a0e9f3cf71ece96219c39e6553bab1011ed559840a7"
+        },
+        "normal.jpg": {
+          "bytes": 84510,
+          "sha256": "6c13f2f4e9a1a3e6f8a10f81d24cdfcc1da13a161337a1a3c1a6cab260103b5c"
+        },
+        "normal_low.jpg": {
+          "bytes": 4562,
+          "sha256": "dd71e8b0149a644485b48f00829b9c5c71061f4e9919874a5040812fa590e151"
+        },
+        "rough.jpg": {
+          "bytes": 69191,
+          "sha256": "51bac5b9c67c75258eedd2eee76045abf8c44a9abba844ade219a03f78003001"
+        },
+        "rough_low.jpg": {
+          "bytes": 2093,
+          "sha256": "3cb7641d16f4b4f9490aea3205fae1c2058b73d65d38427f73e3ebf64afde41f"
+        }
+      }
+    },
+    {
+      "id": "cq_glass_tower_bronze",
+      "source": "procedural",
+      "generator": "tools/make_cq_proc_textures.py",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "note": "generated from fixed seeds; no external imagery",
+      "files": {
+        "albedo.jpg": {
+          "bytes": 74129,
+          "sha256": "c9ad641e4bc4197cab03ad0af22a2569fe598f598829cfac8f8e16843bb45e3d"
+        },
+        "albedo_low.jpg": {
+          "bytes": 7007,
+          "sha256": "76258cf1791ed06de1a3d5850bdda1520db15dcdca2bfe972d76679b62b02c74"
+        },
+        "normal.jpg": {
+          "bytes": 84572,
+          "sha256": "2c68c7151e4ffd8794f1b415d54dc3326c1a819975210369d8e6d39ea7390abb"
+        },
+        "normal_low.jpg": {
+          "bytes": 4555,
+          "sha256": "2190ca612d9e838bce7145724afd5657763d4d86d21169f0b769b8c2d2f7dd8e"
+        },
+        "rough.jpg": {
+          "bytes": 66645,
+          "sha256": "62caadc1b5c2b5212185f844cde1e47dd720d774158b8ecbef7428415f4c8494"
+        },
+        "rough_low.jpg": {
+          "bytes": 1767,
+          "sha256": "73754f351c7ca32df61afd8e63a30e385d3d0e2173f914ed5f28792d08e5a721"
+        }
+      }
+    },
+    {
+      "id": "cq_podium_facets",
+      "source": "procedural",
+      "generator": "tools/make_cq_proc_textures.py",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "note": "generated from fixed seeds; no external imagery",
+      "files": {
+        "albedo.jpg": {
+          "bytes": 83653,
+          "sha256": "84a2ccb0564001e437d52e58961ed4a66da352f1bee5fdfb58db3da8a8ed4999"
+        },
+        "albedo_low.jpg": {
+          "bytes": 7117,
+          "sha256": "cf58b73a96491d7e453f49f9055b6fbb8ac65691b30c299adc95311b1b15c5c1"
+        },
+        "normal.jpg": {
+          "bytes": 111258,
+          "sha256": "6bf5bc798b4beb420197f9fe4b62a24403565b6456c9867d7da99580eb3027a3"
+        },
+        "normal_low.jpg": {
+          "bytes": 5184,
+          "sha256": "d90e95549bb6fba75bd28aeff0b9e3b14b90a82690609bb6b8c3a3d713397cc9"
+        },
+        "rough.jpg": {
+          "bytes": 82621,
+          "sha256": "9c52c2b36e6805f7f89b8611ada1c7d2178b0076665f6024b5b17de50ea72632"
+        },
+        "rough_low.jpg": {
+          "bytes": 2175,
+          "sha256": "282de91cc9d57eb9c44a10c17b396c00a67dd9dc055e635b46a9e618485424b4"
+        }
+      }
+    },
+    {
+      "id": "cq_metal_column",
+      "source": "procedural",
+      "generator": "tools/make_cq_proc_textures.py",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "note": "generated from fixed seeds; no external imagery",
+      "files": {
+        "albedo.jpg": {
+          "bytes": 16162,
+          "sha256": "1774d06c2908d58e13a0af6fc8a439994dad1821364d20642660585a51878e77"
+        },
+        "albedo_low.jpg": {
+          "bytes": 2922,
+          "sha256": "6d97950248f0ab69b6a05921818f0a2dd4f3ddcb09fbce42305e38316e9c30dc"
+        },
+        "normal.jpg": {
+          "bytes": 29783,
+          "sha256": "82c23a36bb0a79ed78976a985dbd4538f776da0e315207c751e8edd59931726b"
+        },
+        "normal_low.jpg": {
+          "bytes": 5147,
+          "sha256": "1cde91b9e2964c042ad8749730d6aa81b8fce23ddfd13b498adc0644ffeca27e"
+        },
+        "rough.jpg": {
+          "bytes": 24075,
+          "sha256": "dc6a8e0dda847a73d5790c092791639192ac7bfa7c03c33d550a050c24c55059"
+        },
+        "rough_low.jpg": {
+          "bytes": 3886,
+          "sha256": "659b01a6f275271cb3ba53e16534ae824e50cfc14e15f5818dd0678d380a2c71"
+        }
+      }
+    },
+    {
+      "id": "cq_monument_band",
+      "source": "procedural",
+      "generator": "tools/make_cq_proc_textures.py",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "note": "generated from fixed seeds; no external imagery",
+      "files": {
+        "albedo.jpg": {
+          "bytes": 9456,
+          "sha256": "a78827eaef3740931ee5d2df03a08048b774f2e2d52d145fc850a6125e7d7baa"
+        },
+        "albedo_low.jpg": {
+          "bytes": 2160,
+          "sha256": "f84012782648810c6889cd132472e5a1737ae87a803dcf8cbed8ae286c4db981"
+        },
+        "normal.jpg": {
+          "bytes": 17097,
+          "sha256": "466fcd8fc9b01178a35cc858633f47d5d7b091eec903e7c9fd43d3e5c812a347"
+        },
+        "normal_low.jpg": {
+          "bytes": 4406,
+          "sha256": "64585f429de69115ed5494e1f8aada7d7147dd6166c8bc0092b40fb6a752f5cd"
+        },
+        "rough.jpg": {
+          "bytes": 17538,
+          "sha256": "2a4ca4bfb3715282df3eba5add3ea2f39b2731040c424806727dccb6c69b45fe"
+        },
+        "rough_low.jpg": {
+          "bytes": 2781,
+          "sha256": "95f648011c00f7832a4b128e17cdca9ee95b5761a5567ca2b038cefd1cfa4fcf"
+        }
+      }
+    },
+    {
+      "id": "cq_monument_dome",
+      "source": "procedural",
+      "generator": "tools/make_cq_proc_textures.py",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "note": "generated from fixed seeds; no external imagery",
+      "files": {
+        "albedo.jpg": {
+          "bytes": 14608,
+          "sha256": "1c4425afeb5842eb90923f03cf78822347d6748c5712bbd4390ffd54d315b837"
+        },
+        "albedo_low.jpg": {
+          "bytes": 3117,
+          "sha256": "16e93af574abf1f494c0bfe194fefde44c3bc082e9668531e0df9df1b33e39ab"
+        },
+        "normal.jpg": {
+          "bytes": 11198,
+          "sha256": "d266420bca7cc94a99e68b1b943671961d40d7aaa059f89a5416ce23816472ca"
+        },
+        "normal_low.jpg": {
+          "bytes": 4229,
+          "sha256": "7e6636d32ffce8c8ce9e96ac51ffda4f38920b9afac7a04716001b8eb3d53bd9"
+        },
+        "rough.jpg": {
+          "bytes": 23966,
+          "sha256": "bb75a0499e784f234017133af59ac7b559989e018412416ca7aa56bfed64fdd7"
+        },
+        "rough_low.jpg": {
+          "bytes": 3863,
+          "sha256": "5da7f86ff28c409b141484967b1d97d310679d0e001832d82e26dbe02ee0925a"
+        }
+      }
+    },
+    {
+      "id": "cq_monument_spike",
+      "source": "procedural",
+      "generator": "tools/make_cq_proc_textures.py",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "note": "generated from fixed seeds; no external imagery",
+      "files": {
+        "albedo.jpg": {
+          "bytes": 13595,
+          "sha256": "8e4b557c92e90b2e6d6c54ee99f2e712d534a8f345a552972bad758ab71be577"
+        },
+        "albedo_low.jpg": {
+          "bytes": 2249,
+          "sha256": "26e387b660ce1c66c466de02a719ce5da4f0031dc4209ebc5e3004016416c837"
+        },
+        "normal.jpg": {
+          "bytes": 18290,
+          "sha256": "222d2b9d6e248c68aeda3f9c1525c898a3a11c1456acbdc302e4fb8c915e22ca"
+        },
+        "normal_low.jpg": {
+          "bytes": 2651,
+          "sha256": "1d6fe795ca79e21766eca02c83dad179d65a9cb26d1b8decdc01f1ea370d724e"
+        },
+        "rough.jpg": {
+          "bytes": 21079,
+          "sha256": "ab60efc0047b0048169534b55b9ddcd98def92782eac73fb51178d50bee9e27c"
+        },
+        "rough_low.jpg": {
+          "bytes": 3310,
+          "sha256": "fdfc50864de28ff089c98e39d3dbb195bfd6cf16c654c0abf5141e51774a55d0"
+        }
+      }
     }
   ]
 }

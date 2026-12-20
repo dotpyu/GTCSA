@@ -180,21 +180,37 @@ class FacadeLibraryTest(unittest.TestCase):
 
     def test_facade_slots_match_the_manifest(self):
         manifest = {family["id"]: family for family in load(self.MANIFEST)["families"]}
+        procedural = {
+            family["id"]: family
+            for family in load(SLICE / "textures" / "procedural_manifest.json")["families"]
+        }
         families = re.findall(r'"([^"]+)"', self._rust_block("FACADE_FAMILIES"))
-        self.assertEqual(len(families), 8, "expected seven facades plus the podium")
+        self.assertEqual(
+            len(families), 11, "expected ten facades plus the podium frontage"
+        )
         uvs = [
             (float(u), float(v))
             for u, v in re.findall(r"\(([\d.]+),\s*([\d.]+)\)", self._rust_block("FACADE_TILE_UV_M"))
         ]
         self.assertEqual(len(uvs), len(families))
         for family, (u, v) in zip(families, uvs, strict=True):
-            self.assertIn(family, manifest, f"{family} has no licence manifest entry")
-            entry = manifest[family]
-            self.assertEqual(entry["license"], "CC0-1.0", family)
-            self.assertTrue(entry.get("upstream_url"), f"{family} has no source URL")
-            self.assertAlmostEqual(entry["metres_per_tile"], u, places=2)
-            self.assertAlmostEqual(entry["metres_per_tile_v"], v, places=2)
-            if family != "cq_board_concrete":  # blank concrete has no storey grid
+            # Every family is either a CC0 photo pack (with its upstream URL) or
+            # a procedural family recorded with the same CC0 dedication.
+            if family in manifest:
+                entry = manifest[family]
+                self.assertEqual(entry["license"], "CC0-1.0", family)
+                self.assertTrue(entry.get("upstream_url"), f"{family} has no source URL")
+                self.assertAlmostEqual(entry["metres_per_tile"], u, places=2)
+                self.assertAlmostEqual(entry["metres_per_tile_v"], v, places=2)
+            else:
+                self.assertIn(family, procedural, f"{family} has no licence record")
+                entry = procedural[family]
+                self.assertEqual(entry["license"], "CC0-1.0", family)
+                self.assertEqual(entry["source"], "procedural", family)
+                self.assertEqual(entry["generator"], "tools/make_cq_proc_textures.py")
+            # The faceted podium is a 4.2 m band, not a storey grid, so its V is
+            # one facet row rather than a tower repeat.
+            if family not in ("cq_board_concrete", "cq_podium_facets"):
                 self.assertGreater(
                     v, 10.0, f"{family} still squeezes storeys into one floor"
                 )

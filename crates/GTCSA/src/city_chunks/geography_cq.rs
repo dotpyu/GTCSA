@@ -84,6 +84,12 @@ pub const MONUMENT_Z: f32 = 696.7;
 pub const MONUMENT_HEIGHT_M: f32 = 27.5;
 /// Plaza radius kept clear of parcels.
 pub const MONUMENT_PLAZA_R_M: f32 = 22.0;
+/// Radius of the band around the monument whose 150-299 m towers are the
+/// reference view's left/right framing pair (blue-green glass west, gold/bronze
+/// 时代广场 glass east). 270 m covers 时代广场, 金渝 and 新华 plus the 英利 / WTC
+/// towers that close the square's west side; the 300 m+ supertalls are classified
+/// before this band, so WFC keeps its own blue-glass class.
+pub const MONUMENT_FRAMING_R_M: f32 = 270.0;
 /// Verified 解放碑 square: 106 m east-west by 102 m north-south.
 pub const PLAZA_SIZE_X_M: f32 = 106.0;
 /// The square's north-south depth.
@@ -998,16 +1004,20 @@ pub fn lot_tiers(row: &LotRow) -> u8 {
 
 /// Facade families registered for the slice, in material-registration order.
 ///
-/// Slots 0-6 are the tower/mid-rise library and slot 7 is the retail podium
-/// frontage. `build_hk_city_map` registers exactly these directories as the
-/// first Chongqing materials, so the batch tag → family contract (see
-/// [`facade_tag`]) stays explicit. `cq_stained_concrete` is deliberately absent:
-/// the manifest scopes it to roof decks and soffits, not elevations.
+/// Slots 0-6 are the tower/mid-rise library, slot 7 is the retail podium
+/// frontage, and slots 8-10 are the 解放碑 framing set the reference view needs:
+/// the blue-green glass tower on the monument's west side, the gold/bronze
+/// 时代广场 glass on its east side, and the colourful faceted retail podium that
+/// carries the 时代广场 / 金鹰 storefront band. `build_hk_city_map` registers
+/// exactly these directories as the first Chongqing materials, so the batch tag
+/// → family contract (see [`facade_tag`]) stays explicit. `cq_stained_concrete`
+/// is deliberately absent: the manifest scopes it to roof decks and soffits, not
+/// elevations.
 ///
 /// The library is keyed by building type, not by parcel: every directory is a
 /// separate material slot, so glass, stone and concrete batches keep their own
 /// material IDs for the shoot-to-break fracture selector.
-pub const FACADE_FAMILIES: [&str; 8] = [
+pub const FACADE_FAMILIES: [&str; 11] = [
     "cq_glass_tower_blue",
     "cq_glass_tower_ribbon",
     "cq_stone_tower_dark",
@@ -1016,6 +1026,9 @@ pub const FACADE_FAMILIES: [&str; 8] = [
     "cq_board_concrete",
     "cq_panel_midrise",
     "cq_podium_frontage",
+    "cq_glass_tower_teal",
+    "cq_glass_tower_bronze",
+    "cq_podium_facets",
 ];
 
 /// Paving family used by the plaza plate and the slice ground. Procedural
@@ -1033,7 +1046,7 @@ pub const ROAD_FALLBACK: (Vec3, f32, f32) = (Vec3::new(0.22, 0.22, 0.21), 0.84, 
 /// Declared fallback albedo, roughness and metallic of each facade family,
 /// copied from `map_sources/chongqing/textures/textures_manifest.json` so an
 /// absent pack still shades as the family it stands for.
-pub const FACADE_FALLBACKS: [(Vec3, f32, f32); 8] = [
+pub const FACADE_FALLBACKS: [(Vec3, f32, f32); 11] = [
     (Vec3::new(0.22, 0.27, 0.31), 0.14, 0.55), // blue glass curtain wall
     (Vec3::new(0.34, 0.40, 0.39), 0.26, 0.30), // ribbon spandrel offices
     (Vec3::new(0.30, 0.31, 0.32), 0.40, 0.18), // dark granite piers
@@ -1042,6 +1055,9 @@ pub const FACADE_FALLBACKS: [(Vec3, f32, f32); 8] = [
     (Vec3::new(0.55, 0.54, 0.51), 0.72, 0.0),  // board-formed concrete
     (Vec3::new(0.36, 0.37, 0.38), 0.50, 0.06), // grey panel mid-rise
     (Vec3::new(0.42, 0.35, 0.28), 0.36, 0.10), // warm retail podium
+    (Vec3::new(0.21, 0.36, 0.36), 0.13, 0.55), // blue-green glass (west frame)
+    (Vec3::new(0.38, 0.30, 0.19), 0.16, 0.62), // gold/bronze glass (时代广场)
+    (Vec3::new(0.44, 0.36, 0.28), 0.26, 0.32), // faceted retail podium
 ];
 
 /// Ground paving fallback (light grey granite).
@@ -1051,8 +1067,10 @@ pub const GROUND_FALLBACK: (Vec3, f32, f32) = (Vec3::new(0.55, 0.55, 0.53), 0.62
 ///
 /// `TerrazzoPodiumStone` is deliberately **not** one of these: it is the podium
 /// sentinel, so family 7 must borrow `WeatheredRedBrick` instead of colliding
-/// with the podium tag.
-const FAMILY_TAGS: [FacadeMaterial; 8] = [
+/// with the podium tag. The three 解放碑 framing families take the three HK tags
+/// the slice never otherwise emits (`GraniteRetainingWall`, `WetHkAsphalt`,
+/// `SidewalkPavingBlocks`), so `family_of_tag` stays a bijection.
+const FAMILY_TAGS: [FacadeMaterial; 11] = [
     FacadeMaterial::CurtainGlassModern,
     FacadeMaterial::CurtainGlassWarm,
     FacadeMaterial::OfficeConcreteGrid,
@@ -1061,6 +1079,9 @@ const FAMILY_TAGS: [FacadeMaterial; 8] = [
     FacadeMaterial::HkMosaicTileCream,
     FacadeMaterial::CorrugatedRollShutter,
     FacadeMaterial::WeatheredRedBrick,
+    FacadeMaterial::GraniteRetainingWall,
+    FacadeMaterial::WetHkAsphalt,
+    FacadeMaterial::SidewalkPavingBlocks,
 ];
 
 /// Batch tag whose material slot selects facade family `family`.
@@ -1086,7 +1107,7 @@ pub enum FacadeSurface {
 }
 
 /// Surface class per [`FACADE_FAMILIES`] slot.
-pub const FACADE_SURFACES: [FacadeSurface; 8] = [
+pub const FACADE_SURFACES: [FacadeSurface; 11] = [
     FacadeSurface::Glass,
     FacadeSurface::Glass,
     FacadeSurface::Stone,
@@ -1094,6 +1115,9 @@ pub const FACADE_SURFACES: [FacadeSurface; 8] = [
     FacadeSurface::Stone,
     FacadeSurface::Concrete,
     FacadeSurface::Concrete,
+    FacadeSurface::Glass,
+    FacadeSurface::Glass,
+    FacadeSurface::Glass,
     FacadeSurface::Glass,
 ];
 
@@ -1118,6 +1142,12 @@ pub enum BuildingType {
     ConcreteMidRise,
     /// Grey panel mid-rise with punched windows.
     PanelMidRise,
+    /// Blue-green reflective curtain wall on the monument's west side: the
+    /// reference view's left-hand tower (`英利` / `新华` class).
+    TealGlassTower,
+    /// Gold/bronze glass tower on the monument's east side: 时代广场 and the
+    /// 金鹰 / 金渝 block that closes the square to the north-east.
+    BronzeGlassTower,
 }
 
 impl BuildingType {
@@ -1131,7 +1161,15 @@ impl BuildingType {
             Self::FinTower => 4,
             Self::ConcreteMidRise => 5,
             Self::PanelMidRise => 6,
+            Self::TealGlassTower => 8,
+            Self::BronzeGlassTower => 9,
         }
+    }
+
+    /// True for the two tower types that frame 解放碑 in the reference view.
+    /// Their podium band is the faceted retail frontage instead of stone.
+    pub const fn frames_the_monument(self) -> bool {
+        matches!(self, Self::TealGlassTower | Self::BronzeGlassTower)
     }
 }
 
@@ -1148,8 +1186,21 @@ pub fn building_type(row: &LotRow) -> BuildingType {
     let d = distance_from_monument(row);
     let pick = lot_hash(row) as usize;
     if height >= 300.0 {
-        // Only the 300 m+ supertalls: reflective blue curtain wall.
+        // Only the 300 m+ supertalls: reflective blue curtain wall. Kept ahead
+        // of the framing band so WFC keeps its blue glass instead of turning
+        // bronze just because it stands east of the axis.
         BuildingType::CurtainTower
+    } else if d <= MONUMENT_FRAMING_R_M && height >= 150.0 {
+        // The towers that frame 解放碑 in the reference photograph: the west
+        // side of the axis is the blue-green curtain wall (英利 / WTC class),
+        // the east side is 时代广场's gold/bronze glass. The side of the
+        // monument decides the type, never the parcel id, so a rebuilt layout
+        // keeps the language.
+        if row.center[0] < MONUMENT_X {
+            BuildingType::TealGlassTower
+        } else {
+            BuildingType::BronzeGlassTower
+        }
     } else if height >= 240.0 {
         BuildingType::FinTower
     } else if height >= 150.0 {
@@ -1183,13 +1234,27 @@ pub fn facade_family(row: &LotRow) -> usize {
     building_type(row).family()
 }
 
+/// Facade family used by one parcel's 4.2 m retail podium band.
+///
+/// The towers that frame the monument carry the faceted 时代广场 / 金鹰 retail
+/// frontage; every other parcel keeps the dark stone shopfront band. Like
+/// [`facade_family`] this is a property of the building type, not the parcel.
+pub fn podium_family(row: &LotRow) -> usize {
+    if building_type(row).frames_the_monument() {
+        FACET_PODIUM_FAMILY
+    } else {
+        PODIUM_FAMILY
+    }
+}
+
 /// Horizontal and vertical texture repeat of each facade family, in metres.
 ///
 /// V is the storey repeat: the 1024 px sources show eight to twelve storeys, so
 /// the repeat is 28.8-43.2 m and one storey lands on one storey. The old fixed
 /// 3.2 m V squeezed eight storeys into one floor and turned every tower into
-/// moiré.
-pub const FACADE_TILE_UV_M: [(f32, f32); 8] = [
+/// moiré. The faceted podium is a 4.2 m band, not a storey grid, so its V is one
+/// facet row (8.4 m) rather than a tower repeat.
+pub const FACADE_TILE_UV_M: [(f32, f32); 11] = [
     (24.0, 39.0),
     (18.0, 28.8),
     (24.0, 31.2),
@@ -1198,6 +1263,9 @@ pub const FACADE_TILE_UV_M: [(f32, f32); 8] = [
     (3.0, 3.0),
     (24.0, 43.2),
     (32.0, 42.0),
+    (24.0, 39.0),
+    (21.6, 36.0),
+    (9.6, 8.4),
 ];
 
 /// Smooth ground mesh over the whole slice, sampled from [`terrain_y`].
@@ -1894,14 +1962,112 @@ fn clock_face(
     );
 }
 
+/// Half-width and depth of the recessed vertical rib on every shaft face.
+const SHAFT_RIB_HALF_W: f32 = 0.30;
+const SHAFT_RIB_DEPTH: f32 = 0.16;
+
+/// One octagonal shaft band whose faces carry a recessed vertical rib.
+///
+/// The face panels stay on the apothem plane and the rib is cut *into* them, so
+/// the shaft reads as cream stone fluting with a shadowed slot (the reference's
+/// vertical ribbing) instead of the old proud terracotta bands. The slot jambs,
+/// soffit and sill go to `shadow`, which carries the darker stone tint.
+fn oct_ribbed_ring(
+    face: &mut CpuMesh,
+    shadow: &mut CpuMesh,
+    cx: f32,
+    cz: f32,
+    apothem: f32,
+    y0: f32,
+    y1: f32,
+) {
+    use std::f32::consts::{FRAC_PI_4, PI};
+    let half = apothem * (PI / 8.0).tan();
+    for k in 0..8 {
+        let a0 = PI / 8.0 + k as f32 * FRAC_PI_4;
+        let mid = a0 + FRAC_PI_4 * 0.5;
+        let n = Vec3::new(mid.cos(), 0.0, mid.sin());
+        let t = Vec3::new(-mid.sin(), 0.0, mid.cos());
+        let centre = Vec3::new(cx, 0.0, cz) + n * apothem;
+        // `d` pushes a point into the wall, away from the outward normal.
+        let at = |u: f32, y: f32, d: f32| centre + t * u + Vec3::Y * y - n * d;
+        for (u0, u1) in [(-half, -SHAFT_RIB_HALF_W), (SHAFT_RIB_HALF_W, half)] {
+            monument_quad(
+                face,
+                [
+                    at(u0, y0, 0.0),
+                    at(u1, y0, 0.0),
+                    at(u1, y1, 0.0),
+                    at(u0, y1, 0.0),
+                ],
+                n,
+            );
+        }
+        // Back of the slot, one rib depth behind the panels.
+        monument_quad(
+            face,
+            [
+                at(-SHAFT_RIB_HALF_W, y0, SHAFT_RIB_DEPTH),
+                at(SHAFT_RIB_HALF_W, y0, SHAFT_RIB_DEPTH),
+                at(SHAFT_RIB_HALF_W, y1, SHAFT_RIB_DEPTH),
+                at(-SHAFT_RIB_HALF_W, y1, SHAFT_RIB_DEPTH),
+            ],
+            n,
+        );
+        // Jambs.
+        monument_quad(
+            shadow,
+            [
+                at(-SHAFT_RIB_HALF_W, y0, SHAFT_RIB_DEPTH),
+                at(-SHAFT_RIB_HALF_W, y0, 0.0),
+                at(-SHAFT_RIB_HALF_W, y1, 0.0),
+                at(-SHAFT_RIB_HALF_W, y1, SHAFT_RIB_DEPTH),
+            ],
+            -t,
+        );
+        monument_quad(
+            shadow,
+            [
+                at(SHAFT_RIB_HALF_W, y0, 0.0),
+                at(SHAFT_RIB_HALF_W, y0, SHAFT_RIB_DEPTH),
+                at(SHAFT_RIB_HALF_W, y1, SHAFT_RIB_DEPTH),
+                at(SHAFT_RIB_HALF_W, y1, 0.0),
+            ],
+            t,
+        );
+        // Soffit and sill closing the slot at both ends.
+        monument_quad(
+            shadow,
+            [
+                at(-SHAFT_RIB_HALF_W, y1, SHAFT_RIB_DEPTH),
+                at(SHAFT_RIB_HALF_W, y1, SHAFT_RIB_DEPTH),
+                at(SHAFT_RIB_HALF_W, y1, 0.0),
+                at(-SHAFT_RIB_HALF_W, y1, 0.0),
+            ],
+            Vec3::NEG_Y,
+        );
+        monument_quad(
+            shadow,
+            [
+                at(-SHAFT_RIB_HALF_W, y0, 0.0),
+                at(SHAFT_RIB_HALF_W, y0, 0.0),
+                at(SHAFT_RIB_HALF_W, y0, SHAFT_RIB_DEPTH),
+                at(-SHAFT_RIB_HALF_W, y0, SHAFT_RIB_DEPTH),
+            ],
+            Vec3::Y,
+        );
+    }
+}
+
 /// 解放碑 parts, split by material: (mesh, solid colour, roughness, metallic).
 ///
-/// Six contrasting materials: warm stone, dark granite, terracotta ribs, gold
-/// trim, enamel clock dials and near-black clock furniture. The massing follows
-/// the reference photograph: three granite step rings, a plinth with a recessed
-/// entrance, a slender eight-sided shaft with eight proud corner ribs, a wider
-/// clock stage with four faces, an open eight-post gallery with railings under a
-/// slab roof, a squat faceted dome, and a vane that tops out at
+/// Seven materials, all non-emissive: cream limestone, dark granite base, a
+/// darker limestone for the rib shadows, the dark enamel clock band, gold trim,
+/// enamel clock dials and near-black clock furniture. The massing follows the
+/// reference photograph: three granite step rings, a plinth with a recessed
+/// entrance, a cream shaft with recessed vertical ribs, a dark clock band with
+/// four faces, an open eight-post gallery with railings under a slab roof, a
+/// grey-green copper dome with a lantern, and the slim spike that tops out at
 /// [`MONUMENT_HEIGHT_M`].
 pub fn monument_meshes() -> Vec<PropMesh> {
     use std::f32::consts::{FRAC_PI_4, PI};
@@ -1913,7 +2079,14 @@ pub fn monument_meshes() -> Vec<PropMesh> {
         verts: Vec::new(),
         indices: Vec::new(),
     };
-    let mut ribs = CpuMesh {
+    // The rib jambs/soffits: same limestone family, darker tint, so the fluting
+    // reads as a shadowed slot rather than a painted stripe.
+    let mut rib_shadow = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    // Dark enamel clock band (the reference's near-black stage).
+    let mut band = CpuMesh {
         verts: Vec::new(),
         indices: Vec::new(),
     };
@@ -1926,6 +2099,15 @@ pub fn monument_meshes() -> Vec<PropMesh> {
         indices: Vec::new(),
     };
     let mut ink = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    // Weathered grey-green copper dome, its lantern and the slim spike.
+    let mut dome = CpuMesh {
+        verts: Vec::new(),
+        indices: Vec::new(),
+    };
+    let mut spike = CpuMesh {
         verts: Vec::new(),
         indices: Vec::new(),
     };
@@ -1976,36 +2158,38 @@ pub fn monument_meshes() -> Vec<PropMesh> {
         Vec3::Z,
     );
 
-    // Slender shaft: one white panel per octagon face.
-    oct_ring(
+    // Slender cream shaft: ribbed panels, one recessed vertical slot per face.
+    oct_ribbed_ring(
         &mut stone,
+        &mut rib_shadow,
         cx,
         cz,
         SHAFT_APOTHEM,
         my + SHAFT_Y0,
         my + SHAFT_Y1,
     );
-    // Eight terracotta ribs on the octagon corners, standing proud of the panels.
+    // Eight shallow pilasters on the octagon corners, proud of the panels so the
+    // ribbing reads as pilaster / recess / pilaster from the plaza.
     let corner_radius = SHAFT_APOTHEM / (PI / 8.0).cos() - 0.05;
     for k in 0..8 {
         let yaw = PI / 8.0 + k as f32 * FRAC_PI_4;
         let (sin, cos) = yaw.sin_cos();
         yaw_box(
-            &mut ribs,
+            &mut stone,
             cx + cos * corner_radius,
             cz + sin * corner_radius,
             my + SHAFT_Y0,
             my + SHAFT_Y1,
-            0.22,
-            0.30,
+            0.16,
+            0.16,
             yaw,
         );
     }
-    // Brown cornice closing the ribbed shaft.
-    oct_ring(&mut ribs, cx, cz, 2.20, my + 18.60, my + 18.82);
+    // Dark cornice closing the shaft and opening the clock band.
+    oct_ring(&mut band, cx, cz, 2.20, my + 18.60, my + 18.82);
 
-    // Clock stage: wider band, four faces at the cardinal elevations.
-    oct_ring(&mut stone, cx, cz, 2.48, my + 18.82, my + 21.20);
+    // Clock stage: the dark enamel band, four faces at the cardinal elevations.
+    oct_ring(&mut band, cx, cz, 2.48, my + 18.82, my + 21.20);
     for k in 0..4 {
         clock_face(
             &mut dial,
@@ -2045,40 +2229,64 @@ pub fn monument_meshes() -> Vec<PropMesh> {
     oct_lid(&mut stone, cx, cz, 3.12, my + 23.86);
     oct_ring(&mut gold, cx, cz, 3.12, my + 23.86, my + 23.92);
 
-    // Squat bell-shaped dome above the gallery roof.
+    // Grey-green copper dome: a bell profile from the gallery roof up to a
+    // 0.36 m lantern drum, then the slim spike. The bell is eight-sided like the
+    // rest of the cenotaph, so the facets stay readable at plaza distance.
     for (a0, a1, y0, y1) in [
-        (1.86f32, 1.78f32, 23.92f32, 24.55f32),
-        (1.78, 1.55, 24.55, 25.05),
-        (1.55, 1.15, 25.05, 25.55),
-        (1.15, 0.62, 25.55, 25.95),
-        (0.62, 0.18, 25.95, 26.30),
+        (2.42f32, 2.34f32, 23.92f32, 24.42f32),
+        (2.34, 2.16, 24.42, 24.92),
+        (2.16, 1.84, 24.92, 25.36),
+        (1.84, 1.44, 25.36, 25.76),
+        (1.44, 0.98, 25.76, 26.10),
+        (0.98, 0.56, 26.10, 26.36),
+        (0.56, 0.30, 26.36, 26.54),
     ] {
-        oct_frustum(&mut stone, cx, cz, a0, a1, my + y0, my + y1);
+        oct_frustum(&mut dome, cx, cz, a0, a1, my + y0, my + y1);
     }
-    oct_lid(&mut stone, cx, cz, 0.18, my + 26.30);
-    oct_ring(&mut gold, cx, cz, 0.22, my + 26.30, my + 26.52);
-
-    // Weather vane: rod, gilded arrow, ball and tip.
-    const ROD: f32 = 0.05;
-    axis_box(
-        &mut gold,
-        Vec3::new(cx - ROD, my + 26.52, cz - ROD),
-        Vec3::new(cx + ROD, my + 27.44, cz + ROD),
-    );
-    for (y0, y1, reach) in [(27.02f32, 27.18f32, 0.52f32), (26.98, 27.10, 0.40)] {
-        monument_quad(
-            &mut gold,
-            [
-                Vec3::new(cx - reach, my + y0, cz),
-                Vec3::new(cx, my + y0, cz + 0.03),
-                Vec3::new(cx, my + y1, cz + 0.03),
-                Vec3::new(cx - reach, my + y1, cz),
-            ],
-            Vec3::NEG_X,
+    oct_lid(&mut dome, cx, cz, 0.30, my + 26.54);
+    // Lantern: an open drum with eight posts under a small copper eave.
+    oct_ring(&mut dome, cx, cz, 0.36, my + 26.54, my + 26.60);
+    for k in 0..8 {
+        let ang = k as f32 * FRAC_PI_4;
+        let (sin, cos) = ang.sin_cos();
+        yaw_box(
+            &mut dome,
+            cx + cos * 0.30,
+            cz + sin * 0.30,
+            my + 26.60,
+            my + 26.92,
+            0.045,
+            0.045,
+            ang,
         );
     }
-    oct_frustum(&mut gold, cx, cz, 0.10, 0.06, my + 27.20, my + 27.38);
-    oct_ring(&mut gold, cx, cz, 0.04, my + 27.44, my + 27.50);
+    oct_lid(&mut dome, cx, cz, 0.36, my + 26.92);
+    oct_ring(&mut dome, cx, cz, 0.42, my + 26.92, my + 26.98);
+    oct_lid(&mut dome, cx, cz, 0.42, my + 26.98);
+
+    // Slim spike: a thin rod with a finial collar and a tapered tip that lands
+    // exactly on MONUMENT_HEIGHT_M.
+    const ROD: f32 = 0.045;
+    axis_box(
+        &mut spike,
+        Vec3::new(cx - ROD, my + 26.98, cz - ROD),
+        Vec3::new(cx + ROD, my + 27.40, cz + ROD),
+    );
+    for k in 0..8 {
+        let ang = k as f32 * FRAC_PI_4;
+        let (sin, cos) = ang.sin_cos();
+        yaw_box(
+            &mut spike,
+            cx + cos * 0.10,
+            cz + sin * 0.10,
+            my + 27.12,
+            my + 27.20,
+            0.02,
+            0.02,
+            ang,
+        );
+    }
+    oct_frustum(&mut spike, cx, cz, 0.05, 0.012, my + 27.40, my + 27.50);
 
     // Vertical gilded inscription: one plaque per character of 人民解放纪念碑.
     for k in 0..7 {
@@ -2096,30 +2304,32 @@ pub fn monument_meshes() -> Vec<PropMesh> {
         );
     }
 
-    // Per-part UV repeat: the shaft is polished granite panels (roughly a 1.2 m
-    // module), the red bands a 0.9 m painted-metal sheet, the gilded trim and
-    // enamel dials keep their tighter repeats. One shared 2 m tile washed the
-    // stone joints out at eye level.
+    // Per-part UV repeat: the limestone shaft is a 1.5 m ashlar module, the rib
+    // slots a tighter 0.9 m sheet so the jambs keep their own grain, and the
+    // gilded trim, dome panels and enamel dials keep their tighter repeats. One
+    // shared 2 m tile washed the stone joints out at eye level.
     for (part, tile) in [
         (&mut stone, 1.5f32),
         (&mut granite, 1.5),
-        (&mut ribs, 0.9),
+        (&mut rib_shadow, 0.9),
+        (&mut band, 1.2),
         (&mut gold, 0.8),
         (&mut dial, 1.0),
         (&mut ink, 1.0),
+        (&mut dome, 1.0),
+        (&mut spike, 0.5),
     ] {
         repair_winding(part);
         reproject_uvs(part, tile);
     }
     vec![
+        // Cream limestone shaft: the reference reads beige, not white.
         PropMesh::textured(
             stone,
-            "cq_monument_marble",
-            0.30,
+            "cq_monument_stone",
+            0.58,
             0.0,
-            // The shaft reads near white in the reference; Marble019 is already
-            // bright, so a neutral tint keeps the grey veining subtle.
-            Vec3::new(1.04, 1.03, 1.01),
+            Vec3::new(1.00, 0.94, 0.84),
             false,
         ),
         PropMesh::textured(
@@ -2130,20 +2340,24 @@ pub fn monument_meshes() -> Vec<PropMesh> {
             Vec3::new(0.36, 0.35, 0.33),
             false,
         ),
+        // Recessed rib slots: the same limestone, held back in shadow.
         PropMesh::textured(
-            ribs,
-            "cq_red_band",
-            0.44,
-            0.06,
-            Vec3::new(0.78, 0.26, 0.24),
+            rib_shadow,
+            "cq_monument_stone",
+            0.70,
+            0.0,
+            Vec3::new(0.58, 0.53, 0.47),
             false,
         ),
+        // Dark enamel clock band (reference: near-black stage, no red/white).
+        PropMesh::textured(band, "cq_monument_band", 0.36, 0.35, Vec3::ONE, false),
+        // Gilded trim, kept below the 1.4 emissive gate so it never glows.
         PropMesh::textured(
             gold,
             "cq_apple_metal",
             0.30,
             0.88,
-            Vec3::new(1.55, 1.18, 0.42),
+            Vec3::new(1.34, 1.02, 0.46),
             false,
         ),
         PropMesh::textured(
@@ -2151,10 +2365,28 @@ pub fn monument_meshes() -> Vec<PropMesh> {
             "cq_lamp_enamel",
             0.34,
             0.0,
-            Vec3::new(1.45, 1.45, 1.40),
+            Vec3::new(1.36, 1.35, 1.28),
             false,
         ),
         PropMesh::textured(ink, "cq_apple_metal", 0.46, 0.30, Vec3::splat(0.12), false),
+        // Weathered grey-green copper dome + lantern.
+        PropMesh::textured(
+            dome,
+            "cq_monument_dome",
+            0.46,
+            0.72,
+            Vec3::new(0.94, 1.00, 0.94),
+            false,
+        ),
+        // Slim spike and finial.
+        PropMesh::textured(
+            spike,
+            "cq_monument_spike",
+            0.32,
+            0.88,
+            Vec3::new(0.92, 0.94, 0.95),
+            false,
+        ),
     ]
 }
 /// One textured prop draw of the second city.
@@ -3011,7 +3243,10 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
         verts: Vec::new(),
         indices: Vec::new(),
     };
-    let mut led_cyan = CpuMesh {
+    // Decorative anodized metal columns (no emissive channel): the blue elements
+    // flanking the monument in the old build were light props, the reference has
+    // real columns.
+    let mut columns = CpuMesh {
         verts: Vec::new(),
         indices: Vec::new(),
     };
@@ -3218,15 +3453,25 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
         }
     }
 
-    // LED media walls on the podium faces that front the square, plus the
-    // triangular 金鹰财富中心 wall to the north-east.
-    // 重庆时代广场 south face (north edge of the square).
-    push_billboard(
-        &mut led_cyan,
-        Vec3::new(321.7, deck + 10.0, 642.9),
-        Vec3::new(-0.551, 0.0, 0.835),
-        26.0,
-        11.0,
+    // Decorative metal columns along the podium frontages that frame the square.
+    // The old build put cyan LED media walls here; in the reference these are
+    // anodized blue-grey columns, so the colonnades stand where the light props
+    // were and no `cq_led_*` family is assigned to them.
+    // 重庆时代广场 south face: four columns under the podium band.
+    push_colonnade(
+        &mut columns,
+        Vec2::new(321.7, 642.9),
+        Vec2::new(-0.551, 0.835),
+        4,
+        6.4,
+    );
+    // 金鹰财富中心 north-east corner: five columns wrapping the corner wall.
+    push_colonnade(
+        &mut columns,
+        Vec2::new(434.7, 652.9),
+        Vec2::new(-0.527, 0.850),
+        5,
+        6.4,
     );
     // 大都会东方广场 podium, south-east across 邹容路.
     push_billboard(
@@ -3252,14 +3497,6 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
         92.0,
         8.4,
     );
-    // 金鹰财富中心: the triangular LED wall on the north-east block.
-    push_triangle_wall(
-        &mut led_cyan,
-        Vec3::new(434.7, deck + 11.0, 652.9),
-        Vec3::new(-0.527, 0.0, 0.850),
-        30.0,
-        26.0,
-    );
 
     for part in [
         &mut bands,
@@ -3271,7 +3508,7 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
         &mut foliage,
         &mut lamp_metal,
         &mut globes,
-        &mut led_cyan,
+        &mut columns,
         &mut led_amber,
         &mut led_red,
     ] {
@@ -3286,7 +3523,7 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
     reproject_uvs(&mut foliage, 1.8);
     reproject_uvs(&mut lamp_metal, 1.0);
     reproject_uvs(&mut globes, 1.0);
-    reproject_uvs(&mut led_cyan, 8.0);
+    reproject_uvs(&mut columns, 1.4);
     reproject_uvs(&mut led_amber, 8.0);
     reproject_uvs(&mut led_red, 8.0);
 
@@ -3363,14 +3600,9 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
             Vec3::splat(2.35),
             false,
         ),
-        PropMesh::textured(
-            led_cyan,
-            "cq_led_cyan",
-            0.24,
-            0.0,
-            Vec3::new(1.95, 2.65, 3.05),
-            false,
-        ),
+        // Decorative anodized metal columns: metallic, mid roughness, and a tint
+        // at 1.0 so `pbr.wgsl` never adds an emissive term.
+        PropMesh::textured(columns, "cq_metal_column", 0.38, 0.85, Vec3::ONE, false),
         PropMesh::textured(
             led_amber,
             "cq_led_amber",
@@ -3388,6 +3620,81 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
             false,
         ),
     ]
+}
+
+/// Decorative anodized metal column of the plaza colonnades: height and radius
+/// in metres. Tall enough to frame the monument from the square edge, slim
+/// enough to stay a column instead of a light pylon.
+pub const COLUMN_HEIGHT_M: f32 = 10.6;
+/// Shaft radius of a plaza column.
+pub const COLUMN_RADIUS_M: f32 = 0.55;
+
+/// One decorative metal column: plinth, fluted shaft and capital.
+///
+/// The whole column is a single anodized-metal material with no emissive tint,
+/// which is what separates it from the light props it replaced.
+fn push_column(out: &mut CpuMesh, base: Vec3, height: f32, radius: f32) {
+    use std::f32::consts::TAU;
+    let plinth = radius * 1.55;
+    axis_box(
+        out,
+        Vec3::new(base.x - plinth, base.y - 0.05, base.z - plinth),
+        Vec3::new(base.x + plinth, base.y + 0.62, base.z + plinth),
+    );
+    // Fluted shaft (12 sides). `prop_wall_arc` supplies outward normals;
+    // `repair_winding` normalises the triangle order afterwards.
+    prop_wall_arc(
+        out,
+        base.x,
+        base.z,
+        radius,
+        0.0,
+        TAU,
+        base.y + 0.62,
+        base.y + height - 0.55,
+        12,
+        false,
+    );
+    // Capital: a wider drum under a plate.
+    prop_wall_arc(
+        out,
+        base.x,
+        base.z,
+        radius * 1.22,
+        0.0,
+        TAU,
+        base.y + height - 0.55,
+        base.y + height - 0.20,
+        12,
+        false,
+    );
+    prop_disc(
+        out,
+        base.x,
+        base.z,
+        radius * 1.34,
+        base.y + height - 0.20,
+        12,
+        true,
+    );
+}
+
+/// A row of `count` columns centred on `centre`, laid out along `normal`'s
+/// tangent and standing `offset` metres out from the podium face.
+fn push_colonnade(out: &mut CpuMesh, centre: Vec2, normal: Vec2, count: usize, spacing: f32) {
+    let n = normal.normalize_or_zero();
+    let tangent = Vec2::new(n.y, -n.x);
+    for k in 0..count {
+        let offset = (k as f32 - (count as f32 - 1.0) * 0.5) * spacing;
+        let p = centre + tangent * offset + n * 1.35;
+        let base = terrain_y(p.x, p.y);
+        push_column(
+            out,
+            Vec3::new(p.x, base, p.y),
+            COLUMN_HEIGHT_M,
+            COLUMN_RADIUS_M,
+        );
+    }
 }
 
 /// LED billboard mounted on a podium wall, facing `normal`.
@@ -3626,7 +3933,7 @@ fn facade_dressing() -> Vec<PropMesh> {
         verts: Vec::new(),
         indices: Vec::new(),
     };
-    let mut led_wall = CpuMesh {
+    let mut columns = CpuMesh {
         verts: Vec::new(),
         indices: Vec::new(),
     };
@@ -3731,14 +4038,15 @@ fn facade_dressing() -> Vec<PropMesh> {
         16.0,
     );
 
-    // 重庆百货大楼 is not in the OSM slice, so its full-height LED wall is
-    // authored on the block north-east of the square, facing the plaza.
-    push_billboard(
-        &mut led_wall,
-        Vec3::new(406.0, plaza_deck() + 6.0, 616.0),
-        Vec3::new(0.34, 0.0, 0.94),
-        13.0,
-        64.0,
+    // 重庆百货大楼 is not in the OSM slice, so its frontage is authored on the
+    // block north-east of the square. It used to be a full-height cyan LED wall;
+    // it is now a colonnade of the same anodized columns as the plaza rows.
+    push_colonnade(
+        &mut columns,
+        Vec2::new(406.0, 616.0),
+        Vec2::new(0.34, 0.94),
+        3,
+        5.6,
     );
     for part in [
         &mut bands,
@@ -3747,7 +4055,7 @@ fn facade_dressing() -> Vec<PropMesh> {
         &mut podium,
         &mut maroon,
         &mut shopfront,
-        &mut led_wall,
+        &mut columns,
         &mut mall_glass,
     ] {
         repair_winding(part);
@@ -3758,7 +4066,7 @@ fn facade_dressing() -> Vec<PropMesh> {
     reproject_uvs(&mut podium, 3.2);
     reproject_uvs(&mut maroon, 2.0);
     reproject_uvs(&mut shopfront, 8.0);
-    reproject_uvs(&mut led_wall, 8.0);
+    reproject_uvs(&mut columns, 1.4);
     reproject_uvs(&mut mall_glass, 4.0);
 
     vec![
@@ -3811,14 +4119,9 @@ fn facade_dressing() -> Vec<PropMesh> {
             false,
         )
         .no_shadow(),
-        PropMesh::textured(
-            led_wall,
-            "cq_led_cyan",
-            0.22,
-            0.0,
-            Vec3::new(1.55, 2.35, 2.95),
-            false,
-        ),
+        // Anodized metal columns: no emissive tint, so the frontage reads as
+        // metal columns at night instead of a lit media wall.
+        PropMesh::textured(columns, "cq_metal_column", 0.38, 0.85, Vec3::ONE, false),
         PropMesh::textured(
             mall_glass,
             "cq_apple_glass",
@@ -4151,12 +4454,16 @@ pub fn material_index_for_tag(tag: FacadeMaterial, facade_materials: &[usize]) -
 /// Facade family used by the 4.2 m podium band (retail shopfront frontage).
 pub const PODIUM_FAMILY: usize = 7;
 
+/// Facade family used by the faceted retail podium of the monument-framing
+/// towers (时代广场 / 金鹰 colourful glass frontage).
+pub const FACET_PODIUM_FAMILY: usize = 10;
+
 /// Physical metre width of one texture tile, per facade family.
 ///
 /// Superseded by [`FACADE_TILE_UV_M`], which carries the storey repeat on V as
 /// well; kept as the U column so out-of-tree tooling that reads one metre value
 /// still gets the horizontal repeat.
-pub const FACADE_TILE_M: [f32; 8] = [
+pub const FACADE_TILE_M: [f32; FACADE_FAMILIES.len()] = [
     FACADE_TILE_UV_M[0].0,
     FACADE_TILE_UV_M[1].0,
     FACADE_TILE_UV_M[2].0,
@@ -4165,6 +4472,9 @@ pub const FACADE_TILE_M: [f32; 8] = [
     FACADE_TILE_UV_M[5].0,
     FACADE_TILE_UV_M[6].0,
     FACADE_TILE_UV_M[7].0,
+    FACADE_TILE_UV_M[8].0,
+    FACADE_TILE_UV_M[9].0,
+    FACADE_TILE_UV_M[10].0,
 ];
 
 /// Compiles every non-empty slice chunk through the C2 mesher, without a GPU.
@@ -4215,6 +4525,13 @@ pub fn chunk_plans() -> Vec<CityChunkPlan> {
                 verts: Vec::new(),
                 indices: Vec::new(),
             };
+            // The monument-framing towers get the faceted retail frontage; both
+            // podium bands are the same 4.2 m shell, so a parcel only ever
+            // carries one of them.
+            let mut facets = CpuMesh {
+                verts: Vec::new(),
+                indices: Vec::new(),
+            };
             for row in &chunk.lots {
                 // Per-lot base on the shared height field, not the chunk plate:
                 // this is what removes both the hover and the buried façade.
@@ -4247,14 +4564,20 @@ pub fn chunk_plans() -> Vec<CityChunkPlan> {
                     lot_tiers(row),
                     FACADE_TILE_UV_M[family],
                 );
+                let podium_family = podium_family(row);
+                let podium_mesh = if podium_family == FACET_PODIUM_FAMILY {
+                    &mut facets
+                } else {
+                    &mut podium
+                };
                 push_parcel(
-                    &mut podium,
+                    podium_mesh,
                     row.center,
                     (row.size[0] * 0.5 + 0.2, row.size[1] * 0.5 + 0.2),
                     row.yaw_rad,
                     base - 0.1,
                     base + 4.2,
-                    FACADE_TILE_UV_M[PODIUM_FAMILY],
+                    FACADE_TILE_UV_M[podium_family],
                 );
             }
             let mut hlod = CpuMesh {
@@ -4278,6 +4601,14 @@ pub fn chunk_plans() -> Vec<CityChunkPlan> {
                 mesh.high_batches.push(archetypes::ChunkBatch {
                     material: FacadeMaterial::TerrazzoPodiumStone,
                     mesh: podium,
+                });
+            }
+            if !facets.indices.is_empty() {
+                repair_winding(&mut facets);
+                merge_meshes(&mut hlod, &facets);
+                mesh.high_batches.push(archetypes::ChunkBatch {
+                    material: facade_tag(FACET_PODIUM_FAMILY),
+                    mesh: facets,
                 });
             }
             if hlod.verts.is_empty() {
@@ -4927,6 +5258,58 @@ mod tests {
     }
 
     #[test]
+    fn monument_framing_towers_use_the_reference_glass_and_faceted_podium() {
+        // 时代广场 (north of the monument) and 金渝 (north-east) are the gold/
+        // bronze pair; 新华 (south-west) is the blue-green one. All three are
+        // classified by type and side of the axis, never by OSM id.
+        let framing: Vec<(&LotRow, &str, usize)> = lots()
+            .chunks
+            .iter()
+            .flat_map(|chunk| chunk.lots.iter())
+            .filter(|row| distance_from_monument(row) <= MONUMENT_FRAMING_R_M)
+            .filter(|row| (150.0..300.0).contains(&lot_height(row)))
+            .map(|row| {
+                let label = match building_type(row) {
+                    BuildingType::TealGlassTower => "teal",
+                    BuildingType::BronzeGlassTower => "bronze",
+                    other => panic!("framing parcel {} is {other:?}", row.id),
+                };
+                (row, label, facade_family(row))
+            })
+            .collect();
+        assert!(
+            framing.len() >= 3,
+            "only {} framing towers around the monument",
+            framing.len()
+        );
+        let bronze = framing.iter().filter(|(_, l, _)| *l == "bronze").count();
+        let teal = framing.iter().filter(|(_, l, _)| *l == "teal").count();
+        assert!(bronze >= 2 && teal >= 1, "teal {teal} / bronze {bronze}");
+        for (row, label, family) in &framing {
+            let expected = if *label == "teal" {
+                "cq_glass_tower_teal"
+            } else {
+                "cq_glass_tower_bronze"
+            };
+            assert_eq!(FACADE_FAMILIES[*family], expected);
+            // The same type keys the podium band: faceted glass, not stone.
+            assert_eq!(podium_family(row), FACET_PODIUM_FAMILY);
+            assert_eq!(FACADE_FAMILIES[podium_family(row)], "cq_podium_facets");
+        }
+        // The rest of the plaza ring keeps the stone shopfront band.
+        let stone_podium = lots()
+            .chunks
+            .iter()
+            .flat_map(|chunk| chunk.lots.iter())
+            .filter(|row| distance_from_monument(row) <= 130.0 && lot_height(row) < 90.0)
+            .all(|row| podium_family(row) == PODIUM_FAMILY);
+        assert!(
+            stone_podium,
+            "a low plaza parcel lost its stone podium band"
+        );
+    }
+
+    #[test]
     fn facade_library_is_keyed_by_building_type_not_instance() {
         // Same height band, different OSM ids: the classifier must not special
         // case a landmark id, so a rebuilt layout keeps the same material
@@ -5009,12 +5392,19 @@ mod tests {
         let parts = monument_meshes();
         assert_eq!(
             parts.len(),
-            6,
-            "expected six contrasting monument materials"
+            9,
+            "cream stone, granite, rib shadow, clock band, gold, dial, ink, dome, spike"
         );
         for prop in &parts {
             assert!(!prop.mesh.verts.is_empty() && !prop.mesh.indices.is_empty());
             assert!(prop.tint.min_element() > 0.0);
+            // The monument is stone, enamel and metal: nothing on it emits.
+            assert!(
+                prop.tint.max_element() <= 1.4,
+                "{:?} would emit (tint {:?})",
+                prop.texture,
+                prop.tint
+            );
         }
         let base = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap();
         let top = parts
@@ -5029,7 +5419,66 @@ mod tests {
     }
 
     #[test]
-    fn monument_faces_outward_and_its_ribs_stand_proud() {
+    fn monument_reads_cream_stone_with_a_copper_dome_and_slim_spike() {
+        let parts = monument_meshes();
+        let by_texture = |family: &str| {
+            parts
+                .iter()
+                .find(|prop| prop.texture == Some(family))
+                .unwrap_or_else(|| panic!("no monument part draws {family}"))
+        };
+        // Cream/beige limestone shaft, not the old near-white marble.
+        let stone = by_texture("cq_monument_stone");
+        assert!(
+            stone.tint.x > stone.tint.z && stone.tint.z > 0.7,
+            "shaft tint {:?} is not cream",
+            stone.tint
+        );
+        // The clock band is dark, and the red/white banding is gone.
+        let band = by_texture("cq_monument_band");
+        assert!(
+            band.tint.max_element() <= 1.0,
+            "the clock band must not glow"
+        );
+        assert!(
+            !parts.iter().any(|prop| prop.texture == Some("cq_red_band")),
+            "the red/white banding is not in the reference"
+        );
+        // Copper dome with a real dome profile, and a slim spike on top.
+        let dome = by_texture("cq_monument_dome");
+        assert_eq!(dome.metallic, 0.72);
+        let dome_top = dome
+            .mesh
+            .verts
+            .iter()
+            .map(|v| v.pos[1])
+            .fold(f32::NEG_INFINITY, f32::max);
+        let spike = by_texture("cq_monument_spike");
+        let spike_top = spike
+            .mesh
+            .verts
+            .iter()
+            .map(|v| v.pos[1])
+            .fold(f32::NEG_INFINITY, f32::max);
+        assert!(
+            spike_top > dome_top + 0.3,
+            "the spike tops out at {spike_top:.2} m, the dome at {dome_top:.2} m"
+        );
+        let spike_width = spike
+            .mesh
+            .verts
+            .iter()
+            .map(|v| (v.pos[0] - MONUMENT_X).abs())
+            .fold(0.0f32, f32::max);
+        assert!(
+            spike_width <= 0.25,
+            "the spike is {:.2} m wide, not slim",
+            spike_width * 2.0
+        );
+    }
+
+    #[test]
+    fn monument_faces_outward_and_its_ribs_are_recessed() {
         let parts = monument_meshes();
         for prop in &parts {
             assert_eq!(
@@ -5039,23 +5488,51 @@ mod tests {
                 prop.texture
             );
         }
-        // The ribs are a separate painted red-band material and sit outside the
-        // shaft panels, which is what makes the eight corners readable.
-        let ribs = &parts[2].mesh;
-        assert_eq!(parts[2].texture, Some("cq_red_band"));
-        let reach = ribs
-            .verts
+        // The shaft carries a recessed rib slot on every face: the rib-shadow
+        // mesh stays inside the shaft apothem, while the corner pilasters are the
+        // only part that stands proud.
+        let shadow = parts
             .iter()
-            .map(|v| ((v.pos[0] - MONUMENT_X).powi(2) + (v.pos[2] - MONUMENT_Z).powi(2)).sqrt())
-            .fold(0.0f32, f32::max);
+            .find(|prop| prop.texture == Some("cq_monument_stone") && prop.rough > 0.6)
+            .expect("no rib-shadow mesh");
+        let radial = |mesh: &CpuMesh| {
+            mesh.verts
+                .iter()
+                .map(|v| ((v.pos[0] - MONUMENT_X).powi(2) + (v.pos[2] - MONUMENT_Z).powi(2)).sqrt())
+                .fold((f32::INFINITY, 0.0f32), |(lo, hi), d| {
+                    (lo.min(d), hi.max(d))
+                })
+        };
+        let (shadow_min, shadow_max) = radial(&shadow.mesh);
         assert!(
-            reach > SHAFT_APOTHEM + 0.15,
-            "ribs reach {reach:.2} m, shaft panel is at {SHAFT_APOTHEM:.2} m"
+            shadow_min < SHAFT_APOTHEM - 0.05,
+            "the rib slot only reaches {shadow_min:.2} m: it is not recessed"
+        );
+        assert!(
+            shadow_max <= SHAFT_APOTHEM + 0.06,
+            "the rib slot reaches {shadow_max:.2} m, outside the {SHAFT_APOTHEM:.2} m face"
+        );
+        let stone = parts
+            .iter()
+            .find(|prop| prop.texture == Some("cq_monument_stone") && prop.rough < 0.6)
+            .expect("no shaft mesh");
+        let (_, proud) = radial(&stone.mesh);
+        assert!(
+            proud > SHAFT_APOTHEM + 0.15,
+            "the corner pilasters reach {proud:.2} m, shaft panel is at {SHAFT_APOTHEM:.2} m"
         );
         // Four clock faces, one per cardinal elevation.
-        assert!(parts[3].mesh.indices.len() > 4 * 3, "no clock bezel");
+        let gold = parts
+            .iter()
+            .find(|prop| prop.texture == Some("cq_apple_metal") && prop.metallic > 0.8)
+            .expect("no clock bezel");
+        assert!(gold.mesh.indices.len() > 4 * 3, "no clock bezel");
+        let ink = parts
+            .iter()
+            .find(|prop| prop.texture == Some("cq_apple_metal") && prop.metallic < 0.5)
+            .expect("no clock furniture");
         assert!(
-            parts[5].mesh.indices.len() > 4 * 24 * 3,
+            ink.mesh.indices.len() > 4 * 24 * 3,
             "clock hands/ticks missing"
         );
     }
@@ -5395,8 +5872,9 @@ mod tests {
         }
         assert_eq!(textured, props.len());
         assert!(
-            emissive >= 8,
-            "only {emissive} emissive props: LED walls and lamp globes must glow"
+            emissive >= 6,
+            "only {emissive} emissive props: lamp globes, media walls and the \
+             Apple Store interior must glow"
         );
     }
 
@@ -5451,35 +5929,59 @@ mod tests {
             .expect("no lamp globes");
         assert!(globes.tint.max_element() > 2.0, "lamp globes do not glow");
 
-        // Four LED media families plus the gold shopfront band.
-        let led_tints = ["cq_led_cyan", "cq_led_amber", "cq_led_red"]
+        // Two LED media families plus the gold shopfront band stay lit; the blue
+        // elements flanking the monument are metal columns now, so no `cq_led_*`
+        // and no emissive tint is left on them.
+        let led_tints = ["cq_led_amber", "cq_led_red"]
             .iter()
             .map(|family| by_texture(family).tint.max_element())
             .collect::<Vec<_>>();
         assert!(led_tints.iter().all(|t| *t > 2.0));
-        // The triangular 金鹰 wall is part of the cyan mesh: its apex is well
-        // above the rectangular boards' top edge.
-        let cyan_top = by_texture("cq_led_cyan")
+        assert!(
+            !props.iter().any(|p| p.texture == Some("cq_led_cyan")),
+            "the cyan light props are replaced by metal columns"
+        );
+        let columns = by_texture("cq_metal_column");
+        assert!(
+            columns.tint.max_element() <= 1.0,
+            "the metal columns must not emit (tint {:?})",
+            columns.tint
+        );
+        assert_eq!(columns.metallic, 0.85);
+        assert!((0.30..=0.50).contains(&columns.rough));
+        // Seven columns: four under 时代广场, five wrapping 金鹰.
+        let tops = columns
             .mesh
             .verts
             .iter()
             .map(|v| v.pos[1])
             .fold(f32::NEG_INFINITY, f32::max);
         assert!(
-            cyan_top > deck + 30.0,
-            "triangular LED wall apex only reaches {cyan_top:.1} m"
+            tops - deck > COLUMN_HEIGHT_M - 0.2,
+            "the columns only reach {:.1} m above the deck",
+            tops - deck
+        );
+        let shaft_verts = columns
+            .mesh
+            .verts
+            .iter()
+            .filter(|v| v.pos[1] > deck + 2.0 && v.pos[1] < deck + 6.0)
+            .count();
+        assert!(
+            shaft_verts >= 12 * 20,
+            "only {shaft_verts} column shaft vertices for twelve columns"
         );
     }
 
     /// The named CBD towers carry their own facade dressing: floor bands, stone
-    /// fins, a crown for WFC and the authored LED walls.
+    /// fins, a crown for WFC and the authored metal colonnades.
     #[test]
     fn landmark_facades_carry_bands_fins_and_crowns() {
         let props = facade_dressing();
         assert_eq!(
             props.len(),
             8,
-            "bands/fins/crown/podium/maroon/shopfront/LED/mall glass"
+            "bands/fins/crown/podium/maroon/shopfront/columns/mall glass"
         );
         // One fin mesh must hold 英利's 3.2 m fins over a 113.9 m frontage.
         let fins = props
@@ -5499,12 +6001,16 @@ mod tests {
             .map(|v| v.pos[1])
             .fold(f32::NEG_INFINITY, f32::max);
         assert!(apex > 340.0, "crown apex only {apex:.1} m");
-        // Every dressing family is present and the LED wall is emissive.
-        let led = props
+        // The 重庆百货 frontage is a colonnade, not a full-height LED wall.
+        let columns = props
             .iter()
-            .find(|p| p.texture == Some("cq_led_cyan"))
-            .expect("no full-height LED wall");
-        assert!(led.tint.max_element() > 2.0);
+            .find(|p| p.texture == Some("cq_metal_column"))
+            .expect("no colonnade");
+        assert!(columns.tint.max_element() <= 1.0);
+        assert!(
+            !props.iter().any(|p| p.texture == Some("cq_led_cyan")),
+            "the tall cyan light prop is replaced by columns"
+        );
     }
 
     /// The 国泰 court is a real -6 m opening: the deck is emitted as four strips

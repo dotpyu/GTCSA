@@ -7,18 +7,27 @@
 //! for the landmark prop draws — and handed to
 //! `engine_physics::mesh_destruction::DestructibleBatch` at registration time.
 //!
-//! The five surface families the CBD is built from:
+//! The surface families the CBD is built from:
 //!
 //! | family | material | behaviour |
 //! | --- | --- | --- |
 //! | `cq_glass_tower_blue`, `cq_glass_tower_ribbon` | glass curtain wall | a pane pops on the first burst and falls as slabs |
+//! | `cq_glass_tower_teal`, `cq_glass_tower_bronze` | blue-green / gold-bronze curtain wall framing 解放碑 | same glass failure, tuned per tint |
 //! | `cq_stone_tower_dark`, `cq_stone_department`, `cq_fin_tower`, podium band | stone cladding | panels spall, then the wall opens |
 //! | `cq_board_concrete`, `cq_panel_midrise` | board/tile concrete | craters and rubble, breaches under sustained fire |
+//! | `cq_podium_facets` | faceted retail glass podium | facets pop like curtain panes |
 //! | `cq_led_*` | LED media wall | bursts on the first round into lit shards |
+//!
+//! Dressing props resolve by their material ID as well: the plaza's anodized
+//! metal columns, the monument's copper dome and its slim spike are registered
+//! from [`for_prop_texture`] so a shot carves them like the shells they stand on.
 //!
 //! Every massing shell is a single surface, so each policy declares
 //! `thin_shell`: the engine's thickness probe has no back face to measure on a
-//! facade quad and would otherwise classify the wall as solid.
+//! facade quad and would otherwise classify the wall as solid. The prop surfaces
+//! (columns, dome, spike) are of the same one-sided kind, so they keep the
+//! declaration and the same hollow-shell limitation: a breach opens the visible
+//! skin, it never simulates the volume behind it.
 
 use engine_core::{MaterialKind, SurfaceDamageStyle};
 use engine_physics::mesh_destruction::DemolitionProfile;
@@ -133,6 +142,15 @@ pub fn for_facade_family(family: &str) -> CbdDemolition {
         ),
         // Slot 7 is the same 4.2 m retail band the podium batches carry.
         "cq_podium_frontage" => for_podium(),
+        // Blue-green curtain wall on the monument's west side (英利 / 新华
+        // class): the same glazing as the blue towers, one tone cooler.
+        "cq_glass_tower_teal" => curtain_glass("glass_curtain_teal", 0.17, 7.0),
+        // Gold/bronze 时代广场 glass east of the monument: a slightly deeper
+        // pane than the blue curtain wall, so one round still opens it.
+        "cq_glass_tower_bronze" => curtain_glass("glass_curtain_bronze", 0.19, 9.0),
+        // The colourful faceted retail podium: glass facets in a metal frame,
+        // so a burst pops a facet and the frame stays.
+        "cq_podium_facets" => curtain_glass("podium_facet_glass", 0.21, 12.0),
         _ => tuned(
             "concrete_default",
             MaterialKind::Concrete,
@@ -155,9 +173,11 @@ pub fn for_podium() -> CbdDemolition {
     )
 }
 
-/// Policy for a landmark prop draw, keyed by its texture family. Only the media
-/// walls are live-destructible dressing today; every other prop keeps its
-/// authored look.
+/// Policy for a landmark prop draw, keyed by its texture family.
+///
+/// The media walls are live-destructible dressing, and so are the three surfaces
+/// the monument-area pass re-materialised: the plaza's anodized metal columns,
+/// the copper dome and the slim spike. Every other prop keeps its authored look.
 pub fn for_prop_texture(family: &str) -> Option<CbdDemolition> {
     if family.starts_with("cq_led_") {
         // LED media wall: a diode sheet over the podium face. It bursts on the
@@ -171,7 +191,35 @@ pub fn for_prop_texture(family: &str) -> Option<CbdDemolition> {
             5.0,
         ));
     }
-    None
+    match family {
+        // Decorative anodized metal column: dents and sparks on impact, and a
+        // burst in one spot tears the column open instead of shattering it.
+        "cq_metal_column" => Some(tuned(
+            "metal_column",
+            MaterialKind::Metal,
+            SurfaceDamageStyle::DentAndSpark,
+            0.55,
+            42.0,
+        )),
+        // Weathered copper dome: a sheet-metal shell over the gallery, so it
+        // takes sustained fire to open.
+        "cq_monument_dome" => Some(tuned(
+            "monument_dome",
+            MaterialKind::Metal,
+            SurfaceDamageStyle::ChipAndBreach,
+            0.72,
+            68.0,
+        )),
+        // Slim spike: a thin finial, so a few rounds snap it off.
+        "cq_monument_spike" => Some(tuned(
+            "monument_spike",
+            MaterialKind::Metal,
+            SurfaceDamageStyle::DentAndSpark,
+            0.30,
+            14.0,
+        )),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -194,7 +242,13 @@ mod tests {
 
     #[test]
     fn glass_and_led_open_on_the_first_burst() {
-        for family in ["cq_glass_tower_blue", "cq_glass_tower_ribbon"] {
+        for family in [
+            "cq_glass_tower_blue",
+            "cq_glass_tower_ribbon",
+            "cq_glass_tower_teal",
+            "cq_glass_tower_bronze",
+            "cq_podium_facets",
+        ] {
             let policy = for_facade_family(family);
             assert_eq!(policy.profile.props.style, SurfaceDamageStyle::Shatter);
             // One AK round accumulates 12.5 + penetration bonus in one spot.
@@ -207,6 +261,133 @@ mod tests {
         assert_eq!(led.profile.props.kind, MaterialKind::LedScreen);
         assert!(led.profile.props.style == SurfaceDamageStyle::Shatter);
         assert!(led.profile.breach_threshold <= 12.5);
+    }
+
+    #[test]
+    fn monument_area_surfaces_join_demolition_by_material_id() {
+        // The plaza columns, the copper dome and the spike are props, so they
+        // resolve through their material ID exactly like the media walls did.
+        for (family, label) in [
+            ("cq_metal_column", "metal_column"),
+            ("cq_monument_dome", "monument_dome"),
+            ("cq_monument_spike", "monument_spike"),
+        ] {
+            let policy = for_prop_texture(family)
+                .unwrap_or_else(|| panic!("{family} is not live-destructible"));
+            assert_eq!(policy.label, label);
+            assert_eq!(policy.profile.props.kind, MaterialKind::Metal);
+            assert!(policy.profile.props.destructible);
+            assert!(
+                policy.profile.thin_shell,
+                "{family} keeps the hollow-shell limitation"
+            );
+            assert!(
+                policy.profile.breach_threshold > 12.5,
+                "{family} must not open on a single rifle round"
+            );
+        }
+        // The dome is the toughest of the three and the spike the lightest.
+        let dome = for_prop_texture("cq_monument_dome").expect("dome");
+        let spike = for_prop_texture("cq_monument_spike").expect("spike");
+        let column = for_prop_texture("cq_metal_column").expect("column");
+        assert!(dome.profile.breach_threshold > column.profile.breach_threshold);
+        assert!(column.profile.breach_threshold > spike.profile.breach_threshold);
+        // The rest of the monument stays authored geometry.
+        assert!(for_prop_texture("cq_monument_stone").is_none());
+        assert!(for_prop_texture("cq_monument_band").is_none());
+        assert!(for_prop_texture("cq_lamp_enamel").is_none());
+    }
+
+    /// A real rifle burst into the real prop geometry opens the new surfaces.
+    ///
+    /// Each batch is built from the mesh the map actually draws (the plaza
+    /// colonnade, the copper dome, the spike) with the policy
+    /// [`for_prop_texture`] hands the physics world, and is shot with the AK-47
+    /// round the ballistics system fires: 12.5 structural damage, 2.6
+    /// penetration, 0.065 m carve radius.
+    #[test]
+    fn a_rifle_burst_breaks_the_new_monument_surfaces() {
+        use crate::city_chunks::geography_cq::landmark_props;
+        use engine_physics::{BatchVert, DestructibleBatch, HybridPhysicsWorld};
+        use glam::Vec3;
+
+        let props = landmark_props();
+        // Rounds fired before the surface opens, or `None` if it never does.
+        let rounds_to_open = |family: &str| -> Option<usize> {
+            let prop = props
+                .iter()
+                .find(|prop| prop.texture == Some(family))
+                .unwrap_or_else(|| panic!("no prop draws {family}"));
+            let policy = for_prop_texture(family).expect("registered surface");
+            let mut world = HybridPhysicsWorld::new(1.0 / 128.0);
+            let verts = prop
+                .mesh
+                .verts
+                .iter()
+                .map(|v| BatchVert {
+                    pos: v.pos,
+                    normal: v.normal,
+                    uv: v.uv,
+                    tangent: v.tangent,
+                })
+                .collect();
+            let mut batch = DestructibleBatch::new_with_profile(
+                &mut world,
+                0,
+                policy.profile,
+                0,
+                0,
+                prop.tint,
+                0.0,
+                verts,
+                prop.mesh.indices.clone(),
+            );
+            batch.drawn_by_map = false;
+            world.step();
+            // Aim at an authored side face from outside along its own normal, so
+            // the round lands on the surface the player sees.
+            let (target, normal) = prop
+                .mesh
+                .verts
+                .iter()
+                .map(|v| (Vec3::from(v.pos), Vec3::from(v.normal)))
+                .find(|(_, n)| n.y.abs() < 0.4 && n.x.abs() + n.z.abs() > 0.5)
+                .expect("the prop has no side face to shoot");
+            // Fire the AK-47 round the ballistics system sends: 12.5 structural
+            // damage, 2.6 penetration, 0.065 m carve radius, every round into the
+            // same 18 cm spot on that face.
+            for shot in 0..12usize {
+                let res = batch.apply_impact(&world, target, normal, -normal, 0.065, 12.5, 2.6);
+                batch.rebuild_collider(&mut world);
+                world.step();
+                if res.breached || batch.has_hole {
+                    return Some(shot + 1);
+                }
+            }
+            None
+        };
+
+        let column = rounds_to_open("cq_metal_column").expect("the metal column never broke");
+        let dome = rounds_to_open("cq_monument_dome").expect("the dome never broke");
+        let spike = rounds_to_open("cq_monument_spike").expect("the spike never broke");
+        // Anodized column and copper dome hold for more than a single round; the
+        // slim spike snaps off sooner. Both orders follow the policy thresholds.
+        assert!(
+            column > 1,
+            "the metal column opened on round {column}, thinner than its policy"
+        );
+        assert!(
+            dome > 1,
+            "the copper dome opened on round {dome}, thinner than its policy"
+        );
+        assert!(
+            dome >= column,
+            "dome ({dome}) should not be weaker than the column ({column})"
+        );
+        assert!(
+            spike <= column,
+            "spike ({spike}) should not outlast the column ({column})"
+        );
     }
 
     #[test]
@@ -245,12 +426,20 @@ mod tests {
             assert!(for_facade_family(family).profile.thin_shell);
         }
         assert!(for_podium().profile.thin_shell);
-        assert!(
-            for_prop_texture("cq_led_red")
-                .expect("media wall")
-                .profile
-                .thin_shell
-        );
+        for family in [
+            "cq_led_red",
+            "cq_metal_column",
+            "cq_monument_dome",
+            "cq_monument_spike",
+        ] {
+            assert!(
+                for_prop_texture(family)
+                    .unwrap_or_else(|| panic!("{family} is not registered"))
+                    .profile
+                    .thin_shell,
+                "{family} must keep the hollow-shell limitation"
+            );
+        }
     }
 
     #[test]
@@ -281,10 +470,40 @@ mod tests {
     }
 
     #[test]
-    fn only_media_walls_join_from_the_prop_draws() {
-        assert!(for_prop_texture("cq_plaza_granite").is_none());
-        assert!(for_prop_texture("cq_apple_glass").is_none());
-        assert!(for_prop_texture("cq_apple_metal").is_none());
-        assert!(for_prop_texture("cq_lamp_enamel").is_none());
+    fn only_the_authored_dressing_joins_from_the_prop_draws() {
+        // Media walls plus the monument-area metal set; every other prop keeps
+        // its authored look, including the stone and enamel monument parts.
+        for family in [
+            "cq_led_cyan",
+            "cq_led_amber",
+            "cq_led_red",
+            "cq_metal_column",
+            "cq_monument_dome",
+            "cq_monument_spike",
+        ] {
+            assert!(
+                for_prop_texture(family).is_some(),
+                "{family} must be live-destructible"
+            );
+        }
+        for family in [
+            "cq_plaza_granite",
+            "cq_plaza_terracotta",
+            "cq_plaza_hedge",
+            "cq_tree_bark",
+            "cq_tree_foliage",
+            "cq_apple_glass",
+            "cq_apple_metal",
+            "cq_lamp_enamel",
+            "cq_monument_stone",
+            "cq_monument_band",
+            "cq_monument_granite",
+            "cq_painted_metal",
+        ] {
+            assert!(
+                for_prop_texture(family).is_none(),
+                "{family} must stay authored geometry"
+            );
+        }
     }
 }

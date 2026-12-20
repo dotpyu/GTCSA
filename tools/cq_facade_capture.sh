@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Fixed-pose captures of the Chongqing Jiefangbei facade library.
 #
-# Runs the release binary on the Chongqing slice and writes four frames that
-# cover the plaza frontage, the skyline, the monument stone/red bands and a
-# street-level tower wall.  A host without a GPU re-enters under Xvfb and uses
-# lavapipe (Mesa software Vulkan), so the frames are a geometry/material check,
-# not a visual-parity verdict.
+# Runs the release binary on the Chongqing slice and writes five frames that
+# cover the plaza frontage, the skyline, the reference viewpoint (monument with
+# the blue-green tower on its left and 时代广场 on its right), the monument
+# stone/clock band/dome and a street-level tower wall.  A host without a GPU
+# re-enters under Xvfb and uses lavapipe (Mesa software Vulkan), so the frames are
+# a geometry/material check, not a visual-parity verdict.
 #
 # Usage:
 #   tools/cq_facade_capture.sh [--bin PATH] [--out DIR] [--tag before|after]
@@ -78,10 +79,16 @@ capture() {
 capture plaza "spawn eye, 14 m south of the monument" ""
 capture skyline "plaza south edge looking north across the towers" \
   "--cam-pos 352,98,800 --look-at 420,170,520"
-capture monument "9 m south-east of the cenotaph, stone and red bands" \
-  "--cam-pos 360,86,706 --look-at 352.8,96,696.7"
-capture tower "street level under the 时代广场 curtain wall" \
+capture reference "reference viewpoint: plaza south-east, looking north-west past the monument" \
+  "--cam-pos 372,83.7,724 --look-at 349,92,690"
+capture monument "43 m south-east of the cenotaph, full elevation with dome and spike" \
+  "--cam-pos 376,88,730 --look-at 352.8,100,696.7"
+capture columns "street-level colonnade in front of the 时代广场 faceted podium" \
+  "--cam-pos 305,84,652 --look-at 322,86,643"
+capture tower_bronze "street level under the 时代广场 gold/bronze curtain wall" \
   "--cam-pos 300,102,640 --look-at 353,140,594"
+capture tower_teal "street level under the blue-green curtain wall of 重庆世界贸易中心" \
+  "--cam-pos 168,86,640 --look-at 108,190,620"
 
 printf '\n  ]\n}\n' >>"$MANIFEST"
 echo "cq_facade_capture: wrote $(ls "$OUT"/*.png | wc -l) frames -> $OUT"
