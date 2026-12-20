@@ -76,14 +76,24 @@ HK = CityProfile(
 
 CHONGQING = CityProfile(
     id="chongqing",
-    label="Chongqing CBD",
+    label="Chongqing walled old city",
     map_id="chongqing_cbd",
     chunk_size_m=128.0,
     plan_dir=ROOT / "map_sources" / "chongqing" / "plan",
     metamap=None,
     building_lots=None,
     geography_rs=None,
-    districts=("jiangbeizui", "jiefangbei", "danzishi", "chaotianmen"),
+    districts=(
+        "jiefangbei",
+        "hongyadong",
+        "jialing_riverside",
+        "chaotianmen",
+        "dongshuimen",
+        "taipingmen",
+        "nanjimen",
+        "tongyuanmen",
+        "linjiangmen",
+    ),
     runtime_assets=False,
 )
 

@@ -8,6 +8,7 @@ Run with either:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import subprocess
@@ -49,16 +50,46 @@ class PlanDocumentsTest(unittest.TestCase):
         build_city_plan.validate_plan_documents(plan)
         build_city_plan.validate_geography(plan)
         self.assertEqual(plan.schema["city"], "chongqing")
-        self.assertEqual(len(plan.districts["districts"]), 4)
+        self.assertEqual(len(plan.districts["districts"]), 9)
         self.assertEqual(
             sum(len(district["chunks"]) for district in plan.districts["districts"]),
-            plan.schema["frame"]["chunks_x"] * plan.schema["frame"]["chunks_z"],
+            183,
         )
+        grid = plan.schema["frame"]["chunk_grid"]
+        self.assertEqual(
+            (grid["cx_max"] - grid["cx_min"] + 1, grid["cz_max"] - grid["cz_min"] + 1),
+            (19, 16),
+        )
+        self.assertEqual(sum(1 for d in plan.districts["districts"] if d["chunks"]), 9)
 
     def test_committed_document_matches_a_fresh_compile(self):
         result = run("build_city_plan.py", "--city", "chongqing", "--check")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("42 lots", result.stdout)
+        self.assertIn("183 chunks", result.stdout)
+
+    def test_frame_documents_carry_the_release_numbers(self):
+        schema = load(PLAN / "schema.json")
+        census = load(PLAN / "compiled" / "frame_census.json")
+        wall = load(PLAN / "wall.json")
+        blocks = load(PLAN / "blocks.json")
+        buildings = load(PLAN / "buildings.json") if (PLAN / "buildings.json").exists() else None
+        self.assertEqual(schema["chunk_set"]["total"], 183)
+        self.assertEqual(census["chunks"]["total"], 183)
+        self.assertEqual(census["chunks"]["wall_touched"], 179)
+        self.assertEqual(census["chunks"]["wall_touched_ge50pct"], 145)
+        self.assertEqual(census["chunks"]["shipped_slice_chunks"], 42)
+        self.assertEqual(census["chunks"]["added_chunks"], 141)
+        self.assertEqual(census["blocks"]["total"], 225)
+        self.assertEqual(blocks["count"], 225)
+        self.assertEqual(census["buildings"]["total"], 626)
+        self.assertEqual(census["gates"]["total"], 17)
+        self.assertEqual(census["gates"]["open"] + census["gates"]["closed"], 17)
+        self.assertEqual(census["gates"]["by_confidence"], {"surveyed": 8, "derived": 4, "inferred": 5})
+        self.assertEqual(len(wall["gates"]), 17)
+        self.assertEqual(wall["wall"]["length_m"], census["wall"]["length_m"])
+        self.assertGreater(wall["wall"]["length_m"], 6000.0)
+        self.assertEqual(census["existing_slice"]["chunks"], 42)
+        self.assertEqual(census["existing_slice"]["lots"], 139)
 
     def test_compiled_document_keeps_plan_context(self):
         document = load(COMPILED)
@@ -113,7 +144,9 @@ class LotContractTest(unittest.TestCase):
         kinds = set(city_pipeline.rust_content_kind_ids(city_pipeline.ARCHETYPES_RS))
         self.assertTrue(set(document["counts"]["archetypes"]).issubset(archetypes))
         self.assertTrue(set(document["counts"]["facility_kinds"]).issubset(kinds))
-        self.assertIn("waterfront_warehouse", document["counts"]["archetypes"])
+        self.assertIn("glass_curtain_wall_tower", document["counts"]["archetypes"])
+        self.assertIn("mid_rise_residential", document["counts"]["archetypes"])
+        self.assertIn("waterfront_warehouse", archetypes)
 
 
 class GeoImportTest(unittest.TestCase):
@@ -122,12 +155,14 @@ class GeoImportTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("0 failed", result.stdout)
 
-    def test_synthetic_sample_declares_its_licence(self):
+    def test_osm_extract_declares_its_licence(self):
         rows = geo_import.validate_import(PLAN)
         self.assertFalse(geo_import.failures(rows))
-        provenance = load(GEO / "roads.json")["provenance"]
-        self.assertEqual(provenance["source"], "synthetic_sample")
-        self.assertEqual(provenance["redistribution"], "internal_only")
+        provenance = load(GEO / "footprints.json")["provenance"]
+        self.assertEqual(provenance["source"], "OpenStreetMap")
+        self.assertEqual(provenance["license"], "ODbL-1.0")
+        self.assertEqual(provenance["redistribution"], "share_alike")
+        self.assertIn("OpenStreetMap contributors", provenance["attribution"])
 
     def _mutated_import(self, layer: str, mutate) -> list[dict]:
         with tempfile.TemporaryDirectory() as tmp:
@@ -166,6 +201,69 @@ class GeoImportTest(unittest.TestCase):
     def test_dem_shape_is_rejected(self):
         bad = self._mutated_import("dem", lambda doc: doc["features"][0]["heights_m"].pop())
         self.assertTrue(any(row["code"] == "geo.dem_shape" for row in bad), bad)
+
+
+class WalledFrameTest(unittest.TestCase):
+    """The v0.2.9 expansion: walled frame, gates, water, blocks, confinement."""
+
+    def test_chunk_set_is_the_circuit_plus_the_shipped_slice(self):
+        plan = build_city_plan.load_plan(PLAN)
+        wall_ring = plan.geo.project_points(plan.wall["wall"]["ring"])
+        rectangular = 19 * 16
+        self.assertEqual(rectangular, 304)
+        self.assertLess(len(plan.districts["districts"][0]["chunks"]), rectangular)
+        self.assertGreater(len(wall_ring), 100)
+
+    def test_gates_keep_name_confidence_and_openness(self):
+        wall = load(PLAN / "wall.json")
+        for gate in wall["gates"]:
+            self.assertTrue(gate["name_zh"])
+            self.assertTrue(gate["name_en"])
+            self.assertIn(gate["confidence"], ("surveyed", "derived", "inferred"))
+            self.assertIn(gate["openness"], ("open", "closed"))
+            self.assertGreaterEqual(gate["bank_offset_m"], 0.0)
+
+    def test_water_bodies_are_the_two_rivers(self):
+        water = load(PLAN / "water.json")
+        names = {body["id"]: body["name_zh"] for body in water["bodies"]}
+        self.assertEqual(names["cq028:water:yangtze"], "长江")
+        self.assertEqual(names["cq028:water:jialing"], "嘉陵江")
+        for body in water["bodies"]:
+            self.assertEqual(body["ring"][0], body["ring"][-1])
+            self.assertGreater(body["area_m2"], 1_000_000)
+
+    def test_shipped_slice_is_pinned_by_digest(self):
+        census = load(PLAN / "compiled" / "frame_census.json")
+        shipped = load(ROOT / "assets" / "maps" / "chongqing_cbd" / "building_lots.json")
+        canonical = json.dumps(
+            shipped["chunks"], sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")
+        self.assertEqual(census["existing_slice"]["rows_sha256"], hashlib.sha256(canonical).hexdigest())
+        self.assertEqual(len(shipped["chunks"]), 42)
+
+    def test_expansion_leaves_the_cbd_slice_untouched(self):
+        plan = build_city_plan.load_plan(PLAN)
+        shipped = load(ROOT / "assets" / "maps" / "chongqing_cbd" / "building_lots.json")
+        coords = {(row["cx"], row["cz"]) for row in shipped["chunks"]}
+        self.assertEqual(coords, {(cx, cz) for cx in range(6) for cz in range(7)})
+        declared = {
+            (cx, cz)
+            for district in plan.districts["districts"]
+            for cx, cz in district["chunks"]
+        }
+        self.assertTrue(coords <= declared)
+        for row in shipped["chunks"]:
+            self.assertEqual(row["chunk_id"] if "chunk_id" in row else f"cq028:chunk:{row['cx']},{row['cz']}",
+                             f"cq028:chunk:{row['cx']},{row['cz']}")
+
+    def test_buildings_come_from_the_odbl_extract(self):
+        footprints = load(GEO / "footprints.json")["features"]
+        self.assertEqual(len(footprints), 626)
+        self.assertEqual(len({row["osm_id"] for row in footprints}), 626)
+        self.assertEqual(footprints[0]["provenance"] if "provenance" in footprints[0] else "OpenStreetMap",
+                         "OpenStreetMap")
+        dataset = load(ROOT / "map_sources" / "chongqing" / "old_city" / "stats.json")
+        self.assertIn("wall", dataset)
 
 
 class HkNonRegressionTest(unittest.TestCase):

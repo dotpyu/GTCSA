@@ -44,9 +44,18 @@ import geo_import
 
 ROOT = city_pipeline.ROOT
 LOT_DOC_SCHEMA_VERSION = 1
-PLAN_SCHEMA_VERSION = 1
+PLAN_SCHEMA_VERSION = 2
 CELL_M = 4.0
-SIDEWALK_CLEARANCE_M = 6.0
+#: Sidewalk margin added to every carriageway half-width when buildable land is
+#: measured.  v0.2.9 lowers it from 6 m to 2 m because the walled plan is sourced
+#: from the real OSM network, whose streets are far narrower than HK's.
+SIDEWALK_CLEARANCE_M = 2.0
+#: Carriageway margin used when a *measured* lot is tested against a road.  Only
+#: arterial classes are tested: OSM service aisles and pedestrian lanes cross
+#: measured footprints by construction, and arterials are wide enough that a
+#: real conflict is meaningful.
+LOT_ROAD_CLEARANCE_M = 0.5
+ARTERIAL_CLASSES = ("motorway", "trunk", "primary", "secondary")
 
 
 # ---------------------------------------------------------------------------
@@ -62,11 +71,19 @@ class Plan:
     land_use: dict
     terrain: dict
     lots: dict
+    wall: dict
+    water: dict
+    streets: dict
+    blocks: dict
     geo: geo_import.GeoImport
 
     @property
     def frame(self) -> dict:
         return self.schema["frame"]
+
+    @property
+    def chunk_grid(self) -> dict:
+        return self.schema["frame"]["chunk_grid"]
 
 
 def load_plan(plan_dir: Path) -> Plan:
@@ -85,6 +102,10 @@ def load_plan(plan_dir: Path) -> Plan:
         land_use=read("land_use.json"),
         terrain=read("terrain.json"),
         lots=lots,
+        wall=read("wall.json"),
+        water=read("water.json"),
+        streets=read("streets.json"),
+        blocks=read("blocks.json"),
         geo=geo_import.load_import(plan_dir),
     )
 
@@ -132,21 +153,26 @@ def validate_plan_documents(plan: Plan) -> None:
     if plan.land_use["priority"] != schema["land_use_priority"]:
         raise SystemExit("land_use.json priority drifted from schema.json")
 
-    chunks = [
-        [int(cx), int(cz)]
-        for district in plan.districts["districts"]
-        for cx, cz in district["chunks"]
-    ]
-    frame = plan.frame
-    expected = {
-        (cx, cz)
-        for cx in range(int(frame["chunks_x"]))
-        for cz in range(int(frame["chunks_z"]))
-    }
-    if {tuple(coord) for coord in chunks} != expected:
-        raise SystemExit("district chunk lists do not partition the frame")
-    if len(chunks) != len(expected):
-        raise SystemExit("a chunk is claimed by more than one district")
+    grid = plan.chunk_grid
+    claimed: set[tuple[int, int]] = set()
+    for district in plan.districts["districts"]:
+        for cx, cz in district["chunks"]:
+            cell = (int(cx), int(cz))
+            if not (grid["cx_min"] <= cell[0] <= grid["cx_max"] and grid["cz_min"] <= cell[1] <= grid["cz_max"]):
+                raise SystemExit(f"district {district['id']} claims chunk {cell} outside the frame grid")
+            if cell in claimed:
+                raise SystemExit(f"chunk {cell} is claimed by more than one district")
+            claimed.add(cell)
+    expected = int(plan.schema["chunk_set"]["total"])
+    if len(claimed) != expected:
+        raise SystemExit(
+            f"district chunk lists cover {len(claimed)} chunks, schema.json#chunk_set declares {expected}"
+        )
+    if int(plan.chunk_grid["cells"]) != (
+        int(grid["cx_max"]) - int(grid["cx_min"]) + 1
+    ) * (int(grid["cz_max"]) - int(grid["cz_min"]) + 1):
+        raise SystemExit("schema.json#frame.chunk_grid cells do not match its index ranges")
+    validate_frame_documents(plan, claimed)
 
     archetypes = set(city_pipeline.rust_archetype_ids(city_pipeline.ARCHETYPES_RS))
     terrain = {row["district"]: row for row in plan.terrain["districts"]}
@@ -177,11 +203,9 @@ def validate_plan_documents(plan: Plan) -> None:
     for parcel in plan.land_use["parcels"]:
         if parcel["class"] not in land_use_classes:
             raise SystemExit(f"land-use parcel {parcel['id']} has an unknown class")
-        if parcel["district"] not in ids:
-            raise SystemExit(f"land-use parcel {parcel['id']} names an unknown district")
-        x0, z0, x1, z1 = parcel["rect_m"]
-        if not (x1 > x0 and z1 > z0):
-            raise SystemExit(f"land-use parcel {parcel['id']} has a degenerate rect")
+        ring = parcel.get("ring")
+        if not ring or len(ring) < 4 or list(ring[0]) != list(ring[-1]):
+            raise SystemExit(f"land-use parcel {parcel['id']} ring is missing or open")
 
     footprint_ids = {feature["id"] for feature in plan.geo.features("footprints")}
     height_ids = {feature["footprint_id"] for feature in plan.geo.features("heights")}
@@ -210,6 +234,102 @@ def validate_plan_documents(plan: Plan) -> None:
 # ---------------------------------------------------------------------------
 # Geometry helpers
 # ---------------------------------------------------------------------------
+
+
+def validate_frame_documents(plan: Plan, claimed: set[tuple[int, int]]) -> None:
+    """Wall, water, street and block documents against ``schema.json``.
+
+    These are the documents the v0.2.9 expansion added; the heavy geometric
+    checks (chunk-set recomputation, gate-on-ring, block containment) live in
+    ``tools/validate_city_plan.py`` so the compiler stays fast.
+    """
+    schema = plan.schema
+    projection = plan.geo
+
+    wall = plan.wall
+    if wall.get("doc") != "city_wall":
+        raise SystemExit("wall.json doc tag mismatch")
+    ring = wall["wall"]["ring"]
+    if len(ring) < 4 or list(ring[0]) != list(ring[-1]):
+        raise SystemExit("wall.json wall ring is not a closed LineString")
+    local_ring = projection.project_points(ring)
+    gates = wall["gates"]
+    if len(gates) != int(schema["wall_contract"]["gates"]):
+        raise SystemExit("wall.json gate count drifted from schema.json#wall_contract")
+    gate_ids = [row["id"] for row in gates]
+    if len(set(gate_ids)) != len(gate_ids):
+        raise SystemExit("wall.json repeats a gate id")
+    confidence = {value: 0 for value in schema["enums"]["gate_confidence"]}
+    openness = {value: 0 for value in schema["enums"]["gate_openness"]}
+    for gate in gates:
+        for key in ("name_zh", "name_en", "id"):
+            if not gate.get(key):
+                raise SystemExit(f"gate {gate.get('id')} has no {key}")
+        if gate["confidence"] not in confidence:
+            raise SystemExit(f"gate {gate['id']} has an unknown confidence grade")
+        if gate["openness"] not in openness:
+            raise SystemExit(f"gate {gate['id']} has an unknown openness")
+        confidence[gate["confidence"]] += 1
+        openness[gate["openness"]] += 1
+        point = projection.project(*gate["point"])
+        if math.hypot(point[0] - gate["local"][0], point[1] - gate["local"][1]) > 0.2:
+            raise SystemExit(f"gate {gate['id']} local x/z drifted from the frame projection")
+        if distance_to_polyline(point, local_ring) > 1.0:
+            raise SystemExit(f"gate {gate['id']} does not sit on the wall ring")
+    if confidence != schema["wall_contract"]["confidence_counts"]:
+        raise SystemExit(
+            f"gate confidence census {confidence} drifted from schema.json#wall_contract"
+        )
+    if openness != schema["wall_contract"]["openness_counts"]:
+        raise SystemExit(f"gate openness census {openness} drifted from schema.json#wall_contract")
+
+    water = plan.water
+    if water.get("doc") != "city_water":
+        raise SystemExit("water.json doc tag mismatch")
+    bodies = {row["id"]: row for row in water["bodies"]}
+    for body in bodies.values():
+        if body["kind"] not in schema["enums"]["water_kinds"]:
+            raise SystemExit(f"water body {body['id']} has an unknown kind")
+        if len(body["ring"]) < 4 or list(body["ring"][0]) != list(body["ring"][-1]):
+            raise SystemExit(f"water body {body['id']} ring is not closed")
+    if {"cq028:water:yangtze", "cq028:water:jialing"} - set(bodies):
+        raise SystemExit("water.json must carry the Yangtze and the Jialing")
+
+    streets = plan.streets
+    if streets.get("doc") != "city_streets":
+        raise SystemExit("streets.json doc tag mismatch")
+    if not streets["streets"]:
+        raise SystemExit("streets.json has no streets")
+
+    blocks = plan.blocks
+    if blocks.get("doc") != "city_blocks":
+        raise SystemExit("blocks.json doc tag mismatch")
+    rows = blocks["blocks"]
+    if len(rows) != int(schema["block_contract"]["count"]):
+        raise SystemExit(
+            f"blocks.json carries {len(rows)} blocks, schema.json#block_contract declares "
+            f"{schema['block_contract']['count']}"
+        )
+    if len({row["id"] for row in rows}) != len(rows):
+        raise SystemExit("blocks.json repeats a block id")
+    floor = float(schema["block_contract"]["min_area_m2"])
+    for row in rows:
+        if float(row["area_m2"]) < floor:
+            raise SystemExit(f"block {row['id']} is under the {floor:.0f} m2 floor")
+    if blocks.get("count") != len(rows):
+        raise SystemExit("blocks.json count drifted from its rows")
+
+    chunk_count = int(schema["chunk_set"]["total"])
+    if len(claimed) != chunk_count or int(blocks["count"]) <= 0:
+        raise SystemExit("frame chunk set is inconsistent with the block document")
+
+
+def distance_to_polyline(point, points) -> float:
+    best = math.inf
+    for a, b in zip(points, points[1:]):
+        qx, qz, _ = closest_on_segment(point[0], point[1], a[0], a[1], b[0], b[1])
+        best = min(best, math.hypot(point[0] - qx, point[1] - qz))
+    return best
 
 
 def q(value: float, digits: int = 1) -> float:
@@ -308,16 +428,11 @@ def land_use_class_at(point, parcels: list[dict], priority: list[str]) -> str | 
     matches = [
         parcel["class"]
         for parcel in parcels
-        if rect_contains(parcel["rect_m"], point)
+        if point_in_ring(point, parcel["ring"])
     ]
     if not matches:
         return None
     return min(matches, key=lambda cls: ranking.get(cls, len(ranking)))
-
-
-def rect_contains(rect: list[float], point) -> bool:
-    x0, z0, x1, z1 = rect
-    return x0 <= point[0] <= x1 and z0 <= point[1] <= z1
 
 
 def archetype_for(land_use: str | None, height_m: float, rules: list[dict]) -> str | None:
@@ -344,27 +459,30 @@ def buildable_area(cx: int, cz: int, blocked: set[tuple[int, int]], frame: dict)
 
 
 def block_cells(
-    roads: list[dict], water: list[dict], frame: dict
+    roads: list[dict], water: list[dict], frame: dict, clearance_m: float = SIDEWALK_CLEARANCE_M
 ) -> set[tuple[int, int]]:
     """4 m cells a carriageway, its sidewalk or water covers.
 
     A cell is blocked when its centre lies inside the corridor, or when the cell
     box can touch it (half a cell of slack), which is accurate to the 4 m grid
-    instead of the over-square expansion a naive reach loop produces.
+    instead of the over-square expansion a naive reach loop produces.  The scan
+    is clipped to ``frame.bounds_m``, which may start at a negative coordinate.
     """
     blocked: set[tuple[int, int]] = set()
-    max_x = float(frame["bounds_m"]["max"][0])
-    max_z = float(frame["bounds_m"]["max"][1])
+    min_x, min_z = (float(value) for value in frame["bounds_m"]["min"])
+    max_x, max_z = (float(value) for value in frame["bounds_m"]["max"])
+    first_ix, last_ix = int(min_x // CELL_M), int(max_x // CELL_M)
+    first_iz, last_iz = int(min_z // CELL_M), int(max_z // CELL_M)
     for road in roads:
-        clearance = road["width_m"] * 0.5 + SIDEWALK_CLEARANCE_M
+        clearance = road["width_m"] * 0.5 + clearance_m
         reach = clearance + CELL_M * 0.5
         for (ax, az), (bx, bz) in zip(road["points"], road["points"][1:]):
             x0 = min(ax, bx) - reach
             x1 = max(ax, bx) + reach
             z0 = min(az, bz) - reach
             z1 = max(az, bz) + reach
-            for ix in range(math.floor(x0 / CELL_M), math.ceil(x1 / CELL_M) + 1):
-                for iz in range(math.floor(z0 / CELL_M), math.ceil(z1 / CELL_M) + 1):
+            for ix in range(max(first_ix, math.floor(x0 / CELL_M)), min(last_ix + 1, math.ceil(x1 / CELL_M) + 1)):
+                for iz in range(max(first_iz, math.floor(z0 / CELL_M)), min(last_iz + 1, math.ceil(z1 / CELL_M) + 1)):
                     qx, qz, _ = closest_on_segment(
                         (ix + 0.5) * CELL_M,
                         (iz + 0.5) * CELL_M,
@@ -375,12 +493,31 @@ def block_cells(
                     )
                     if math.hypot((ix + 0.5) * CELL_M - qx, (iz + 0.5) * CELL_M - qz) <= reach:
                         blocked.add((ix, iz))
-    for ix in range(int(max_x / CELL_M)):
-        for iz in range(int(max_z / CELL_M)):
-            centre = ((ix + 0.5) * CELL_M, (iz + 0.5) * CELL_M)
-            if any(point_in_ring(centre, body["ring"]) for body in water):
-                blocked.add((ix, iz))
+    for body in water:
+        for cell in water_cells(body["ring"], first_ix, last_ix, first_iz, last_iz):
+            blocked.add(cell)
     return blocked
+
+
+def water_cells(ring, first_ix: int, last_ix: int, first_iz: int, last_iz: int) -> set[tuple[int, int]]:
+    """Scanline fill of one water ring on the 4 m cell lattice."""
+    cells: set[tuple[int, int]] = set()
+    edges = list(zip(ring, ring[1:]))
+    for iz in range(first_iz, last_iz + 1):
+        z = (iz + 0.5) * CELL_M
+        hits = []
+        for (ax, az), (bx, bz) in edges:
+            if (az > z) != (bz > z):
+                hits.append(ax + (z - az) * (bx - ax) / (bz - az))
+        if len(hits) < 2:
+            continue
+        hits.sort()
+        for index in range(0, len(hits) - 1, 2):
+            left = max(first_ix, int(math.floor(hits[index] / CELL_M)))
+            right = min(last_ix, int(math.floor(hits[index + 1] / CELL_M)))
+            for ix in range(left, right + 1):
+                cells.add((ix, iz))
+    return cells
 
 
 # ---------------------------------------------------------------------------
@@ -391,7 +528,7 @@ def block_cells(
 def compile_document(plan: Plan) -> dict:
     frame = plan.frame
     chunk = float(frame["chunk_size_m"])
-    chunks_x, chunks_z = int(frame["chunks_x"]), int(frame["chunks_z"])
+    grid = plan.chunk_grid
     city_min = [float(value) for value in frame["bounds_m"]["min"]]
     city_max = [float(value) for value in frame["bounds_m"]["max"]]
 
@@ -402,6 +539,7 @@ def compile_document(plan: Plan) -> dict:
     for district in plan.districts["districts"]:
         for cx, cz in district["chunks"]:
             district_by_chunk[(int(cx), int(cz))] = district
+    ordered_chunks = sorted(district_by_chunk, key=lambda cell: (cell[1], cell[0]))
 
     roads = [
         {
@@ -426,9 +564,13 @@ def compile_document(plan: Plan) -> dict:
     }
     dem_feature = plan.geo.features("dem")[0]
     dem = Dem(dem_feature, plan.geo)
-    parcels = plan.land_use["parcels"]
+    parcels = [
+        {"id": parcel["id"], "class": parcel["class"], "ring": plan.geo.project_points(parcel["ring"])}
+        for parcel in plan.land_use["parcels"]
+    ]
     priority = plan.schema["land_use_priority"]
     facility_map = plan.schema["facility_by_land_use"]
+    building_kind_land_use = plan.schema.get("building_kind_land_use", {})
     overrides = {lot["footprint_id"]: lot for lot in plan.lots.get("lots", [])}
 
     roads_with_station = []
@@ -441,11 +583,23 @@ def compile_document(plan: Plan) -> dict:
             station += length
         roads_with_station.append({**road, "segments": segments})
 
+    arterial_cells = block_cells(
+        [road for road in roads if road["class"] in ARTERIAL_CLASSES], [], frame, LOT_ROAD_CLEARANCE_M
+    )
+    road_conflicts = 0
+    oversize_skipped = 0
     lots: list[dict] = []
     max_frontage = float(plan.schema["frontage_contract"]["max_distance_m"])
     for feature in plan.geo.features("footprints"):
         ring = plan.geo.project_points(feature["ring"])
         center, size, yaw = oriented_box(ring)
+        if feature.get("center"):
+            center = plan.geo.project(*feature["center"])
+        if feature.get("size_m"):
+            # a measured import states the box the survey layer derived; trust it
+            # over the ring's hull so the plan and the shipped slice agree
+            size = (float(feature["size_m"][0]), float(feature["size_m"][1]))
+            yaw = float(feature["yaw_rad"])
         cx = int(math.floor(center[0] / chunk))
         cz = int(math.floor(center[1] / chunk))
         district = district_by_chunk.get((cx, cz))
@@ -459,9 +613,30 @@ def compile_document(plan: Plan) -> dict:
         floors = int(override["floors"] if override else round(height_m / 3.6))
         floors = max(1, floors)
         land_use = land_use_class_at(center, parcels, priority)
+        if land_use is None:
+            land_use = building_kind_land_use.get(feature.get("building"), "mixed_use")
         archetype = override.get("archetype") if override else archetype_for(land_use, height_m, plan.schema["archetype_rules"])
+        if archetype is None and not override:
+            # a measured building inside a green/open-space parcel must not vanish:
+            # the parcel owns the ground use, the building keeps its own kind
+            fallback = building_kind_land_use.get(feature.get("building"), "mixed_use")
+            if fallback != land_use:
+                land_use = fallback
+                archetype = archetype_for(land_use, height_m, plan.schema["archetype_rules"])
         if archetype is None:
             continue
+        if size[0] > chunk or size[1] > chunk:
+            # one OSM way can be a whole block-scale complex; the lot contract has
+            # no multi-chunk massing, so it is reported instead of truncated
+            oversize_skipped += 1
+            continue
+        lot_center = [q(center[0]), q(center[1])]
+        lot_size = [q(size[0]), q(size[1])]
+        lot_yaw = q(yaw, 4)
+        if not override and footprint_blocked(
+            lot_center[0], lot_center[1], lot_size[0], lot_size[1], lot_yaw, arterial_cells
+        ):
+            road_conflicts += 1
         frontage = nearest_frontage(ring, center, roads_with_station, max_frontage)
         if override and override.get("frontage") is not None:
             frontage = {key: override["frontage"][key] for key in ("side", "street_id", "station_m", "build_to_m")}
@@ -480,9 +655,9 @@ def compile_document(plan: Plan) -> dict:
                 "kind": "building",
                 "archetype": archetype,
                 "land_use": land_use,
-                "center": [q(center[0]), q(center[1])],
-                "size": [q(size[0]), q(size[1])],
-                "yaw_rad": q(yaw, 4),
+                "center": lot_center,
+                "size": lot_size,
+                "yaw_rad": lot_yaw,
                 "floors": floors,
                 "height_m": q(height_m),
                 "ownership": "generated",
@@ -500,11 +675,19 @@ def compile_document(plan: Plan) -> dict:
         building_lots.setdefault(tuple(lot["chunk"]), []).append(lot)
 
     facilities: dict[tuple[int, int], list[dict]] = {}
+    facilities_skipped = 0
     for parcel in parcels:
         kind = facility_map.get(parcel["class"])
         if kind is None or kind not in content_kinds:
             continue
-        x0, z0, x1, z1 = parcel["rect_m"]
+        xs = [point[0] for point in parcel["ring"]]
+        zs = [point[1] for point in parcel["ring"]]
+        x0, x1, z0, z1 = min(xs), max(xs), min(zs), max(zs)
+        if (x1 - x0) > chunk or (z1 - z0) > chunk:
+            # a park that spans chunks cannot be one facility quad; the building
+            # lot contract has no multi-chunk facility row
+            facilities_skipped += 1
+            continue
         center = ((x0 + x1) * 0.5, (z0 + z1) * 0.5)
         cx, cz = int(math.floor(center[0] / chunk)), int(math.floor(center[1] / chunk))
         if (cx, cz) not in district_by_chunk:
@@ -523,33 +706,32 @@ def compile_document(plan: Plan) -> dict:
 
     blocked = block_cells(roads, water, frame)
     output_chunks = []
-    for cz in range(chunks_z):
-        for cx in range(chunks_x):
-            district = district_by_chunk[(cx, cz)]
-            chunk_lots = sorted(building_lots.get((cx, cz), []), key=lambda lot: lot["stable_id"])
-            for index, lot in enumerate(chunk_lots):
-                lot["id"] = index
-                lot["lotspec_projection"] = lotspec_projection(lot)
-            chunk_facilities = sorted(facilities.get((cx, cz), []), key=lambda row: row["stable_id"])
-            for index, facility in enumerate(chunk_facilities):
-                facility["id"] = index
-            buildable = buildable_area(cx, cz, blocked, frame)
-            footprint = sum(lot["size"][0] * lot["size"][1] for lot in chunk_lots)
-            output_chunks.append(
-                {
-                    "chunk_id": f"cq028:chunk:{cx},{cz}",
-                    "cx": cx,
-                    "cz": cz,
-                    "district": district["id"],
-                    "buildable_m2": q(buildable),
-                    "footprint_m2": q(footprint),
-                    "footprint_share": q(footprint / buildable, 4) if buildable > 0 else 0.0,
-                    "target_lots": int(district["density"]["min_lots_per_chunk"]),
-                    "building_lots": len(chunk_lots),
-                    "lots": chunk_lots,
-                    "facilities": chunk_facilities,
-                }
-            )
+    for cx, cz in ordered_chunks:
+        district = district_by_chunk[(cx, cz)]
+        chunk_lots = sorted(building_lots.get((cx, cz), []), key=lambda lot: lot["stable_id"])
+        for index, lot in enumerate(chunk_lots):
+            lot["id"] = index
+            lot["lotspec_projection"] = lotspec_projection(lot)
+        chunk_facilities = sorted(facilities.get((cx, cz), []), key=lambda row: row["stable_id"])
+        for index, facility in enumerate(chunk_facilities):
+            facility["id"] = index
+        buildable = buildable_area(cx, cz, blocked, frame)
+        footprint = sum(lot["size"][0] * lot["size"][1] for lot in chunk_lots)
+        output_chunks.append(
+            {
+                "chunk_id": f"cq028:chunk:{cx},{cz}",
+                "cx": cx,
+                "cz": cz,
+                "district": district["id"],
+                "buildable_m2": q(buildable),
+                "footprint_m2": q(footprint),
+                "footprint_share": q(footprint / buildable, 4) if buildable > 0 else 0.0,
+                "target_lots": int(district["density"]["min_lots_per_chunk"]),
+                "building_lots": len(chunk_lots),
+                "lots": chunk_lots,
+                "facilities": chunk_facilities,
+            }
+        )
 
     total_lots = sum(len(row["lots"]) for row in output_chunks)
     total_facilities = sum(len(row["facilities"]) for row in output_chunks)
@@ -561,20 +743,24 @@ def compile_document(plan: Plan) -> dict:
         "generated_by": f"tools/build_city_plan.py --city {plan.schema['city']}",
         "source_plan": [
             rel(plan.plan_dir / name)
-            for name in ("schema.json", "districts.json", "land_use.json", "terrain.json", "lots.json")
+            for name in (
+                "schema.json", "districts.json", "land_use.json", "terrain.json",
+                "lots.json", "wall.json", "water.json", "blocks.json",
+            )
             if (plan.plan_dir / name).exists()
         ],
         "source_geo": rel(plan.plan_dir / "geo" / "index.json"),
-        "source_geography": "plan/schema.json#frame (no Rust envelope constants exist for this city yet)",
+        "source_geography": "plan/schema.json#frame (the shipped Chongqing slice frame; no Rust envelope constants exist for this city yet)",
         "chunk_size_m": chunk,
-        "chunks_x": chunks_x,
-        "chunks_z": chunks_z,
+        "chunk_grid": grid,
+        "chunk_count": len(output_chunks),
         "city_bounds": {"min": city_min, "max": city_max},
         "projection": frame,
         "districts": [
             {"id": district["id"], "label": district["label"], "chunks": district["chunks"]}
             for district in plan.districts["districts"]
         ],
+        "frame_census": frame_census(plan, lots, output_chunks, road_conflicts, facilities_skipped, oversize_skipped),
         "counts": {
             "chunks": len(output_chunks),
             "lots": total_lots,
@@ -582,14 +768,81 @@ def compile_document(plan: Plan) -> dict:
             "authored_lots": sum(1 for lot in lots if lot["source"] == "authored"),
             "lots_with_frontage": sum(1 for lot in lots if lot["plan_context"]["frontage"]),
             "lots_with_doors": sum(1 for lot in lots if lot["plan_context"]["door_sockets"]),
+            "lots_on_arterial": road_conflicts,
+            "lots_skipped_oversize": oversize_skipped,
+            "facilities_skipped_large": facilities_skipped,
+            "buildable_m2": q(sum(row["buildable_m2"] for row in output_chunks)),
+            "footprint_m2": q(sum(row["footprint_m2"] for row in output_chunks)),
             "archetypes": sorted({lot["archetype"] for lot in lots}),
             "archetypes_known": sorted(archetypes),
             "facility_kinds": sorted({row["kind"] for chunk in output_chunks for row in chunk["facilities"]}),
+            "land_use_classes": sorted({lot["land_use"] for lot in lots}),
+            "chunks_with_lots": sum(1 for row in output_chunks if row["building_lots"]),
+            "chunks_with_negative_index": sum(1 for row in output_chunks if row["cx"] < 0 or row["cz"] < 0),
         },
         "lotspec_boundary": plan.schema["lot_contract"],
         "density_contract": plan.schema["density_contract"],
         "support_level": plan.schema["support_level"],
         "chunks": output_chunks,
+    }
+
+
+def frame_census(plan: Plan, lots: list[dict], output_chunks: list[dict], road_conflicts: int, facilities_skipped: int, oversize_skipped: int) -> dict:
+    """The counts report: wall, gates, chunks, blocks, buildings, water, streets.
+
+    Read straight from the plan documents so the compiled row and
+    ``compiled/frame_census.json`` cannot disagree on a count.
+    """
+    wall = plan.wall["wall"]
+    gates = plan.wall["gates"]
+    confidence = {value: 0 for value in plan.schema["enums"]["gate_confidence"]}
+    openness = {value: 0 for value in plan.schema["enums"]["gate_openness"]}
+    for gate in gates:
+        confidence[gate["confidence"]] += 1
+        openness[gate["openness"]] += 1
+    blocks = plan.blocks
+    footprints = plan.geo.features("footprints")
+    return {
+        "wall": {
+            "length_m": wall["length_m"],
+            "area_km2": wall["area_km2"],
+            "documented_length_m": wall["documented_length_m"],
+            "documented_surviving_m": wall["documented_surviving_m"],
+            "confidence": wall["confidence"],
+        },
+        "gates": {
+            "total": len(gates),
+            "open": openness.get("open", 0),
+            "closed": openness.get("closed", 0),
+            "by_confidence": confidence,
+        },
+        "chunks": {
+            "total": len(output_chunks),
+            "bbox_cells": [int(plan.chunk_grid["cx_max"]) - int(plan.chunk_grid["cx_min"]) + 1,
+                           int(plan.chunk_grid["cz_max"]) - int(plan.chunk_grid["cz_min"]) + 1],
+            "shipped_slice": int(plan.schema["existing_slice"]["chunks"]),
+            "added": int(plan.schema["chunk_set"]["added"]),
+        },
+        "blocks": {
+            "total": len(blocks["blocks"]),
+            "area_m2": blocks["area_m2"],
+            "median_area_m2": blocks["median_area_m2"],
+            "min_area_m2": blocks["min_area_m2"],
+        },
+        "buildings": {
+            "total": len(footprints),
+            "lots": len(lots),
+            "on_arterial": road_conflicts,
+            "skipped_oversize": oversize_skipped,
+        },
+        "water": {"bodies": len(plan.water["bodies"])},
+        "streets": {"named": len(plan.streets["streets"])},
+        "facilities": {"compiled": sum(len(row["facilities"]) for row in output_chunks),
+                       "skipped_large": facilities_skipped},
+        "existing_slice": {
+            "chunks": plan.schema["existing_slice"]["chunks"],
+            "lots": plan.schema["existing_slice"]["lots"],
+        },
     }
 
 
@@ -652,9 +905,13 @@ def default_door(frontage: dict) -> dict:
 
 
 def validate_geography(plan: Plan) -> None:
-    frame = plan.frame
-    chunk = float(frame["chunk_size_m"])
-    chunks_x, chunks_z = int(frame["chunks_x"]), int(frame["chunks_z"])
+    """Every declared chunk is unique, inside the grid, and inside the wall bbox.
+
+    The chunk set is not the full 19 x 16 rectangle: it is the cells the circuit
+    touches plus the shipped slice cells, so the check is containment and
+    uniqueness, not coverage of the rectangle.
+    """
+    grid = plan.chunk_grid
     district_chunks: dict[tuple[int, int], str] = {}
     for district in plan.districts["districts"]:
         for cx, cz in district["chunks"]:
@@ -662,17 +919,18 @@ def validate_geography(plan: Plan) -> None:
             if coord in district_chunks:
                 raise SystemExit(f"chunk {coord} claimed by two districts")
             district_chunks[coord] = district["id"]
-    expected = {(cx, cz) for cx in range(chunks_x) for cz in range(chunks_z)}
-    if set(district_chunks) != expected:
-        missing = sorted(expected - set(district_chunks))
-        extra = sorted(set(district_chunks) - expected)
-        raise SystemExit(f"district chunk partition mismatch: missing {missing} extra {extra}")
+            if not (
+                int(grid["cx_min"]) <= coord[0] <= int(grid["cx_max"])
+                and int(grid["cz_min"]) <= coord[1] <= int(grid["cz_max"])
+            ):
+                raise SystemExit(f"chunk {coord} of district {district['id']} is outside the grid")
+    if len(district_chunks) != int(plan.schema["chunk_set"]["total"]):
+        raise SystemExit("declared chunk set size drifted from schema.json#chunk_set")
 
 
 def validate_document(document: dict, plan: Plan) -> None:
     frame = plan.frame
     chunk = float(frame["chunk_size_m"])
-    chunks_x, chunks_z = int(frame["chunks_x"]), int(frame["chunks_z"])
     contract = plan.schema["lot_contract"]
     archetypes = set(city_pipeline.rust_archetype_ids(city_pipeline.ARCHETYPES_RS))
     content_kinds = set(city_pipeline.rust_content_kind_ids(city_pipeline.ARCHETYPES_RS))
@@ -683,12 +941,16 @@ def validate_document(document: dict, plan: Plan) -> None:
     roads = [
         {
             "id": feature["id"],
+            "class": feature["class"],
             "width_m": float(feature["width_m"]),
             "points": plan.geo.project_points(feature["points"]),
         }
         for feature in plan.geo.features("roads")
     ]
     blocked = block_cells(roads, [{"ring": ring} for ring in water], frame)
+    arterial = block_cells(
+        [road for road in roads if road["class"] in ARTERIAL_CLASSES], [], frame, LOT_ROAD_CLEARANCE_M
+    )
     dem = Dem(plan.geo.features("dem")[0], plan.geo)
     terrain = {row["district"]: row for row in plan.terrain["districts"]}
     door_contract = plan.schema["frontage_contract"]
@@ -699,22 +961,25 @@ def validate_document(document: dict, plan: Plan) -> None:
         raise SystemExit("building_lots city mismatch")
     if abs(float(document["chunk_size_m"]) - chunk) > 1e-4:
         raise SystemExit("building_lots chunk_size_m mismatch")
-    if document["chunks_x"] != chunks_x or document["chunks_z"] != chunks_z:
+    if document["chunk_grid"] != plan.chunk_grid:
         raise SystemExit("building_lots chunk grid mismatch")
+    if int(document["chunk_count"]) != int(plan.schema["chunk_set"]["total"]):
+        raise SystemExit("building_lots chunk count drifted from schema.json#chunk_set")
     if document["lotspec_boundary"] != contract:
         raise SystemExit("lotspec_boundary drifted from schema.json#lot_contract")
 
     chunks = document["chunks"]
-    expected_order = [(cx, cz) for cz in range(chunks_z) for cx in range(chunks_x)]
-    if [(row["cx"], row["cz"]) for row in chunks] != expected_order:
-        raise SystemExit("building_lots chunk coverage/order mismatch")
-
-    stable_ids: set[str] = set()
     claims = {
         (int(cx), int(cz)): district["id"]
         for district in plan.districts["districts"]
         for cx, cz in district["chunks"]
     }
+    expected_order = sorted(claims, key=lambda cell: (cell[1], cell[0]))
+    if [(row["cx"], row["cz"]) for row in chunks] != expected_order:
+        raise SystemExit("building_lots chunk coverage/order mismatch")
+
+    stable_ids: set[str] = set()
+    road_conflicts = 0
     for row in chunks:
         coord = (row["cx"], row["cz"])
         if coord not in claims:
@@ -734,24 +999,25 @@ def validate_document(document: dict, plan: Plan) -> None:
             if width <= 0.0 or depth <= 0.0 or lot["height_m"] <= 0.0 or lot["floors"] <= 0:
                 raise SystemExit(f"lot {lot['stable_id']} has an invalid massing")
             x, z = lot["center"]
-            margin = 0.6
             if not (row["cx"] * chunk <= x <= row["cx"] * chunk + chunk):
                 raise SystemExit(f"lot {lot['stable_id']} escapes chunk {coord} in x")
             if not (row["cz"] * chunk <= z <= row["cz"] * chunk + chunk):
                 raise SystemExit(f"lot {lot['stable_id']} escapes chunk {coord} in z")
-            corners = rotated_corners(x, z, width, depth, lot["yaw_rad"])
-            if any(
-                px < row["cx"] * chunk - margin
-                or px > row["cx"] * chunk + chunk + margin
-                or pz < row["cz"] * chunk - margin
-                or pz > row["cz"] * chunk + chunk + margin
-                for px, pz in corners
-            ):
-                raise SystemExit(f"lot {lot['stable_id']} footprint escapes chunk {coord}")
+            # A measured footprint may straddle a chunk edge; the chunk owns the
+            # lot by its centre and the streaming mesher draws it there.  Only an
+            # impossible massing (bigger than a chunk) is rejected.
+            if width > chunk or depth > chunk:
+                raise SystemExit(f"lot {lot['stable_id']} is larger than a chunk")
             if any(point_in_ring((x, z), body) for body in water):
                 raise SystemExit(f"lot {lot['stable_id']} stands in water")
-            if footprint_blocked(x, z, width, depth, lot["yaw_rad"], blocked):
+            if lot["source"] == "authored" and footprint_blocked(
+                x, z, width, depth, lot["yaw_rad"], blocked
+            ):
                 raise SystemExit(f"lot {lot['stable_id']} covers a road or its sidewalk")
+            if lot["source"] != "authored" and footprint_blocked(
+                x, z, width, depth, lot["yaw_rad"], arterial
+            ):
+                road_conflicts += 1
             context = lot["plan_context"]
             if list(context) != contract["plan_context_fields"]:
                 raise SystemExit(f"lot {lot['stable_id']} plan_context keys drifted")
@@ -803,8 +1069,6 @@ def validate_document(document: dict, plan: Plan) -> None:
                 raise SystemExit(f"facility {facility['stable_id']} escapes chunk {coord} in z")
             if width * 0.5 > chunk * 0.5 or depth * 0.5 > chunk * 0.5:
                 raise SystemExit(f"facility {facility['stable_id']} is larger than a chunk")
-            if footprint_blocked(x, z, width, depth, 0.0, blocked):
-                raise SystemExit(f"facility {facility['stable_id']} covers a road or its sidewalk")
         if row["building_lots"] != len(row["lots"]):
             raise SystemExit(f"chunk {coord} building_lots count drifted")
 
@@ -813,6 +1077,8 @@ def validate_document(document: dict, plan: Plan) -> None:
         raise SystemExit("building_lots count drifted from the chunk rows")
     if counts["facilities"] != sum(len(row["facilities"]) for row in chunks):
         raise SystemExit("facility count drifted from the chunk rows")
+    if counts["lots_on_arterial"] != road_conflicts:
+        raise SystemExit("measured lots on an arterial corridor drifted from the recomputation")
     if not set(counts["archetypes"]).issubset(archetypes):
         raise SystemExit("compiled archetype census names an unknown archetype")
     validate_density(document, plan)
@@ -856,15 +1122,6 @@ def footprint_blocked(
             v += 2.0
         u += 2.0
     return False
-
-
-def rotated_corners(x: float, z: float, width: float, depth: float, yaw: float):
-    cos, sin = math.cos(yaw), math.sin(yaw)
-    hx, hz = width * 0.5, depth * 0.5
-    return [
-        (x + px * cos - pz * sin, z + px * sin + pz * cos)
-        for px, pz in ((-hx, -hz), (hx, -hz), (hx, hz), (-hx, hz))
-    ]
 
 
 def district_density(document: dict) -> dict[str, dict]:

@@ -1,0 +1,254 @@
+{
+ "doc": "walled_frame_census",
+ "schema_version": 1,
+ "city": "chongqing",
+ "map_id": "chongqing_cbd",
+ "frame": {
+  "crs": "EPSG:4326",
+  "origin": [
+   106.575,
+   29.571
+  ],
+  "metres_per_degree_lon": 96898.57,
+  "metres_per_degree_lat": 110845.24,
+  "offset_m": [
+   512.0,
+   -512.0
+  ],
+  "chunk_size_m": 128.0,
+  "chunk_grid": {
+   "cx_min": -7,
+   "cx_max": 11,
+   "cz_min": -3,
+   "cz_max": 12,
+   "cells": 304,
+   "chunks": 183
+  },
+  "bounds_m": {
+   "min": [
+    -896.0,
+    -384.0
+   ],
+   "max": [
+    1536.0,
+    1664.0
+   ]
+  }
+ },
+ "wall": {
+  "length_m": 6545.2,
+  "area_km2": 2.387,
+  "bbox_local": [
+   -785.5,
+   -271.8,
+   1513.3,
+   1642.6
+  ],
+  "size_m": [
+   2298.7,
+   1914.4
+  ],
+  "documented_length_m": 8720,
+  "documented_surviving_m": 4364,
+  "confidence": "reconstructed"
+ },
+ "gates": {
+  "total": 17,
+  "open": 9,
+  "closed": 8,
+  "by_confidence": {
+   "surveyed": 8,
+   "derived": 4,
+   "inferred": 5
+  },
+  "names": [
+   {
+    "id": "chaotianmen",
+    "name_zh": "朝天门",
+    "confidence": "derived",
+    "openness": "open"
+   },
+   {
+    "id": "chuqimen",
+    "name_zh": "储奇门",
+    "confidence": "surveyed",
+    "openness": "open"
+   },
+   {
+    "id": "cuiweimen",
+    "name_zh": "翠微门",
+    "confidence": "inferred",
+    "openness": "closed"
+   },
+   {
+    "id": "dingyuanmen",
+    "name_zh": "定远门",
+    "confidence": "inferred",
+    "openness": "closed"
+   },
+   {
+    "id": "dongshuimen",
+    "name_zh": "东水门",
+    "confidence": "surveyed",
+    "openness": "open"
+   },
+   {
+    "id": "fenghuangmen",
+    "name_zh": "凤凰门",
+    "confidence": "surveyed",
+    "openness": "closed"
+   },
+   {
+    "id": "hongyamen",
+    "name_zh": "洪崖门",
+    "confidence": "derived",
+    "openness": "closed"
+   },
+   {
+    "id": "jintangmen",
+    "name_zh": "金汤门",
+    "confidence": "surveyed",
+    "openness": "closed"
+   },
+   {
+    "id": "jinzimen",
+    "name_zh": "金紫门",
+    "confidence": "surveyed",
+    "openness": "open"
+   },
+   {
+    "id": "linjiangmen",
+    "name_zh": "临江门",
+    "confidence": "inferred",
+    "openness": "open"
+   },
+   {
+    "id": "nanjimen",
+    "name_zh": "南纪门",
+    "confidence": "inferred",
+    "openness": "open"
+   },
+   {
+    "id": "qiansimen",
+    "name_zh": "千厮门",
+    "confidence": "derived",
+    "openness": "open"
+   },
+   {
+    "id": "renhemen",
+    "name_zh": "人和门",
+    "confidence": "surveyed",
+    "openness": "closed"
+   },
+   {
+    "id": "taianmen",
+    "name_zh": "太安门",
+    "confidence": "derived",
+    "openness": "closed"
+   },
+   {
+    "id": "taipingmen",
+    "name_zh": "太平门",
+    "confidence": "surveyed",
+    "openness": "open"
+   },
+   {
+    "id": "tongyuanmen",
+    "name_zh": "通远门",
+    "confidence": "surveyed",
+    "openness": "open"
+   },
+   {
+    "id": "xishuimen",
+    "name_zh": "西水门",
+    "confidence": "inferred",
+    "openness": "closed"
+   }
+  ]
+ },
+ "chunks": {
+  "total": 183,
+  "wall_touched": 179,
+  "wall_touched_ge50pct": 145,
+  "shipped_slice_chunks": 42,
+  "shipped_slice_overlap": 38,
+  "added_chunks": 141,
+  "bbox_cells": [
+   19,
+   16
+  ],
+  "districts": {
+   "chaotianmen": 18,
+   "dongshuimen": 17,
+   "hongyadong": 17,
+   "jialing_riverside": 4,
+   "jiefangbei": 49,
+   "linjiangmen": 5,
+   "nanjimen": 26,
+   "taipingmen": 27,
+   "tongyuanmen": 20
+  }
+ },
+ "blocks": {
+  "total": 225,
+  "area_m2": 2367797.3,
+  "median_area_m2": 2583.2,
+  "min_area_m2": 404.1,
+  "min_gate_m2": 400.0
+ },
+ "buildings": {
+  "total": 626,
+  "raw_elements": 866,
+  "inside_wall": 627,
+  "inside_shipped_slice": 138,
+  "unmatched_osm_ids": [
+   866088566
+  ],
+  "by_kind": {
+   "civic": 1,
+   "commercial": 12,
+   "hotel": 4,
+   "office": 2,
+   "residential": 246,
+   "retail": 1,
+   "yes": 360
+  },
+  "height_sources": {
+   "dem_estimate": 524,
+   "levels_estimate": 76,
+   "osm_tag": 26
+  }
+ },
+ "streets": {
+  "named": 20,
+  "named_length_km": 22.11,
+  "network_ways": 604
+ },
+ "water": {
+  "bodies": 2,
+  "yangtze_area_km2": 4.354,
+  "jialing_area_km2": 1.962,
+  "clipped_to_frame_km2": 1.391
+ },
+ "land_use": {
+  "parcels": 31,
+  "classes": [
+   "commercial",
+   "green",
+   "open_space",
+   "residential"
+  ]
+ },
+ "existing_slice": {
+  "source": "assets/maps/chongqing_cbd/building_lots.json",
+  "chunks": 42,
+  "lots": 139,
+  "rows_sha256": "b3a8b49c455c36d99250156b804cb4fb67efd46ff2e5722d0a5c607085ced779",
+  "digest_rule": "sha256 of json.dumps(chunks, sort_keys=True, separators=(',', ':'), ensure_ascii=False)"
+ },
+ "licence": {
+  "osm": "ODbL-1.0, (c) OpenStreetMap contributors",
+  "dem": "Copernicus DEM GLO-30, (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved"
+ },
+ "generated_by": "tools/build_cq_walled_plan.py"
+}

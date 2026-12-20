@@ -1,145 +1,255 @@
 {
  "doc": "city_districts",
- "schema_version": 1,
+ "schema_version": 2,
  "city": "chongqing",
  "map_id": "chongqing_cbd",
  "frame_ref": "schema.json#frame",
- "coverage_rule": "the district chunk lists partition the 6 x 4 chunk grid exactly once",
+ "coverage_rule": "the district chunk lists partition the 183-cell walled chunk set exactly once",
  "districts": [
-  {
-   "id": "jiangbeizui",
-   "label": "Jiangbeizui",
-   "label_zh": "江北嘴",
-   "role": "financial_core",
-   "chunks": [
-    [
-     0,
-     0
-    ],
-    [
-     1,
-     0
-    ],
-    [
-     2,
-     0
-    ],
-    [
-     3,
-     0
-    ],
-    [
-     4,
-     0
-    ],
-    [
-     5,
-     0
-    ]
-   ],
-   "bounds_m": [
-    [
-     0,
-     0
-    ],
-    [
-     768,
-     128
-    ]
-   ],
-   "elevation_m": {
-    "base": 205.0,
-    "range": [
-     175.0,
-     235.0
-    ],
-    "dominant_slope": "gentle"
-   },
-   "land_use_mix": {
-    "commercial": 0.62,
-    "mixed_use": 0.16,
-    "residential": 0.12,
-    "open_space": 0.1
-   },
-   "density": {
-    "min_lots_per_chunk": 4,
-    "max_lots_per_chunk": 12,
-    "footprint_share": [
-     0.15,
-     0.5
-    ]
-   },
-   "archetype_weights": {
-    "glass_curtain_wall_tower": 4,
-    "brutalist_financial_tower": 3,
-    "mid_rise_residential": 2,
-    "steel_glass_footbridge": 1
-   },
-   "street_character": "River-north bank of the Jialing: podium towers, a bridgehead and the ferry approach; the ground is the flattest in the map.",
-   "frontage_note": "the north bank street wall faces the Jialing river channel, so the public face is +z (south) for most parcels; L1 loses that side."
-  },
   {
    "id": "jiefangbei",
    "label": "Jiefangbei",
    "label_zh": "解放碑",
-   "role": "retail_and_civic_core",
+   "role": "ridge_retail_core",
    "chunks": [
     [
+     -1,
+     5
+    ],
+    [
+     -1,
+     6
+    ],
+    [
+     -1,
+     7
+    ],
+    [
+     -1,
+     8
+    ],
+    [
      0,
-     1
+     2
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     0,
+     6
+    ],
+    [
+     0,
+     7
+    ],
+    [
+     0,
+     8
+    ],
+    [
+     0,
+     9
     ],
     [
      1,
-     1
-    ],
-    [
-     2,
-     1
-    ],
-    [
-     0,
      2
     ],
     [
      1,
-     2
+     3
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     1,
+     7
+    ],
+    [
+     1,
+     8
+    ],
+    [
+     1,
+     9
+    ],
+    [
+     1,
+     10
     ],
     [
      2,
      2
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     2,
+     5
+    ],
+    [
+     2,
+     6
+    ],
+    [
+     2,
+     7
+    ],
+    [
+     2,
+     8
+    ],
+    [
+     2,
+     9
+    ],
+    [
+     3,
+     2
+    ],
+    [
+     3,
+     3
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     3,
+     6
+    ],
+    [
+     3,
+     7
+    ],
+    [
+     3,
+     8
+    ],
+    [
+     4,
+     2
+    ],
+    [
+     4,
+     3
+    ],
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     4,
+     6
+    ],
+    [
+     4,
+     7
+    ],
+    [
+     5,
+     2
+    ],
+    [
+     5,
+     3
+    ],
+    [
+     5,
+     4
+    ],
+    [
+     5,
+     5
+    ],
+    [
+     5,
+     6
+    ],
+    [
+     6,
+     4
+    ],
+    [
+     6,
+     5
     ]
    ],
+   "chunk_count": 49,
    "bounds_m": [
     [
-     0,
-     128
+     -1,
+     2
     ],
     [
-     384,
-     384
+     6,
+     10
     ]
    ],
    "elevation_m": {
-    "base": 240.0,
+    "base": 270.7,
     "range": [
-     212.0,
-     258.0
+     218.6,
+     326.3
     ],
     "dominant_slope": "steep"
    },
    "land_use_mix": {
-    "commercial": 0.55,
-    "mixed_use": 0.22,
-    "residential": 0.13,
-    "green": 0.1
+    "commercial": 0.5,
+    "mixed_use": 0.2,
+    "residential": 0.2,
+    "institutional": 0.05,
+    "open_space": 0.05
    },
    "density": {
-    "min_lots_per_chunk": 5,
-    "max_lots_per_chunk": 12,
+    "min_lots_per_chunk": 0,
+    "max_lots_per_chunk": 9,
     "footprint_share": [
-     0.2,
-     0.55
+     0.4,
+     0.56
     ]
+   },
+   "measured": {
+    "lots": 189,
+    "footprint_m2": 276076.2,
+    "land_m2": 569472.0,
+    "blocks": 74,
+    "block_area_m2": 706622.4,
+    "median_height_m": 38.4
    },
    "archetype_weights": {
     "glass_curtain_wall_tower": 4,
@@ -148,18 +258,34 @@
     "mid_rise_residential": 2,
     "alley_shophouse": 1
    },
-   "street_character": "The peninsula ridge: the monument square, department stores and a stepped grid climbing away from both rivers.",
-   "frontage_note": "the ridge streets run north-south, so frontage alternates between +x and -x; a fixed +Z facade cannot serve them (L1)."
+   "street_character": "The peninsula ridge: the monument square, department stores and the stepped grid between both rivers.",
+   "frontage_note": "ridge streets run north-south, so the public face alternates between +x and -x (L1)."
   },
   {
-   "id": "danzishi",
-   "label": "Danzishi",
-   "label_zh": "弹子石",
-   "role": "residential_and_terrace",
+   "id": "hongyadong",
+   "label": "Hongyadong",
+   "label_zh": "洪崖洞",
+   "role": "cliff_vertical_poi",
    "chunks": [
     [
+     2,
+     0
+    ],
+    [
+     2,
+     1
+    ],
+    [
+     3,
+     0
+    ],
+    [
      3,
      1
+    ],
+    [
+     4,
+     0
     ],
     [
      4,
@@ -167,62 +293,171 @@
     ],
     [
      5,
-     1
-    ],
-    [
-     3,
-     2
-    ],
-    [
-     4,
-     2
+     0
     ],
     [
      5,
+     1
+    ],
+    [
+     6,
+     -1
+    ],
+    [
+     6,
+     0
+    ],
+    [
+     6,
+     1
+    ],
+    [
+     6,
+     2
+    ],
+    [
+     6,
+     3
+    ],
+    [
+     7,
+     -1
+    ],
+    [
+     7,
+     0
+    ],
+    [
+     7,
+     1
+    ],
+    [
+     7,
      2
     ]
    ],
+   "chunk_count": 17,
    "bounds_m": [
     [
-     384,
-     128
+     2,
+     -1
     ],
     [
-     768,
-     384
+     7,
+     3
     ]
    ],
    "elevation_m": {
-    "base": 215.0,
+    "base": 231.2,
     "range": [
-     185.0,
-     235.0
+     168.0,
+     298.6
     ],
     "dominant_slope": "steep"
    },
    "land_use_mix": {
-    "residential": 0.5,
-    "mixed_use": 0.2,
-    "commercial": 0.15,
-    "institutional": 0.08,
-    "open_space": 0.07
+    "mixed_use": 0.4,
+    "commercial": 0.3,
+    "residential": 0.2,
+    "green": 0.1
    },
    "density": {
-    "min_lots_per_chunk": 4,
-    "max_lots_per_chunk": 12,
+    "min_lots_per_chunk": 0,
+    "max_lots_per_chunk": 6,
     "footprint_share": [
-     0.15,
-     0.5
+     0.26,
+     0.42
     ]
    },
-   "archetype_weights": {
-    "mid_rise_residential": 4,
-    "tong_lau_shophouse": 3,
-    "brutalist_financial_tower": 1,
-    "colonial_bank_colonnade": 1
+   "measured": {
+    "lots": 50,
+    "footprint_m2": 47395.5,
+    "land_m2": 140400.0,
+    "blocks": 28,
+    "block_area_m2": 199833.5,
+    "median_height_m": 38.4
    },
-   "street_character": "Terrace housing and a community school on the south-east bank; the east lane climbs 40 m over two blocks.",
-   "frontage_note": "terraces step with the grade, so the door threshold height changes per parcel (L3 + elevation)."
+   "archetype_weights": {
+    "tong_lau_shophouse": 4,
+    "neon_cyber_arcade": 3,
+    "mid_rise_residential": 2,
+    "waterfront_warehouse": 1
+   },
+   "street_character": "The Jialing cliff stack: stilts, stairs and the night-light landmark above 嘉滨路.",
+   "frontage_note": "the cliff stack fronts the 嘉陵江 promenade to the north, so the public face is -z."
+  },
+  {
+   "id": "jialing_riverside",
+   "label": "Jialing riverside",
+   "label_zh": "嘉陵江滨江",
+   "role": "low_waterfront",
+   "chunks": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "chunk_count": 4,
+   "bounds_m": [
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "elevation_m": {
+    "base": 196.3,
+    "range": [
+     167.7,
+     263.6
+    ],
+    "dominant_slope": "steep"
+   },
+   "land_use_mix": {
+    "mixed_use": 0.45,
+    "industrial": 0.2,
+    "residential": 0.25,
+    "green": 0.1
+   },
+   "density": {
+    "min_lots_per_chunk": 0,
+    "max_lots_per_chunk": 3,
+    "footprint_share": [
+     0.0,
+     0.08
+    ]
+   },
+   "measured": {
+    "lots": 0,
+    "footprint_m2": 0.0,
+    "land_m2": 15696.0,
+    "blocks": 1,
+    "block_area_m2": 1007.1,
+    "median_height_m": 0.0
+   },
+   "archetype_weights": {
+    "waterfront_warehouse": 4,
+    "mid_rise_residential": 2,
+    "neon_cyber_arcade": 2,
+    "tong_lau_shophouse": 1
+   },
+   "street_character": "Low waterfront under the cliff: 嘉滨路, retaining walls and the river-level escape lane.",
+   "frontage_note": "the waterfront strip fronts 嘉滨路 to the south, so the public face is +z."
   },
   {
    "id": "chaotianmen",
@@ -231,61 +466,118 @@
    "role": "wharf_and_market",
    "chunks": [
     [
-     0,
-     3
+     8,
+     -2
     ],
     [
-     1,
-     3
+     8,
+     -1
     ],
     [
-     2,
-     3
+     8,
+     0
     ],
     [
-     3,
-     3
+     8,
+     1
     ],
     [
-     4,
-     3
+     9,
+     -3
     ],
     [
-     5,
-     3
+     9,
+     -2
+    ],
+    [
+     9,
+     -1
+    ],
+    [
+     9,
+     0
+    ],
+    [
+     9,
+     1
+    ],
+    [
+     10,
+     -3
+    ],
+    [
+     10,
+     -2
+    ],
+    [
+     10,
+     -1
+    ],
+    [
+     10,
+     0
+    ],
+    [
+     10,
+     1
+    ],
+    [
+     11,
+     -1
+    ],
+    [
+     11,
+     0
+    ],
+    [
+     11,
+     1
+    ],
+    [
+     11,
+     2
     ]
    ],
+   "chunk_count": 18,
    "bounds_m": [
     [
-     0,
-     384
+     8,
+     -3
     ],
     [
-     768,
-     512
+     11,
+     2
     ]
    ],
    "elevation_m": {
-    "base": 190.0,
+    "base": 215.1,
     "range": [
-     172.0,
-     226.0
+     168.0,
+     279.2
     ],
-    "dominant_slope": "gentle"
+    "dominant_slope": "steep"
    },
    "land_use_mix": {
-    "mixed_use": 0.55,
+    "mixed_use": 0.5,
     "industrial": 0.2,
-    "green": 0.15,
-    "commercial": 0.1
+    "commercial": 0.15,
+    "green": 0.15
    },
    "density": {
-    "min_lots_per_chunk": 3,
-    "max_lots_per_chunk": 10,
+    "min_lots_per_chunk": 0,
+    "max_lots_per_chunk": 6,
     "footprint_share": [
-     0.2,
-     0.55
+     0.18,
+     0.34
     ]
+   },
+   "measured": {
+    "lots": 39,
+    "footprint_m2": 48035.3,
+    "land_m2": 185552.0,
+    "blocks": 24,
+    "block_area_m2": 235582.3,
+    "median_height_m": 38.4
    },
    "archetype_weights": {
     "waterfront_warehouse": 4,
@@ -293,8 +585,674 @@
     "tong_lau_shophouse": 2,
     "glass_curtain_wall_tower": 1
    },
-   "street_character": "The confluence tip where the Jialing meets the Yangtze: low wharf sheds, a market street and the river promenade.",
-   "frontage_note": "the quay is the only street here, so most parcels front south onto the promenade (L1/L2)."
+   "street_character": "The confluence tip: wharf sheds, the market street and the river promenade.",
+   "frontage_note": "the market street and the promenade carry the frontage; the tip fronts both rivers."
+  },
+  {
+   "id": "dongshuimen",
+   "label": "Dongshuimen",
+   "label_zh": "东水门",
+   "role": "east_gate_belt",
+   "chunks": [
+    [
+     7,
+     3
+    ],
+    [
+     7,
+     4
+    ],
+    [
+     7,
+     5
+    ],
+    [
+     8,
+     2
+    ],
+    [
+     8,
+     3
+    ],
+    [
+     8,
+     4
+    ],
+    [
+     8,
+     5
+    ],
+    [
+     9,
+     2
+    ],
+    [
+     9,
+     3
+    ],
+    [
+     9,
+     4
+    ],
+    [
+     9,
+     5
+    ],
+    [
+     9,
+     6
+    ],
+    [
+     10,
+     2
+    ],
+    [
+     10,
+     3
+    ],
+    [
+     10,
+     4
+    ],
+    [
+     10,
+     5
+    ],
+    [
+     11,
+     3
+    ]
+   ],
+   "chunk_count": 17,
+   "bounds_m": [
+    [
+     7,
+     2
+    ],
+    [
+     11,
+     6
+    ]
+   ],
+   "elevation_m": {
+    "base": 230.6,
+    "range": [
+     168.0,
+     293.6
+    ],
+    "dominant_slope": "steep"
+   },
+   "land_use_mix": {
+    "residential": 0.45,
+    "mixed_use": 0.3,
+    "commercial": 0.15,
+    "green": 0.1
+   },
+   "density": {
+    "min_lots_per_chunk": 0,
+    "max_lots_per_chunk": 12,
+    "footprint_share": [
+     0.14,
+     0.3
+    ]
+   },
+   "measured": {
+    "lots": 75,
+    "footprint_m2": 39254.4,
+    "land_m2": 179904.0,
+    "blocks": 27,
+    "block_area_m2": 262526.1,
+    "median_height_m": 38.4
+   },
+   "archetype_weights": {
+    "mid_rise_residential": 4,
+    "tong_lau_shophouse": 3,
+    "neon_cyber_arcade": 2,
+    "colonial_bank_colonnade": 1
+   },
+   "street_character": "The east gate group: 东水门, 翠微门 and the surviving wall above the Yangtze.",
+   "frontage_note": "the east lanes step down to the 东水门 wall, so frontage alternates with the grade."
+  },
+  {
+   "id": "taipingmen",
+   "label": "Taipingmen",
+   "label_zh": "太平门",
+   "role": "yangtze_warehouse_belt",
+   "chunks": [
+    [
+     2,
+     10
+    ],
+    [
+     2,
+     11
+    ],
+    [
+     3,
+     9
+    ],
+    [
+     3,
+     10
+    ],
+    [
+     3,
+     11
+    ],
+    [
+     3,
+     12
+    ],
+    [
+     4,
+     8
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     4,
+     10
+    ],
+    [
+     4,
+     11
+    ],
+    [
+     5,
+     7
+    ],
+    [
+     5,
+     8
+    ],
+    [
+     5,
+     9
+    ],
+    [
+     5,
+     10
+    ],
+    [
+     5,
+     11
+    ],
+    [
+     6,
+     6
+    ],
+    [
+     6,
+     7
+    ],
+    [
+     6,
+     8
+    ],
+    [
+     6,
+     9
+    ],
+    [
+     6,
+     10
+    ],
+    [
+     7,
+     6
+    ],
+    [
+     7,
+     7
+    ],
+    [
+     7,
+     8
+    ],
+    [
+     7,
+     9
+    ],
+    [
+     8,
+     6
+    ],
+    [
+     8,
+     7
+    ],
+    [
+     8,
+     8
+    ]
+   ],
+   "chunk_count": 27,
+   "bounds_m": [
+    [
+     2,
+     6
+    ],
+    [
+     8,
+     12
+    ]
+   ],
+   "elevation_m": {
+    "base": 218.0,
+    "range": [
+     168.0,
+     277.2
+    ],
+    "dominant_slope": "steep"
+   },
+   "land_use_mix": {
+    "residential": 0.4,
+    "industrial": 0.2,
+    "mixed_use": 0.25,
+    "institutional": 0.1,
+    "open_space": 0.05
+   },
+   "density": {
+    "min_lots_per_chunk": 0,
+    "max_lots_per_chunk": 6,
+    "footprint_share": [
+     0.17,
+     0.33
+    ]
+   },
+   "measured": {
+    "lots": 77,
+    "footprint_m2": 76625.0,
+    "land_m2": 302480.0,
+    "blocks": 25,
+    "block_area_m2": 328324.6,
+    "median_height_m": 38.4
+   },
+   "archetype_weights": {
+    "waterfront_warehouse": 3,
+    "mid_rise_residential": 3,
+    "tong_lau_shophouse": 3,
+    "brutalist_financial_tower": 1
+   },
+   "street_character": "The Yangtze warehouse belt: 太平门, 人和门, 储奇门, 金紫门 and the 白象街 block.",
+   "frontage_note": "白象街 and the warehouse lanes set the build-to line 1-3 m behind the kerb (L2)."
+  },
+  {
+   "id": "nanjimen",
+   "label": "Nanjimen",
+   "label_zh": "南纪门",
+   "role": "southwest_terrace",
+   "chunks": [
+    [
+     -7,
+     10
+    ],
+    [
+     -6,
+     10
+    ],
+    [
+     -6,
+     11
+    ],
+    [
+     -5,
+     10
+    ],
+    [
+     -5,
+     11
+    ],
+    [
+     -4,
+     9
+    ],
+    [
+     -4,
+     10
+    ],
+    [
+     -4,
+     11
+    ],
+    [
+     -4,
+     12
+    ],
+    [
+     -3,
+     9
+    ],
+    [
+     -3,
+     10
+    ],
+    [
+     -3,
+     11
+    ],
+    [
+     -3,
+     12
+    ],
+    [
+     -2,
+     9
+    ],
+    [
+     -2,
+     10
+    ],
+    [
+     -2,
+     11
+    ],
+    [
+     -2,
+     12
+    ],
+    [
+     -1,
+     9
+    ],
+    [
+     -1,
+     10
+    ],
+    [
+     -1,
+     11
+    ],
+    [
+     -1,
+     12
+    ],
+    [
+     0,
+     10
+    ],
+    [
+     0,
+     11
+    ],
+    [
+     0,
+     12
+    ],
+    [
+     1,
+     11
+    ],
+    [
+     1,
+     12
+    ]
+   ],
+   "chunk_count": 26,
+   "bounds_m": [
+    [
+     -7,
+     9
+    ],
+    [
+     1,
+     12
+    ]
+   ],
+   "elevation_m": {
+    "base": 228.1,
+    "range": [
+     178.1,
+     292.4
+    ],
+    "dominant_slope": "steep"
+   },
+   "land_use_mix": {
+    "residential": 0.55,
+    "mixed_use": 0.25,
+    "commercial": 0.1,
+    "green": 0.1
+   },
+   "density": {
+    "min_lots_per_chunk": 0,
+    "max_lots_per_chunk": 9,
+    "footprint_share": [
+     0.17,
+     0.33
+    ]
+   },
+   "measured": {
+    "lots": 101,
+    "footprint_m2": 73513.4,
+    "land_m2": 297456.0,
+    "blocks": 21,
+    "block_area_m2": 362525.0,
+    "median_height_m": 38.4
+   },
+   "archetype_weights": {
+    "mid_rise_residential": 4,
+    "tong_lau_shophouse": 4,
+    "alley_shophouse": 2
+   },
+   "street_character": "The south-west terraces: 凤凰门, 南纪门 and the 金汤街 climb to the west closure.",
+   "frontage_note": "terraces step with the 金汤街 grade, so the door threshold changes per parcel (L3)."
+  },
+  {
+   "id": "tongyuanmen",
+   "label": "Tongyuanmen",
+   "label_zh": "通远门",
+   "role": "west_land_gate",
+   "chunks": [
+    [
+     -6,
+     7
+    ],
+    [
+     -6,
+     8
+    ],
+    [
+     -6,
+     9
+    ],
+    [
+     -5,
+     6
+    ],
+    [
+     -5,
+     7
+    ],
+    [
+     -5,
+     8
+    ],
+    [
+     -5,
+     9
+    ],
+    [
+     -4,
+     5
+    ],
+    [
+     -4,
+     6
+    ],
+    [
+     -4,
+     7
+    ],
+    [
+     -4,
+     8
+    ],
+    [
+     -3,
+     4
+    ],
+    [
+     -3,
+     5
+    ],
+    [
+     -3,
+     6
+    ],
+    [
+     -3,
+     7
+    ],
+    [
+     -3,
+     8
+    ],
+    [
+     -2,
+     5
+    ],
+    [
+     -2,
+     6
+    ],
+    [
+     -2,
+     7
+    ],
+    [
+     -2,
+     8
+    ]
+   ],
+   "chunk_count": 20,
+   "bounds_m": [
+    [
+     -6,
+     4
+    ],
+    [
+     -2,
+     9
+    ]
+   ],
+   "elevation_m": {
+    "base": 278.1,
+    "range": [
+     241.2,
+     316.9
+    ],
+    "dominant_slope": "steep"
+   },
+   "land_use_mix": {
+    "residential": 0.4,
+    "mixed_use": 0.25,
+    "institutional": 0.15,
+    "commercial": 0.1,
+    "green": 0.1
+   },
+   "density": {
+    "min_lots_per_chunk": 0,
+    "max_lots_per_chunk": 9,
+    "footprint_share": [
+     0.14,
+     0.3
+    ]
+   },
+   "measured": {
+    "lots": 72,
+    "footprint_m2": 52880.3,
+    "land_m2": 245344.0,
+    "blocks": 18,
+    "block_area_m2": 228714.8,
+    "median_height_m": 38.4
+   },
+   "archetype_weights": {
+    "mid_rise_residential": 4,
+    "tong_lau_shophouse": 3,
+    "colonial_bank_colonnade": 1,
+    "neon_cyber_arcade": 1
+   },
+   "street_character": "The only land gate: 通远门, 七星岗 and the ridge road out to 成都.",
+   "frontage_note": "the land gate road and 中山一路 carry the frontage off the ridge."
+  },
+  {
+   "id": "linjiangmen",
+   "label": "Linjiangmen",
+   "label_zh": "临江门",
+   "role": "north_jialing_gate",
+   "chunks": [
+    [
+     -2,
+     3
+    ],
+    [
+     -2,
+     4
+    ],
+    [
+     -1,
+     2
+    ],
+    [
+     -1,
+     3
+    ],
+    [
+     -1,
+     4
+    ]
+   ],
+   "chunk_count": 5,
+   "bounds_m": [
+    [
+     -2,
+     2
+    ],
+    [
+     -1,
+     4
+    ]
+   ],
+   "elevation_m": {
+    "base": 267.4,
+    "range": [
+     232.9,
+     283.8
+    ],
+    "dominant_slope": "steep"
+   },
+   "land_use_mix": {
+    "mixed_use": 0.4,
+    "commercial": 0.3,
+    "residential": 0.2,
+    "green": 0.1
+   },
+   "density": {
+    "min_lots_per_chunk": 0,
+    "max_lots_per_chunk": 6,
+    "footprint_share": [
+     0.07,
+     0.23
+    ]
+   },
+   "measured": {
+    "lots": 13,
+    "footprint_m2": 8763.0,
+    "land_m2": 59152.0,
+    "blocks": 7,
+    "block_area_m2": 42661.5,
+    "median_height_m": 38.4
+   },
+   "archetype_weights": {
+    "neon_cyber_arcade": 3,
+    "mid_rise_residential": 3,
+    "tong_lau_shophouse": 2,
+    "glass_curtain_wall_tower": 1
+   },
+   "street_character": "The northern Jialing gates: 临江门, 洪崖门, 千厮门 and 西水门.",
+   "frontage_note": "the north-side lanes front the Jialing quay and the 千厮门 approach."
   }
  ]
 }

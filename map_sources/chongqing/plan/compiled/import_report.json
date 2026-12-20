@@ -5,36 +5,36 @@
  "generated_by": "tools/build_city_plan.py --city chongqing",
  "layers": {
   "roads": {
-   "count": 9,
-   "license": "synthetic (generated for the GTCSA repository, no external dataset)",
-   "source": "synthetic_sample"
+   "count": 604,
+   "license": "ODbL-1.0",
+   "source": "OpenStreetMap"
   },
   "footprints": {
-   "count": 42,
-   "license": "synthetic (generated for the GTCSA repository, no external dataset)",
-   "source": "synthetic_sample"
+   "count": 626,
+   "license": "ODbL-1.0",
+   "source": "OpenStreetMap"
   },
   "heights": {
-   "count": 42,
-   "license": "synthetic (generated for the GTCSA repository, no external dataset)",
-   "source": "synthetic_sample"
+   "count": 626,
+   "license": "ODbL-1.0",
+   "source": "OpenStreetMap"
   },
   "land_use": {
-   "count": 8,
-   "license": "synthetic (generated for the GTCSA repository, no external dataset)",
-   "source": "synthetic_sample"
+   "count": 31,
+   "license": "ODbL-1.0",
+   "source": "OpenStreetMap"
   },
   "water": {
    "count": 2,
-   "license": "synthetic (generated for the GTCSA repository, no external dataset)",
-   "source": "synthetic_sample"
+   "license": "ODbL-1.0",
+   "source": "OpenStreetMap"
   },
   "dem": {
    "count": 1,
-   "license": "synthetic (generated for the GTCSA repository, no external dataset)",
-   "source": "synthetic_sample"
+   "license": "Copernicus DEM Instrument (free, open, attribution required)",
+   "source": "Copernicus DEM GLO-30"
   }
  },
- "checks": 468,
+ "checks": 7600,
  "failures": []
 }

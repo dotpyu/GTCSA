@@ -126,15 +126,36 @@ class GeoImport:
 
     @property
     def metres_per_degree_lon(self) -> float:
+        """Declared scale if the manifest carries one, else the equirectangular one.
+
+        A city whose frame is a shared runtime frame (Chongqing's slice frame is)
+        must declare its exact constants; the default keeps older imports that
+        only named an origin working.
+        """
+        declared = self.index["projection"].get("metres_per_degree_lon")
+        if declared is not None:
+            return float(declared)
         _, lat = self.origin
         return M_PER_DEG_LON_EQUATOR * math.cos(math.radians(lat))
+
+    @property
+    def metres_per_degree_lat(self) -> float:
+        declared = self.index["projection"].get("metres_per_degree_lat")
+        return float(declared) if declared is not None else M_PER_DEG_LAT
+
+    @property
+    def offset(self) -> tuple[float, float]:
+        """Constant shift added after projection (the slice frame's +512 / -512)."""
+        offset = self.index["projection"].get("offset_m") or (0.0, 0.0)
+        return float(offset[0]), float(offset[1])
 
     def project(self, lon: float, lat: float) -> tuple[float, float]:
         """WGS84 degrees -> local metres (+x east, +z south of the origin)."""
         lon0, lat0 = self.origin
+        dx, dz = self.offset
         return (
-            (float(lon) - lon0) * self.metres_per_degree_lon,
-            (lat0 - float(lat)) * M_PER_DEG_LAT,
+            (float(lon) - lon0) * self.metres_per_degree_lon + dx,
+            (lat0 - float(lat)) * self.metres_per_degree_lat + dz,
         )
 
     def features(self, layer: str) -> list[dict]:

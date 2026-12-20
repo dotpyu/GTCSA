@@ -1,89 +1,99 @@
 {
  "doc": "city_terrain",
- "schema_version": 1,
+ "schema_version": 2,
  "city": "chongqing",
- "map_id": "chongqing_cbd",
- "datum": "mean sea level (Chongqing local datum)",
- "vertical_units": "metres",
- "range_m": [
-  160.0,
-  275.0
- ],
- "sampling": {
-  "source": "geo/dem.json",
-  "method": "bilinear",
-  "field": "support_level_m",
-  "note": "the builder samples the DEM at every lot centre; the compiled document publishes that value per lot"
- },
- "slope_classes": [
-  {
-   "id": "flat",
-   "max_grade": 0.04,
-   "note": "river terraces and the quay"
-  },
-  {
-   "id": "gentle",
-   "max_grade": 0.1,
-   "note": "Jiangbeizui and the wharf approach"
-  },
-  {
-   "id": "steep",
-   "max_grade": 0.25,
-   "note": "the Jiefangbei and Danzishi ridge streets"
-  },
-  {
-   "id": "cliff",
-   "max_grade": null,
-   "note": "the cut banks above both rivers"
-  }
- ],
- "water_levels_m": {
-  "jialing": 168.0,
-  "yangtze": 165.0
- },
+ "dem_ref": "geo/dem.json",
+ "rule": "base_m is the mean Copernicus GLO-30 sample over the district's chunk centres; range_m is the DEM min/max over every 4 m sample of its cells; a lot must sit inside range_m +/- 2 m",
  "districts": [
   {
-   "district": "jiangbeizui",
-   "base_m": 205.0,
-   "range_m": [
-    175.0,
-    235.0
-   ],
-   "dominant_slope": "gentle"
-  },
-  {
    "district": "jiefangbei",
-   "base_m": 240.0,
+   "base_m": 270.7,
    "range_m": [
-    212.0,
-    258.0
+    218.6,
+    326.3
    ],
-   "dominant_slope": "steep"
+   "slope": "steep",
+   "source": "copernicus_glo30_grid"
   },
   {
-   "district": "danzishi",
-   "base_m": 215.0,
+   "district": "hongyadong",
+   "base_m": 231.2,
    "range_m": [
-    185.0,
-    235.0
+    168.0,
+    298.6
    ],
-   "dominant_slope": "steep"
+   "slope": "steep",
+   "source": "copernicus_glo30_grid"
+  },
+  {
+   "district": "jialing_riverside",
+   "base_m": 196.3,
+   "range_m": [
+    167.7,
+    263.6
+   ],
+   "slope": "steep",
+   "source": "copernicus_glo30_grid"
   },
   {
    "district": "chaotianmen",
-   "base_m": 190.0,
+   "base_m": 215.1,
    "range_m": [
-    172.0,
-    226.0
+    168.0,
+    279.2
    ],
-   "dominant_slope": "gentle"
+   "slope": "steep",
+   "source": "copernicus_glo30_grid"
+  },
+  {
+   "district": "dongshuimen",
+   "base_m": 230.6,
+   "range_m": [
+    168.0,
+    293.6
+   ],
+   "slope": "steep",
+   "source": "copernicus_glo30_grid"
+  },
+  {
+   "district": "taipingmen",
+   "base_m": 218.0,
+   "range_m": [
+    168.0,
+    277.2
+   ],
+   "slope": "steep",
+   "source": "copernicus_glo30_grid"
+  },
+  {
+   "district": "nanjimen",
+   "base_m": 228.1,
+   "range_m": [
+    178.1,
+    292.4
+   ],
+   "slope": "steep",
+   "source": "copernicus_glo30_grid"
+  },
+  {
+   "district": "tongyuanmen",
+   "base_m": 278.1,
+   "range_m": [
+    241.2,
+    316.9
+   ],
+   "slope": "steep",
+   "source": "copernicus_glo30_grid"
+  },
+  {
+   "district": "linjiangmen",
+   "base_m": 267.4,
+   "range_m": [
+    232.9,
+    283.8
+   ],
+   "slope": "steep",
+   "source": "copernicus_glo30_grid"
   }
- ],
- "elevation_loss": {
-  "id": "ELEV",
-  "register_ref": "schema.json#lot_contract.loss_register",
-  "effect": "LotSpec carries no support level, so a Chongqing parcel compiled through it starts at y = 0 and floats 160-270 m below its terrain.",
-  "mitigation": "the plan and the compiled document keep support_level_m per lot until LotSpec grows the field; the ground stitch must read it rather than assuming y = 0"
- },
- "note": "the DEM is a 13 x 9 vertex grid at 64 m over the 768 x 512 m frame; district ranges bracket the buildable land, not the river cut banks"
+ ]
 }

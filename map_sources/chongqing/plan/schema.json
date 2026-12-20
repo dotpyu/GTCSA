@@ -1,62 +1,241 @@
 {
  "doc": "city_plan_schema",
- "schema_version": 1,
+ "schema_version": 2,
  "city": "chongqing",
  "map_id": "chongqing_cbd",
- "contract": "GTCSA second city (Chongqing CBD) plan source; every lot row is aligned to the Rust PlanLot -> LotSpec contract",
+ "contract": "GTCSA second city plan source for the walled old city inside the Ming-Qing circuit; every lot row is aligned to the Rust PlanLot -> LotSpec contract",
  "audience": "city-content pipeline, C2 chunk meshing, D compiler, nav/AI road graph and G map loading; read this file instead of guessing units, ids or fields",
  "source_of_truth": [
   "crates/GTCSA/src/city_chunks/district_plan.rs#PlanLot",
   "crates/GTCSA/src/city_chunks/archetypes.rs#LotSpec",
   "crates/GTCSA/src/city_chunks/archetypes.rs#Archetype and #ContentKind",
   "docs/v0.2.7-architecture-audit.md sections L1 (frontage edge), L2 (build-to line), L3 (door socket) and the support-level row",
-  "tools/build_hk_chunks.py and tools/build_hk_metamap.py (the HK pipeline this one mirrors)"
+  "tools/build_hk_chunks.py and tools/build_hk_metamap.py (the HK pipeline this one mirrors)",
+  "map_sources/chongqing/old_city/sources.md (wall reconstruction and gate evidence)",
+  "docs/v0.2.9-walled-frame.md (this expansion's census and confinement proof)"
  ],
  "frame": {
   "crs": "EPSG:4326",
-  "origin": [106.5785, 29.5585],
+  "origin": [
+   106.575,
+   29.571
+  ],
   "units": "metres",
   "x_axis": "+x east",
   "z_axis": "+z south",
-  "x_formula": "x_m = (lon - origin_lon) * 111320 * cos(origin_lat)",
-  "z_formula": "z_m = (origin_lat - lat) * 110540",
+  "x_formula": "x_m = (lon - 106.575) * 96898.57 + 512",
+  "z_formula": "z_m = (29.571 - lat) * 110845.24 - 512",
+  "metres_per_degree_lon": 96898.57,
+  "metres_per_degree_lat": 110845.24,
+  "offset_m": [
+   512.0,
+   -512.0
+  ],
   "chunk_size_m": 128.0,
-  "chunks_x": 6,
-  "chunks_z": 4,
-  "bounds_m": {
-   "min": [0.0, 0.0],
-   "max": [768.0, 512.0]
+  "chunk_grid": {
+   "cx_min": -7,
+   "cx_max": 11,
+   "cz_min": -3,
+   "cz_max": 12,
+   "cells": 304
   },
-  "chunk_origin": "chunk (cx, cz) covers x [cx*128, cx*128+128], z [cz*128, cz*128+128]",
-  "note": "the frame is authored in local metres, exactly like the HK city envelope; the geo import is the only WGS84 layer and the loader projects it once"
+  "bounds_m": {
+   "min": [
+    -896.0,
+    -384.0
+   ],
+   "max": [
+    1536.0,
+    1664.0
+   ]
+  },
+  "chunk_origin": "chunk (cx, cz) covers x [cx*128, (cx+1)*128], z [cz*128, (cz+1)*128]; cx and cz may be negative",
+  "note": "this is the shipped slice frame of crates/GTCSA/src/city_chunks/geography_cq.rs and tools/build_cq_slice.py, not a new projection: the walled grid is the same 128 m lattice anchored at the slice origin, so the 42 shipped chunk ids keep their coordinates"
+ },
+ "chunk_set": {
+  "rule": "every 128 m cell the wall circuit overlaps by more than 1 m2, union the 42 cells of the shipped chongqing_cbd slice",
+  "total": 183,
+  "wall_touched": 179,
+  "wall_touched_ge50pct": 145,
+  "shipped_slice": 42,
+  "shipped_slice_overlap": 38,
+  "added": 141,
+  "axis_aligned_bbox_cells": [
+   19,
+   16
+  ],
+  "authority": "wall.json#wall.ring",
+  "census": "compiled/frame_census.json#chunks",
+  "note": "the chunk set is not the full 19 x 16 bbox: about a quarter of the bbox is river, and 4 shipped cells sit outside the circuit. districts.json partitions the 183 cells exactly once"
  },
  "ids": {
-  "grammar": "^cq028:(district|chunk|lot|space|road|water|dem|fp|h):[A-Za-z0-9_@.,:+-]+$",
+  "grammar": "^cq028:(district|chunk|lot|space|road|water|dem|fp|h|block|street|lu):[A-Za-z0-9_@.,:+-]+$",
   "chunk": "cq028:chunk:<cx>,<cz>",
   "district": "cq028:district:<district_id>",
   "lot": "cq028:lot:<source_id>",
+  "block": "cq028:block:<index>",
   "stable_id_rule": "a lot keeps its source id (OSM way id or authored id) as stable_id, so a rebuild cannot rename a parcel"
  },
  "enums": {
-  "district_ids": ["jiangbeizui", "jiefangbei", "danzishi", "chaotianmen"],
-  "land_use_classes": ["commercial", "residential", "mixed_use", "industrial", "institutional", "green", "open_space"],
-  "road_classes": ["motorway", "trunk", "primary", "secondary", "tertiary", "residential", "service", "pedestrian", "footway", "steps"],
-  "water_kinds": ["river", "harbour", "lake", "canal"],
-  "slope_classes": ["flat", "gentle", "steep", "cliff"],
-  "frontage_sides": ["north", "east", "south", "west"],
-  "lot_sources": ["osm_footprint", "authored"]
+  "district_ids": [
+   "jiefangbei",
+   "hongyadong",
+   "jialing_riverside",
+   "chaotianmen",
+   "dongshuimen",
+   "taipingmen",
+   "nanjimen",
+   "tongyuanmen",
+   "linjiangmen"
+  ],
+  "land_use_classes": [
+   "commercial",
+   "residential",
+   "mixed_use",
+   "industrial",
+   "institutional",
+   "green",
+   "open_space"
+  ],
+  "road_classes": [
+   "motorway",
+   "trunk",
+   "primary",
+   "secondary",
+   "tertiary",
+   "residential",
+   "service",
+   "pedestrian",
+   "footway",
+   "steps"
+  ],
+  "water_kinds": [
+   "river",
+   "harbour",
+   "lake",
+   "canal"
+  ],
+  "slope_classes": [
+   "flat",
+   "gentle",
+   "steep",
+   "cliff"
+  ],
+  "frontage_sides": [
+   "north",
+   "east",
+   "south",
+   "west"
+  ],
+  "lot_sources": [
+   "osm_footprint",
+   "authored"
+  ],
+  "building_kinds": [
+   "yes",
+   "commercial",
+   "residential",
+   "residential_commercial",
+   "office",
+   "retail",
+   "hotel",
+   "civic",
+   "industrial",
+   "warehouse"
+  ],
+  "gate_openness": [
+   "open",
+   "closed"
+  ],
+  "gate_confidence": [
+   "surveyed",
+   "derived",
+   "inferred"
+  ]
  },
- "land_use_priority": ["green", "institutional", "open_space", "mixed_use", "commercial", "residential", "industrial"],
- "land_use_note": "plan land_use.json is curated zoning; geo land_use.json is the OSM import it was traced from. When polygons overlap, the first class in land_use_priority owns the point.",
+ "land_use_priority": [
+  "green",
+  "institutional",
+  "open_space",
+  "mixed_use",
+  "commercial",
+  "residential",
+  "industrial"
+ ],
+ "land_use_note": "plan land_use.json is the curated zoning, mapped from the OSM land-use areas inside the circuit; geo land_use.json is the same set in the import shape. When parcels overlap, the first class in land_use_priority owns the point. A footprint outside every parcel takes its class from its own OSM building tag through building_kind_land_use.",
+ "building_kind_land_use": {
+  "yes": "mixed_use",
+  "commercial": "commercial",
+  "retail": "commercial",
+  "office": "commercial",
+  "hotel": "commercial",
+  "residential": "residential",
+  "residential_commercial": "mixed_use",
+  "civic": "institutional",
+  "industrial": "industrial",
+  "warehouse": "industrial"
+ },
  "archetype_rules": [
-  {"land_use": ["commercial", "mixed_use"], "min_height_m": 120.0, "archetype": "glass_curtain_wall_tower"},
-  {"land_use": ["commercial", "mixed_use"], "min_height_m": 45.0, "archetype": "brutalist_financial_tower"},
-  {"land_use": ["commercial", "mixed_use"], "min_height_m": 0.0, "archetype": "neon_cyber_arcade"},
-  {"land_use": ["residential"], "min_height_m": 45.0, "archetype": "mid_rise_residential"},
-  {"land_use": ["residential"], "min_height_m": 0.0, "archetype": "tong_lau_shophouse"},
-  {"land_use": ["industrial"], "min_height_m": 0.0, "archetype": "waterfront_warehouse"},
-  {"land_use": ["institutional"], "min_height_m": 0.0, "archetype": "colonial_bank_colonnade"},
-  {"land_use": ["green", "open_space"], "min_height_m": 0.0, "archetype": null}
+  {
+   "land_use": [
+    "commercial",
+    "mixed_use"
+   ],
+   "min_height_m": 120.0,
+   "archetype": "glass_curtain_wall_tower"
+  },
+  {
+   "land_use": [
+    "commercial",
+    "mixed_use"
+   ],
+   "min_height_m": 45.0,
+   "archetype": "brutalist_financial_tower"
+  },
+  {
+   "land_use": [
+    "commercial",
+    "mixed_use"
+   ],
+   "min_height_m": 0.0,
+   "archetype": "neon_cyber_arcade"
+  },
+  {
+   "land_use": [
+    "residential"
+   ],
+   "min_height_m": 45.0,
+   "archetype": "mid_rise_residential"
+  },
+  {
+   "land_use": [
+    "residential"
+   ],
+   "min_height_m": 0.0,
+   "archetype": "tong_lau_shophouse"
+  },
+  {
+   "land_use": [
+    "industrial"
+   ],
+   "min_height_m": 0.0,
+   "archetype": "waterfront_warehouse"
+  },
+  {
+   "land_use": [
+    "institutional"
+   ],
+   "min_height_m": 0.0,
+   "archetype": "colonial_bank_colonnade"
+  },
+  {
+   "land_use": [
+    "green",
+    "open_space"
+   ],
+   "min_height_m": 0.0,
+   "archetype": null
+  }
  ],
  "facility_by_land_use": {
   "green": "pocket_park",
@@ -64,10 +243,45 @@
  },
  "lot_contract": {
   "authoritative": "crates/GTCSA/src/city_chunks/archetypes.rs#LotSpec",
-  "plan_lot_fields": ["id", "stable_id", "chunk", "kind", "center", "size", "yaw_rad", "floors", "height_m", "ownership", "source", "frontage_station_m"],
-  "lotspec_fields": ["id", "archetype", "center", "size", "yaw_rad", "floors", "height_m"],
-  "plan_context_fields": ["support_level_m", "frontage", "door_sockets"],
-  "dropped_by_lotspec": ["stable_id", "chunk", "kind", "ownership", "source", "frontage_station_m", "support_level_m", "frontage", "door_sockets"],
+  "plan_lot_fields": [
+   "id",
+   "stable_id",
+   "chunk",
+   "kind",
+   "center",
+   "size",
+   "yaw_rad",
+   "floors",
+   "height_m",
+   "ownership",
+   "source",
+   "frontage_station_m"
+  ],
+  "lotspec_fields": [
+   "id",
+   "archetype",
+   "center",
+   "size",
+   "yaw_rad",
+   "floors",
+   "height_m"
+  ],
+  "plan_context_fields": [
+   "support_level_m",
+   "frontage",
+   "door_sockets"
+  ],
+  "dropped_by_lotspec": [
+   "stable_id",
+   "chunk",
+   "kind",
+   "ownership",
+   "source",
+   "frontage_station_m",
+   "support_level_m",
+   "frontage",
+   "door_sockets"
+  ],
   "loss_register": [
    {
     "id": "L1",
@@ -106,21 +320,64 @@
  },
  "frontage_contract": {
   "max_distance_m": 45.0,
-  "build_to_range_m": [0.0, 60.0],
-  "sides": ["north", "east", "south", "west"],
-  "door": {"width_m": 1.05, "clear_height_m": 2.1, "kind": "door"},
+  "build_to_range_m": [
+   0.0,
+   60.0
+  ],
+  "sides": [
+   "north",
+   "east",
+   "south",
+   "west"
+  ],
+  "door": {
+   "width_m": 1.05,
+   "clear_height_m": 2.1,
+   "kind": "door"
+  },
   "rule": "every building lot within max_distance_m of a road centreline carries frontage, build_to_m and at least one door socket"
  },
  "density_contract": {
-  "footprint_share": [0.15, 0.55],
+  "footprint_share": [
+   0.05,
+   0.6
+  ],
   "min_lots_per_chunk": 0,
   "measured_at": "district",
-  "note": "each district is held to the band in districts.json#density.footprint_share; the share is measured over buildable land: 4 m cells clear of water and of every road corridor plus its 6 m sidewalk, matching tools/build_hk_chunks.py"
+  "note": "each district is held to the band in districts.json#density.footprint_share, measured over buildable land: 4 m cells clear of water and of every road corridor plus its 2 m sidewalk margin. v0.2.9 sets each band around the measured share of the real extract (DENSITY_MARGIN 0.08 in tools/build_cq_walled_plan.py) instead of a design target, because the extract, not a target, decides how much of the walled city is built"
  },
  "support_level": {
   "source": "dem_bilinear",
   "dem_layer": "geo/dem.json",
-  "rule": "support_level_m is the bilinear DEM sample at the lot centre; buildings start at this height, not at y = 0"
+  "rule": "support_level_m is the bilinear Copernicus GLO-30 sample at the lot centre (metres above the EGM2008 geoid); buildings start at this height, not at y = 0"
+ },
+ "wall_contract": {
+  "document": "wall.json",
+  "ring": "one closed LineString of WGS84 points; length_m is the projected ring length",
+  "gates": 17,
+  "gate_rule": "every gate carries id, name_zh, name_en, openness and confidence; its point lies on the ring (<= 1 m) and its local x/z equals the frame projection of its WGS84 point",
+  "openness_counts": {
+   "open": 9,
+   "closed": 8
+  },
+  "confidence_counts": {
+   "surveyed": 8,
+   "derived": 4,
+   "inferred": 5
+  }
+ },
+ "block_contract": {
+  "document": "blocks.json",
+  "rule": "faces of the OSM street network clipped to wall.buffer(-1 m) and polygonized with the wall ring, representative point inside the circuit, area >= 400 m2",
+  "min_area_m2": 400.0,
+  "count": 225
+ },
+ "existing_slice": {
+  "source": "assets/maps/chongqing_cbd/building_lots.json",
+  "chunks": 42,
+  "lots": 139,
+  "digest": "compiled/frame_census.json#existing_slice",
+  "rule": "the 42 shipped chunk rows are pinned by sha256; the validator recomputes the digest from assets/ and fails if the expansion moved them. Their chunk ids are cq028:chunk:<cx>,<cz> for cx 0..5, cz 0..6 and are unchanged"
  },
  "files": {
   "schema": "schema.json",
@@ -128,24 +385,47 @@
   "land_use": "land_use.json",
   "terrain": "terrain.json",
   "lots": "lots.json",
+  "wall": "wall.json",
+  "water": "water.json",
+  "streets": "streets.json",
+  "blocks": "blocks.json",
   "geo_index": "geo/index.json",
   "compiled": "compiled/building_lots.json",
-  "import_report": "compiled/import_report.json"
+  "import_report": "compiled/import_report.json",
+  "census": "compiled/frame_census.json"
  },
  "geo_import_contract": {
   "loader": "tools/geo_import.py",
   "validator": "tools/validate_geo_import.py",
   "index": "geo/index.json",
   "crs": "EPSG:4326",
-  "layers": ["roads", "footprints", "heights", "land_use", "water", "dem"],
-  "provenance_required": ["source", "source_url", "license", "attribution", "redistribution", "extracted_utc", "envelope"],
+  "layers": [
+   "roads",
+   "footprints",
+   "heights",
+   "land_use",
+   "water",
+   "dem"
+  ],
+  "provenance_required": [
+   "source",
+   "source_url",
+   "license",
+   "attribution",
+   "redistribution",
+   "extracted_utc",
+   "envelope"
+  ],
   "projection": "layers stay WGS84 on disk; the loader projects them once into the frame above",
-  "synthetic_sources": ["synthetic_sample", "synthetic_internal"]
+  "synthetic_sources": [
+   "synthetic_sample",
+   "synthetic_internal"
+  ]
  },
  "compiled": {
   "document": "compiled/building_lots.json",
   "schema_version": 1,
-  "coverage_rule": "every chunk of the chunks_x x chunks_z grid appears exactly once, in (cz, cx) order",
-  "determinism": "the build is a pure function of schema.json, districts.json, land_use.json, terrain.json, lots.json and geo/*; reruns are byte-identical"
+  "coverage_rule": "every chunk of the declared chunk set appears exactly once, in (cz, cx) order",
+  "determinism": "the build is a pure function of schema.json, districts.json, land_use.json, terrain.json, lots.json, wall.json, blocks.json and geo/*; reruns are byte-identical"
  }
 }

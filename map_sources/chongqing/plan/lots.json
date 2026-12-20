@@ -1,11 +1,12 @@
 {
  "doc": "city_lot_plan",
- "schema_version": 1,
+ "schema_version": 2,
  "city": "chongqing",
  "map_id": "chongqing_cbd",
  "contract_ref": "schema.json#lot_contract",
  "rule": "a row overrides the geo-derived lot of the same footprint_id; geometry (centre, size, yaw) still comes from the OSM footprint, so a review can change massing without moving the parcel",
- "lots": [
+ "lots": [],
+ "retired": [
   {
    "id": "cq028:lot:jfb_monument",
    "footprint_id": "cq028:fp:jfb_01",
@@ -22,8 +23,14 @@
     "build_to_m": 20.0
    },
    "door_sockets": [
-    {"station_m": 16.0, "width_m": 1.05, "clear_height_m": 2.1, "kind": "door"}
-   ]
+    {
+     "station_m": 16.0,
+     "width_m": 1.05,
+     "clear_height_m": 2.1,
+     "kind": "door"
+    }
+   ],
+   "retired": "v0.2.9: referenced a synthetic_sample footprint that the walled plan retires"
   },
   {
    "id": "cq028:lot:jbz_gateway",
@@ -41,8 +48,14 @@
     "build_to_m": 11.0
    },
    "door_sockets": [
-    {"station_m": 358.0, "width_m": 1.05, "clear_height_m": 2.1, "kind": "door"}
-   ]
+    {
+     "station_m": 358.0,
+     "width_m": 1.05,
+     "clear_height_m": 2.1,
+     "kind": "door"
+    }
+   ],
+   "retired": "v0.2.9: referenced a synthetic_sample footprint that the walled plan retires"
   },
   {
    "id": "cq028:lot:dzs_terrace",
@@ -60,8 +73,14 @@
     "build_to_m": 15.0
    },
    "door_sockets": [
-    {"station_m": 25.0, "width_m": 1.05, "clear_height_m": 2.1, "kind": "door"}
-   ]
+    {
+     "station_m": 25.0,
+     "width_m": 1.05,
+     "clear_height_m": 2.1,
+     "kind": "door"
+    }
+   ],
+   "retired": "v0.2.9: referenced a synthetic_sample footprint that the walled plan retires"
   },
   {
    "id": "cq028:lot:ctm_wharf_shed",
@@ -79,8 +98,15 @@
     "build_to_m": 13.5
    },
    "door_sockets": [
-    {"station_m": 588.0, "width_m": 1.05, "clear_height_m": 2.1, "kind": "door"}
-   ]
+    {
+     "station_m": 588.0,
+     "width_m": 1.05,
+     "clear_height_m": 2.1,
+     "kind": "door"
+    }
+   ],
+   "retired": "v0.2.9: referenced a synthetic_sample footprint that the walled plan retires"
   }
- ]
+ ],
+ "note": "v0.2.9 sources the plan from ODbL measured footprints, so no authored override is active; the four v0.2.7 scaffold rows are kept verbatim under retired so the authored intent is still readable in the document tree"
 }
