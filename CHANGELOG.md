@@ -2,6 +2,98 @@
 
 All notable changes to GTCSA. Dates are the integration dates recorded in the repository.
 
+## v0.2.10 — Stone-detail compatibility and a cheaper walled city
+
+Prepared as version **0.2.10**: `Cargo.toml` and all five workspace members in `Cargo.lock` read
+`0.2.10`. Two patches integrate on `ffc988e`, the merge of PR #2 (`codex/cq-stone-detail`) onto
+the v0.2.9 tag `a80f10e`: the stone-detail compatibility pass (2 commits, replaying to tree
+`eb47e08`) and the walled-city performance pass (3 commits). The annotated tag `v0.2.10` and its
+GitHub Release are cut on the final commit; the full gate (`tools/gate_full.sh`) runs on that
+commit and the live suite is pinned at **960 passing, 1 ignored, 961 discovered**.
+
+### Stone-detail compatibility
+
+PR #2 was authored against v0.2.8 and merged into v0.2.9 wholesale, so nothing pinned the v0.2.9
+features the stone work reached. Five guards now do, beside the geometry they describe:
+
+- **Reproportioned monument.** `v0210_stone_pass_keeps_the_v029_monument_proportions` holds the
+  1.86 m shaft apothem, the 3.10 -> 19.30 m shaft, the 21.10 m clock band, the 0.64 m dial and the
+  27.5 m spike, so a re-tune cannot silently undo the PR's proportions.
+- **Cream facades and rounded parcels.** `v0210_cream_facades_and_rounded_parcels_survive` checks
+  the 11 fallback slots, every tint at or above 0.65 with `CREAM_LOOK = 2.0`, and that the corner
+  solver still returns more than four ring stations and more than sixteen vertical shell vertices.
+- **Chandelier lamps and slab paving.** `v0210_chandelier_lamps_and_slab_paving_survive` keeps the
+  eight posts with five bells each on `cq_painted_metal`, `cq_lamp_enamel` and `cq_plaza_granite`,
+  and the 2.20 x 1.40 m slabs with a 0.045 m joint on three tones of `cq_monument_granite`.
+- **Wall and gates.** `v0210_wall_and_gates_survive_the_stone_pass` holds the 17 gates, 8 closed
+  doors and every non-empty wall run and HLOD, with the `for_city_wall` and `for_gate_door` damage
+  policies intact.
+- **Destruction wiring.** `v0210_refreshed_stone_textures_resolve_to_explicit_policies` asserts
+  every refreshed family (`cq_monument_stone`, `cq_plaza_granite`, `cq_monument_granite`,
+  `cq_monument_band`, `cq_plaza_terracotta`) resolves to its own chip-and-breach policy instead of
+  `concrete_default`, and `every_landmark_model_is_registered_for_destruction` now requires the
+  three rebuilt monument parts to keep a live batch collider.
+
+The PR's own tread test was wrong and is corrected: `monument_has_complete_treads_and_valid_normal_frames`
+counted a tread by vertex normal and height, and a collapsed quad keeps both, so the test accepted
+an open step. It now requires a non-zero triangle area and upward winding, which is what makes a
+tread visible from the plaza. The geometry itself was already solid. The generator/manifest id
+agreement test is the fifteenth case in `tools/tests/test_cq_slice.py`, and
+`tools/v0210_stone_capture.sh` is the lavapipe capture driver.
+
+Texture budget of the two replaced families nets **−17,680 B** (468,985 -> 451,305): the monument
+stone gains albedo and roughness detail at 512² on a 1.5 m ashlar module, the plaza granite trades
+a 205 KB authored normal for an 81 KB generated one and keeps its 4 x 4 slab grid. Regenerating all
+21 families from scratch produced 128 files with zero hash mismatches and a byte-identical
+manifest.
+
+### Walled-city performance pass
+
+The v0.2.9 wall (56k triangles), street ribbon (38k) and extension ground (8k) were single
+world-space meshes, so each had one bounding centre and submitted its whole triangle count from
+anywhere on the map. They are now blocks on the chunk grid, and every distance switch is a whole
+number of 128 m cells (`city_chunks::chunk_lod`):
+
+- **Wall blocks.** 35 blocks of 512 m instead of 17 runs of 100–600 m, split by triangle centroid,
+  each with a local sphere and a `LOD0 < 512 m -> decimated -> 1,280 m` ladder. One block is at
+  most 362 m from a player standing on it, so the wall under the camera cannot drop to LOD1.
+  Breach batches follow the blocks (`city_wall_stone` 17 -> 35, live CQ batches 521 -> 539).
+- **Ground and street blocks.** 9 ground and 20 street blocks of 1,024 m keep full detail and gain
+  frustum and horizon culling.
+- **Grid-derived distances.** Expansion facade `LOD0 -> LOD1` moves 260 m -> 1 cell (128 m),
+  `LOD1 -> chunk HLOD` 260 m -> 2 cells (256 m), wall decimation 700 m -> 4 cells (512 m), and the
+  wall/ground/street horizon 1,400 m -> 10 cells (1,280 m). The 42 shipped slice cells and Hong
+  Kong keep their shipped ladders.
+- **Shadow budget.** The expansion LOD1 switch is the caster budget as well, because the shadow
+  pass casts the resolved mesh; no separate shadow distance constant was added. Canyon shadow
+  triangles fall **18,880 -> 12,379 (−34.4%)**.
+- **Batching chosen by measurement.** At the plaza, 128 m blocks bought the same triangles for
+  298 submissions where 512 m wall plus 1,024 m surfaces needed 156, so the larger blocks shipped.
+  A merged far wall mesh and merged per-chunk shadow casters were implemented, measured and
+  reverted (the second raised shadow triangles 18,880 -> 26,644); far-water simplification had
+  nothing to simplify at 93 triangles.
+- **Instrumentation.** `FrameStats` now carries `frame_tris`, `shadow_tris`, `draw_batches`,
+  `shadow_batches` and `cull_ms`, printed as `[capture-perf]` on the capture frame.
+
+Measured walled-city triangle reductions (median of three headless runs per pose, 960x540,
+lavapipe): plaza **202,856 -> 172,565 (−14.9%)**, gate **54,831 -> 17,594 (−67.9%)**, street canyon
+**138,755 -> 103,659 (−25.3%)**, full-city overview **212,662 -> 191,667 (−9.9%)**, Hong Kong
+control unchanged at 2,420,468. Two captures are bit-identical before and after (plaza and gate);
+the canyon and overview differ only past the new distances, inside the 700 m fog saturation.
+
+### Maintained
+
+- **No test was removed, renamed or newly ignored.** The census regeneration test stays the only
+  `#[ignore]`; the suite grows 949/1/950 -> 960/1/961. `BASE_PASSING`/`BASE_DISCOVERED` in
+  `tools/gate_full.sh`, the `FULL_SUITE_*` denominators in `tools/gate_quick.sh` and the
+  `tools/gate_quick_tests.txt` header move with it in the same commit.
+- **Captures stay out of the tree.** The stone pass shipped four 1280x720 lavapipe frames under
+  `captures/v0210/`; they are dropped (and the path ignored) because no test reads them. The
+  committed `capture_manifest.json` keeps each frame's pose, byte size and SHA-256, and
+  `tools/v0210_stone_capture.sh` regenerates the frames.
+- **Evidence.** `docs/v0.2.10-stone-compatibility.md` and `docs/v0.2.10-walled-city-perf.md` carry
+  the compatibility matrix, the destruction audit and the full before/after tables.
+
 ## v0.2.9 — The walled old city
 
 Prepared as version **0.2.9**: `Cargo.toml` and all five workspace members in `Cargo.lock` read
