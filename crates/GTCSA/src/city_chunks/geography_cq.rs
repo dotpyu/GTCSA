@@ -1561,32 +1561,27 @@ pub fn terrain_trimesh() -> (Vec<Vec3>, Vec<[u32; 3]>) {
     (vertices, triangles)
 }
 
-/// A parcel whose massing shell is registered as a live-destructible batch.
+/// Whether a parcel's massing shell is registered as a live-destructible batch.
 ///
-/// The registration carries its own exact trimesh collider (the shell the player
-/// sees), so the envelope box is dropped: on a yawed parcel that box protruded
-/// past the rotated facade at the corners, which is why rounds used to hit an
-/// invisible surface and leave only a decal.
-pub fn demolition_lot(row: &LotRow) -> bool {
-    distance_from_monument(row) >= MONUMENT_PLAZA_R_M
+/// Every generated parcel is submitted through the facade batch registry, so
+/// its batch collider owns both player collision and bullet hits. Keeping even
+/// an inset envelope box here can intercept rounds before they reach the mesh.
+pub fn demolition_lot(_row: &LotRow) -> bool {
+    true
 }
 
-/// Static collision for the slice: the terrain trimesh is installed separately
-/// by `main` (one smooth surface, so a walking body never steps over a chunk
-/// seam); this list carries one envelope per parcel plus the monument and the
-/// Apple Store shell.
+/// Static collision for the slice. Terrain and destructible mesh batches are
+/// installed separately by `main`; only the last-resort floor remains here.
 ///
-/// Parcels whose shell is registered as a live-destructible batch are skipped
-/// (see [`demolition_lot`]): their own shell collider is exact and is what the
-/// bullet path has to hit for a facade to break.
+/// The monument and Apple Store models also register as destructible batches.
+/// Their former solid proxy boxes occluded those models from the bullet ray and
+/// made the visible meshes impossible to damage.
 pub fn expansion_colliders() -> Vec<ExpansionCollider> {
     let mut out = Vec::new();
     for chunk in &lots().chunks {
         for row in &chunk.lots {
             if demolition_lot(row) {
-                // The shell collider registered by `build_hk_city_map` owns this
-                // parcel; keeping the envelope box would put an invisible
-                // collider in front of the visible facade.
+                // The shell batch collider owns this parcel.
                 continue;
             }
             // Oriented parcels get the inscribed box so the street grid stays
@@ -1602,27 +1597,6 @@ pub fn expansion_colliders() -> Vec<ExpansionCollider> {
             });
         }
     }
-    // Monument plinth (steps + base block) and shaft. The plaza pavement itself
-    // is the terrain collider, so there is no raised plate to spawn inside.
-    let ground = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap_or(0.0);
-    out.push(ExpansionCollider {
-        center: Vec3::new(MONUMENT_X, ground + 1.62, MONUMENT_Z),
-        half: Vec3::new(3.30, 1.62, 3.30),
-        kind: ExpansionColliderKind::Building,
-    });
-    out.push(ExpansionCollider {
-        center: Vec3::new(MONUMENT_X, ground + MONUMENT_HEIGHT_M * 0.5, MONUMENT_Z),
-        half: Vec3::new(2.55, MONUMENT_HEIGHT_M * 0.5, 2.55),
-        kind: ExpansionColliderKind::Building,
-    });
-    // Apple Store glass shell: a solid stop from the sunken court floor to the
-    // top ring. The plinth and its steps stay walkable geometry.
-    let pit_floor = ground - PIT_DEPTH_M;
-    out.push(ExpansionCollider {
-        center: Vec3::new(APPLE_X, pit_floor + 7.5, APPLE_Z),
-        half: Vec3::new(APPLE_RADIUS_M + 0.25, 7.5, APPLE_RADIUS_M + 0.25),
-        kind: ExpansionColliderKind::Building,
-    });
     // Last-resort floor under the terrain trimesh.
     out.push(ExpansionCollider {
         center: Vec3::new(CQ_SIZE_X_M * 0.5, CQ_BOUNDS_MIN.y - 2.4, CQ_SIZE_Z_M * 0.5),
@@ -5363,16 +5337,23 @@ mod tests {
     }
 
     #[test]
-    fn monument_has_collision_and_a_clear_plaza() {
+    fn destructible_shells_own_building_collision_and_keep_the_plaza_clear() {
         let colliders = expansion_colliders();
         assert!(
             colliders
                 .iter()
-                .any(|c| (c.center.x - MONUMENT_X).abs() < 1.0
-                    && (c.center.z - MONUMENT_Z).abs() < 1.0
-                    && c.half.y > 10.0),
-            "monument shaft has no collider"
+                .all(|c| c.kind != ExpansionColliderKind::Building),
+            "proxy building colliders can hide live destructible shells"
         );
+        for chunk in &lots().chunks {
+            for row in &chunk.lots {
+                assert!(
+                    demolition_lot(row),
+                    "parcel {} is missing a destructible shell collider",
+                    row.id
+                );
+            }
+        }
         for chunk in &lots().chunks {
             for row in &chunk.lots {
                 let d = ((row.center[0] - MONUMENT_X).powi(2)
@@ -5832,12 +5813,11 @@ mod tests {
             "spawn is {to_store:.1} m from the Apple Store platform"
         );
         assert!(
-            expansion_colliders().iter().any(|c| {
-                (c.center.x - APPLE_X).abs() < 0.5
-                    && (c.center.z - APPLE_Z).abs() < 0.5
-                    && c.half.x > 7.0
+            landmark_props().iter().any(|prop| {
+                prop.texture == Some("cq_apple_glass")
+                    && !prop.mesh.indices.is_empty()
             }),
-            "the glass shell has no collision"
+            "the Apple Store glass shell has no mesh collider source"
         );
     }
 

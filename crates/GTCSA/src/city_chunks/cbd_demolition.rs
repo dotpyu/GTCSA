@@ -18,9 +18,9 @@
 //! | `cq_podium_facets` | faceted retail glass podium | facets pop like curtain panes |
 //! | `cq_led_*` | LED media wall | bursts on the first round into lit shards |
 //!
-//! Dressing props resolve by their material ID as well: the plaza's anodized
-//! metal columns, the monument's copper dome and its slim spike are registered
-//! from [`for_prop_texture`] so a shot carves them like the shells they stand on.
+//! Every textured landmark draw resolves through [`for_prop_texture`], so the
+//! plaza, trees, lamps, storefronts and monument parts use the same live mesh
+//! destruction path as the building shells.
 //!
 //! Every massing shell is a single surface, so each policy declares
 //! `thin_shell`: the engine's thickness probe has no back face to measure on a
@@ -64,7 +64,8 @@ fn tuned(
         SurfaceDamageStyle::Crumble => 0.40,
         SurfaceDamageStyle::ChipAndBreach => 0.44,
         SurfaceDamageStyle::DentAndSpark => 0.30,
-        SurfaceDamageStyle::Splinter | SurfaceDamageStyle::Organic => 0.0,
+        SurfaceDamageStyle::Splinter => 0.34,
+        SurfaceDamageStyle::Organic => 0.26,
     };
     CbdDemolition {
         profile: DemolitionProfile::from_material(kind)
@@ -192,8 +193,60 @@ pub fn for_prop_texture(family: &str) -> Option<CbdDemolition> {
         ));
     }
     match family {
-        // Decorative anodized metal column: dents and sparks on impact, and a
-        // burst in one spot tears the column open instead of shattering it.
+        // Curtain glass, shopfront panels and the mall shell shatter together.
+        "cq_apple_glass" => Some(curtain_glass("glass_storefront", 0.20, 8.0)),
+        // Stone, granite and terracotta dressing chip and breach under a short
+        // sustained burst; these are surface meshes, not structural cores.
+        "cq_plaza_granite" => Some(tuned(
+            "plaza_stone",
+            MaterialKind::Stone,
+            SurfaceDamageStyle::ChipAndBreach,
+            0.72,
+            48.0,
+        )),
+        "cq_monument_stone" => Some(tuned(
+            "monument_stone",
+            MaterialKind::Stone,
+            SurfaceDamageStyle::ChipAndBreach,
+            0.76,
+            48.0,
+        )),
+        "cq_monument_band" => Some(tuned(
+            "monument_band",
+            MaterialKind::Stone,
+            SurfaceDamageStyle::ChipAndBreach,
+            0.68,
+            42.0,
+        )),
+        "cq_monument_granite" => Some(tuned(
+            "monument_granite",
+            MaterialKind::Stone,
+            SurfaceDamageStyle::ChipAndBreach,
+            0.78,
+            52.0,
+        )),
+        "cq_plaza_terracotta" => Some(tuned(
+            "plaza_terracotta",
+            MaterialKind::Stone,
+            SurfaceDamageStyle::ChipAndBreach,
+            0.64,
+            42.0,
+        )),
+        "cq_red_band" => Some(tuned(
+            "stone_cladding_red",
+            MaterialKind::Stone,
+            SurfaceDamageStyle::ChipAndBreach,
+            0.72,
+            48.0,
+        )),
+        // Metal rails, crowns, columns and lamp hardware dent first, then tear.
+        "cq_apple_metal" => Some(tuned(
+            "landmark_metal",
+            MaterialKind::Metal,
+            SurfaceDamageStyle::DentAndSpark,
+            0.62,
+            28.0,
+        )),
         "cq_metal_column" => Some(tuned(
             "metal_column",
             MaterialKind::Metal,
@@ -201,8 +254,13 @@ pub fn for_prop_texture(family: &str) -> Option<CbdDemolition> {
             0.55,
             24.0,
         )),
-        // Weathered copper dome: a sheet-metal shell over the gallery, so it
-        // takes sustained fire to open.
+        "cq_painted_metal" => Some(tuned(
+            "painted_metal",
+            MaterialKind::Metal,
+            SurfaceDamageStyle::DentAndSpark,
+            0.62,
+            28.0,
+        )),
         "cq_monument_dome" => Some(tuned(
             "monument_dome",
             MaterialKind::Metal,
@@ -210,13 +268,36 @@ pub fn for_prop_texture(family: &str) -> Option<CbdDemolition> {
             0.72,
             40.0,
         )),
-        // Slim spike: a thin finial, so a few rounds snap it off.
         "cq_monument_spike" => Some(tuned(
             "monument_spike",
             MaterialKind::Metal,
             SurfaceDamageStyle::DentAndSpark,
             0.30,
             14.0,
+        )),
+        "cq_lamp_enamel" => Some(curtain_glass("lamp_glass", 0.20, 8.0)),
+        // Landscaping takes localized organic/splinter damage without treating
+        // the plaza ground itself as destructible geometry.
+        "cq_plaza_hedge" => Some(tuned(
+            "hedge",
+            MaterialKind::Wood,
+            SurfaceDamageStyle::Organic,
+            0.48,
+            22.0,
+        )),
+        "cq_tree_bark" => Some(tuned(
+            "tree_bark",
+            MaterialKind::Wood,
+            SurfaceDamageStyle::Splinter,
+            0.52,
+            28.0,
+        )),
+        "cq_tree_foliage" => Some(tuned(
+            "tree_foliage",
+            MaterialKind::Wood,
+            SurfaceDamageStyle::Organic,
+            0.42,
+            18.0,
         )),
         _ => None,
     }
@@ -265,8 +346,8 @@ mod tests {
 
     #[test]
     fn monument_area_surfaces_join_demolition_by_material_id() {
-        // The plaza columns, the copper dome and the spike are props, so they
-        // resolve through their material ID exactly like the media walls did.
+        // Monument metals and the plaza colonnade resolve through the same
+        // material-keyed registry as the building shells.
         for (family, label) in [
             ("cq_metal_column", "metal_column"),
             ("cq_monument_dome", "monument_dome"),
@@ -286,16 +367,15 @@ mod tests {
                 "{family} must not open on a single rifle round"
             );
         }
-        // The dome is the toughest of the three and the spike the lightest.
+        // The dome is tougher than the column, and the spike is the lightest.
         let dome = for_prop_texture("cq_monument_dome").expect("dome");
         let spike = for_prop_texture("cq_monument_spike").expect("spike");
         let column = for_prop_texture("cq_metal_column").expect("column");
         assert!(dome.profile.breach_threshold > column.profile.breach_threshold);
         assert!(column.profile.breach_threshold > spike.profile.breach_threshold);
-        // The rest of the monument stays authored geometry.
-        assert!(for_prop_texture("cq_monument_stone").is_none());
-        assert!(for_prop_texture("cq_monument_band").is_none());
-        assert!(for_prop_texture("cq_lamp_enamel").is_none());
+        assert!(for_prop_texture("cq_monument_stone").is_some());
+        assert!(for_prop_texture("cq_monument_band").is_some());
+        assert!(for_prop_texture("cq_lamp_enamel").is_some());
     }
 
     /// A real rifle burst into the real prop geometry opens the new surfaces.
@@ -470,40 +550,126 @@ mod tests {
     }
 
     #[test]
-    fn only_the_authored_dressing_joins_from_the_prop_draws() {
-        // Media walls plus the monument-area metal set; every other prop keeps
-        // its authored look, including the stone and enamel monument parts.
-        for family in [
-            "cq_led_cyan",
-            "cq_led_amber",
-            "cq_led_red",
-            "cq_metal_column",
-            "cq_monument_dome",
-            "cq_monument_spike",
-        ] {
-            assert!(
-                for_prop_texture(family).is_some(),
-                "{family} must be live-destructible"
+    fn every_landmark_model_is_registered_for_destruction() {
+        use crate::city_chunks::geography_cq::landmark_props;
+        use engine_physics::{BatchVert, DestructibleBatch, HybridPhysicsWorld};
+
+        let props = landmark_props();
+        assert!(!props.is_empty());
+        let mut world = HybridPhysicsWorld::new(1.0 / 128.0);
+        let mut registered = 0;
+        for prop in props.iter().filter(|prop| !prop.mesh.indices.is_empty()) {
+            let family = prop.texture.expect("CQ landmark model has no texture family");
+            let policy = for_prop_texture(family)
+                .unwrap_or_else(|| panic!("landmark model texture {family} is not destructible"));
+            let verts = prop
+                .mesh
+                .verts
+                .iter()
+                .map(|v| BatchVert {
+                    pos: v.pos,
+                    normal: v.normal,
+                    uv: v.uv,
+                    tangent: v.tangent,
+                })
+                .collect();
+            let batch = DestructibleBatch::new_with_profile(
+                &mut world,
+                registered,
+                policy.profile,
+                0,
+                registered as usize,
+                prop.tint,
+                0.0,
+                verts,
+                prop.mesh.indices.clone(),
             );
-        }
-        for family in [
-            "cq_plaza_granite",
-            "cq_plaza_terracotta",
-            "cq_plaza_hedge",
-            "cq_tree_bark",
-            "cq_tree_foliage",
-            "cq_apple_glass",
-            "cq_apple_metal",
-            "cq_lamp_enamel",
-            "cq_monument_stone",
-            "cq_monument_band",
-            "cq_monument_granite",
-            "cq_painted_metal",
-        ] {
             assert!(
-                for_prop_texture(family).is_none(),
-                "{family} must stay authored geometry"
+                batch.collider.is_some(),
+                "landmark model {family} did not produce a destruction collider"
             );
+            registered += 1;
         }
+        assert!(props.iter().any(|prop| prop.mesh.indices.is_empty()));
+        assert!(registered > 0);
+    }
+
+    #[test]
+    fn destructible_monument_mesh_owns_its_bullet_collider() {
+        use crate::city_chunks::geography_cq::{expansion_colliders, landmark_props};
+        use engine_physics::{BatchVert, DestructibleBatch, HybridPhysicsWorld};
+        use glam::Vec3;
+
+        let prop = landmark_props()
+            .into_iter()
+            .find(|prop| prop.texture == Some("cq_monument_dome"))
+            .expect("monument dome model");
+        let policy = for_prop_texture("cq_monument_dome").expect("dome policy");
+        let mut world = HybridPhysicsWorld::new(1.0 / 128.0);
+        for proxy in expansion_colliders() {
+            let tag = engine_physics::ColliderTag {
+                kind: engine_physics::world::ColliderKind::StaticWorld,
+                id: 0,
+                material: MaterialKind::Concrete,
+            };
+            world.add_static_box(proxy.center, proxy.half, tag);
+        }
+        let verts: Vec<BatchVert> = prop
+            .mesh
+            .verts
+            .iter()
+            .map(|v| BatchVert {
+                pos: v.pos,
+                normal: v.normal,
+                uv: v.uv,
+                tangent: v.tangent,
+            })
+            .collect();
+        let mut batch = DestructibleBatch::new_with_profile(
+            &mut world,
+            0,
+            policy.profile,
+            0,
+            0,
+            prop.tint,
+            0.0,
+            verts,
+            prop.mesh.indices.clone(),
+        );
+        batch.drawn_by_map = false;
+        assert!(
+            batch.collider.is_some(),
+            "the dome destructible batch has no physics collider"
+        );
+
+        world.step();
+        let mut hit = None;
+        for tri in prop.mesh.indices.chunks_exact(3) {
+            let a = Vec3::from(prop.mesh.verts[tri[0] as usize].pos);
+            let b = Vec3::from(prop.mesh.verts[tri[1] as usize].pos);
+            let c = Vec3::from(prop.mesh.verts[tri[2] as usize].pos);
+            let normal = (b - a).cross(c - a).normalize_or_zero();
+            if normal.length_squared() < 0.9 {
+                continue;
+            }
+            let target = (a + b + c) / 3.0;
+            hit = engine_physics::cast_ray(
+                &world,
+                target + normal * 1.5,
+                -normal,
+                3.0,
+                true,
+            );
+            if hit.is_some() {
+                break;
+            }
+        }
+        let hit = hit.expect("ray reaches the monument mesh");
+        assert_eq!(
+            hit.tag.kind,
+            engine_physics::world::ColliderKind::DestructibleWorldBatch,
+            "a static proxy intercepted a shot before the dome mesh"
+        );
+        assert_eq!(hit.tag.id, batch.id);
     }
 }

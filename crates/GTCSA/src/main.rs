@@ -2856,9 +2856,9 @@ impl GameApp {
             );
         }
 
-        // CQ: the slab facade batches join destruction by material ID. The map
-        // built the geometry and the profile each family resolves to; the physics
-        // world registers the batch so rounds that hit the shell carve it.
+        // CQ facades and textured landmark models join destruction by material
+        // family; their batch colliders are the only building/prop collision
+        // surfaces so shots cannot be swallowed by overlapping proxy boxes.
         if !demolition_batches.is_empty() {
             let mut by_material: std::collections::BTreeMap<&'static str, usize> =
                 std::collections::BTreeMap::new();
@@ -2885,7 +2885,7 @@ impl GameApp {
                 *by_material.entry(spec.label).or_insert(0) += 1;
             }
             println!(
-                "[cq-destruction] live facade batches={} shells={} dressing={} by material: {}",
+                "[cq-destruction] live CQ batches={} building_shells={} landmark_models={} by material: {}",
                 demolition_batches.len(),
                 shells,
                 demolition_batches.len() - shells,
