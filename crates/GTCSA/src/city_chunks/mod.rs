@@ -1874,8 +1874,7 @@ pub fn build_hk_city_map(renderer: &mut Renderer) -> HkCityMap {
             if mesh.indices.is_empty() {
                 continue;
             }
-            let mesh_id =
-                renderer.add_mesh(GpuMesh::from_cpu(&renderer.ctx.device, label, mesh));
+            let mesh_id = renderer.add_mesh(GpuMesh::from_cpu(&renderer.ctx.device, label, mesh));
             walled_near.push(LandmarkDraw {
                 mesh_id,
                 material_id,

@@ -2,6 +2,103 @@
 
 All notable changes to GTCSA. Dates are the integration dates recorded in the repository.
 
+## v0.2.9 — The walled old city
+
+Prepared as version **0.2.9**: `Cargo.toml` and all five workspace members in `Cargo.lock` read
+`0.2.9`. Three workstreams integrate on `b1f9680`: the plan frame `30d3ae9`
+(`v029-walled-frame`), the wall and gate runtime applied from the published
+`v029-wall-bundle.tar.gz` working tree, and the minimap metamap `02ae574`
+(`v0.2.9-minimap-metamap`). The annotated tag `v0.2.9` and its GitHub Release are cut on the
+final commit; the full gate (`tools/gate_full.sh`) runs on that commit and the live suite is
+pinned at **949 passing, 1 ignored, 950 discovered**.
+
+### Walled-city plan frame
+
+- **183 chunks.** The Chongqing plan grows from the 6 x 7 playable slice to the cells the
+  Ming–Qing circuit touches: 183 chunk ids on an explicit 19 x 16 grid (`cx -7..11`,
+  `cz -3..12`), negative indices allowed, 179 wall-touched cells union the 42 shipped cells
+  (38 overlap). The 42 shipped ids keep their coordinates and contents because the frame
+  constants are unchanged.
+- **225 blocks, 626 buildings, 2.39 km².** `blocks.json` carries 225 street blocks (2,583 m²
+  median, 2.368 km² total), `geo/footprints.json` the 626 ODbL buildings whose centres fall
+  inside the circuit, and `wall.json` the reconstructed 6,545.2 m ring enclosing 2.387 km².
+- **17 gates.** Nine stay open as drawn routes, eight are closed wall stubs; 8 are `surveyed`,
+  4 `derived`, 5 `inferred`. Every gate keeps its Chinese, English and pinyin names, its
+  openness, its ring station and its bank offset, and the validator proves each sits on the
+  circuit within 1 m.
+- **Schema v2 and tooling.** `plan/schema.json` gains the walled frame, chunk-set rule,
+  gate/block/water contracts and an `existing_slice` pin; `plan/wall.json`, `plan/water.json`
+  and `plan/streets.json` are new. `tools/build_cq_walled_plan.py` is the deterministic data
+  prep, `tools/validate_city_plan.py` recomputes the chunk set by clipping the circuit, and
+  `tools/render_walled_plan.py` renders the plan. The v0.2.8 research dataset is committed
+  verbatim under `map_sources/chongqing/old_city/`.
+
+### Wall and gates in the runtime
+
+- **Wall mesh.** `city_chunks::walled_city` reads the committed document instead of
+  hard-coding a section: 9.5 m tall, 8.0 m at the base and 6.0 m at the top (1.0 m batter per
+  face), a 0.7 m coping with 0.25 m overhang and a 2.5 m foundation skirt. The ring is
+  resampled every 2 m into 3,389 stations and split at the 17 openings into 17 runs, each run
+  closed with jamb faces; the ground mesh is pinned to a bench near the circuit so a 32 m
+  ground triangle cannot swallow the wall. Stone uses `for_city_wall()` (Stone /
+  ChipAndBreach); the wall chords become oriented static boxes through the new
+  `engine_physics::add_static_box_oriented`.
+- **Gatehouses and breachable doors.** Gate clear widths follow the evidence grade (12 m
+  `surveyed`, 10 m `derived`, 8 m `inferred`), as do the gatehouse forms (twin towers and
+  merlons, twin towers, framed posts). The eight closed gates carry a plank door — panel,
+  vertical plank ribs and two iron bands — registered as a destructible batch under
+  `for_gate_door()` (Wood / Splinter), so carving it rebuilds the batch collider and opens the
+  passage. The nine open gates carry no door and no collider across the opening.
+- **Budget and LOD.** `--cq-wall-budget` writes the triangle ledger for 183 cells: 264,469
+  near-frame triangles (156,144 chunk LOD0, 56,172 wall LOD0, 5,814 doors, 8,384 ground,
+  37,862 street, 93 water), a 79,519-triangle chunk HLOD at 0.41 and a 7,544-triangle wall
+  tier for distance.
+
+### Expanded playable city
+
+- **141 new cells.** `geography_cq::chunk_plans()` appends the expansion cells to the existing
+  parcel path, so extension massing, façades and surfaces use `push_parcel` / `push_tower` /
+  `facade_family` rather than a second city builder; 116 cells carry massing and 25 are
+  river or slope cells that compile only ground, streets, water or wall. `city_chunks/mod.rs`
+  uploads the wall runs, gatehouses, doors, both rivers and the extension ground and streets.
+- **Byte-identical shipped cells.** The 42 shipped cells are excluded from
+  `assets/maps/chongqing_cbd/walled_frame.json` and are never rebuilt by the new module. A
+  geometry digest over every shipped batch vertex, normal and index plus the HLOD is pinned at
+  `0x7c590d81cae336ad` (36 non-empty cells, 42 cell rows), measured identically on `30d3ae9`
+  and on the integrated tree; `shipped_cells_are_byte_identical` fails if it moves.
+  `building_lots.json` is neither regenerated nor read back
+  (sha256 `c75b257778bd08785c1eb478b124bee8519c918ada62acf3161db5e507417bf1`).
+
+### Metamap generalization
+
+- **Water, wall and gate layers.** `MinimapData` gains water, block, wall and gate layers;
+  an empty layer costs nothing, so the shipped slice keeps its exact vertex stream. Gates
+  become first-class `MinimapGate` values with an open ring or closed block icon kind, and the
+  overview keeps water, the wall circuit and the gates over the chunk mosaic.
+- **LOD-scaled budget.** `MinimapLod` (follow / district / overview) picks detail from the
+  projected scale, and the budget floors at 4,096 and grows with the visible document up to
+  24,576 instead of clipping silently; a map without arterials steps one LOD down for roads so
+  it never renders a blank network.
+- **Data-driven districts and sparse ids.** `DistrictId` is an interned wire id resolved
+  through `DISTRICT_CATALOGUE` (five Hong Kong, nine Chongqing) instead of a dense constant,
+  and `CityMetaMap::validate` resolves nodes, lanes and adjacencies by id, so negative chunk
+  indices and sparse namespaces validate without renumbering.
+- **Generated dataset.** `assets/maps/chongqing_old_city/walled_city.json` is produced by
+  `tools/build_cq_old_city.py` from the same research vectors: 183 chunks, 225 blocks, 17
+  gates (9 open / 8 closed), 446 street lanes, both rivers and the 6,545 m circuit. The
+  headless `--minimap-capture <dir>` path renders the slice and the full city on the CPU
+  before any window or GPU work, and a golden test pins the shipped slice vertex hash
+  captured on `b1f9680`.
+
+### Maintained
+
+- **Saturation.** The v0.2.x hotfix holds: every grade preset still pins
+  `GRADE_SATURATION = 0.90` and the assertion that guards it stays in the suite, so the
+  walled-city work cannot drift the image back to the over-saturated look.
+- **No test was removed, renamed or newly ignored.** The census regeneration test remains the
+  only `#[ignore]`; the suite grows 923/1/924 -> 949/1/950 with the seven `walled_city` tests
+  and the minimap/metamap workstream.
+
 ## v0.2.8 — Atmosphere, streetscape and cream massing
 
 Prepared as version **0.2.8**: `Cargo.toml` and all five workspace members in `Cargo.lock` read

@@ -67,19 +67,20 @@ PYTHON="${PYTHON:-python3}"
 OUT_DIR="${GTCSA_GATE_OUT:-${TMPDIR:-/tmp}/gtcsa-gate-full}"
 
 # The live suite on this tree, measured with `cargo test --workspace` on the
-# v0.2.8 release tree: 923 pass, 1 is `#[ignore]`d, 924 are discovered. The
-# v0.2.7 baseline was 851/1/852; the +72 come from the v0.2.8 workstreams:
-# the atmosphere pass (fog/grade preset tables and the pinned saturation
-# assertion), the foliage module rebuild, the street-prop pass (chandelier
-# lamps, slab paving, monument) and the cream rounded-footprint massing. The
-# menu digit-shortcut fix repairs an existing test instead of adding one. The
-# census regeneration test is the only remaining ignore. The assertion
-# below is exact in both directions: a smaller suite means tests were deleted, a
-# larger one means this baseline and the denominator in tools/gate_quick_tests.txt
-# must be raised in the same commit.
-BASE_PASSING=923
+# v0.2.9 release tree: 949 pass, 1 is `#[ignore]`d, 950 are discovered. The
+# v0.2.8 baseline was 923/1/924; the +26 come from the v0.2.9 walled city:
+# seven `city_chunks::walled_city` tests (frame document, ring length, gate
+# holes and doors, byte-identical shipped cells, wall section, per-cell budget,
+# water) plus the minimap/metamap workstream (water, wall and gate layers, LOD
+# budget, data-driven districts, sparse ids, the slice golden test and the
+# headless capture path). No test was removed, renamed or newly ignored: the
+# census regeneration test stays the only ignore. The assertion below is exact
+# in both directions: a smaller suite means tests were deleted, a larger one
+# means this baseline and the denominator in tools/gate_quick_tests.txt must be
+# raised in the same commit.
+BASE_PASSING=949
 BASE_IGNORED=1
-BASE_DISCOVERED=924
+BASE_DISCOVERED=950
 
 KEEP_GOING=0
 LIST_ONLY=0

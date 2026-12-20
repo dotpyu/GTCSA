@@ -45,14 +45,15 @@ MANIFEST="$ROOT_DIR/tools/gate_quick_tests.txt"
 CARGO="${CARGO:-cargo}"
 PYTHON="${PYTHON:-python3}"
 # Denominators for the coverage line, measured on this tree with
-# `cargo test --workspace` (the v0.2.8 release tree): 923 tests pass and 1 is
-# `#[ignore]`d, so 924 are discovered. The +72 over the v0.2.7 851/1/852 come
-# from the atmosphere fog/grade preset tables, the foliage module rebuild, the
-# street-prop pass and the cream rounded-footprint massing. tools/gate_full.sh
+# `cargo test --workspace` (the v0.2.9 release tree): 949 tests pass and 1 is
+# `#[ignore]`d, so 950 are discovered. The +26 over the v0.2.8 923/1/924 come
+# from the walled city (seven `city_chunks::walled_city` tests) and the
+# minimap/metamap workstream (layers, LOD budget, data-driven districts, sparse
+# ids, the slice golden test and the headless capture path). tools/gate_full.sh
 # asserts all three exactly, so a stale baseline fails the release gate instead
 # of skewing the percentage.
-FULL_SUITE_DISCOVERED=924
-FULL_SUITE_PASSING=923
+FULL_SUITE_DISCOVERED=950
+FULL_SUITE_PASSING=949
 FULL_SUITE_IGNORED=1
 # Curated selection size (25.7% of the 923-test live suite). tools/gate_quick_tests.txt
 # must add up to exactly this, so removing a row fails the gate instead of
