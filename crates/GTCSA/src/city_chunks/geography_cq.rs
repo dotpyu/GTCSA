@@ -3597,14 +3597,6 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
         verts: Vec::new(),
         indices: Vec::new(),
     };
-    let mut bark = CpuMesh {
-        verts: Vec::new(),
-        indices: Vec::new(),
-    };
-    let mut foliage = CpuMesh {
-        verts: Vec::new(),
-        indices: Vec::new(),
-    };
     // Decorative anodized metal columns (no emissive channel): the blue elements
     // flanking the monument in the old build were light props, the reference has
     // real columns.
@@ -3714,27 +3706,7 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
         }
     }
 
-    // Trees: two rows along the long edges plus a short row on the east side.
-    let mut spots: Vec<(f32, f32)> = Vec::new();
-    for k in 0..8 {
-        spots.push((MONUMENT_X - 47.0 + k as f32 * 13.4, MONUMENT_Z - 45.4));
-        spots.push((MONUMENT_X - 47.0 + k as f32 * 13.4, MONUMENT_Z + 44.8));
-    }
-    for k in 0..5 {
-        spots.push((MONUMENT_X + 47.4, MONUMENT_Z - 36.0 + k as f32 * 15.0));
-    }
-    for (x, z) in spots {
-        let to_apple = ((x - APPLE_X).powi(2) + (z - APPLE_Z).powi(2)).sqrt();
-        let to_monument = ((x - MONUMENT_X).powi(2) + (z - MONUMENT_Z).powi(2)).sqrt();
-        if to_apple < 15.5 || to_monument < 27.0 {
-            continue;
-        }
-        prop_wall_arc(&mut bark, x, z, 0.30, 0.0, TAU, deck, deck + 3.4, 8, false);
-        prop_sphere(&mut foliage, Vec3::new(x, deck + 4.0, z), 2.25, 10, 6);
-        prop_sphere(&mut foliage, Vec3::new(x, deck + 5.1, z), 1.75, 10, 5);
-        prop_sphere(&mut foliage, Vec3::new(x, deck + 6.0, z), 1.25, 8, 5);
-    }
-
+    // Trees, shrubs and planters live in `foliage_cq` (v0.2.8 foliage pass).
     // Street furniture and paving are built by their own functions: the
     // chandelier lamps replaced the old five-globe clusters, and the slab
     // paving replaced the flat diagonal band grid.
@@ -3790,8 +3762,6 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
         &mut ring,
         &mut planter_stone,
         &mut hedge,
-        &mut bark,
-        &mut foliage,
         &mut columns,
         &mut led_amber,
         &mut led_red,
@@ -3802,8 +3772,6 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
     reproject_uvs(&mut ring, 6.0);
     reproject_uvs(&mut planter_stone, 2.0);
     reproject_uvs(&mut hedge, 1.5);
-    reproject_uvs(&mut bark, 1.2);
-    reproject_uvs(&mut foliage, 1.8);
     reproject_uvs(&mut columns, 1.4);
     reproject_uvs(&mut led_amber, 8.0);
     reproject_uvs(&mut led_red, 8.0);
@@ -3849,15 +3817,6 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
             false,
         )
         .no_shadow(),
-        PropMesh::textured(bark, "cq_tree_bark", 0.88, 0.0, Vec3::ONE, false),
-        PropMesh::textured(
-            foliage,
-            "cq_tree_foliage",
-            0.84,
-            0.0,
-            Vec3::splat(0.95),
-            false,
-        ),
         // Decorative anodized metal columns: metallic, mid roughness, and a tint
         // at 1.0 so `pbr.wgsl` never adds an emissive term.
         PropMesh::textured(columns, "cq_metal_column", 0.38, 0.85, Vec3::ONE, false),
@@ -3878,6 +3837,8 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
             false,
         ),
     ]);
+    // The v0.2.8 foliage pass: three tree species, shrubs and planters.
+    props.extend(crate::city_chunks::foliage_cq::plaza_foliage(deck));
     props
 }
 
