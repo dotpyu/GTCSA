@@ -3275,9 +3275,6 @@ fn sunken_court(deck: f32) -> Vec<PropMesh> {
 pub const PAVING_SLAB_U_M: f32 = 2.20;
 /// Slab module width along the paving grid's `v` axis.
 pub const PAVING_SLAB_V_M: f32 = 1.40;
-/// Joint gap between slabs. The plaza deck plate is the joint bed, so the lines
-/// read as recessed shadows instead of a painted grid.
-pub const PAVING_JOINT_M: f32 = 0.012;
 /// Slab top above the plaza deck. The player still walks on the deck plate, so
 /// this is the lip of real stone rather than a second floor.
 const PAVING_LIFT_M: f32 = 0.018;
@@ -3346,7 +3343,7 @@ fn push_poly_xz(out: &mut CpuMesh, poly: &[Vec2], y: f32) {
 ///
 /// The old plaza drew two families of 0.44 m diagonal strips on a flat deck,
 /// which read as painted tiles. This lays a real slab field: 2.2 x 1.4 m
-/// granite in a running bond, 45 mm open joints over the deck plate, a darker
+/// granite in a running bond, joints supplied by the stone scan, a darker
 /// band every fifth course and a border course at the square edge. The sunken
 /// 国泰 court opening is skipped so no slab floats over the -6 m pit.
 pub fn paving_parts(ground: f32) -> Vec<PropMesh> {
@@ -3383,8 +3380,8 @@ pub fn paving_parts(ground: f32) -> Vec<PropMesh> {
     let half_v = (PLAZA_SIZE_X_M * v.x.abs() + PLAZA_SIZE_Z_M * v.y.abs()) * 0.5;
     let nu = (half_u / PAVING_SLAB_U_M).ceil() as i32 + 1;
     let nv = (half_v / PAVING_SLAB_V_M).ceil() as i32 + 1;
-    let hu = (PAVING_SLAB_U_M - PAVING_JOINT_M) * 0.5;
-    let hv = (PAVING_SLAB_V_M - PAVING_JOINT_M) * 0.5;
+    let hu = PAVING_SLAB_U_M * 0.5;
+    let hv = PAVING_SLAB_V_M * 0.5;
     // A slab whose centre is this close to the court opening would overhang it.
     let pit_clear = 1.5;
     for iv in -nv..=nv {
@@ -3424,23 +3421,35 @@ pub fn paving_parts(ground: f32) -> Vec<PropMesh> {
             } else {
                 &mut light
             };
+            let first = target.verts.len();
             push_poly_xz(target, &poly, deck);
+            // The scan has a 5 × 5 grid. A mesh slab spans three stones by
+            // two, offset to the first grout line at U ≈ 0.095. Vary the
+            // source cell per slab without rotating the scan off the street.
+            let tile = Vec2::new(
+                (iu * 3 + iv).rem_euclid(5) as f32,
+                (iv * 2 - iu).rem_euclid(5) as f32,
+            );
+            for vertex in &mut target.verts[first..] {
+                let offset = Vec2::new(vertex.pos[0], vertex.pos[2]) - c;
+                let local = Vec2::new(
+                    offset.dot(u) / PAVING_SLAB_U_M,
+                    offset.dot(v) / PAVING_SLAB_V_M,
+                ) + Vec2::splat(0.5);
+                vertex.uv =
+                    (Vec2::new(0.095, 0.) + (tile + local * Vec2::new(3., 2.)) / 5.).to_array();
+                vertex.tangent = [u.x, 0., u.y, -1.];
+            }
         }
     }
     let mut out = Vec::new();
     for (mut mesh, tint) in [
-        (light, Vec3::new(0.76, 0.76, 0.74)),
-        (course, Vec3::new(0.58, 0.58, 0.56)),
-        (border, Vec3::new(0.44, 0.44, 0.43)),
+        (light, Vec3::new(1.12, 1.24, 1.40)),
+        (course, Vec3::new(0.75, 0.85, 1.04)),
+        (border, Vec3::new(0.50, 0.62, 0.76)),
     ] {
         repair_winding(&mut mesh);
-        // The plain speckled granite, not the paving family: `cq_plaza_granite`
-        // carries its own 4 x 4 baked tile grid, which at any UV scale draws a
-        // second, finer joint pattern across these slabs.
-        reproject_uvs(&mut mesh, 1.6);
-        out.push(
-            PropMesh::textured(mesh, "cq_monument_granite", 0.62, 0.0, tint, false).no_shadow(),
-        );
+        out.push(PropMesh::textured(mesh, "cq_paving_stone", 0.74, 0., tint, false).no_shadow());
     }
     out
 }
@@ -3894,7 +3903,18 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
         repair_winding(part);
     }
     reproject_uvs(&mut perimeter, 3.2);
-    reproject_uvs(&mut ring, 6.0);
+    // Wrap 24 repeats around the circumference. Each wedge has separate
+    // end vertices so the closing seam never interpolates backwards.
+    let wedges = ring.verts.len() / 4;
+    for (k, quad) in ring.verts.chunks_exact_mut(4).enumerate() {
+        for (i, vertex) in quad.iter_mut().enumerate() {
+            let step = k + usize::from(i >= 2);
+            let theta = std::f32::consts::TAU * step as f32 / wedges as f32;
+            let radial = if i == 1 || i == 2 { 0.5 } else { 0.0 };
+            vertex.uv = [24.0 * step as f32 / wedges as f32, radial];
+            vertex.tangent = [-theta.sin(), 0., theta.cos(), 1.];
+        }
+    }
     reproject_uvs(&mut planter_stone, 2.0);
     reproject_uvs(&mut hedge, 1.5);
     reproject_uvs(&mut columns, 1.4);
@@ -3921,7 +3941,7 @@ fn plaza_props(ground: f32) -> Vec<PropMesh> {
             "cq_plaza_terracotta",
             0.82,
             0.0,
-            Vec3::new(0.78, 0.92, 1.0),
+            Vec3::new(0.56, 0.86, 0.98),
             false,
         )
         .no_shadow(),
@@ -4690,12 +4710,19 @@ pub(crate) fn push_parcel(
                 out: &mut CpuMesh| {
         let base = out.verts.len() as u32;
         let geo = (b - a).cross(d - a);
+        // Follow the perimeter on vertical panels. Roof UVs use local XZ.
+        let tangent = if n.y.abs() > 0.7 {
+            Vec3::new(cos, 0., sin).extend(-1.)
+        } else {
+            let t = (b - a).normalize_or_zero();
+            t.extend(n.cross(t).dot(Vec3::Y).signum())
+        };
         for (pos, uv) in [(a, uv[0]), (b, uv[1]), (c, uv[2]), (d, uv[3])] {
             out.verts.push(Vertex {
                 pos: pos.into(),
                 normal: n.into(),
                 uv,
-                tangent: [1.0, 0.0, 0.0, 1.0],
+                tangent: tangent.to_array(),
             });
         }
         if geo.dot(n) < 0.0 {
@@ -6388,8 +6415,7 @@ mod tests {
                 .unwrap_or_else(|| panic!("no {family} prop"))
         };
 
-        // Stone-slab paving: 2.2 x 1.4 m granite in a running bond, open joints
-        // over the deck plate, a darker course every fifth row and a border.
+        // Stone-slab paving: 2.2 x 1.4 m granite in a running bond, scanned joints, a darker course every fifth row and a border.
         let paving = paving_parts(deck);
         assert_eq!(
             paving.len(),
@@ -6411,6 +6437,20 @@ mod tests {
                 part.texture
             );
             assert!(!part.cast_shadow, "flat paving shadows the plaza");
+            assert_eq!(part.texture, Some("cq_paving_stone"));
+            let mut cells = std::collections::HashSet::new();
+            for vertex in &part.mesh.verts {
+                let [x, y, z, sign] = vertex.tangent;
+                assert!((Vec3::new(x, y, z).length() - 1.).abs() < 1e-5);
+                assert_eq!((y, sign), (0., -1.));
+                let [u, v] = vertex.uv;
+                let grid = Vec2::new(u - 0.095, v) * 5.;
+                // Exclude clipped edge vertices when checking the scan grid.
+                if (grid - grid.round()).abs().max_element() < 0.001 {
+                    cells.insert(grid.round().as_ivec2());
+                }
+            }
+            assert!(cells.len() >= 4, "expected distinct grout intersections");
             // No slab may float over the sunken 国泰 court.
             assert!(
                 !part.mesh.verts.iter().any(|v| {

@@ -83,8 +83,8 @@ impl Species {
 
     fn canopy_tint(self) -> Vec3 {
         match self {
-            Species::Plane => Vec3::new(1.04, 1.15, 0.92),
-            Species::Camphor => Vec3::new(0.88, 1.04, 0.80),
+            Species::Plane => Vec3::new(1.02, 0.89, 0.95),
+            Species::Camphor => Vec3::new(0.92, 0.81, 0.88),
             // The street row reads a little warmer, like the reference's late
             // summer ginkgo edge.
             Species::Ginkgo => Vec3::new(1.10, 1.02, 0.74),
@@ -185,14 +185,10 @@ pub(super) fn flower_beds(y: f32, inner: f32, outer: f32, gap: f32) -> [PropMesh
                         let offset =
                             Vec3::new(hash01(seed, j, 8) - 0.5, 0., hash01(seed, j, 9) - 0.5)
                                 * 0.63;
-                        blooms.blob(
-                            p + offset + Vec3::Y * (h * 1.22 + hash01(seed, j, 7) * 0.12),
-                            Vec3::new(0.078, 0.055, 0.078),
-                            4,
-                            5,
-                            0.32,
-                            seed + j,
-                        );
+                        let centre = p + offset + Vec3::Y * (h * 1.27 + hash01(seed, j, 7) * 0.14);
+                        let tilt = Vec3::new(offset.x * 2., 1., offset.z * 2.).normalize();
+                        let radius = 0.045 + 0.035 * hash01(seed, j, 12);
+                        blooms.flower(centre, tilt, radius, TAU * hash01(seed, j, 13));
                     }
                 }
             }
@@ -206,7 +202,7 @@ pub(super) fn flower_beds(y: f32, inner: f32, outer: f32, gap: f32) -> [PropMesh
             "cq_tree_foliage",
             0.84,
             0.,
-            Vec3::new(1.22, 1.16, 0.78),
+            Vec3::new(1.12, 0.90, 0.84),
             true,
         ),
         prop(
@@ -570,7 +566,7 @@ pub fn plaza_foliage(deck: f32) -> Vec<PropMesh> {
             "cq_leaf_spray",
             0.78,
             0.,
-            Vec3::new(0.90, 1.08, 0.94),
+            Vec3::new(0.96, 0.86, 0.98),
             false,
         ),
         prop(
@@ -1074,19 +1070,21 @@ fn grow_tree(
                 + 0.40
                 + hash01(seed, tier_index as u32, k as u32) * 0.70;
             let r = tier.ring * (0.96 + 0.44 * hash01(seed, k as u32, tier_index as u32 + 41));
-            let dy = (hash01(seed, k as u32, tier_index as u32 + 53) - 0.5) * 0.38;
-            let s2 = 0.94 + 0.40 * hash01(seed, k as u32, tier_index as u32 + 61);
+            let dy = (hash01(seed, k as u32, tier_index as u32 + 53) - 0.5) * 0.88;
+            let s2 = 0.84 + 0.49 * hash01(seed, k as u32, tier_index as u32 + 61);
             let centre = Vec3::new(x + a.cos() * r, y + dy, z + a.sin() * r);
             // Vary the tilt and depth so the crown edge stays irregular
             // when viewed both from the plaza and through the branches.
             for spray in 0..3 {
                 let angle = a + (spray as f32 - 1.) * 1.14;
                 let dir = Vec3::new(angle.cos(), 0., angle.sin());
-                let u = hash01(seed, spray, k as u32 + 111);
+                let u = hash01(seed, spray + 3 * tier_index as u32, k as u32 + 111);
                 let p = centre
                     + Vec3::new(dir.x * tier.rx, (u - 0.44) * tier.ry, dir.z * tier.rz) * s2 * 0.82;
-                let side = Vec3::Y.cross(dir) * tier.rx * 0.77;
-                let lift = (Vec3::Y - dir * (u - 0.55)) * tier.ry * 0.93;
+                let roll = (u - 0.5) * 0.94;
+                let side = (Vec3::Y.cross(dir) + Vec3::Y * roll) * tier.rx * 0.68;
+                let lift =
+                    (Vec3::Y - dir * (u - 0.55) - Vec3::Y.cross(dir) * roll) * tier.ry * 0.85;
                 sprays.spray(p, side, lift);
             }
             canopy.blob(
@@ -1317,6 +1315,24 @@ impl MeshBuilder {
             tangent: [1.0, 0.0, 0.0, 1.0],
         });
         index
+    }
+
+    // Five overlapping petals curve up from the centre. Both faces remain
+    // visible at eye height using twenty triangles per bloom.
+    fn flower(&mut self, p: Vec3, axis: Vec3, radius: f32, phase: f32) {
+        let x = axis.cross(Vec3::Z).normalize();
+        let z = axis.cross(x);
+        for i in 0..5 {
+            let angle = phase + TAU * i as f32 / 5.;
+            let ray = x * angle.cos() + z * angle.sin();
+            let width = axis.cross(ray) * radius * 0.45;
+            let shoulder = p + (ray * 0.60 + axis * 0.21) * radius;
+            let tip = p + (ray + axis * 0.53) * radius;
+            let n = (axis - ray * 0.53).normalize();
+            for normal in [n, -n] {
+                self.quad([p, shoulder - width, tip, shoulder + width], normal);
+            }
+        }
     }
 
     fn spray(&mut self, p: Vec3, side: Vec3, lift: Vec3) {

@@ -25,7 +25,7 @@
 //! | --- | --- | --- |
 //! | `cq_painted_metal` | dark cast-iron chandelier lamp post, arms, finial | dents, sparks, then tears |
 //! | `cq_lamp_enamel` | bell-shaped lamp shades | glass: the shade pops and falls |
-//! | `cq_monument_granite` | 2.2 x 1.4 m paving slabs | chips and breaches |
+//! | `cq_paving_stone` | 2.2 x 1.4 m paving slabs | chips and breaches |
 //! | `cq_plaza_granite` | lamp plinths, planter walls | chips and breaches |
 //!
 //! Every textured landmark draw resolves through [`for_prop_texture`], so the
@@ -275,7 +275,7 @@ pub fn for_prop_texture(family: &str) -> Option<CbdDemolition> {
             0.68,
             42.0,
         )),
-        "cq_monument_granite" => Some(tuned(
+        "cq_monument_granite" | "cq_paving_stone" => Some(tuned(
             "granite_stone",
             MaterialKind::Stone,
             SurfaceDamageStyle::ChipAndBreach,
@@ -769,6 +769,7 @@ mod tests {
             ("cq_painted_metal", MaterialKind::Metal),
             ("cq_lamp_enamel", MaterialKind::Glass),
             ("cq_monument_granite", MaterialKind::Stone),
+            ("cq_paving_stone", MaterialKind::Stone),
             ("cq_plaza_granite", MaterialKind::Stone),
         ] {
             assert_eq!(

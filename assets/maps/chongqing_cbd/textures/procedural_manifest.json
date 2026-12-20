@@ -47,20 +47,20 @@
       "note": "generated from fixed seeds; no external imagery",
       "files": {
         "albedo.jpg": {
-          "bytes": 21401,
-          "sha256": "11ccc582b72aca4a37cd6a01e0787dc04d244913e70b093e1ce936919b9d3423"
+          "bytes": 16962,
+          "sha256": "6cbcbf781060d1be6ff2c1f1678223c8bbacfcad4ab00b76fd6ed824894b7e5a"
         },
         "albedo_low.jpg": {
-          "bytes": 3868,
-          "sha256": "6358ebc92215e0500f57653fc543d585ea81eabb82d3ed8fd92e82f8014e71c7"
+          "bytes": 3681,
+          "sha256": "d73c18e70becf16206abc6587f5ce8bbb362347fff8bbc9bbc40e2e4eeaa435d"
         },
         "normal.jpg": {
-          "bytes": 53841,
-          "sha256": "ec0d050ad9b05601cec9acf426841c38d1e10f28828da98c5428a329691dd21a"
+          "bytes": 16125,
+          "sha256": "5305e71896de6f777edf7bdbe8bfe72ff4bba5c40ffe16cc2c4158518e149caa"
         },
         "normal_low.jpg": {
-          "bytes": 10188,
-          "sha256": "3671312314ed7c9e54b1faf1578c63d081846c5845a55e75653a8ff8097694f9"
+          "bytes": 3509,
+          "sha256": "600600f477f3981f7a57b8b7130d07a780f4fcce7b2e75801020033b91f745a9"
         },
         "rough.jpg": {
           "bytes": 24128,

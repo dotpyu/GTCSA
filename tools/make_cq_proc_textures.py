@@ -213,19 +213,21 @@ def terracotta() -> None:
     image = Image.new("RGB", (size, size), (152, 82, 62))
     pixels = image.load()
     height = [0.5] * (size * size)
-    # Long radial pavers: 6 x 2 blocks in the tile.
+    # The annular UVs use half a repeat across the two radial courses.
+    grain = mineral_field(size, 18, rng)
+    tones = [rng.randint(-9, 9) for _ in range(24)]
     for y in range(size):
         for x in range(size):
-            jitter = rng.randint(-9, 9)
-            tile = ((x // 42) + (y // 64)) % 2
-            base = 152 + tile * 6 + jitter
-            pixels[x, y] = (clamp8(base), clamp8(82 + jitter), clamp8(62 + jitter // 2))
-            height[y * size + x] = 0.5 + jitter / 40.0
-    for y in range(size):
-        for x in range(size):
-            if x % 42 < 2 or y % 64 < 2:
-                pixels[x, y] = (104, 58, 46)
-                height[y * size + x] = 0.08
+            column, u = divmod(x * 6, size)
+            row, v = divmod(y * 4, size)
+            tint = tones[row * 6 + column]
+            noise = (grain.getpixel((x, y)) - 128) * 0.18 + rng.randint(-5, 5)
+            value = tint + noise
+            pixels[x, y] = tuple(clamp8(base + value) for base in (154, 87, 68))
+            height[y * size + x] = 0.5 + noise / 340.0
+            if u < 6 or v < 4:
+                pixels[x, y] = (98, 71, 60)
+                height[y * size + x] = 0.34
     save_family(
         "cq_plaza_terracotta",
         image,
