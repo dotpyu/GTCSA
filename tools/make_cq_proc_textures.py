@@ -146,40 +146,63 @@ def save_family(
 # ---------------------------------------------------------------------------
 
 
-def granite() -> None:
-    size = SIZE
-    slabs = 4
-    seed = SEED
-    rng = random.Random(seed)
-    image = Image.new("RGB", (size, size), (168, 166, 161))
-    pixels = image.load()
-    height = [0.5] * (size * size)
-    for y in range(size):
-        for x in range(size):
-            grain = rng.randint(-16, 16)
-            warm = rng.randint(-4, 4)
-            pixels[x, y] = (
-                clamp8(168 + grain + warm),
-                clamp8(166 + grain),
-                clamp8(161 + grain - warm),
-            )
-            height[y * size + x] = 0.5 + grain / 64.0
-    slab = size // slabs
-    for index in range(slabs + 1):
-        pos = min(size - 1, index * slab)
-        for t in range(2):
-            for y in range(size):
-                pixels[min(size - 1, pos + t), y] = (118, 117, 114)
-                height[y * size + min(size - 1, pos + t)] = 0.1
-            for x in range(size):
-                pixels[x, min(size - 1, pos + t)] = (118, 117, 114)
-                height[min(size - 1, pos + t) * size + x] = 0.1
-    save_family(
-        "cq_plaza_granite",
-        image,
-        write_normal(height, size, 1.2),
-        write_arm(size, 0.69, 0.0, 0.04, seed + 1),
+def mineral_field(size: int, cells: int, rng: random.Random) -> Image.Image:
+    """Wrap the interpolation neighbourhood across both tile boundaries."""
+    grid = Image.new("L", (cells, cells))
+    grid.putdata([rng.randrange(256) for _ in range(cells * cells)])
+    wrapped = Image.new("L", (3 * cells, 3 * cells))
+    for row in range(3):
+        for col in range(3):
+            wrapped.paste(grid, (col * cells, row * cells))
+    return wrapped.resize(
+        (size, size), Image.Resampling.BICUBIC, box=(cells, cells, 2 * cells, 2 * cells)
     )
+
+
+def stone_tile(name: str, seed: int, slabs: int, base: tuple[int, int, int]) -> None:
+    """Correlate mineral colour, grain relief, joint occlusion and polish."""
+    rng = random.Random(seed)
+    size = SIZE
+    slab = size // slabs
+    granite_floor = slabs > 1
+    tones = [rng.uniform(-10, 10) for _ in range(slabs * slabs)]
+    fields = [mineral_field(size, cells, rng) for cells in (6, 24, 128)]
+    cloud, fleck, crystal = [field.load() for field in fields]
+    image = Image.new("RGB", (size, size))
+    arm = Image.new("RGB", (size, size))
+    pixels, surface = image.load(), arm.load()
+    height = []
+    for y in range(size):
+        row, v = divmod(y, slab)
+        for x in range(size):
+            col, u = divmod(x, slab)
+            edge = min(u, v, slab - 1 - u, slab - 1 - v)
+            joint = max(0.0, 1.0 - edge / 2.5) ** 2
+            grain = rng.gauss(0, 1)
+            mineral = (cloud[x, y] - 128) / 128
+            spots = (fleck[x, y] - 128) / 128
+            grit = (crystal[x, y] - 128) / 128
+            if granite_floor:
+                # Dark mica clusters and pale quartz in a cooler matrix.
+                variation = tones[row * slabs + col] + 6 * mineral + 8 * spots
+                relief = 12 * grit + 10 * grain - 38 * max(0, -grit - 0.4)
+                polish = 172 + 12 * mineral
+            else:
+                # Thin, broken calcite seams along warped bedding planes.
+                phase = math.tau * (3 * y + x) / size + 2 * mineral + 0.45 * spots
+                vein = max(0.0, 1 - 9 * abs(math.sin(phase))) * (1 + spots)
+                variation = 9 * mineral + 5 * spots - 12 * vein
+                relief = 4 * grit + 4 * grain
+                polish = 163 + 8 * spots
+            shade = variation + relief - joint * 48
+            pixels[x, y] = tuple(clamp8(channel + shade) for channel in base)
+            surface[x, y] = (clamp8(255 - 48 * joint), clamp8(polish - relief * 0.45 + 38 * joint), 0)
+            height.append(0.5 + relief * 0.002 - joint * 0.28)
+    save_family(name, image, write_normal(height, size, 1.1), arm)
+
+
+def granite() -> None:
+    stone_tile("cq_plaza_granite", SEED, 4, (168, 166, 161))
 
 
 def terracotta() -> None:
@@ -240,31 +263,7 @@ def hedge() -> None:
 
 
 def monument_stone() -> None:
-    size = PROP_SIZE
-    seed = SEED + 31
-    rng = random.Random(seed)
-    image = Image.new("RGB", (size, size), (232, 226, 212))
-    pixels = image.load()
-    height = [0.5] * (size * size)
-    for y in range(size):
-        for x in range(size):
-            vein = math.sin(x * 0.05 + y * 0.012) * 0.5 + math.sin(y * 0.07 - x * 0.02) * 0.5
-            grain = rng.randint(-5, 5)
-            shade = 232 + vein * 6.0 + grain
-            pixels[x, y] = (clamp8(shade), clamp8(shade - 5), clamp8(shade - 16))
-            height[y * size + x] = 0.5 + vein * 0.08 + grain / 90.0
-    # Two sawn joints on the 2 m tile.
-    for y in range(size):
-        for x in range(size):
-            if x < 2 or y < 2:
-                pixels[x, y] = (198, 192, 180)
-                height[y * size + x] = 0.15
-    save_family(
-        "cq_monument_stone",
-        image,
-        write_normal(height, size, 1.0),
-        write_arm(size, 0.64, 0.0, 0.03, seed + 1),
-    )
+    stone_tile("cq_monument_stone", SEED + 31, 1, (232, 226, 215))
 
 
 def apple_glass() -> None:

@@ -13,28 +13,28 @@
       "note": "generated from fixed seeds; no external imagery",
       "files": {
         "albedo.jpg": {
-          "bytes": 105579,
-          "sha256": "77d100610cb842866fde919acdd54b37c7d631932f70e94eb11ed41510766e43"
+          "bytes": 116659,
+          "sha256": "8867a243213e15cfc8a630f5b0e50b9e7215eb9d6e73b416f76335b3fcb27744"
         },
         "albedo_low.jpg": {
-          "bytes": 3504,
-          "sha256": "1745eb8b6383d4fd71a5792a32cc55279b80da9288cd2c74205cec5a4a637a6d"
+          "bytes": 6398,
+          "sha256": "3cde52fdcc6a97b410701ebc2a741e5ab4dc660877a3284016982540c9658db1"
         },
         "normal.jpg": {
-          "bytes": 205564,
-          "sha256": "b338569bddfc6d8311e552f42ecdfcb3db301194a763e35772d01ba735000d3c"
+          "bytes": 81649,
+          "sha256": "ceee16489d3d30a679649ebee27a4cac8be2d47bf60d232254779e012c475269"
         },
         "normal_low.jpg": {
-          "bytes": 5475,
-          "sha256": "fc9b3f343118351914a015dcde126dddb3b69a21f3c795197092ecc22a0df31b"
+          "bytes": 3879,
+          "sha256": "bb196f3ebd8f80978201beb866b11b8387185e62f3b8e92197fa524f49e891af"
         },
         "rough.jpg": {
-          "bytes": 82190,
-          "sha256": "1422095d89e0951b96cee1fca205773eae69bf4432fc815d8fc13c7d9fd8cc1e"
+          "bytes": 86752,
+          "sha256": "67005c05af08b957d7373688ef9bad07449aaaca1e37bc62d33719b24b91aba9"
         },
         "rough_low.jpg": {
-          "bytes": 2366,
-          "sha256": "be271acfd05d91693593af5534103be617a9eff261055a6dc517153f8660080a"
+          "bytes": 5197,
+          "sha256": "7ad4a211614aa1d619d634b7c24e0430c260c69e7b46d409bbb41d861cf9e16f"
         }
       }
     },
@@ -81,28 +81,28 @@
       "note": "generated from fixed seeds; no external imagery",
       "files": {
         "albedo.jpg": {
-          "bytes": 13542,
-          "sha256": "0fcf7d16c401a77321fb734a2df968fa29dc40db3bae4b34d59d946bcdd313c5"
+          "bytes": 66623,
+          "sha256": "b41e6847461f2af9e40ae2b3b9846673f88841faa91504b8ac6f889727a1acbe"
         },
         "albedo_low.jpg": {
-          "bytes": 2333,
-          "sha256": "07803aa74790236865f972bfb8a50a4b3abc5e43df325e50d8e914ac9d3f2acb"
+          "bytes": 3194,
+          "sha256": "4aad340f551041fc47302f82be5f2d5f01aa57a9c168ee62ecc222929a363380"
         },
         "normal.jpg": {
-          "bytes": 24369,
-          "sha256": "56037f3edd243eb06e0c7b45d36e437106940d42a3320803def83bbd008f384e"
+          "bytes": 35590,
+          "sha256": "c6e83b7fe0005869e23b26320177b3c42e46c5e2a86779f4e41f874f6e9e61e2"
         },
         "normal_low.jpg": {
-          "bytes": 3989,
-          "sha256": "03eb5be26698c1714a377c299e58abb47767cf22c23c8d44b5a31abbcbcd55d5"
+          "bytes": 1902,
+          "sha256": "78f7be1cc69182ad63fe9583cdf26f58d0f9af42a31e77dfc606c5df6fe4cca4"
         },
         "rough.jpg": {
-          "bytes": 17225,
-          "sha256": "f14535cabe8487370e6a7c5819d31c5bacc3dba187b18f4266beb8ade530941d"
+          "bytes": 40132,
+          "sha256": "2eec8651a8e6a75e527a4b139c38326ec88c49249628c8521e795fad7be0f512"
         },
         "rough_low.jpg": {
-          "bytes": 2849,
-          "sha256": "acedc4a5a6a8dcef015e81f81fdb84dea3c9ba8323d59847ca5ccf7ad2bef25a"
+          "bytes": 3330,
+          "sha256": "0503184af451c14aeea76949c9f902adf3b9edb805581a42ae485907d5bcdc5a"
         }
       }
     },

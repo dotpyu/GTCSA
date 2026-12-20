@@ -1728,7 +1728,8 @@ fn oct_frustum(out: &mut CpuMesh, cx: f32, cz: f32, a0: f32, a1: f32, y0: f32, y
     if a1 <= 0.01 {
         return;
     }
-    let slope = (a0 - a1) / (y1 - y0).max(1e-3);
+    // Equal elevations form a horizontal tread or soffit.
+    let rise = y1 - y0;
     for k in 0..8 {
         let a0a = PI / 8.0 + k as f32 * FRAC_PI_4;
         let a1a = a0a + FRAC_PI_4;
@@ -1737,7 +1738,7 @@ fn oct_frustum(out: &mut CpuMesh, cx: f32, cz: f32, a0: f32, a1: f32, y0: f32, y
             let radius = apothem / (PI / 8.0).cos();
             Vec3::new(cx + a.cos() * radius, y, cz + a.sin() * radius)
         };
-        let normal = Vec3::new(mid.cos(), slope, mid.sin()).normalize();
+        let normal = Vec3::new(mid.cos() * rise, a0 - a1, mid.sin() * rise).normalize();
         monument_quad(
             out,
             [
@@ -1870,7 +1871,7 @@ fn yaw_box(
     }
 }
 
-/// One clock face: enamel dial, gold ring, twelve ticks, hour + minute hands.
+/// One clock face: enamel dial, gold ring, minute track, hour + minute hands.
 ///
 /// The reference has four faces, one per cardinal elevation, so `ang` is 0,
 /// PI/2, PI and 3PI/2 while `apothem` is the clock-stage face distance.
@@ -1890,7 +1891,7 @@ fn clock_face(
 ) {
     use std::f32::consts::TAU;
     let normal = Vec3::new(ang.cos(), 0.0, ang.sin());
-    let right = Vec3::new(-ang.sin(), 0.0, ang.cos());
+    let right = Vec3::Y.cross(normal);
     let origin = Vec3::new(cx, centre_y, cz) + normal * apothem;
     let at = |u: f32, v: f32, d: f32| origin + right * u + Vec3::Y * v + normal * d;
     // Every offset below was authored for a 0.78 m dial; `k` keeps the
@@ -1898,7 +1899,7 @@ fn clock_face(
     let k = (dial_r / 0.78).max(0.35);
     // Enamel dial.
     let radius = dial_r;
-    let segments = 20usize;
+    let segments = 48usize;
     let centre = dial.verts.len() as u32;
     dial.verts.push(monument_vertex(at(0.0, 0.0, 0.02), normal));
     let first = dial.verts.len() as u32;
@@ -1913,52 +1914,62 @@ fn clock_face(
         dial.indices
             .extend_from_slice(&[centre, first + k2, first + k2 + 1]);
     }
-    // Gilded bezel.
-    let ring_segments = 24usize;
-    for k2 in 0..ring_segments {
-        let a0 = k2 as f32 / ring_segments as f32 * TAU;
-        let a1 = (k2 + 1) as f32 / ring_segments as f32 * TAU;
-        monument_quad(
-            gold,
-            [
-                at(a0.cos() * radius, a0.sin() * radius, 0.05),
-                at(a1.cos() * radius, a1.sin() * radius, 0.05),
-                at(
-                    a1.cos() * (radius + 0.14 * k),
-                    a1.sin() * (radius + 0.14 * k),
-                    0.05,
-                ),
-                at(
-                    a0.cos() * (radius + 0.14 * k),
-                    a0.sin() * (radius + 0.14 * k),
-                    0.05,
-                ),
-            ],
-            normal,
-        );
+    // Turn a stepped brass profile around the dial. The inner lip meets the
+    // enamel and the outer return closes against the clock tower.
+    let profile = [
+        (radius, 0.02),
+        (radius, 0.065),
+        (radius + 0.034 * k, 0.095),
+        (radius + 0.105 * k, 0.095),
+        (radius + 0.14 * k, 0.055),
+        (radius + 0.14 * k, 0.0),
+    ];
+    for i in 0..segments {
+        let radial = |j: usize| {
+            let angle = j as f32 / segments as f32 * TAU;
+            right * angle.cos() + Vec3::Y * angle.sin()
+        };
+        let (r0, r1) = (radial(i), radial(i + 1));
+        let outward = (r0 + r1).normalize();
+        for pair in profile.windows(2) {
+            let [(a, da), (b, db)] = [pair[0], pair[1]];
+            monument_quad(
+                gold,
+                [
+                    origin + r0 * a + normal * da,
+                    origin + r1 * a + normal * da,
+                    origin + r1 * b + normal * db,
+                    origin + r0 * b + normal * db,
+                ],
+                (normal * (b - a) + outward * (da - db)).normalize(),
+            );
+        }
     }
-    // Twelve hour marks.
-    for k2 in 0..12 {
-        let a = k2 as f32 / 12.0 * TAU;
-        let (cos, sin) = a.sin_cos();
-        let (u, v) = (cos, sin);
-        let (pu, pv) = (-sin, cos);
-        let inner = 0.60 * k;
-        let outer = if k2 % 3 == 0 { 0.72 } else { 0.68 } * k;
+    // Minute track with longer quarter-hour batons.
+    for minute in 0..60 {
+        let (u, v) = (minute as f32 / 60.0 * TAU).sin_cos();
+        let (inner, width) = if minute % 15 == 0 {
+            (0.52, 0.038)
+        } else if minute % 5 == 0 {
+            (0.59, 0.030)
+        } else {
+            (0.68, 0.010)
+        };
+        let tick = |r: f32, w: f32| at((u * r - v * w) * k, (v * r + u * w) * k, 0.035);
         monument_quad(
             ink,
             [
-                at(u * inner + pu * 0.035 * k, v * inner + pv * 0.035 * k, 0.06),
-                at(u * inner - pu * 0.035 * k, v * inner - pv * 0.035 * k, 0.06),
-                at(u * outer - pu * 0.035 * k, v * outer - pv * 0.035 * k, 0.06),
-                at(u * outer + pu * 0.035 * k, v * outer + pv * 0.035 * k, 0.06),
+                tick(inner, width),
+                tick(inner, -width),
+                tick(0.72, -width),
+                tick(0.72, width),
             ],
             normal,
         );
     }
     // Hands frozen at ten past ten, like the reference photograph.
     for (length, width, angle) in [
-        (0.44f32, 0.055f32, -60.0f32.to_radians()),
+        (0.44f32, 0.055f32, -55.0f32.to_radians()),
         (0.64f32, 0.045f32, 60.0f32.to_radians()),
     ] {
         let (sin, cos) = angle.sin_cos();
@@ -1983,18 +1994,23 @@ fn clock_face(
             normal,
         );
     }
-    // Hub.
-    let hub = 0.09 * k;
-    monument_quad(
-        ink,
-        [
-            at(-hub, -hub, 0.10),
-            at(hub, -hub, 0.10),
-            at(hub, hub, 0.10),
-            at(-hub, hub, 0.10),
-        ],
-        normal,
-    );
+    // Brass pivot over both hands.
+    for i in 0..8 {
+        let point = |j: usize| {
+            let (sin, cos) = (j as f32 * TAU / 16.0).sin_cos();
+            at(cos * 0.085 * k, sin * 0.085 * k, 0.10)
+        };
+        monument_quad(
+            gold,
+            [
+                at(0.0, 0.0, 0.10),
+                point(i * 2),
+                point(i * 2 + 1),
+                point(i * 2 + 2),
+            ],
+            normal,
+        );
+    }
 }
 
 /// Half-width and depth of the recessed vertical rib on every shaft face.
@@ -2058,7 +2074,7 @@ fn oct_ribbed_ring(
                 at(-SHAFT_RIB_HALF_W, y1, 0.0),
                 at(-SHAFT_RIB_HALF_W, y1, SHAFT_RIB_DEPTH),
             ],
-            -t,
+            t,
         );
         monument_quad(
             shadow,
@@ -2068,7 +2084,7 @@ fn oct_ribbed_ring(
                 at(SHAFT_RIB_HALF_W, y1, SHAFT_RIB_DEPTH),
                 at(SHAFT_RIB_HALF_W, y1, 0.0),
             ],
-            t,
+            -t,
         );
         // Soffit and sill closing the slot at both ends.
         monument_quad(
@@ -2156,17 +2172,32 @@ pub fn monument_meshes() -> Vec<PropMesh> {
     // Stepped granite base: three shallow octagonal steps, a platform, the
     // plinth block and its cornice. The apothems follow the slimmer shaft, so
     // the plinth stays 1.5x the shaft instead of the old 1.35x on a fat post.
-    for (apothem, y0, y1) in [
-        (3.90, 0.00, 0.20),
-        (3.62, 0.20, 0.40),
-        (3.36, 0.40, 0.60),
-        (3.06, 0.60, 1.20),
-        (2.66, 1.20, 2.86),
-        (2.80, 2.86, SHAFT_Y0),
-    ] {
-        oct_ring(&mut granite, cx, cz, apothem, my + y0, my + y1);
+    // Revolve the entire profile so adjacent risers share a tread. The
+    // chamfers catch light at grazing angles around the full perimeter.
+    let profile = [
+        (3.90, 0.00),
+        (3.90, 0.17),
+        (3.87, 0.20),
+        (3.62, 0.20),
+        (3.62, 0.37),
+        (3.59, 0.40),
+        (3.36, 0.40),
+        (3.36, 0.57),
+        (3.33, 0.60),
+        (3.06, 0.60),
+        (3.06, 1.16),
+        (3.02, 1.20),
+        (2.66, 1.20),
+        (2.66, 2.80),
+        (2.80, 2.86),
+        (2.80, 3.04),
+        (2.74, SHAFT_Y0),
+    ];
+    for pair in profile.windows(2) {
+        let [(a, y0), (b, y1)] = [pair[0], pair[1]];
+        oct_frustum(&mut granite, cx, cz, a, b, my + y0, my + y1);
     }
-    oct_lid(&mut granite, cx, cz, 3.06, my + 1.20);
+    oct_lid(&mut granite, cx, cz, 2.74, my + SHAFT_Y0);
     // South stair: seven risers from the plaza to the plinth, with cheeks.
     for i in 0..7 {
         let top = 1.20 - 0.15 * (i + 1) as f32;
@@ -2185,18 +2216,24 @@ pub fn monument_meshes() -> Vec<PropMesh> {
             Vec3::new(x + 0.15, my + 1.32, cz + 5.45),
         );
     }
-    // Recessed entrance on the plinth's south face.
-    let door_z = cz + 2.67;
-    monument_quad(
-        &mut ink,
-        [
-            Vec3::new(cx - 0.68, my + 1.20, door_z),
-            Vec3::new(cx + 0.68, my + 1.20, door_z),
-            Vec3::new(cx + 0.68, my + 2.72, door_z),
-            Vec3::new(cx - 0.68, my + 2.72, door_z),
-        ],
-        Vec3::Z,
-    );
+    // Granite surround, inset double leaves and paired bronze pulls.
+    let entrance =
+        |mesh: &mut CpuMesh, x: f32, w: f32, bottom: f32, top: f32, back: f32, front: f32| {
+            axis_box(
+                mesh,
+                Vec3::new(cx + x - w * 0.5, my + bottom, cz + back),
+                Vec3::new(cx + x + w * 0.5, my + top, cz + front),
+            );
+        };
+    entrance(&mut granite, 0.0, 1.72, 2.65, 2.79, 2.65, 2.86);
+    for side in [-1.0, 1.0] {
+        entrance(&mut granite, side * 0.76, 0.16, 1.20, 2.65, 2.65, 2.82);
+        entrance(&mut ink, side * 0.344, 0.674, 1.20, 2.65, 2.65, 2.69);
+        for (bottom, top) in [(1.28, 1.78), (1.87, 2.57)] {
+            entrance(&mut band, side * 0.344, 0.54, bottom, top, 2.68, 2.71);
+        }
+        entrance(&mut gold, side * 0.13, 0.035, 1.90, 2.13, 2.70, 2.76);
+    }
 
     // Slender cream shaft: ribbed panels, one recessed vertical slot per face.
     oct_ribbed_ring(
@@ -2505,13 +2542,17 @@ fn reproject_uvs(mesh: &mut CpuMesh, tile_m: f32) {
     for vertex in &mut mesh.verts {
         let n = Vec3::from(vertex.normal);
         let p = Vec3::from(vertex.pos);
-        let (u, v) = if n.y.abs() > 0.7 {
-            (p.x, p.z)
+        // Keep the tangent frame aligned with the projection. A fixed +X
+        // tangent collapses the normal map on east/west walls.
+        let (u, v, tangent, sign) = if n.y.abs() > 0.7 {
+            let sign = -n.y.signum();
+            (p.x, p.z, Vec3::Z.cross(n).normalize() * sign, sign)
         } else {
-            let t = Vec3::new(n.z, 0.0, -n.x).normalize_or_zero();
-            (t.x * p.x + t.z * p.z, p.y)
+            let t = Vec3::Y.cross(n).normalize_or_zero();
+            (t.dot(p), p.y, t, 1.0)
         };
         vertex.uv = [u / tile, v / tile];
+        vertex.tangent = tangent.extend(sign).to_array();
     }
 }
 
@@ -5747,6 +5788,36 @@ mod tests {
                     row.id
                 );
             }
+        }
+    }
+
+    #[test]
+    fn monument_has_complete_treads_and_valid_normal_frames() {
+        let parts = monument_meshes();
+        for v in parts.iter().flat_map(|part| &part.mesh.verts) {
+            let n = Vec3::from(v.normal);
+            let t = Vec3::new(v.tangent[0], v.tangent[1], v.tangent[2]);
+            assert!(t.is_normalized() && n.dot(t).abs() < 1e-4);
+            assert_eq!(v.tangent[3].abs(), 1.0);
+        }
+        let base = &parts
+            .iter()
+            .find(|part| part.texture == Some("cq_plaza_granite"))
+            .unwrap()
+            .mesh;
+        let ground = chunk_ground_y(MONUMENT_X, MONUMENT_Z).unwrap_or(0.0);
+        for height in [0.20, 0.40, 0.60] {
+            let tops = base
+                .indices
+                .chunks_exact(3)
+                .filter(|tri| {
+                    tri.iter().all(|&i| {
+                        let v = &base.verts[i as usize];
+                        v.normal[1] > 0.999 && (v.pos[1] - ground - height).abs() < 1e-4
+                    })
+                })
+                .count();
+            assert!(tops >= 16, "missing octagonal tread at {height}");
         }
     }
 
