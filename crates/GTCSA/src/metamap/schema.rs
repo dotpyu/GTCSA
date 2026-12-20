@@ -117,74 +117,228 @@ impl ChunkCoord {
     }
 }
 
-/// North-shore district the chunk belongs to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum DistrictId {
-    SheungWan,
-    Central,
-    Admiralty,
-    WanChai,
-    MidLevels,
-    /// Chongqing hero slice: Jiefangbei ridge retail core.
-    Jiefangbei,
-    /// Chongqing hero slice: Hongyadong cliff stack.
-    Hongyadong,
-    /// Chongqing hero slice: Jialing riverside (Jiabin Road) at river level.
-    JialingRiverside,
+/// North-shore district a chunk belongs to.
+///
+/// v0.2.9: the closed eight-variant enum could not describe the walled-city
+/// expansion (nine Chongqing districts, five of them unknown to Hong Kong), so a
+/// district id is now an interned snake_case wire id resolved through
+/// [`DISTRICT_CATALOGUE`]. The shipped constants (`DistrictId::Central`, …) keep
+/// every existing call site source-compatible, and a data document can add a
+/// district without a code change.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct DistrictId(&'static str);
+
+/// City a district belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DistrictCity {
+    HongKong,
+    Chongqing,
 }
 
+/// One catalogue row: the label and city a wire id carries.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DistrictStyle {
+    pub id: DistrictId,
+    pub label: &'static str,
+    pub label_zh: &'static str,
+    pub city: DistrictCity,
+}
+
+/// Every district the shipped documents name. A document may still carry an id
+/// outside this table: [`DistrictId::from_wire`] validates its shape, not its
+/// membership, and unknown ids render with a neutral tint.
+pub const DISTRICT_CATALOGUE: &[DistrictStyle] = &[
+    DistrictStyle {
+        id: DistrictId::SheungWan,
+        label: "Sheung Wan",
+        label_zh: "上環",
+        city: DistrictCity::HongKong,
+    },
+    DistrictStyle {
+        id: DistrictId::Central,
+        label: "Central",
+        label_zh: "中環",
+        city: DistrictCity::HongKong,
+    },
+    DistrictStyle {
+        id: DistrictId::Admiralty,
+        label: "Admiralty",
+        label_zh: "金鐘",
+        city: DistrictCity::HongKong,
+    },
+    DistrictStyle {
+        id: DistrictId::WanChai,
+        label: "Wan Chai",
+        label_zh: "灣仔",
+        city: DistrictCity::HongKong,
+    },
+    DistrictStyle {
+        id: DistrictId::MidLevels,
+        label: "Mid-Levels",
+        label_zh: "半山",
+        city: DistrictCity::HongKong,
+    },
+    DistrictStyle {
+        id: DistrictId::Jiefangbei,
+        label: "Jiefangbei",
+        label_zh: "解放碑",
+        city: DistrictCity::Chongqing,
+    },
+    DistrictStyle {
+        id: DistrictId::Hongyadong,
+        label: "Hongyadong",
+        label_zh: "洪崖洞",
+        city: DistrictCity::Chongqing,
+    },
+    DistrictStyle {
+        id: DistrictId::JialingRiverside,
+        label: "Jialing Riverside",
+        label_zh: "嘉陵江滨江",
+        city: DistrictCity::Chongqing,
+    },
+    DistrictStyle {
+        id: DistrictId::Chaotianmen,
+        label: "Chaotianmen",
+        label_zh: "朝天门",
+        city: DistrictCity::Chongqing,
+    },
+    DistrictStyle {
+        id: DistrictId::Dongshuimen,
+        label: "Dongshuimen",
+        label_zh: "东水门",
+        city: DistrictCity::Chongqing,
+    },
+    DistrictStyle {
+        id: DistrictId::Taipingmen,
+        label: "Taipingmen",
+        label_zh: "太平门",
+        city: DistrictCity::Chongqing,
+    },
+    DistrictStyle {
+        id: DistrictId::Nanjimen,
+        label: "Nanjimen",
+        label_zh: "南纪门",
+        city: DistrictCity::Chongqing,
+    },
+    DistrictStyle {
+        id: DistrictId::Jiaochangkou,
+        label: "Jiaochangkou",
+        label_zh: "较场口",
+        city: DistrictCity::Chongqing,
+    },
+    DistrictStyle {
+        id: DistrictId::Tongyuanmen,
+        label: "Tongyuanmen",
+        label_zh: "通远门",
+        city: DistrictCity::Chongqing,
+    },
+];
+
+#[allow(non_upper_case_globals)]
 impl DistrictId {
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::SheungWan => "Sheung Wan",
-            Self::Central => "Central",
-            Self::Admiralty => "Admiralty",
-            Self::WanChai => "Wan Chai",
-            Self::MidLevels => "Mid-Levels",
-            Self::Jiefangbei => "Jiefangbei",
-            Self::Hongyadong => "Hongyadong",
-            Self::JialingRiverside => "Jialing Riverside",
-        }
-    }
+    pub const SheungWan: Self = Self("sheung_wan");
+    pub const Central: Self = Self("central");
+    pub const Admiralty: Self = Self("admiralty");
+    pub const WanChai: Self = Self("wan_chai");
+    pub const MidLevels: Self = Self("mid_levels");
+    /// Chongqing hero slice: Jiefangbei ridge retail core.
+    pub const Jiefangbei: Self = Self("jiefangbei");
+    /// Chongqing hero slice: Hongyadong cliff stack.
+    pub const Hongyadong: Self = Self("hongyadong");
+    /// Chongqing hero slice: Jialing riverside (Jiabin Road) at river level.
+    pub const JialingRiverside: Self = Self("jialing_riverside");
+    /// Walled-city expansion: east tip at the confluence.
+    pub const Chaotianmen: Self = Self("chaotianmen");
+    /// Walled-city expansion: east wall, 东水门.
+    pub const Dongshuimen: Self = Self("dongshuimen");
+    /// Walled-city expansion: south-east Yangtze wall, 太平门.
+    pub const Taipingmen: Self = Self("taipingmen");
+    /// Walled-city expansion: south-west Yangtze wall, 南纪门.
+    pub const Nanjimen: Self = Self("nanjimen");
+    /// Walled-city expansion: 较场口 ridge.
+    pub const Jiaochangkou: Self = Self("jiaochangkou");
+    /// Walled-city expansion: west closure, 通远门.
+    pub const Tongyuanmen: Self = Self("tongyuanmen");
 
-    /// Parses the snake_case wire id (`sheung_wan`, `central`, …). Used by the
-    /// v0.2.4 editor to map the lot document's district string.
-    pub fn from_wire(value: &str) -> Option<Self> {
-        match value {
-            "sheung_wan" => Some(Self::SheungWan),
-            "central" => Some(Self::Central),
-            "admiralty" => Some(Self::Admiralty),
-            "wan_chai" => Some(Self::WanChai),
-            "mid_levels" => Some(Self::MidLevels),
-            "jiefangbei" => Some(Self::Jiefangbei),
-            "hongyadong" => Some(Self::Hongyadong),
-            "jialing_riverside" => Some(Self::JialingRiverside),
-            _ => None,
-        }
-    }
-
-    /// Snake_case wire id (`sheung_wan`, `central`, …), the form the plan
-    /// documents and fixtures publish.
+    /// Snake_case wire id (`sheung_wan`, `central`, …).
     pub const fn wire_id(self) -> &'static str {
-        match self {
-            Self::SheungWan => "sheung_wan",
-            Self::Central => "central",
-            Self::Admiralty => "admiralty",
-            Self::WanChai => "wan_chai",
-            Self::MidLevels => "mid_levels",
-            Self::Jiefangbei => "jiefangbei",
-            Self::Hongyadong => "hongyadong",
-            Self::JialingRiverside => "jialing_riverside",
-        }
+        self.0
     }
 
-    /// True for the Chongqing hero-slice districts (second city).
-    pub const fn is_chongqing(self) -> bool {
-        matches!(
-            self,
-            Self::Jiefangbei | Self::Hongyadong | Self::JialingRiverside
-        )
+    /// Catalogue row for this id, when the id is one of the shipped districts.
+    pub fn style(self) -> Option<&'static DistrictStyle> {
+        DISTRICT_CATALOGUE.iter().find(|style| style.id == self)
+    }
+
+    /// Human label (`Sheung Wan`, …); an unlisted id reads as `District`.
+    pub fn label(self) -> &'static str {
+        self.style().map_or("District", |style| style.label)
+    }
+
+    /// Parses the snake_case wire id (`sheung_wan`, `central`, …). Any
+    /// well-formed id is accepted and interned; membership is not required, so a
+    /// new district only needs its document rows, not a code change.
+    pub fn from_wire(value: &str) -> Option<Self> {
+        if !is_wire_id(value) {
+            return None;
+        }
+        Some(Self(intern_district(value)?))
+    }
+
+    /// True for the Chongqing districts (both shipped slice and walled city).
+    pub fn is_chongqing(self) -> bool {
+        self.style()
+            .is_some_and(|style| style.city == DistrictCity::Chongqing)
+    }
+}
+
+/// A wire id is a lowercase snake_case identifier no longer than 48 bytes.
+fn is_wire_id(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    !bytes.is_empty()
+        && bytes.len() <= 48
+        && bytes[0].is_ascii_lowercase()
+        && bytes
+            .iter()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'_')
+}
+
+/// Interns an unknown but well-formed district id for the process lifetime.
+/// Catalogue ids are returned without touching the lock; the table is capped so
+/// a hostile document cannot leak memory one district at a time.
+fn intern_district(value: &str) -> Option<&'static str> {
+    const MAX_INTERNED: usize = 256;
+    static INTERNED: OnceLock<std::sync::Mutex<std::collections::HashSet<&'static str>>> =
+        OnceLock::new();
+    if let Some(style) = DISTRICT_CATALOGUE.iter().find(|style| style.id.0 == value) {
+        return Some(style.id.0);
+    }
+    let mut interned = INTERNED
+        .get_or_init(|| std::sync::Mutex::new(std::collections::HashSet::new()))
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(existing) = interned.get(value) {
+        return Some(existing);
+    }
+    if interned.len() >= MAX_INTERNED {
+        return None;
+    }
+    let leaked: &'static str = Box::leak(value.to_string().into_boxed_str());
+    interned.insert(leaked);
+    Some(leaked)
+}
+
+impl Serialize for DistrictId {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.0)
+    }
+}
+
+impl<'de> Deserialize<'de> for DistrictId {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = String::deserialize(deserializer)?;
+        DistrictId::from_wire(&value)
+            .ok_or_else(|| serde::de::Error::custom(format!("'{value}' is not a district wire id")))
     }
 }
 
@@ -613,20 +767,18 @@ impl CityMetaMap {
         if self.lanes.is_empty() {
             return schema_error("document has no lanes");
         }
-        let mut node_seen = vec![false; self.nodes.len()];
+        // v0.2.9: ids are stable keys, not dense array slots. A 183-chunk city
+        // with its own namespace may start at any id and skip numbers, so
+        // membership is checked against a set and every reference resolves by
+        // id. The shipped documents keep their dense 0..N ids, which remain
+        // valid inputs.
+        let mut node_ids = std::collections::HashSet::with_capacity(self.nodes.len());
+        let mut node_seen = std::collections::HashSet::with_capacity(self.nodes.len());
         for node in &self.nodes {
-            let slot = node.id as usize;
-            if slot >= node_seen.len() {
-                return schema_error(format!(
-                    "node id {} is not a dense 0..{} index",
-                    node.id,
-                    self.nodes.len()
-                ));
-            }
-            if node_seen[slot] {
+            if !node_seen.insert(node.id) {
                 return schema_error(format!("duplicate node id {}", node.id));
             }
-            node_seen[slot] = true;
+            node_ids.insert(node.id);
             if node.name.is_empty() {
                 return schema_error(format!("node {} has no name", node.id));
             }
@@ -637,22 +789,25 @@ impl CityMetaMap {
                 return schema_error(format!("node {} has no lane width", node.id));
             }
         }
-        let mut lane_seen = vec![false; self.lanes.len()];
+        let mut lane_ids = std::collections::HashSet::with_capacity(self.lanes.len());
+        let mut lane_seen = std::collections::HashSet::with_capacity(self.lanes.len());
         for lane in &self.lanes {
-            let slot = lane.id as usize;
-            if slot >= lane_seen.len() {
-                return schema_error(format!(
-                    "lane id {} is not a dense 0..{} index",
-                    lane.id,
-                    self.lanes.len()
-                ));
-            }
-            if lane_seen[slot] {
+            if !lane_seen.insert(lane.id) {
                 return schema_error(format!("duplicate lane id {}", lane.id));
             }
-            lane_seen[slot] = true;
-            self.expect_node(lane.from_node, "from_node", lane.id)?;
-            self.expect_node(lane.to_node, "to_node", lane.id)?;
+            lane_ids.insert(lane.id);
+            if !node_ids.contains(&lane.from_node) {
+                return schema_error(format!(
+                    "lane {} from_node references unknown node {}",
+                    lane.id, lane.from_node
+                ));
+            }
+            if !node_ids.contains(&lane.to_node) {
+                return schema_error(format!(
+                    "lane {} to_node references unknown node {}",
+                    lane.id, lane.to_node
+                ));
+            }
             if lane.from_node == lane.to_node {
                 return schema_error(format!("lane {} starts and ends on one node", lane.id));
             }
@@ -668,6 +823,8 @@ impl CityMetaMap {
             if lane.control_points.len() == 1 {
                 return schema_error(format!("lane {} has a one-point centreline", lane.id));
             }
+        }
+        for lane in &self.lanes {
             for adjacent in [lane.left_adjacent_lane, lane.right_adjacent_lane]
                 .into_iter()
                 .flatten()
@@ -675,20 +832,18 @@ impl CityMetaMap {
                 if adjacent == lane.id {
                     return schema_error(format!("lane {} is its own neighbour", lane.id));
                 }
-                if adjacent as usize >= self.lanes.len() {
+                if !lane_ids.contains(&adjacent) {
                     return schema_error(format!(
                         "lane {} references unknown adjacent lane {adjacent}",
                         lane.id
                     ));
                 }
-            }
-        }
-        for lane in &self.lanes {
-            for adjacent in [lane.left_adjacent_lane, lane.right_adjacent_lane]
-                .into_iter()
-                .flatten()
-            {
-                let other = &self.lanes[adjacent as usize];
+                let Some(other) = self.lane(adjacent) else {
+                    return schema_error(format!(
+                        "lane {} references unknown adjacent lane {adjacent}",
+                        lane.id
+                    ));
+                };
                 if other.from_node == lane.from_node && other.to_node == lane.to_node {
                     return schema_error(format!(
                         "lane {} treats its parallel twin {adjacent} as an adjacent lane",
@@ -703,7 +858,7 @@ impl CityMetaMap {
                 .iter()
                 .chain(intersection.outgoing_lanes.iter())
             {
-                if *lane as usize >= self.lanes.len() {
+                if !lane_ids.contains(lane) {
                     return schema_error(format!(
                         "intersection {} references unknown lane {lane}",
                         intersection.id
@@ -742,22 +897,20 @@ impl CityMetaMap {
         Ok(())
     }
 
-    fn expect_node(&self, node: u32, field: &str, lane: u32) -> Result<(), MetaMapError> {
-        if (node as usize) < self.nodes.len() && self.nodes[node as usize].id == node {
-            Ok(())
-        } else {
-            schema_error(format!(
-                "lane {lane} {field} references unknown node {node}"
-            ))
-        }
-    }
-
+    /// Node by id. Dense documents hit the array slot; a sparse id falls back
+    /// to a scan, so a document with its own id namespace still resolves.
     pub fn node(&self, id: u32) -> Option<&MetaRoadNode> {
-        self.nodes.get(id as usize).filter(|node| node.id == id)
+        self.nodes
+            .get(id as usize)
+            .filter(|node| node.id == id)
+            .or_else(|| self.nodes.iter().find(|node| node.id == id))
     }
 
     pub fn lane(&self, id: u32) -> Option<&MetaLaneSegment> {
-        self.lanes.get(id as usize).filter(|lane| lane.id == id)
+        self.lanes
+            .get(id as usize)
+            .filter(|lane| lane.id == id)
+            .or_else(|| self.lanes.iter().find(|lane| lane.id == id))
     }
 
     pub fn node_index(&self, name: &str) -> Option<u32> {

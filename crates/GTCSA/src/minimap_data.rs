@@ -45,30 +45,56 @@ pub const fn road_class(class: RoadClass) -> MinimapRoadClass {
 }
 
 /// Stable tint per district so the full map reads like the C1 zoning.
-pub const fn district_tint(district: DistrictId) -> [f32; 4] {
-    match district {
-        DistrictId::SheungWan => [0.16, 0.13, 0.11, 0.55],
-        DistrictId::Central => [0.10, 0.15, 0.22, 0.55],
-        DistrictId::Admiralty => [0.10, 0.20, 0.16, 0.55],
-        DistrictId::WanChai => [0.22, 0.11, 0.16, 0.55],
-        DistrictId::MidLevels => [0.18, 0.17, 0.10, 0.55],
-        DistrictId::Jiefangbei => [0.20, 0.16, 0.10, 0.55],
-        DistrictId::Hongyadong => [0.24, 0.14, 0.09, 0.55],
-        DistrictId::JialingRiverside => [0.09, 0.16, 0.18, 0.55],
-    }
+///
+/// v0.2.9: a lookup table, not a `match` over a closed enum. The eight shipped
+/// tints are unchanged; the walled-city districts added by the expansion sit
+/// alongside them, and an unlisted id falls back to neutral grey instead of
+/// failing to compile or panicking.
+pub fn district_tint(district: DistrictId) -> [f32; 4] {
+    const TINTS: &[(&str, [f32; 4])] = &[
+        ("sheung_wan", [0.16, 0.13, 0.11, 0.55]),
+        ("central", [0.10, 0.15, 0.22, 0.55]),
+        ("admiralty", [0.10, 0.20, 0.16, 0.55]),
+        ("wan_chai", [0.22, 0.11, 0.16, 0.55]),
+        ("mid_levels", [0.18, 0.17, 0.10, 0.55]),
+        ("jiefangbei", [0.20, 0.16, 0.10, 0.55]),
+        ("hongyadong", [0.24, 0.14, 0.09, 0.55]),
+        ("jialing_riverside", [0.09, 0.16, 0.18, 0.55]),
+        ("chaotianmen", [0.30, 0.38, 0.42, 0.80]),
+        ("dongshuimen", [0.26, 0.34, 0.40, 0.80]),
+        ("taipingmen", [0.40, 0.27, 0.24, 0.80]),
+        ("nanjimen", [0.38, 0.29, 0.25, 0.80]),
+        ("jiaochangkou", [0.34, 0.34, 0.23, 0.80]),
+        ("tongyuanmen", [0.27, 0.32, 0.27, 0.80]),
+    ];
+    TINTS
+        .iter()
+        .find(|(id, _)| *id == district.wire_id())
+        .map_or([0.12, 0.12, 0.12, 0.55], |(_, tint)| *tint)
 }
 
-pub const fn district_label(district: DistrictId) -> &'static str {
-    match district {
-        DistrictId::SheungWan => "SHEUNG WAN",
-        DistrictId::Central => "CENTRAL",
-        DistrictId::Admiralty => "ADMIRALTY",
-        DistrictId::WanChai => "WAN CHAI",
-        DistrictId::MidLevels => "MID-LEVELS",
-        DistrictId::Jiefangbei => "JIEFANGBEI",
-        DistrictId::Hongyadong => "HONGYADONG",
-        DistrictId::JialingRiverside => "JIALING RIVERSIDE",
-    }
+/// Upper-case district label used by the minimap legend.
+pub fn district_label(district: DistrictId) -> &'static str {
+    const LABELS: &[(&str, &str)] = &[
+        ("sheung_wan", "SHEUNG WAN"),
+        ("central", "CENTRAL"),
+        ("admiralty", "ADMIRALTY"),
+        ("wan_chai", "WAN CHAI"),
+        ("mid_levels", "MID-LEVELS"),
+        ("jiefangbei", "JIEFANGBEI"),
+        ("hongyadong", "HONGYADONG"),
+        ("jialing_riverside", "JIALING RIVERSIDE"),
+        ("chaotianmen", "CHAOTIANMEN"),
+        ("dongshuimen", "DONGSHUIMEN"),
+        ("taipingmen", "TAIPINGMEN"),
+        ("nanjimen", "NANJIMEN"),
+        ("jiaochangkou", "JIAOCHANGKOU"),
+        ("tongyuanmen", "TONGYUANMEN"),
+    ];
+    LABELS
+        .iter()
+        .find(|(id, _)| *id == district.wire_id())
+        .map_or("CITY", |(_, label)| *label)
 }
 
 /// Footprint rectangle for an axis-aligned building box, in world XZ.
@@ -182,6 +208,7 @@ pub fn build_minimap_data(
         buildings,
         districts,
         markers,
+        ..MinimapData::default()
     }
 }
 
@@ -233,6 +260,14 @@ pub fn build_minimap_overview(data: &MinimapData) -> MinimapData {
         buildings: Vec::new(),
         districts: zones,
         markers: data.markers.clone(),
+        // Water and the wall are static silhouette layers: they cost the same
+        // few hundred vertices at every zoom, so the overview keeps them.
+        water: data.water.clone(),
+        blocks: Vec::new(),
+        wall: data.wall.clone(),
+        // Gates are navigation targets, not detail: the overview keeps every
+        // one and the renderer declutters them at draw time.
+        gates: data.gates.clone(),
     }
 }
 
@@ -325,7 +360,11 @@ pub fn compiled_surface_at(pos: Vec2, tolerance_m: f32) -> Option<&'static str> 
 /// The ids are the catalogue's semantic ids; the positions come from the
 /// compiled ledger row, so a moved district rebinds one row instead of the host
 /// reading a raw coordinate array. A missing id is an error, never a fallback.
-pub const COMPILED_MARKER_IDS: [(&str, bool); 14] = [
+///
+/// v0.2.9: a slice, not `[(&str, bool); 14]`. The shipped slice keeps its
+/// fourteen rows; the walled-city expansion adds its seventeen gates from
+/// `walled_city.json`, so neither list carries a compile-time length.
+pub const COMPILED_MARKER_IDS: &[(&str, bool)] = &[
     ("exfil_midlevels_helipad", true),
     ("exfil_star_ferry_tunnel", true),
     ("exfil_mtr_emergency_exit", true),
@@ -349,7 +388,7 @@ pub fn compiled_markers(
 ) -> Result<Vec<MapMarker>, String> {
     let compiled = plan::compile();
     let mut markers = Vec::with_capacity(COMPILED_MARKER_IDS.len());
-    for (id, extraction) in COMPILED_MARKER_IDS {
+    for &(id, extraction) in COMPILED_MARKER_IDS {
         let row = compiled
             .ledger_row(id)
             .ok_or_else(|| format!("{id}: compiled ledger row missing"))?;
@@ -536,6 +575,7 @@ pub fn build_compiled_minimap(
                 kind: marker.kind,
             })
             .collect(),
+        ..MinimapData::default()
     };
     Ok((data, index))
 }
@@ -544,7 +584,8 @@ pub fn build_compiled_minimap(
 mod tests {
     use super::*;
     use crate::city_chunks::geography::city_metamap;
-    use engine_render::UiRect;
+    use crate::w4_manifest::DistrictSelector;
+    use engine_render::{UiLayout, UiRect};
 
     #[test]
     fn adapter_drops_junction_stubs_and_keeps_carriageways() {
@@ -624,6 +665,133 @@ mod tests {
             engine_render::MinimapIconKind::Extraction
         );
         assert_eq!(data.markers[0].pos, Vec2::new(12.0, -8.0));
+    }
+
+    #[test]
+    fn shipped_slice_keeps_its_fourteen_markers_and_no_expansion_layers() {
+        let (data, index) = build_compiled_minimap(
+            &DistrictSelector::all_enabled(),
+            crate::city_chunks::geography_cq::metamap(),
+            &[],
+        )
+        .expect("shipped slice compiles");
+        assert_eq!(COMPILED_MARKER_IDS.len(), 14);
+        assert_eq!(data.markers.len(), COMPILED_MARKER_IDS.len());
+        assert_eq!(index.marker_ids.len(), COMPILED_MARKER_IDS.len());
+        assert_eq!(
+            index.marker_ids,
+            COMPILED_MARKER_IDS
+                .iter()
+                .map(|(id, _)| (*id).to_string())
+                .collect::<Vec<_>>()
+        );
+        // The expansion layers are data, not inferred: the slice has none.
+        assert!(data.water.is_empty());
+        assert!(data.blocks.is_empty());
+        assert!(data.wall.is_empty());
+        assert!(data.gates.is_empty());
+    }
+
+    /// FNV-1a over every f32 bit pattern of the HUD vertex stream.
+    fn vertex_hash(vertices: &[engine_render::HudVertex]) -> u64 {
+        fn feed(hash: &mut u64, bits: u32) {
+            for byte in bits.to_le_bytes() {
+                *hash ^= u64::from(byte);
+                *hash = hash.wrapping_mul(0x100_0000_01b3);
+            }
+        }
+        let mut hash = 0xcbf2_9ce4_8422_2325u64;
+        for vertex in vertices {
+            feed(&mut hash, vertex.pos[0].to_bits());
+            feed(&mut hash, vertex.pos[1].to_bits());
+            feed(&mut hash, vertex.uv[0].to_bits());
+            feed(&mut hash, vertex.uv[1].to_bits());
+            for channel in vertex.color {
+                feed(&mut hash, channel.to_bits());
+            }
+        }
+        hash
+    }
+
+    #[test]
+    fn shipped_slice_geometry_is_unchanged_from_v028() {
+        use engine_render::{
+            MINIMAP_VERTEX_BUDGET, MinimapLod, MinimapPose, MinimapRenderer, MinimapStyle,
+            MinimapView,
+        };
+        // Golden hashes recorded on `origin/main` b1f9680 before the v0.2.9
+        // generalization. The shipped slice must keep every layer, colour and
+        // triangle; if this fails, a layer order, a width or the budget floor
+        // changed under the current city.
+        let map = crate::city_chunks::geography_cq::metamap();
+        let (data, _) = build_compiled_minimap(
+            &DistrictSelector::all_enabled(),
+            map,
+            &crate::city_chunks::geography_cq::lot_aabbs(),
+        )
+        .expect("shipped slice compiles");
+        let overview = build_minimap_overview(&data);
+        let (lo, hi) = crate::city_chunks::geography_cq::playable_bounds();
+        let bounds = MinimapBounds::new(Vec2::new(lo.x, lo.z), Vec2::new(hi.x, hi.z));
+        let spawn = crate::city_chunks::geography_cq::spawn_pose();
+        let layout = UiLayout::new(1920, 1080, 1.0, None);
+        let panel = UiRect {
+            x: 0.0,
+            y: 0.0,
+            w: 136.0,
+            h: 136.0,
+        };
+        let mut renderer = MinimapRenderer::new(MinimapStyle::default());
+        let mut out = Vec::new();
+        let stats = renderer.draw(
+            &data,
+            MinimapPose {
+                position: Vec2::new(spawn.x, spawn.z),
+                yaw: 0.6,
+            },
+            MinimapView::Follow,
+            &[],
+            &layout,
+            panel,
+            &mut out,
+        );
+        assert_eq!(stats.lod, MinimapLod::Follow);
+        assert_eq!(stats.budget, MINIMAP_VERTEX_BUDGET);
+        assert_eq!(out.len(), 1905, "follow vertex count changed");
+        assert_eq!(vertex_hash(&out), 0x2419_0b95_3da2_1eda);
+
+        out.clear();
+        let stats = renderer.draw(
+            &overview,
+            MinimapPose::default(),
+            MinimapView::Fixed(bounds),
+            &[],
+            &layout,
+            panel,
+            &mut out,
+        );
+        assert_eq!(stats.budget, MINIMAP_VERTEX_BUDGET);
+        assert_eq!(out.len(), 354, "fixed vertex count changed");
+        assert_eq!(vertex_hash(&out), 0x00d1_41b1_a832_42f1);
+    }
+
+    #[test]
+    fn district_catalogue_is_a_lookup_not_a_closed_enum() {
+        use crate::metamap::schema::{DISTRICT_CATALOGUE, DistrictId};
+        for row in DISTRICT_CATALOGUE {
+            assert_eq!(row.id.label(), row.label);
+            assert_eq!(DistrictId::from_wire(row.id.wire_id()), Some(row.id));
+        }
+        // An unlisted district parses without a code change and renders with
+        // the neutral fallback instead of failing the document.
+        let custom = DistrictId::from_wire("qianximen_new").expect("open catalogue");
+        assert_eq!(custom.wire_id(), "qianximen_new");
+        assert_eq!(district_label(custom), "CITY");
+        assert_eq!(district_tint(custom), [0.12, 0.12, 0.12, 0.55]);
+        // Malformed ids are still rejected.
+        assert!(DistrictId::from_wire("Central").is_none());
+        assert!(DistrictId::from_wire("").is_none());
+        assert!(DistrictId::from_wire("9lives").is_none());
     }
 
     #[test]

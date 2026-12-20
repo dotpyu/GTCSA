@@ -15,6 +15,7 @@ mod map_de_snow;
 mod map_hk_cyberpunk;
 mod menu;
 mod metamap;
+mod minimap_capture;
 mod minimap_data;
 mod modes;
 mod net_client;
@@ -33,6 +34,7 @@ mod v023_integration_tests;
 mod v027_overlay;
 mod vehicle_glb;
 mod vehicles;
+mod walled_city;
 mod weapons;
 
 use glam::{Mat4, Vec3};
@@ -13709,6 +13711,29 @@ fn main() {
             }
             Err(err) => {
                 eprintln!("[w4] map preflight FAILED: {err}");
+                std::process::exit(2);
+            }
+        }
+    }
+    // v0.2.9: headless minimap captures. `--minimap-capture <dir>` renders the
+    // shipped slice and the walled-city expansion on the CPU and exits before
+    // any window, GPU or audio device is opened.
+    let capture_args: Vec<String> = std::env::args().collect();
+    if let Some(index) = capture_args
+        .iter()
+        .position(|arg| arg == "--minimap-capture")
+    {
+        let Some(dir) = capture_args.get(index + 1) else {
+            eprintln!("--minimap-capture needs an output directory");
+            std::process::exit(2);
+        };
+        match minimap_capture::run(std::path::Path::new(dir)) {
+            Ok(summary) => {
+                println!("{summary}");
+                std::process::exit(0);
+            }
+            Err(err) => {
+                eprintln!("[minimap-capture] {err}");
                 std::process::exit(2);
             }
         }
