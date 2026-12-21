@@ -67,20 +67,20 @@ PYTHON="${PYTHON:-python3}"
 OUT_DIR="${GTCSA_GATE_OUT:-${TMPDIR:-/tmp}/gtcsa-gate-full}"
 
 # The live suite on this tree, measured with `cargo test --workspace` on the
-# v0.2.9 release tree: 949 pass, 1 is `#[ignore]`d, 950 are discovered. The
-# v0.2.8 baseline was 923/1/924; the +26 come from the v0.2.9 walled city:
-# seven `city_chunks::walled_city` tests (frame document, ring length, gate
-# holes and doors, byte-identical shipped cells, wall section, per-cell budget,
-# water) plus the minimap/metamap workstream (water, wall and gate layers, LOD
-# budget, data-driven districts, sparse ids, the slice golden test and the
-# headless capture path). No test was removed, renamed or newly ignored: the
-# census regeneration test stays the only ignore. The assertion below is exact
-# in both directions: a smaller suite means tests were deleted, a larger one
-# means this baseline and the denominator in tools/gate_quick_tests.txt must be
-# raised in the same commit.
-BASE_PASSING=949
+# v0.2.10 release tree: 960 pass, 1 is `#[ignore]`d, 961 are discovered. The
+# v0.2.9 baseline was 949/1/950; the +11 come from the two v0.2.10 patches: six
+# from the stone-detail compatibility pass (the five `v0210_*` guards, the
+# strengthened monument tread test and the demolition-policy assertion) and five
+# from the walled-city performance pass (`chunk_lod` cell rules,
+# `surface_lod_group` horizon, block partitioning, block-in-square containment
+# and the plaza/gate block cull). No test was removed, renamed or newly ignored:
+# the census regeneration test stays the only ignore. The assertion below is
+# exact in both directions: a smaller suite means tests were deleted, a larger
+# one means this baseline and the denominator in tools/gate_quick_tests.txt must
+# be raised in the same commit.
+BASE_PASSING=960
 BASE_IGNORED=1
-BASE_DISCOVERED=950
+BASE_DISCOVERED=961
 
 KEEP_GOING=0
 LIST_ONLY=0

@@ -880,10 +880,12 @@ mod tests {
         assert!(!props.is_empty());
         let mut world = HybridPhysicsWorld::new(1.0 / 128.0);
         let mut registered = 0;
+        let mut families = std::collections::BTreeSet::new();
         for prop in props.iter().filter(|prop| !prop.mesh.indices.is_empty()) {
             let family = prop
                 .texture
                 .expect("CQ landmark model has no texture family");
+            families.insert(family);
             let policy = for_prop_texture(family)
                 .unwrap_or_else(|| panic!("landmark model texture {family} is not destructible"));
             let verts = prop
@@ -915,6 +917,49 @@ mod tests {
             registered += 1;
         }
         assert_eq!(registered as usize, props.len(), "empty landmark draw");
+        // Both original and refreshed stone families must remain live batches.
+        for family in [
+            "cq_monument_stone",
+            "cq_plaza_granite",
+            "cq_monument_band",
+            "cq_inscription",
+            "cq_paving_stone",
+        ] {
+            assert!(
+                families.contains(family),
+                "{family} is no longer uploaded as a destructible landmark"
+            );
+        }
+    }
+
+    /// v0.2.10 compatibility: every stone family the refreshed monument, plaza
+    /// and wall draws use resolves to its own policy instead of the concrete
+    /// fallback.
+    #[test]
+    fn v0210_refreshed_stone_textures_resolve_to_explicit_policies() {
+        for (family, label) in [
+            ("cq_monument_stone", "monument_stone"),
+            ("cq_plaza_granite", "plaza_stone"),
+            ("cq_monument_granite", "granite_stone"),
+            ("cq_monument_band", "monument_band"),
+            ("cq_plaza_terracotta", "plaza_terracotta"),
+        ] {
+            let policy = for_prop_texture(family)
+                .unwrap_or_else(|| panic!("{family} has no demolition policy"));
+            assert_ne!(
+                policy.label, "concrete_default",
+                "{family} silently fell back to the concrete default"
+            );
+            assert_eq!(policy.label, label, "{family} resolves to the wrong policy");
+            assert_eq!(policy.profile.props.kind, MaterialKind::Stone);
+            assert!(policy.profile.props.destructible);
+            assert!(policy.profile.thin_shell, "{family} dropped thin_shell");
+        }
+        // The city wall and gate doors carry their own v0.2.9 policies.
+        assert_eq!(for_city_wall().label, "city_wall_stone");
+        assert_eq!(for_gate_door().label, "gate_timber_door");
+        assert!(for_city_wall().profile.breach_threshold > 140.0);
+        assert!(for_gate_door().profile.breach_threshold < 30.0);
     }
 
     #[test]
